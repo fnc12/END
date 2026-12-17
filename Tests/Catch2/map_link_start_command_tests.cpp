@@ -1,4 +1,4 @@
-// GeneralsX @bugfix fnc12 10/12/2026 Map links from the web: the command that opens endrts:// links starts the game the
+// END @bugfix fnc12 10/12/2026 Map links from the web: the command that opens endrts:// links starts the game the
 // way the player starts it (Core/Libraries/Source/EndLinks/include/end_links/map_link_start_command.h). The owner's
 // game opened by a link ran without his launcher's user data folder and read another Options.ini (4:3, black bars).
 

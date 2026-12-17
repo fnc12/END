@@ -1,4 +1,4 @@
-// GeneralsX @feature fnc12 09/12/2026 Map links from the web (Core/Libraries/Source/EndLinks): the link endrts://map/
+// END @feature fnc12 09/12/2026 Map links from the web (Core/Libraries/Source/EndLinks): the link endrts://map/
 // <owner>/<map>, the site's map.json, the download's check and the single-instance handoff.
 
 #include "end_links/instance_handoff_client.h"

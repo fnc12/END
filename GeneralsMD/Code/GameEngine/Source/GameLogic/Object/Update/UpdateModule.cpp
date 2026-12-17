@@ -161,7 +161,7 @@ void UpdateModule::xfer(Xfer* xfer) {
 #endif
 
     // m_indexInLogic is not saved -- it's restored in gamelogic::postprocess.
-    // GeneralsX @bugfix fnc12 04/12/2026 A load no longer sets m_indexInLogic to -1 here. The module was put on
+    // END @bugfix fnc12 04/12/2026 A load no longer sets m_indexInLogic to -1 here. The module was put on
     // GameLogic's sleepy update heap when its object was created and is still there, so -1 broke the heap's index
     // until GameLogic::loadPostProcess rebuilt it. When a load failed in between (a damaged save, an exception in a
     // later block), GameState::loadGame cleared the half loaded game, and destroying its objects erased index -1 from

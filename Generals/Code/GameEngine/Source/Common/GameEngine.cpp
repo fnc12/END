@@ -779,7 +779,7 @@ void GameEngine::init() {
             }
         }
 
-        // GeneralsX @feature fnc12 27/11/2026 -testMap starts its map once the client runs: no shell map.
+        // END @feature fnc12 27/11/2026 -testMap starts its map once the client runs: no shell map.
         if (TestMap::isRequested()) {
             TheWritableGlobalData->m_shellMapOn = FALSE;
         }
@@ -954,7 +954,7 @@ void GameEngine::update() {
     }
 }
 
-// GeneralsX @feature fnc12 07/12/2026 A headless network game (-lanTest): the client is not drawn (as in the
+// END @feature fnc12 07/12/2026 A headless network game (-lanTest): the client is not drawn (as in the
 // headless replay and -testMap runs), the messages go to the network and the logic runs when the network
 // has the next frame's commands of every player.
 Bool GameEngine::updateHeadlessNetworkGame() {
@@ -1253,7 +1253,7 @@ void updateTGAtoDDS() {
 
     fp->close();
 
-    // GeneralsX @build fnc12 26/11/2026 Same as Zero Hour: the nvdxt batch is Windows-only,
+    // END @build fnc12 26/11/2026 Same as Zero Hour: the nvdxt batch is Windows-only,
     // and iOS has no system() at all.
 #ifdef _WIN32
     system(CONVERT_EXEC1);

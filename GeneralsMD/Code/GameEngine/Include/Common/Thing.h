@@ -127,7 +127,7 @@ class Thing : public MemoryPoolObject {
         return m_cachedAngle;
     }
 
-    // GeneralsX @bugfix fnc12 04/12/2026 Only for Object::xfer: the orientation the saved object had. A load sets
+    // END @bugfix fnc12 04/12/2026 Only for Object::xfer: the orientation the saved object had. A load sets
     // the transform, which derives the angle from the matrix; that can differ in its last bits from the angle
     // setOrientation stored, and objects made later from this one (a produced unit) take it over.
     void friend_setOrientationForLoad(Real angle);

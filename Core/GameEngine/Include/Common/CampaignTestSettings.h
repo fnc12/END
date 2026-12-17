@@ -20,7 +20,7 @@
 
 #include "Common/AsciiString.h"
 
-// GeneralsX @feature fnc12 07/12/2026 The command line of a campaign test (Common/CampaignTest.h).
+// END @feature fnc12 07/12/2026 The command line of a campaign test (Common/CampaignTest.h).
 struct CampaignTestSettings {
     AsciiString campaign;  // -campaignTest: a campaign of Campaign.ini (USA, GLA, China, ...)
     Int firstMission = 1;  // -campaignTestMission: the mission to start with, 1-based

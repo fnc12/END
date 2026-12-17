@@ -123,7 +123,7 @@ static const BlockParse theTypeTable[] = {
     {"MapCache", INI::parseMapCacheDefinition},
     {"MapData", INI::parseMapDataDefinition},
     {"MappedImage", INI::parseMappedImageDefinition},
-    // GeneralsX @feature fnc12 07/12/2026 A MappedImage drawn from models (GameClient/ModelCameoCollection.h).
+    // END @feature fnc12 07/12/2026 A MappedImage drawn from models (GameClient/ModelCameoCollection.h).
     {"ModelCameo", INI::parseModelCameoDefinition},
     {"MiscAudio", INI::parseMiscAudio},
     {"Mouse", INI::parseMouseDefinition},
@@ -328,7 +328,7 @@ void INI::prepFile(AsciiString filename, INILoadType loadType) {
 }
 
 //-------------------------------------------------------------------------------------------------
-// GeneralsX @feature fnc12 01/12/2026 The text in memory, like prepFile's file of that text.
+// END @feature fnc12 01/12/2026 The text in memory, like prepFile's file of that text.
 //-------------------------------------------------------------------------------------------------
 void INI::prepText(AsciiString sourceName, std::string_view text, INILoadType loadType) {
     if (m_readBuffer != nullptr) {
@@ -414,7 +414,7 @@ UnsignedInt INI::load(AsciiString filename, INILoadType loadType, Xfer* pXfer) {
 }
 
 //-------------------------------------------------------------------------------------------------
-// GeneralsX @feature fnc12 01/12/2026 Load and parse INI text held in memory
+// END @feature fnc12 01/12/2026 Load and parse INI text held in memory
 //-------------------------------------------------------------------------------------------------
 UnsignedInt INI::loadText(AsciiString sourceName, std::string_view text, INILoadType loadType, Xfer* pXfer) {
     fprintf(stderr, "[INI] loadText('%s') START\n", sourceName.str());
@@ -429,7 +429,7 @@ UnsignedInt INI::loadText(AsciiString sourceName, std::string_view text, INILoad
 }
 
 //-------------------------------------------------------------------------------------------------
-// GeneralsX @refactor fnc12 01/12/2026 The parse of load, shared with loadText.
+// END @refactor fnc12 01/12/2026 The parse of load, shared with loadText.
 //-------------------------------------------------------------------------------------------------
 UnsignedInt INI::parsePrepared(AsciiString filename) {
     try {
@@ -488,7 +488,7 @@ UnsignedInt INI::parsePrepared(AsciiString filename) {
         fprintf(stderr, "[INI] load - processed total %d lines\n", lineCount);
         fflush(stderr);
     } catch (...) {
-        // GeneralsX @tweak fnc12 04/12/2026 The line the error is on, so a log tells what was wrong with the file.
+        // END @tweak fnc12 04/12/2026 The line the error is on, so a log tells what was wrong with the file.
         fprintf(stderr,
                 "[INI] ERROR in load('%s') - exception caught at line %u: '%s'\n",
                 filename.str(),
@@ -875,7 +875,7 @@ void INI::parseMappedImage(INI* ini, void* /*instance*/, void* store, const void
     const char* token = ini->getNextToken();
 
     if (TheMappedImageCollection) {
-        // GeneralsX @refactor fnc12 07/12/2026 using, not typedef.
+        // END @refactor fnc12 07/12/2026 using, not typedef.
         using ConstImagePtr = const Image*;
         *(ConstImagePtr*)store = TheMappedImageCollection->findImageByName(token);
     }

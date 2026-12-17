@@ -396,7 +396,7 @@ static FunctionLexicon::TableEntry winLayoutShutdownTable[] = {
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 // PUBLIC DATA
-// GeneralsX @bugfix Claude 22/11/2026 Callbacks that only GeneralsX has live in separate tables
+// END @bugfix Claude 22/11/2026 Callbacks that only GeneralsX has live in separate tables
 // that get their name keys after all game data is loaded (FunctionLexicon::loadLateTables, called
 // at the end of GameEngine::init). Name keys are handed out in order of first use, and network and
 // replay messages carry some of them (MSG_QUEUE_UPGRADE sends the upgrade's name key). New names
@@ -527,7 +527,7 @@ void* FunctionLexicon::findFunction(NameKeyType key, TableIndex index) {
         func = keyToFunc(key, m_tables[index]);
     }
 
-    // GeneralsX @bugfix Claude 22/11/2026 then the GeneralsX-only tables (empty until loadLateTables)
+    // END @bugfix Claude 22/11/2026 then the GeneralsX-only tables (empty until loadLateTables)
     if (func == nullptr) {
         if (index == TABLE_ANY) {
             for (Int i = 0; i < MAX_FUNCTION_TABLES && func == nullptr; i++) {

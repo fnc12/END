@@ -65,7 +65,7 @@ File* Win32LocalFileSystem::openFile(const Char* filename, Int access, size_t bu
         }
     }
 
-    // GeneralsX @bugfix fnc12 26/11/2026 A loose file missing from the working directory is read from the asset root.
+    // END @bugfix fnc12 26/11/2026 A loose file missing from the working directory is read from the asset root.
     AsciiString readPath;
     if (!(access & File::WRITE)) {
         readPath = resolveReadPath(filename);
@@ -107,7 +107,7 @@ File* Win32LocalFileSystem::openFile(const Char* filename, Int access, size_t bu
 void Win32LocalFileSystem::update() {}
 
 void Win32LocalFileSystem::init() {
-    // GeneralsX @bugfix fnc12 26/11/2026 Default asset root from the environment, as StdLocalFileSystem::init does.
+    // END @bugfix fnc12 26/11/2026 Default asset root from the environment, as StdLocalFileSystem::init does.
     // BIGFileSystem::init replaces it with the directory it actually loaded the archives from.
     if (m_assetRootPath.isEmpty()) {
 #if RTS_ZEROHOUR
@@ -248,7 +248,7 @@ AsciiString Win32LocalFileSystem::normalizePath(const AsciiString& filePath) con
     return normalizedFilePath;
 }
 
-// GeneralsX @bugfix fnc12 26/11/2026 On Windows the game makes the exe folder its working directory (unless
+// END @bugfix fnc12 26/11/2026 On Windows the game makes the exe folder its working directory (unless
 // -useCwd), and the .big archives may come from elsewhere (CNC_GENERALS_ZH_PATH, ini, registry). Loose files
 // such as Data\Scripts\SkirmishScripts.scb were then only searched next to the exe, so an exe outside the
 // game folder ran the skirmish AI without teams or scripts. BIGFileSystem::init passes the directory it loaded
@@ -259,7 +259,7 @@ void Win32LocalFileSystem::setAssetRootPath(const AsciiString& path) {
         m_assetRootPath.concat('\\');
     }
     DEBUG_LOG(("Win32LocalFileSystem::setAssetRootPath - asset fallback path set to '%s'", m_assetRootPath.str()));
-    // GeneralsX @bugfix fnc12 28/11/2026 The game's own DLLs (mss32.dll, binkw32.dll) come with the game data: let
+    // END @bugfix fnc12 28/11/2026 The game's own DLLs (mss32.dll, binkw32.dll) come with the game data: let
     // LoadLibrary find them in the asset root too (after the exe's folder), or an exe outside the game folder ran
     // without sound and videos.
     if (m_assetRootPath.isNotEmpty()) {

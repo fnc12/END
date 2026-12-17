@@ -194,7 +194,7 @@ static Bool theMainInitFlag = false;
 // PRIVATE PROTOTYPES
 // ----------------------------------------------------------------------------
 
-// GeneralsX @refactor fnc12 13/12/2026 constexpr, not a macro.
+// END @refactor fnc12 13/12/2026 constexpr, not a macro.
 constexpr Int MEM_BOUND_ALIGNMENT = 8;
 static_assert((MEM_BOUND_ALIGNMENT & (MEM_BOUND_ALIGNMENT - 1)) == 0, "MEM_BOUND_ALIGNMENT must be a power of two");
 #ifdef MEMORYPOOL_BOUNDINGWALL
@@ -475,7 +475,7 @@ class MemoryPoolBlob {
     MemoryPoolBlob* m_nextBlob;  ///< next blob in this pool
     MemoryPoolBlob* m_prevBlob;  ///< prev blob in this pool
     PoolBlobFreeList<MemoryPoolSingleBlock>
-        m_freeList;  ///< the available blocks in this blob (GeneralsX @tweak fnc12 13/12/2026 Common/PoolBlobFreeList.h: the never used ones stay untouched)
+        m_freeList;  ///< the available blocks in this blob (END @tweak fnc12 13/12/2026 Common/PoolBlobFreeList.h: the never used ones stay untouched)
     Int m_usedBlocksInBlob;  ///< total allocated blocks in this blob
     Int m_totalBlocksInBlob;  ///< total blocks in this blob (allocated + available)
     char* m_blockData;  ///< ptr to the blocks (really a MemoryPoolSingleBlock*)
@@ -1174,7 +1174,7 @@ void MemoryPoolBlob::initBlob(MemoryPool* owningPool, Int allocationCount) {
     Int rawBlockSize = MemoryPoolSingleBlock::calcRawBlockSize(m_owningPool->getAllocationSize());
     m_blockData = (char*)::sysAllocateDoNotZero(rawBlockSize * m_totalBlocksInBlob);  // throws on failure
 
-    // GeneralsX @tweak fnc12 13/12/2026 All the blocks are free; a block's header is written when it is first handed
+    // END @tweak fnc12 13/12/2026 All the blocks are free; a block's header is written when it is first handed
     // out (allocateSingleBlock), so the pages of blocks never used are never touched (Common/PoolBlobFreeList.h).
     m_freeList.reset(m_blockData, rawBlockSize, m_totalBlocksInBlob);
 #ifdef MEMORYPOOL_DEBUG

@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 10/12/2026 One question of the "Where is Zero Hour?" dialog (Common/GameDataPrompt.h): its
+// END @feature fnc12 10/12/2026 One question of the "Where is Zero Hour?" dialog (Common/GameDataPrompt.h): its
 // words (UTF-8), the folder the folder picker opens in (empty: the system's choice) and, when storePageUrl is set, a
 // button that opens that page in the browser and leaves the question open.
 

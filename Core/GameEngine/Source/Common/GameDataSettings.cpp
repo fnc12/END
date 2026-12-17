@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 10/12/2026 Where the player's Zero Hour is, remembered between starts
+// END @feature fnc12 10/12/2026 Where the player's Zero Hour is, remembered between starts
 // (Common/GameDataSettings.h).
 
 #include "Common/GameDataSettings.h"

@@ -247,7 +247,7 @@ class BaseHeightMapRenderObjClass : public RenderObjClass, public DX8_CleanupHoo
     WorldHeightMap* getMap() {
         return m_map;
     }  ///< returns object holding the heightmap samples - need this for fast access.
-    // GeneralsX @feature fnc12 16/12/2026 The road buffer's misplaced segments (TerrainVisual::getMisplacedRoadSegments).
+    // END @feature fnc12 16/12/2026 The road buffer's misplaced segments (TerrainVisual::getMisplacedRoadSegments).
     Bool getMisplacedRoadSegments(Int* segments, Int* misplaced, Real* farthest) const;
     Bool isClearLineOfSight(const Coord3D& pos, const Coord3D& posOther) const;
 

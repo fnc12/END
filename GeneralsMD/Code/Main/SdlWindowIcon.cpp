@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 10/12/2026 END's icon on the game's window on macOS and Linux (SdlWindowIcon.h).
+// END @feature fnc12 10/12/2026 END's icon on the game's window on macOS and Linux (SdlWindowIcon.h).
 
 #include "SdlWindowIcon.h"
 

@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @bugfix fnc12 10/12/2026 A message box answers Esc and Enter: the owner's report of 10/12/2026, the MAP
+// END @bugfix fnc12 10/12/2026 A message box answers Esc and Enter: the owner's report of 10/12/2026, the MAP
 // LINK box ("The map could not be opened: ...") has a single OK and neither key did anything. EA's message boxes
 // (MessageBox.wnd, QuitMessageBox.wnd, ExtendedMessageBox.wnd) take the keyboard focus but never handle a key, so the
 // key comes back to WindowTranslator unused; it asks this class before anything else acts on Esc or Enter.

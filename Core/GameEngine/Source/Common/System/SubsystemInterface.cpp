@@ -115,7 +115,7 @@ void SubsystemInterface::DRAW() {
     }
 }
 #else
-// GeneralsX @feature fnc12 07/12/2026 Each subsystem's update and draw is a phase of the frame hitch log, named after
+// END @feature fnc12 07/12/2026 Each subsystem's update and draw is a phase of the frame hitch log, named after
 // the subsystem (its class when it has no name).
 void SubsystemInterface::UPDATE() {
     if (!TheFrameHitchLog.isTimingThisThread()) {

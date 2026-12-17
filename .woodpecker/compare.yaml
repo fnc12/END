@@ -1,4 +1,4 @@
-# GeneralsX @build fnc12 11/12/2026 END's own CI: the cross-platform comparison of the replay and campaign tests (until
+# END @build fnc12 11/12/2026 END's own CI: the cross-platform comparison of the replay and campaign tests (until
 # 11/12/2026 the "Compare CRCs across platforms" job of GitHub's replay-tests-crossplatform.yml): every platform must
 # compute the same logic CRCs for every replay, the same name key table and the same CRC for every campaign mission
 # (scripts/qa/replays/compare-platform-results.sh). Runs on casablanca's host agent (label platform=linux-host) after
@@ -9,7 +9,7 @@
 # yet), waited for up to an hour; without it the comparison covers Linux and macOS and says so.
 # Pushes to master or dev and manual runs (game data).
 
-# GeneralsX @build fnc12 16/12/2026 Since END 0.1.5: pushes to master and dev run by themselves; a pull request runs
+# END @build fnc12 16/12/2026 Since END 0.1.5: pushes to master and dev run by themselves; a pull request runs
 # nothing by itself (it may be a stranger's code on our machines), its CI is a manual run on its branch
 # (docs/HOWTO/END-RELEASE.md, "Branches and pull requests").
 when:

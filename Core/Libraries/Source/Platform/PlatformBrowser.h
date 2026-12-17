@@ -48,7 +48,7 @@ namespace Platform {
 #endif
     }
 
-    // GeneralsX @feature fnc12 09/12/2026 Opens a link of an app's own scheme (tg://...) only when an app handles that
+    // END @feature fnc12 09/12/2026 Opens a link of an app's own scheme (tg://...) only when an app handles that
     // scheme, so the caller can fall back to a web link. macOS (NSWorkspace) reports a scheme nobody handles as a failure.
     // Windows offers the Store's "find an app" dialog instead, so there the scheme's registration (HKEY_CLASSES_ROOT\<scheme>
     // with "URL Protocol") is checked first; on Linux SDL reports success as soon as xdg-open started, so the desktop's

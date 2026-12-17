@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @bugfix fnc12 09/12/2026 Where a message box fitted to its words (GameClient/MessageBoxFit.h) puts its parts.
+// END @bugfix fnc12 09/12/2026 Where a message box fitted to its words (GameClient/MessageBoxFit.h) puts its parts.
 
 #pragma once
 

@@ -100,7 +100,7 @@ class NetworkInterface : public SubsystemInterface {
 
     virtual Int getAverageFPS() = 0;
     virtual Int getSlotAverageFPS(Int slot) = 0;
-    // GeneralsX @feature fnc12 07/12/2026 This player's average latency in seconds, as reported to the packet router
+    // END @feature fnc12 07/12/2026 This player's average latency in seconds, as reported to the packet router
     // (FrameMetrics): what the run-ahead is made of. For tests (Common/LanTest.h).
     virtual Real getAverageLatency() = 0;
 

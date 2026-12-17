@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @bugfix fnc12 11/12/2026 The resolutions the Options menu offers (Common/DisplayModeFilter.h).
+// END @bugfix fnc12 11/12/2026 The resolutions the Options menu offers (Common/DisplayModeFilter.h).
 
 #include "Common/DisplayModeFilter.h"
 

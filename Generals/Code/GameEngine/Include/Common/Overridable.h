@@ -42,7 +42,7 @@ class Overridable : public MemoryPoolObject {
     MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(Overridable, "Overridable")
 
   private:
-    // GeneralsX @refactor fnc12 07/12/2026 Default member initializers (as in Zero Hour's copy).
+    // END @refactor fnc12 07/12/2026 Default member initializers (as in Zero Hour's copy).
     Overridable* m_nextOverride = nullptr;
     Bool m_isOverride = false;
 
@@ -95,12 +95,12 @@ class Overridable : public MemoryPoolObject {
         m_isOverride = true;
     }
 
-    // GeneralsX @feature fnc12 07/12/2026 Whether this was made as an override (as in Zero Hour's copy of this file).
+    // END @feature fnc12 07/12/2026 Whether this was made as an override (as in Zero Hour's copy of this file).
     Bool isOverride() const {
         return m_isOverride;
     }
 
-    // GeneralsX @bugfix fnc12 07/12/2026 Puts back where this stands in its override chain: its next override and
+    // END @bugfix fnc12 07/12/2026 Puts back where this stands in its override chain: its next override and
     // whether it is one. A copy of another template's values (ThingTemplate::copyFrom, an ObjectReskin) took the
     // other's chain, so a map's reskinned unit was no longer marked as the map's own (an Object block completing it
     // made a second template) and kept a pointer into its original's overrides.

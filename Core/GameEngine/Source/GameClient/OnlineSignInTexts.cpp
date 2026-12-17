@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 09/12/2026 END online: the sign-in windows' words (GameClient/OnlineSignInTexts.h). The Russian
+// END @feature fnc12 09/12/2026 END online: the sign-in windows' words (GameClient/OnlineSignInTexts.h). The Russian
 // texts are \x escapes, so the file stays ASCII for every compiler.
 
 #include "GameClient/OnlineSignInTexts.h"

@@ -1,4 +1,4 @@
-// GeneralsX @feature fnc12 10/12/2026 Map links: a link that starts the game goes straight to its Skirmish screen
+// END @feature fnc12 10/12/2026 Map links: a link that starts the game goes straight to its Skirmish screen
 // (Core/GameEngine/Include/Common/MapLinkStartFlow.h).
 #include <catch2/catch_all.hpp>
 

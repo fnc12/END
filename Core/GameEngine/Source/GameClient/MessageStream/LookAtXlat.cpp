@@ -129,7 +129,7 @@ Bool LookAtTranslator::canScrollAtScreenEdge() const {
 }
 
 //-----------------------------------------------------------------------------
-// GeneralsX @feature fnc12 27/11/2026 Trackpad camera control (client-side camera only).
+// END @feature fnc12 27/11/2026 Trackpad camera control (client-side camera only).
 //-----------------------------------------------------------------------------
 /** World offset (x, y) of the terrain point under screen pixel p, or FALSE when p sees no terrain. */
 static Bool terrainAt(const ICoord2D& p, TrackpadGesture::Vec2& out) {
@@ -205,14 +205,14 @@ static void logCamera(const char* what, Real a, Real b) {
 }
 
 /** Pinch: zoom about the terrain point under the cursor (W3DView::zoomAt).
-	* GeneralsX @feature fnc12 27/11/2026 Anchored at the cursor instead of the screen centre. */
+	* END @feature fnc12 27/11/2026 Anchored at the cursor instead of the screen centre. */
 static void trackpadPinch(const ICoord2D& cursor, Real scale) {
     TheTacticalView->userZoomAt(TrackpadGesture::pinchZoomHeightDelta(TheTacticalView->getHeightAboveGround(), scale),
                                 &cursor);
     logCamera("pinch", scale, 0.0f);
 }
 
-/** GeneralsX @feature fnc12 27/11/2026 Testing aid, off unless GENERALSX_TRACKPAD_TEST_PINCH is set
+/** END @feature fnc12 27/11/2026 Testing aid, off unless GENERALSX_TRACKPAD_TEST_PINCH is set
 	* (see TrackpadGesture::TestPinch): pinches by itself once a match is running, through the same
 	* path as a real pinch. Client-side camera only, like the gesture. */
 static void trackpadTestPinchTick(const ICoord2D& cursor) {
@@ -547,7 +547,7 @@ GameMessageDisposition LookAtTranslator::translateGameMessage(const GameMessage*
         case GameMessage::MSG_RAW_MOUSE_WHEEL: {
             m_lastMouseMoveTimeMsec = timeGetTime();
 
-            // GeneralsX @feature fnc12 27/11/2026 Trackpad pan / pinch (argument 3 = kind). The
+            // END @feature fnc12 27/11/2026 Trackpad pan / pinch (argument 3 = kind). The
             // WindowTranslator already gave list boxes their turn and destroyed the message in
             // the shell; check again because it lets everything through while the mouse is locked.
             if (msg->getArgumentCount() > 3) {
@@ -589,7 +589,7 @@ GameMessageDisposition LookAtTranslator::translateGameMessage(const GameMessage*
         //-----------------------------------------------------------------------------
         case GameMessage::MSG_FRAME_TICK: {
             trackpadTestPinchTick(
-                m_currentPos);  // GeneralsX @feature fnc12 27/11/2026 off unless GENERALSX_TRACKPAD_TEST_PINCH is set
+                m_currentPos);  // END @feature fnc12 27/11/2026 off unless GENERALSX_TRACKPAD_TEST_PINCH is set
 
             Coord2D offset = {0, 0};
 

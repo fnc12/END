@@ -34,7 +34,7 @@ class PolygonTrigger;
 class ThingTemplate;
 class UnicodeString;
 
-// GeneralsX @feature fnc12 02/12/2026 The engine's implementations of the END trigger function table
+// END @feature fnc12 02/12/2026 The engine's implementations of the END trigger function table
 // (docs/WORKDIR/planning/END-TRIGGERS-DESIGN.md 4, 11, 13): areas, objects, players, object types, the oil
 // actions, messages, radar events, the players of objects, and the live value behind DepositAmount (the live deposit table). Each entry of
 // the table that the trigger library does not compute itself is paired with its implementation by
@@ -128,13 +128,13 @@ class EndTriggerFunctions : public etg::EngineFunctions {
 
     std::int32_t messageToAll(const etg::Program& program, std::span<const std::int32_t> arguments);
 
-    // GeneralsX @feature fnc12 03/12/2026 radar.create_event: Radar::createEvent at the object's position.
+    // END @feature fnc12 03/12/2026 radar.create_event: Radar::createEvent at the object's position.
     std::int32_t createRadarEvent(const etg::Program& program, std::span<const std::int32_t> arguments);
 
-    // GeneralsX @feature fnc12 03/12/2026 object.controlling_player: Object::getControllingPlayer's index.
+    // END @feature fnc12 03/12/2026 object.controlling_player: Object::getControllingPlayer's index.
     std::int32_t objectControllingPlayer(const etg::Program& program, std::span<const std::int32_t> arguments);
 
-    // GeneralsX @feature fnc12 03/12/2026 player.is_playable_side: Player::isPlayableSide.
+    // END @feature fnc12 03/12/2026 player.is_playable_side: Player::isPlayableSide.
     std::int32_t playerIsPlayableSide(const etg::Program& program, std::span<const std::int32_t> arguments);
 
     // The object of an object value (an object ID), DESTROYED ones included; null when it no longer

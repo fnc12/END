@@ -1,4 +1,4 @@
-// GeneralsX @bugfix fnc12 10/12/2026 The resolution of a game with none in Options.ini: the desktop's, not 800x600
+// END @bugfix fnc12 10/12/2026 The resolution of a game with none in Options.ini: the desktop's, not 800x600
 // (Core/GameEngine/Include/Common/DefaultResolutionChoice.h).
 #include <catch2/catch_all.hpp>
 

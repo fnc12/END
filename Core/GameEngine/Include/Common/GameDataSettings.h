@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 10/12/2026 Where the player's Zero Hour is, remembered between starts in a small file of
+// END @feature fnc12 10/12/2026 Where the player's Zero Hour is, remembered between starts in a small file of
 // END's own, outside the app so it outlives reinstalling END:
 // - macOS: ~/Library/Application Support/END/Settings.ini
 // - Windows: %APPDATA%\END\Settings.ini

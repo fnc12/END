@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @bugfix fnc12 11/12/2026 The countdown of the resolution dialog (GameClient/ResolutionConfirmation.h).
+// END @bugfix fnc12 11/12/2026 The countdown of the resolution dialog (GameClient/ResolutionConfirmation.h).
 
 #include "GameClient/ResolutionConfirmation.h"
 

@@ -1,4 +1,4 @@
-// GeneralsX @performance fnc12 14/12/2026 The pathfinder's answers of checkForMovement within one search
+// END @performance fnc12 14/12/2026 The pathfinder's answers of checkForMovement within one search
 // (Core/GameEngine/Include/GameLogic/Pathfinder/MovementCheckCache.h). A stale or mixed up answer would change paths and
 // desync games, so an answer must only come back for exactly the same question in the same search.
 #include <catch2/catch_all.hpp>

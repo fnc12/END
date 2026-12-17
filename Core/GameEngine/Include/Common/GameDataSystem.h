@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 08/12/2026 What GameDataLocator asks of the system: environment variables, the
+// END @feature fnc12 08/12/2026 What GameDataLocator asks of the system: environment variables, the
 // registry (Windows), files and folders. The game uses HostGameDataSystem (Core/GameEngineDevice); the unit tests
 // a fake one with a made-up Steam install (Tests/Catch2/game_data_locator_tests.cpp). Paths are UTF-8 text with "/"
 // or "\\" between folders.
@@ -53,7 +53,7 @@ class GameDataSystem {
     // The folder of the game's executable; empty when unknown.
     virtual std::string executableDirectory() const = 0;
 
-    // GeneralsX @feature fnc12 10/12/2026 Writes the whole file atomically (a temporary file next to it, then renamed
+    // END @feature fnc12 10/12/2026 Writes the whole file atomically (a temporary file next to it, then renamed
     // over it, so a crash never leaves half a file), making its folders first; false when it could not.
     virtual bool writeTextFile(std::string_view path, std::string_view text) const = 0;
 };

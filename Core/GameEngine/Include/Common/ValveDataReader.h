@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 08/12/2026 Reads a Valve KeyValues text file (Steam's libraryfolders.vdf, an
+// END @feature fnc12 08/12/2026 Reads a Valve KeyValues text file (Steam's libraryfolders.vdf, an
 // appmanifest_<app>.acf): "key" "text" pairs and "key" { ... } blocks, // comments, the escapes \\ \" \n \t in
 // quoted strings. The whole file is one block (its top entries). Malformed text (an unclosed block or string) gives
 // nullopt. GameDataLocator finds the player's Steam libraries and Zero Hour's folder with it.

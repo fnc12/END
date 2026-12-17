@@ -16,20 +16,20 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 08/12/2026 What Esc (MSG_META_OPTIONS) acts on in a game: the topmost thing first. An open
+// END @feature fnc12 08/12/2026 What Esc (MSG_META_OPTIONS) acts on in a game: the topmost thing first. An open
 // pause menu is closed; otherwise the first open window over the game (the player list Tab opens, the General's Powers
 // window, ...) is closed; only with none of them open does Esc open the pause menu. These windows do not take the
 // keyboard focus, so their own Esc handlers never see the key: Esc reaches CommandTranslator as MSG_META_OPTIONS.
 // The owner's playtest of 08/12/2026: Esc on the Tab player list opened the pause menu over it.
-// GeneralsX @feature fnc12 09/12/2026 In the shell, Esc presses the Back (or Cancel) button of the screen on top
+// END @feature fnc12 09/12/2026 In the shell, Esc presses the Back (or Cancel) button of the screen on top
 // (shellBackButton). EA wrote an Esc handler for each shell screen by hand and the main menu has none, so Esc did
 // nothing on its submenus (the owner's playtest of 09/12/2026: Esc on MULTIPLAYER). The engine side, which finds
 // the buttons and presses the chosen one: GameClient/ShellEscape.h.
-// GeneralsX @bugfix fnc12 10/12/2026 A message box (EA's MessageBox.wnd, QuitMessageBox.wnd, ExtendedMessageBox.wnd)
+// END @bugfix fnc12 10/12/2026 A message box (EA's MessageBox.wnd, QuitMessageBox.wnd, ExtendedMessageBox.wnd)
 // answers Esc and Enter (messageBoxButton): the box takes the keyboard focus but EA never handled a key on it, so the
 // MAP LINK box's single OK button (and every other OK-only box) could only be clicked. The engine side, which finds
 // the buttons of the modal box on top and presses the chosen one: GameClient/MessageBoxKeys.h.
-// GeneralsX @feature fnc12 10/12/2026 A close button counts as a Back button: the GeneralsX settings window, opened
+// END @feature fnc12 10/12/2026 A close button counts as a Back button: the GeneralsX settings window, opened
 // over the Options menu, cancels with its ButtonClose (the window file is shared with the base game, so the name stays).
 // Standalone (no engine types): Tests/Catch2/escape_routing_tests.cpp.
 

@@ -1,4 +1,4 @@
-// GeneralsX @build fnc12 21/11/2026 Round trips through CompressionManager (maps, saves and
+// END @build fnc12 21/11/2026 Round trips through CompressionManager (maps, saves and
 // replays use it). Data is generated here; no game assets are needed.
 #include <catch2/catch_all.hpp>
 

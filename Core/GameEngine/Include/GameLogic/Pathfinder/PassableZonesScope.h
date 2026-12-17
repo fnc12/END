@@ -20,7 +20,7 @@
 
 #include "GameLogic/Pathfinder/PathfindZoneManager.h"
 
-/// GeneralsX @bugfix fnc12 17/12/2026 The zone blocks a search marks passable (along its hierarchical path) stay so
+/// END @bugfix fnc12 17/12/2026 The zone blocks a search marks passable (along its hierarchical path) stay so
 /// only while that search runs: when the scope ends every block is passable again. The marks are not saved, and
 /// straight line walks outside a search read them (Pathfinder::mayLineWalkEnter), so a mark left behind made a game
 /// loaded from a save go on differently from the saved one once ground units got hierarchical paths.

@@ -103,7 +103,7 @@ class GameSpyLoginPreferences : public UserPreferences {
     AsciiStringList getEmails();
 
   private:
-    // GeneralsX @refactor fnc12 15/12/2026 Style: using, not typedef (AGENTS.md).
+    // END @refactor fnc12 15/12/2026 Style: using, not typedef (AGENTS.md).
     using PassMap = std::map<AsciiString, AsciiString>;
     using DateMap = std::map<AsciiString, AsciiString>;
     using NickMap = std::map<AsciiString, AsciiStringList>;

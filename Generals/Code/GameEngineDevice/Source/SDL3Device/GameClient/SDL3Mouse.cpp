@@ -845,7 +845,7 @@ void SDL3Mouse::scaleMouseCoordinates(float rawX, float rawY, Uint32 windowID, i
 }
 
 /**
- * GeneralsX @feature fnc12 27/11/2026 Game pixels per SDL window point, using the same aspect-fit
+ * END @feature fnc12 27/11/2026 Game pixels per SDL window point, using the same aspect-fit
  * viewport as scaleMouseCoordinates() (trackpad deltas are in window points).
  */
 void SDL3Mouse::gamePixelsPerPoint(Uint32 windowID, float& scaleX, float& scaleY) {
@@ -883,7 +883,7 @@ void SDL3Mouse::gamePixelsPerPoint(Uint32 windowID, float& scaleX, float& scaleY
 }
 
 /**
- * GeneralsX @feature fnc12 27/11/2026 Native macOS trackpad camera control.
+ * END @feature fnc12 27/11/2026 Native macOS trackpad camera control.
  * Pan: the macOS scroll monitor's event (precise two-finger scroll, MacTrackpad.h) -> gesture PAN
  * with the content delta in game pixels. Pinch: SDL_EVENT_PINCH_UPDATE -> gesture PINCH with the
  * scale change. Both at the current cursor position, like the wheel. macOS only: on other platforms
@@ -953,7 +953,7 @@ void SDL3Mouse::addSDLEvent(SDL_Event* event) {
     }
 
     // Filter only mouse-related events
-    // GeneralsX @feature fnc12 27/11/2026 plus macOS trackpad pan/pinch (see translateTrackpadEvent)
+    // END @feature fnc12 27/11/2026 plus macOS trackpad pan/pinch (see translateTrackpadEvent)
 #if GENERALSX_MAC_TRACKPAD
     const bool isTrackpadEvent =
         (event->type == MacTrackpad::panEventType() && event->type != 0) || event->type == SDL_EVENT_PINCH_UPDATE;
@@ -1003,7 +1003,7 @@ void SDL3Mouse::translateEvent(UnsignedInt eventIndex, MouseIO* result) {
     float rawX = 0.0f, rawY = 0.0f;
     Uint32 windowID = 0;
 
-    // GeneralsX @feature fnc12 27/11/2026 Event slots are reused: only trackpad events set a gesture.
+    // END @feature fnc12 27/11/2026 Event slots are reused: only trackpad events set a gesture.
     result->gesture = MOUSE_GESTURE_NONE;
     result->gestureX = 0.0f;
     result->gestureY = 0.0f;
@@ -1030,7 +1030,7 @@ void SDL3Mouse::translateEvent(UnsignedInt eventIndex, MouseIO* result) {
             windowID = event.wheel.windowID;
             break;
         default:
-            // GeneralsX @feature fnc12 27/11/2026 macOS trackpad pan / pinch
+            // END @feature fnc12 27/11/2026 macOS trackpad pan / pinch
             if (translateTrackpadEvent(event, result, rawX, rawY, windowID)) {
                 break;
             }

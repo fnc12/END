@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 09/12/2026 Map links from the web: why a link's map could not be opened (MapLinkDialog,
+// END @feature fnc12 09/12/2026 Map links from the web: why a link's map could not be opened (MapLinkDialog,
 // MapLinkTexts).
 
 #pragma once

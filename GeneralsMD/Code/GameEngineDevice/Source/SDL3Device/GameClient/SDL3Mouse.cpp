@@ -468,7 +468,7 @@ void SDL3Mouse::setCursor(MouseCursor cursor) {
     m_currentCursor = cursor;
 }
 
-// GeneralsX @bugfix fnc12 08/12/2026 Also the tooltip at the cursor, as W3DMouse::draw does on Windows: the
+// END @bugfix fnc12 08/12/2026 Also the tooltip at the cursor, as W3DMouse::draw does on Windows: the
 // SDL3 mouse (macOS, Linux) set it (the hover tooltip of an object, InGameUI::createMouseoverHint; a menu's)
 // but never drew it, so no object showed its name under the cursor there.
 void SDL3Mouse::draw() {
@@ -526,7 +526,7 @@ void SDL3Mouse::setVisibility(Bool visible) {
 }
 
 /**
- * GeneralsX @feature fnc12 15/12/2026 A side button's press and release added to the buffer as SDL delivers them
+ * END @feature fnc12 15/12/2026 A side button's press and release added to the buffer as SDL delivers them
  * (GameClient/Mouse.h), at the pointer's position in the game's window.
  */
 Bool SDL3Mouse::simulateSideButtonClick(MouseSideButton mouseSideButton) {
@@ -770,7 +770,7 @@ void SDL3Mouse::translateButtonEvent(const SDL_MouseButtonEvent& event, MouseIO*
             result->middleFrame = currentFrame;  // GeneralsX @bugfix felipebraz 18/02/2026 Track frame for replay
             break;
 
-        // GeneralsX @feature fnc12 15/12/2026 The side buttons (GameClient/MouseSideButton.h): X1 is Back, X2
+        // END @feature fnc12 15/12/2026 The side buttons (GameClient/MouseSideButton.h): X1 is Back, X2
         // Forward, on the press (a quick second press too); the release only moves the pointer.
         case SDL_BUTTON_X1:
             if (event.down) {
@@ -893,7 +893,7 @@ void SDL3Mouse::scaleMouseCoordinates(float rawX, float rawY, Uint32 windowID, i
 }
 
 /**
- * GeneralsX @feature fnc12 27/11/2026 Game pixels per SDL window point, using the same aspect-fit
+ * END @feature fnc12 27/11/2026 Game pixels per SDL window point, using the same aspect-fit
  * viewport as scaleMouseCoordinates() (trackpad deltas are in window points).
  */
 void SDL3Mouse::gamePixelsPerPoint(Uint32 windowID, float& scaleX, float& scaleY) {
@@ -931,7 +931,7 @@ void SDL3Mouse::gamePixelsPerPoint(Uint32 windowID, float& scaleX, float& scaleY
 }
 
 /**
- * GeneralsX @feature fnc12 27/11/2026 Native macOS trackpad camera control.
+ * END @feature fnc12 27/11/2026 Native macOS trackpad camera control.
  * Pan: the macOS scroll monitor's event (precise two-finger scroll, MacTrackpad.h) -> gesture PAN
  * with the content delta in game pixels. Pinch: SDL_EVENT_PINCH_UPDATE -> gesture PINCH with the
  * scale change. Both at the current cursor position, like the wheel. macOS only: on other platforms
@@ -1001,7 +1001,7 @@ void SDL3Mouse::addSDLEvent(SDL_Event* event) {
     }
 
     // Filter only mouse-related events
-    // GeneralsX @feature fnc12 27/11/2026 plus macOS trackpad pan/pinch (see translateTrackpadEvent)
+    // END @feature fnc12 27/11/2026 plus macOS trackpad pan/pinch (see translateTrackpadEvent)
 #if GENERALSX_MAC_TRACKPAD
     const bool isTrackpadEvent =
         (event->type == MacTrackpad::panEventType() && event->type != 0) || event->type == SDL_EVENT_PINCH_UPDATE;
@@ -1051,11 +1051,11 @@ void SDL3Mouse::translateEvent(UnsignedInt eventIndex, MouseIO* result) {
     float rawX = 0.0f, rawY = 0.0f;
     Uint32 windowID = 0;
 
-    // GeneralsX @feature fnc12 27/11/2026 Event slots are reused: only trackpad events set a gesture.
+    // END @feature fnc12 27/11/2026 Event slots are reused: only trackpad events set a gesture.
     result->gesture = MOUSE_GESTURE_NONE;
     result->gestureX = 0.0f;
     result->gestureY = 0.0f;
-    // GeneralsX @feature fnc12 15/12/2026 Only a side button press sets a side button.
+    // END @feature fnc12 15/12/2026 Only a side button press sets a side button.
     result->sideButton = MouseSideButton::None;
 
     // Switch on event type and delegate to appropriate translation method
@@ -1080,7 +1080,7 @@ void SDL3Mouse::translateEvent(UnsignedInt eventIndex, MouseIO* result) {
             windowID = event.wheel.windowID;
             break;
         default:
-            // GeneralsX @feature fnc12 27/11/2026 macOS trackpad pan / pinch
+            // END @feature fnc12 27/11/2026 macOS trackpad pan / pinch
             if (translateTrackpadEvent(event, result, rawX, rawY, windowID)) {
                 break;
             }

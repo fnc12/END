@@ -232,7 +232,7 @@ class CellAndObjectIntersection  // not MPO: we allocate these in arrays
         return m_nextCoi;
     }
 
-    // GeneralsX @bugfix fnc12 04/12/2026 Only for PartitionData::friend_xferTouchedCells: refer to the cell and the
+    // END @bugfix fnc12 04/12/2026 Only for PartitionData::friend_xferTouchedCells: refer to the cell and the
     // module without joining the cell's list yet (PartitionManager::xfer links the cell lists in their saved order).
     void friend_setCoverageForLoad(PartitionCell* cell, PartitionData* module);
 
@@ -566,7 +566,7 @@ class PartitionData : public MemoryPoolObject {
         return m_shroudednessPrevious[playerIndex];
     }
 
-    // GeneralsX @bugfix fnc12 04/12/2026 Only for PartitionManager::xfer (version 3): the last cell, the dirty status
+    // END @bugfix fnc12 04/12/2026 Only for PartitionManager::xfer (version 3): the last cell, the dirty status
     // and the touched cells in the order of the COI array. On load the COIs are not in their cells' lists yet.
     void friend_xferTouchedCells(Xfer& xfer);
     CellAndObjectIntersection*

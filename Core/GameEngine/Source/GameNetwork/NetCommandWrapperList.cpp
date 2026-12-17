@@ -200,7 +200,7 @@ NetCommandList* NetCommandWrapperList::getReadyCommands() {
         if (temp->isComplete()) {
             NetCommandRef* msg =
                 NetPacket::ConstructNetCommandMsgFromRawData(temp->getRawData(), temp->getRawDataLength());
-            // GeneralsX @bugfix fnc12 07/12/2026 A malformed wrapped command is dropped (NetPacketValidator).
+            // END @bugfix fnc12 07/12/2026 A malformed wrapped command is dropped (NetPacketValidator).
             if (msg != nullptr) {
                 NetCommandRef* ret = retlist->addMessage(msg->getCommand());
                 if (ret != nullptr) {

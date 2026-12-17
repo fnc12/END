@@ -38,11 +38,11 @@
 #include "GameNetwork/OnlineRelay.h"
 
 #if defined(_WIN32) && defined(_MSC_VER)
-// GeneralsX @refactor fnc12 07/12/2026 using instead of typedef.
+// END @refactor fnc12 07/12/2026 using instead of typedef.
 using socklen_t = int;
 #endif
 
-// GeneralsX @feature fnc12 07/12/2026 END online: "would block", the error a full send buffer gives.
+// END @feature fnc12 07/12/2026 END online: "would block", the error a full send buffer gives.
 #ifdef _WIN32
 static constexpr Int OnlineRelayWouldBlock = WSAEWOULDBLOCK;
 #else
@@ -157,7 +157,7 @@ UDP::UDP() {
 }
 
 UDP::~UDP() {
-    // GeneralsX @feature fnc12 07/12/2026 END online (GameNetwork/OnlineRelay.h).
+    // END @feature fnc12 07/12/2026 END online (GameNetwork/OnlineRelay.h).
     if (viaOnlineRelay) {
         TheOnlineRelay.closePort(myPort);
         return;
@@ -192,7 +192,7 @@ Int UDP::Bind(const char* Host, UnsignedShort port) {
 // You must call bind, implicit binding is for sissies
 //   Well... you can get implicit binding if you pass 0 for either arg
 Int UDP::Bind(UnsignedInt IP, UnsignedShort Port) {
-    // GeneralsX @feature fnc12 07/12/2026 END online: while the relay is active, the port is opened on the
+    // END @feature fnc12 07/12/2026 END online: while the relay is active, the port is opened on the
     // relay server at the game's virtual address; no socket of this machine is used (GameNetwork/OnlineRelay.h).
     if (TheOnlineRelay.isActive()) {
         viaOnlineRelay = TRUE;
@@ -322,7 +322,7 @@ Int UDP::SetBlocking(Int block) {
 }
 
 Int UDP::Write(const unsigned char* msg, UnsignedInt len, UnsignedInt IP, UnsignedShort port) {
-    // GeneralsX @feature fnc12 07/12/2026 END online (GameNetwork/OnlineRelay.h).
+    // END @feature fnc12 07/12/2026 END online (GameNetwork/OnlineRelay.h).
     if (viaOnlineRelay) {
         if ((IP == 0) || (port == 0)) {
             return ADDRNOTAVAIL;
@@ -388,7 +388,7 @@ Int UDP::Write(const unsigned char* msg, UnsignedInt len, UnsignedInt IP, Unsign
 }
 
 Int UDP::Read(unsigned char* msg, UnsignedInt len, sockaddr_in* from) {
-    // GeneralsX @feature fnc12 07/12/2026 END online (GameNetwork/OnlineRelay.h).
+    // END @feature fnc12 07/12/2026 END online (GameNetwork/OnlineRelay.h).
     if (viaOnlineRelay) {
         UnsignedInt sourceIP = 0;
         UnsignedShort sourcePort = 0;

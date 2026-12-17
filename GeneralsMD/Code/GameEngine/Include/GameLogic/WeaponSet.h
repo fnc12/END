@@ -174,7 +174,7 @@ class WeaponTemplateSet {
 
 //-------------------------------------------------------------------------------------------------
 using WeaponTemplateSetVector =
-    std::vector<WeaponTemplateSet>;  // GeneralsX @refactor fnc12 07/12/2026 using, not typedef
+    std::vector<WeaponTemplateSet>;  // END @refactor fnc12 07/12/2026 using, not typedef
 
 //-------------------------------------------------------------------------------------------------
 enum WeaponChoiceCriteria CPP_11( : Int){
@@ -212,7 +212,7 @@ class WeaponSet : public Snapshot {
     Bool m_hasDamageWeapon;
 
     Bool isAnyWithinTargetPitch(const Object* source, const Object* victim) const;
-    // GeneralsX @feature fnc12 07/12/2026 A ground target: Weapon::isWithinTargetPitch(const Object&, const Coord3D&).
+    // END @feature fnc12 07/12/2026 A ground target: Weapon::isWithinTargetPitch(const Object&, const Coord3D&).
     Bool isAnyWithinTargetPitch(const Object& source, const Coord3D& position) const;
 
   protected:

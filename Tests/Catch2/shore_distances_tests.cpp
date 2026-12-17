@@ -1,4 +1,4 @@
-// GeneralsX @bugfix fnc12 15/12/2026 Each water cell's distance to the shore
+// END @bugfix fnc12 15/12/2026 Each water cell's distance to the shore
 // (Core/GameEngine/Include/GameLogic/Pathfinder/ShoreDistances.h), the ships' clearance: the owner's Bay of Pigs playtest of
 // 15/12/2026, ships sailed along the coasts on the beach because the pathfinder took a ship as a point on the water cells.
 #include <catch2/catch_all.hpp>

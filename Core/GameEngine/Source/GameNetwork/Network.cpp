@@ -232,7 +232,7 @@ class Network : public NetworkInterface {
     // CRC info
     Bool m_checkCRCsThisFrame;
     Bool m_sawCRCMismatch;
-    // GeneralsX @refactor fnc12 07/12/2026 std::array instead of a C array.
+    // END @refactor fnc12 07/12/2026 std::array instead of a C array.
     std::array<std::vector<UnsignedInt>, MAX_SLOTS> m_CRC;
     std::list<Int> m_playersToDisconnect;
     GameWindow* m_messageWindow;
@@ -692,7 +692,7 @@ void Network::processRunAheadCommand(NetRunAheadCommandMsg* msg) {
     if (frameGrouping > 500) {
         frameGrouping = 500;  // Max of a half a second.
     }
-    // GeneralsX @tweak fnc12 07/12/2026 Online (GameNetwork/OnlineRelay.h) a connection sends at least once per logic
+    // END @tweak fnc12 07/12/2026 Online (GameNetwork/OnlineRelay.h) a connection sends at least once per logic
     // frame. The grouping saves packets on a LAN, but the measured latency includes the wait it adds, and the
     // run-ahead grows with the latency and the grouping with the run-ahead: through the relay 4 players at 150 ms
     // settled on 23 frames (770 ms of input delay). The relay carries small frames over one TCP connection, so

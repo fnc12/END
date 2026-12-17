@@ -810,7 +810,7 @@ void W3DView::updateCameraTransform() {
 }
 
 //-------------------------------------------------------------------------------------------------
-// GeneralsX @refactor fnc12 27/11/2026 The camera position of updateCameraTransform, kept above the
+// END @refactor fnc12 27/11/2026 The camera position of updateCameraTransform, kept above the
 // terrain; split out so the pinch anchoring (zoomAt) builds the very same camera.
 //-------------------------------------------------------------------------------------------------
 void W3DView::buildClippedCameraPosition(Vector3& sourcePos, Vector3& targetPos) {
@@ -2107,7 +2107,7 @@ void W3DView::scrollBy(const Coord2D* delta) {
 }
 
 //-------------------------------------------------------------------------------------------------
-// GeneralsX @feature fnc12 27/11/2026 Trackpad pan: scroll by a delta already in WORLD units (the
+// END @feature fnc12 27/11/2026 Trackpad pan: scroll by a delta already in WORLD units (the
 // caller measured it on the terrain under the cursor), otherwise the same as scrollBy above.
 //-------------------------------------------------------------------------------------------------
 void W3DView::scrollByWorld(const Coord2D* worldDelta) {
@@ -2123,7 +2123,7 @@ void W3DView::scrollByWorld(const Coord2D* worldDelta) {
 }
 
 //-------------------------------------------------------------------------------------------------
-// GeneralsX @feature fnc12 27/11/2026 Trackpad pinch: point the 3D camera at the current camera
+// END @feature fnc12 27/11/2026 Trackpad pinch: point the 3D camera at the current camera
 // state right away, only for picking (screenToTerrain, getPickRay). Unlike updateCameraTransform it
 // leaves the camera shaker clock, the terrain, the clip planes and the radar alone; the next
 // update() rebuilds the camera fully (m_recalcCamera). Same shaker angles as the last frame.
@@ -2146,7 +2146,7 @@ void W3DView::setPickCameraTransform() {
 }
 
 //-------------------------------------------------------------------------------------------------
-// GeneralsX @feature fnc12 27/11/2026 Trackpad pinch zoom anchored at the cursor: the terrain point
+// END @feature fnc12 27/11/2026 Trackpad pinch zoom anchored at the cursor: the terrain point
 // under the anchor pixel stays under it, like maps in every Mac app. See TrackpadGesture.h.
 //
 // A user zoom only sets the desired height; update() then eases the real zoom (m_zoom) towards it
@@ -2588,7 +2588,7 @@ Drawable* W3DView::pickDrawable(const ICoord2D* screen, Bool forceAttack, PickTy
     Vector3 rayStart, rayEnd;
     getPickRay(screen, &rayStart, &rayEnd);
 
-    // GeneralsX @refactor fnc12 06/12/2026 No abbreviation: lineSegment.
+    // END @refactor fnc12 06/12/2026 No abbreviation: lineSegment.
     LineSegClass lineSegment;
     lineSegment.Set(rayStart, rayEnd);
 
@@ -2616,7 +2616,7 @@ Drawable* W3DView::pickDrawable(const ICoord2D* screen, Bool forceAttack, PickTy
         draw = drawInfo->m_drawable;
     }
 
-    // GeneralsX @feature fnc12 06/12/2026 No model hit: a selectable structure whose geometry the ray passes through
+    // END @feature fnc12 06/12/2026 No model hit: a selectable structure whose geometry the ray passes through
     // (StructureGeometryPick: a building with translucent walls, the tech shipyard's hangar).
     if (draw == nullptr && (pickType & PICK_TYPE_SELECTABLE)) {
         const StructureGeometryPick structureGeometryPick(rayStart, rayEnd);

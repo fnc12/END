@@ -1,4 +1,4 @@
-// GeneralsX @bugfix fnc12 11/12/2026 END online: the game keeps its datagrams within the relay's limits
+// END @bugfix fnc12 11/12/2026 END online: the game keeps its datagrams within the relay's limits
 // (end_online::RelaySendPacer). The CI's 4-player online test failed in the lobby: the host sent the map to three
 // players at once, the relay dropped what was over its limits, the host's file transfer resent it, and the relay
 // disconnected the host ("Too much traffic.") before the game started.

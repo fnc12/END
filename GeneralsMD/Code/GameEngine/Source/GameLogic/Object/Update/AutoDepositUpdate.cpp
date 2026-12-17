@@ -148,7 +148,7 @@ UpdateSleepTime AutoDepositUpdate::update() {
         }
         m_depositOnFrame = TheGameLogic->getFrame() + modData->m_depositFrame;
 
-        // GeneralsX @feature fnc12 02/12/2026 The live deposit table's amount of the type (scripts and triggers may change it).
+        // END @feature fnc12 02/12/2026 The live deposit table's amount of the type (scripts and triggers may change it).
         const Int income = getIncome();
         if (getObject()->isNeutralControlled() || income <= 0) {
             return UPDATE_SLEEP_NONE;
@@ -195,7 +195,7 @@ UpdateSleepTime AutoDepositUpdate::update() {
 }
 
 //------------------------------------------------------------------------------------------------
-// GeneralsX @feature fnc12 02/12/2026 The live deposit table's amount of the object's type, whoever owns
+// END @feature fnc12 02/12/2026 The live deposit table's amount of the object's type, whoever owns
 // it (END-TRIGGERS-DESIGN.md 8.2). The table is built at every map load before any object exists, so
 // every type with an AutoDepositUpdate has its entry.
 Int AutoDepositUpdate::getIncome() const {
@@ -220,7 +220,7 @@ Int AutoDepositUpdate::getUpgradedSupplyBoost() const {
     }
 
     // Loop through the upgrade pairs and see if an upgrade is present that adds supply boost
-    // GeneralsX @refactor fnc12 02/12/2026 A range for over references instead of copying each pair.
+    // END @refactor fnc12 02/12/2026 A range for over references instead of copying each pair.
     for (const upgradePair& info: getAutoDepositUpdateModuleData()->m_upgradeBoost) {
         // Check if the player has the desired upgrade. If so return the boost
         static const UpgradeTemplate* upgradeTemplate = TheUpgradeCenter->findUpgrade(info.type.c_str());
@@ -246,8 +246,8 @@ void AutoDepositUpdate::crc(Xfer* xfer) {
 	* Version Info:
 	* 1: Initial version
 	* 2: m_initialized
-	* 3: GeneralsX @feature fnc12 28/11/2026 the income set by scripts
-	* 4: GeneralsX @feature fnc12 02/12/2026 without them: the income is the live deposit table's
+	* 3: END @feature fnc12 28/11/2026 the income set by scripts
+	* 4: END @feature fnc12 02/12/2026 without them: the income is the live deposit table's
 	*    (LiveDepositTable, saved on its own); a version 3 save's two ints are read and dropped */
 // ------------------------------------------------------------------------------------------------
 void AutoDepositUpdate::xfer(Xfer* xfer) {
@@ -288,7 +288,7 @@ void AutoDepositUpdate::loadPostProcess() {
 }
 
 // ------------------------------------------------------------------------------------------------
-// GeneralsX @feature fnc12 28/11/2026 AutoDepositIncomeFilter (see AutoDepositUpdate.h)
+// END @feature fnc12 28/11/2026 AutoDepositIncomeFilter (see AutoDepositUpdate.h)
 // ------------------------------------------------------------------------------------------------
 AutoDepositIncomeFilter::AutoDepositIncomeFilter(const AsciiString& objectType) : m_anyType(objectType.isEmpty()) {
     if (m_anyType) {

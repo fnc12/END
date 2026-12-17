@@ -1,4 +1,4 @@
-// GeneralsX @feature fnc12 09/12/2026 END online: the sign-in windows' flow (GameClient/OnlineSignInWindows.h), Esc in each
+// END @feature fnc12 09/12/2026 END online: the sign-in windows' flow (GameClient/OnlineSignInWindows.h), Esc in each
 // of them (through EscapeRouting), and their words in English and Russian (GameClient/OnlineSignInTexts.h).
 #include <catch2/catch_all.hpp>
 
@@ -96,7 +96,7 @@ TEST_CASE("sign-in windows: Esc presses Cancel in every window (the topmost wind
     }
 }
 
-// GeneralsX @feature fnc12 12/12/2026 Apple and Google: their own window with OPEN BROWSER and COPY LINK, then waiting.
+// END @feature fnc12 12/12/2026 Apple and Google: their own window with OPEN BROWSER and COPY LINK, then waiting.
 TEST_CASE("sign-in windows: Apple and Google go to the browser's window; Open browser waits and keeps Copy link") {
     OnlineSignInWindows windows;
     windows.showProgress();

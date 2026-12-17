@@ -1,4 +1,4 @@
-// GeneralsX @feature fnc12 13/12/2026 A game's options string split into its entries (GameNetwork/GameOptionsReader.h):
+// END @feature fnc12 13/12/2026 A game's options string split into its entries (GameNetwork/GameOptionsReader.h):
 // a key from a newer game or host is skipped, so a 0.1.1 client still reads the rest.
 #include <catch2/catch_all.hpp>
 

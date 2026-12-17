@@ -511,7 +511,7 @@ W3DDisplay::~W3DDisplay() {
         m_2DRender = nullptr;
     }
 
-    // GeneralsX @feature fnc12 07/12/2026 The ModelCameo textures, before WW3D shuts down.
+    // END @feature fnc12 07/12/2026 The ModelCameo textures, before WW3D shuts down.
     m_modelCameoTextures.releaseAll();
 
     //
@@ -655,7 +655,7 @@ static void SDL3_ApplyWindowModeForRenderConfig(Bool windowed, Int renderWidth, 
     return;
 #endif
 
-    // GeneralsX @bugfix fnc12 11/12/2026 A fullscreen game that changes its resolution stays a desktop-sized fullscreen
+    // END @bugfix fnc12 11/12/2026 A fullscreen game that changes its resolution stays a desktop-sized fullscreen
     // window: the game draws pillarboxed into an image of the new size, and the back buffer keeps the window's size. Leaving
     // fullscreen and entering it again (macOS animates both, Spaces) only blanked the screen and resized the back buffer
     // twice under the menu.
@@ -727,7 +727,7 @@ static void SDL3_ApplyWindowModeForRenderConfig(Bool windowed, Int renderWidth, 
 }
 #endif
 
-// GeneralsX @bugfix fnc12 11/12/2026 The Options menu's resolutions, built once (Common/DisplayModeFilter.h): on Windows
+// END @bugfix fnc12 11/12/2026 The Options menu's resolutions, built once (Common/DisplayModeFilter.h): on Windows
 // only modes the monitor has; the SDL builds draw pillarboxed onto a back buffer of the window's size and clamp the
 // shape into 4:3..16:9 as before. TheSuperHackers' rule stays: no 4:3-only filter, at least 800 wide, 24 bits.
 static std::vector<DisplayMode> s_displayModes;
@@ -769,7 +769,7 @@ void W3DDisplay::getDisplayModeDescription(Int modeIndex, Int* xres, Int* yres, 
     }
 }
 
-// GeneralsX @bugfix fnc12 10/12/2026 The desktop's resolution in pixels (the primary monitor's on Windows, the
+// END @bugfix fnc12 10/12/2026 The desktop's resolution in pixels (the primary monitor's on Windows, the
 // window's display under SDL), or 0x0 when it is not known.
 static DisplayResolution currentDesktopResolution() {
 #ifdef SAGE_USE_SDL3
@@ -789,11 +789,11 @@ static DisplayResolution currentDesktopResolution() {
     return DisplayResolution{};
 }
 
-// GeneralsX @bugfix fnc12 10/12/2026 A fullscreen game whose player chose no resolution (no Resolution in Options.ini,
+// END @bugfix fnc12 10/12/2026 A fullscreen game whose player chose no resolution (no Resolution in Options.ini,
 // no -xres/-yres: a fresh install) takes the desktop's instead of GameData.ini's 800x600, which showed 4:3 with black
 // bars on a wide monitor (Common/DefaultResolutionChoice.h). A windowed game keeps its size: a desktop-sized window
 // would not fit under its title bar.
-// GeneralsX @bugfix fnc12 11/12/2026 So does an Options.ini resolution the device does not list.
+// END @bugfix fnc12 11/12/2026 So does an Options.ini resolution the device does not list.
 static void chooseDesktopResolution(W3DDisplay& w3dDisplay) {
     if (TheGlobalData->m_windowed) {
         return;
@@ -849,7 +849,7 @@ void W3DDisplay::setGamma(Real gamma, Real bright, Real contrast, Bool calibrate
 
 /** Set resolution of display */
 //=============================================================================
-// GeneralsX @bugfix fnc12 11/12/2026 A change that the device takes but cannot show (its reset fails, or the first frame
+// END @bugfix fnc12 11/12/2026 A change that the device takes but cannot show (its reset fails, or the first frame
 // in the new mode is refused) goes back to the old mode at once, instead of leaving the screen black with the menu
 // music playing; the menu then shows no "keep this resolution?" dialog, as for any refused mode.
 Bool W3DDisplay::setDisplayMode(UnsignedInt xres, UnsignedInt yres, UnsignedInt bitdepth, Bool windowed) {
@@ -888,7 +888,7 @@ Bool W3DDisplay::setDisplayMode(UnsignedInt xres, UnsignedInt yres, UnsignedInt 
     return FALSE;  //did not change to a new mode.
 }
 
-// GeneralsX @bugfix fnc12 11/12/2026 The device's presents since the start (Display::getPresentedFrameCount).
+// END @bugfix fnc12 11/12/2026 The device's presents since the start (Display::getPresentedFrameCount).
 UnsignedInt W3DDisplay::getPresentedFrameCount() const {
     return static_cast<UnsignedInt>(DX8Wrapper::Get_Presented_Frame_Count());
 }
@@ -1025,7 +1025,7 @@ void W3DDisplay::init3DScene() {}
 //=============================================================================
 void W3DDisplay::init2DScene() {}
 
-// GeneralsX @feature fnc12 08/12/2026 Chooses the width of the terrain atlases once the render device is made
+// END @feature fnc12 08/12/2026 Chooses the width of the terrain atlases once the render device is made
 // (Common/TerrainTextureSize.h): the GPU's largest texture, the texture memory it says is free, the kind of
 // process, and Options.ini TerrainTextureMaxSize. Render only: the game logic does not depend on it (TerrainTex.h).
 static void chooseTerrainTextureWidth() {
@@ -1195,7 +1195,7 @@ void W3DDisplay::init() {
         do {
             switch (attempt) {
                 case 0: {
-                    // GeneralsX @bugfix fnc12 10/12/2026 No resolution chosen: the desktop's.
+                    // END @bugfix fnc12 10/12/2026 No resolution chosen: the desktop's.
                     chooseDesktopResolution(*this);
                     // set our default width and height and bit depth
                     setWidth(TheGlobalData->m_xResolution);
@@ -2585,7 +2585,7 @@ AGAIN:
 }
 
 constexpr Real LETTER_BOX_FADE_TIME =
-    1000.0f;  ///< 1000 ms. GeneralsX @refactor fnc12 08/12/2026 A constant, not a macro.
+    1000.0f;  ///< 1000 ms. END @refactor fnc12 08/12/2026 A constant, not a macro.
 
 /** Render letter-box border at top/bottom of display
 */
@@ -3256,7 +3256,7 @@ void W3DDisplay::drawImage(const Image* image,
     const Region2D* uv = image->getUV();
 
     TextureClass* tex = nullptr;
-    // GeneralsX @feature fnc12 07/12/2026 A picture drawn from models (a ModelCameo block) has a texture of its own,
+    // END @feature fnc12 07/12/2026 A picture drawn from models (a ModelCameo block) has a texture of its own,
     // which the display keeps: it is released with the display, not after each draw like the asset manager's.
     const Bool ownTexture = BitIsSet(image->getStatus(), IMAGE_STATUS_RAW_TEXTURE) || image->getModelCameo() != nullptr;
     if (BitIsSet(image->getStatus(), IMAGE_STATUS_RAW_TEXTURE)) {
@@ -3634,7 +3634,7 @@ void W3DDisplay::doSmartAssetPurgeAndPreload(std::string_view usageText) {
 
     DynamicVectorClass<StringClass> names(8000);
 
-    // GeneralsX @refactor fnc12 01/12/2026 The names of the list, read as File::scanString reads
+    // END @refactor fnc12 01/12/2026 The names of the list, read as File::scanString reads
     // them from the file: runs of characters between whitespace.
     std::size_t position = 0;
     for (;;) {

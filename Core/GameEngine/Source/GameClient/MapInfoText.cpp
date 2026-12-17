@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 16/12/2026 The text under the map dialog's preview (GameClient/MapInfoText.h).
+// END @feature fnc12 16/12/2026 The text under the map dialog's preview (GameClient/MapInfoText.h).
 
 #include "GameClient/MapInfoText.h"
 

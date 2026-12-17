@@ -261,7 +261,7 @@ void LANDisplayGameList(GameWindow* gameListbox, LANGameInfo* gameList) {
             if (gameList->isGameInProgress()) {
                 txtGName.concat(L"[");
             }
-            // GeneralsX @feature fnc12 13/12/2026 A bot's room by its title (LANGameInfo::getListedName).
+            // END @feature fnc12 13/12/2026 A bot's room by its title (LANGameInfo::getListedName).
             txtGName.concat(gameList->getListedName());
             if (gameList->isGameInProgress()) {
                 txtGName.concat(L"]");

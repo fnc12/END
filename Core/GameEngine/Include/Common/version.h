@@ -91,22 +91,22 @@ class Version {
     UnicodeString getUnicodeProductVersion() const;
     UnicodeString getUnicodeProductAuthor() const;  ///< Is decorated with localized string
     UnicodeString getUnicodeProductString()
-        const;  ///< GeneralsX @bugfix fnc12 10/12/2026 The END version (getUnicodeEndVersion), no author name
+        const;  ///< END @bugfix fnc12 10/12/2026 The END version (getUnicodeEndVersion), no author name
     UnicodeString getUnicodeProductVersionHashString()
         const;  ///< Returns a string that contains the product string, game version and hashes. Is decorated with localized string
     UnicodeString
     getUnicodeProjectWatermark() const;  ///< Returns the project watermark: the END version (getUnicodeEndVersion)
 
-    // GeneralsX @feature fnc12 08/12/2026 "END 0.1.0 (<commit>)" (Common/EndVersionText.h): the main menu, the log,
+    // END @feature fnc12 08/12/2026 "END 0.1.0 (<commit>)" (Common/EndVersionText.h): the main menu, the log,
     // saves and replays.
     AsciiString getAsciiEndVersion() const;
     UnicodeString getUnicodeEndVersion() const;
 
-    // GeneralsX @feature fnc12 08/12/2026 What a replay's header keeps as its build time: the build time and the END
+    // END @feature fnc12 08/12/2026 What a replay's header keeps as its build time: the build time and the END
     // version, so a replay names the END build that recorded it (the header's format is EA's, unchanged).
     UnicodeString getUnicodeReplayBuildString() const;
 
-    // GeneralsX @refactor fnc12 08/12/2026 Defined in the .cpp, not in the header.
+    // END @refactor fnc12 08/12/2026 Defined in the .cpp, not in the header.
     Bool showFullVersion() const;
     void setShowFullVersion(Bool val);
 

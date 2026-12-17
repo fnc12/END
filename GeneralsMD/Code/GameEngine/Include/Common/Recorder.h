@@ -181,7 +181,7 @@ class RecorderClass : public SubsystemInterface {
         Bool playerDiscons[MAX_SLOTS];
         AsciiString gameOptions;
         Int localPlayerIndex;
-        // GeneralsX @feature fnc12 04/12/2026 A replay of a game continued from a save (Common/ReplayStart.h):
+        // END @feature fnc12 04/12/2026 A replay of a game continued from a save (Common/ReplayStart.h):
         // the logic frame the save was loaded at, the logic random state the game had then (only in a section of
         // version 1, written when a save did not hold it), the save file's size and CRC and where its bytes are in
         // the replay. A new game starts at frame 0.
@@ -227,14 +227,14 @@ class RecorderClass : public SubsystemInterface {
         m_archiveReplays = enable;
     }  ///< Enable or disable replay archiving.
     void stopRecording();  ///< Stop recording and close m_file.
-    // GeneralsX @feature fnc12 03/12/2026 Lets the engine finish a recording a game left without the usual end.
+    // END @feature fnc12 03/12/2026 Lets the engine finish a recording a game left without the usual end.
     Bool isRecording() const;  ///< Is a game being recorded into m_file right now?
-    // GeneralsX @feature fnc12 04/12/2026 A game just loaded from this save file (GameState::loadGame) is recorded
+    // END @feature fnc12 04/12/2026 A game just loaded from this save file (GameState::loadGame) is recorded
     // as a replay that starts from the save, when its game mode is one a new game is recorded in.
     void startRecordingFromSave(std::string_view saveFilePath);
 
   protected:
-    // GeneralsX @feature fnc12 04/12/2026 replayStart and startSave (the save file's bytes, empty for a new game).
+    // END @feature fnc12 04/12/2026 replayStart and startSave (the save file's bytes, empty for a new game).
     void startRecording(GameDifficulty diff,
                         GameMode originalGameMode,
                         Int rankPoints,

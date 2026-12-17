@@ -235,7 +235,7 @@ Bool SidesList::ParseSidesDataChunk(DataChunkInput& file, DataChunkInfo* info, v
 
     TheSidesList->clear();
     Int count = file.readInt();
-    // GeneralsX @refactor fnc12 06/12/2026 One declaration per statement.
+    // END @refactor fnc12 06/12/2026 One declaration per statement.
     Int i;
     Int j;
     TheSidesList->emptySides();
@@ -508,7 +508,7 @@ void SidesList::prepareForMP_or_Skirmish() {
             gotScripts = true;
         }
     }
-    // GeneralsX @feature fnc12 06/12/2026 Skirmish scripts marked as additions (END-SHIPYARD-DESIGN.md 10.6, a tentative
+    // END @feature fnc12 06/12/2026 Skirmish scripts marked as additions (END-SHIPYARD-DESIGN.md 10.6, a tentative
     // decision): when every script a skirmish side of the map has sits in a group whose name starts with
     // "[END additions]", the stock SkirmishScripts.scb is loaded as for a map without scripts, and those groups and the
     // map's teams are added on top of it. A map with any other skirmish script loads exactly as before.
@@ -582,9 +582,9 @@ void SidesList::prepareForMP_or_Skirmish() {
 #endif
         }
     }
-    // GeneralsX @feature fnc12 06/12/2026 The marked groups and the map's teams on top of the stock scripts.
+    // END @feature fnc12 06/12/2026 The marked groups and the map's teams on top of the stock scripts.
     additions.apply(*this);
-    // GeneralsX @bugfix fnc12 15/12/2026 The music plays the whole match, with short pauses (SkirmishMusicScripts.h).
+    // END @bugfix fnc12 15/12/2026 The music plays the whole match, with short pauses (SkirmishMusicScripts.h).
     SkirmishMusicScripts musicScripts;
     musicScripts.fix(*this);
 }

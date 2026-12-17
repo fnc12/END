@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @bugfix fnc12 09/12/2026 -headless -lanNamesCheck (Common/LanNamesCheck.h).
+// END @bugfix fnc12 09/12/2026 -headless -lanNamesCheck (Common/LanNamesCheck.h).
 
 #include "PreRTS.h"  // This must go first in EVERY cpp file in the GameEngine
 

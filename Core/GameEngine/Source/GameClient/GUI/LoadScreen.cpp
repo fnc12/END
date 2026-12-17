@@ -464,7 +464,7 @@ void SinglePlayerLoadScreen::init(GameInfo* game) {
 */
     m_ambientLoop.setEventName("LoadScreenAmbient");
     // create the new stream
-    // GeneralsX @bugfix fnc12 07/12/2026 Without a window (-headless) there is no display to show the intro movie
+    // END @bugfix fnc12 07/12/2026 Without a window (-headless) there is no display to show the intro movie
     // on (W3DDisplay::createVideoBuffer reads the device's caps): the mission loads as without its movie.
     m_videoStream = TheGlobalData->m_headless
                         ? nullptr
@@ -949,7 +949,7 @@ void ChallengeLoadScreen::init(GameInfo* game) {
     m_ambientLoop.setEventName("LoadScreenAmbient");
 
     // create the new background video stream
-    // GeneralsX @bugfix fnc12 07/12/2026 No movie without a window (-headless), as in SinglePlayerLoadScreen::init.
+    // END @bugfix fnc12 07/12/2026 No movie without a window (-headless), as in SinglePlayerLoadScreen::init.
     m_videoStream = TheGlobalData->m_headless
                         ? nullptr
                         : TheVideoPlayer->open(TheCampaignManager->getCurrentMission()->m_movieLabel);

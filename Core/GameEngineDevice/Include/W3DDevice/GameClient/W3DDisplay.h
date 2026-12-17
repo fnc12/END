@@ -98,7 +98,7 @@ class W3DDisplay : public Display {
 
   public:
     W3DDisplay();
-    ~W3DDisplay() override;  // GeneralsX @refactor fnc12 07/12/2026 override without virtual
+    ~W3DDisplay() override;  // END @refactor fnc12 07/12/2026 override without virtual
 
     virtual void init() override;  ///< initialize or re-initialize the system
     virtual void reset() override;  ///< Reset system
@@ -254,7 +254,7 @@ class W3DDisplay : public Display {
     Int64 m_lastUpdateTime64;
     UnsignedInt m_lastLow1PercentUpdateMs;
 
-    // GeneralsX @feature fnc12 07/12/2026 The textures of the images drawn from models (ModelCameo blocks).
+    // END @feature fnc12 07/12/2026 The textures of the images drawn from models (ModelCameo blocks).
     W3DModelCameoTextures m_modelCameoTextures;
 
     TextureClass* m_batchTexture;
@@ -270,7 +270,7 @@ class W3DDisplay : public Display {
     W3DProfilerFrameCapture* m_profilerFrameCapture;
 #endif
 
-    // GeneralsX @bugfix fnc12 11/12/2026 The shader manager's resources across a device reset, with or without terrain.
+    // END @bugfix fnc12 11/12/2026 The shader manager's resources across a device reset, with or without terrain.
     W3DShaderManagerResetHook shaderManagerResetHook;
 
     enum {

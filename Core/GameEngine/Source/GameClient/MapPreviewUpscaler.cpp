@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 16/12/2026 The map dialog's preview made sharp (GameClient/MapPreviewUpscaler.h).
+// END @feature fnc12 16/12/2026 The map dialog's preview made sharp (GameClient/MapPreviewUpscaler.h).
 
 #include "GameClient/MapPreviewUpscaler.h"
 

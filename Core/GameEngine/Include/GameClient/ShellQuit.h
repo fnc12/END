@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 11/12/2026 "@quit" in -shellClicks (GameClient/ShellClicks.h): the game quits as from its menu.
+// END @feature fnc12 11/12/2026 "@quit" in -shellClicks (GameClient/ShellClicks.h): the game quits as from its menu.
 
 #pragma once
 

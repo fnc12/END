@@ -874,7 +874,7 @@ Bool MiniAudioManager::isMusicPlaying(void) const {
 }
 
 //-------------------------------------------------------------------------------------------------
-// GeneralsX @bugfix fnc12 15/12/2026 Was always FALSE, so the skirmish scripts that follow a finished track (the
+// END @bugfix fnc12 15/12/2026 Was always FALSE, so the skirmish scripts that follow a finished track (the
 // pause, the next track, the restart after the last one) never ran on macOS and Linux. Like the Miles backend's loop
 // count: the music track of that name is playing and has played through at least numberOfTimes (it loops, so its
 // time since the start over its length).

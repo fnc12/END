@@ -324,7 +324,7 @@ void AI::reset() {
 void AI::update() {
     // Do pathfinding.
     {
-        // GeneralsX @feature fnc12 14/12/2026 -logicProfile parts (Common/LogicFrameProfiler.h).
+        // END @feature fnc12 14/12/2026 -logicProfile parts (Common/LogicFrameProfiler.h).
         LogicFramePartTimer partTimer(TheLogicFrameProfiler, LogicFramePart::PathQueue);
         m_pathfinder->processPathfindQueue();
     }
@@ -948,7 +948,7 @@ void AI::xfer(Xfer* xfer) {
     XferVersion version = currentVersion;
     xfer->xferVersion(&version, currentVersion);
 
-    // GeneralsX @bugfix fnc12 04/12/2026 The group ID counter (group IDs are in the CRC: a group made after a load
+    // END @bugfix fnc12 04/12/2026 The group ID counter (group IDs are in the CRC: a group made after a load
     // got another ID than in the saved game) and the pathfinder's queue of path requests.
     if (version >= 2) {
         xfer->xferUnsignedInt(&m_nextGroupID);
@@ -961,7 +961,7 @@ void AI::xfer(Xfer* xfer) {
 
 //-----------------------------------------------------------------------------
 void AI::loadPostProcess() {
-    // GeneralsX @bugfix fnc12 04/12/2026 Groups made while loading counted the group ID counter up; the next group
+    // END @bugfix fnc12 04/12/2026 Groups made while loading counted the group ID counter up; the next group
     // gets the ID it got in the saved game.
     if (nextGroupIDFromSave.has_value()) {
         m_nextGroupID = nextGroupIDFromSave.value();

@@ -1028,7 +1028,7 @@ bool DX8Wrapper::Create_Device() {
     return true;
 }
 
-// GeneralsX @bugfix fnc12 11/12/2026 A device reset fails (Windows' D3D8: D3DERR_DEVICELOST, the screen stays black)
+// END @bugfix fnc12 11/12/2026 A device reset fails (Windows' D3D8: D3DERR_DEVICELOST, the screen stays black)
 // while any D3DPOOL_DEFAULT resource is still alive, and a texture or buffer the device has bound, or that the
 // Textures[] cache holds, is alive however its owner released it. The owners release theirs before the reset (the
 // cleanup hooks, the dynamic buffers, the texture manager), but the bindings went through the caches only: a stage
@@ -1212,14 +1212,14 @@ bool DX8Wrapper::Reset_Device(bool reload_assets) {
         memset(Vertex_Shader_Constants, 0, sizeof(Vector4) * MAX_VERTEX_SHADER_CONSTANTS);
         memset(Pixel_Shader_Constants, 0, sizeof(Vector4) * MAX_PIXEL_SHADER_CONSTANTS);
 
-        // GeneralsX @bugfix fnc12 11/12/2026 Let go of every binding before the reset (Release_Bindings_For_Reset).
+        // END @bugfix fnc12 11/12/2026 Let go of every binding before the reset (Release_Bindings_For_Reset).
         Release_Bindings_For_Reset();
 
         HRESULT hr = _Get_D3D_Device8()->TestCooperativeLevel();
         if (hr != D3DERR_DEVICELOST) {
             DX8CALL_HRES(Reset(&_PresentParameters), hr)
             if (hr != D3D_OK) {
-                // GeneralsX @bugfix fnc12 11/12/2026 Say why: a failed reset leaves the screen black.
+                // END @bugfix fnc12 11/12/2026 Say why: a failed reset leaves the screen black.
                 fprintf(stderr,
                         "[END] Display: device reset to %ux%u (windowed %d) failed: 0x%08lx\n",
                         _PresentParameters.BackBufferWidth,
@@ -1236,7 +1236,7 @@ bool DX8Wrapper::Reset_Device(bool reload_assets) {
 
         if (reload_assets) {
             DX8TextureManagerClass::Recreate_Textures();
-            // GeneralsX @bugfix fnc12 11/12/2026 The added hooks first (the display's shader manager: the terrain's custom
+            // END @bugfix fnc12 11/12/2026 The added hooks first (the display's shader manager: the terrain's custom
             // shaders need it), then EA's terrain hook, as EA's terrain took the shader manager back first.
             for (size_t i = 0; i < s_cleanupHooks.size(); ++i) {
                 if (s_cleanupHooks[i]) {
@@ -3328,7 +3328,7 @@ IDirect3DTexture8* DX8Wrapper::_Create_DX8_ZTexture(unsigned int width,
 
     DX8_ErrorCode(ret);
 
-    // GeneralsX @bugfix fnc12 11/12/2026 No extra AddRef ("don't release this texture"): the caller (ZTextureClass, its
+    // END @bugfix fnc12 11/12/2026 No extra AddRef ("don't release this texture"): the caller (ZTextureClass, its
     // tracker) owns the one reference CreateTexture gives and releases it once, so the extra one kept every depth
     // texture alive forever. EA never made one; the water's reflection render target (GeneralsX) makes a
     // D3DPOOL_DEFAULT one at start, and on Windows every device reset failed while it lived (D3DERR_DEVICELOST): a

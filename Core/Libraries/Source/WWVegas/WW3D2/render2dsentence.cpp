@@ -1247,7 +1247,7 @@ const FontCharsClass* FontCharsClass::Get_Char_Font(WCHAR ch) const {
     //
     //	Characters outside the first 256 come from the alternate Unicode font, if there is one
     //
-    //	GeneralsX @bugfix fnc12 09/12/2026 ...unless this font has the character itself. Arial and Liberation Sans
+    //	END @bugfix fnc12 09/12/2026 ...unless this font has the character itself. Arial and Liberation Sans
     //	have Cyrillic, but the alternate font is Arial Unicode MS on macOS, whose glyphs sit lower in a taller
     //	cell: Russian text with a Latin word in it (the sign-in window's "... TELEGRAM") came out in two sizes.
     //	One font for both scripts is what EA's Russian Language.ini asks for (UnicodeFontName = "Arial").

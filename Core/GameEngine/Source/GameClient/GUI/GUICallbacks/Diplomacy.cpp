@@ -308,7 +308,7 @@ void HideDiplomacy(Bool immediate) {
 }
 
 // ------------------------------------------------------------------------------------------------
-// GeneralsX @feature fnc12 08/12/2026 Lets Esc close the player list (Tab) before opening the pause menu
+// END @feature fnc12 08/12/2026 Lets Esc close the player list (Tab) before opening the pause menu
 // (GameClient/EscapeRouting.h): the window does not take the keyboard focus, so DiplomacyInput never
 // sees the key.
 // ------------------------------------------------------------------------------------------------
@@ -433,7 +433,7 @@ void PopulateInGameDiplomacyPopup() {
     Int rowNum = 0;
     for (Int slotNum = 0; slotNum < MAX_SLOTS; ++slotNum) {
         const GameSlot* slot = TheGameInfo->getConstSlot(slotNum);
-        // GeneralsX @feature fnc12 13/12/2026 A dedicated host (the END bot host) is no player: no row.
+        // END @feature fnc12 13/12/2026 A dedicated host (the END bot host) is no player: no row.
         if (slot && slot->isOccupied() && !TheGameInfo->isDedicatedHostSlot(slotNum)) {
             Bool isInGame = false;
             // Note - for skirmish, TheNetwork == nullptr.  jba.

@@ -22,7 +22,7 @@
 
 class Mission;
 
-// GeneralsX @feature fnc12 07/12/2026 Plays a campaign's missions one after another in one game process, the
+// END @feature fnc12 07/12/2026 Plays a campaign's missions one after another in one game process, the
 // way a player goes through them: each mission is started as the campaign starts it (CampaignManager's current
 // mission, a single player game with the campaign's difficulty), runs -campaignTestFrames logic frames, is
 // "won" (CampaignManager::SetVictorious, gotoNextMission, as the score screen does) and its game data is

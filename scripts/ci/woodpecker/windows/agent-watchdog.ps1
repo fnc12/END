@@ -1,4 +1,4 @@
-# GeneralsX @build fnc12 11/12/2026 Keeps END's Woodpecker agent (ci.endrts.com) running on the gaming PC: starts it,
+# END @build fnc12 11/12/2026 Keeps END's Woodpecker agent (ci.endrts.com) running on the gaming PC: starts it,
 # and starts it again when it dies. It keeps running while the owner plays (his decision, 11/12/2026: CI matters more
 # than a game in progress); it stays out of his way through priority instead: idle CPU priority with very low I/O and
 # memory priority (scripts/qa/windows-low-priority.ps1), inherited by every job, and 2 build jobs (etc\agent.env).

@@ -227,7 +227,7 @@ export DYLD_LIBRARY_PATH="\${SCRIPT_DIR}:\${DYLD_LIBRARY_PATH:-}"
 # SagePatch (optional QoL features). Loaded via DYLD_INSERT_LIBRARIES so it
 # can interpose SDL3 functions for hot-keys (F11 screenshot, Scroll Lock cursor
 # lock, Ctrl+PageUp/PageDown brightness, Ctrl+1..5 window snap).
-# GeneralsX @bugfix fnc12 26/11/2026 SagePatch goes into the game process only. Exported, DYLD_INSERT_LIBRARIES
+# END @bugfix fnc12 26/11/2026 SagePatch goes into the game process only. Exported, DYLD_INSERT_LIBRARIES
 # also reached every child of this script (cp, mv, the grep filters below) and crashed them.
 GAME_INSERT_LIBRARIES="\${DYLD_INSERT_LIBRARIES:-}"
 if [[ -f "\${SCRIPT_DIR}/libsage_patch.dylib" && "\${SAGE_PATCH_DISABLED:-0}" != "1" ]]; then

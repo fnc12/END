@@ -1342,7 +1342,7 @@ void MilesAudioManager::openDevice() {
 
     m_deviceOpened = true;
 
-    // GeneralsX @bugfix fnc12 28/11/2026 Headless there is no window, and AIL_quick_startup crashes without one
+    // END @bugfix fnc12 28/11/2026 Headless there is no window, and AIL_quick_startup crashes without one
     // (access violation) once mss32.dll is found: the game data folder is a DLL directory now. Headless runs keep the
     // sound off, as they did when mss32.dll was not found (the replay CRCs of all platforms match that way).
     if (TheGlobalData->m_headless) {
@@ -1360,7 +1360,7 @@ void MilesAudioManager::openDevice() {
 
     m_milesLoaded = true;
 
-    // GeneralsX @bugfix fnc12 28/11/2026 The Miles providers (MSS\*.asi, *.flt: the MP3 decoder) come with the game
+    // END @bugfix fnc12 28/11/2026 The Miles providers (MSS\*.asi, *.flt: the MP3 decoder) come with the game
     // data: take that folder when the working directory has none, or speech and music stayed silent.
     AsciiString redist = TheLocalFileSystem->resolveReadPath("MSS\\mssmp3.asi");
     redist.truncateBy(static_cast<Int>(strlen("mssmp3.asi")));

@@ -282,7 +282,7 @@ void SDL3GameEngine::pollSDL3Events(void) {
 
     updateTextInputState();
 
-    // GeneralsX @feature fnc12 27/11/2026 macOS trackpad: precise scrolls become pan events (no-op elsewhere)
+    // END @feature fnc12 27/11/2026 macOS trackpad: precise scrolls become pan events (no-op elsewhere)
     MacTrackpad::install();
 
     SDL_Event event;
@@ -378,7 +378,7 @@ void SDL3GameEngine::pollSDL3Events(void) {
 
             default:
 #if GENERALSX_MAC_TRACKPAD
-                // GeneralsX @feature fnc12 27/11/2026 macOS trackpad pan (MacTrackpad monitor event) and
+                // END @feature fnc12 27/11/2026 macOS trackpad pan (MacTrackpad monitor event) and
                 // pinch go to the mouse like the wheel. Other platforms keep ignoring them.
                 if (event.type == SDL_EVENT_PINCH_UPDATE ||
                     (event.type != 0 && event.type == MacTrackpad::panEventType())) {

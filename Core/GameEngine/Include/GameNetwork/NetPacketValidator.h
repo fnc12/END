@@ -1,4 +1,4 @@
-// GeneralsX @bugfix fnc12 07/12/2026 Game packets from the network are checked before NetPacket reads them: over
+// END @bugfix fnc12 07/12/2026 Game packets from the network are checked before NetPacket reads them: over
 // the END relay (GameNetwork/OnlineRelay.h) anybody in the room can send them.
 
 #pragma once

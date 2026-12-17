@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @bugfix fnc12 11/12/2026 One mode the render device lists: its size in pixels and its colour depth
+// END @bugfix fnc12 11/12/2026 One mode the render device lists: its size in pixels and its colour depth
 // (Common/DisplayModeFilter.h).
 
 #pragma once

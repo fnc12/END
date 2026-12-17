@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 10/12/2026 Paths as text, the way the Zero Hour data classes pass them (UTF-8, "/" or "\\"
+// END @feature fnc12 10/12/2026 Paths as text, the way the Zero Hour data classes pass them (UTF-8, "/" or "\\"
 // between folders, Common/GameDataSystem.h): joining, the folder a path is in, the last name. Standalone.
 
 #pragma once

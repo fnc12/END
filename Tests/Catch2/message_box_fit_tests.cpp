@@ -1,4 +1,4 @@
-// GeneralsX @bugfix fnc12 09/12/2026 The sign-in windows are EA's message box sized to its words
+// END @bugfix fnc12 09/12/2026 The sign-in windows are EA's message box sized to its words
 // (Core/GameEngine/Include/GameClient/MessageBoxFit.h): the owner's review found them big black rectangles with little
 // text in them (the box had been stretched to 70% of the screen).
 #include <catch2/catch_all.hpp>
@@ -100,7 +100,7 @@ TEST_CASE("message box fit: words wider than the screen keep the box on it") {
     checkInsideTheBox(layout, input);
 }
 
-// GeneralsX @feature fnc12 12/12/2026 The providers' window: SIGN IN WITH TELEGRAM, APPLE, GOOGLE and CANCEL one under another.
+// END @feature fnc12 12/12/2026 The providers' window: SIGN IN WITH TELEGRAM, APPLE, GOOGLE and CANCEL one under another.
 TEST_CASE("message box fit: stacked buttons, all as wide as the widest, one under another inside the box") {
     MessageBoxFitInput input = eaBoxAt1024x640(90, 150, {190, 170, 175, 70});
     input.stackButtons = true;

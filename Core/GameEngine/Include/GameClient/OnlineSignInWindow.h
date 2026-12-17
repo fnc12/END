@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 09/12/2026 END online: which sign-in window is over the main menu (GameClient/OnlineSignInWindows.h).
+// END @feature fnc12 09/12/2026 END online: which sign-in window is over the main menu (GameClient/OnlineSignInWindows.h).
 
 #pragma once
 
@@ -26,7 +26,7 @@ enum class OnlineSignInWindow {
     Providers,  // SIGN IN WITH TELEGRAM, SIGN IN WITH APPLE, SIGN IN WITH GOOGLE (the ones the server has), CANCEL
     TelegramWays,  // OPEN TELEGRAM, COPY LINK (the browser link shown), CANCEL
     TelegramWaiting,  // "Waiting for confirmation in Telegram..." with Cancel
-    // GeneralsX @feature fnc12 12/12/2026 Apple and Google: the sign-in happens in the browser.
+    // END @feature fnc12 12/12/2026 Apple and Google: the sign-in happens in the browser.
     BrowserWays,  // OPEN BROWSER, COPY LINK (the link shown), CANCEL
     BrowserWaiting,  // "Waiting for you to sign in in the browser..." with COPY LINK and CANCEL
 };

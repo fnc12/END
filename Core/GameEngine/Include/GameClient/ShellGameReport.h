@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 14/12/2026 "@game" in -shellClicks (GameClient/ShellClicks.h): one line "SHELL_GAME
+// END @feature fnc12 14/12/2026 "@game" in -shellClicks (GameClient/ShellClicks.h): one line "SHELL_GAME
 // inGame=0|1 map='<the map's path>'", for a check that a menu started the game on the map it chose.
 
 #pragma once

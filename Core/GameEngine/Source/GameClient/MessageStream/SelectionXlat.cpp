@@ -1039,7 +1039,7 @@ GameMessageDisposition SelectionTranslator::onMetaCreateTeam(MAYBE_UNUSED const 
     return DESTROY_MESSAGE;
 }
 
-// GeneralsX @feature fnc12 06/12/2026 What pressing a control group's key selects: in Zero Hour a member carried in a
+// END @feature fnc12 06/12/2026 What pressing a control group's key selects: in Zero Hour a member carried in a
 // transport selects the transport (Squad::getSelectableObjects, as Player::processSelectTeamGameMessage does in the
 // logic); the base game keeps its live objects. Style step in the callers: .at(), not [].
 static const VecObjectPtr& groupObjects(Squad& squad) {

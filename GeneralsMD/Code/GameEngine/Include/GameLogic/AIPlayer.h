@@ -33,7 +33,7 @@
 
 #include <array>
 
-// GeneralsX @refactor fnc12 06/12/2026 A typed constant instead of an unnamed enum.
+// END @refactor fnc12 06/12/2026 A typed constant instead of an unnamed enum.
 constexpr Int INVALID_SKILLSET_SELECTION = -1;
 
 class BuildListInfo;
@@ -127,7 +127,7 @@ class TeamInQueue : public MemoryPoolObject, public Snapshot {
     ObjectID m_reinforcementID;  ///< True if it is a unit to reinforce an existing team.
 };
 
-// GeneralsX @feature fnc12 06/12/2026 AIPlayer::findFactory's search of the player's captured production buildings
+// END @feature fnc12 06/12/2026 AIPlayer::findFactory's search of the player's captured production buildings
 // (tech buildings with a ProductionUpdate, such as END's tech shipyard): the first idle one, else the first busy one.
 class CapturedFactorySearch {
   public:
@@ -268,7 +268,7 @@ class AIPlayer : public MemoryPoolObject, public Snapshot {
     void checkForSupplyCenter(BuildListInfo* info, Object* bldg);
     void queueSupplyTruck();
     void updateBridgeRepair();
-    // GeneralsX @feature fnc12 15/12/2026 EA's team option "Transports Return" for a skirmish computer: an empty transport
+    // END @feature fnc12 15/12/2026 EA's team option "Transports Return" for a skirmish computer: an empty transport
     // of such a team goes home (AIPlayer.cpp).
     void sendEmptyTransportsHome();
     void sendTransportHome(Object& transport);
@@ -301,7 +301,7 @@ class AIPlayer : public MemoryPoolObject, public Snapshot {
 
     // Bridge repair info.
     enum { MAX_STRUCTURES_TO_REPAIR = 2 };
-    // GeneralsX @refactor fnc12 15/12/2026 A std::array, not a C array (the same layout in a save).
+    // END @refactor fnc12 15/12/2026 A std::array, not a C array (the same layout in a save).
     std::array<ObjectID, MAX_STRUCTURES_TO_REPAIR> m_structuresToRepair;
     ObjectID m_repairDozer;
     Coord3D m_repairDozerOrigin;

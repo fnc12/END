@@ -211,7 +211,7 @@ void W3DTerrainVisual::init() {
     TheTerrainRenderObject = m_terrainRenderObject;
 
     if (!TheGlobalData->m_headless) {
-        // GeneralsX @bugfix fnc12 11/12/2026 The device resources of what is made below, across a reset
+        // END @bugfix fnc12 11/12/2026 The device resources of what is made below, across a reset
         // (W3DTerrainVisualResetHook.h); the hook skips what does not exist yet.
         DX8Wrapper::AddCleanupHook(&this->terrainVisualResetHook);
 
@@ -323,7 +323,7 @@ void W3DTerrainVisual::reset() {
 #endif
 }
 
-// GeneralsX @feature fnc12 16/12/2026 The terrain render object's misplaced road segments (-testMapRoads).
+// END @feature fnc12 16/12/2026 The terrain render object's misplaced road segments (-testMapRoads).
 Bool W3DTerrainVisual::getMisplacedRoadSegments(Int* segments, Int* misplaced, Real* farthest) {
     return m_terrainRenderObject != nullptr &&
            m_terrainRenderObject->getMisplacedRoadSegments(segments, misplaced, farthest);
@@ -717,7 +717,7 @@ TerrainType* W3DTerrainVisual::getTerrainTile(Real x, Real y) {
     }
 #else
     if (m_logicHeightMap) {
-        // GeneralsX @performance fnc12 14/12/2026 No copies of the name (findTerrain takes it by reference).
+        // END @performance fnc12 14/12/2026 No copies of the name (findTerrain takes it by reference).
         const AsciiString& tileName = m_logicHeightMap->getTerrainNameAt(x, y);
         tile = TheTerrainTypes->findTerrain(tileName);
     }

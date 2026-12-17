@@ -1,4 +1,4 @@
-// GeneralsX @feature fnc12 13/12/2026 END online: the game report (client message 0x06) and the server's features
+// END @feature fnc12 13/12/2026 END online: the game report (client message 0x06) and the server's features
 // message (0x88), as the END server's docs/protocol.md has them, and a report the server always takes
 // (end_online::GameReportBuilder).
 #include <catch2/catch_all.hpp>

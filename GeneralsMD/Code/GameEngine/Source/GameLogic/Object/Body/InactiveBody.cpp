@@ -175,7 +175,7 @@ void InactiveBody::xfer(Xfer* xfer) {
     // base class
     BodyModule::xfer(xfer);
 
-    // GeneralsX @bugfix fnc12 04/12/2026 Whether the die modules ran. Without it every loaded piece of debris that
+    // END @bugfix fnc12 04/12/2026 Whether the die modules ran. Without it every loaded piece of debris that
     // had already died (resting on the ground, killed again by its physics each update) ran its die modules once
     // more, and each of them drew a random number the saved game never drew.
     if (version >= 2) {

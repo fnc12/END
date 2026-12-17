@@ -1,4 +1,4 @@
-// GeneralsX @bugfix fnc12 11/12/2026 The resolutions the Options menu offers: on Windows (a fullscreen game switches the
+// END @bugfix fnc12 11/12/2026 The resolutions the Options menu offers: on Windows (a fullscreen game switches the
 // monitor's mode) only modes the device has, never a clamped width the monitor cannot show
 // (Core/GameEngine/Include/Common/DisplayModeFilter.h).
 #include <catch2/catch_all.hpp>

@@ -159,12 +159,12 @@ class LANGameInfo : public GameInfo {
         return m_LANSlot[who].getName();
     }
 
-    // GeneralsX @feature fnc12 13/12/2026 The name the lobby lists the game by: its host's name, or for a dedicated host
+    // END @feature fnc12 13/12/2026 The name the lobby lists the game by: its host's name, or for a dedicated host
     // (GameInfo::hasDedicatedHost, the END bot host) the room's title, "[BOT] vs Hard AI · 1v1 · Straight to Hormuz"
     // (Common/BotRoomName.h), made of the slots and the map.
     UnicodeString getListedName() const;
 
-    // GeneralsX @feature fnc12 13/12/2026 The room's map in this machine's map cache: by its path, else by its
+    // END @feature fnc12 13/12/2026 The room's map in this machine's map cache: by its path, else by its
     // identity (CRC and size), as the game finds a host's map whose path is not this machine's form of it.
     const MapMetaData* findMapMetaData() const;
 

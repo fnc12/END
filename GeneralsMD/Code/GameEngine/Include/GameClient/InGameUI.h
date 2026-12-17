@@ -204,7 +204,7 @@ class SuperweaponInfo : public MemoryPoolObject {
 };
 
 // ------------------------------------------------------------------------------------------------
-// GeneralsX @refactor fnc12 08/12/2026 using instead of typedef.
+// END @refactor fnc12 08/12/2026 using instead of typedef.
 using SuperweaponList = std::list<SuperweaponInfo*>;
 using SuperweaponMap = std::map<AsciiString, SuperweaponList>;
 
@@ -235,12 +235,12 @@ class NamedTimerInfo : public MemoryPoolObject {
     Color color;
     Bool isCountdown;
     UnsignedInt
-        flashEndFrame;  ///< GeneralsX @feature fnc12 03/12/2026 an income display flashes until this logic frame
+        flashEndFrame;  ///< END @feature fnc12 03/12/2026 an income display flashes until this logic frame
 };
 EMPTY_DTOR(NamedTimerInfo)
 
 // ------------------------------------------------------------------------------------------------
-// GeneralsX @refactor fnc12 03/12/2026 using instead of typedef.
+// END @refactor fnc12 03/12/2026 using instead of typedef.
 using NamedTimerMap = std::map<AsciiString, NamedTimerInfo*>;
 using NamedTimerMapIt = NamedTimerMap::iterator;
 
@@ -414,7 +414,7 @@ class InGameUI : public SubsystemInterface, public Snapshot {
                                    const SpecialPowerTemplate* powerTemplate);
     virtual void
     objectChangedTeam(const Object* obj, Int oldPlayerIndex, Int newPlayerIndex);  // notification for superweapons, etc
-    // GeneralsX @feature fnc12 08/12/2026 A player's superweapon countdowns (the timers at the top right), read only: -testMap
+    // END @feature fnc12 08/12/2026 A player's superweapon countdowns (the timers at the top right), read only: -testMap
     // prints them (TEST_MAP superweapon_timer).
     const SuperweaponMap& getSuperweapons(Int playerIndex) const {
         return m_superweapons[playerIndex];
@@ -431,9 +431,9 @@ class InGameUI : public SubsystemInterface, public Snapshot {
     void removeNamedTimer(const AsciiString& timerName);
     void showNamedTimerDisplay(Bool show);
 
-    // GeneralsX @feature fnc12 28/11/2026 Oil derrick income displays (OIL_DERRICK_INCOME_DISPLAY),
+    // END @feature fnc12 28/11/2026 Oil derrick income displays (OIL_DERRICK_INCOME_DISPLAY),
     // drawn below the named timers and counters: "<text> <income>", one per object type. They only
-    // read the game logic, so they change nothing in the game. GeneralsX @feature fnc12 03/12/2026 When
+    // read the game logic, so they change nothing in the game. END @feature fnc12 03/12/2026 When
     // the income changes, its line flashes for INCOME_DISPLAY_FLASH_SECONDS the way a countdown timer
     // at zero does (NamedTimerCountdownFlashDuration and NamedTimerCountdownFlashColor of InGameUI.ini),
     // in turns with the local player's colour (the flash colour is the lines' own white in Zero Hour).
@@ -1022,9 +1022,9 @@ class InGameUI : public SubsystemInterface, public Snapshot {
 
     NamedTimerMap m_namedTimers;
     NamedTimerMap
-        m_incomeDisplays;  ///< GeneralsX @feature fnc12 28/11/2026 by object type; timestamp: the income shown
+        m_incomeDisplays;  ///< END @feature fnc12 28/11/2026 by object type; timestamp: the income shown
     UnsignedInt
-        m_incomeDisplayFrame;  ///< GeneralsX @feature fnc12 28/11/2026 the logic frame the incomes were counted in
+        m_incomeDisplayFrame;  ///< END @feature fnc12 28/11/2026 the logic frame the incomes were counted in
     Coord2D m_namedTimerPosition;
     Real m_namedTimerFlashDuration;
     Int m_namedTimerLastFlashFrame;
@@ -1032,7 +1032,7 @@ class InGameUI : public SubsystemInterface, public Snapshot {
     Bool m_namedTimerUsedFlashColor;
     Bool m_showNamedTimers;
 
-    // GeneralsX @feature fnc12 03/12/2026 The colour a flashing named timer line is drawn in this frame:
+    // END @feature fnc12 03/12/2026 The colour a flashing named timer line is drawn in this frame:
     // `color` and NamedTimerCountdownFlashColor in turns, switching every NamedTimerCountdownFlashDuration.
     Color namedTimerFlashingColor(Color color);
 

@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 10/12/2026 The "Where is Zero Hour?" dialog on Windows (WindowsGameDataPrompt.h). The texts
+// END @feature fnc12 10/12/2026 The "Where is Zero Hour?" dialog on Windows (WindowsGameDataPrompt.h). The texts
 // are UTF-8 (the game's narrow strings, app.manifest's UTF-8 code page); the dialogs take UTF-16.
 
 #include "WindowsGameDataPrompt.h"

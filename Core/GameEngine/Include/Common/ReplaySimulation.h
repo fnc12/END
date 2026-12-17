@@ -26,7 +26,7 @@ class ReplaySimulation {
     // Returns exit code 0 if all replays were successfully simulated without mismatches
     static int simulateReplays(const std::vector<AsciiString>& filenames, int maxProcesses);
 
-    // GeneralsX @refactor fnc12 03/12/2026 Defined in the .cpp.
+    // END @refactor fnc12 03/12/2026 Defined in the .cpp.
     static void stop();
 
     static Bool isRunning() {
@@ -39,7 +39,7 @@ class ReplaySimulation {
         return s_replayCount;
     }
 
-    // GeneralsX @feature fnc12 03/12/2026 -replaySaveFrame <frame>: a headless replay saves the game
+    // END @feature fnc12 03/12/2026 -replaySaveFrame <frame>: a headless replay saves the game
     // once at this logic frame (as a player's save from the menu) and plays on; a save must not change
     // the simulation, so the replay has to stay in sync (0: no save).
     static void setSaveFrame(UnsignedInt frame);

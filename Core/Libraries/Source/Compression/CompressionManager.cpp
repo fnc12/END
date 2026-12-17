@@ -145,7 +145,7 @@ Int CompressionManager::getMaxCompressedSize(Int uncompressedLen, CompressionTyp
         case COMPRESSION_NOXLZH:
             return CalcNewSize(uncompressedLen) + 8;
 
-        // GeneralsX @bugfix fnc12 22/11/2026 The encoders get no output size and write as much as
+        // END @bugfix fnc12 22/11/2026 The encoders get no output size and write as much as
         // they need, so this must be a real upper bound. EA's guess (len + 8) was too small for data
         // that does not compress: on random data RefPack writes about len + len/112 + 15 bytes,
         // Huffman up to about 70 bytes more than len on small inputs, and every encoder wrote past

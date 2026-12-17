@@ -99,7 +99,7 @@
 // ------------------------------------------------------------------------------------------------
 static const RGBColor IllegalBuildColor = {1.0, 0.0, 0.0};
 
-// GeneralsX @feature fnc12 03/12/2026 How long an oil income display flashes after its income changed.
+// END @feature fnc12 03/12/2026 How long an oil income display flashes after its income changed.
 static constexpr UnsignedInt INCOME_DISPLAY_FLASH_SECONDS = 3;
 
 // ------------------------------------------------------------------------------------------------
@@ -319,7 +319,7 @@ void InGameUI::crc(Xfer* xfer) {}
 	* 1: Initial version
 	* 2: Save NamedTimers, but not specifically their Info structs.  We'll recreate them.
   * 3: Added m_evaReadyPlayed boolean to transfer
-  * 4: GeneralsX @feature fnc12 28/11/2026 the oil derrick income displays
+  * 4: END @feature fnc12 28/11/2026 the oil derrick income displays
 */
 // ------------------------------------------------------------------------------------------------
 void InGameUI::xfer(Xfer* xfer) {
@@ -462,7 +462,7 @@ void InGameUI::xfer(Xfer* xfer) {
         }
     }
 
-    // GeneralsX @feature fnc12 28/11/2026 The oil derrick income displays: their object type and text.
+    // END @feature fnc12 28/11/2026 The oil derrick income displays: their object type and text.
     if (version >= 4) {
         Int displayCount = m_incomeDisplays.size();
         xfer->xferInt(&displayCount);
@@ -603,7 +603,7 @@ void InGameUI::objectChangedTeam(const Object* obj, Int oldPlayerIndex, Int newP
             powerName = powerTemplate->getName();
 
             SuperweaponMap::iterator mapIt = m_superweapons[oldPlayerIndex].find(powerName);
-            // GeneralsX @refactor fnc12 08/12/2026 The engine's TRUE and FALSE for a Bool.
+            // END @refactor fnc12 08/12/2026 The engine's TRUE and FALSE for a Bool.
             Bool found = FALSE;
             if (mapIt != m_superweapons[oldPlayerIndex].end()) {
                 for (SuperweaponList::iterator listIt = mapIt->second.begin(); listIt != mapIt->second.end();
@@ -616,7 +616,7 @@ void InGameUI::objectChangedTeam(const Object* obj, Int oldPlayerIndex, Int newP
                     }
                 }
             }
-            // GeneralsX @bugfix fnc12 08/12/2026 Only a power with a public timer (PublicTimer = Yes) gets a countdown, as on
+            // END @bugfix fnc12 08/12/2026 Only a power with a public timer (PublicTimer = Yes) gets a countdown, as on
             // every other path to addSuperweapon. EA's frame 0 path (meant for a superweapon placed on the map and given to a
             // player at the start) took every special power of the object: a Ranger given to a player by a script at frame 0
             // showed "MISSING: 'GUI:SpecialAbilityRangerCaptureBuilding': 0:15" (no such label in any language: the capture
@@ -718,7 +718,7 @@ void InGameUI::showNamedTimerDisplay(Bool show) {
 }
 
 // ------------------------------------------------------------------------------------------------
-// GeneralsX @feature fnc12 03/12/2026 What the countdown timers at zero did inline, for them and the
+// END @feature fnc12 03/12/2026 What the countdown timers at zero did inline, for them and the
 // income displays (see InGameUI.h).
 // ------------------------------------------------------------------------------------------------
 Color InGameUI::namedTimerFlashingColor(Color color) {
@@ -733,7 +733,7 @@ Color InGameUI::namedTimerFlashingColor(Color color) {
 }
 
 // ------------------------------------------------------------------------------------------------
-// GeneralsX @feature fnc12 28/11/2026 Oil derrick income displays (see InGameUI.h).
+// END @feature fnc12 28/11/2026 Oil derrick income displays (see InGameUI.h).
 // ------------------------------------------------------------------------------------------------
 void InGameUI::addIncomeDisplay(const AsciiString& objectType, const UnicodeString& text) {
     removeIncomeDisplay(objectType);
@@ -3903,7 +3903,7 @@ void InGameUI::postDraw() {
             }
         }
 
-        // GeneralsX @feature fnc12 28/11/2026 The oil derrick income displays, like the counters. The
+        // END @feature fnc12 28/11/2026 The oil derrick income displays, like the counters. The
         // income can only change in a logic frame, so it is counted once per frame.
         const Bool countIncome = m_incomeDisplayFrame != TheGameLogic->getFrame();
         m_incomeDisplayFrame = TheGameLogic->getFrame();
@@ -3913,7 +3913,7 @@ void InGameUI::postDraw() {
             const Int income =
                 (countIncome || isNew) ? getOilDerrickIncome(mapIt->first) : static_cast<Int>(info->timestamp);
             if (isNew || static_cast<UnsignedInt>(income) != info->timestamp) {
-                // GeneralsX @feature fnc12 03/12/2026 A changed income flashes (not the first one shown).
+                // END @feature fnc12 03/12/2026 A changed income flashes (not the first one shown).
                 if (!isNew) {
                     info->flashEndFrame =
                         TheGameLogic->getFrame() + INCOME_DISPLAY_FLASH_SECONDS * LOGICFRAMES_PER_SECOND;

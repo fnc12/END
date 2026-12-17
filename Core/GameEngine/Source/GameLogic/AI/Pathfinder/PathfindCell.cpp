@@ -468,7 +468,7 @@ Bool PathfindCell::removeObstacle(Object* obstacle) {
 
 #if RETAIL_COMPATIBLE_PATHFINDING
 // Retail compatible insertion sort
-// GeneralsX @performance fnc12 14/12/2026 Returns false if the walk put the cell out of cost order (it stopped after
+// END @performance fnc12 14/12/2026 Returns false if the walk put the cell out of cost order (it stopped after
 // PATHFIND_CELLS_PER_FRAME cells) or cut a dangling link: the list's OpenListCostIndex can no longer answer for it.
 Bool PathfindCell::forwardInsertionSortRetailCompatible(PathfindCellList& list) {
     DEBUG_ASSERTCRASH(m_info, ("Has to have info."));
@@ -530,7 +530,7 @@ Bool PathfindCell::forwardInsertionSortRetailCompatible(PathfindCellList& list) 
     return keptOrder;
 }
 
-// GeneralsX @performance fnc12 14/12/2026 The retail insertion sort's place for this cell, found by the list's
+// END @performance fnc12 14/12/2026 The retail insertion sort's place for this cell, found by the list's
 // OpenListCostIndex instead of a walk: right after the last cell whose total cost is not above this one's (first if
 // there is none), where the walk puts it while the list is in cost order and not longer than the walk goes.
 void PathfindCell::insertByCostIndex(PathfindCellList& list) {
@@ -562,7 +562,7 @@ void PathfindCell::insertByCostIndex(PathfindCellList& list) {
 }
 #endif
 
-// GeneralsX @performance fnc12 14/12/2026 Files this listed cell in the open list's cost index under its total cost now.
+// END @performance fnc12 14/12/2026 Files this listed cell in the open list's cost index under its total cost now.
 void PathfindCell::addToCostIndex(OpenListCostIndex& costIndex) {
     m_info->openListCost = m_info->m_totalCost;
     costIndex.add(*this, m_info->openListCost);
@@ -660,7 +660,7 @@ void PathfindCell::reverseInsertionSort(PathfindCellList& list) {
 void PathfindCell::putOnSortedOpenList(PathfindCellList& list) {
 #if RETAIL_COMPATIBLE_PATHFINDING
     if (!s_useFixedPathfinding) {
-        // GeneralsX @performance fnc12 14/12/2026 The same place as the walk, from the cost index while it can tell.
+        // END @performance fnc12 14/12/2026 The same place as the walk, from the cost index while it can tell.
         OpenListCostIndex& costIndex = list.costIndex;
         if (m_info->m_open || m_info->m_closed) {
             // Retail puts a cell on the open list again while it is still linked (the hierarchical search's start

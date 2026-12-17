@@ -18,7 +18,7 @@
 
 #pragma once
 
-// GeneralsX @refactor fnc12 14/12/2026 The set of surfaces a locomotor can move on, in its own header (one type per
+// END @refactor fnc12 14/12/2026 The set of surfaces a locomotor can move on, in its own header (one type per
 // file, `using` instead of `typedef`), so the pathfinder's small types need not include LocomotorSet.h. The same type as
 // before: Generals' and Zero Hour's LocomotorSet.h include it.
 using LocomotorSurfaceTypeMask = Int;

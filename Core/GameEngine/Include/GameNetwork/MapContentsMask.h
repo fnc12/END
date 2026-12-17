@@ -20,7 +20,7 @@
 
 #include "Lib/BaseType.h"
 
-// GeneralsX @feature fnc12 01/12/2026 Bits of the map contents mask of the game options (M=<mask><path>,
+// END @feature fnc12 01/12/2026 Bits of the map contents mask of the game options (M=<mask><path>,
 // GameInfo::getMapContentsMask) that are ours. The engine's own bits stay where they were written
 // (1 map, 2 preview, 4 map.ini, 8 map.str, 16 solo.ini, 32 assetusage.txt, 64 readme.txt).
 struct MapContentsMask {

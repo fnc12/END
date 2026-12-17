@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 03/12/2026 TheReplayTrace: -replayTrace <file> (see ReplayTrace.h).
+// END @feature fnc12 03/12/2026 TheReplayTrace: -replayTrace <file> (see ReplayTrace.h).
 
 #include "PreRTS.h"  // This must go first in EVERY cpp file in the GameEngine
 
@@ -131,7 +131,7 @@ void ReplayTrace::start() {
     // Names, not paths: a trace says nothing of the folders of the machine that made it.
     const std::string replayPath = TheRecorder->getCurrentReplayFilename().str();
     addMeta("replay", replayPath.substr(replayPath.find_last_of("/\\") + 1));
-    // GeneralsX @feature fnc12 04/12/2026 A game loaded from a save plays the map extracted to the save folder:
+    // END @feature fnc12 04/12/2026 A game loaded from a save plays the map extracted to the save folder:
     // the trace names the map the save was made on.
     const Bool loadedMap = TheGameState != nullptr && TheGameState->isInSaveDirectory(TheGlobalData->m_mapName);
     std::string mapPath = loadedMap ? TheGameState->getPristineMapName().str() : TheGlobalData->m_mapName.str();
@@ -651,7 +651,7 @@ void ReplayTrace::writePositions(UnsignedInt frame) {
     writeMovements(frame);
 }
 
-// GeneralsX @feature fnc12 17/12/2026 Where each unit on its way somewhere is going, its AI state and how long it is
+// END @feature fnc12 17/12/2026 Where each unit on its way somewhere is going, its AI state and how long it is
 // blocked (the table "movements"): positions alone do not show a unit that stands still with a move order (the owner's
 // Bay of Pigs playtest of 17/12/2026: boats and infantry pressed against the shore). Read only: const getters.
 void ReplayTrace::writeMovements(UnsignedInt frame) {

@@ -1,4 +1,4 @@
-// GeneralsX @feature fnc12 27/11/2026 Native macOS trackpad camera control, shared by Generals and
+// END @feature fnc12 27/11/2026 Native macOS trackpad camera control, shared by Generals and
 // Zero Hour.
 //
 // SDL3 turns every scroll into SDL_EVENT_MOUSE_WHEEL and has no "precise" flag, so a trackpad

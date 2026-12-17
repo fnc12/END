@@ -1,4 +1,4 @@
-// GeneralsX @feature fnc12 26/11/2026 iOS app support shared by Generals and Zero Hour.
+// END @feature fnc12 26/11/2026 iOS app support shared by Generals and Zero Hour.
 // Both games run the same iOS shell: the process setup in main(), the app lifecycle and
 // the touch -> mouse translation all live here once; each game's SDL3Main.cpp and
 // SDL3GameEngine.cpp only call in. Built for iOS only (Core/GameEngineDevice/CMakeLists.txt).

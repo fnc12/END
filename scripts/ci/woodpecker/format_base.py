@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# GeneralsX @build fnc12 14/12/2026 Prints the base commit the Woodpecker step "format" (.woodpecker/linux.yaml)
+# END @build fnc12 14/12/2026 Prints the base commit the Woodpecker step "format" (.woodpecker/linux.yaml)
 # checks against with scripts/format-changed.sh --check, so it checks exactly the C and C++ files this pipeline
 # brought in, never the history before the formatting rule.
 #   pull request: the target branch (fetched as refs/remotes/ci/base by the step).

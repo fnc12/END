@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 07/12/2026 What the game process holds in memory, for tests that watch it over many
+// END @feature fnc12 07/12/2026 What the game process holds in memory, for tests that watch it over many
 // map loads (Common/CampaignTest.h). The 32-bit Windows build has only 2 GB of address space (4 GB with
 // /LARGEADDRESSAWARE on a 64-bit Windows), and a big allocation fails when no free block is large enough,
 // even with memory to spare in total: largestFreeBlockBytes says how close it is.

@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 08/12/2026 Finds the player's own Zero Hour data, so a player starts END without setting
+// END @feature fnc12 08/12/2026 Finds the player's own Zero Hour data, so a player starts END without setting
 // anything (the first player release, docs/HOWTO/END-RELEASE.md). The game data is never part of END.
 //
 // A folder is Zero Hour's data when it holds INIZH.big. The places, in this order:

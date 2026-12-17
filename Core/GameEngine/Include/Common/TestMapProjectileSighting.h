@@ -22,7 +22,7 @@
 
 #include <string>
 
-// GeneralsX @feature fnc12 11/12/2026 A projectile listed by -testMapProjectiles (Common/TestMap.h) as last seen: its
+// END @feature fnc12 11/12/2026 A projectile listed by -testMapProjectiles (Common/TestMap.h) as last seen: its
 // line's fields and where its target was, kept for its "TEST_MAP projectile_end" line once it is gone.
 class TestMapProjectileSighting {
   public:

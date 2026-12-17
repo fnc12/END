@@ -189,7 +189,7 @@ static Bool justEntered = FALSE;
 
 static Bool dontAllowTransitions = FALSE;
 
-// GeneralsX @refactor fnc12 15/12/2026 A constexpr constant, one per declaration.
+// END @refactor fnc12 15/12/2026 A constexpr constant, one per declaration.
 constexpr Int CORNER = 10;
 void AcceptResolution();
 void DeclineResolution();
@@ -584,7 +584,7 @@ void MainMenuInit(WindowLayout* layout, void* userData) {
     buttonSinglePlayer = TheWindowManager->winGetWindowFromId(parentMainMenu, buttonSinglePlayerID);
     buttonMultiPlayer = TheWindowManager->winGetWindowFromId(parentMainMenu, buttonMultiPlayerID);
     buttonSkirmish = TheWindowManager->winGetWindowFromId(parentMainMenu, skirmishID);
-    // GeneralsX @feature fnc12 15/12/2026 No CUSTOM MISSION in the Single Player menu (GameClient/MenuButtonRemover.h).
+    // END @feature fnc12 15/12/2026 No CUSTOM MISSION in the Single Player menu (GameClient/MenuButtonRemover.h).
     if (parentMainMenu) {
         MenuButtonRemover().remove(*parentMainMenu, "MainMenu.wnd:ButtonCustomMission");
     }

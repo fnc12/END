@@ -1,4 +1,4 @@
-// GeneralsX @feature fnc12 08/12/2026 END online: the sign-in's parts without libcurl (PKCE, the server's
+// END @feature fnc12 08/12/2026 END online: the sign-in's parts without libcurl (PKCE, the server's
 // addresses, the loopback listener with real sockets on 127.0.0.1, the token answer, the refresh token file).
 #include <catch2/catch_all.hpp>
 

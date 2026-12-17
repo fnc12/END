@@ -1,4 +1,4 @@
-// GeneralsX @feature fnc12 07/12/2026 END online: the LAN lobby and game through the END relay server.
+// END @feature fnc12 07/12/2026 END online: the LAN lobby and game through the END relay server.
 
 #pragma once
 
@@ -104,7 +104,7 @@ class OnlineRelay {
     // The last round trip to the relay server (nothing before the first one is measured).
     std::optional<std::chrono::milliseconds> roundTrip() const;
 
-    // GeneralsX @feature fnc12 13/12/2026 The match's game report for the server's anonymous statistics (client message
+    // END @feature fnc12 13/12/2026 The match's game report for the server's anonymous statistics (client message
     // 0x06: the map's name and CRC, the computer players; end_online::GameReportBuilder keeps it within the server's
     // limits). Sent only to a server that announced it takes reports; TRUE when sent. LANAPI::OnGameStart calls it
     // once the game port is open.

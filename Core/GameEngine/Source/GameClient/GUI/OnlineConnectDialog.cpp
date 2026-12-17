@@ -1,6 +1,6 @@
-// GeneralsX @feature fnc12 07/12/2026 END online: the "Connecting..." step of the main menu's Online button
+// END @feature fnc12 07/12/2026 END online: the "Connecting..." step of the main menu's Online button
 // (GameClient/OnlineConnectDialog.h).
-// GeneralsX @feature fnc12 09/12/2026 The sign-in windows (GameClient/OnlineSignInWindows.h): the owner rejected the
+// END @feature fnc12 09/12/2026 The sign-in windows (GameClient/OnlineSignInWindows.h): the owner rejected the
 // browser opening by itself behind Online Lobby (his test of 09/12/2026).
 
 #include "PreRTS.h"  // This must go first in EVERY cpp file in the GameEngine
@@ -51,7 +51,7 @@ namespace {
         cancel,
         yes,
         no,
-        // GeneralsX @feature fnc12 12/12/2026 The third provider's button (EA's OK button, shown beside YES and NO).
+        // END @feature fnc12 12/12/2026 The third provider's button (EA's OK button, shown beside YES and NO).
         ok,
     };
 
@@ -158,7 +158,7 @@ namespace {
         return storePath;
     }
 
-    // GeneralsX @feature fnc12 12/12/2026 The providers' buttons in the Providers window: YES, NO, then EA's OK (hidden in
+    // END @feature fnc12 12/12/2026 The providers' buttons in the Providers window: YES, NO, then EA's OK (hidden in
     // a message box with YES; showBox shows it), one provider each.
     const PlayerAction providerActions[] = {PlayerAction::yes, PlayerAction::no, PlayerAction::ok};
 
@@ -178,7 +178,7 @@ namespace {
     end_online::SignInFlow signInFlow;
     end_online::SignOut signOutRequest;
 
-    // GeneralsX @feature fnc12 12/12/2026 The server's providers as the windows' buttons: Telegram, Apple, Google in
+    // END @feature fnc12 12/12/2026 The server's providers as the windows' buttons: Telegram, Apple, Google in
     // this order, whatever order the server lists them in.
     std::vector<OnlineSignInProvider> offeredProviders() {
         std::vector<OnlineSignInProvider> providers;
@@ -389,7 +389,7 @@ void OnlineConnectDialog::handleAction() {
             break;
         case OnlineSignInWindow::BrowserWays:
         case OnlineSignInWindow::BrowserWaiting: {
-            // GeneralsX @feature fnc12 12/12/2026 Apple, Google: OPEN BROWSER (YES) or COPY LINK (NO).
+            // END @feature fnc12 12/12/2026 Apple, Google: OPEN BROWSER (YES) or COPY LINK (NO).
             const std::string link = signInFlow.browserLink();
             if (action == PlayerAction::yes && signInWindows.window() == OnlineSignInWindow::BrowserWays) {
                 signInWindows.openBrowser(!link.empty() && Platform::OpenBrowserURL(link.c_str()));
@@ -422,7 +422,7 @@ void OnlineConnectDialog::showWindow() {
                     UnicodeString());
             break;
         case OnlineSignInWindow::Providers: {
-            // One button per provider the server has, in order on YES, NO and OK (GeneralsX @feature fnc12 12/12/2026: Apple
+            // One button per provider the server has, in order on YES, NO and OK (END @feature fnc12 12/12/2026: Apple
             // and Google); with more than one they stand one under another, CANCEL last.
             const std::vector<OnlineSignInProvider>& providers = signInWindows.providers();
             UnsignedShort flags = MSG_BOX_CANCEL;
@@ -481,7 +481,7 @@ void OnlineConnectDialog::showWindow() {
         case OnlineSignInWindow::BrowserWays:
         case OnlineSignInWindow::BrowserWaiting: {
 #if END_ONLINE_RELAY
-            // GeneralsX @feature fnc12 12/12/2026 Apple, Google: the link is always shown, so it can be typed by hand too.
+            // END @feature fnc12 12/12/2026 Apple, Google: the link is always shown, so it can be typed by hand too.
             const Bool waiting = signInWindows.window() == OnlineSignInWindow::BrowserWaiting;
             UnicodeString text;
             if (signInWindows.linkCopied()) {
@@ -537,7 +537,7 @@ void OnlineConnectDialog::showBox(const UnicodeString& title,
         return;
     }
     stackButtons = stacked;
-    // GeneralsX @feature fnc12 12/12/2026 A third choice beside YES and NO: EA's OK button, which gogoMessageBox keeps hidden
+    // END @feature fnc12 12/12/2026 A third choice beside YES and NO: EA's OK button, which gogoMessageBox keeps hidden
     // when YES is shown (both sit in the first place); fitBox gives every shown button a place of its own.
     if (!okLabel.isEmpty()) {
         GameWindow* okButton =
@@ -631,7 +631,7 @@ void OnlineConnectDialog::fitBox() {
     std::sort(shownButtons.begin(), shownButtons.end(), [](GameWindow* left, GameWindow* right) {
         return WindowRectangle(left).position.x < WindowRectangle(right).position.x;
     });
-    // GeneralsX @feature fnc12 12/12/2026 Stacked (the providers): YES, NO, OK, CANCEL from the top, whatever EA's places.
+    // END @feature fnc12 12/12/2026 Stacked (the providers): YES, NO, OK, CANCEL from the top, whatever EA's places.
     input.stackButtons = stackButtons;
     if (stackButtons) {
         const char* order[] = {"MessageBox.wnd:ButtonYes",

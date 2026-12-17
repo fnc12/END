@@ -1,4 +1,4 @@
-// GeneralsX @feature fnc12 27/11/2026 Native macOS trackpad camera control. See MacTrackpad.h.
+// END @feature fnc12 27/11/2026 Native macOS trackpad camera control. See MacTrackpad.h.
 #import <AppKit/AppKit.h>
 
 #include "SDL3Device/Common/MacTrackpad.h"

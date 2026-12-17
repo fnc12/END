@@ -140,7 +140,7 @@ class SubsystemInterface {
     Bool m_dumpUpdate;
     Bool m_dumpDraw;
 #else
-    // GeneralsX @feature fnc12 07/12/2026 Timed for the frame hitch log when it is on (Common/FrameHitchLog.h).
+    // END @feature fnc12 07/12/2026 Timed for the frame hitch log when it is on (Common/FrameHitchLog.h).
     void UPDATE();
     void DRAW();
 #endif
@@ -174,7 +174,7 @@ class SubsystemInterfaceList {
 #endif
 
   private:
-    // GeneralsX @refactor fnc12 07/12/2026 using, not typedef.
+    // END @refactor fnc12 07/12/2026 using, not typedef.
     using SubsystemList = std::vector<SubsystemInterface*>;
     SubsystemList m_subsystems;
     SubsystemList m_allSubsystems;

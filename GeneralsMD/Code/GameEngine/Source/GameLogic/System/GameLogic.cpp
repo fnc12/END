@@ -293,7 +293,7 @@ GameLogic::GameLogic() {
 #if DEEP_CRC_TO_MEMORY
     m_crcBufferIndex = 0;
 
-    // GeneralsX @tweak fnc12 13/12/2026 The deep CRC buffers grow to what a frame's data needs: XferDeepCRC doubles
+    // END @tweak fnc12 13/12/2026 The deep CRC buffers grow to what a frame's data needs: XferDeepCRC doubles
     // the write buffer when it is full, storeCRCBuffer copies a frame into its history buffer. Their sizes up front
     // (8 MB and 64 x 1 MB, all written as zeros) were 72 MB of every game process from its start, the lobby included.
     m_crcWriteBuffer.resize(64 * 1024);
@@ -461,11 +461,11 @@ void GameLogic::init() {
 /** Reset the game logic systems */
 //-------------------------------------------------------------------------------------------------
 void GameLogic::reset() {
-    // GeneralsX @feature fnc12 14/12/2026 -logicProfile: the summary of the game's frames.
+    // END @feature fnc12 14/12/2026 -logicProfile: the summary of the game's frames.
     TheLogicFrameProfiler.printSummary();
-    // GeneralsX @feature fnc12 01/12/2026 The game's map is done with.
+    // END @feature fnc12 01/12/2026 The game's map is done with.
     TheEndMap->close();
-    // GeneralsX @feature fnc12 02/12/2026 And its live deposit table and END triggers.
+    // END @feature fnc12 02/12/2026 And its live deposit table and END triggers.
     TheLiveDepositTable->clear();
     TheEndTriggers->reset();
 
@@ -859,7 +859,7 @@ static void populateRandomSideAndColor(GameInfo* game) {
 // ------------------------------------------------------------------------------------------------
 static const WaypointMap s_emptyWaypoints = WaypointMap();
 
-// GeneralsX @feature fnc12 27/11/2026 The default team of the player who starts at a start position
+// END @feature fnc12 27/11/2026 The default team of the player who starts at a start position
 // (0-based) in this multiplayer or skirmish game, or null when nobody starts there.
 static Team* startPositionTeam(Int startPosition) {
     if (TheGameInfo == nullptr) {
@@ -1407,21 +1407,21 @@ void GameLogic::tryStartNewGame(Bool loadingSaveGame) {
 
     DEBUG_ASSERTCRASH(m_frame == 0, ("framecounter expected to be 0 here"));
 
-    // GeneralsX @feature fnc12 01/12/2026 The map as END map content, before anything of it is loaded:
+    // END @feature fnc12 01/12/2026 The map as END map content, before anything of it is loaded:
     // an END map file as it is, an EA map converted with its side files (END-TRIGGERS-DESIGN.md 7.4).
     TheEndMap->open(TheGlobalData->m_mapName.str());
 
     // before loading the map, load the map.ini file in the same directory.
     loadMapINI(TheGlobalData->m_mapName.str());
 
-    // GeneralsX @feature fnc12 02/12/2026 The live deposit table from the object types the INI layer made
+    // END @feature fnc12 02/12/2026 The live deposit table from the object types the INI layer made
     // (END-TRIGGERS-DESIGN.md 8.2), before any object exists.
     TheLiveDepositTable->build();
 
     // load a map
     TheTerrainLogic->loadMap(TheGlobalData->m_mapName, false);
 
-    // GeneralsX @feature fnc12 02/12/2026 The map's END triggers: read, checked and compiled now that the
+    // END @feature fnc12 02/12/2026 The map's END triggers: read, checked and compiled now that the
     // INI layer's object types and the map's areas exist (END-TRIGGERS-DESIGN.md 7.4). A malformed row
     // or a type error ends the load like a malformed map.ini (10.1, 10.2).
     if (TheEndMap->isOpen()) {
@@ -1631,11 +1631,11 @@ void GameLogic::tryStartNewGame(Bool loadingSaveGame) {
     // Tell the script engine that a newe set of scripts is loaded.
     TheScriptEngine->newMap();
 
-    // GeneralsX @feature fnc12 02/12/2026 The END triggers linked to this game's players, object types and
+    // END @feature fnc12 02/12/2026 The END triggers linked to this game's players, object types and
     // areas, and their process started (END-TRIGGERS-DESIGN.md 7.4).
     TheEndTriggers->link();
 
-    // GeneralsX @feature fnc12 03/12/2026 -replayTrace: a replay plays back with a trace (the map and the
+    // END @feature fnc12 03/12/2026 -replayTrace: a replay plays back with a trace (the map and the
     // players exist now, the map's objects are created below).
     if (TheRecorder != nullptr && TheRecorder->isPlaybackMode() &&
         TheGlobalData->m_replayTraceOptions.file.isNotEmpty()) {
@@ -2030,7 +2030,7 @@ void GameLogic::tryStartNewGame(Bool loadingSaveGame) {
                 pMapObj->getProperties()->getType(TheKey_originalOwner) == Dict::DICT_ASCIISTRING,
                 ("unit %s has no original owner specified (obsolete map file)", pMapObj->getName().str()));
             AsciiString originalOwner = pMapObj->getProperties()->getAsciiString(TheKey_originalOwner);
-            // GeneralsX @feature fnc12 27/11/2026 An owner "teamStart<N>" (END Editor) is whoever starts at
+            // END @feature fnc12 27/11/2026 An owner "teamStart<N>" (END Editor) is whoever starts at
             // start position N; with nobody there the object is left out (Common/StartPositionOwner.h).
             const Int startPosition = StartPositionOwner::parse(originalOwner.str());
             Team* team = nullptr;
@@ -2557,7 +2557,7 @@ static void findAndSelectCommandCenter(Object* obj, void* alreadyFound) {
 
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
-// GeneralsX @feature fnc12 01/12/2026 The map's INI layer, strings and asset usage list come from
+// END @feature fnc12 01/12/2026 The map's INI layer, strings and asset usage list come from
 // TheEndMap (docs/WORKDIR/planning/END-TRIGGERS-DESIGN.md 7.4), which tryStartNewGame opened just
 // before. For an EA map they are the files this function used to load from the map's folder (for a
 // map from a save game: from the folder of the pristine map), in this order: map.str (EA read it after
@@ -2576,7 +2576,7 @@ void GameLogic::loadMapINI(std::string_view mapName) {
 
     const end_map::MapContent& mapContent = TheEndMap->content();
 
-    // GeneralsX @bugfix fnc12 08/12/2026 The map's strings before its INI: a DisplayName is translated when the INI is
+    // END @bugfix fnc12 08/12/2026 The map's strings before its INI: a DisplayName is translated when the INI is
     // read (INI::parseAndTranslateLabel), so a map object's MAP: name was "MISSING: '<label>'" in its hover tooltip and
     // selection (the owner's playtest of 08/12/2026: the tech shipyard of Straight to Hormuz); the buttons' texts were
     // right, the control bar fetches them when it shows them. The skirmish list (MapCache::mapDisplayName) reads and
@@ -2598,7 +2598,7 @@ void GameLogic::loadMapINI(std::string_view mapName) {
                      nullptr);
     }
 
-    // GeneralsX @bugfix fnc12 11/12/2026 A weapon the map's INI defines finds its projectile object only here: the game
+    // END @bugfix fnc12 11/12/2026 A weapon the map's INI defines finds its projectile object only here: the game
     // resolves each weapon's ProjectileObject name to its template once, after the game's own INI files
     // (WeaponStore::postProcessLoad at engine start), so a map's new weapon kept none and fired no projectile at all: its
     // damage arrived after the flight time with nothing in the air (the owner's playtest of 11/12/2026: "I can see a
@@ -2709,12 +2709,12 @@ void GameLogic::processCommandList(CommandList* list) {
     m_cachedCRCs.clear();
     m_shouldValidateCRCs = 0;
 
-    // GeneralsX @refactor fnc12 03/12/2026 The message declared in the loop and named after its type.
+    // END @refactor fnc12 03/12/2026 The message declared in the loop and named after its type.
     for (GameMessage* gameMessage = list->getFirstMessage(); gameMessage; gameMessage = gameMessage->next()) {
 #ifdef RTS_DEBUG
         DEBUG_ASSERTCRASH(gameMessage != nullptr && gameMessage != (GameMessage*)0xdeadbeef, ("bad msg"));
 #endif
-        // GeneralsX @feature fnc12 03/12/2026 -replayTrace: the command as the logic runs it.
+        // END @feature fnc12 03/12/2026 -replayTrace: the command as the logic runs it.
         if (TheReplayTrace->isOn()) {
             TheReplayTrace->command(*gameMessage);
         }
@@ -3042,7 +3042,7 @@ inline Bool isLowerPriority(const UpdateModulePtr a, const UpdateModulePtr b) {
     if (f1 != f2) {
         return f1 > f2;
     }
-    // GeneralsX @bugfix fnc12 17/12/2026 Updates due in the same frame and phase run in the order of their objects'
+    // END @bugfix fnc12 17/12/2026 Updates due in the same frame and phase run in the order of their objects'
     // IDs, then of their module tags, not in whatever order the heap's history left them: a loaded game rebuilds the
     // heap from the object list (loadPostProcess), so its ties ran in another order than the saved game's, the units
     // drew their random numbers (mood checks, idle sleeps) in another order, and the game went on differently.
@@ -3759,7 +3759,7 @@ static void unitTimings() {
 
 #endif
 
-            // GeneralsX @refactor fnc12 02/12/2026 One declaration per statement.
+            // END @refactor fnc12 02/12/2026 One declaration per statement.
             Int i;
             Int j;
             for (i = 0; i < 10; i++) {
@@ -3886,7 +3886,7 @@ void GameLogic::update() {
 
     PROFILER_PLOT("LogicFrame", static_cast<int64_t>(now));
 
-    // GeneralsX @feature fnc12 14/12/2026 -logicProfile: the wall time of this frame and its parts (Common/LogicFrameProfiler.h).
+    // END @feature fnc12 14/12/2026 -logicProfile: the wall time of this frame and its parts (Common/LogicFrameProfiler.h).
     TheLogicFrameProfiler.beginFrame(now);
 
     // update (execute) scripts
@@ -4112,7 +4112,7 @@ void GameLogic::update() {
         }
     }
 
-    // GeneralsX @feature fnc12 03/12/2026 -replayTrace: the end of the logic frame.
+    // END @feature fnc12 03/12/2026 -replayTrace: the end of the logic frame.
     if (TheReplayTrace->isOn()) {
         TheReplayTrace->frameEnded(m_frame);
     }
@@ -4196,7 +4196,7 @@ void GameLogic::registerObject(Object* obj) {
     // add object to lookup table
     addObjectToLookupTable(obj);
 
-    // GeneralsX @feature fnc12 03/12/2026 -replayTrace: its "new" line follows at its first mention or at
+    // END @feature fnc12 03/12/2026 -replayTrace: its "new" line follows at its first mention or at
     // the end of the frame (its position and status are set after it registers).
     if (TheReplayTrace->isOn()) {
         TheReplayTrace->objectCreated(*obj);
@@ -4274,7 +4274,7 @@ void GameLogic::destroyObject(Object* obj) {
         return;
     }
 
-    // GeneralsX @feature fnc12 02/12/2026 object.will_destroy for the END triggers: the object is still
+    // END @feature fnc12 02/12/2026 object.will_destroy for the END triggers: the object is still
     // complete, nothing of its destruction has happened (END-TRIGGERS-DESIGN.md 9.1). A trigger action that
     // destroyed it already leaves nothing more to do, as for any destroyed object.
     TheEndTriggers->raiseObjectWillDestroy(*obj);
@@ -4282,13 +4282,13 @@ void GameLogic::destroyObject(Object* obj) {
         return;
     }
 
-    // GeneralsX @feature fnc12 03/12/2026 -replayTrace: a "del" line when it did not die.
+    // END @feature fnc12 03/12/2026 -replayTrace: a "del" line when it did not die.
     if (TheReplayTrace->isOn()) {
         TheReplayTrace->objectDestroyed(*obj);
     }
 
     // run the object onDestroy event if provided
-    // GeneralsX @refactor fnc12 02/12/2026 The loop variable without an abbreviation.
+    // END @refactor fnc12 02/12/2026 The loop variable without an abbreviation.
     for (BehaviorModule** behaviorModule = obj->getBehaviorModules(); *behaviorModule; ++behaviorModule) {
         DestroyModuleInterface* destroy = (*behaviorModule)->getDestroy();
         if (destroy) {
@@ -4325,7 +4325,7 @@ void GameLogic::destroyObject(Object* obj) {
         }
     }
 
-    // GeneralsX @feature fnc12 02/12/2026 object.did_destroy for the END triggers: the object is DESTROYED,
+    // END @feature fnc12 02/12/2026 object.did_destroy for the END triggers: the object is DESTROYED,
     // out of its container, and is deleted at the end of this frame (processDestroyList); the triggers may
     // read it, nothing acts on it any more (END-TRIGGERS-DESIGN.md 9.1).
     TheEndTriggers->raiseObjectDidDestroy(*obj);
@@ -4430,7 +4430,7 @@ UnsignedInt GameLogic::getCRC(Int mode, AsciiString deepCRCFileName) {
         CRCGEN_LOG(("CRC after AI for frame %d is 0x%8.8X", m_frame, xferCRC->getCRC()));
     }
 
-    // GeneralsX @feature fnc12 02/12/2026 The END triggers' process and the live deposit table, only on a
+    // END @feature fnc12 02/12/2026 The END triggers' process and the live deposit table, only on a
     // map with END triggers (END-TRIGGERS-DESIGN.md 9.8): the CRC of every other map stays as it was.
     if (TheEndTriggers->isActive()) {
         marker = "MARKER:EndTriggers";
@@ -5479,7 +5479,7 @@ void GameLogic::xfer(Xfer* xfer) {
         m_superweaponRestriction = 0;
     }
 
-    // GeneralsX @bugfix fnc12 04/12/2026 The AI's state (the pathfinder's queue of path requests: which units get
+    // END @bugfix fnc12 04/12/2026 The AI's state (the pathfinder's queue of path requests: which units get
     // their paths in the next frames, in which order) and the logic random state. Neither was saved, so a loaded
     // game drew other random numbers and computed the paths in another order than the saved game.
     if (version >= 12) {
@@ -5515,7 +5515,7 @@ void GameLogic::loadPostProcess() {
     // m_nextObjID from getting un-necessarily high we will set it to the next available
     // id from the objects that are now in the world and actually in use
     //
-    // GeneralsX @bugfix fnc12 04/12/2026 ... but not below the counter the saved game had: when its newest objects were
+    // END @bugfix fnc12 04/12/2026 ... but not below the counter the saved game had: when its newest objects were
     // gone already, the highest ID in use plus one handed out IDs the saved game had handed out before, so objects
     // made after the load got other IDs than in the saved game.
     m_nextObjID = objectIDCounterFromSave;
@@ -5581,7 +5581,7 @@ void GameLogic::loadPostProcess() {
     // re-sort the priority queue all at once now that all modules are on it
     remakeSleepyUpdate();
 
-    // GeneralsX @bugfix fnc12 04/12/2026 Last, as loading the objects draws random numbers.
+    // END @bugfix fnc12 04/12/2026 Last, as loading the objects draws random numbers.
     if (loadedLogicRandomState.has_value()) {
         SetGameLogicRandomState(loadedLogicRandomState.value());
         loadedLogicRandomState.reset();
@@ -5615,7 +5615,7 @@ void GameLogic::writeCRCBuffersToDisk(UnsignedInt frame) const {
 #ifdef _WIN32
     SYSTEM_INFO sysInfo;
     using PFN_GetNativeSystemInfo =
-        VOID(WINAPI*)(LPSYSTEM_INFO);  // GeneralsX @refactor fnc12 11/12/2026 using, not typedef
+        VOID(WINAPI*)(LPSYSTEM_INFO);  // END @refactor fnc12 11/12/2026 using, not typedef
     HMODULE kernel32 = GetModuleHandleA("kernel32.dll");
     PFN_GetNativeSystemInfo pGetNativeSystemInfo =
         kernel32 ? (PFN_GetNativeSystemInfo)GetProcAddress(kernel32, "GetNativeSystemInfo") : nullptr;

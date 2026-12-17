@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 08/12/2026 One entry of a Valve KeyValues text file (Steam's libraryfolders.vdf and
+// END @feature fnc12 08/12/2026 One entry of a Valve KeyValues text file (Steam's libraryfolders.vdf and
 // appmanifest_<app>.acf): a key with either a text or a block of entries. Read by ValveDataReader.
 // Standalone (no engine types): Tests/Catch2/game_data_locator_tests.cpp.
 

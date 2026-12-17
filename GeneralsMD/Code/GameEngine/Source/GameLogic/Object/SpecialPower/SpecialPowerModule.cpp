@@ -444,7 +444,7 @@ Bool SpecialPowerModule::initiateIntentToDoSpecialPower(const Object* targetObj,
                                                         UnsignedInt commandOptions) {
     Bool valid = false;
     // tell our update modules that we intend to do this special power.
-    // GeneralsX @refactor fnc12 03/12/2026 Names without abbreviations.
+    // END @refactor fnc12 03/12/2026 Names without abbreviations.
     for (BehaviorModule** behaviorModule = getObject()->getBehaviorModules(); *behaviorModule; ++behaviorModule) {
         SpecialPowerUpdateInterface* specialPowerUpdate = (*behaviorModule)->getSpecialPowerUpdateInterface();
         if (specialPowerUpdate) {
@@ -496,7 +496,7 @@ Bool SpecialPowerModule::initiateIntentToDoSpecialPower(const Object* targetObj,
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
 void SpecialPowerModule::triggerSpecialPower(const Coord3D* location) {
-    // GeneralsX @feature fnc12 03/12/2026 -replayTrace: the power fires (a "power" line).
+    // END @feature fnc12 03/12/2026 -replayTrace: the power fires (a "power" line).
     if (TheReplayTrace->isOn()) {
         TheReplayTrace->specialPowerTriggered(*getObject(),
                                               *getSpecialPowerModuleData()->m_specialPowerTemplate,

@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @bugfix fnc12 10/12/2026 A window's push buttons, and pressing one (GameClient/WindowButtons.h).
+// END @bugfix fnc12 10/12/2026 A window's push buttons, and pressing one (GameClient/WindowButtons.h).
 
 #include "PreRTS.h"  // This must go first in EVERY cpp file in the GameEngine
 

@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @bugfix fnc12 09/12/2026 EA's message box (MessageBox.wnd, the one of "Please select a file") sized to its
+// END @bugfix fnc12 09/12/2026 EA's message box (MessageBox.wnd, the one of "Please select a file") sized to its
 // words: the END sign-in windows use it. The owner's review of 09/12/2026 found them big black rectangles with little
 // text in them: the box had been stretched to 70% of the screen. Now it is EA's box as wide as EA made it, wider only
 // for a word that does not fit (the browser link), a longer title or longer buttons, and as tall as its words.
@@ -46,6 +46,6 @@ class MessageBoxFit {
 
     int buttonRowWidth(const MessageBoxFitInput& input) const;
 
-    // GeneralsX @feature fnc12 12/12/2026 The width of stacked buttons: the widest one's.
+    // END @feature fnc12 12/12/2026 The width of stacked buttons: the widest one's.
     int stackedButtonWidth(const MessageBoxFitInput& input) const;
 };

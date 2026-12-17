@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 08/12/2026 The text that names an END build, "END 0.1.0 (1a2b3c4d5)": END's version
+// END @feature fnc12 08/12/2026 The text that names an END build, "END 0.1.0 (1a2b3c4d5)": END's version
 // (end-version.txt) and the commit it was built from (its first 9 hex digits), "~" in front of the commit when
 // the build had uncommitted changes. The main menu's corner, the log, saves (GameState, SaveGameInfo::endVersion)
 // and replays show it. Standalone (no engine types): Tests/Catch2/end_version_tests.cpp.

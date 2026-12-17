@@ -169,7 +169,7 @@ void OptionPreferences::setOnlineIPAddress(UnsignedInt IP) {
     (*this)["GameSpyIPAddress"] = tmp;
 }
 
-// GeneralsX @tweak fnc12 03/12/2026 Archive every replay unless the player turned it off: a missing
+// END @tweak fnc12 03/12/2026 Archive every replay unless the player turned it off: a missing
 // ArchiveReplays key means on, only an explicit "no" keeps it off.
 Bool OptionPreferences::getArchiveReplaysEnabled() const {
     OptionPreferences::const_iterator it = find("ArchiveReplays");
@@ -180,12 +180,12 @@ Bool OptionPreferences::getArchiveReplaysEnabled() const {
     return stricmp(it->second.str(), "no") != 0;
 }
 
-// GeneralsX @feature fnc12 03/12/2026 Written by the "Archive Every Replay" checkbox of the GeneralsX menu.
+// END @feature fnc12 03/12/2026 Written by the "Archive Every Replay" checkbox of the GeneralsX menu.
 void OptionPreferences::setArchiveReplaysEnabled(Bool enabled) {
     (*this)["ArchiveReplays"] = enabled ? "yes" : "no";
 }
 
-// GeneralsX @feature fnc12 15/12/2026 The update check (Common/UpdateCheck.h) unless "UpdateCheck = no".
+// END @feature fnc12 15/12/2026 The update check (Common/UpdateCheck.h) unless "UpdateCheck = no".
 Bool OptionPreferences::getUpdateCheckEnabled() const {
     OptionPreferences::const_iterator it = find("UpdateCheck");
     if (it == end()) {
@@ -336,7 +336,7 @@ Bool OptionPreferences::getRetaliationModeEnabled() const {
     return FALSE;
 }
 
-// GeneralsX @refactor fnc12 14/12/2026 const: it only reads.
+// END @refactor fnc12 14/12/2026 const: it only reads.
 Bool OptionPreferences::getDoubleClickAttackMoveEnabled() const {
     OptionPreferences::const_iterator it = find("UseDoubleClickAttackMove");
     if (it == end()) {
@@ -362,7 +362,7 @@ Int OptionPreferences::getJpegQuality() const {
     return clamp(50, quality, 95);
 }
 
-// GeneralsX @feature fnc12 07/12/2026 The frame hitch log's threshold (Common/FrameHitchLog.h); missing or 0: off.
+// END @feature fnc12 07/12/2026 The frame hitch log's threshold (Common/FrameHitchLog.h); missing or 0: off.
 UnsignedInt OptionPreferences::getFrameHitchLogMilliseconds() const {
     OptionPreferences::const_iterator it = find("FrameHitchLogMs");
     if (it == end()) {
@@ -373,7 +373,7 @@ UnsignedInt OptionPreferences::getFrameHitchLogMilliseconds() const {
     return milliseconds > 0 ? static_cast<UnsignedInt>(milliseconds) : 0;
 }
 
-// GeneralsX @feature fnc12 14/12/2026 The map dialog's last chosen tab; missing or unknown: none.
+// END @feature fnc12 14/12/2026 The map dialog's last chosen tab; missing or unknown: none.
 std::optional<MapListTab> OptionPreferences::getMapDialogTab() const {
     OptionPreferences::const_iterator it = find("MapDialogTab");
     if (it == end()) {

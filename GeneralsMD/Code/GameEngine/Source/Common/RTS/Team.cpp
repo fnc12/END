@@ -503,7 +503,7 @@ fclose( fp );
 // ------------------------------------------------------------------------
 void TeamFactory::loadPostProcess() {
 
-    // GeneralsX @bugfix fnc12 04/12/2026 Keep the team ID counter the save restored (teams made while loading count it
+    // END @bugfix fnc12 04/12/2026 Keep the team ID counter the save restored (teams made while loading count it
     // up) and the prototype counter the map load set, and only make sure no ID in use is handed out again. The
     // counters hold the last ID handed out (new IDs are ++counter), so setting them to the highest ID in use plus one
     // skipped IDs: the first team made after a load got another ID than in the saved game.

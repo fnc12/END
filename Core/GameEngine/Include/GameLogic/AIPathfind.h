@@ -184,7 +184,7 @@ class Pathfinder : PathfindServicesInterface, public Snapshot {
         const LocomotorSet& locomotorSet,
         const Coord3D* from,
         const Coord3D* to);  ///< Can we build any path at all between the locations	(terrain only - fast)
-    // GeneralsX @bugfix fnc12 13/12/2026 The quick check for the logic's choice of a target (a hunt, a capture): a path
+    // END @bugfix fnc12 13/12/2026 The quick check for the logic's choice of a target (a hunt, a capture): a path
     // only when the zones show it. A cell without a zone yet (a structure placed or removed in the last
     // ZONE_UPDATE_FREQUENCY frames: its cells lose their zone until the next calculation) shows nothing, and the UI's
     // check says yes then, so a hunter chose a structure just built across the water and walked to the shore for good.
@@ -240,7 +240,7 @@ class Pathfinder : PathfindServicesInterface, public Snapshot {
 
     void newMap();
 
-    // GeneralsX @bugfix fnc12 04/12/2026 Whether the queue of path requests came from the loaded save (version 2).
+    // END @bugfix fnc12 04/12/2026 Whether the queue of path requests came from the loaded save (version 2).
     Bool isQueueFromSave() const;
 
     PathfindCell* getCell(PathfindLayerEnum layer, Int x, Int y);  ///< Return the cell at grid coords (x,y)
@@ -271,7 +271,7 @@ class Pathfinder : PathfindServicesInterface, public Snapshot {
                                PathfindLayerEnum layer,
                                const LocomotorSet& locomotorSet,
                                const Coord3D* pos);  ///< Return true if given position is a valid movement location
-    /// GeneralsX @bugfix fnc12 15/12/2026 Whether a unit moving on these surfaces with this footprint radius (in cells,
+    /// END @bugfix fnc12 15/12/2026 Whether a unit moving on these surfaces with this footprint radius (in cells,
     /// getRadiusAndCenter) is nearer the shore here than its clearance (shoreClearance): only a ship (water, no
     /// ground, no air) is, on a water cell of the ground layer with land that near (ShoreDistances). The search makes
     /// such a cell cost more and keeps straight lines out of it, as it does with pinched cells next to cliffs.
@@ -309,7 +309,7 @@ class Pathfinder : PathfindServicesInterface, public Snapshot {
                         const Coord3D& endWorld,
                         Bool blocked,
                         Bool allowPinched);  ///< Return true if the straight line between the given points is passable
-    /// GeneralsX @bugfix fnc12 15/12/2026 Whether a ship's straight line keeps its footprint off the shore
+    /// END @bugfix fnc12 15/12/2026 Whether a ship's straight line keeps its footprint off the shore
     /// (isTooNearShore on no cell of it); true at once for any other unit. Its steering ahead along the path checks it.
     Bool isLineClearOfShore(const Object* obj,
                             LocomotorSurfaceTypeMask acceptableSurfaces,
@@ -444,10 +444,10 @@ class Pathfinder : PathfindServicesInterface, public Snapshot {
     /// checkForMovement inside a path search's loop: a repeated question gets the answer kept in movementCheckCache.
     Bool checkForMovementInSearch(const Object* obj, TCheckMovementInfo& info);
 
-    /// GeneralsX @performance fnc12 14/12/2026 A new path search: the caches of the old one are forgotten.
+    /// END @performance fnc12 14/12/2026 A new path search: the caches of the old one are forgotten.
     void beginSearchCaches();
 
-    /// GeneralsX @performance fnc12 14/12/2026 checkDestination inside a path search's loop: a footprint with no units
+    /// END @performance fnc12 14/12/2026 checkDestination inside a path search's loop: a footprint with no units
     /// and nothing in the way is answered from footprintCellCounts.
     Bool checkDestinationInSearch(const Object* obj,
                                   Int cellX,
@@ -561,7 +561,7 @@ class Pathfinder : PathfindServicesInterface, public Snapshot {
                                     Int to_x,
                                     Int to_y,
                                     void* userData);
-    /// GeneralsX @performance fnc12 14/12/2026 Whether examineCellsCallback's line walk may enter the cell (its checks, cached).
+    /// END @performance fnc12 14/12/2026 Whether examineCellsCallback's line walk may enter the cell (its checks, cached).
     void walkTowardGoal(const ICoord2D& start,
                         const ICoord2D& end,
                         PathfindLayerEnum layer,

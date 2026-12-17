@@ -148,7 +148,7 @@ class ConnectionManager {
 
     Int getAverageFPS();
     Int getSlotAverageFPS(Int slot);
-    // GeneralsX @feature fnc12 07/12/2026 This player's average latency in seconds (FrameMetrics).
+    // END @feature fnc12 07/12/2026 This player's average latency in seconds (FrameMetrics).
     Real getAverageLatency();
 
 #if defined(RTS_DEBUG)
@@ -186,7 +186,7 @@ class ConnectionManager {
     //	void doPerFrameMetrics(UnsignedInt frame);
     void getMinimumFps(Int& minFps, Int& minFpsPlayer);  ///< Returns the smallest FPS in the m_fpsAverages list.
     Real getMaximumLatency();  ///< Returns the average of the two highest average latencies between players.
-    // GeneralsX @feature fnc12 07/12/2026 Online (GameNetwork/OnlineRelay.h) every player sends its commands and acks
+    // END @feature fnc12 07/12/2026 Online (GameNetwork/OnlineRelay.h) every player sends its commands and acks
     // straight to every other player instead of through the packet router (see sendLocalCommand).
     Bool sendsDirectlyToEveryone() const;
 

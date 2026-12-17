@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @bugfix fnc12 11/12/2026 The countdown of the "keep this resolution?" dialog after a resolution change in
+// END @bugfix fnc12 11/12/2026 The countdown of the "keep this resolution?" dialog after a resolution change in
 // OPTIONS. EA wrote it (ResolutionDialogUpdate in MainMenu.cpp: 15 s, then back to the old mode) and commented it out
 // before release, so the dialog waited forever: a player whose monitor went black after the change could not see it,
 // let alone press Cancel. Now the old mode comes back by itself when the time is up.

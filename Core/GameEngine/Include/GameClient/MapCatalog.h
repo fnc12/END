@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 15/12/2026 The map lists of the map dialogs, built from the maps a map cache found: the one
+// END @feature fnc12 15/12/2026 The map lists of the map dialogs, built from the maps a map cache found: the one
 // place that decides which map a list shows, in which order, and which found maps it leaves out. The dialogs fill their
 // list boxes from it (populateMapListbox, populateSkirmishMapListbox) and -listMaps prints it (Common/MapListReport.h),
 // so the two cannot disagree. A list: the maps of one folder (the game's Maps, from its archives, or the user data

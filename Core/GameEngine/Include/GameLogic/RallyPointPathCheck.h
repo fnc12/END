@@ -24,7 +24,7 @@ class LocomotorSet;
 class Object;
 class ThingTemplate;
 
-// GeneralsX @feature fnc12 06/12/2026 Whether a rally point set on a building can be reached. The game checks a path
+// END @feature fnc12 06/12/2026 Whether a rally point set on a building can be reached. The game checks a path
 // for a soldier from the building (GameLogicDispatch's doSetRallyPoint): a shipyard's rally point on the water never
 // passed. When the soldier has no path, each unit the building's command set builds is tried with its own normal
 // locomotors from the building's exit (where new units appear), so a shipyard's rally point can be set on the water

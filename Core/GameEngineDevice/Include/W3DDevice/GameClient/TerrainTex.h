@@ -37,7 +37,7 @@
 class WorldHeightMap;
 #define TILE_OFFSET 8
 
-// GeneralsX @feature fnc12 08/12/2026 The width of the terrain atlases the GPU gets: TEXTURE_WIDTH (8192, the
+// END @feature fnc12 08/12/2026 The width of the terrain atlases the GPU gets: TEXTURE_WIDTH (8192, the
 // HD terrain) or narrower (4096, 2048) when the device cannot afford it (Common/TerrainTextureSize.h). W3DDisplay
 // chooses it once when the render device is made. The tiles are laid out in TEXTURE_WIDTH pixels whatever it
 // is (WorldHeightMap::updateTileTexturePositions, with the classes spaced so each keeps a 4 pixel border at this
@@ -68,7 +68,7 @@ class TerrainTextureClass : public TextureClass {
     void setLOD(Int LOD);
 
   private:
-    // GeneralsX @feature fnc12 08/12/2026 The atlas height in full-width pixels (TerrainTextureClass(int height)),
+    // END @feature fnc12 08/12/2026 The atlas height in full-width pixels (TerrainTextureClass(int height)),
     // what update() returns whatever width the GPU's texture has: the texture coordinates are computed with it.
     Int fullWidthHeight = 0;
 };
@@ -103,7 +103,7 @@ class AlphaEdgeTextureClass : public TextureClass {
     int update(WorldHeightMap* htMap);  ///< Sets the pixels, and returns the actual height of the texture.
 
   private:
-    // GeneralsX @feature fnc12 08/12/2026 The atlas height in full-width pixels, what update() returns (see
+    // END @feature fnc12 08/12/2026 The atlas height in full-width pixels, what update() returns (see
     // TerrainTextureClass).
     Int fullWidthHeight = 0;
 };

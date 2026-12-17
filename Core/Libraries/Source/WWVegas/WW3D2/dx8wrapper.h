@@ -472,11 +472,11 @@ class DX8Wrapper {
     static void End_Statistics();
     static const DX8FrameStatistics& Get_Last_Frame_Statistics();
     static unsigned long Get_FrameCount();
-    // GeneralsX @bugfix fnc12 11/12/2026 Presents since the start, never reset (FrameCount restarts at each device reset):
+    // END @bugfix fnc12 11/12/2026 Presents since the start, never reset (FrameCount restarts at each device reset):
     // how a resolution change is seen to work (W3DDisplay::setDisplayMode, -shellClicks' @display).
     static unsigned long Get_Presented_Frame_Count();
     static unsigned long Get_Failed_Present_Count();
-    // GeneralsX @bugfix fnc12 11/12/2026 Clears the back buffer and presents it: false when the device cannot show a
+    // END @bugfix fnc12 11/12/2026 Clears the back buffer and presents it: false when the device cannot show a
     // frame (after a reset to a mode the monitor or the driver refused).
     static bool Present_Test_Frame();
     static void Increment_DX8_CallCount() {

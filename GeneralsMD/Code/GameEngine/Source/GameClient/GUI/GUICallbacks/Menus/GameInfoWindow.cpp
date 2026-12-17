@@ -102,7 +102,7 @@ void RefreshGameInfoWindow(GameInfo* gameInfo, UnicodeString gameName) {
     parent->winBringToTop();
 
     // Set the game name
-    // GeneralsX @feature fnc12 13/12/2026 A bot's room by its title, its host left out of the players below
+    // END @feature fnc12 13/12/2026 A bot's room by its title, its host left out of the players below
     // (GameInfo::hasDedicatedHost).
     GadgetStaticTextSetText(staticTextGameName, static_cast<LANGameInfo*>(gameInfo)->getListedName());
     // set the map name

@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 13/12/2026 -botRoom <mode>-<difficulty>: the rooms of the END bot pool (Common/LanTest.h,
+// END @feature fnc12 13/12/2026 -botRoom <mode>-<difficulty>: the rooms of the END bot pool (Common/LanTest.h,
 // scripts/server/bot-pool/), each one person against computer players:
 //   1v1-<difficulty>   the person against one computer
 //   2v2-<difficulty>   the person and a computer ally (team 1) against two computers (team 2)

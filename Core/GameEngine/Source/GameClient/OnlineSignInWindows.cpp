@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 09/12/2026 END online: the sign-in's windows (GameClient/OnlineSignInWindows.h).
+// END @feature fnc12 09/12/2026 END online: the sign-in's windows (GameClient/OnlineSignInWindows.h).
 
 #include "GameClient/OnlineSignInWindows.h"
 
@@ -61,7 +61,7 @@ void OnlineSignInWindows::openTelegram(bool opened) {
 }
 
 void OnlineSignInWindows::copyLink(bool copiedToClipboard) {
-    // GeneralsX @feature fnc12 12/12/2026 The browser's windows have COPY LINK too (the waiting one keeps it).
+    // END @feature fnc12 12/12/2026 The browser's windows have COPY LINK too (the waiting one keeps it).
     if (this->currentWindow != OnlineSignInWindow::TelegramWays &&
         this->currentWindow != OnlineSignInWindow::BrowserWays &&
         this->currentWindow != OnlineSignInWindow::BrowserWaiting) {

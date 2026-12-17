@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 10/12/2026 Map links from the web: a link that starts the game (a cold start) opens its map
+// END @feature fnc12 10/12/2026 Map links from the web: a link that starts the game (a cold start) opens its map
 // the way a click on the map's page would, at once: no EA logo, no intro movie, no main menu; the game opens on the
 // Skirmish screen with the map (after the box that checks and fetches it). The main menu is still under that screen,
 // so Back there shows it as usual. A link while the game already runs (a warm start: the menu was up once) keeps

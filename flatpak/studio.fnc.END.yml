@@ -1,4 +1,4 @@
-# GeneralsX @build fnc12 08/12/2026 END's player release for Linux (docs/HOWTO/END-RELEASE.md), from
+# END @build fnc12 08/12/2026 END's player release for Linux (docs/HOWTO/END-RELEASE.md), from
 # com.fbraz3.GeneralsXZH.yml: END's own id and name, read-only access to the places Steam keeps games (the game finds the
 # player's Zero Hour there itself, Common/GameDataLocator.h), END's archives next to the game (generalsx.big and the
 # official maps' EndMaps.big from release-input/, BIGFileSystem::loadEndArchives). Built by

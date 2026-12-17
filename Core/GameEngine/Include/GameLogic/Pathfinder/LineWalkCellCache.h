@@ -23,7 +23,7 @@
 
 #include <vector>
 
-// GeneralsX @performance fnc12 14/12/2026 What a search's straight line walks know about the ground cells.
+// END @performance fnc12 14/12/2026 What a search's straight line walks know about the ground cells.
 // Every cell a search takes off the open list walks a straight line toward the goal (examineCellsCallback) until a cell
 // it may not enter; a search for a goal it cannot reach walks a million cells that way, nearly all of them cells it has
 // already seen and leaves as they are. Two things are kept per cell for the rest of the search:

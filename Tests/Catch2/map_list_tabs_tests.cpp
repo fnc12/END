@@ -1,4 +1,4 @@
-// GeneralsX @feature fnc12 14/12/2026 The map dialog's tabs (Core/GameEngine/Include/GameClient/MapListTabs.h): END's own
+// END @feature fnc12 14/12/2026 The map dialog's tabs (Core/GameEngine/Include/GameClient/MapListTabs.h): END's own
 // maps have their own tab, first and the default, and are not in Official Maps again (the owner's design of 14/12/2026).
 #include <catch2/catch_all.hpp>
 

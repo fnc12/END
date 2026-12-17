@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 08/12/2026 What Esc acts on in a game and in the shell (GameClient/EscapeRouting.h).
+// END @feature fnc12 08/12/2026 What Esc acts on in a game and in the shell (GameClient/EscapeRouting.h).
 
 #include "GameClient/EscapeRouting.h"
 

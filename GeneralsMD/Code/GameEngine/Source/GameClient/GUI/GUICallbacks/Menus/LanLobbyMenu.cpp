@@ -199,7 +199,7 @@ Int LANPreferences::getNumRemoteIPs() {
     return ret;
 }
 
-// GeneralsX @refactor fnc12 09/12/2026 Style: no one-letter names (AGENTS.md).
+// END @refactor fnc12 09/12/2026 Style: no one-letter names (AGENTS.md).
 UnicodeString LANPreferences::getRemoteIPEntry(Int entryIndex) {
     UnicodeString ret;
     AsciiString key;
@@ -305,11 +305,11 @@ GameWindow* listboxGames = nullptr;
 //static Bool shellmapOn;
 static Bool useFpsLimit;
 static UnicodeString defaultName;
-// GeneralsX @feature fnc12 08/12/2026 END online: the lobby is named after the signed-in account (not the LAN
+// END @feature fnc12 08/12/2026 END online: the lobby is named after the signed-in account (not the LAN
 // name, which stays as it was in the preferences).
 static Bool namedByAccount = FALSE;
 
-// GeneralsX @bugfix fnc12 09/12/2026 EA's static text that shows `text` (the lobby's title has no name in the .wnd).
+// END @bugfix fnc12 09/12/2026 EA's static text that shows `text` (the lobby's title has no name in the .wnd).
 static GameWindow* findStaticText(GameWindow* parent, const UnicodeString& text) {
     for (GameWindow* child = parent->winGetChild(); child != nullptr; child = child->winGetNext()) {
         if (BitIsSet(child->winGetStyle(), GWS_STATIC_TEXT) && GadgetStaticTextGetText(child).compare(text) == 0) {
@@ -323,7 +323,7 @@ static GameWindow* findStaticText(GameWindow* parent, const UnicodeString& text)
     return nullptr;
 }
 
-// GeneralsX @bugfix fnc12 09/12/2026 The lobby's title (EndMenuText::lobbyTitle): ONLINE LOBBY online, and in Russian
+// END @bugfix fnc12 09/12/2026 The lobby's title (EndMenuText::lobbyTitle): ONLINE LOBBY online, and in Russian
 // on the LAN not EA's "entrance hall of the local network".
 static void setLobbyTitle(Bool online) {
     const UnicodeString eaTitle = TheGameText->fetch("GUI:LANLobby");
@@ -335,7 +335,7 @@ static void setLobbyTitle(Bool online) {
     GadgetStaticTextSetText(title, UnicodeString(lobbyTitle.c_str()));
 }
 
-// GeneralsX @bugfix fnc12 09/12/2026 Online there is no direct connect (an address on the player's own network): the
+// END @bugfix fnc12 09/12/2026 Online there is no direct connect (an address on the player's own network): the
 // button is hidden and CREATE GAME, JOIN GAME and MAIN MENU share its place in the row.
 static void hideDirectConnect() {
     GameWindow* rowButtons[] = {buttonHost, buttonJoin, buttonBack};
@@ -523,7 +523,7 @@ void LanLobbyMenuInit(WindowLayout* layout, void* userData) {
     //txtInput.translate(IPs.getMachineName());
     LANPreferences prefs;
     defaultName = prefs.getUserName();
-    // GeneralsX @feature fnc12 08/12/2026 END online: a signed-in player plays under the account's name
+    // END @feature fnc12 08/12/2026 END online: a signed-in player plays under the account's name
     // (Telegram's), which the player cannot change here.
     const UnicodeString accountName = TheOnlineRelay.accountName();
     namedByAccount = !accountName.isEmpty();
@@ -532,12 +532,12 @@ void LanLobbyMenuInit(WindowLayout* layout, void* userData) {
     }
     defaultName.truncateTo(g_lanPlayerNameLength);
 
-    // GeneralsX @bugfix fnc12 09/12/2026 The entry takes the whole name (EA's .wnd allows 12 characters).
+    // END @bugfix fnc12 09/12/2026 The entry takes the whole name (EA's .wnd allows 12 characters).
     GadgetTextEntrySetMaxLen(textEntryPlayerName, g_lanPlayerNameLength + 1);
     GadgetTextEntrySetText(textEntryPlayerName, defaultName);
     textEntryPlayerName->winEnable(!namedByAccount);
     setLobbyTitle(namedByAccount);
-    // GeneralsX @feature fnc12 09/12/2026 END online: beside the account's name, the Clear button is SIGN OUT. The screen
+    // END @feature fnc12 09/12/2026 END online: beside the account's name, the Clear button is SIGN OUT. The screen
     // is made anew from its .wnd at every visit, so the LAN lobby keeps EA's Clear.
     if (namedByAccount) {
         const OnlineSignInTexts signInTexts(OnlineConnectDialog::russianTexts());
@@ -562,7 +562,7 @@ void LanLobbyMenuInit(WindowLayout* layout, void* userData) {
     GadgetListBoxReset(listboxPlayers);
     GadgetListBoxReset(listboxGames);
 
-    // GeneralsX @refactor fnc12 09/12/2026 Style: defaultName is cut to the name's length once, above.
+    // END @refactor fnc12 09/12/2026 Style: defaultName is cut to the name's length once, above.
     TheLAN->RequestSetName(defaultName);
     // GeneralsX @build GitHubCopilot 11/04/2026 Trace initial LAN discovery request from menu bootstrap.
     /* 	fprintf(stderr, "[LAN86] LanLobbyMenuInit RequestLocations initial\n");
@@ -640,7 +640,7 @@ static void shutdownComplete(WindowLayout* layout) {
 /** Lan Lobby menu shutdown method */
 //-------------------------------------------------------------------------------------------------
 void LanLobbyMenuShutdown(WindowLayout* layout, void* userData) {
-    // GeneralsX @feature fnc12 08/12/2026 END online: the account's name is not the player's LAN name.
+    // END @feature fnc12 08/12/2026 END online: the account's name is not the player's LAN name.
     if (!namedByAccount) {
         LANPreferences prefs;
         prefs["UserName"] = UnicodeStringToQuotedPrintable(GadgetTextEntryGetText(textEntryPlayerName));
@@ -908,7 +908,7 @@ LanLobbyMenuSystem(GameWindow* window, UnsignedInt msg, WindowMsgData mData1, Wi
                 txtInput.set(GadgetTextEntryGetText(textEntryPlayerName));
 
                 // Clean up the text (remove leading/trailing chars, etc)
-                // GeneralsX @refactor fnc12 08/12/2026 Style: no one-letter names (AGENTS.md).
+                // END @refactor fnc12 08/12/2026 Style: no one-letter names (AGENTS.md).
                 const WideChar* characters = txtInput.str();
                 while (characters && (iswspace(*characters))) {
                     characters++;

@@ -25,7 +25,7 @@
 #include <string_view>
 #include <vector>
 
-// GeneralsX @feature fnc12 01/12/2026 TheEndMap: the map of the game being played, as END map
+// END @feature fnc12 01/12/2026 TheEndMap: the map of the game being played, as END map
 // content (docs/WORKDIR/planning/END-TRIGGERS-DESIGN.md 7.4). GameLogic opens it at the top of
 // the map load, before the INI layer: an END map file as it is, an EA map converted with its side
 // files (EndMapSource). Everything of the map is then taken from it: the INI layer and the strings

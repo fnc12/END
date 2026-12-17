@@ -440,7 +440,7 @@ void GameLogic::init() {
 /** Reset the game logic systems */
 //-------------------------------------------------------------------------------------------------
 void GameLogic::reset() {
-    // GeneralsX @feature fnc12 01/12/2026 The game's map is done with.
+    // END @feature fnc12 01/12/2026 The game's map is done with.
     TheEndMap->close();
 
     m_thingTemplateBuildableOverrides.clear();
@@ -796,7 +796,7 @@ static void populateRandomSideAndColor(GameInfo* game) {
 // ------------------------------------------------------------------------------------------------
 static const WaypointMap s_emptyWaypoints = WaypointMap();
 
-// GeneralsX @feature fnc12 27/11/2026 The default team of the player who starts at a start position
+// END @feature fnc12 27/11/2026 The default team of the player who starts at a start position
 // (0-based) in this multiplayer or skirmish game, or null when nobody starts there.
 static Team* startPositionTeam(Int startPosition) {
     if (TheGameInfo == nullptr) {
@@ -1186,7 +1186,7 @@ void GameLogic::tryStartNewGame(Bool loadingSaveGame) {
 
     DEBUG_ASSERTCRASH(m_frame == 0, ("framecounter expected to be 0 here"));
 
-    // GeneralsX @feature fnc12 01/12/2026 The map as END map content, before anything of it is loaded:
+    // END @feature fnc12 01/12/2026 The map as END map content, before anything of it is loaded:
     // an END map file as it is, an EA map converted with its side files (END-TRIGGERS-DESIGN.md 7.4).
     TheEndMap->open(TheGlobalData->m_mapName.str());
 
@@ -1196,7 +1196,7 @@ void GameLogic::tryStartNewGame(Bool loadingSaveGame) {
     // load a map
     TheTerrainLogic->loadMap(TheGlobalData->m_mapName, false);
 
-    // GeneralsX @feature fnc12 02/12/2026 The base game runs no END triggers yet (Zero Hour does,
+    // END @feature fnc12 02/12/2026 The base game runs no END triggers yet (Zero Hour does,
     // END-TRIGGERS-DESIGN.md 11.2): a map with trigger rows is refused at the load like a malformed
     // map.ini instead of being played without them.
     if (TheEndMap->isOpen() && etg::TriggerRowsReader().hasTriggerRows(TheEndMap->content())) {
@@ -1713,7 +1713,7 @@ void GameLogic::tryStartNewGame(Bool loadingSaveGame) {
                 pMapObj->getProperties()->getType(TheKey_originalOwner) == Dict::DICT_ASCIISTRING,
                 ("unit %s has no original owner specified (obsolete map file)", pMapObj->getName().str()));
             AsciiString originalOwner = pMapObj->getProperties()->getAsciiString(TheKey_originalOwner);
-            // GeneralsX @feature fnc12 27/11/2026 An owner "teamStart<N>" (END Editor) is whoever starts at
+            // END @feature fnc12 27/11/2026 An owner "teamStart<N>" (END Editor) is whoever starts at
             // start position N; with nobody there the object is left out (Common/StartPositionOwner.h).
             const Int startPosition = StartPositionOwner::parse(originalOwner.str());
             Team* team = nullptr;
@@ -2125,7 +2125,7 @@ static void findAndSelectCommandCenter(Object* obj, void* alreadyFound) {
 
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
-// GeneralsX @feature fnc12 01/12/2026 The map's INI layer, strings and asset usage list come from
+// END @feature fnc12 01/12/2026 The map's INI layer, strings and asset usage list come from
 // TheEndMap (docs/WORKDIR/planning/END-TRIGGERS-DESIGN.md 7.4), which tryStartNewGame opened just
 // before. For an EA map they are the files this function used to load from the map's folder (for a
 // map from a save game: from the folder of the pristine map), in the same order: map.ini, then
@@ -3169,7 +3169,7 @@ static void unitTimings() {
             }
 #endif
             DEBUG_LOG(("Doing thing %s -", btt->getName().str()));
-            // GeneralsX @refactor fnc12 02/12/2026 One declaration per statement.
+            // END @refactor fnc12 02/12/2026 One declaration per statement.
             Int i;
             Int j;
             for (i = 0; i < 10; i++) {

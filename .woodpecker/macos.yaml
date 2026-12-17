@@ -1,4 +1,4 @@
-# GeneralsX @build fnc12 11/12/2026 END's own CI (Woodpecker, https://ci.endrts.com): macOS arm64 on the owner's Mac.
+# END @build fnc12 11/12/2026 END's own CI (Woodpecker, https://ci.endrts.com): macOS arm64 on the owner's Mac.
 # Unit tests, the scripts' tests, the editor core and the editor's macOS client build on every push to master or dev and every
 # manual run; with the game data (pushes to master or dev and manual runs): the END test maps, the replays, the shipyard
 # and Hormuz map tests, the release package check and the campaign smoke test. GitHub shows the result as "ci/woodpecker/<event>/macos".
@@ -10,7 +10,7 @@
 # place, never written), GENERALSX_VCPKG_ROOT and GENERALSX_VULKAN_SDK. No clone step: the checkout in
 # $END_CI_ROOT/END is kept between runs, so builds are incremental.
 
-# GeneralsX @build fnc12 16/12/2026 Since END 0.1.5: pushes to master and dev run by themselves; a pull request runs
+# END @build fnc12 16/12/2026 Since END 0.1.5: pushes to master and dev run by themselves; a pull request runs
 # nothing by itself (it may be a stranger's code on our machines), its CI is a manual run on its branch
 # (docs/HOWTO/END-RELEASE.md, "Branches and pull requests").
 when:
@@ -83,7 +83,7 @@ steps:
       - cmake --build build/wp-editor-core --parallel 4
       - ctest --test-dir build/wp-editor-core --output-on-failure
 
-  # GeneralsX @build fnc12 11/12/2026 The scripts' own tests (they ran on GitHub's Linux job until GitHub stopped
+  # END @build fnc12 11/12/2026 The scripts' own tests (they ran on GitHub's Linux job until GitHub stopped
   # running Linux and macOS): the website's build script and scripts, the release packaging script, the editor's icons.
   - name: scripts
     image: bash
@@ -161,7 +161,7 @@ steps:
       - event: [push, manual]
         status: [success, failure]
 
-  # GeneralsX @build fnc12 11/12/2026 The player package (docs/HOWTO/END-RELEASE.md), moved from GitHub's macOS replay
+  # END @build fnc12 11/12/2026 The player package (docs/HOWTO/END-RELEASE.md), moved from GitHub's macOS replay
   # job: EndMaps.big, END.app packaged as a player downloads it (package_release.py fails when a Mach-O in it needs a
   # macOS newer than 14), and the packaged game played headless as a player starts it (no data, data in a CrossOver
   # bottle, the version, Hormuz as an official map, the save's END version). Signed ad hoc: the Developer ID and
@@ -183,7 +183,7 @@ steps:
       - event: [push, manual]
         status: [success, failure]
 
-  # GeneralsX @build fnc12 14/12/2026 The END Editor's player package (docs/HOWTO/END-RELEASE.md): the app the step
+  # END @build fnc12 14/12/2026 The END Editor's player package (docs/HOWTO/END-RELEASE.md): the app the step
   # editor-macos-client built, versioned, signed ad hoc (the Developer ID and notarization are for releases only) in its
   # disk image, and the image checked (the editor, its icon, its version, no Mach-O newer than macOS 14). The app is
   # not started here (no window on this Mac); its launch checks run in a VM (docs/HOWTO/END-RELEASE.md).
@@ -212,7 +212,7 @@ steps:
       - event: [push, manual]
         status: [success, failure]
 
-  # GeneralsX @build fnc12 11/12/2026 This platform's compared results (CRCs and name key summaries only, never a game
+  # END @build fnc12 11/12/2026 This platform's compared results (CRCs and name key summaries only, never a game
   # log) to casablanca, where compare.yaml compares them with Linux's and Windows'.
   - name: results
     image: bash

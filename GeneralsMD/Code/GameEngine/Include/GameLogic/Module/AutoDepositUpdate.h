@@ -117,10 +117,10 @@ class AutoDepositUpdate : public UpdateModule {
     // virtual destructor prototype provided by memory pool declaration
 
     void awardInitialCaptureBonus(Player* player);  // Test and award the initial capture bonus
-    // GeneralsX @refactor fnc12 02/12/2026 override without virtual.
+    // END @refactor fnc12 02/12/2026 override without virtual.
     UpdateSleepTime update() override;
 
-    // GeneralsX @feature fnc12 02/12/2026 What one payout deposits, before upgrade boosts: the live
+    // END @feature fnc12 02/12/2026 What one payout deposits, before upgrade boosts: the live
     // deposit table's amount of this object's type (LiveDepositTable.h), which the legacy
     // OIL_DERRICK_SET_INCOME actions and the END triggers' DepositAmount write.
     Int getIncome() const;
@@ -143,10 +143,10 @@ class AutoDepositUpdate : public UpdateModule {
 // EXTERNALS //////////////////////////////////////////////////////////////////
 //-----------------------------------------------------------------------------
 
-// GeneralsX @feature fnc12 28/11/2026 Which objects and object types the oil derrick income script
+// END @feature fnc12 28/11/2026 Which objects and object types the oil derrick income script
 // actions and the income display act on: those with an AutoDepositUpdate, of an object type (a
 // template, its reskins and build variations, or an object type list; empty: any type).
-// GeneralsX @feature fnc12 02/12/2026 No owner any more: the income is one value per type for every
+// END @feature fnc12 02/12/2026 No owner any more: the income is one value per type for every
 // player (the live deposit table, END-TRIGGERS-DESIGN.md 8.2).
 class AutoDepositIncomeFilter {
   public:

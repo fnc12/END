@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 08/12/2026 A window shown over a game that Esc closes before it opens the pause menu
+// END @feature fnc12 08/12/2026 A window shown over a game that Esc closes before it opens the pause menu
 // (GameClient/EscapeRouting.h).
 
 #pragma once

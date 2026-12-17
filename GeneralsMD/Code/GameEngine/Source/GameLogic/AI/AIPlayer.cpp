@@ -67,7 +67,7 @@
 
 #define USE_DOZER 1
 
-// GeneralsX @feature fnc12 15/12/2026 How often a skirmish computer looks for empty transports to send home (twice a second).
+// END @feature fnc12 15/12/2026 How often a skirmish computer looks for empty transports to send home (twice a second).
 constexpr UnsignedInt TRANSPORT_RETURN_CHECK_FRAMES = LOGICFRAMES_PER_SECOND / 2;
 
 // ------------------------------------------------------------------------------------------------
@@ -1473,7 +1473,7 @@ Object* AIPlayer::findFactory(const ThingTemplate* thing, Bool busyOK) {
             }
         }
     }
-    // GeneralsX @feature fnc12 06/12/2026 A production building the player captured is in no build list: a tech
+    // END @feature fnc12 06/12/2026 A production building the player captured is in no build list: a tech
     // building that produces units (END's tech shipyard, END-SHIPYARD-DESIGN.md) counts too, after the player's own
     // factories. No tech building of the retail game produces, so its AI is unchanged.
     CapturedFactorySearch search(*m_player, *thing);
@@ -3153,7 +3153,7 @@ void AIPlayer::update() {
     sendEmptyTransportsHome();  // Send the transports that have unloaded back home.
 }
 
-// GeneralsX @feature fnc12 15/12/2026 EA's team option "Transports Return" (TeamTemplateInfo::m_transportsReturn,
+// END @feature fnc12 15/12/2026 EA's team option "Transports Return" (TeamTemplateInfo::m_transportsReturn,
 // WorldBuilder's Team Behavior page: "transports return to base after unloading") was read from every map and never
 // acted on. A skirmish computer's transport on such a team, once it is empty, leaves the team for the player's own team
 // and goes home: to the player's building that can make it nearest the centre of its base (END's naval transport: a

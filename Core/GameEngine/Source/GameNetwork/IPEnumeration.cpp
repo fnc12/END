@@ -59,7 +59,7 @@ EnumeratedIP* IPEnumeration::getAddresses() {
         return m_IPlist;
     }
 
-    // GeneralsX @feature fnc12 07/12/2026 END online: the game's only address is its virtual one on the relay
+    // END @feature fnc12 07/12/2026 END online: the game's only address is its virtual one on the relay
     // (GameNetwork/OnlineRelay.h), also for multi-instance runs.
     if (TheOnlineRelay.isActive()) {
         const UnsignedInt virtualAddress = TheOnlineRelay.virtualAddress();
@@ -95,7 +95,7 @@ EnumeratedIP* IPEnumeration::getAddresses() {
     }
 
     // GeneralsX @refactor Mr. Meesseeks 17/09/2026 Enumerate local IPv4 interfaces via LANInterfaceDevice platform abstraction.
-    // GeneralsX @refactor fnc12 07/12/2026 std::array instead of a C array.
+    // END @refactor fnc12 07/12/2026 std::array instead of a C array.
     std::array<UnsignedInt, 16> addresses;
     const Int count = LANInterfaceDevice::getLocalHostAddresses(addresses.data(), static_cast<Int>(addresses.size()));
     for (Int i = 0; i < count; ++i) {
@@ -143,7 +143,7 @@ EnumeratedIP* IPEnumeration::getAddresses() {
     return m_IPlist;
 }
 
-// GeneralsX @bugfix fnc12 07/12/2026 The source address of a UDP socket connected to a public address: the one
+// END @bugfix fnc12 07/12/2026 The source address of a UDP socket connected to a public address: the one
 // of the adapter the system routes other networks through. Connecting a UDP socket sends nothing. 0 when unknown.
 UnsignedInt IPEnumeration::getDefaultRouteAddress() {
 #if defined(__EMSCRIPTEN__)
@@ -182,7 +182,7 @@ UnsignedInt IPEnumeration::getDefaultRouteAddress() {
 #endif
 }
 
-// GeneralsX @bugfix fnc12 07/12/2026 The default route's adapter first (GameNetwork/LanAdapterOrder.h), unless this is a
+// END @bugfix fnc12 07/12/2026 The default route's adapter first (GameNetwork/LanAdapterOrder.h), unless this is a
 // "multi instance" client, whose own 127.0.0.x address is meant to be the one it plays on.
 void IPEnumeration::putDefaultRouteFirst() {
     if (m_IPlist == nullptr || m_IPlist->getNext() == nullptr || rts::ClientInstance::isMultiInstance()) {

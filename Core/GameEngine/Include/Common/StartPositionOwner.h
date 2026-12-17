@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 27/11/2026 Map objects owned by a start position (END Editor).
+// END @feature fnc12 27/11/2026 Map objects owned by a start position (END Editor).
 //
 // A multiplayer map's SidesList has no players of the game: they are made when the game starts,
 // one per lobby slot. The END Editor lets a map object be owned by a start position instead: its

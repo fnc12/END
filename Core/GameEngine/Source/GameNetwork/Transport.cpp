@@ -380,10 +380,10 @@ Bool Transport::doRecv() {
 Bool Transport::queueSend(UnsignedInt addr, UnsignedShort port, const UnsignedByte *buf, Int len /*,
 						  NetMessageFlags flags, Int id */)
 {
-    // GeneralsX @bugfix fnc12 09/12/2026 The LAN lobby's messages may be larger than a game packet (NetworkDefs.h).
+    // END @bugfix fnc12 09/12/2026 The LAN lobby's messages may be larger than a game packet (NetworkDefs.h).
     constexpr Int maximumLength = MAX_PACKET_SIZE > MAX_LANAPI_PACKET_SIZE ? MAX_PACKET_SIZE : MAX_LANAPI_PACKET_SIZE;
     if (len < 1 || len > maximumLength) {
-        // GeneralsX @refactor fnc12 09/12/2026 Style: the log says the size.
+        // END @refactor fnc12 09/12/2026 Style: the log says the size.
         DEBUG_LOG(("Transport::queueSend - invalid packet size %d", len));
         return false;
     }

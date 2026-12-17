@@ -70,11 +70,11 @@ README_DIR = os.path.join(HERE, "readme")
 MAP_NAME = "Straight to Hormuz"
 MAP_ENTRY = "Maps\\%s\\%s.endmap" % (MAP_NAME, MAP_NAME)
 BUNDLE_ID = "studio.fnc.end"
-# GeneralsX @feature fnc12 10/12/2026 END's own icon "A1" (the graphite shield): END.exe carries GAME_ICON_WINDOWS
+# END @feature fnc12 10/12/2026 END's own icon "A1" (the graphite shield): END.exe carries GAME_ICON_WINDOWS
 # (GeneralsMD/Code/Main/RTS.RC), END.app carries GAME_ICON_MACOS (scripts/build/macos/bundle-macos-zh.sh).
 GAME_ICON_WINDOWS = os.path.join(ROOT, "GeneralsMD", "Code", "Main", "end-game.ico")
 GAME_ICON_MACOS = os.path.join(ROOT, "assets", "end-game", "end-game.icns")
-# GeneralsX @feature fnc12 14/12/2026 The END Editor's packages next to the game's (docs/HOWTO/END-RELEASE.md).
+# END @feature fnc12 14/12/2026 The END Editor's packages next to the game's (docs/HOWTO/END-RELEASE.md).
 EDITOR_NAME = "END Editor"
 EDITOR_APP = "END Editor.app"
 EDITOR_EXE = "END Editor.exe"
@@ -1154,7 +1154,7 @@ def check_package(archive):
             applications = os.path.join(unpacked, "Applications")
             if not os.path.islink(applications) or os.readlink(applications) != "/Applications":
                 problems.append("no Applications link in the disk image")
-            # GeneralsX @feature fnc12 10/12/2026 The game itself asks where Zero Hour is: no helper in the image.
+            # END @feature fnc12 10/12/2026 The game itself asks where Zero Hour is: no helper in the image.
             if os.path.exists(os.path.join(unpacked, "Get Zero Hour data.command")):
                 problems.append("Get Zero Hour data.command is back in the disk image")
             (check_editor_unpacked if is_editor_package(archive) else check_unpacked)(archive, unpacked, names, problems)

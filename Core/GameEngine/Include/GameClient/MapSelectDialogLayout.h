@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 14/12/2026 The map dialog's places for a screen size (the owner's design of 14/12/2026): a
+// END @feature fnc12 14/12/2026 The map dialog's places for a screen size (the owner's design of 14/12/2026): a
 // panel over nearly the whole screen with margins, the title and a row of tabs at its top (room for any number of tabs and
 // a search field), the map list below on the left, the preview square and the Accept and Cancel buttons on the right.
 // Heights follow the screen's height like EA's 800 x 600 layouts. Standalone (no engine types):

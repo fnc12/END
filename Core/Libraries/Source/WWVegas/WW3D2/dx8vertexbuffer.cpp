@@ -708,7 +708,7 @@ DynamicVBAccessClass::~DynamicVBAccessClass() {
 
 void DynamicVBAccessClass::_Deinit() {
     WWASSERT((_DynamicDX8VertexBuffer == nullptr) || (_DynamicDX8VertexBuffer->Num_Refs() == 1));
-    // GeneralsX @bugfix fnc12 11/12/2026 Another holder keeps the D3DPOOL_DEFAULT buffer alive and a device reset fails.
+    // END @bugfix fnc12 11/12/2026 Another holder keeps the D3DPOOL_DEFAULT buffer alive and a device reset fails.
     if (_DynamicDX8VertexBuffer != nullptr && _DynamicDX8VertexBuffer->Num_Refs() != 1) {
         fprintf(stderr,
                 "[END] Display: the dynamic vertex buffer has %d holders at the reset\n",

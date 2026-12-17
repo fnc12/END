@@ -126,14 +126,14 @@ static void doMoveTo(Object* obj, const Coord3D* pos) {
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
 static void doSetRallyPoint(Object* obj, const Coord3D& pos) {
-    // GeneralsX @refactor fnc12 06/12/2026 const.
+    // END @refactor fnc12 06/12/2026 const.
     const Bool isLocalPlayer = obj->isLocallyControlled();
 
     //
     // we must be able to find a path from the object to the point they have chosen, cause setting
     // a rally point at a invalid location would suck.
     //
-    // GeneralsX @feature fnc12 06/12/2026 For the basic soldier from the building, as before, or for a unit
+    // END @feature fnc12 06/12/2026 For the basic soldier from the building, as before, or for a unit
     // the building builds from its exit (RallyPointPathCheck): a shipyard's rally point on the water.
     const RallyPointPathCheck rallyPointPathCheck(*obj);
     if (rallyPointPathCheck.pathExists(pos) == FALSE) {

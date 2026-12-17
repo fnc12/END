@@ -196,7 +196,7 @@ Object::Object(const ThingTemplate* tt, const ObjectStatusMaskType& objectStatus
     // most overridden version of tt, so this is okay.
     tt = (const ThingTemplate*)tt->getFinalOverride();
 
-    // GeneralsX @refactor fnc12 02/12/2026 One declaration per statement.
+    // END @refactor fnc12 02/12/2026 One declaration per statement.
     Int i;
     Int modIdx;
     AsciiString modName;
@@ -859,7 +859,7 @@ void Object::setOrRestoreTeam(Team* team, Bool restoring) {
         if (!m_team->isInList_TeamMemberList(this)) {
             m_team->prependTo_TeamMemberList(this);
             m_team->getControllingPlayer()->becomingTeamMember(this, true);
-            // GeneralsX @bugfix fnc12 05/12/2026 Not when a save is loaded: the loaded disabled bits are the state.
+            // END @bugfix fnc12 05/12/2026 Not when a save is loaded: the loaded disabled bits are the state.
             if (!restoring) {
                 takePowerStateOfControllingPlayer();
             }
@@ -906,7 +906,7 @@ void Object::setOrRestoreTeam(Team* team, Bool restoring) {
     }
 
     // Tell TheInGameUI that the object has changed hands
-    // GeneralsX @refactor fnc12 05/12/2026 if/else instead of the ternary operators.
+    // END @refactor fnc12 05/12/2026 if/else instead of the ternary operators.
     Int oldPlayerIndex = -1;
     if (oldTeam) {
         oldPlayerIndex = oldTeam->getControllingPlayer()->getPlayerIndex();
@@ -919,14 +919,14 @@ void Object::setOrRestoreTeam(Team* team, Bool restoring) {
         TheInGameUI->objectChangedTeam(this, oldPlayerIndex, newPlayerIndex);
     }
 
-    // GeneralsX @feature fnc12 03/12/2026 -replayTrace: a capture or defection (an "own" line).
+    // END @feature fnc12 03/12/2026 -replayTrace: a capture or defection (an "own" line).
     if (TheReplayTrace->isOn()) {
         TheReplayTrace->objectTeamChanged(*this, oldTeam != nullptr ? oldTeam->getControllingPlayer() : nullptr);
     }
 }
 
 //=============================================================================
-// GeneralsX @refactor fnc12 03/12/2026 A constant instead of an unnamed enum.
+// END @refactor fnc12 03/12/2026 A constant instead of an unnamed enum.
 constexpr Int BOOBY_TRAP_SCAN_RANGE = 25;
 
 Bool Object::checkAndDetonateBoobyTrap(const Object* victim) {
@@ -1429,7 +1429,7 @@ void Object::fireCurrentWeapon(Object* target) {
 }
 
 //=============================================================================
-// GeneralsX @refactor fnc12 07/12/2026 No abbreviation: position, not pos.
+// END @refactor fnc12 07/12/2026 No abbreviation: position, not pos.
 void Object::fireCurrentWeapon(const Coord3D* position) {
     //USE_PERF_TIMER(fireCurrentWeapon)
 
@@ -1438,7 +1438,7 @@ void Object::fireCurrentWeapon(const Coord3D* position) {
     }
 
     Weapon* weapon = m_weaponSet.getCurWeapon();
-    // GeneralsX @feature fnc12 07/12/2026 A weapon whose pitch limits apply to the ground does not fire at ground out of
+    // END @feature fnc12 07/12/2026 A weapon whose pitch limits apply to the ground does not fire at ground out of
     // them (Weapon::isWithinTargetPitch; true for every retail weapon), whatever order reached the unit.
     if (weapon && (weapon->getStatus() == READY_TO_FIRE) && weapon->isWithinTargetPitch(*this, *position)) {
         Bool reloaded = weapon->fireWeapon(this, position);
@@ -1811,7 +1811,7 @@ void Object::attemptDamage(DamageInfo* damageInfo) {
         TheRadar->tryUnderAttackEvent(this);
     }
 
-    // GeneralsX @feature fnc12 08/12/2026 object.did_take_damage for the END triggers, last: the body has
+    // END @feature fnc12 08/12/2026 object.did_take_damage for the END triggers, last: the body has
     // dealt the damage (the radar warning's test above, without its local-player parts). Game logic only,
     // in the same order on every client (END-TRIGGERS-DESIGN.md 9.1).
     if (damageInfo->out.m_actualDamageDealt > 0.0f && damageInfo->in.m_damageType != DAMAGE_HEALING) {
@@ -2750,7 +2750,7 @@ void Object::scoreTheKill(const Object* victim) {
         victimController->getScoreKeeper()->addObjectLost(victim);
     }
 
-    // GeneralsX @refactor fnc12 02/12/2026 The relationship without an abbreviation.
+    // END @refactor fnc12 02/12/2026 The relationship without an abbreviation.
     const Relationship relationship = getRelationship(victim);
     if (relationship != ENEMIES) {
         return;
@@ -2762,7 +2762,7 @@ void Object::scoreTheKill(const Object* victim) {
     }
 
     if (controller) {
-        // GeneralsX @feature fnc12 02/12/2026 Whether the score counted the kill is event.kill_scored() of the
+        // END @feature fnc12 02/12/2026 Whether the score counted the kill is event.kill_scored() of the
         // victim's object.did_die, which follows at once (END-TRIGGERS-DESIGN.md 9.1): taken from here, not
         // worked out again.
         if (controller->getScoreKeeper()->addObjectDestroyed(victim)) {
@@ -2829,7 +2829,7 @@ void Object::setSelectable(Bool selectable) {
 }
 
 //-------------------------------------------------------------------------------------------------
-// GeneralsX @bugfix fnc12 15/12/2026 Whether the death of this object is announced to its player as "Unit lost"
+// END @bugfix fnc12 15/12/2026 Whether the death of this object is announced to its player as "Unit lost"
 // (EVA_UnitLost and the radar event the space bar jumps to): any infantry or vehicle, as in EA's game, except the ones
 // the player never commands, the aircraft a special power sends (the supply drop's and paradrop's cargo planes, the A-10
 // strike, the bombers, the MiG napalm strike) and the artillery barrage's guns. EA marks those IGNORED_IN_GUI and not
@@ -2842,7 +2842,7 @@ Bool Object::isAnnouncedAsLostUnit() const {
     return !isKindOf(KINDOF_IGNORED_IN_GUI) || isKindOf(KINDOF_SELECTABLE);
 }
 
-// GeneralsX @refactor fnc12 15/12/2026 EA's commented-out first version of the condition removed.
+// END @refactor fnc12 15/12/2026 EA's commented-out first version of the condition removed.
 Bool Object::isSelectable() const {
     if (getTemplate()->isKindOf(KINDOF_ALWAYS_SELECTABLE)) {
         return TRUE;
@@ -3559,7 +3559,7 @@ void Object::friend_adjustPowerForPlayer(Bool incoming) {
 }
 
 //-------------------------------------------------------------------------------------------------
-// GeneralsX @bugfix fnc12 05/12/2026 A POWERED object with no energy of its own (EnergyProduction 0) takes its new
+// END @bugfix fnc12 05/12/2026 A POWERED object with no energy of its own (EnergyProduction 0) takes its new
 // owner's power state when it joins a team. The engine disables or enables POWERED objects only when the owner's
 // energy changes (Energy::addProduction / addConsumption -> Player::onPowerBrownOutChange), and such an object
 // changes nobody's energy: captured by a player in brownout it kept working, and taken from one it stayed disabled
@@ -3816,7 +3816,7 @@ void Object::xfer(Xfer* xfer) {
     if (version >= 7) {
         Matrix3D mtx = *getTransformMatrix();
         xfer->xferMatrix3D(&mtx);
-        // GeneralsX @bugfix fnc12 03/12/2026 Apply the transform only when loading. Setting the object's own
+        // END @bugfix fnc12 03/12/2026 Apply the transform only when loading. Setting the object's own
         // matrix again on a save is not a no-op: Thing::setTransformMatrix derives the cached angle from the
         // matrix (it can differ in the last bits from the angle setOrientation stored) and drops the cached
         // direction vector and altitudes, so saving a game changed the simulation and desynced its replay.
@@ -3824,7 +3824,7 @@ void Object::xfer(Xfer* xfer) {
             setTransformMatrix(&mtx);
         }
 
-        // GeneralsX @bugfix fnc12 04/12/2026 The angle setOrientation stored (Thing::friend_setOrientationForLoad).
+        // END @bugfix fnc12 04/12/2026 The angle setOrientation stored (Thing::friend_setOrientationForLoad).
         if (version >= 10) {
             Real orientation = getOrientation();
             xfer->xferReal(&orientation);
@@ -3870,7 +3870,7 @@ void Object::xfer(Xfer* xfer) {
     // internal name
     xfer->xferAsciiString(&m_name);
 
-    // GeneralsX @bugfix fnc12 04/12/2026 A loaded object is created in the neutral player's default team, so that
+    // END @bugfix fnc12 04/12/2026 A loaded object is created in the neutral player's default team, so that
     // player counted its power with the new object's state. The status and disabled bits read below decide whether
     // the power counts (under construction, a disabled producer): take it out with the state it was counted with
     // and put it back in with the loaded state before setOrRestoreTeam moves the object to its own team, or the
@@ -4299,11 +4299,11 @@ Bool Object::affectedByUpgrade(const UpgradeTemplate* upgradeT) const {
 //-------------------------------------------------------------------------------------------------
 /** Give this upgrade to this object */
 //-------------------------------------------------------------------------------------------------
-// GeneralsX @refactor fnc12 03/12/2026 The parameter named after its type.
+// END @refactor fnc12 03/12/2026 The parameter named after its type.
 void Object::giveUpgrade(const UpgradeTemplate* upgradeTemplate) {
     if (upgradeTemplate) {
         m_objectUpgradesCompleted.set(upgradeTemplate->getUpgradeMask());
-        // GeneralsX @feature fnc12 03/12/2026 -replayTrace: an object upgrade.
+        // END @feature fnc12 03/12/2026 -replayTrace: an object upgrade.
         if (TheReplayTrace->isOn()) {
             TheReplayTrace->objectUpgradeGiven(*this, *upgradeTemplate);
         }
@@ -4388,13 +4388,13 @@ void Object::onCapture(Player* oldOwner, Player* newOwner) {
 //-------------------------------------------------------------------------------------------------
 /// Object level events that need to happen upon game death
 void Object::onDie(DamageInfo* damageInfo) {
-    // GeneralsX @feature fnc12 02/12/2026 object.did_die (was unit.dies) for the END triggers, first: the
+    // END @feature fnc12 02/12/2026 object.did_die (was unit.dies) for the END triggers, first: the
     // engine already counts this object dead and has scored the kill, and the triggers' conditions and
     // actions run now, while it is whole (its position, owner, team, container and modules as they were
     // when it died; the die modules below may destroy it). onDie runs in game logic only (ActiveBody and
     // InactiveBody damage), in the same order on every client (END-TRIGGERS-DESIGN.md 9.1).
     TheEndTriggers->raiseObjectDidDie(*this, *damageInfo);
-    // GeneralsX @feature fnc12 03/12/2026 -replayTrace: the death, as the triggers saw it.
+    // END @feature fnc12 03/12/2026 -replayTrace: the death, as the triggers saw it.
     if (TheReplayTrace->isOn()) {
         TheReplayTrace->objectDied(*this, *damageInfo);
     }
@@ -4410,7 +4410,7 @@ void Object::onDie(DamageInfo* damageInfo) {
     Bool selfInflicted = (damageInfo->in.m_sourceID == getID());
 
     // FIRST, call our die modules.
-    // GeneralsX @refactor fnc12 02/12/2026 The loop variable without an abbreviation.
+    // END @refactor fnc12 02/12/2026 The loop variable without an abbreviation.
     for (BehaviorModule** behaviorModule = m_behaviors; *behaviorModule; ++behaviorModule) {
         DieModuleInterface* die = (*behaviorModule)->getDie();
         if (die) {

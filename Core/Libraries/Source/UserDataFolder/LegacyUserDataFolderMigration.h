@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @bugfix fnc12 07/12/2026 Windows: the user data folder that builds before the UTF-8 code page
+// END @bugfix fnc12 07/12/2026 Windows: the user data folder that builds before the UTF-8 code page
 // used (docs/WORKDIR/planning/WINDOWS-UTF8-PATHS.md). The engine has always made the folder's path as UTF-8
 // (AsciiString::translate of SHGetKnownFolderPath's answer), and those builds handed it to the narrow file
 // functions, which read it in the system's ANSI code page: a Documents folder with a Cyrillic name (OneDrive in

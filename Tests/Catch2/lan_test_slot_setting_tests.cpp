@@ -1,4 +1,4 @@
-// GeneralsX @feature fnc12 13/12/2026 -lanTestSlots items, "faction:start:team" (Common/LanTestSlotSettingParser.h):
+// END @feature fnc12 13/12/2026 -lanTestSlots items, "faction:start:team" (Common/LanTestSlotSettingParser.h):
 // an empty field is not set by the host.
 #include <catch2/catch_all.hpp>
 

@@ -1,4 +1,4 @@
-// GeneralsX @feature fnc12 13/12/2026 The END bot pool's rooms, -botRoom <mode>-<difficulty>
+// END @feature fnc12 13/12/2026 The END bot pool's rooms, -botRoom <mode>-<difficulty>
 // (Common/BotRoomConfiguration.h).
 #include <catch2/catch_all.hpp>
 

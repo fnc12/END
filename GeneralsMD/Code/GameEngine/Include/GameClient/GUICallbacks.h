@@ -199,7 +199,7 @@ DownloadMenuInput(GameWindow* window, UnsignedInt msg, WindowMsgData mData1, Win
 
 // GeneralsX @feature fbraz3 14/10/2026 GeneralsX options menu window callbacks
 // GeneralsX Menu (GeneralsX Options) ----------------------------------------------------------------------------------
-// GeneralsX @feature fnc12 10/12/2026 Opens GeneralsX's settings over the Options menu (its GENERALSX OPTIONS button).
+// END @feature fnc12 10/12/2026 Opens GeneralsX's settings over the Options menu (its GENERALSX OPTIONS button).
 extern void GeneralsXMenuOpen();
 extern void GeneralsXMenuInit(WindowLayout* layout, void* userData);
 extern void GeneralsXMenuUpdate(WindowLayout* layout, void* userData);
@@ -434,7 +434,7 @@ WindowMsgHandledType DiplomacySystem(GameWindow* window, UnsignedInt msg, Window
 WindowMsgHandledType DiplomacyInput(GameWindow* window, UnsignedInt msg, WindowMsgData mData1, WindowMsgData mData2);
 void ToggleDiplomacy(Bool immediate = TRUE);
 void HideDiplomacy(Bool immediate = TRUE);
-// GeneralsX @feature fnc12 08/12/2026 Lets Esc close the player list (Tab) before opening the pause menu
+// END @feature fnc12 08/12/2026 Lets Esc close the player list (Tab) before opening the pause menu
 Bool IsDiplomacyVisible();
 void ResetDiplomacy();
 

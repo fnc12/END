@@ -383,7 +383,7 @@ AudioHandle AudioManager::addAudioEvent(const AudioEventRTS* eventToAdd) {
 
     const AudioType soundType = eventToAdd->getAudioEventInfo()->m_soundType;
 
-    // GeneralsX @feature fnc12 15/12/2026 -testMapAudioLog: every sound asked for, before the checks whether that kind
+    // END @feature fnc12 15/12/2026 -testMapAudioLog: every sound asked for, before the checks whether that kind
     // of sound is on, so a headless run with the sound off sees which voices an action starts (Common/TestMap.h).
     if (TestMap::s_settings.audioLog && TheGameLogic != nullptr) {
         fprintf(stderr,

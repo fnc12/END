@@ -204,12 +204,12 @@ void Mouse::processMouseEvent(Int index) {
     // Cumulate Wheel Adjustments
     m_currMouse.wheelPos += m_mouseEvents[index].wheelPos;
 
-    // GeneralsX @feature fnc12 27/11/2026 Trackpad gestures are per event, never cumulated.
+    // END @feature fnc12 27/11/2026 Trackpad gestures are per event, never cumulated.
     m_currMouse.gesture = m_mouseEvents[index].gesture;
     m_currMouse.gestureX = m_mouseEvents[index].gestureX;
     m_currMouse.gestureY = m_mouseEvents[index].gestureY;
 
-    // GeneralsX @feature fnc12 15/12/2026 A side button press is per event too.
+    // END @feature fnc12 15/12/2026 A side button press is per event too.
     m_currMouse.sideButton = m_mouseEvents[index].sideButton;
 
     // Check Left Mouse State
@@ -751,7 +751,7 @@ void Mouse::createStreamMessages() {
             msg->appendIntegerArgument(TheKeyboard->getModifierFlags());
         }
 
-        // GeneralsX @feature fnc12 27/11/2026 Trackpad pan/pinch (macOS). Same message as the wheel so
+        // END @feature fnc12 27/11/2026 Trackpad pan/pinch (macOS). Same message as the wheel so
         // the window system sees it first (list boxes scroll), with 3 extra arguments:
         // (3) Int kind (TrackpadGesture::Kind), (4) Real x, (5) Real y. Spin (1) is 0, so code that
         // only knows the wheel treats it as no wheel movement. Raw input messages are client-only:
@@ -766,7 +766,7 @@ void Mouse::createStreamMessages() {
             msg->appendRealArgument(m_currMouse.gestureY);
         }
 
-        // GeneralsX @feature fnc12 15/12/2026 The side buttons: Back in a shell menu is Esc
+        // END @feature fnc12 15/12/2026 The side buttons: Back in a shell menu is Esc
         // (GameClient/ShellMouseSideButtons.h); nothing in a match.
         if (m_currMouse.sideButton != MouseSideButton::None) {
             const ShellMouseSideButtons shellMouseSideButtons;

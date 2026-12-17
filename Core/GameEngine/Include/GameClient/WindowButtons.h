@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @bugfix fnc12 10/12/2026 The push buttons of a window as Esc and Enter see them, and pressing one the way
+// END @bugfix fnc12 10/12/2026 The push buttons of a window as Esc and Enter see them, and pressing one the way
 // a mouse click does. Shared by ShellEscape (the shell screen's Back button) and MessageBoxKeys (a message box's OK,
 // NO or CANCEL); which button to press is EscapeRouting's choice (GameClient/EscapeRouting.h).
 

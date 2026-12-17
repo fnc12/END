@@ -59,7 +59,7 @@
 Int TheTerrainTextureWidth = TEXTURE_WIDTH;
 
 namespace {
-    // GeneralsX @feature fnc12 08/12/2026 How many full-width atlas pixels (the layout of the tiles, TEXTURE_WIDTH
+    // END @feature fnc12 08/12/2026 How many full-width atlas pixels (the layout of the tiles, TEXTURE_WIDTH
     // wide) one pixel of the atlas the GPU gets covers: 1 for the full HD atlas, 2 or 4 for a narrower one.
     Int terrainAtlasReduction() {
         return TEXTURE_WIDTH / TheTerrainTextureWidth;
@@ -110,7 +110,7 @@ int TerrainTextureClass::update(WorldHeightMap* htMap) {
     IDirect3DSurface8* surface_level;
     D3DSURFACE_DESC surface_desc;
     D3DLOCKED_RECT locked_rect;
-    // GeneralsX @bugfix fnc12 07/12/2026 The D3D texture is missing when its creation failed (the 32-bit Windows
+    // END @bugfix fnc12 07/12/2026 The D3D texture is missing when its creation failed (the 32-bit Windows
     // game ran out of address space for the terrain atlas: a campaign's second mission crashed here). Without it
     // the terrain has no texture, but the game goes on instead of reading through a null pointer.
     if (Peek_D3D_Texture() == nullptr) {
@@ -122,7 +122,7 @@ int TerrainTextureClass::update(WorldHeightMap* htMap) {
     }
     DX8_ErrorCode(Peek_D3D_Texture()->GetSurfaceLevel(0, &surface_level));
     DX8_ErrorCode(surface_level->GetDesc(&surface_desc));
-    // GeneralsX @feature fnc12 08/12/2026 The atlas is TheTerrainTextureWidth wide (Common/TerrainTextureSize.h):
+    // END @feature fnc12 08/12/2026 The atlas is TheTerrainTextureWidth wide (Common/TerrainTextureSize.h):
     // each tile goes in at TILE_PIXEL_EXTENT/reduction pixels, from its mip level of that size (TileData's box
     // filtered copies: for EA's 64 px tiles upscaled 4x, the 64 px level is the stock tile), at its full-width
     // place divided by the reduction (the layout makes every place a multiple of it). A device that made the
@@ -249,7 +249,7 @@ Bool TerrainTextureClass::updateFlat(WorldHeightMap* htMap, Int xCell, Int yCell
     IDirect3DSurface8* surface_level;
     D3DSURFACE_DESC surface_desc;
     D3DLOCKED_RECT locked_rect;
-    // GeneralsX @bugfix fnc12 07/12/2026 The D3D texture is missing when its creation failed (the 32-bit Windows
+    // END @bugfix fnc12 07/12/2026 The D3D texture is missing when its creation failed (the 32-bit Windows
     // game ran out of address space for the terrain atlas: a campaign's second mission crashed here). Without it
     // the terrain has no texture, but the game goes on instead of reading through a null pointer.
     if (Peek_D3D_Texture() == nullptr) {
@@ -636,7 +636,7 @@ int AlphaEdgeTextureClass::update(WorldHeightMap* htMap) {
     IDirect3DSurface8* surface_level;
     D3DSURFACE_DESC surface_desc;
     D3DLOCKED_RECT locked_rect;
-    // GeneralsX @bugfix fnc12 07/12/2026 The D3D texture is missing when its creation failed (the 32-bit Windows
+    // END @bugfix fnc12 07/12/2026 The D3D texture is missing when its creation failed (the 32-bit Windows
     // game ran out of address space for the terrain atlas: a campaign's second mission crashed here). Without it
     // the terrain has no texture, but the game goes on instead of reading through a null pointer.
     if (Peek_D3D_Texture() == nullptr) {
@@ -648,7 +648,7 @@ int AlphaEdgeTextureClass::update(WorldHeightMap* htMap) {
     }
     DX8_ErrorCode(Peek_D3D_Texture()->GetSurfaceLevel(0, &surface_level));
     DX8_ErrorCode(surface_level->GetDesc(&surface_desc));
-    // GeneralsX @feature fnc12 08/12/2026 The edge atlas is TheTerrainTextureWidth wide too (see
+    // END @feature fnc12 08/12/2026 The edge atlas is TheTerrainTextureWidth wide too (see
     // TerrainTextureClass::update). Its pixels are taken from the full tile every reduction-th pixel and not
     // from a box filtered mip level: the alpha comes from exact black and white pixels of the edge tiles, which
     // averaging would blur into grey. A device that made it narrower than asked (before, the tiles were written

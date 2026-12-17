@@ -9,7 +9,7 @@
 
 namespace end_online {
 
-    // GeneralsX @feature fnc12 13/12/2026 A game report the server takes whatever the game hands in: the map name
+    // END @feature fnc12 13/12/2026 A game report the server takes whatever the game hands in: the map name
     // as clean UTF-8 (invalid sequences, overlong forms, surrogates and control characters dropped, as the server's
     // ClientMessageParser::isCleanUtf8 would refuse them), cut to 64 bytes on a character's boundary, "Unknown map"
     // when nothing is left; the computer players kept to 0..8.

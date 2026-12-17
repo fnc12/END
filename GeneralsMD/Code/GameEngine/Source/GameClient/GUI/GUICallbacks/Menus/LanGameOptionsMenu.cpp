@@ -79,7 +79,7 @@ static NameKeyType comboBoxPlayerID[MAX_SLOTS] = {NAMEKEY_INVALID,
                                                   NAMEKEY_INVALID,
                                                   NAMEKEY_INVALID};
 
-// GeneralsX @refactor fnc12 07/12/2026 std::array instead of a C array.
+// END @refactor fnc12 07/12/2026 std::array instead of a C array.
 static std::array<NameKeyType, MAX_SLOTS> buttonAcceptID = {NAMEKEY_INVALID,
                                                             NAMEKEY_INVALID,
                                                             NAMEKEY_INVALID,
@@ -151,7 +151,7 @@ static GameWindow* checkboxLimitSuperweapons = nullptr;
 static GameWindow* comboBoxStartingCash = nullptr;
 static GameWindow* windowMap = nullptr;
 
-// GeneralsX @refactor fnc12 09/12/2026 Style: value-initialized, no 0 for pointers.
+// END @refactor fnc12 09/12/2026 Style: value-initialized, no 0 for pointers.
 static GameWindow* comboBoxPlayer[MAX_SLOTS] = {};
 static GameWindow* buttonAccept[MAX_SLOTS] = {0};
 
@@ -383,7 +383,7 @@ void StartPressed() {
 }
 
 void LANEnableStartButton(Bool enabled) {
-    // GeneralsX @bugfix fnc12 07/12/2026 The lobby code calls this (LANGameInfo::resetAccepted) also when the menu has no
+    // END @bugfix fnc12 07/12/2026 The lobby code calls this (LANGameInfo::resetAccepted) also when the menu has no
     // windows: a headless LAN game (-lanTest, Common/LanTest.h).
     if (buttonStart == nullptr || buttonSelectMap == nullptr) {
         return;
@@ -635,7 +635,7 @@ void lanUpdateSlotList() {
 //-------------------------------------------------------------------------------------------------
 /** Initialize the Gadgets Options Menu */
 //-------------------------------------------------------------------------------------------------
-// GeneralsX @bugfix fnc12 09/12/2026 Player names of 20 letters (LANAPI.h) lost their last letters in EA's Players
+// END @bugfix fnc12 09/12/2026 Player names of 20 letters (LANAPI.h) lost their last letters in EA's Players
 // column (a 20-letter Russian name in the check). The column takes a ninth more width from the Army column, which
 // keeps room for the longest faction name (Russian "China Tank General", 26 letters); Color keeps its width and moves along.
 static void widenPlayerColumn() {

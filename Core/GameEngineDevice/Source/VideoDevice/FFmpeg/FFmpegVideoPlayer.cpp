@@ -288,7 +288,7 @@ FFmpegVideoStream::FFmpegVideoStream(FFmpegFile* file) : m_ffmpegFile(file) {
     m_ffmpegFile->setUserData(this);
 
     // GeneralsX @build Mr. Meeseeks 17/06/2026 Prioritize MiniAudio backend over OpenAL to prevent redefinition conflicts
-    // GeneralsX @bugfix fnc12 07/12/2026 Without sound (-noaudio, no audio device: the null audio manager) there is
+    // END @bugfix fnc12 07/12/2026 Without sound (-noaudio, no audio device: the null audio manager) there is
     // no stream for the movie's sound: the movie plays silent. Every campaign mission's load screen opens its intro
     // movie, so a campaign crashed on its first mission here. static_cast instead of C casts (style).
 #ifdef SAGE_USE_MINIAUDIO
@@ -372,7 +372,7 @@ void FFmpegVideoStream::onFrame(AVFrame* frame, int stream_idx, int stream_type,
 #elif defined(SAGE_USE_OPENAL)
         OpenALAudioStream* audioStream = static_cast<OpenALAudioStream*>(TheAudio->getHandleForBink());
 #endif
-        // GeneralsX @bugfix fnc12 07/12/2026 No sound, no stream: the movie's sound is dropped.
+        // END @bugfix fnc12 07/12/2026 No sound, no stream: the movie's sound is dropped.
         if (audioStream == nullptr) {
             return;
         }
@@ -463,7 +463,7 @@ void FFmpegVideoStream::onFrame(AVFrame* frame, int stream_idx, int stream_type,
 //============================================================================
 
 void FFmpegVideoStream::update() {
-    // GeneralsX @bugfix fnc12 07/12/2026 No sound, no stream (see the constructor).
+    // END @bugfix fnc12 07/12/2026 No sound, no stream (see the constructor).
 #ifdef SAGE_USE_MINIAUDIO
     MiniAudioStream* audioStream = static_cast<MiniAudioStream*>(TheAudio->getHandleForBink());
     if (audioStream == nullptr) {

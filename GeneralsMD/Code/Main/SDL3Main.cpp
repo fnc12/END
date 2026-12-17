@@ -128,7 +128,7 @@ static void FilterSoftwareVulkanICDs() {
 
     auto icd_is_software = [](const char* name) -> bool {
         char low[256] = "";
-        // GeneralsX @refactor fnc12 09/12/2026 Style: no one-letter names (AGENTS.md).
+        // END @refactor fnc12 09/12/2026 Style: no one-letter names (AGENTS.md).
         for (int index = 0; name[index] && index < 255; ++index) {
             low[index] = (char)tolower((unsigned char)name[index]);
         }
@@ -136,13 +136,13 @@ static void FilterSoftwareVulkanICDs() {
     };
 
     static char hw_icds[4096] = "";
-    // GeneralsX @refactor fnc12 08/12/2026 std::array, not a C array ended by a null.
+    // END @refactor fnc12 08/12/2026 std::array, not a C array ended by a null.
     constexpr std::array<const char*, 2> patterns = {
         "/usr/share/vulkan/icd.d/*.json",
         "/etc/vulkan/icd.d/*.json",
     };
 
-    // GeneralsX @refactor fnc12 10/12/2026 Style: no abbreviations (AGENTS.md).
+    // END @refactor fnc12 10/12/2026 Style: no abbreviations (AGENTS.md).
     glob_t globResult = {};
     int globFlags = 0;
     for (const char* pattern: patterns) {
@@ -289,7 +289,7 @@ int main(int argc, char* argv[]) {
         CommandLine::parseCommandLineForStartup();
 
 #if !(defined(TARGET_OS_IPHONE) && TARGET_OS_IPHONE)
-        // GeneralsX @feature fnc12 09/12/2026 Map links from the web (Common/MapLinkInbox.h): a start with an endrts://
+        // END @feature fnc12 09/12/2026 Map links from the web (Common/MapLinkInbox.h): a start with an endrts://
         // link (Linux' .desktop file passes it) gives it to the game that already runs and quits, so there is never a
         // second game; otherwise the link waits for the main menu and this game listens for later starts.
         if (TheMapLinkInbox.handOffArguments(argc, argv)) {
@@ -298,12 +298,12 @@ int main(int argc, char* argv[]) {
         }
 #endif
 
-        // GeneralsX @feature fnc12 08/12/2026 The END build, first in the log, and the player's Zero Hour data (Steam,
+        // END @feature fnc12 08/12/2026 The END build, first in the log, and the player's Zero Hour data (Steam,
         // Wine bottles, ~/GeneralsX/GeneralsZH), unless the player chose the folder; without it the game cannot
         // start, so the player is told what to do. (The iOS app and the browser build bring their own data.)
         fprintf(stderr, "[END] %s\n", TheVersion->getAsciiEndVersion().str());
 #if !(defined(TARGET_OS_IPHONE) && TARGET_OS_IPHONE) && !defined(SAGE_USE_WEBGPU)
-        // GeneralsX @feature fnc12 10/12/2026 The folder is remembered; without one the player is asked where Zero Hour
+        // END @feature fnc12 10/12/2026 The folder is remembered; without one the player is asked where Zero Hour
         // is (Common/GameDataStartupFlow.h). Quit there ends the game here.
         {
             const GameDataStartup gameDataStartup;
@@ -408,7 +408,7 @@ int main(int argc, char* argv[]) {
 #endif
 
 #ifdef END_WINDOW_ICON
-            // GeneralsX @feature fnc12 10/12/2026 END's icon on the window (and the Dock on macOS), not SDL's default.
+            // END @feature fnc12 10/12/2026 END's icon on the window (and the Dock on macOS), not SDL's default.
             SdlWindowIcon().applyTo(*TheSDL3Window);
 #endif
 

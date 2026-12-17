@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 10/12/2026 Which Zero Hour folder the game starts with, when the player did not name one
+// END @feature fnc12 10/12/2026 Which Zero Hour folder the game starts with, when the player did not name one
 // (-assetPath, CNC_GENERALS_ZH_PATH, Options.ini: GameDataStartup checks those first):
 // 1. the remembered folder (Common/GameDataSettings.h) when it still has the game's archives;
 // 2. else the folder GameDataLocator finds (Steam, the registry, Wine bottles, ...), which is then remembered;

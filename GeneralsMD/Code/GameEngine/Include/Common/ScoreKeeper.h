@@ -74,7 +74,7 @@ class ScoreKeeper : public Snapshot {
     void addMoneyEarned(Int money);  ///< Adds money to the earned amount
 
     void addObjectBuilt(const Object* o);
-    // GeneralsX @feature fnc12 02/12/2026 Whether the object was counted (the END triggers' event.kill_scored()).
+    // END @feature fnc12 02/12/2026 Whether the object was counted (the END triggers' event.kill_scored()).
     Bool addObjectDestroyed(const Object* o);
     void addObjectLost(const Object* o);
     void addObjectCaptured(const Object* o);
@@ -134,7 +134,7 @@ class ScoreKeeper : public Snapshot {
 
     Int m_myPlayerIdx;  ///< We need to not score kills on ourselves... so we need to know who we are
 
-    // GeneralsX @refactor fnc12 02/12/2026 using instead of typedef.
+    // END @refactor fnc12 02/12/2026 using instead of typedef.
     using ObjectCountMap = std::map<const ThingTemplate*, Int>;
     using ObjectCountMapIt = ObjectCountMap::iterator;
     ObjectCountMap m_objectsBuilt;  ///< How many and what kinds of objects did we build

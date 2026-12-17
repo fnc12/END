@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 14/12/2026 Which tab of the map dialog lists a map, and which tab the dialog opens on (the
+// END @feature fnc12 14/12/2026 Which tab of the map dialog lists a map, and which tab the dialog opens on (the
 // owner's design of 14/12/2026): END's maps get their own tab, END MAPS, first and the default, and are not in OFFICIAL
 // MAPS again; EA's official maps stay in OFFICIAL MAPS; the player's maps (also the END maps they made or downloaded)
 // are UNOFFICIAL MAPS. Standalone (no engine types): Tests/Catch2/map_list_tabs_tests.cpp.

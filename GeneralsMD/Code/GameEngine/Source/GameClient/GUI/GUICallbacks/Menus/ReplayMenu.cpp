@@ -47,7 +47,7 @@
 #include "GameClient/GameText.h"
 #include "GameClient/GameWindowTransitions.h"
 
-// GeneralsX @refactor fnc12 04/12/2026 using, not typedef.
+// END @refactor fnc12 04/12/2026 using, not typedef.
 using ReplayName = UnicodeString;
 using TooltipString = UnicodeString;
 using ReplayTooltipMap = std::map<ReplayName, TooltipString>;
@@ -197,7 +197,7 @@ static UnicodeString buildReplayTooltip(RecorderClass::ReplayHeader header, Repl
     UnsignedInt hours = totalSeconds / 3600;
     UnsignedInt mins = (totalSeconds % 3600) / 60;
     UnsignedInt secs = totalSeconds % 60;
-    // GeneralsX @feature fnc12 04/12/2026 A replay that starts from a save recorded the frames after it.
+    // END @feature fnc12 04/12/2026 A replay that starts from a save recorded the frames after it.
     const UnsignedInt recordedFrames =
         header.frameCount > header.startFrame ? header.frameCount - header.startFrame : 0;
     Real fps = totalSeconds > 0 ? recordedFrames / totalSeconds : 0;
@@ -305,7 +305,7 @@ void PopulateReplayFileListbox(GameWindow* listbox) {
             Color color;
             Color mapColor;
 
-            // GeneralsX @feature fnc12 04/12/2026 A replay that starts from a save has its map in the save.
+            // END @feature fnc12 04/12/2026 A replay that starts from a save has its map in the save.
             const Bool hasMap = mapData != nullptr || header.replayStart == ReplayStart::SaveGame;
 
             const Bool isCrcCompatible = RecorderClass::replayMatchesGameVersion(header);
@@ -570,7 +570,7 @@ void reallyLoadReplay() {
         return;
     }
 
-    // GeneralsX @feature fnc12 04/12/2026 A replay that starts from a save has its map in the save.
+    // END @feature fnc12 04/12/2026 A replay that starts from a save has its map in the save.
     if (mapData == nullptr && header.replayStart == ReplayStart::NewGame) {
         showReplayMapNotFound();
         return;

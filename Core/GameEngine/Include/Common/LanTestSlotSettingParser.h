@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 13/12/2026 -lanTestSlots read into LanTestSlotSetting items, and the seats of the room a
+// END @feature fnc12 13/12/2026 -lanTestSlots read into LanTestSlotSetting items, and the seats of the room a
 // host makes with them (the bot room's title, Common/BotRoomName.h). Standalone (no engine types):
 // Tests/Catch2/lan_test_slot_setting_tests.cpp.
 

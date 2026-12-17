@@ -1,4 +1,4 @@
-// GeneralsX @feature fnc12 26/11/2026 iOS app support shared by Generals and Zero Hour.
+// END @feature fnc12 26/11/2026 iOS app support shared by Generals and Zero Hour.
 // Moved here from GeneralsMD's SDL3Main.cpp / SDL3GameEngine.cpp (the iOS port) so the
 // base game runs the same shell; only the per-game names became parameters. See IOSApp.h.
 #include "SDL3Device/Common/IOSApp.h"

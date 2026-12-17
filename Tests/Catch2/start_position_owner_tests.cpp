@@ -1,4 +1,4 @@
-// GeneralsX @feature fnc12 27/11/2026 Map objects owned by a start position: which originalOwner
+// END @feature fnc12 27/11/2026 Map objects owned by a start position: which originalOwner
 // names one (Core/GameEngine/Include/Common/StartPositionOwner.h).
 #include <catch2/catch_all.hpp>
 

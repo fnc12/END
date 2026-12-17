@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 09/12/2026 PlatformClipboard.h: text onto the system clipboard (the online sign-in's COPY LINK).
+// END @feature fnc12 09/12/2026 PlatformClipboard.h: text onto the system clipboard (the online sign-in's COPY LINK).
 // SDL3 builds (macOS, Linux): SDL_SetClipboardText (the game's SDL window owns the clipboard on X11 and Wayland while it
 // runs). Windows builds without SDL: the Win32 clipboard as CF_UNICODETEXT.
 

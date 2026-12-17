@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 01/12/2026 A map as END map content (see EndMapSource.h).
+// END @feature fnc12 01/12/2026 A map as END map content (see EndMapSource.h).
 
 #include "PreRTS.h"  // This must go first in EVERY cpp file in the GameEngine
 
@@ -124,7 +124,7 @@ std::variant<end_map::MapContent, std::string> EndMapSource::readBytes(std::stri
     eaMapSources.readme = view(readme);
     eaMapSources.assetUsage = view(assetUsage);
 
-    // GeneralsX @feature fnc12 01/12/2026 Through the converter cache (7.6): the same content, and the
+    // END @feature fnc12 01/12/2026 Through the converter cache (7.6): the same content, and the
     // converted map is kept as an .endmap file.
     const EndMapCache endMapCache;
     return endMapCache.convert(eaMapSources);

@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 01/12/2026 TheEndMap: the map of the game being played (see EndMap.h).
+// END @feature fnc12 01/12/2026 TheEndMap: the map of the game being played (see EndMap.h).
 
 #include "PreRTS.h"  // This must go first in EVERY cpp file in the GameEngine
 

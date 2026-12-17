@@ -1,4 +1,4 @@
-// GeneralsX @feature fnc12 08/12/2026 The width of the terrain's textures from what the device can afford
+// END @feature fnc12 08/12/2026 The width of the terrain's textures from what the device can afford
 // (Core/GameEngine/Include/Common/TerrainTextureSize.h).
 #include <catch2/catch_all.hpp>
 

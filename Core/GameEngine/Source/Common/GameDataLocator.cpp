@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 08/12/2026 Finds the player's own Zero Hour data (Common/GameDataLocator.h).
+// END @feature fnc12 08/12/2026 Finds the player's own Zero Hour data (Common/GameDataLocator.h).
 
 #include "Common/GameDataLocator.h"
 

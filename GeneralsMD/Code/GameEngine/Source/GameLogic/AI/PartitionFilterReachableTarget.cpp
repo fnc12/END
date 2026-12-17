@@ -39,7 +39,7 @@ Bool PartitionFilterReachableTarget::isGroundBound() const {
     if (ai == nullptr) {
         return false;
     }
-    // GeneralsX @bugfix fnc12 11/12/2026 Ground-bound is "on the ground, neither on water nor in the air": infantry walks
+    // END @bugfix fnc12 11/12/2026 Ground-bound is "on the ground, neither on water nor in the air": infantry walks
     // on GROUND and RUBBLE (and some units also on CLIFF), and the exact GROUND test left every foot soldier out, so the
     // computer's infantry still walked to the shore across the water from its enemy (the owner's playtest of 11/12/2026).
     const LocomotorSurfaceTypeMask surfaces = ai->getLocomotorSet().getValidSurfaces();
@@ -63,7 +63,7 @@ Bool PartitionFilterReachableTarget::canShootFromReachableWater(const Object& ta
     if (target.isAirborneTarget()) {
         return true;
     }
-    // GeneralsX @refactor fnc12 17/12/2026 The spots round the target are FiringSpotSearch's, the ones the ship's
+    // END @refactor fnc12 17/12/2026 The spots round the target are FiringSpotSearch's, the ones the ship's
     // approach then sails to (AIUpdateInterface::doPathfind).
     return FiringSpotSearch(this->hunter, locomotorSet).exists(target);
 }
@@ -83,14 +83,14 @@ Bool PartitionFilterReachableTarget::allow(Object* other) {
     if (ai == nullptr) {
         return true;
     }
-    // GeneralsX @bugfix fnc12 13/12/2026 Only a path the zones already show: a structure placed a moment ago has none
+    // END @bugfix fnc12 13/12/2026 Only a path the zones already show: a structure placed a moment ago has none
     // yet, and the UI's quick check said yes (the owner's online game of 13/12/2026).
     if (TheAI->pathfinder()->quickDoesPathExistWithKnownZones(ai->getLocomotorSet(),
                                                               this->hunter.getPosition(),
                                                               target.getPosition())) {
         return true;
     }
-    // GeneralsX @bugfix fnc12 15/12/2026 A ship hunts a target on land only if it can fire at it from water it can sail
+    // END @bugfix fnc12 15/12/2026 A ship hunts a target on land only if it can fire at it from water it can sail
     // to: its hunt took any enemy, sailed to the water nearest it, deep into the narrow bays between the lobes of Bay
     // of Pigs, and waited there out of range (the owner's playtest of 15/12/2026).
     return this->isWaterBound() && this->canShootFromReachableWater(target, ai->getLocomotorSet());

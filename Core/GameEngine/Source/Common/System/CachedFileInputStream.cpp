@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @refactor fnc12 01/12/2026 Moved here from DataChunk.cpp (see CachedFileInputStream.h).
+// END @refactor fnc12 01/12/2026 Moved here from DataChunk.cpp (see CachedFileInputStream.h).
 
 #include "PreRTS.h"  // This must go first in EVERY cpp file in the GameEngine
 
@@ -32,14 +32,14 @@ Bool CachedFileInputStream::open(AsciiString path) {
     this->buffer.clear();
     this->position = 0;
 
-    // GeneralsX @feature fnc12 01/12/2026 The map being loaded: its chunks from TheEndMap.
+    // END @feature fnc12 01/12/2026 The map being loaded: its chunks from TheEndMap.
     if (const std::vector<char>* chunks = TheEndMap->chunksFor(path.str())) {
         this->buffer = *chunks;
     } else {
         const EndMapSource endMapSource;
         std::optional<std::string> bytes = endMapSource.readFile(path.str());
         if (bytes) {
-            // GeneralsX @feature fnc12 01/12/2026 Any other END map file: its chunks.
+            // END @feature fnc12 01/12/2026 Any other END map file: its chunks.
             if (endMapSource.isEndMapFile(*bytes)) {
                 std::variant<end_map::MapContent, std::string> result =
                     endMapSource.readBytes(std::move(*bytes), path.str());

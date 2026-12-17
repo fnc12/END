@@ -374,7 +374,7 @@ AsciiString TheThingTemplateBeingParsedName;
                      ini->getFilename().str(),
                      name.str()));
     }
-    // GeneralsX @bugfix fnc12 06/12/2026 A template the map's INI made itself (an Object or ObjectReskin of a new
+    // END @bugfix fnc12 06/12/2026 A template the map's INI made itself (an Object or ObjectReskin of a new
     // name) and defines again (an ObjectReskin, then an Object block with the fields a reskin cannot take) is
     // completed in place. Before, the second definition made an override of it: the objects were created from the
     // override, but a command button, the production queue and the build cost and time read the first one (the
@@ -385,7 +385,7 @@ AsciiString TheThingTemplateBeingParsedName;
     }
 
     if (reskinFrom.isNotEmpty()) {
-        // GeneralsX @refactor fnc12 06/12/2026 No abbreviation: reskinTemplate.
+        // END @refactor fnc12 06/12/2026 No abbreviation: reskinTemplate.
         const ThingTemplate* reskinTemplate = TheThingFactory->findTemplate(reskinFrom);
         if (reskinTemplate) {
             thingTemplate->copyFrom(reskinTemplate);

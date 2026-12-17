@@ -74,7 +74,7 @@ void W3DGadgetPushButtonImageDrawOne(GameWindow* window, WinInstanceData* instDa
 // drawButtonText =============================================================
 /** Draw button text to the screen */
 //=============================================================================
-// GeneralsX @refactor fnc12 15/12/2026 References: the window and its data are never null here.
+// END @refactor fnc12 15/12/2026 References: the window and its data are never null here.
 static void drawButtonText(GameWindow& window, WinInstanceData& instData) {
     ICoord2D origin, size, textPos;
     Int width, height;
@@ -373,7 +373,7 @@ void W3DGadgetPushButtonImageDrawOne(GameWindow* window, WinInstanceData* instDa
     }
 
     // draw the button text
-    // GeneralsX @feature fnc12 15/12/2026 After the clock, not under it: the count of a stacked build queue button (and
+    // END @feature fnc12 15/12/2026 After the clock, not under it: the count of a stacked build queue button (and
     // a special power shortcut's count) stays readable while its first entry is built (ControlBarCommand.cpp).
     if (instData->getTextLength()) {
         drawButtonText(*window, *instData);

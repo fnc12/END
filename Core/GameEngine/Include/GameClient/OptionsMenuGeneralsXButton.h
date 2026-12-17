@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 10/12/2026 The Options menu's GENERALSX OPTIONS button, which opens GeneralsX's own settings
+// END @feature fnc12 10/12/2026 The Options menu's GENERALSX OPTIONS button, which opens GeneralsX's own settings
 // (GeneralsXMenu.wnd). The owner's decision of 10/12/2026: these settings belong to OPTIONS, not to a button of their
 // own in the main menu. EA's bottom row (DEFAULTS, ACCEPT, BACK) fills the window's width, so the button stands in the
 // title row, right of OPTIONS and right-aligned with BACK, in the style of BACK (copied from it). It is a child of BACK's

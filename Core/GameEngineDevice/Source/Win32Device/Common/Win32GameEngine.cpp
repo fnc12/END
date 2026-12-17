@@ -113,7 +113,7 @@ void Win32GameEngine::update() {
     }
 
     // allow windows to perform regular windows maintenance stuff like msgs
-    // GeneralsX @feature fnc12 07/12/2026 The message pump is a phase of the frame hitch log (Common/FrameHitchLog.h).
+    // END @feature fnc12 07/12/2026 The message pump is a phase of the frame hitch log (Common/FrameHitchLog.h).
     FrameHitchScope frameHitchScope(TheFrameHitchLog, "OSEvents");
     serviceWindowsOS();
 }

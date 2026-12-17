@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 02/12/2026 The engine's implementations of the END trigger functions (see
+// END @feature fnc12 02/12/2026 The engine's implementations of the END trigger functions (see
 // EndTriggerFunctions.h).
 
 #include "PreRTS.h"  // This must go first in EVERY cpp file in the GameEngine
@@ -484,7 +484,7 @@ std::int32_t EndTriggerFunctions::messageToAll(const etg::Program& program, std:
         line.translate(message);
         fprintf(stderr, "TEST_MAP trigger_message frame=%u text='%s'\n", TheGameLogic->getFrame(), line.str());
     }
-    // GeneralsX @feature fnc12 03/12/2026 -replayTrace: a "message" line.
+    // END @feature fnc12 03/12/2026 -replayTrace: a "message" line.
     if (TheReplayTrace->isOn()) {
         AsciiString line;
         line.translate(message);
@@ -518,7 +518,7 @@ std::int32_t EndTriggerFunctions::createRadarEvent(const etg::Program&, std::spa
                 int(position.y),
                 unsigned(object->getID()));
     }
-    // GeneralsX @feature fnc12 03/12/2026 -replayTrace: a "radar" line.
+    // END @feature fnc12 03/12/2026 -replayTrace: a "radar" line.
     if (TheReplayTrace->isOn()) {
         TheReplayTrace->radarEvent(
             *object,

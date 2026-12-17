@@ -131,7 +131,7 @@ void Display::draw() {
     /// @todo Switch between in-game and shell interfaces
 }
 
-// GeneralsX @bugfix fnc12 11/12/2026 A display that presents nothing itself (W3DDisplay counts its device's presents).
+// END @bugfix fnc12 11/12/2026 A display that presents nothing itself (W3DDisplay counts its device's presents).
 UnsignedInt Display::getPresentedFrameCount() const {
     return 0;
 }

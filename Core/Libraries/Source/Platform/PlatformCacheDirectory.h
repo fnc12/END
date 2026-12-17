@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 01/12/2026 The user's cache directory: files the game can always make again
+// END @feature fnc12 01/12/2026 The user's cache directory: files the game can always make again
 // (docs/WORKDIR/planning/END-TRIGGERS-DESIGN.md 7.6: converted EA maps), never shipped, never sent.
 // The platform's own place for them, so the system may purge it and backups skip it:
 //   Windows        %LOCALAPPDATA%\GeneralsX\Cache

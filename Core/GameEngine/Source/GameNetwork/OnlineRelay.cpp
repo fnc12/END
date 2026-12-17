@@ -1,4 +1,4 @@
-// GeneralsX @feature fnc12 07/12/2026 END online: the LAN lobby and game through the END relay server
+// END @feature fnc12 07/12/2026 END online: the LAN lobby and game through the END relay server
 // (GameNetwork/OnlineRelay.h).
 
 #include "PreRTS.h"  // This must go first in EVERY cpp file in the GameEngine

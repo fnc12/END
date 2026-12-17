@@ -298,7 +298,7 @@ struct HistoricWeaponDamageInfo {
 };
 
 using HistoricWeaponDamageList =
-    std::list<HistoricWeaponDamageInfo>;  // GeneralsX @refactor fnc12 07/12/2026 using, not typedef
+    std::list<HistoricWeaponDamageInfo>;  // END @refactor fnc12 07/12/2026 using, not typedef
 
 //-------------------------------------------------------------------------------------------------
 class WeaponTemplate : public MemoryPoolObject {
@@ -418,7 +418,7 @@ class WeaponTemplate : public MemoryPoolObject {
     Real getMaxTargetPitch() const {
         return m_maxTargetPitch;
     }
-    // GeneralsX @feature fnc12 07/12/2026 Whether MinTargetPitch/MaxTargetPitch also limit a force attack on the ground.
+    // END @feature fnc12 07/12/2026 Whether MinTargetPitch/MaxTargetPitch also limit a force attack on the ground.
     Bool getPitchLimitsGroundTargets() const {
         return m_pitchLimitsGroundTargets;
     }
@@ -597,7 +597,7 @@ class WeaponTemplate : public MemoryPoolObject {
     Real m_minTargetPitch;  ///< min pitch from source->victim allowable in order to target
     Real m_maxTargetPitch;  ///< max pitch from source->victim allowable in order to target
     Bool
-        m_pitchLimitsGroundTargets;  ///< GeneralsX @feature fnc12 07/12/2026 the pitch limits apply to ground targets too
+        m_pitchLimitsGroundTargets;  ///< END @feature fnc12 07/12/2026 the pitch limits apply to ground targets too
     Real m_radiusDamageAngle;  ///< Damage is directional, so max defelection of straight at target (cone) you do damage
     AsciiString m_projectileName;  ///< if projectile, object name to "fire"
     const ThingTemplate* m_projectileTmpl;  ///< direct access to projectile object type to "fire"
@@ -892,7 +892,7 @@ class Weapon : public MemoryPoolObject, public Snapshot {
         return m_pitchLimited;
     }
     Bool isWithinTargetPitch(const Object* source, const Object* victim) const;
-    // GeneralsX @feature fnc12 07/12/2026 The same rule for a point on the ground, for a weapon whose template has
+    // END @feature fnc12 07/12/2026 The same rule for a point on the ground, for a weapon whose template has
     // PitchLimitsGroundTargets (every other weapon: always true, as the engine never checked a ground target's pitch).
     Bool isWithinTargetPitch(const Object& source, const Coord3D& position) const;
 

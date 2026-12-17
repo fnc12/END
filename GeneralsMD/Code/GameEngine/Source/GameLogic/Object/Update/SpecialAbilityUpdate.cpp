@@ -252,7 +252,7 @@ UpdateSleepTime SpecialAbilityUpdate::update() {
                     case SPECIAL_INFANTRY_CAPTURE_BUILDING:
                     case SPECIAL_BLACKLOTUS_CAPTURE_BUILDING:
                     case SPECIAL_HACKER_DISABLE_BUILDING: {
-                        // GeneralsX @bugfix fnc12 15/12/2026 Stop when the target is an ally's, not only our own team's:
+                        // END @bugfix fnc12 15/12/2026 Stop when the target is an ally's, not only our own team's:
                         // a computer's tech capture team sent to a neutral shipyard that its human ally captured first
                         // walked on, started the capture (the ally heard "our building is being captured") and only
                         // continuePreparation gave up on the ally's building half a second later (the owner's Bay of

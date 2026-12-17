@@ -24,7 +24,7 @@
 struct ModelCameo;
 class TextureClass;
 
-// GeneralsX @feature fnc12 07/12/2026 The textures of the ModelCameo pictures (GameClient/ModelCameoCollection.h): each
+// END @feature fnc12 07/12/2026 The textures of the ModelCameo pictures (GameClient/ModelCameoCollection.h): each
 // picture drawn from models is put on a texture of its own the first time the display draws its image, and again when
 // a map defines that image anew. The display releases them before WW3D shuts down.
 class W3DModelCameoTextures {

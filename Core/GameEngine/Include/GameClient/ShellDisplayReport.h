@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 11/12/2026 "@display" in -shellClicks (GameClient/ShellClicks.h): one line "SHELL_DISPLAY
+// END @feature fnc12 11/12/2026 "@display" in -shellClicks (GameClient/ShellClicks.h): one line "SHELL_DISPLAY
 // width=... height=... windowed=... presented=... failed=... message='...'", the display's mode, the frames the device
 // presented and refused since the last report, and the text of the message box shown, if any.
 

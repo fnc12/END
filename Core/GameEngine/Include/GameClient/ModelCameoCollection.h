@@ -27,7 +27,7 @@
 class INI;
 class ImageCollection;
 
-// GeneralsX @feature fnc12 07/12/2026 The ModelCameo blocks read so far (docs/WORKDIR/planning/END-SHIPYARD-DESIGN.md 11).
+// END @feature fnc12 07/12/2026 The ModelCameo blocks read so far (docs/WORKDIR/planning/END-SHIPYARD-DESIGN.md 11).
 // A ModelCameo block defines a MappedImage whose picture is drawn from the game's 3D models on the player's machine,
 // from the game data the player owns, instead of being cut out of one of the game's interface textures:
 //

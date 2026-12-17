@@ -16,9 +16,9 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 11/12/2026 A combo box entry -shellClicks selects (GameClient/ShellClicks.h), written
+// END @feature fnc12 11/12/2026 A combo box entry -shellClicks selects (GameClient/ShellClicks.h), written
 // "<window>=<entry text>": OPTIONS' resolution is "OptionsMenu.wnd:ComboBoxResolution=2560 x 1440".
-// GeneralsX @feature fnc12 14/12/2026 Also a list box's entry, the row with that text in any column, selected as a click
+// END @feature fnc12 14/12/2026 Also a list box's entry, the row with that text in any column, selected as a click
 // selects it (the list box's owner gets GLM_SELECTED): "SkirmishMapSelectMenu.wnd:ListboxMap=Straight to Hormuz (4)".
 
 #pragma once

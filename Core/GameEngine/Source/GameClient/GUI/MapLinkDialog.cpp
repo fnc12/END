@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 09/12/2026 Map links from the web: the main menu's download box (GameClient/MapLinkDialog.h).
+// END @feature fnc12 09/12/2026 Map links from the web: the main menu's download box (GameClient/MapLinkDialog.h).
 
 #include "PreRTS.h"  // This must go first in EVERY cpp file in the GameEngine
 

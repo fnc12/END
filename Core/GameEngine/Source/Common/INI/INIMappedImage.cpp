@@ -69,7 +69,7 @@ void INI::parseMappedImageDefinition(INI* ini) {
         DEBUG_ASSERTCRASH(image, ("parseMappedImage: unable to allocate image for '%s'", name));
     }
 
-    // GeneralsX @feature fnc12 07/12/2026 A MappedImage block over an image a ModelCameo block made: its texture's now.
+    // END @feature fnc12 07/12/2026 A MappedImage block over an image a ModelCameo block made: its texture's now.
     image->setModelCameo(nullptr);
 
     // parse the ini definition
@@ -77,7 +77,7 @@ void INI::parseMappedImageDefinition(INI* ini) {
 }
 
 //-------------------------------------------------------------------------------------------------
-// GeneralsX @feature fnc12 07/12/2026 Parse a ModelCameo block: a mapped image whose picture is drawn from models
+// END @feature fnc12 07/12/2026 Parse a ModelCameo block: a mapped image whose picture is drawn from models
 // (GameClient/ModelCameoCollection.h, docs/WORKDIR/planning/END-SHIPYARD-DESIGN.md 11).
 //-------------------------------------------------------------------------------------------------
 void INI::parseModelCameoDefinition(INI* ini) {

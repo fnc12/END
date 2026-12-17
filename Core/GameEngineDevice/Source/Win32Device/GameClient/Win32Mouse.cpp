@@ -87,7 +87,7 @@ void Win32Mouse::translateEvent(UnsignedInt eventIndex, MouseIO& result) {
     // set these to defaults
     result.leftState = result.middleState = result.rightState = MBS_None;
     result.pos.x = result.pos.y = result.wheelPos = 0;
-    // GeneralsX @feature fnc12 15/12/2026 Event slots are reused: only a side button press sets one.
+    // END @feature fnc12 15/12/2026 Event slots are reused: only a side button press sets one.
     result.sideButton = MouseSideButton::None;
 
     // Time is the same for all events
@@ -177,7 +177,7 @@ void Win32Mouse::translateEvent(UnsignedInt eventIndex, MouseIO& result) {
         }
 
         // ------------------------------------------------------------------------
-        // GeneralsX @feature fnc12 15/12/2026 The side buttons (GameClient/MouseSideButton.h): XBUTTON1 is Back,
+        // END @feature fnc12 15/12/2026 The side buttons (GameClient/MouseSideButton.h): XBUTTON1 is Back,
         // XBUTTON2 Forward. A quick second press comes as a double click (the window class has CS_DBLCLKS): it is a
         // press too. The release only moves the pointer.
         case WM_XBUTTONDOWN:
@@ -407,7 +407,7 @@ void Win32Mouse::initCursorResources() {
                     }
                 }
 
-                // GeneralsX @bugfix fnc12 28/11/2026 LoadCursorFromFile reads the working directory only: with the exe
+                // END @bugfix fnc12 28/11/2026 LoadCursorFromFile reads the working directory only: with the exe
                 // outside the game folder (the data from CNC_GENERALS_ZH_PATH) the game had no mouse cursor.
                 if (!loaded) {
                     cursorResources[cursor][direction] =

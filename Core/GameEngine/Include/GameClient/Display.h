@@ -121,7 +121,7 @@ class Display : public SubsystemInterface {
     }  ///<return number of display modes/resolutions supported by video card.
     virtual void getDisplayModeDescription(Int modeIndex, Int* xres, Int* yres, Int* bitDepth) {
     }  ///<return description of mode
-    // GeneralsX @bugfix fnc12 11/12/2026 Frames the device presented and presents it refused since the start: how a
+    // END @bugfix fnc12 11/12/2026 Frames the device presented and presents it refused since the start: how a
     // check sees that the screen still shows frames after a resolution change (-shellClicks' @display).
     virtual UnsignedInt getPresentedFrameCount() const;
     virtual UnsignedInt getFailedPresentCount() const;
@@ -134,7 +134,7 @@ class Display : public SubsystemInterface {
         *videoPassed = *cpuPassed = *memPassed = true;
         return true;
     }
-    // GeneralsX @refactor fnc12 01/12/2026 Takes the asset usage list itself (the map's assetusage.txt
+    // END @refactor fnc12 01/12/2026 Takes the asset usage list itself (the map's assetusage.txt
     // from its END map content, END-TRIGGERS-DESIGN.md 7.4), not a file name: names separated by
     // whitespace, a name starting with ';' is a comment. Empty: every asset is freed.
     virtual void doSmartAssetPurgeAndPreload(std::string_view usageText) = 0;
@@ -304,7 +304,7 @@ extern void StatDebugDisplay(DebugDisplayInterface* dd, void*, FILE* fp = nullpt
 
 //Necessary for display resolution confirmation dialog box
 //Holds the previous and current display settings
-// GeneralsX @refactor fnc12 11/12/2026 A struct, not a typedef of an anonymous one.
+// END @refactor fnc12 11/12/2026 A struct, not a typedef of an anonymous one.
 struct DisplaySettings {
     Int xRes;  //Resolution width
     Int yRes;  //Resolution height

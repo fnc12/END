@@ -65,8 +65,8 @@
 #include <variant>
 
 static Bool hasValidTransferFileExtension(const AsciiString& filePath) {
-    // GeneralsX @refactor fnc12 01/12/2026 The extensions as std::string_view.
-    // GeneralsX @feature fnc12 01/12/2026 An END map file (END-TRIGGERS-DESIGN.md 7.7).
+    // END @refactor fnc12 01/12/2026 The extensions as std::string_view.
+    // END @feature fnc12 01/12/2026 An END map file (END-TRIGGERS-DESIGN.md 7.7).
     static constexpr std::string_view validExtensions[] = {"map", "ini", "str", "wak", "tga", "txt", "endmap"};
 
     const char* fileExt = strrchr(filePath.str(), '.');
@@ -103,7 +103,7 @@ struct TransferFileRule {
     UnsignedInt maxSize;
 };
 
-// GeneralsX @refactor fnc12 07/12/2026 std::array instead of a C array (std::to_array counts the entries).
+// END @refactor fnc12 07/12/2026 std::array instead of a C array (std::to_array counts the entries).
 static const auto transferFileRules = std::to_array<TransferFileRule>({
     {".map", 5 * 1024 * 1024},
     {".ini", 2 * 1024 * 1024},
@@ -111,7 +111,7 @@ static const auto transferFileRules = std::to_array<TransferFileRule>({
     {".txt", 1 * 1024 * 1024},
     {".tga", 2 * 1024 * 1024},
     {".wak", 128 * 1024},
-    // GeneralsX @feature fnc12 01/12/2026 The file also holds what the side files held.
+    // END @feature fnc12 01/12/2026 The file also holds what the side files held.
     {".endmap", 16 * 1024 * 1024},
 });
 static_assert(transferFileRules.size() == TransferFileType_Count, "Incorrect array size");
@@ -151,7 +151,7 @@ static Bool hasValidTransferFileContent(const AsciiString& filePath, const Unsig
         case TransferFileType_Map:
             break;
 
-        // GeneralsX @feature fnc12 01/12/2026 An END map file must read as one (the hardened reader of
+        // END @feature fnc12 01/12/2026 An END map file must read as one (the hardened reader of
         // untrusted files, END-TRIGGERS-DESIGN.md 7.2), and when it is the game's map its identity must be
         // the one the host announced (MC=, MS=), so a damaged or different file is never stored.
         case TransferFileType_EndMap: {
@@ -895,7 +895,7 @@ void ConnectionManager::processFileAnnounce(NetFileAnnounceCommandMsg* msg) {
                msg->getPortableFilename().str(),
                msg->getRealFilename().str(),
                msg->getFileID()));
-    // GeneralsX @bugfix fnc12 07/12/2026 The transfer is remembered by its portable name (lower case, backslashes), the
+    // END @bugfix fnc12 07/12/2026 The transfer is remembered by its portable name (lower case, backslashes), the
     // same on every machine. The real name made back from it keeps the case of the user data folder on macOS and
     // Linux ("Library/Application Support/..."), so it never equalled the lower case map list path the host asks
     // getFileTransferProgress about: the host never saw a joiner finish and gave the map transfer up after two minutes.
@@ -1213,7 +1213,7 @@ void ConnectionManager::ackCommand(NetCommandRef* ref, UnsignedInt localSlot) {
 
     ackmsg->setPlayerID(localSlot);  // Tell the player who this ack is coming from.
 
-    // GeneralsX @tweak fnc12 07/12/2026 Online the commands come straight from their player, so the ack goes straight back.
+    // END @tweak fnc12 07/12/2026 Online the commands come straight from their player, so the ack goes straight back.
     if ((CommandRequiresDirectSend(msg) || sendsDirectlyToEveryone()) && CommandRequiresAck(msg)) {
         // Send this ack directly back to the sending player, don't go through the packet router.
         if (msg->getPlayerID() < MAX_SLOTS) {
@@ -1685,7 +1685,7 @@ void ConnectionManager::sendLocalCommand(NetCommandMsg* msg, UnsignedByte relay 
     }
 
     // Send the packet to everyone else
-    // GeneralsX @tweak fnc12 07/12/2026 Online every player sends like the packet router does: to each player directly.
+    // END @tweak fnc12 07/12/2026 Online every player sends like the packet router does: to each player directly.
     // Through the relay a routed command crossed it twice (player, relay, router, relay, player) and its ack came back
     // the same way after the router had collected every player's ack, so the latency the run-ahead is made of was four
     // crossings (4 players at 150 ms settled on 23 frames, 770 ms of input delay). The relay carries the same number of
@@ -2144,7 +2144,7 @@ void ConnectionManager::parseUserList(const GameInfo* game) {
 	if (!list)
 		return;
 
-	// GeneralsX @refactor fnc12 07/12/2026 std::array instead of a C array.
+	// END @refactor fnc12 07/12/2026 std::array instead of a C array.
 	std::array<User, MAX_SLOTS> users;
 	int localUser = -1;
 	int i;
@@ -2455,7 +2455,7 @@ void ConnectionManager::sendFile(AsciiString path, UnsignedByte playerMask, Unsi
 }
 
 Int ConnectionManager::getFileTransferProgress(Int playerID, AsciiString path) {
-    // GeneralsX @bugfix fnc12 07/12/2026 Compared as portable names (see processFileAnnounce).
+    // END @bugfix fnc12 07/12/2026 Compared as portable names (see processFileAnnounce).
     const AsciiString portablePath = TheGameState->realMapPathToPortableMapPath(path);
     for (const auto& [fileID, portableFilename]: s_fileCommandMap) {
         if (portableFilename == portablePath) {

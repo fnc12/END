@@ -36,7 +36,7 @@
 // If verbose, lots of debug logging.
 #define not_VERBOSE
 
-// GeneralsX @refactor fnc12 01/12/2026 CachedFileInputStream moved to Core (Common/CachedFileInputStream.h).
+// END @refactor fnc12 01/12/2026 CachedFileInputStream moved to Core (Common/CachedFileInputStream.h).
 
 // -----------------------------------------------------------
 

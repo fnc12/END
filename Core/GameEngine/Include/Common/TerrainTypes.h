@@ -146,7 +146,7 @@ class TerrainType : public MemoryPoolObject {
     // destructor prototype defined by memory pool glue
 
     /// get the name for this terrain
-    // GeneralsX @performance fnc12 14/12/2026 By reference: findTerrain compares it with every terrain's name.
+    // END @performance fnc12 14/12/2026 By reference: findTerrain compares it with every terrain's name.
     const AsciiString& getName() const {
         return m_name;
     }

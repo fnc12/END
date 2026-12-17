@@ -186,12 +186,12 @@ void VictoryConditions::update() {
     }
 
     // check for player eliminations
-    // GeneralsX @refactor fnc12 03/12/2026 The player named after its type.
+    // END @refactor fnc12 03/12/2026 The player named after its type.
     for (Int i = 0; i < MAX_PLAYER_COUNT; ++i) {
         Player* player = m_players[i];
         if (player && !m_isDefeated[i] && hasSinglePlayerBeenDefeated(player)) {
             m_isDefeated[i] = true;
-            // GeneralsX @feature fnc12 03/12/2026 -replayTrace: a "defeat" line.
+            // END @feature fnc12 03/12/2026 -replayTrace: a "defeat" line.
             if (TheReplayTrace->isOn()) {
                 TheReplayTrace->playerDefeated(*player);
             }
@@ -257,7 +257,7 @@ void VictoryConditions::markAllianceVictorious(Player* victoriousPlayer) {
         Player* player = m_players[i];
         if (player == victoriousPlayer || (player && areAllies(player, victoriousPlayer))) {
             m_isVictorious[i] = true;
-            // GeneralsX @feature fnc12 03/12/2026 -replayTrace: a "victory" line.
+            // END @feature fnc12 03/12/2026 -replayTrace: a "victory" line.
             if (TheReplayTrace->isOn()) {
                 TheReplayTrace->playerVictorious(*player);
             }

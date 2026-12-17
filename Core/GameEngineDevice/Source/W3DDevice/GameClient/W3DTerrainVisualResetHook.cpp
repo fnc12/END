@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @bugfix fnc12 11/12/2026 The water, terrain tracks, smudges and snow across a device reset
+// END @bugfix fnc12 11/12/2026 The water, terrain tracks, smudges and snow across a device reset
 // (W3DDevice/GameClient/W3DTerrainVisualResetHook.h). The order is EA's (BaseHeightMapRenderObjClass).
 
 #include "W3DDevice/GameClient/W3DTerrainVisualResetHook.h"

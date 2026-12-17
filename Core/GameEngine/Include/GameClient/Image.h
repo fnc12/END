@@ -83,7 +83,7 @@ class Image : public MemoryPoolObject {
     UnsignedInt setStatus(UnsignedInt bit);  ///< set status bit
     UnsignedInt clearStatus(UnsignedInt bit);  ///< clear status bit
     UnsignedInt getStatus() const;  ///< get status bits
-    // GeneralsX @feature fnc12 07/12/2026 The ModelCameo block that drew this image's picture (GameClient/ModelCameoCollection.h);
+    // END @feature fnc12 07/12/2026 The ModelCameo block that drew this image's picture (GameClient/ModelCameoCollection.h);
     // null for an image cut out of a texture. The display puts that picture on a texture of its own.
     void setModelCameo(const ModelCameo* modelCameo);
     const ModelCameo* getModelCameo() const;
@@ -105,7 +105,7 @@ class Image : public MemoryPoolObject {
     ICoord2D m_imageSize;  ///< dimensions of image
     void* m_rawTextureData;  ///< raw texture data
     UnsignedInt m_status;  ///< status bits from ImageStatus
-    const ModelCameo* m_modelCameo;  ///< GeneralsX @feature fnc12 07/12/2026 the picture drawn from models, or null
+    const ModelCameo* m_modelCameo;  ///< END @feature fnc12 07/12/2026 the picture drawn from models, or null
 
     static const FieldParse m_imageFieldParseTable[];  ///< the parse table for INI definition
 };
@@ -114,7 +114,7 @@ class Image : public MemoryPoolObject {
 /** A collection of images */
 //-------------------------------------------------------------------------------------------------
 class ImageCollection : public SubsystemInterface {
-    // GeneralsX @refactor fnc12 07/12/2026 using, not typedef (the project's style rule).
+    // END @refactor fnc12 07/12/2026 using, not typedef (the project's style rule).
     using ImageMap = std::map<NameKeyType, Image*>;
 
   public:
@@ -134,7 +134,7 @@ class ImageCollection : public SubsystemInterface {
     /// adds the given image to the collection, transfers ownership to this object
     void addImage(Image* image);
 
-    // GeneralsX @feature fnc12 07/12/2026 The ModelCameo blocks: images whose pictures are drawn from models.
+    // END @feature fnc12 07/12/2026 The ModelCameo blocks: images whose pictures are drawn from models.
     ModelCameoCollection& modelCameoCollection() {
         return m_modelCameoCollection;
     }
@@ -154,7 +154,7 @@ class ImageCollection : public SubsystemInterface {
 
   protected:
     ImageMap m_imageMap;  ///< maps named keys to images
-    ModelCameoCollection m_modelCameoCollection;  ///< GeneralsX @feature fnc12 07/12/2026 the ModelCameo blocks read
+    ModelCameoCollection m_modelCameoCollection;  ///< END @feature fnc12 07/12/2026 the ModelCameo blocks read
 };
 
 // INLINING ///////////////////////////////////////////////////////////////////////////////////////

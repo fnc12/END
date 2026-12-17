@@ -133,7 +133,7 @@ void SetDifficultyRadioButton() {
     }
 }
 
-// GeneralsX @feature fnc12 21/11/2026 "Back" button: return to the Single Player menu.
+// END @feature fnc12 21/11/2026 "Back" button: return to the Single Player menu.
 // The layout (MapSelectMenu.wnd) is game data, so the button is created here. It copies the look
 // of the existing "Main Menu" button and sits centered between "Start" and "Main Menu".
 void MainMenuReturnToSinglePlayerMenu();
@@ -227,7 +227,7 @@ void MapSelectMenuInit(WindowLayout* layout, void* userData) {
     TheShell->registerWithAnimateManager(buttonBack, WIN_ANIMATION_SLIDE_RIGHT, TRUE, 0);
     TheShell->registerWithAnimateManager(buttonOK, WIN_ANIMATION_SLIDE_LEFT, TRUE, 0);
 
-    // GeneralsX @feature fnc12 21/11/2026 "Back" to the Single Player menu next to "Main Menu"
+    // END @feature fnc12 21/11/2026 "Back" to the Single Player menu next to "Main Menu"
     GameWindow* buttonBackToSinglePlayer = createBackToSinglePlayerButton(buttonOK, buttonBack);
     if (buttonBackToSinglePlayer) {
         TheShell->registerWithAnimateManager(buttonBackToSinglePlayer, WIN_ANIMATION_SLIDE_BOTTOM, TRUE, 0);
@@ -330,7 +330,7 @@ MapSelectMenuInput(GameWindow* window, UnsignedInt msg, WindowMsgData mData1, Wi
 WindowMsgHandledType
 MapSelectMenuSystem(GameWindow* window, UnsignedInt msg, WindowMsgData mData1, WindowMsgData mData2) {
     static NameKeyType buttonBack = NAMEKEY_INVALID;
-    // GeneralsX @feature fnc12 21/11/2026 "Back" to the Single Player menu
+    // END @feature fnc12 21/11/2026 "Back" to the Single Player menu
     static NameKeyType buttonBackToSinglePlayer = NAMEKEY_INVALID;
     static NameKeyType buttonOK = NAMEKEY_INVALID;
     static NameKeyType listboxMap = NAMEKEY_INVALID;
@@ -412,7 +412,7 @@ MapSelectMenuSystem(GameWindow* window, UnsignedInt msg, WindowMsgData mData1, W
                 buttonPushed = true;
 
             }
-            // GeneralsX @feature fnc12 21/11/2026 Same as "Main Menu", but the main menu comes back
+            // END @feature fnc12 21/11/2026 Same as "Main Menu", but the main menu comes back
             // with the Single Player menu open
             else if (controlID == buttonBackToSinglePlayer) {
                 MainMenuReturnToSinglePlayerMenu();

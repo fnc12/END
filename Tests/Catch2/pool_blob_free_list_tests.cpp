@@ -1,4 +1,4 @@
-// GeneralsX @tweak fnc12 13/12/2026 A memory pool blob's free blocks without touching the never used ones
+// END @tweak fnc12 13/12/2026 A memory pool blob's free blocks without touching the never used ones
 // (Core/GameEngine/Include/Common/PoolBlobFreeList.h): every allocation must get the block EA's list gave.
 #include <catch2/catch_all.hpp>
 

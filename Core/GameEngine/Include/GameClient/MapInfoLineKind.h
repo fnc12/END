@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 16/12/2026 What a line under the map dialog's preview is (GameClient/MapInfoText.h): the
+// END @feature fnc12 16/12/2026 What a line under the map dialog's preview is (GameClient/MapInfoText.h): the
 // dialog draws each kind in its own color.
 
 #pragma once

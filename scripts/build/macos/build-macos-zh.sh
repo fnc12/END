@@ -133,7 +133,7 @@ fi
 
 # ── Build ────────────────────────────────────────────────────────────────────
 
-# GeneralsX @build fnc12 02/12/2026 GX_BUILD_JOBS caps the parallel jobs (the END apps updater builds in the background).
+# END @build fnc12 02/12/2026 GX_BUILD_JOBS caps the parallel jobs (the END apps updater builds in the background).
 JOBS="${GX_BUILD_JOBS:-$(( ($(sysctl -n hw.logicalcpu) + 1) / 2 ))}"
 echo "Building Zero Hour (END, ${JOBS} parallel jobs)..."
 

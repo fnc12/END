@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 13/12/2026 A game's options string ("US=1;M=...;S=...;DH=Y;", GameInfoToAsciiString) split
+// END @feature fnc12 13/12/2026 A game's options string ("US=1;M=...;S=...;DH=Y;", GameInfoToAsciiString) split
 // into its entries for ParseAsciiStringToGameInfo. A key this game does not know is skipped, not an error: a newer
 // game or host may add keys (new room flags), and a 0.1.1 client still joins its rooms.
 // Standalone (no engine types): Tests/Catch2/game_options_reader_tests.cpp.

@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 09/12/2026 Map links from the web (endrts://map/<owner>/<map>[?mode=...]):
+// END @feature fnc12 09/12/2026 Map links from the web (endrts://map/<owner>/<map>[?mode=...]):
 // where a link comes in and waits for the main menu. A link arrives
 //   - as an argument of the game's start (Windows' registry command and Linux' .desktop file pass it so);
 //   - from SDL as a dropped "file" (macOS hands the app its URLs as Apple events; SDL3 turns them into
@@ -25,7 +25,7 @@
 //     there is never a second game.
 // Outside a battle the newest link waits until the main menu takes it (MapLinkDialog). In a battle a link
 // only gets a note in the corner (the owner's rule: never interrupt the fight) and is not kept.
-// GeneralsX @feature fnc12 10/12/2026 A link that starts the game skips the intro and the main menu and opens its
+// END @feature fnc12 10/12/2026 A link that starts the game skips the intro and the main menu and opens its
 // Skirmish screen at once (Common/MapLinkStartFlow.h); startFlow() says whether that is happening.
 
 #pragma once

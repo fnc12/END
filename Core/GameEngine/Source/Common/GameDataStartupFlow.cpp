@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 10/12/2026 Which Zero Hour folder the game starts with (Common/GameDataStartupFlow.h).
+// END @feature fnc12 10/12/2026 Which Zero Hour folder the game starts with (Common/GameDataStartupFlow.h).
 
 #include "Common/GameDataStartupFlow.h"
 

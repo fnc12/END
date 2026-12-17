@@ -155,7 +155,7 @@ class GameLogic : public SubsystemInterface, public Snapshot {
 
     // super hack
     void startNewGame(Bool loadSaveGame);
-    // GeneralsX @refactor fnc12 01/12/2026 The map name as std::string_view.
+    // END @refactor fnc12 01/12/2026 The map name as std::string_view.
     void loadMapINI(std::string_view mapName);
 
     void updateLoadProgress(Int progress);

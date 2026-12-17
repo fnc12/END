@@ -18,7 +18,7 @@
 
 #pragma once
 
-// GeneralsX @refactor fnc12 10/12/2026 Style: a blank line between declarations (AGENTS.md).
+// END @refactor fnc12 10/12/2026 Style: a blank line between declarations (AGENTS.md).
 class Intro {
     enum IntroState {
         IntroState_Start,
@@ -35,7 +35,7 @@ class Intro {
 
     Bool skipCurrentIntroStage();
 
-    // GeneralsX @feature fnc12 10/12/2026 Ends the intro at once (a map link started the game: Common/MapLinkStartFlow.h).
+    // END @feature fnc12 10/12/2026 Ends the intro at once (a map link started the game: Common/MapLinkStartFlow.h).
     void skipAll();
 
     Bool isDone() const {

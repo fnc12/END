@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 10/12/2026 The words of the "Where is Zero Hour?" dialog (Common/GameDataPromptTexts.h).
+// END @feature fnc12 10/12/2026 The words of the "Where is Zero Hour?" dialog (Common/GameDataPromptTexts.h).
 // The Russian words are \u escapes: MSVC reads the source in the system's code page.
 
 #include "Common/GameDataPromptTexts.h"

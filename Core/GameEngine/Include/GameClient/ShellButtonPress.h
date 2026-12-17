@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 08/12/2026 A menu button -shellClicks presses as a click does (GameClient/ShellClicks.h): its window
+// END @feature fnc12 08/12/2026 A menu button -shellClicks presses as a click does (GameClient/ShellClicks.h): its window
 // name ("MainMenu.wnd:ButtonSkirmish").
 
 #pragma once

@@ -24,7 +24,7 @@
 #include <cstdint>
 #include <string>
 
-// GeneralsX @feature fnc12 07/12/2026 One ModelCameo block of an INI file (docs/WORKDIR/planning/END-SHIPYARD-DESIGN.md 11):
+// END @feature fnc12 07/12/2026 One ModelCameo block of an INI file (docs/WORKDIR/planning/END-SHIPYARD-DESIGN.md 11):
 // the MappedImage it defines, how it is drawn from models, and the picture drawn for it on this machine from this
 // machine's game data (or read from the user's cache folder, where it was drawn before). Client only.
 struct ModelCameo {

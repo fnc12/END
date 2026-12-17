@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 10/12/2026 The system's dialog that asks the player where Zero Hour is, before the engine
+// END @feature fnc12 10/12/2026 The system's dialog that asks the player where Zero Hour is, before the engine
 // starts (GameDataStartupFlow): a message with "Choose folder..." (the default, Enter), "Open Steam page" when the
 // question has a store page (opens it in the browser, the question stays) and "Quit" (Esc), then the system's folder
 // picker. The game's are SdlGameDataPrompt (macOS, Linux) and WindowsGameDataPrompt

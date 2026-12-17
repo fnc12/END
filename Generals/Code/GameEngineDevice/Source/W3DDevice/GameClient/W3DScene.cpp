@@ -549,7 +549,7 @@ void RTS3DScene::renderSpecificDrawables(RenderInfoClass& rinfo, Int numDrawable
 }
 
 //=============================================================================
-// GeneralsX @feature fnc12 28/11/2026 Adds a light to a drawable's light environment with its
+// END @feature fnc12 28/11/2026 Adds a light to a drawable's light environment with its
 // colors multiplied by `scale` (the drawable's ColorTint; null: unscaled) and `add` added to its
 // diffuse color after that (the tint and selection flashes; null: nothing). The light itself is
 // left as it was. With neither, this is a plain Add_Light().
@@ -600,7 +600,7 @@ void RTS3DScene::renderOneObject(RenderInfoClass& rinfo, RenderObjClass* robj, I
     }
 
     LightEnvironmentClass lightEnv;
-    // GeneralsX @feature fnc12 28/11/2026 The drawable's ColorTint (its template's), null when it has none.
+    // END @feature fnc12 28/11/2026 The drawable's ColorTint (its template's), null when it has none.
     Vector3 colorTintScale;
     const Vector3* colorTint = nullptr;
     SphereClass sph = robj->Get_Bounding_Sphere();
@@ -667,7 +667,7 @@ void RTS3DScene::renderOneObject(RenderInfoClass& rinfo, RenderObjClass* robj, I
             sceneLights = m_infantryLight;
         }
 
-        // GeneralsX @feature fnc12 28/11/2026 ColorTint multiplies the ambient and every light the
+        // END @feature fnc12 28/11/2026 ColorTint multiplies the ambient and every light the
         // drawable is lit by, so the lit model color is multiplied by it. The tint and selection
         // flashes below are added on top of the tinted lights, so they still show on a tinted model.
         if (const RGBColor* templateTint = draw->getTemplate()->getColorTint()) {

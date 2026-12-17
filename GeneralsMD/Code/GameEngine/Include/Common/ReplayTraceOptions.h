@@ -20,7 +20,7 @@
 
 #include "Common/AsciiString.h"
 
-// GeneralsX @feature fnc12 03/12/2026 What -replayTrace and its companion options ask for
+// END @feature fnc12 03/12/2026 What -replayTrace and its companion options ask for
 // (GameLogic/ReplayTrace.h): set on the command line, read when a replay starts playing back.
 struct ReplayTraceOptions {
     // The trace file (-replayTrace <file>); empty: no trace.

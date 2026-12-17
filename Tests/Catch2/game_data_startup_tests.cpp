@@ -1,4 +1,4 @@
-// GeneralsX @feature fnc12 10/12/2026 Which Zero Hour folder the game starts with (Common/GameDataStartupFlow.h): the
+// END @feature fnc12 10/12/2026 Which Zero Hour folder the game starts with (Common/GameDataStartupFlow.h): the
 // remembered folder, the found one, the player's answer in the "Where is Zero Hour?" dialog and the "Can't find the
 // Zero Hour files" one; the check of a picked folder (Common/GameDataFolderCheck.h), the settings file
 // (Common/GameDataSettings.h) and the dialog's words (Common/GameDataPromptTexts.h). A fake system and a fake dialog:

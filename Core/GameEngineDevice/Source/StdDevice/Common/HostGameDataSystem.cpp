@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 08/12/2026 The system as GameDataLocator sees it (StdDevice/Common/HostGameDataSystem.h).
+// END @feature fnc12 08/12/2026 The system as GameDataLocator sees it (StdDevice/Common/HostGameDataSystem.h).
 
 #include "StdDevice/Common/HostGameDataSystem.h"
 
@@ -183,7 +183,7 @@ std::string HostGameDataSystem::executableDirectory() const {
 #endif
 }
 
-// GeneralsX @feature fnc12 10/12/2026 The remembered Zero Hour folder (Common/GameDataSettings.h): a temporary file next
+// END @feature fnc12 10/12/2026 The remembered Zero Hour folder (Common/GameDataSettings.h): a temporary file next
 // to the file, renamed over it (rename replaces the old file on every system, MoveFileEx on Windows).
 bool HostGameDataSystem::writeTextFile(std::string_view path, std::string_view text) const {
     const std::filesystem::path filePath = pathOf(path);

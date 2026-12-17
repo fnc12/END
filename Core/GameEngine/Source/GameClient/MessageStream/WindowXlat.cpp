@@ -159,7 +159,7 @@ WindowTranslator::WindowTranslator() {}
 //=============================================================================
 WindowTranslator::~WindowTranslator() {}
 
-// GeneralsX @feature fnc12 27/11/2026 Trackpad gestures (MSG_RAW_MOUSE_WHEEL with a kind in argument 3)
+// END @feature fnc12 27/11/2026 Trackpad gestures (MSG_RAW_MOUSE_WHEEL with a kind in argument 3)
 //=============================================================================
 /** Is the window, or a window it sits in, a list box (chat, lobby and menu lists, combo box drop
 	* downs)? Those scroll with the wheel, so a trackpad swipe over them scrolls them. */
@@ -337,7 +337,7 @@ GameMessageDisposition WindowTranslator::translateGameMessage(const GameMessage*
 
         // ------------------------------------------------------------------------
         case GameMessage::MSG_RAW_MOUSE_WHEEL: {
-            // GeneralsX @feature fnc12 27/11/2026 Trackpad pan/pinch carry a kind in argument 3.
+            // END @feature fnc12 27/11/2026 Trackpad pan/pinch carry a kind in argument 3.
             if (msg->getArgumentCount() > 3) {
                 returnCode = processTrackpadGesture(msg);
                 break;
@@ -378,7 +378,7 @@ GameMessageDisposition WindowTranslator::translateGameMessage(const GameMessage*
                 returnCode = TheWindowManager->winProcessKey(key, state);
             }
 
-            // GeneralsX @bugfix fnc12 10/12/2026 A message box on top answers Esc and Enter: its OK (the MAP LINK
+            // END @bugfix fnc12 10/12/2026 A message box on top answers Esc and Enter: its OK (the MAP LINK
             // box), CANCEL or NO is pressed (GameClient/MessageBoxKeys.h). EA's boxes never handled a key.
             if (returnCode != WIN_INPUT_USED && (key == KEY_ESC || key == KEY_ENTER || key == KEY_KPENTER)) {
                 const MessageBoxKeys messageBoxKeys;
@@ -396,7 +396,7 @@ GameMessageDisposition WindowTranslator::translateGameMessage(const GameMessage*
                     TheDisplay->stopMovie();
                     returnCode = WIN_INPUT_USED;
                 }
-                // GeneralsX @feature fnc12 09/12/2026 A shell screen that does not handle Esc itself (the main
+                // END @feature fnc12 09/12/2026 A shell screen that does not handle Esc itself (the main
                 // menu's submenus, the Options menu over it): Esc presses its Back button (GameClient/ShellEscape.h).
                 else {
                     const ShellEscape shellEscape;

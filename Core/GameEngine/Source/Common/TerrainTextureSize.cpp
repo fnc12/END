@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 08/12/2026 The width of the terrain's textures (Common/TerrainTextureSize.h).
+// END @feature fnc12 08/12/2026 The width of the terrain's textures (Common/TerrainTextureSize.h).
 
 #include "Common/TerrainTextureSize.h"
 

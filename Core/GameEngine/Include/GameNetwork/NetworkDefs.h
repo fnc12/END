@@ -74,7 +74,7 @@ static constexpr const Int MAX_NETWORK_MESSAGE_LEN = MAX_UDP_PAYLOAD_SIZE;
 #endif
 
 // TheSuperHackers @info The legacy lanapi cannot use a larger packet size without breaking the gameinfo command
-// GeneralsX @bugfix fnc12 09/12/2026 END: the lobby's messages carry player names of 20 characters (EA's first length)
+// END @bugfix fnc12 09/12/2026 END: the lobby's messages carry player names of 20 characters (EA's first length)
 // and the game options with 8 of them, Cyrillic ones two bytes a letter in UTF-8. Retail's 476 bytes held names of
 // 12 characters only (the owner's Telegram name lost its last three letters). The receive buffer (MAX_NETWORK_MESSAGE_LEN with
 // the transport header) and the END relay (1200 bytes) take this size. END builds talk to END builds only.

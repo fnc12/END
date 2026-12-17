@@ -120,7 +120,7 @@ class GlobalData : public SubsystemInterface {
     // TheSuperHackers @feature helmutbuhler 11/04/2025
     // Run game without graphics, input or audio.
     Bool m_headless;
-    // GeneralsX @feature fnc12 13/12/2026 Headless skips the data only drawing uses (isHeadlessSlim), so a bot host
+    // END @feature fnc12 13/12/2026 Headless skips the data only drawing uses (isHeadlessSlim), so a bot host
     // needs less memory; -headlessFullData loads it all as a windowed game does (the slim game's CRC test compares
     // the two). The simulation is the same either way.
     Bool m_headlessFullData;
@@ -132,7 +132,7 @@ class GlobalData : public SubsystemInterface {
     Bool m_windowed;
     Int m_xResolution;
     Int m_yResolution;
-    // GeneralsX @bugfix fnc12 11/12/2026 Where the resolution comes from: GameData.ini, Options.ini or -xres/-yres. A
+    // END @bugfix fnc12 11/12/2026 Where the resolution comes from: GameData.ini, Options.ini or -xres/-yres. A
     // fullscreen display takes the desktop's instead of GameData.ini's 800x600 and of an Options.ini resolution the device
     // does not list (Common/DefaultResolutionChoice.h).
     ResolutionSource m_resolutionSource;
@@ -447,7 +447,7 @@ class GlobalData : public SubsystemInterface {
     std::vector<AsciiString> m_simulateReplays;  ///< If not empty, simulate this list of replays and exit.
     Int m_simulateReplayJobs;  ///< Maximum number of processes to use for simulation, or SIMULATE_REPLAYS_SEQUENTIAL for sequential simulation
 
-    // GeneralsX @feature fnc12 03/12/2026 -replayTrace and its options (GameLogic/ReplayTrace.h).
+    // END @feature fnc12 03/12/2026 -replayTrace and its options (GameLogic/ReplayTrace.h).
     ReplayTraceOptions m_replayTraceOptions;
 
     Int m_maxParticleCount;  ///< maximum number of particles that can exist

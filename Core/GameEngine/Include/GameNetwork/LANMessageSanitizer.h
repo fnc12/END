@@ -1,4 +1,4 @@
-// GeneralsX @bugfix fnc12 07/12/2026 The LAN lobby's messages come from strangers once the lobby runs over the
+// END @bugfix fnc12 07/12/2026 The LAN lobby's messages come from strangers once the lobby runs over the
 // END relay (GameNetwork/OnlineRelay.h); they are checked before anything reads them.
 
 #pragma once

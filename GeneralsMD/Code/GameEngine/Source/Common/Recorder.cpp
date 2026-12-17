@@ -82,12 +82,12 @@ extern NGMPGame* TheNGMPGame;
 constexpr const char s_genrep[] = "GENREP";
 constexpr const UnsignedInt replayBufferBytes = 8192;
 
-// GeneralsX @feature fnc12 04/12/2026 A replay of a game continued from a save (Common/ReplayStart.h) begins
+// END @feature fnc12 04/12/2026 A replay of a game continued from a save (Common/ReplayStart.h) begins
 // with this tag instead of GENREP, so a build that does not know it refuses the file as not a replay. The
 // header after the tag is the one of GENREP up to the local player index; then comes the start save section
 // (replayStartSaveVersion, the start frame, in version 1 the logic random state, the save file's size, CRC and
 // bytes), then the difficulty, game mode, rank points and FPS limit and the commands, as in GENREP.
-// GeneralsX @bugfix fnc12 04/12/2026 Version 2: the save holds the logic random state (GameLogic::xfer version 12),
+// END @bugfix fnc12 04/12/2026 Version 2: the save holds the logic random state (GameLogic::xfer version 12),
 // so the section no longer does. A retail compatible save does not hold it, so such a build writes version 1.
 constexpr std::string_view saveGameReplayTag = "GENSAV";
 static_assert(saveGameReplayTag.size() == sizeof(s_genrep) - 1,
@@ -117,7 +117,7 @@ using replay_time_t = int32_t;
 using replay_wide_char_t = uint16_t;
 
 static time_t startTime;
-// GeneralsX @refactor fnc12 03/12/2026 The replay header offsets as constexpr constants.
+// END @refactor fnc12 03/12/2026 The replay header offsets as constexpr constants.
 constexpr UnsignedInt startTimeOffset = 6;
 constexpr UnsignedInt endTimeOffset = startTimeOffset + sizeof(replay_time_t);
 constexpr UnsignedInt frameCountOffset = endTimeOffset + sizeof(replay_time_t);
@@ -136,14 +136,14 @@ static void writeAtOffset(File* file, Int offset, const void* data, Int dataSize
     DEBUG_ASSERTCRASH(res == fileSize, ("Could not seek to end of file!"));
 }
 
-// GeneralsX @refactor fnc12 04/12/2026 The game modes a game is recorded in: a new game and a game continued
+// END @refactor fnc12 04/12/2026 The game modes a game is recorded in: a new game and a game continued
 // from a save alike. A save made while a replay played back is not a game of its own.
 static Bool isRecordedGameMode(GameMode gameMode) {
     // Due to the massive amount of scripts that use <local player> in GC and single player, replays have been cut for them.
     return gameMode != GAME_SHELL && gameMode != GAME_SINGLE_PLAYER && gameMode != GAME_NONE && gameMode != GAME_REPLAY;
 }
 
-// GeneralsX @feature fnc12 04/12/2026 The bytes of a file (the save a replay starts from); false if it cannot be read.
+// END @feature fnc12 04/12/2026 The bytes of a file (the save a replay starts from); false if it cannot be read.
 static Bool readWholeFile(std::string_view path, std::vector<char>& bytes) {
     const std::string pathText(path);
     File* file = TheFileSystem->openFile(pathText.c_str(), File::READ | File::BINARY);
@@ -337,7 +337,7 @@ void RecorderClass::cleanUpReplayFile() {
             FILE* ofp = fopen(debugFname.str(), "wb");
             if (ifp && ofp) {
                 fseek(ifp, fileSize - MAX_DEBUG_SIZE, SEEK_SET);
-                // GeneralsX @refactor fnc12 08/12/2026 std::array, not a C array.
+                // END @refactor fnc12 08/12/2026 std::array, not a C array.
                 std::array<char, 4096> buf;
                 Int len;
                 while ((len = fread(buf.data(), 1, buf.size(), ifp)) > 0) {
@@ -489,11 +489,11 @@ void RecorderClass::updatePlayback() {
  * reaching the end of the playback file.
  */
 void RecorderClass::stopPlayback() {
-    // GeneralsX @feature fnc12 03/12/2026 -replayTrace: the replay is over.
+    // END @feature fnc12 03/12/2026 -replayTrace: the replay is over.
     if (TheReplayTrace->isOn()) {
         TheReplayTrace->finish();
     }
-    // GeneralsX @feature fnc12 14/12/2026 -logicProfile: the summary of the replay's frames.
+    // END @feature fnc12 14/12/2026 -logicProfile: the summary of the replay's frames.
     TheLogicFrameProfiler.printSummary();
 
     // GeneralsX @bugfix fbraz3 22/09/2026 Reset playback frame state and mode on termination (#315, #325)
@@ -632,7 +632,7 @@ void RecorderClass::startRecording(GameDifficulty diff,
 
     // write out version info
     UnicodeString versionString = TheVersion->getUnicodeVersion();
-    // GeneralsX @feature fnc12 08/12/2026 The build time and the END version ("END 0.1.0 (<commit>)"): a replay names
+    // END @feature fnc12 08/12/2026 The build time and the END version ("END 0.1.0 (<commit>)"): a replay names
     // the END build that recorded it. The field is a free text in EA's header, so the format stays the same.
     UnicodeString versionTimeString = TheVersion->getUnicodeReplayBuildString();
     UnsignedInt versionNumber = TheVersion->getVersionNumber();
@@ -741,7 +741,7 @@ void RecorderClass::startRecording(GameDifficulty diff,
     /// @todo Need to write game options when there are some to be written.
 }
 
-// GeneralsX @feature fnc12 04/12/2026 A game continued from a save is recorded like a new game, its replay
+// END @feature fnc12 04/12/2026 A game continued from a save is recorded like a new game, its replay
 // holding the save (GameState::loadGame calls this when a player loads a save, from the menu or in a game).
 void RecorderClass::startRecordingFromSave(std::string_view saveFilePath) {
     const GameMode gameMode = TheGameLogic->getGameMode();
@@ -766,7 +766,7 @@ void RecorderClass::startRecordingFromSave(std::string_view saveFilePath) {
                    startSave);
 }
 
-// GeneralsX @feature fnc12 04/12/2026 The start save section, written right after the save was loaded: the
+// END @feature fnc12 04/12/2026 The start save section, written right after the save was loaded: the
 // logic frame (and in version 1 the logic random state) are the ones the first recorded frame starts from.
 void RecorderClass::writeStartSave(std::span<const char> startSave) {
     const UnsignedInt version = replayStartSaveVersion;
@@ -978,8 +978,8 @@ Bool RecorderClass::readReplayHeader(ReplayHeader& header, const AsciiString& fi
     }
 
     // Read the GENREP header.
-    // GeneralsX @refactor fnc12 04/12/2026 The tag as a std::array, not a C array.
-    // GeneralsX @feature fnc12 04/12/2026 Or the GENSAV header of a replay that starts from a save.
+    // END @refactor fnc12 04/12/2026 The tag as a std::array, not a C array.
+    // END @feature fnc12 04/12/2026 Or the GENSAV header of a replay that starts from a save.
     std::array<char, sizeof(s_genrep) - 1> tag{};
     m_file->read(tag.data(), static_cast<Int>(tag.size()));
     const std::string_view tagText(tag.data(), tag.size());
@@ -1086,7 +1086,7 @@ Bool RecorderClass::readReplayHeader(ReplayHeader& header, const AsciiString& fi
     return TRUE;
 }
 
-// GeneralsX @feature fnc12 04/12/2026 The start save section of a GENSAV replay (see saveGameReplayTag).
+// END @feature fnc12 04/12/2026 The start save section of a GENSAV replay (see saveGameReplayTag).
 Bool RecorderClass::readStartSave(ReplayHeader& header) {
     UnsignedInt version = 0;
     if (m_file->read(&version, sizeof(version)) != sizeof(version) || version < replayStartSaveVersionWithRandomState ||
@@ -1179,7 +1179,7 @@ void RecorderClass::handleCRCMessage(UnsignedInt newCRC, Int playerIndex, Bool f
             fflush(stderr);
         }
 
-        // GeneralsX @tweak fnc12 26/11/2026 Log every compared CRC in headless mode, so replay tests can
+        // END @tweak fnc12 26/11/2026 Log every compared CRC in headless mode, so replay tests can
         // count the compares and the CRC sequences of two platforms can be diffed.
         if (TheGlobalData && TheGlobalData->m_headless && mismatchFrame > 0) {
             fprintf(stderr,
@@ -1191,7 +1191,7 @@ void RecorderClass::handleCRCMessage(UnsignedInt newCRC, Int playerIndex, Bool f
             fflush(stderr);
         }
 
-        // GeneralsX @feature fnc12 03/12/2026 -replayTrace: a "crc" line.
+        // END @feature fnc12 03/12/2026 -replayTrace: a "crc" line.
         if (TheReplayTrace->isOn() && mismatchFrame > 0) {
             TheReplayTrace->crcCompared(mismatchFrame, playbackCRC, newCRC);
         }
@@ -1334,7 +1334,7 @@ void RecorderClass::loadQueuedReplay() {
         return;
     }
 
-    // GeneralsX @feature fnc12 04/12/2026 A replay that starts from a save has its map in the save.
+    // END @feature fnc12 04/12/2026 A replay that starts from a save has its map in the save.
     if (header.replayStart == ReplayStart::NewGame &&
         (TheMapCache == nullptr || TheMapCache->findMap(gameInfo.getMap()) == nullptr)) {
         DEBUG_LOG(("Replay '%s' requires unavailable map '%s'", filename.str(), gameInfo.getMap().str()));
@@ -1365,7 +1365,7 @@ Bool RecorderClass::playbackFile(AsciiString filename) {
         return FALSE;
     }
 
-    // GeneralsX @feature fnc12 04/12/2026 A replay that starts from a save: the save is loaded first, as a
+    // END @feature fnc12 04/12/2026 A replay that starts from a save: the save is loaded first, as a
     // player loads it from the main menu; m_file is then open again after the save.
     if (header.replayStart == ReplayStart::SaveGame && !m_doingAnalysis && !loadStartSave(header, filename)) {
         return FALSE;
@@ -1449,7 +1449,7 @@ Bool RecorderClass::playbackFile(AsciiString filename) {
     // Otherwise a crc message remains and messes up the crc calculation on the restarted replay.
     TheCommandList->reset();
 
-    // GeneralsX @feature fnc12 04/12/2026 The commands of a replay that starts from a save begin at its start frame.
+    // END @feature fnc12 04/12/2026 The commands of a replay that starts from a save begin at its start frame.
     m_nextFrame = header.startFrame;
     readNextFrame();
     // readNextFrame() closes m_file via stopPlayback() if the first frame cannot be read.
@@ -1492,7 +1492,7 @@ Bool RecorderClass::playbackFile(AsciiString filename) {
     return TRUE;
 }
 
-// GeneralsX @feature fnc12 04/12/2026 The save a replay starts from is written to a file of its own and loaded as
+// END @feature fnc12 04/12/2026 The save a replay starts from is written to a file of its own and loaded as
 // a player loads a save from the main menu (PopupSaveLoad.cpp doLoadGame), so the game is set up exactly as the
 // recorded one was. Loading resets the engine and with it this recorder, so the replay is read again after it.
 Bool RecorderClass::loadStartSave(const ReplayHeader& header, const AsciiString& filename) {

@@ -26,7 +26,7 @@
 #include <string_view>
 #include <thread>
 
-// GeneralsX @feature fnc12 07/12/2026 The frame hitch log: every frame of the main loop that takes longer than a
+// END @feature fnc12 07/12/2026 The frame hitch log: every frame of the main loop that takes longer than a
 // threshold is written to FrameHitches.log in the user data folder, with the time, the logic frame, how long it took
 // and where the time went (the subsystems' update and draw, timed by SubsystemInterface::UPDATE()/DRAW(), and the
 // named scopes of FrameHitchScope: the message pump, the frame pacer, file opens, ...). Every minute a summary line

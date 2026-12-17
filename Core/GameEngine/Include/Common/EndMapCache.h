@@ -27,7 +27,7 @@
 #include <string>
 #include <string_view>
 
-// GeneralsX @feature fnc12 01/12/2026 The converter cache (docs/WORKDIR/planning/END-TRIGGERS-DESIGN.md
+// END @feature fnc12 01/12/2026 The converter cache (docs/WORKDIR/planning/END-TRIGGERS-DESIGN.md
 // 7.6, 7.14): EA maps converted to END map content are kept as files in the user's cache directory
 // (Platform::GetUserCacheDirectory, <cache>/endmap/), so a converted map exists as an .endmap file the
 // game can hand on. An entry is <key>.endmap, the converted map written canonically, and <key>.digest,

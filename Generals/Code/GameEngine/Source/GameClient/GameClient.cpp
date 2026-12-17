@@ -499,7 +499,7 @@ void GameClient::update() {
             } else if (TheGlobalData->m_loadReplayGame.isNotEmpty()) {
                 TheRecorder->loadQueuedReplay();
             }
-            // GeneralsX @feature fnc12 27/11/2026 -testMap: the map starts right after the intro.
+            // END @feature fnc12 27/11/2026 -testMap: the map starts right after the intro.
             else if (TestMap::isRequested()) {
                 TestMap::startQueued();
             }

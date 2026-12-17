@@ -1,4 +1,4 @@
-// GeneralsX @bugfix fnc12 07/12/2026 Game packets are checked before NetPacket reads them
+// END @bugfix fnc12 07/12/2026 Game packets are checked before NetPacket reads them
 // (GameNetwork/NetPacketValidator.h).
 
 #include "PreRTS.h"  // This must go first in EVERY cpp file in the GameEngine

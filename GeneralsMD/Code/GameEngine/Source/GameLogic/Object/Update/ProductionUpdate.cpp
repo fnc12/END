@@ -59,7 +59,7 @@
 
 // PUBLIC /////////////////////////////////////////////////////////////////////////////////////////
 
-// GeneralsX @refactor fnc12 16/12/2026 std::array, not a C array.
+// END @refactor fnc12 16/12/2026 std::array, not a C array.
 static const std::array<ModelConditionFlagType, DOOR_COUNT_MAX> theOpeningFlags = {MODELCONDITION_DOOR_1_OPENING,
                                                                                    MODELCONDITION_DOOR_2_OPENING,
                                                                                    MODELCONDITION_DOOR_3_OPENING,
@@ -93,7 +93,7 @@ ProductionUpdateModuleData::ProductionUpdateModuleData() {
     m_doorClosingTime = 0;
     m_constructionCompleteDuration = 0;
     m_quantityModifiers.clear();
-    // GeneralsX @feature fnc12 16/12/2026 A factory's queue is limited by money only (owner, 16/12/2026; each entry is paid
+    // END @feature fnc12 16/12/2026 A factory's queue is limited by money only (owner, 16/12/2026; each entry is paid
     // for when it is queued, as EA did). EA's 9 entries are gone: the default is only a guard against garbage orders
     // from the network or a replay, the most a save holds (xfer writes the queue's length as an UnsignedShort). Objects
     // whose INI sets MaxQueueEntries (1 or 2 in the retail data, for their upgrades) keep their limit.

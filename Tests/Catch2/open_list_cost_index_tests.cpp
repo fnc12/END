@@ -1,4 +1,4 @@
-// GeneralsX @performance fnc12 14/12/2026 Where a cell goes in the pathfinder's open list
+// END @performance fnc12 14/12/2026 Where a cell goes in the pathfinder's open list
 // (Core/GameEngine/Include/GameLogic/Pathfinder/OpenListCostIndex.h). Retail's insertion sort puts a new cell right after
 // the last listed cell whose total cost is not above its own; the index must name exactly that cell, or paths change and
 // games desync. The list here is a plain vector kept in the walk's order; the cells are only addresses to the index.

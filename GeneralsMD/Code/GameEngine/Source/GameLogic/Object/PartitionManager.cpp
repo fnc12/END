@@ -1471,7 +1471,7 @@ Int PartitionData::getControllingPlayerIndex() const {
 }
 
 //-----------------------------------------------------------------------------
-// GeneralsX @bugfix fnc12 04/12/2026 What a loaded object needs to stand in the partition exactly as in the saved
+// END @bugfix fnc12 04/12/2026 What a loaded object needs to stand in the partition exactly as in the saved
 // game: the cell its center was in at its last cell update (a move to another cell looks and shrouds anew), whether
 // it waits for a cell update and a collision check, and the cells it touches in the order of its COI array (its
 // collisions are checked in that order). On load the COIs are filled but not yet in their cells' lists.
@@ -4568,7 +4568,7 @@ void PartitionManager::xfer(Xfer* xfer) {
 }
 
 // ------------------------------------------------------------------------------------------------
-// GeneralsX @bugfix fnc12 04/12/2026 The partition state of the objects (CHUNK_Partition comes after the objects
+// END @bugfix fnc12 04/12/2026 The partition state of the objects (CHUNK_Partition comes after the objects
 // were loaded). Without it a load put every object back into the partition anew: all of them were dirty, the update
 // right after the load checked collisions the saved game never checked (bouncing debris moved), and the objects in a
 // cell and the cells of an object came in another order, so the loaded game went on differently. With it the update

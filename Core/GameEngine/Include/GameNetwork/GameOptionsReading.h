@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 13/12/2026 What GameOptionsReader::read makes of a game's options string.
+// END @feature fnc12 13/12/2026 What GameOptionsReader::read makes of a game's options string.
 // Standalone (no engine types): Tests/Catch2/game_options_reader_tests.cpp.
 
 #pragma once

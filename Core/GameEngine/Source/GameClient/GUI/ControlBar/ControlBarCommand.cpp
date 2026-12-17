@@ -55,7 +55,7 @@
 #include "GameClient/InGameUI.h"
 #include "GameClient/Drawable.h"
 #include "GameClient/ControlBar.h"
-// GeneralsX @feature fnc12 15/12/2026 The same unit in a row is one button of the build queue.
+// END @feature fnc12 15/12/2026 The same unit in a row is one button of the build queue.
 #include "GameClient/BuildQueueStacking.h"
 #include "GameClient/GameWindow.h"
 #include "GameClient/GameWindowManager.h"
@@ -487,7 +487,7 @@ void ControlBar::resetContainData() {
 /** reset the build queue data we use to die queue entries to control */
 //-------------------------------------------------------------------------------------------------
 void ControlBar::resetBuildQueueData() {
-    // GeneralsX @refactor fnc12 16/12/2026 A range for, no index kept outside the loop.
+    // END @refactor fnc12 16/12/2026 A range for, no index kept outside the loop.
     for (QueueEntry& queueEntry: this->queueData) {
         queueEntry.control = nullptr;
         queueEntry.type = PRODUCTION_INVALID;
@@ -496,7 +496,7 @@ void ControlBar::resetBuildQueueData() {
     }
 }
 
-// GeneralsX @feature fnc12 15/12/2026 The count on a stacked build queue button ("x5", GameClient/BuildQueueStacking.h)
+// END @feature fnc12 15/12/2026 The count on a stacked build queue button ("x5", GameClient/BuildQueueStacking.h)
 // in EA's in-game caption font (InGameUI's DrawableCaption, as Drawable.cpp resolves it), bold, in its colour with a
 // black border: the queue button's own small grey text was hard to read over the picture. It stays where EA put the
 // queue button's text, in the middle (the top left corner holds the veterancy chevrons), and is drawn over the build
@@ -527,7 +527,7 @@ void ControlBar::populateBuildQueue(Object* producer) {
     static const CommandButton* cancelUnitCommand = findCommandButton("Command_CancelUnitCreate");
     /// @todo srj -- remove hard-coding here, please
     static const CommandButton* cancelUpgradeCommand = findCommandButton("Command_CancelUpgradeCreate");
-    // GeneralsX @refactor fnc12 15/12/2026 std::array, not a C array.
+    // END @refactor fnc12 15/12/2026 std::array, not a C array.
     static std::array<NameKeyType, MAX_BUILD_QUEUE_BUTTONS> buildQueueIDs;
     static Bool idsInitialized = FALSE;
     Int i;
@@ -577,7 +577,7 @@ void ControlBar::populateBuildQueue(Object* producer) {
     const ProductionEntry* production;
     Int windowIndex = 0;
     const Image* image;
-    // GeneralsX @feature fnc12 15/12/2026 Consecutive entries of the same unit are one button with their count
+    // END @feature fnc12 15/12/2026 Consecutive entries of the same unit are one button with their count
     // (GameClient/BuildQueueStacking.h): such an entry only adds itself to the button before it, whose click then
     // cancels this entry, the last of them. The first button still shows the progress of the entry being built.
     const BuildQueueStacking buildQueueStacking;
@@ -1053,7 +1053,7 @@ CommandAvailability ControlBar::getCommandAvailability(const CommandButton* comm
         return COMMAND_RESTRICTED;
     }
 
-    // GeneralsX @feature fnc12 16/12/2026 EA greyed the buttons out at 9 entries, the 9 queue buttons; the queue now
+    // END @feature fnc12 16/12/2026 EA greyed the buttons out at 9 entries, the 9 queue buttons; the queue now
     // takes as many as the money pays for (ProductionUpdate's productionQueueEntriesGuard), so the buttons grey out when
     // the producer's own limit is reached. An object with a smaller MaxQueueEntries (1 or 2) is never greyed out by it,
     // as in EA's game: its click says "queue full".

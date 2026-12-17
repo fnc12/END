@@ -420,7 +420,7 @@ void BaseHeightMapRenderObjClass::ReleaseResources() {
     REF_PTR_SET(pMap, m_map);
     freeMapResources();
     m_map = pMap;  // ref_ptr_set has already incremented the ref count.
-    // GeneralsX @bugfix fnc12 11/12/2026 The water, tracks, smudges and snow are W3DTerrainVisual's to release and take
+    // END @bugfix fnc12 11/12/2026 The water, tracks, smudges and snow are W3DTerrainVisual's to release and take
     // again for a reset (W3DTerrainVisualResetHook), with or without terrain.
     if (TheW3DShadowManager) {
         TheW3DShadowManager->ReleaseResources();
@@ -430,7 +430,7 @@ void BaseHeightMapRenderObjClass::ReleaseResources() {
         m_shroud->ReleaseResources();
     }
 
-    // GeneralsX @bugfix fnc12 11/12/2026 The shader manager's resources are the display's to release and take again for a
+    // END @bugfix fnc12 11/12/2026 The shader manager's resources are the display's to release and take again for a
     // reset (W3DShaderManagerResetHook), with or without terrain; here they went only when there was terrain.
 #ifdef DO_ROADS
     if (m_roadBuffer) {
@@ -1271,7 +1271,7 @@ Real BaseHeightMapRenderObjClass::getMaxCellHeight(Real x, Real y) const {
     return height;
 }
 
-// GeneralsX @feature fnc12 16/12/2026 The road buffer's misplaced segments (TerrainVisual::getMisplacedRoadSegments).
+// END @feature fnc12 16/12/2026 The road buffer's misplaced segments (TerrainVisual::getMisplacedRoadSegments).
 Bool BaseHeightMapRenderObjClass::getMisplacedRoadSegments(Int* segments, Int* misplaced, Real* farthest) const {
     if (m_roadBuffer == nullptr) {
         return FALSE;

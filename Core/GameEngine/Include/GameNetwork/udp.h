@@ -52,7 +52,7 @@
 #include <sys/select.h>
 #endif
 
-// GeneralsX @refactor fnc12 07/12/2026 A constant instead of a macro.
+// END @refactor fnc12 07/12/2026 A constant instead of a macro.
 inline constexpr Int DEFAULT_PROTOCOL = 0;
 
 //#include "wlib/wstypes.h"
@@ -96,7 +96,7 @@ class UDP {
 
     Int m_lastError;
 
-    // GeneralsX @feature fnc12 07/12/2026 END online: this socket's port lives on the relay server
+    // END @feature fnc12 07/12/2026 END online: this socket's port lives on the relay server
     // (GameNetwork/OnlineRelay.h); bound while the relay was active.
     Bool viaOnlineRelay = FALSE;
 

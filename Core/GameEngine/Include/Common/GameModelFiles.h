@@ -20,7 +20,7 @@
 
 #include "end_model/model_files.h"
 
-// GeneralsX @feature fnc12 07/12/2026 The game's files as the model reader of EndModel (Core/Libraries/Source/EndModel)
+// END @feature fnc12 07/12/2026 The game's files as the model reader of EndModel (Core/Libraries/Source/EndModel)
 // sees them: through TheFileSystem, so the files the game itself loads its models from (loose files first, then the
 // archives, a patch's over the game's) are the ones a ModelCameo picture is drawn from.
 class GameModelFiles : public end_model::ModelFiles {

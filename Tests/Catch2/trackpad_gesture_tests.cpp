@@ -1,7 +1,7 @@
-// GeneralsX @feature fnc12 27/11/2026 The decisions behind native macOS trackpad camera control
+// END @feature fnc12 27/11/2026 The decisions behind native macOS trackpad camera control
 // (Core/GameEngine/Include/GameClient/TrackpadGesture.h): trackpad vs mouse wheel, who gets a
 // gesture (list box, camera, nobody), pan -> camera move, pinch -> zoom.
-// GeneralsX @feature fnc12 27/11/2026 Pinch zoom anchored at the cursor.
+// END @feature fnc12 27/11/2026 Pinch zoom anchored at the cursor.
 #include <catch2/catch_all.hpp>
 
 #include "GameClient/TrackpadGesture.h"

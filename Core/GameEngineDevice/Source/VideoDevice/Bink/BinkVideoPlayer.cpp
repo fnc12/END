@@ -250,7 +250,7 @@ VideoStreamInterface* BinkVideoPlayer::open(AsciiString movieTitle) {
                  GetRegistryLanguage().str(),
                  pVideo->m_filename.str(),
                  VIDEO_EXT);
-        // GeneralsX @bugfix fnc12 28/11/2026 Bink opens the file itself, from the working directory only: the movies
+        // END @bugfix fnc12 28/11/2026 Bink opens the file itself, from the working directory only: the movies
         // (loose files of the game data) are resolved like the other loose files, or an exe outside the game folder
         // played no videos.
         HBINK handle = BinkOpen(TheLocalFileSystem->resolveReadPath(localizedFilePath).str(), BINKPRELOADALL);

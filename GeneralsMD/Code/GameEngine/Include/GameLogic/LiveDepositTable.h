@@ -26,7 +26,7 @@
 
 class ThingTemplate;
 
-// GeneralsX @feature fnc12 02/12/2026 The live deposit table (docs/WORKDIR/planning/END-TRIGGERS-DESIGN.md
+// END @feature fnc12 02/12/2026 The live deposit table (docs/WORKDIR/planning/END-TRIGGERS-DESIGN.md
 // 8.2): what every object of a type with an AutoDepositUpdate pays per payout, one value per type for
 // every player ("oil has one price per barrel"). Built at every map load after the map's INI layer,
 // one entry per object template with an AutoDepositUpdate in the thing factory's order (logic state,

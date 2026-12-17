@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 08/12/2026 Which system's places GameDataLocator looks in for Zero Hour's data. (Not
+// END @feature fnc12 08/12/2026 Which system's places GameDataLocator looks in for Zero Hour's data. (Not
 // "linux": compilers in GNU mode define that word as a macro.)
 
 #pragma once

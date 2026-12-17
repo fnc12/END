@@ -132,7 +132,7 @@ void Pathfinder::forceCleanCells() {
 }
 #endif
 
-// GeneralsX @performance fnc12 14/12/2026 iterateCellsAlongLine for any callable (a lambda can be inlined):
+// END @performance fnc12 14/12/2026 iterateCellsAlongLine for any callable (a lambda can be inlined):
 // visitor(from, to, x, y) returns 0 to go on.
 template<typename CellVisitor>
 Int Pathfinder::visitCellsAlongLine(const ICoord2D& start,
@@ -876,9 +876,9 @@ void Pathfinder::internal_classifyObjectFootprint(Object* obj, Bool insert) {
     }
 }
 
-// GeneralsX @bugfix fnc12 15/12/2026 classifyMapCell's water rule on its own (any corner of the cell under water), for
+// END @bugfix fnc12 15/12/2026 classifyMapCell's water rule on its own (any corner of the cell under water), for
 // the shore distances too.
-/// GeneralsX @bugfix fnc12 15/12/2026 Whether every corner of the cell is under water: no part of it is the shore.
+/// END @bugfix fnc12 15/12/2026 Whether every corner of the cell is under water: no part of it is the shore.
 static Bool isOpenWaterByTerrain(Int i, Int j) {
     const Real left = static_cast<Real>(i) * PATHFIND_CELL_SIZE_F;
     const Real bottom = static_cast<Real>(j) * PATHFIND_CELL_SIZE_F;
@@ -997,7 +997,7 @@ void Pathfinder::classifyMap() {
             classifyMapCell(i, j, &m_map[i][j]);
         }
     }
-    // GeneralsX @bugfix fnc12 15/12/2026 Each water cell's distance to the shore, from the terrain alone (objects do not
+    // END @bugfix fnc12 15/12/2026 Each water cell's distance to the shore, from the terrain alone (objects do not
     // count), for the ships' clearance (isTooNearShore): the shore is every cell with a corner above the water, so a
     // water cell on the beach (a corner under water is enough for that) is at distance 0.
     {
@@ -1519,7 +1519,7 @@ Bool Pathfinder::checkForMovement(const Object* obj, TCheckMovementInfo& info) {
     return true;
 }
 
-// GeneralsX @performance fnc12 14/12/2026 checkForMovement asked from a search's loop (examineNeighboringCells,
+// END @performance fnc12 14/12/2026 checkForMovement asked from a search's loop (examineNeighboringCells,
 // examineCellsCallback): the same question in the same search is answered from movementCheckCache, with the answer
 // checkForMovement gave the first time (see MovementCheckCache.h).
 Bool Pathfinder::checkForMovementInSearch(const Object* obj, TCheckMovementInfo& info) {
@@ -1533,7 +1533,7 @@ Bool Pathfinder::checkForMovementInSearch(const Object* obj, TCheckMovementInfo&
     if (this->movementCheckCache.lookUp(object.getID(), ignoredObstacleID, info, canMove)) {
         return canMove;
     }
-    // GeneralsX @performance fnc12 14/12/2026 No units under the footprint: checkForMovement skips every cell and says so.
+    // END @performance fnc12 14/12/2026 No units under the footprint: checkForMovement skips every cell and says so.
     const Int numCellsAbove = info.centerInCell ? info.radius + 1 : info.radius;
     if (this->isFootprintClearInSearch(object,
                                        ignoredObstacleID,
@@ -1620,7 +1620,7 @@ Bool Pathfinder::isFootprintClearInSearch(const Object& object,
     return this->footprintCellCounts.countCellsMatteringToMovement(loX, loY, hiX, hiY) == 0;
 }
 
-// GeneralsX @performance fnc12 14/12/2026 checkDestination's answer for a footprint whose cells it all skips is true (see
+// END @performance fnc12 14/12/2026 checkDestination's answer for a footprint whose cells it all skips is true (see
 // isFootprintClearInSearch); aircraft that adjust their destination check other things, and get the full check.
 Bool Pathfinder::checkDestinationInSearch(const Object* obj,
                                           Int cellX,
@@ -2488,7 +2488,7 @@ void Pathfinder::processPathfindQueue() {
         if (obj) {
             AIUpdateInterface* ai = obj->getAIUpdateInterface();
             if (ai) {
-                // GeneralsX @feature fnc12 14/12/2026 -logicProfile: which requests a slow frame's path queue served.
+                // END @feature fnc12 14/12/2026 -logicProfile: which requests a slow frame's path queue served.
                 if (TheLogicFrameProfiler.isOn()) {
                     const std::chrono::steady_clock::time_point requestStart = TheLogicFrameProfiler.now();
                     const Int cellsBefore = m_cumulativeCellsAllocated;
@@ -2608,7 +2608,7 @@ struct ExamineCellsStruct {
         return 1;  // abort.
     }
     if (from && to) {
-        // GeneralsX @performance fnc12 14/12/2026 The checks that stop the walk do not change during a search: a ground
+        // END @performance fnc12 14/12/2026 The checks that stop the walk do not change during a search: a ground
         // cell's verdict is kept in lineWalkCellCache (see LineWalkCellCache.h).
         Bool mayEnter = false;
         LineWalkCellCache& lineWalkCellCache = d->thePathfinder->lineWalkCellCache;
@@ -2645,7 +2645,7 @@ struct ExamineCellsStruct {
             }
         }
 
-        // GeneralsX @performance fnc12 14/12/2026 The cost to the goal (no side effects) only once the cell is taken.
+        // END @performance fnc12 14/12/2026 The cost to the goal (no side effects) only once the cell is taken.
         Int costRemaining = 0;
         costRemaining = to->costToGoal(d->goalCell);
         to->setCostSoFar(newCostSoFar);
@@ -2670,7 +2670,7 @@ struct ExamineCellsStruct {
     return 0;  // keep going
 }
 
-// GeneralsX @performance fnc12 14/12/2026 iterateCellsAlongLine(start, end, layer, examineCellsCallback, &examine),
+// END @performance fnc12 14/12/2026 iterateCellsAlongLine(start, end, layer, examineCellsCallback, &examine),
 // a million steps in a search for a goal that cannot be reached, nearly all of them onto listed cells the step leaves as
 // they are: a ground step onto a cell whose cost so far lineWalkCellCache knows, and which is not above what the step
 // would give it (the previous cell's cost + 0.5 * COST_ORTHOGONAL, see examineCellsCallback), changes nothing and goes on,
@@ -2804,7 +2804,7 @@ void Pathfinder::walkTowardGoal(const ICoord2D& start,
     if (to->getPinched()) {
         return false;
     }
-    // GeneralsX @bugfix fnc12 15/12/2026 Nor a ship's cell too near the shore (isTooNearShore), as a pinched one.
+    // END @bugfix fnc12 15/12/2026 Nor a ship's cell too near the shore (isTooNearShore), as a pinched one.
     if (pathfinder.isTooNearShore(examine.obj, examine.theLoco->getValidSurfaces(), examine.radius, *to, toX, toY)) {
         return false;
     }
@@ -2857,7 +2857,7 @@ Int Pathfinder::examineNeighboringCells(PathfindCell* parentCell,
         info.isHuman = isHuman;
         info.isCrusher = isCrusher;
         info.goalCell = goalCell;
-        // GeneralsX @performance fnc12 14/12/2026 What this walk checks cells for (LineWalkCellCache).
+        // END @performance fnc12 14/12/2026 What this walk checks cells for (LineWalkCellCache).
         LineWalkCellKey lineWalkKey;
         lineWalkKey.objectID = obj ? obj->getID() : INVALID_ID;
         lineWalkKey.ignoredObstacleID =
@@ -2874,7 +2874,7 @@ Int Pathfinder::examineNeighboringCells(PathfindCell* parentCell,
         start.y = parentCell->getYIndex();
         end.x = goalCell->getXIndex();
         end.y = goalCell->getYIndex();
-        // GeneralsX @performance fnc12 14/12/2026 The same walk as iterateCellsAlongLine with examineCellsCallback.
+        // END @performance fnc12 14/12/2026 The same walk as iterateCellsAlongLine with examineCellsCallback.
         walkTowardGoal(start, end, parentCell->getLayer(), info);
     }
 
@@ -2893,7 +2893,7 @@ Int Pathfinder::examineNeighboringCells(PathfindCell* parentCell,
     Coord3D fromPos;
     fromPos.x = parentCell->getXIndex() * PATHFIND_CELL_SIZE_F;
     fromPos.y = parentCell->getYIndex() * PATHFIND_CELL_SIZE_F;
-    // GeneralsX @performance fnc12 14/12/2026 The parent's ground height only when a neighbor needs it (downhill
+    // END @performance fnc12 14/12/2026 The parent's ground height only when a neighbor needs it (downhill
     // locomotors, cliffs): every expanded cell asked the terrain for it, the same value either way.
     Bool hasFromHeight = false;
     auto fromHeight = [&fromPos, &hasFromHeight]() {
@@ -3029,7 +3029,7 @@ Int Pathfinder::examineNeighboringCells(PathfindCell* parentCell,
                                   *newCell,
                                   newCellCoord.x,
                                   newCellCoord.y)) {
-            // GeneralsX @bugfix fnc12 15/12/2026 A ship's step with land within its footprint costs one straight step
+            // END @bugfix fnc12 15/12/2026 A ship's step with land within its footprint costs one straight step
             // more, as a pinched cell does: where the sea has room the path keeps off the coast (it sailed along the
             // beach before). Not more: a cost the distance heuristic does not see widens every search along a coast,
             // and a battleship's long path round the island (its footprint 6 cells) ran out of cells.
@@ -3071,7 +3071,7 @@ Int Pathfinder::examineNeighboringCells(PathfindCell* parentCell,
             }
         }
 
-        // GeneralsX @performance fnc12 14/12/2026 Asked here, where it is used, not for every neighbor (most are listed).
+        // END @performance fnc12 14/12/2026 Asked here, where it is used, not for every neighbor (most are listed).
         const Bool notZonePassable =
             newCell->getLayer() == LAYER_GROUND && !m_zoneManager.isPassable(newCellCoord.x, newCellCoord.y);
         if (notZonePassable) {
@@ -4160,13 +4160,13 @@ Path* Pathfinder::findGroundPath(const Coord3D* from, const Coord3D* rawTo, Int 
  * Find a short, valid path between given locations.
  * Uses A* algorithm.
  */
-// GeneralsX @bugfix fnc12 14/12/2026 A ship (a unit that cannot move on the ground) gets a hierarchical path, as in
+// END @bugfix fnc12 14/12/2026 A ship (a unit that cannot move on the ground) gets a hierarchical path, as in
 // Generals. Zero Hour's code took the block zones of the ground whatever the unit's surfaces, and gave up on a block's
 // edge cell that had no pathfinding info yet (Generals allocates it), so its block search hardly ever got past the next
 // block: a long path was searched cell by cell over the whole map. A ship ordered round an island ran out of the
 // pathfinder's cells that way (about 2.5 s on Bay of Pigs) and stopped at the nearest coast (findClosestPath). A ship's
 // block zones are now those of its own surfaces and the edge cell's info is allocated.
-// GeneralsX @bugfix fnc12 17/12/2026 The edge cell's info is allocated for a unit on the ground too: its hierarchical
+// END @bugfix fnc12 17/12/2026 The edge cell's info is allocated for a unit on the ground too: its hierarchical
 // path failed the same way, from any start, and its cell by cell search ran out of the 30000 cell infos on a long way
 // round a bay (Bay of Pigs: from the north lobe to the west one, about 19800 cells). findClosestPath then took it to the
 // shore nearest its goal and it stood there (the owner's playtest of 17/12/2026: infantry pressed against the beach).
@@ -4193,7 +4193,7 @@ void Pathfinder::processHierarchicalCell(const ICoord2D& scanCell,
     const LocomotorSurfaceTypeMask zoneSurfaces = movesOnGround ? LOCOMOTORSURFACE_GROUND : locomotorSurface;
     if (parentZone == m_zoneManager.getBlockZone(zoneSurfaces, crusher, scanCell.x, scanCell.y, m_map)) {
         PathfindCell* newCell = getCell(LAYER_GROUND, scanCell.x, scanCell.y);
-        // GeneralsX @bugfix fnc12 17/12/2026 An edge cell with no info yet is searched for every unit, as in Generals
+        // END @bugfix fnc12 17/12/2026 An edge cell with no info yet is searched for every unit, as in Generals
         // (see above), not only for a ship.
         if (newCell->hasInfo() && (newCell->getOpen() || newCell->getClosed())) {
             return;  // already looked at this one.
@@ -6461,7 +6461,7 @@ struct LinePassableStruct {
         return 1;  // bail out.
     }
 
-    // GeneralsX @bugfix fnc12 15/12/2026 A ship's straight line does not cut along the shore (isTooNearShore): the path
+    // END @bugfix fnc12 15/12/2026 A ship's straight line does not cut along the shore (isTooNearShore): the path
     // optimizer kept the A* path off the coast only to join its corners again along the beach.
     if (!d->allowPinched && pathfinder->isTooNearShore(d->obj, d->acceptableSurfaces, d->radius, *to, to_x, to_y)) {
         return 1;  // bail out.
@@ -6611,7 +6611,7 @@ void Pathfinder::changeBridgeState(PathfindLayerEnum layer, Bool repaired) {
 }
 
 void Pathfinder::getRadiusAndCenter(const Object* obj, Int& iRadius, Bool& center) {
-    // GeneralsX @feature fnc12 07/12/2026 A template may keep more cells free than the engine's limit of 2 (5 x 5 cells,
+    // END @feature fnc12 07/12/2026 A template may keep more cells free than the engine's limit of 2 (5 x 5 cells,
     // 50 x 50): a ship far longer than that (END's battleship) otherwise had other units sail into its hull. Every game
     // template keeps 0, the engine's limit, so nothing of the retail game changes.
     Int maxRadius = 2;
@@ -8278,7 +8278,7 @@ void Pathfinder::xfer(Xfer* xfer) {
     XferVersion version = currentVersion;
     xfer->xferVersion(&version, currentVersion);
 
-    // GeneralsX @bugfix fnc12 04/12/2026 The queue of path requests: the objects waiting for a path, in the order
+    // END @bugfix fnc12 04/12/2026 The queue of path requests: the objects waiting for a path, in the order
     // processPathfindQueue serves them, and where the queue stands in its ring (the ring is part of the CRC). The
     // slots outside the queue are always INVALID_ID (queueForPath fills them, processPathfindQueue clears them).
     if (version >= 2) {

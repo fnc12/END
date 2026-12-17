@@ -39,7 +39,7 @@
 
 // This function assumes that all of the fields are either of default value or are
 // present in the raw data.
-// GeneralsX @bugfix fnc12 07/12/2026 The length is the wrapped command's whole length (it was cut to 16 bits, so a
+// END @bugfix fnc12 07/12/2026 The length is the wrapped command's whole length (it was cut to 16 bits, so a
 // map transfer was read past its stated end), and the data is checked first (NetPacketValidator): nullptr when
 // it is malformed.
 NetCommandRef* NetPacket::ConstructNetCommandMsgFromRawData(UnsignedByte* data, UnsignedInt dataLength) {
@@ -537,7 +537,7 @@ NetCommandList* NetPacket::getCommandList() {
     UnsignedByte relay = 0;
     NetCommandRef* lastCommand = nullptr;
 
-    // GeneralsX @bugfix fnc12 07/12/2026 A packet is read only when it is well formed (NetPacketValidator) and fits
+    // END @bugfix fnc12 07/12/2026 A packet is read only when it is well formed (NetPacketValidator) and fits
     // the packet buffer (a transport message may claim more than MAX_PACKET_SIZE): otherwise nothing of it is used.
     if (m_packetLen > MAX_PACKET_SIZE || !NetPacketValidator().isValid(m_packet, m_packetLen, 0)) {
         DEBUG_LOG(("NetPacket::getCommandList - dropped a malformed packet of %d bytes", m_packetLen));
@@ -993,7 +993,7 @@ void NetPacket::readGameMessageArgumentFromPacket(GameMessageArgumentDataType ty
             break;
 
         case ARGUMENTDATATYPE_WIDECHAR:
-            // GeneralsX @bugfix fnc12 07/12/2026 16 bits on the network on every platform (NetworkWideChar).
+            // END @bugfix fnc12 07/12/2026 16 bits on the network on every platform (NetworkWideChar).
             network::NetworkWideChar c;
             memcpy(&c, data + i, sizeof(c));
             i += sizeof(c);
@@ -1218,12 +1218,12 @@ NetCommandMsg* NetPacket::readPacketRouterAckMessage(UnsignedByte* data, Int& i)
 NetCommandMsg* NetPacket::readDisconnectChatMessage(UnsignedByte* data, Int& i) {
     NetDisconnectChatCommandMsg* msg = newInstance(NetDisconnectChatCommandMsg);
 
-    // GeneralsX @refactor fnc12 07/12/2026 std::array instead of a C array.
+    // END @refactor fnc12 07/12/2026 std::array instead of a C array.
     std::array<WideChar, 256> text;
     UnsignedByte length;
     memcpy(&length, data + i, sizeof(UnsignedByte));
     ++i;
-    // GeneralsX @bugfix fnc12 07/12/2026 16 bits per character on the network on every platform (NetworkWideChar).
+    // END @bugfix fnc12 07/12/2026 16 bits per character on the network on every platform (NetworkWideChar).
     for (Int index = 0; index < length; ++index) {
         network::NetworkWideChar character = 0;
         memcpy(&character, data + i + index * sizeof(character), sizeof(character));
@@ -1247,13 +1247,13 @@ NetCommandMsg* NetPacket::readDisconnectChatMessage(UnsignedByte* data, Int& i) 
 NetCommandMsg* NetPacket::readChatMessage(UnsignedByte* data, Int& i) {
     NetChatCommandMsg* msg = newInstance(NetChatCommandMsg);
 
-    // GeneralsX @refactor fnc12 07/12/2026 std::array instead of a C array.
+    // END @refactor fnc12 07/12/2026 std::array instead of a C array.
     std::array<WideChar, 256> text;
     UnsignedByte length;
     Int playerMask;
     memcpy(&length, data + i, sizeof(UnsignedByte));
     ++i;
-    // GeneralsX @bugfix fnc12 07/12/2026 16 bits per character on the network on every platform (NetworkWideChar).
+    // END @bugfix fnc12 07/12/2026 16 bits per character on the network on every platform (NetworkWideChar).
     for (Int index = 0; index < length; ++index) {
         network::NetworkWideChar character = 0;
         memcpy(&character, data + i + index * sizeof(character), sizeof(character));

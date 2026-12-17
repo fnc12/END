@@ -23,7 +23,7 @@
 
 class Drawable;
 
-// GeneralsX @feature fnc12 06/12/2026 Picking a structure by its geometry (END-SHIPYARD-DESIGN.md 10.9). The mouse picks
+// END @feature fnc12 06/12/2026 Picking a structure by its geometry (END-SHIPYARD-DESIGN.md 10.9). The mouse picks
 // what the ray hits of the drawables' models (W3DView::pickDrawable); a building whose model is partly translucent (the
 // tech shipyard's hangar) was only picked on its roof, and the capture cursor was lost on its walls. When the ray hits
 // no model, a selectable structure whose geometry (its footprint as the object's geometry gives it, up to its height)

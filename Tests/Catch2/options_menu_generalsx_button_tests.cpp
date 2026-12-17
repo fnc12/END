@@ -1,4 +1,4 @@
-// GeneralsX @feature fnc12 10/12/2026 The Options menu's GENERALSX OPTIONS button
+// END @feature fnc12 10/12/2026 The Options menu's GENERALSX OPTIONS button
 // (Core/GameEngine/Include/GameClient/OptionsMenuGeneralsXButton.h): the owner's decision of 10/12/2026, GeneralsX's
 // settings open from OPTIONS, not from a button of their own in the main menu.
 #include <catch2/catch_all.hpp>

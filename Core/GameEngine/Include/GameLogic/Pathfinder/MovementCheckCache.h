@@ -25,7 +25,7 @@
 
 #include <vector>
 
-// GeneralsX @performance fnc12 14/12/2026 The answers of Pathfinder::checkForMovement during one path search.
+// END @performance fnc12 14/12/2026 The answers of Pathfinder::checkForMovement during one path search.
 // A search asks about the same cell many times: every cell it takes off the open list walks a straight line to the
 // goal (examineCellsCallback), and those lines run over the same cells again and again. On "Straight to Hormuz" a
 // battleship's search asked 1.27 million times about 20 thousand cells (98 % repeats) and took half a second.

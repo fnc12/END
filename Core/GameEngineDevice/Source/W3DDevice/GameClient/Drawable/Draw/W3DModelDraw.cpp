@@ -689,7 +689,7 @@ void ModelConditionInfo::validateWeaponBarrelInfo() const {
 
         if (fxBoneName.isNotEmpty() || recoilBoneName.isNotEmpty() || mfName.isNotEmpty() || plbName.isNotEmpty()) {
             Int prevFxBone = 0;
-            // GeneralsX @refactor fnc12 11/12/2026 std::array, not a C array.
+            // END @refactor fnc12 11/12/2026 std::array, not a C array.
             std::array<char, 256> buffer;
             for (Int i = 1; i <= 99; ++i) {
                 WeaponBarrelInfo info;
@@ -1123,11 +1123,11 @@ void W3DModelDrawModuleData::buildFieldParse(MultiIniFieldParse& p) {
          nullptr,
          offsetof(W3DModelDrawModuleData, m_ignoreConditionStates)},
         {"ReceivesDynamicLights", INI::parseBool, nullptr, offsetof(W3DModelDrawModuleData, m_receivesDynamicLights)},
-        // GeneralsX @feature fnc12 05/12/2026 Where this module's model is drawn, in the object's space.
+        // END @feature fnc12 05/12/2026 Where this module's model is drawn, in the object's space.
         {"Offset", INI::parseCoord3D, nullptr, offsetof(W3DModelDrawModuleData, offset)},
-        // GeneralsX @feature fnc12 07/12/2026 How much larger this module draws its model.
+        // END @feature fnc12 07/12/2026 How much larger this module draws its model.
         {"ModelScale", INI::parsePositiveNonZeroReal, nullptr, offsetof(W3DModelDrawModuleData, modelScale)},
-        // GeneralsX @feature fnc12 05/12/2026 The house colour while the neutral player owns the object.
+        // END @feature fnc12 05/12/2026 The house colour while the neutral player owns the object.
         {"NeutralHouseColor", INI::parseColorInt, nullptr, offsetof(W3DModelDrawModuleData, neutralHouseColor)},
         {nullptr, nullptr, nullptr, 0}};
     p.add(dataFieldParse);
@@ -2026,12 +2026,12 @@ void W3DModelDraw::adjustAnimSpeedToMovementSpeed() {
 void W3DModelDraw::adjustTransformMtx(Matrix3D& mtx) const {
     const W3DModelDrawModuleData* d = getW3DModelDrawModuleData();
 
-    // GeneralsX @feature fnc12 05/12/2026 The module's Offset, in the object's space (scaled with it).
+    // END @feature fnc12 05/12/2026 The module's Offset, in the object's space (scaled with it).
     if (d->offset.x != 0.0f || d->offset.y != 0.0f || d->offset.z != 0.0f) {
         mtx.Translate(Vector3(d->offset.x, d->offset.y, d->offset.z));
     }
 
-    // GeneralsX @feature fnc12 07/12/2026 The module's ModelScale, around its own origin (after the Offset).
+    // END @feature fnc12 07/12/2026 The module's ModelScale, around its own origin (after the Offset).
     if (d->modelScale != 1.0f) {
         mtx.Scale(d->modelScale);
     }
@@ -3432,7 +3432,7 @@ void W3DModelDraw::replaceIndicatorColor(Color color) {
         return;
     }
 
-    // GeneralsX @feature fnc12 05/12/2026 NeutralHouseColor while the neutral player owns the object.
+    // END @feature fnc12 05/12/2026 NeutralHouseColor while the neutral player owns the object.
     color = houseColorFor(color);
 
     if (getRenderObject()) {
@@ -3550,7 +3550,7 @@ Bool W3DModelDraw::getProjectileLaunchOffset(const ModelConditionFlags& conditio
 
             if (tur != TURRET_INVALID) {
                 const ModelConditionInfo::TurretInfo& artTurret = stateToUse->m_turrets[tur];
-                // GeneralsX @bugfix fnc12 11/12/2026 A launch bone on a turret whose art points elsewhere (TurretArtAngle,
+                // END @bugfix fnc12 11/12/2026 A launch bone on a turret whose art points elsewhere (TurretArtAngle,
                 // TurretArtPitch) is turned to the turret's logical rest about the turret's own pivot, as the drawn turret
                 // turns (handleClientTurretPositioning): turned about the model's origin, the far turret of a long model
                 // launched from outside it (END's battleship: the after turret's missiles started past the bow and flew

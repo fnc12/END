@@ -27,7 +27,7 @@
 
 class PathfindCell;
 
-// GeneralsX @performance fnc12 14/12/2026 Where a cell goes in the pathfinder's open list, without walking it.
+// END @performance fnc12 14/12/2026 Where a cell goes in the pathfinder's open list, without walking it.
 // Retail's insertion sort (PathfindCell::forwardInsertionSortRetailCompatible) walks the list from its head past every
 // cell whose total cost is not above the new one and inserts the new cell there; on "Straight to Hormuz" a long search
 // walked 6 million cells that way. A total cost is an UnsignedShort, so the index keeps, for every cost, the first and

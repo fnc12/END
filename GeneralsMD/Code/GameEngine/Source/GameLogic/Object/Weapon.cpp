@@ -107,7 +107,7 @@ static void parseAllVetLevelsAsciiString(INI* ini, void* /*instance*/, void* sto
 
 //-------------------------------------------------------------------------------------------------
 static void parsePerVetLevelFXList(INI* ini, void* /*instance*/, void* store, const void* /*userData*/) {
-    using ConstFXListPtr = const FXList*;  // GeneralsX @refactor fnc12 07/12/2026 using, not typedef
+    using ConstFXListPtr = const FXList*;  // END @refactor fnc12 07/12/2026 using, not typedef
     ConstFXListPtr* s = (ConstFXListPtr*)store;
     VeterancyLevel v = (VeterancyLevel)INI::scanIndexList(ini->getNextToken(), TheVeterancyNames);
     const FXList* fx = nullptr;
@@ -117,7 +117,7 @@ static void parsePerVetLevelFXList(INI* ini, void* /*instance*/, void* store, co
 
 //-------------------------------------------------------------------------------------------------
 static void parseAllVetLevelsFXList(INI* ini, void* /*instance*/, void* store, const void* /*userData*/) {
-    using ConstFXListPtr = const FXList*;  // GeneralsX @refactor fnc12 07/12/2026 using, not typedef
+    using ConstFXListPtr = const FXList*;  // END @refactor fnc12 07/12/2026 using, not typedef
     ConstFXListPtr* s = (ConstFXListPtr*)store;
     const FXList* fx = nullptr;
     INI::parseFXList(ini, nullptr, &fx, nullptr);
@@ -186,7 +186,7 @@ const FieldParse WeaponTemplate::TheWeaponTemplateFieldParseTable[] = {
     {"PitchLimitsGroundTargets",
      INI::parseBool,
      nullptr,
-     offsetof(WeaponTemplate, m_pitchLimitsGroundTargets)},  // GeneralsX @feature fnc12 07/12/2026
+     offsetof(WeaponTemplate, m_pitchLimitsGroundTargets)},  // END @feature fnc12 07/12/2026
     {"RadiusDamageAngle", INI::parseAngleReal, nullptr, offsetof(WeaponTemplate, m_radiusDamageAngle)},
     {"ProjectileObject", INI::parseAsciiString, nullptr, offsetof(WeaponTemplate, m_projectileName)},
     {"FireSound", INI::parseAudioEventRTS, nullptr, offsetof(WeaponTemplate, m_fireSound)},
@@ -2793,7 +2793,7 @@ Bool Weapon::isWithinTargetPitch(const Object* source, const Object* victim) con
 }
 
 //-------------------------------------------------------------------------------------------------
-// GeneralsX @feature fnc12 07/12/2026 A ground target's pitch, as isWithinTargetPitch above measures a victim's: close
+// END @feature fnc12 07/12/2026 A ground target's pitch, as isWithinTargetPitch above measures a victim's: close
 // enough in height is always good, else the pitch from the source's centre to the ground there must be in the limits.
 // END's battleship (a map's weapon with PitchLimitsGroundTargets) then cannot shell high ground by a force attack either:
 // what keeps a town on a hill safe from it. No retail weapon has the field, so nothing of the retail game changes.

@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 13/12/2026 How much memory this process holds, for the headless test lines
+// END @feature fnc12 13/12/2026 How much memory this process holds, for the headless test lines
 // ("LAN_TEST memory ...", Common/LanTest.h): what a bot host of the pool costs in its lobby and in a game.
 
 #pragma once

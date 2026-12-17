@@ -32,7 +32,7 @@
 #include "Lib/BaseDefines.h"
 #include "Lib/trig.h"
 
-// GeneralsX @bugfix fnc12 07/12/2026 Each function with the convention of its declaration (FLOAT_RETURN_IN_SSE, Lib/trig.h).
+// END @bugfix fnc12 07/12/2026 Each function with the convention of its declaration (FLOAT_RETURN_IN_SSE, Lib/trig.h).
 
 #if USE_DETERMINISTIC_MATH
 #include <gmath.h>

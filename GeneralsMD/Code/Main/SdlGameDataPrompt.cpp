@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 10/12/2026 The "Where is Zero Hour?" dialog on macOS and Linux (SdlGameDataPrompt.h).
+// END @feature fnc12 10/12/2026 The "Where is Zero Hour?" dialog on macOS and Linux (SdlGameDataPrompt.h).
 
 #include "SdlGameDataPrompt.h"
 

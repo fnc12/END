@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 10/12/2026 Whether a folder is Zero Hour's data (Common/GameDataFolderCheck.h).
+// END @feature fnc12 10/12/2026 Whether a folder is Zero Hour's data (Common/GameDataFolderCheck.h).
 
 #include "Common/GameDataFolderCheck.h"
 

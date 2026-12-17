@@ -107,7 +107,7 @@ class SaveGameInfo {
     UnicodeString description;  // user description for save game file
     SaveFileType saveFileType;  // type of save file we're dealing with
     AsciiString missionMapName;  // used for mission saves
-    // GeneralsX @feature fnc12 08/12/2026 The END build that wrote the save, "END 0.1.0 (<commit>)" (Version::
+    // END @feature fnc12 08/12/2026 The END build that wrote the save, "END 0.1.0 (<commit>)" (Version::
     // getAsciiEndVersion); empty for a save of a build before the first END release (game state version 2). Later
     // releases migrate older saves by it.
     AsciiString endVersion;
@@ -226,7 +226,7 @@ class GameState : public SubsystemInterface, public Snapshot {
         Snapshot* snapshot;  ///< the snapshot object that handles this block
         AsciiString blockName;  ///< the block name
     };
-    // GeneralsX @refactor fnc12 04/12/2026 using, not typedef.
+    // END @refactor fnc12 04/12/2026 using, not typedef.
     using SnapshotBlockList = std::list<SnapshotBlock>;
     using SnapshotBlockListIterator = SnapshotBlockList::iterator;
     void addSnapshotBlock(AsciiString blockName, Snapshot* snapshot, SnapshotType which);
@@ -235,7 +235,7 @@ class GameState : public SubsystemInterface, public Snapshot {
     SnapshotBlockList m_snapshotBlockList[SNAPSHOT_MAX];  ///< list of snapshot blocks of save file data
     SaveGameInfo m_gameInfo;  ///< save game info struct
 
-    // GeneralsX @refactor fnc12 08/12/2026 using, not typedef.
+    // END @refactor fnc12 08/12/2026 using, not typedef.
     using SnapshotList = std::list<Snapshot*>;
     using SnapshotListIterator = SnapshotList::iterator;
     using SnapshotListReverseIterator = SnapshotList::reverse_iterator;

@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @bugfix fnc12 11/12/2026 Where the game's resolution comes from (GlobalData::m_resolutionSource): GameData.ini's
+// END @bugfix fnc12 11/12/2026 Where the game's resolution comes from (GlobalData::m_resolutionSource): GameData.ini's
 // default (a fresh install), the player's Options.ini, or -xres/-yres on the command line. A fullscreen game takes the
 // desktop's resolution instead of the default, and instead of an Options.ini resolution the display does not list
 // (Common/DefaultResolutionChoice.h); the command line's is always kept.

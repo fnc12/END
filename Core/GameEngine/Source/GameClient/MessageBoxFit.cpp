@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @bugfix fnc12 09/12/2026 EA's message box sized to its words (GameClient/MessageBoxFit.h).
+// END @bugfix fnc12 09/12/2026 EA's message box sized to its words (GameClient/MessageBoxFit.h).
 
 #include "GameClient/MessageBoxFit.h"
 
@@ -48,7 +48,7 @@ MessageBoxLayout MessageBoxFit::layout(const MessageBoxFitInput& input, int mess
     layout.message.height = messageTextHeight;
     const int buttonsTop = layout.message.y + layout.message.height + input.margin;
     const int count = static_cast<int>(input.buttonTextWidths.size());
-    // GeneralsX @feature fnc12 12/12/2026 Stacked buttons: a column in the middle, half a margin apart.
+    // END @feature fnc12 12/12/2026 Stacked buttons: a column in the middle, half a margin apart.
     const int stackGap = input.margin / 2;
     const int buttonsHeight =
         input.stackButtons && count > 0 ? count * input.buttonHeight + (count - 1) * stackGap : input.buttonHeight;

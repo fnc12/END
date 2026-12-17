@@ -30,14 +30,14 @@
 
 #include <array>
 
-// GeneralsX @refactor fnc12 04/12/2026 The six words of a random generator's state.
+// END @refactor fnc12 04/12/2026 The six words of a random generator's state.
 using RandomSeed = std::array<UnsignedInt, 6>;
 
 extern void InitRandom();
 extern void InitRandom(UnsignedInt seed);
 extern UnsignedInt GetGameLogicRandomSeed();  ///< Get the seed (used for replays)
 extern UnsignedInt GetGameLogicRandomSeedCRC();  ///< Get the seed (used for CRCs)
-// GeneralsX @feature fnc12 04/12/2026 The whole logic random state (a replay that starts from a save).
+// END @feature fnc12 04/12/2026 The whole logic random state (a replay that starts from a save).
 RandomSeed GetGameLogicRandomState();
 void SetGameLogicRandomState(const RandomSeed& randomSeed);
 

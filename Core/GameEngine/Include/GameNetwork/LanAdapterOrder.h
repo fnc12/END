@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @bugfix fnc12 07/12/2026 The order of the network adapters the LAN lobby and the Options menu offer.
+// END @bugfix fnc12 07/12/2026 The order of the network adapters the LAN lobby and the Options menu offer.
 //
 // When no LAN address is chosen in Options, the LAN lobby plays on the first address of IPEnumeration (and the
 // Options menu saves that one as the choice the first time it opens). EA's list is in ascending numeric order, so

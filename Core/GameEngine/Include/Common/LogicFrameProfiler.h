@@ -29,7 +29,7 @@
 #include <utility>
 #include <vector>
 
-// GeneralsX @feature fnc12 14/12/2026 -logicProfile <milliseconds>: the wall time of every logic frame; a frame that took
+// END @feature fnc12 14/12/2026 -logicProfile <milliseconds>: the wall time of every logic frame; a frame that took
 // longer than the threshold is printed with what it was spent on: the parts of GameLogic::update, the path requests the
 // pathfinder's queue served (object, cells, time) and the objects whose updates took longest. At the end of a game or
 // replay a summary: frames, how many took longer than 16 and 33 ms, the worst. Only reads clocks and names: the logic and

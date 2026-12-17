@@ -1,4 +1,4 @@
-// GeneralsX @feature fnc12 12/12/2026 END online: how a game without a window signs in (the bot host's -lanTestSignIn,
+// END @feature fnc12 12/12/2026 END online: how a game without a window signs in (the bot host's -lanTestSignIn,
 // end_online::HeadlessSignInPlan), without a network.
 #include <catch2/catch_all.hpp>
 

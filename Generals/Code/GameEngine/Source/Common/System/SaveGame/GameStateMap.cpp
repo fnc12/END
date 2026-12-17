@@ -87,7 +87,7 @@ static void embedPristineMap(AsciiString map, Xfer* xfer) {
     file->seek(0, File::START);
 
     // allocate buffer big enough to hold the entire map file
-    // GeneralsX @refactor fnc12 01/12/2026 The buffer is a std::vector (no new/delete).
+    // END @refactor fnc12 01/12/2026 The buffer is a std::vector (no new/delete).
     std::vector<char> buffer(fileSize);
 
     // copy the file to the buffer
@@ -108,7 +108,7 @@ static void embedPristineMap(AsciiString map, Xfer* xfer) {
 }
 
 // ------------------------------------------------------------------------------------------------
-/** GeneralsX @feature fnc12 01/12/2026 Embed the game's map as an END map file: the file TheEndMap
+/** END @feature fnc12 01/12/2026 Embed the game's map as an END map file: the file TheEndMap
 	* holds (an EA map converted with its side files), so a save game is self-contained: its INI
 	* layer and strings come from the embedded copy on load, not from the map's folder
 	* (END-TRIGGERS-DESIGN.md 7.8). Returns FALSE when TheEndMap does not hold the game's map. */
@@ -341,7 +341,7 @@ void GameStateMap::xfer(Xfer* xfer) {
         // if this is a first save from a pristine map load, we need to copy the pristine
         // map into the save game file
         //
-        // GeneralsX @feature fnc12 01/12/2026 The map as an END map file, the same for a first save and
+        // END @feature fnc12 01/12/2026 The map as an END map file, the same for a first save and
         // a save of a game loaded from a save (TheEndMap holds what was extracted then); the files as
         // before only when TheEndMap does not hold the game's map.
         if (embedEndMap(TheGlobalData->m_mapName, xfer) == FALSE) {

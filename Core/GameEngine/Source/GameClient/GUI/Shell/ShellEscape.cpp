@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 09/12/2026 Esc in the shell presses the screen's Back button (GameClient/ShellEscape.h).
+// END @feature fnc12 09/12/2026 Esc in the shell presses the screen's Back button (GameClient/ShellEscape.h).
 
 #include "PreRTS.h"  // This must go first in EVERY cpp file in the GameEngine
 

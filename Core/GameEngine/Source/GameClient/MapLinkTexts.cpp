@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 09/12/2026 Map links from the web: the download box's words (GameClient/MapLinkTexts.h). The
+// END @feature fnc12 09/12/2026 Map links from the web: the download box's words (GameClient/MapLinkTexts.h). The
 // Russian texts are \x escapes, so the file stays ASCII for every compiler.
 
 #include "GameClient/MapLinkTexts.h"

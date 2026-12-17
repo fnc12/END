@@ -76,14 +76,14 @@
 GameState* TheGameState = nullptr;
 
 // PRIVATE DATA ///////////////////////////////////////////////////////////////////////////////////
-// GeneralsX @refactor fnc12 08/12/2026 A constant array, as the block names below.
+// END @refactor fnc12 08/12/2026 A constant array, as the block names below.
 constexpr char SAVE_FILE_EOF[] = "SG_EOF";
 static const Char* SAVE_GAME_EXTENSION = ".sav";
 static const Char* ZERO_NAME_ONLY = "00000000";
 static const Int MAX_SAVE_FILE_NUMBER = 99999999;
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
-// GeneralsX @refactor fnc12 02/12/2026 Constants, not macros.
+// END @refactor fnc12 02/12/2026 Constants, not macros.
 constexpr char GAME_STATE_BLOCK_STRING[] = "CHUNK_GameState";  // block of save game data with game info data
 constexpr char CAMPAIGN_BLOCK_STRING[] = "CHUNK_Campaign";  // block of game data that has campaign info
 
@@ -222,7 +222,7 @@ UnicodeString getUnicodeDateBuffer(SYSTEMTIME timeVal) {
 #else
     // Linux: Use simple ISO 8601 date format (YYYY-MM-DD)
     UnicodeString displayDateBuffer;
-    // GeneralsX @refactor fnc12 04/12/2026 std::array, not a C array.
+    // END @refactor fnc12 04/12/2026 std::array, not a C array.
     std::array<char, DATE_BUFFER_SIZE> dateBuffer;
     snprintf(dateBuffer.data(), dateBuffer.size(), "%04d-%02d-%02d", timeVal.wYear, timeVal.wMonth, timeVal.wDay);
     displayDateBuffer.translate(dateBuffer.data());
@@ -303,9 +303,9 @@ void GameState::init() {
     addSnapshotBlock("CHUNK_GameLogic", TheGameLogic, SNAPSHOT_SAVELOAD);
     addSnapshotBlock("CHUNK_Radar", TheRadar, SNAPSHOT_SAVELOAD);
     addSnapshotBlock("CHUNK_ScriptEngine", TheScriptEngine, SNAPSHOT_SAVELOAD);
-    // GeneralsX @feature fnc12 02/12/2026 The live deposit table (built at the map load, CHUNK_GameStateMap).
+    // END @feature fnc12 02/12/2026 The live deposit table (built at the map load, CHUNK_GameStateMap).
     addSnapshotBlock("CHUNK_LiveDepositTable", TheLiveDepositTable, SNAPSHOT_SAVELOAD);
-    // GeneralsX @feature fnc12 02/12/2026 The END triggers' process (compiled and linked at the map load).
+    // END @feature fnc12 02/12/2026 The END triggers' process (compiled and linked at the map load).
     addSnapshotBlock("CHUNK_EndTriggers", TheEndTriggers, SNAPSHOT_SAVELOAD);
     addSnapshotBlock("CHUNK_SidesList", TheSidesList, SNAPSHOT_SAVELOAD);
     addSnapshotBlock("CHUNK_TacticalView", TheTacticalView, SNAPSHOT_SAVELOAD);
@@ -604,7 +604,7 @@ SaveResult GameState::missionSave() {
 /** Load the save game pointed to by filename */
 // ------------------------------------------------------------------------------------------------
 SaveCode GameState::loadGame(AvailableGameInfo gameInfo, LoadGamePurpose loadGamePurpose) {
-    // GeneralsX @feature fnc12 08/12/2026 No reason of an earlier load is left for this one.
+    // END @feature fnc12 08/12/2026 No reason of an earlier load is left for this one.
     SaveLoadFailureReason::clear();
 
     // sanity check for file
@@ -714,7 +714,7 @@ SaveCode GameState::loadGame(AvailableGameInfo gameInfo, LoadGamePurpose loadGam
         gameInfo->missionMapName.clear();
 
     }
-    // GeneralsX @feature fnc12 04/12/2026 A game continued from a save is recorded too: its replay holds
+    // END @feature fnc12 04/12/2026 A game continued from a save is recorded too: its replay holds
     // this save and starts from it (Common/ReplayStart.h). The recorder records the game modes a new game
     // is recorded in. The previous game's recording was finished by TheGameEngine->reset() above.
     else if (loadGamePurpose == LoadGamePurpose::Play && TheRecorder != nullptr) {
@@ -775,7 +775,7 @@ void GameState::loadQueuedSaveGame() {
 
     if (loadGame(gameInfo) != SC_OK) {
         std::fprintf(stderr, "Failed to load save game '%s'\n", gameInfo.filename.str());
-        // GeneralsX @feature fnc12 08/12/2026 The player's reason, when a part of the game gave one.
+        // END @feature fnc12 08/12/2026 The player's reason, when a part of the game gave one.
         if (!SaveLoadFailureReason::get().empty()) {
             std::fprintf(stderr, "Cannot load save game: %s\n", SaveLoadFailureReason::get().c_str());
         }
@@ -1557,7 +1557,7 @@ void GameState::gameStatePostProcessLoad() {
     m_snapshotPostProcessList.clear();
 
     // evil... must ensure this is updated prior to the script engine running the first time.
-    // GeneralsX @bugfix fnc12 04/12/2026 Not when the save held the partition state (PartitionManager::xfer
+    // END @bugfix fnc12 04/12/2026 Not when the save held the partition state (PartitionManager::xfer
     // version 3): the objects touch their saved cells already, and the ones that waited for an update when the game
     // was saved get it at the end of the next frame, as in the saved game (an update here checked collisions the
     // saved game never checked).
@@ -1571,7 +1571,7 @@ void GameState::gameStatePostProcessLoad() {
 	* Version Info:
 	* 1: Initial version
 	* 2: Added save file type and mission map name (regular save vs automatic mission save)
-	* 3: Added the END version that wrote the save (GeneralsX @feature fnc12 08/12/2026) */
+	* 3: Added the END version that wrote the save (END @feature fnc12 08/12/2026) */
 // ------------------------------------------------------------------------------------------------
 void GameState::xfer(Xfer* xfer) {
 
@@ -1655,7 +1655,7 @@ void GameState::xfer(Xfer* xfer) {
         xfer->xferInt(&saveGameInfo->missionNumber);
     }
 
-    // GeneralsX @feature fnc12 08/12/2026 Version 3: the END build that wrote the save, last in the block so a
+    // END @feature fnc12 08/12/2026 Version 3: the END build that wrote the save, last in the block so a
     // version 2 save (before the first END release) reads as before and gets an empty END version.
     if (xfer->getXferMode() == XFER_SAVE) {
         saveGameInfo->endVersion = TheVersion->getAsciiEndVersion();

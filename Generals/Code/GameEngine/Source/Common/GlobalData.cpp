@@ -1471,7 +1471,7 @@ GlobalData* GlobalData::newOverride() {
 }
 
 //-------------------------------------------------------------------------------------------------
-// GeneralsX @feature fnc12 13/12/2026 See m_headlessFullData.
+// END @feature fnc12 13/12/2026 See m_headlessFullData.
 Bool GlobalData::isHeadlessSlim() const {
     return m_headless && !m_headlessFullData;
 }
@@ -1653,8 +1653,8 @@ void GlobalData::parseGameDataDefinition(INI* ini) {
 
     TheWritableGlobalData->m_xResolution = xres;
     TheWritableGlobalData->m_yResolution = yres;
-    // GeneralsX @bugfix fnc12 10/12/2026 Options.ini's resolution is the player's; a fresh install has none.
-    // GeneralsX @bugfix fnc12 11/12/2026 Whichever is read first, -xres/-yres stay the command line's.
+    // END @bugfix fnc12 10/12/2026 Options.ini's resolution is the player's; a fresh install has none.
+    // END @bugfix fnc12 11/12/2026 Whichever is read first, -xres/-yres stay the command line's.
     if (optionPref.find("Resolution") != optionPref.end() &&
         TheWritableGlobalData->m_resolutionSource != ResolutionSource::CommandLine) {
         TheWritableGlobalData->m_resolutionSource = ResolutionSource::OptionsFile;
@@ -1751,7 +1751,7 @@ AsciiString GlobalData::BuildUserDataPathFromIni() {
     const DWORD KF_FLAG_DEFAULT = 0;
 #endif
 
-    // GeneralsX @refactor fnc12 13/12/2026 using, not typedef (as in Zero Hour's).
+    // END @refactor fnc12 13/12/2026 using, not typedef (as in Zero Hour's).
     using PFN_SHGetKnownFolderPath = HRESULT(WINAPI*)(const GUID& rfid, DWORD dwFlags, HANDLE hToken, PWSTR* ppszPath);
 
     AsciiString myDocumentsDirectory;

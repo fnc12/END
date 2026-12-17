@@ -24,7 +24,7 @@ struct Coord3D;
 class LocomotorSet;
 class Object;
 
-// GeneralsX @bugfix fnc12 17/12/2026 Where a unit can stand to fire at a target it cannot get to itself (a ship at a
+// END @bugfix fnc12 17/12/2026 Where a unit can stand to fire at a target it cannot get to itself (a ship at a
 // target on land, a soldier at a ship): points round the target within the reach of the unit's weapons against it (16
 // directions, 0.9, 0.6 and 0.3 of the reach) that the unit's locomotors get it to by the pathfinder's known zones. The
 // owner's Bay of Pigs playtest of 17/12/2026: a ship ordered (or hunting) to attack a target inland got no attack path

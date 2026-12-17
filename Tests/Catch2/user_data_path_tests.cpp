@@ -1,4 +1,4 @@
-// GeneralsX @bugfix fnc12 07/12/2026 Windows: a user data folder with letters outside ASCII
+// END @bugfix fnc12 07/12/2026 Windows: a user data folder with letters outside ASCII
 // (docs/WORKDIR/planning/WINDOWS-UTF8-PATHS.md). The owner's Documents folder is OneDrive's, named in
 // Russian; the game made its path as UTF-8 and the narrow file functions read it in code page 1251, so the
 // game used another folder and SQLite (which takes UTF-8) and the file functions disagreed. This test

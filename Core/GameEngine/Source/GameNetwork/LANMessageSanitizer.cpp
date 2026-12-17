@@ -1,4 +1,4 @@
-// GeneralsX @bugfix fnc12 07/12/2026 Checks LAN lobby messages from the network (GameNetwork/LANMessageSanitizer.h).
+// END @bugfix fnc12 07/12/2026 Checks LAN lobby messages from the network (GameNetwork/LANMessageSanitizer.h).
 
 #include "PreRTS.h"  // This must go first in EVERY cpp file in the GameEngine
 

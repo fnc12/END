@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 10/12/2026 Paths as text (Common/GameDataPathText.h).
+// END @feature fnc12 10/12/2026 Paths as text (Common/GameDataPathText.h).
 
 #include "Common/GameDataPathText.h"
 

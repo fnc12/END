@@ -1,5 +1,5 @@
-// GeneralsX @feature fnc12 07/12/2026 END online: the "Connecting..." step of the main menu's Online button.
-// GeneralsX @feature fnc12 09/12/2026 Signing in is the player's own step in windows of its own (OnlineSignInWindows).
+// END @feature fnc12 07/12/2026 END online: the "Connecting..." step of the main menu's Online button.
+// END @feature fnc12 09/12/2026 Signing in is the player's own step in windows of its own (OnlineSignInWindows).
 
 #pragma once
 
@@ -48,7 +48,7 @@ class OnlineConnectDialog {
     void showProgress(const UnicodeString& text);
 
     // `buttonFlags`: MSG_BOX_YES, MSG_BOX_NO, MSG_BOX_CANCEL; labels for Yes and No (empty: not shown).
-    // GeneralsX @feature fnc12 12/12/2026 `okLabel`: a third choice on EA's OK button (empty: none); `stacked`: the
+    // END @feature fnc12 12/12/2026 `okLabel`: a third choice on EA's OK button (empty: none); `stacked`: the
     // buttons one under another (the providers).
     void showBox(const UnicodeString& title,
                  const UnicodeString& text,

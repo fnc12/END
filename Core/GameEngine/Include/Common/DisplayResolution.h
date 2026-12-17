@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @bugfix fnc12 10/12/2026 A display size in pixels (Common/DefaultResolutionChoice.h).
+// END @bugfix fnc12 10/12/2026 A display size in pixels (Common/DefaultResolutionChoice.h).
 
 #pragma once
 

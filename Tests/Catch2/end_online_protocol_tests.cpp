@@ -1,4 +1,4 @@
-// GeneralsX @feature fnc12 07/12/2026 END online: the relay messages (Core/Libraries/Source/EndOnline), as the
+// END @feature fnc12 07/12/2026 END online: the relay messages (Core/Libraries/Source/EndOnline), as the
 // END server's docs/protocol.md has them.
 #include <catch2/catch_all.hpp>
 

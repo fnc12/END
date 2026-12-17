@@ -18,7 +18,7 @@
 
 // FILE: GeneralsXMenu.cpp /////////////////////////////////////////////////////////////////////////
 // GeneralsX @feature fbraz3 14/10/2026 GeneralsX configuration options menu
-// GeneralsX @feature fnc12 10/12/2026 Opened from the Options menu's GENERALSX OPTIONS button (the owner's decision of
+// END @feature fnc12 10/12/2026 Opened from the Options menu's GENERALSX OPTIONS button (the owner's decision of
 // 10/12/2026), over that menu, which it hides until it closes: a layout of its own like the Options menu, no longer a
 // shell screen pushed from the main menu. A credit line at the bottom names who made it (GUI:GeneralsXCredit).
 ///////////////////////////////////////////////////////////////////////////////////////////////////
@@ -45,7 +45,7 @@
 #include "GameClient/WindowLayout.h"
 
 static WindowLayout* generalsXMenuLayout = nullptr;
-// GeneralsX @bugfix fnc12 10/12/2026 The shell screen under the Options menu (the main menu), hidden while this window
+// END @bugfix fnc12 10/12/2026 The shell screen under the Options menu (the main menu), hidden while this window
 // is open: its buttons and logo showed through the window's see-through panels and ran into its text.
 static WindowLayout* hiddenShellScreen = nullptr;
 
@@ -63,7 +63,7 @@ static NameKeyType checkCommandDragScrollID = NAMEKEY_INVALID;
 static NameKeyType checkUltrawideHorPlusID = NAMEKEY_INVALID;
 static NameKeyType sliderUltrawideMaxFOVID = NAMEKEY_INVALID;
 static NameKeyType checkUltrawideUIID = NAMEKEY_INVALID;
-// GeneralsX @feature fnc12 03/12/2026 The replay archive checkbox EA planned for the options menu ("@todo Add checkbox")
+// END @feature fnc12 03/12/2026 The replay archive checkbox EA planned for the options menu ("@todo Add checkbox")
 static NameKeyType checkArchiveReplaysID = NAMEKEY_INVALID;
 
 static NameKeyType buttonDefaultsID = NAMEKEY_INVALID;
@@ -88,7 +88,7 @@ static GameWindow* buttonClose = nullptr;
 static OptionPreferences* pref = nullptr;
 
 //-------------------------------------------------------------------------------------------------
-// GeneralsX @refactor fnc12 10/12/2026 Style: no abbreviated names in these three (ustr is the text, AGENTS.md).
+// END @refactor fnc12 10/12/2026 Style: no abbreviated names in these three (ustr is the text, AGENTS.md).
 static void setStaticTextSafe(const char* windowName, const char* labelKey) {
     GameWindow* w = TheWindowManager->winGetWindowFromId(nullptr, TheNameKeyGenerator->nameToKey(windowName));
     if (w) {
@@ -272,7 +272,7 @@ static void setDefaults() {
 }
 
 //-------------------------------------------------------------------------------------------------
-// GeneralsX @feature fnc12 10/12/2026 Over the Options menu (GENERALSX OPTIONS), which is hidden meanwhile, as is the
+// END @feature fnc12 10/12/2026 Over the Options menu (GENERALSX OPTIONS), which is hidden meanwhile, as is the
 // shell screen under it (hiddenShellScreen): only the shell map shows through, as when this was a screen of its own.
 void GeneralsXMenuOpen() {
     if (generalsXMenuLayout != nullptr) {
@@ -295,7 +295,7 @@ void GeneralsXMenuOpen() {
 }
 
 //-------------------------------------------------------------------------------------------------
-// GeneralsX @feature fnc12 10/12/2026 ACCEPT, CANCEL and Esc: back to the Options menu as it was left.
+// END @feature fnc12 10/12/2026 ACCEPT, CANCEL and Esc: back to the Options menu as it was left.
 static void closeGeneralsXMenu() {
     if (generalsXMenuLayout == nullptr) {
         return;

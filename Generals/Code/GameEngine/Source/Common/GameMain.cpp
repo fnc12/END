@@ -49,8 +49,8 @@ Int GameMain() {
         exitcode =
             ReplaySimulation::simulateReplays(TheGlobalData->m_simulateReplays, TheGlobalData->m_simulateReplayJobs);
     }
-    // GeneralsX @feature fnc12 27/11/2026 -headless -testMap: load the map, run its frames and exit.
-    // GeneralsX @feature fnc12 07/12/2026 -headless -lanTest: a LAN game without a window (Common/LanTest.h).
+    // END @feature fnc12 27/11/2026 -headless -testMap: load the map, run its frames and exit.
+    // END @feature fnc12 07/12/2026 -headless -lanTest: a LAN game without a window (Common/LanTest.h).
     else if (TheGlobalData->m_headless && TheLanTest.isRequested()) {
         exitcode = TheLanTest.runHeadless();
     } else if (TheGlobalData->m_headless && TestMap::isRequested()) {

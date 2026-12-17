@@ -1,4 +1,4 @@
-// GeneralsX @feature fnc12 09/12/2026 END online: the sign-in through the Telegram bot without a network (the deep links
+// END @feature fnc12 09/12/2026 END online: the sign-in through the Telegram bot without a network (the deep links
 // and Telegram's start parameter rules, the server's answers to start and poll, the poll timing, the addresses).
 #include <catch2/catch_all.hpp>
 
@@ -116,7 +116,7 @@ TEST_CASE("the bot login's addresses on the server, and the short browser link")
     CHECK(test.shortLoginUrl("abc") == "http://127.0.0.1:8791/login?n=abc");
 }
 
-// GeneralsX @feature fnc12 12/12/2026 Apple and Google: the server's provider list, the browser login's start, its addresses.
+// END @feature fnc12 12/12/2026 Apple and Google: the server's provider list, the browser login's start, its addresses.
 TEST_CASE("the server's providers: known names in its order, unknown and repeated ones left out") {
     const SignInProviderAnswers answers;
     const auto providers =

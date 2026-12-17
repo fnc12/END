@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 09/12/2026 The text of END's own main menu buttons (GameClient/EndMenuText.h).
+// END @feature fnc12 09/12/2026 The text of END's own main menu buttons (GameClient/EndMenuText.h).
 
 #include "GameClient/EndMenuText.h"
 
@@ -32,7 +32,7 @@ std::wstring_view EndMenuText::lobbyTitle(bool online, std::wstring_view eaTitle
         return this->onlineLobby(russian);
     }
     // "LOBBY OF THE LOCAL NETWORK" in Russian.
-    // GeneralsX @refactor fnc12 15/12/2026 Style: if/else, not a ternary over several lines (AGENTS.md).
+    // END @refactor fnc12 15/12/2026 Style: if/else, not a ternary over several lines (AGENTS.md).
     if (russian) {
         return L"\x041B\x041E\x0411\x0411\x0418 \x041B\x041E\x041A\x0410\x041B\x042C\x041D\x041E\x0419 "
                L"\x0421\x0415\x0422\x0418";

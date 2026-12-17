@@ -245,7 +245,7 @@ Object* CommandButtonHuntUpdate::scanClosestTarget() {
     PartitionFilterRelationship filterTeam(me, relationship);
     PartitionFilterStealthedAndUndetected filterStealthed(me, FALSE);
 
-    // GeneralsX @refactor fnc12 06/12/2026 A std::array, not a C array (the same layout, passed as its data).
+    // END @refactor fnc12 06/12/2026 A std::array, not a C array (the same layout, passed as its data).
     std::array<PartitionFilter*, 5> filters{&aliveFilter, &filterMapStatus, &filterStealthed, &filterTeam, nullptr};
 
     Bool isBlackLotusVehicleHack = FALSE;
@@ -298,10 +298,10 @@ Object* CommandButtonHuntUpdate::scanClosestTarget() {
                 if (me->getRelationship(other) == ALLIES) {
                     continue;  // It's not polite to capture allies buildings.
                 }
-                // GeneralsX @bugfix fnc12 06/12/2026 A building the capturer cannot reach on its own locomotors (on another
+                // END @bugfix fnc12 06/12/2026 A building the capturer cannot reach on its own locomotors (on another
                 // shore, an island) is no target: the hunt would walk to the nearest shore and wait there for good. The
                 // pathfinder's terrain zones answer it, the same on every machine.
-                // GeneralsX @bugfix fnc12 13/12/2026 Only zones already calculated: a building placed in the last 10 s has
+                // END @bugfix fnc12 13/12/2026 Only zones already calculated: a building placed in the last 10 s has
                 // none yet and the UI's quick check (isQuickPathAvailable) said yes; the capture of the owner's new power
                 // plant across the water kept two Red Guards at the shore for the rest of the game (online, 13/12/2026).
                 if (me->getAI() != nullptr &&
@@ -317,7 +317,7 @@ Object* CommandButtonHuntUpdate::scanClosestTarget() {
                     // Don't target things near explosives... It's just not a good idea.
                     PartitionFilterSamePlayer filterPlayer(me->getControllingPlayer());  // Look for our own mines.
                     PartitionFilterAcceptByKindOf filterKind(MAKE_KINDOF_MASK(KINDOF_MINE), KINDOFMASK_NONE);
-                    // GeneralsX @refactor fnc12 13/12/2026 A std::array, not a C array (the same layout, passed as its data).
+                    // END @refactor fnc12 13/12/2026 A std::array, not a C array (the same layout, passed as its data).
                     std::array<PartitionFilter*, 3> mineFilters{&filterKind, &filterPlayer, nullptr};
                     Object* mine =
                         ThePartitionManager->getClosestObject(other,

@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 08/12/2026 A folder GameDataLocator found Zero Hour's data in, and where it found it
+// END @feature fnc12 08/12/2026 A folder GameDataLocator found Zero Hour's data in, and where it found it
 // ("Steam library", "registry", ...): the log names both.
 
 #pragma once

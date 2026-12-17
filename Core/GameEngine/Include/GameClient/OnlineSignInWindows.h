@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 09/12/2026 END online: the sign-in's windows over the main menu, as the owner asked
+// END @feature fnc12 09/12/2026 END online: the sign-in's windows over the main menu, as the owner asked
 // (09/12/2026): signing in is the player's own choice, never hidden behind the Online Lobby button.
 //   - No stored sign-in: Providers, a window of its own with one button per provider the server has (SIGN IN WITH
 //     TELEGRAM, APPLE, GOOGLE) and CANCEL.
@@ -24,7 +24,7 @@
 //     app, the bot's chat) or COPY LINK (the browser link, shown in the window, onto the clipboard).
 //   - OPEN TELEGRAM: TelegramWaiting until the confirmation comes; Telegram that did not open goes back to
 //     TelegramWays with a note. COPY LINK stays in TelegramWays (the note says it is copied).
-//   - GeneralsX @feature fnc12 12/12/2026 SIGN IN WITH APPLE or GOOGLE (shown when the server has them): Progress while
+//   - END @feature fnc12 12/12/2026 SIGN IN WITH APPLE or GOOGLE (shown when the server has them): Progress while
 //     the server opens the login, then BrowserWays: OPEN BROWSER (the link in the system browser) or COPY LINK (the
 //     link, shown in the window, onto the clipboard: another browser or a phone). OPEN BROWSER: BrowserWaiting, which
 //     keeps COPY LINK; a browser that did not open goes back to BrowserWays with a note.
@@ -60,7 +60,7 @@ class OnlineSignInWindows {
     // COPY LINK was pressed; `copied`: the link is on the clipboard.
     void copyLink(bool copiedToClipboard);
 
-    // GeneralsX @feature fnc12 12/12/2026 The Apple or Google login is open on the server: OPEN BROWSER or COPY LINK.
+    // END @feature fnc12 12/12/2026 The Apple or Google login is open on the server: OPEN BROWSER or COPY LINK.
     void showBrowserWays();
 
     // OPEN BROWSER was pressed; `opened`: the system browser took the link.

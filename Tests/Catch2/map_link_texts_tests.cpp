@@ -1,4 +1,4 @@
-// GeneralsX @feature fnc12 09/12/2026 Map links from the web: the download box's words (GameClient/MapLinkTexts.h).
+// END @feature fnc12 09/12/2026 Map links from the web: the download box's words (GameClient/MapLinkTexts.h).
 
 #include "GameClient/MapLinkTexts.h"
 

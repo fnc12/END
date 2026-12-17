@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 10/12/2026 The Options menu's GENERALSX OPTIONS button (GameClient/OptionsMenuGeneralsXButton.h).
+// END @feature fnc12 10/12/2026 The Options menu's GENERALSX OPTIONS button (GameClient/OptionsMenuGeneralsXButton.h).
 
 #include "GameClient/OptionsMenuGeneralsXButton.h"
 

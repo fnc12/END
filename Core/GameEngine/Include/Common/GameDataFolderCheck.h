@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 10/12/2026 Whether a folder is Zero Hour's data, and which Zero Hour folder a folder the
+// END @feature fnc12 10/12/2026 Whether a folder is Zero Hour's data, and which Zero Hour folder a folder the
 // player picked means. The game cannot start without its archives: INIZH.big, W3DZH.big, TexturesZH.big,
 // TerrainZH.big, WindowZH.big and MapsZH.big (the language's archives differ per language, so they are not asked
 // for). A player may pick the game's folder, the folder it is in (Steam's "common", a Steam library, Steam itself:

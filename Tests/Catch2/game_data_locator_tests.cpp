@@ -1,4 +1,4 @@
-// GeneralsX @feature fnc12 08/12/2026 Finding the player's Zero Hour data (Common/GameDataLocator.h): Steam's
+// END @feature fnc12 08/12/2026 Finding the player's Zero Hour data (Common/GameDataLocator.h): Steam's
 // libraryfolders.vdf in both of its formats, the app manifest's install folder, the registry, Wine bottles and the
 // player's own choice. The system is a fake one: made-up Steam installs, no game data needed.
 

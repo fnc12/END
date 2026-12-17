@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @bugfix fnc12 09/12/2026 What a message box fitted to its words (GameClient/MessageBoxFit.h) starts from: EA's
+// END @bugfix fnc12 09/12/2026 What a message box fitted to its words (GameClient/MessageBoxFit.h) starts from: EA's
 // MessageBox.wnd as the game made it for this screen, and the measured widths of the words. Pixels.
 
 #pragma once
@@ -43,7 +43,7 @@ struct MessageBoxFitInput {
     int messageTextWidth = 0;
     // The shown buttons, left to right (top to bottom when stacked).
     std::vector<int> buttonTextWidths;
-    // GeneralsX @feature fnc12 12/12/2026 One button under another, all as wide as the widest (the sign-in's providers:
+    // END @feature fnc12 12/12/2026 One button under another, all as wide as the widest (the sign-in's providers:
     // SIGN IN WITH TELEGRAM, APPLE, GOOGLE and CANCEL do not fit in one row).
     bool stackButtons = false;
 };

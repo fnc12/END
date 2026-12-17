@@ -92,10 +92,10 @@ class GameTextInterface : public SubsystemInterface {
     // This function is not performance tuned.. Its really only for Worldbuilder. jkmcd
     virtual AsciiStringVec& getStringsWithLabelPrefix(AsciiString label) = 0;
 
-    // GeneralsX @refactor fnc12 01/12/2026 The file name as std::string_view.
+    // END @refactor fnc12 01/12/2026 The file name as std::string_view.
     virtual void initMapStringFile(std::string_view filename) = 0;
 
-    // GeneralsX @feature fnc12 01/12/2026 The map's strings from the map_strings rows of its END map
+    // END @feature fnc12 01/12/2026 The map's strings from the map_strings rows of its END map
     // content (END-TRIGGERS-DESIGN.md 7.4): the same table initMapStringFile makes of the map.str
     // the rows were read from, TheLanguageFilter applied the same way.
     virtual void initMapStrings(const std::vector<end_map::MapStringRow>& mapStringRows) = 0;

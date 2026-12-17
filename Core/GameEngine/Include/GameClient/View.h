@@ -170,7 +170,7 @@ class View : public Snapshot {
     virtual void initHeightForMap() {};  ///< Init the camera height for the map at the current position.
     virtual void resetPivotToGround() {};  ///< Set the camera pivot to the terrain height at the current position.
     virtual void scrollBy(const Coord2D* delta);  ///< Shift the view by the given delta
-    // GeneralsX @feature fnc12 27/11/2026 Trackpad pan: shift the view by a WORLD delta, so the map can follow the fingers 1:1.
+    // END @feature fnc12 27/11/2026 Trackpad pan: shift the view by a WORLD delta, so the map can follow the fingers 1:1.
     virtual void scrollByWorld(const Coord2D* worldDelta);
 
     virtual void
@@ -308,7 +308,7 @@ class View : public Snapshot {
             height);  ///< Zoom in/out, closer to the ground, limit to min, or farther away from the ground, limit to max
     virtual void zoomAt(Real height, const ICoord2D* anchor) {
         zoom(height);
-    }  ///< GeneralsX @feature fnc12 27/11/2026 Zoom so the terrain under screen pixel anchor stays under it (trackpad pinch)
+    }  ///< END @feature fnc12 27/11/2026 Zoom so the terrain under screen pixel anchor stays under it (trackpad pinch)
     virtual void setZoomToMax();
     virtual void setZoomToDefault() {
         m_zoom = 1.0f;
@@ -341,7 +341,7 @@ class View : public Snapshot {
     }
     Bool userZoomAt(Real height, const ICoord2D* anchor) {
         return doUserAction(&View::zoomAt, height, anchor);
-    }  ///< GeneralsX @feature fnc12 27/11/2026
+    }  ///< END @feature fnc12 27/11/2026
     Bool userSetZoom(Real z) {
         return doUserAction(&View::setZoom, z);
     }
@@ -362,7 +362,7 @@ class View : public Snapshot {
     }
     Bool userScrollByWorld(const Coord2D* worldDelta) {
         return doUserAction(&View::scrollByWorld, worldDelta);
-    }  ///< GeneralsX @feature fnc12 27/11/2026
+    }  ///< END @feature fnc12 27/11/2026
     Bool userSetLocation(const ViewLocation* location) {
         return doUserAction(&View::setLocation, location);
     }
@@ -496,7 +496,7 @@ class View : public Snapshot {
         return true;
     }
 
-    // GeneralsX @feature fnc12 27/11/2026 Two-argument user action (zoomAt).
+    // END @feature fnc12 27/11/2026 Two-argument user action (zoomAt).
     template<typename Function, typename Arg1, typename Arg2>
     Bool doUserAction(Function function, Arg1 arg1, Arg2 arg2) {
         if (isUserControlLocked()) {

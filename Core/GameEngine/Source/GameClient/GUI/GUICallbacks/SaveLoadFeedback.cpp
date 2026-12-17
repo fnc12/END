@@ -54,7 +54,7 @@ void presentSaveResult(const SaveResult& result) {
 void presentLoadResult(SaveCode result, const AsciiString& filename) {
     if (result == SC_INVALID_DATA) {
         UnicodeString msg;
-        // GeneralsX @feature fnc12 08/12/2026 The reason a part of the game gave (an END trigger state that does
+        // END @feature fnc12 08/12/2026 The reason a part of the game gave (an END trigger state that does
         // not map), else the generic line.
         const std::string& reason = SaveLoadFailureReason::get();
         if (reason.empty()) {

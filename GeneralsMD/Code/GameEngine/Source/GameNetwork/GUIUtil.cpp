@@ -387,7 +387,7 @@ void UpdateSlotList(GameInfo* myGame,
         for (int i = 0; i < MAX_SLOTS; i++) {
             GameSlot* slot = myGame->getSlot(i);
 
-            // GeneralsX @feature fnc12 13/12/2026 The row of a dedicated host (the END bot host, GameInfo::hasDedicatedHost)
+            // END @feature fnc12 13/12/2026 The row of a dedicated host (the END bot host, GameInfo::hasDedicatedHost)
             // is hidden: the host watches and is no player of the room. Shown again for any other game.
             const Bool hiddenRow = myGame->isDedicatedHostSlot(i);
             for (GameWindow* rowWindow: {comboPlayer[i], comboColor[i], comboPlayerTemplate[i], comboTeam[i]}) {

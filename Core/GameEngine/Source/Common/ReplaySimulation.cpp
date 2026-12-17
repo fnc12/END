@@ -65,7 +65,7 @@ void ReplaySimulation::setSaveFrame(UnsignedInt frame) {
     s_saveFrame = frame;
 }
 
-// GeneralsX @feature fnc12 03/12/2026 The save of -replaySaveFrame, made where a player's save from the
+// END @feature fnc12 03/12/2026 The save of -replaySaveFrame, made where a player's save from the
 // menu is made: between two logic frames, outside GameLogic::update.
 void ReplaySimulation::saveAtFrame() {
     const UnsignedInt frame = TheGameLogic->getFrame();

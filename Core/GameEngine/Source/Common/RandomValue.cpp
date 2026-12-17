@@ -32,7 +32,7 @@
 #include "Common/crc.h"
 #include "Common/Debug.h"
 #include "GameLogic/GameLogic.h"
-#include "GameLogic/LogicRandomValue.h"  // GeneralsX @bugfix fnc12 07/12/2026 FLOAT_RETURN_IN_SSE of the declarations
+#include "GameLogic/LogicRandomValue.h"  // END @bugfix fnc12 07/12/2026 FLOAT_RETURN_IN_SSE of the declarations
 
 #undef DEBUG_RANDOM_AUDIO
 #undef DEBUG_RANDOM_CLIENT
@@ -47,7 +47,7 @@
 static const Real theMultFactor = 1.0f / static_cast<float>(UINT_MAX);
 
 // Initial seed values.
-// GeneralsX @refactor fnc12 04/12/2026 The seeds as std::array (the same six words).
+// END @refactor fnc12 04/12/2026 The seeds as std::array (the same six words).
 static RandomSeed theGameAudioSeed = {0xf22d0e56L, 0x883126e9L, 0xc624dd2fL, 0x702c49cL, 0x9e353f7dL, 0x6fdf3b64L};
 
 static RandomSeed theGameClientSeed = {0xf22d0e56L, 0x883126e9L, 0xc624dd2fL, 0x702c49cL, 0x9e353f7dL, 0x6fdf3b64L};
@@ -66,7 +66,7 @@ UnsignedInt GetGameLogicRandomSeedCRC() {
     return c.get();
 }
 
-// GeneralsX @feature fnc12 04/12/2026 A replay that starts from a saved game restores the logic random state
+// END @feature fnc12 04/12/2026 A replay that starts from a saved game restores the logic random state
 // the recorded game had after the load: a save file does not hold it (RecorderClass, ReplayStart::SaveGame).
 RandomSeed GetGameLogicRandomState() {
     return theGameLogicSeed;

@@ -1352,7 +1352,7 @@ Int GameWindowManager::winDestroyAll() {
     return WIN_ERR_OK;
 }
 
-// GeneralsX @bugfix fnc12 10/12/2026 The modal window on top (GameClient/GameWindowManager.h).
+// END @bugfix fnc12 10/12/2026 The modal window on top (GameClient/GameWindowManager.h).
 GameWindow* GameWindowManager::winGetModalTop() const {
     return m_modalHead != nullptr ? m_modalHead->window : nullptr;
 }

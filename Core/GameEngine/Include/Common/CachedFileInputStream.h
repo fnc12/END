@@ -23,13 +23,13 @@
 
 #include <vector>
 
-// GeneralsX @refactor fnc12 01/12/2026 Moved here from Common/MapReaderWriterInfo.h and the two
+// END @refactor fnc12 01/12/2026 Moved here from Common/MapReaderWriterInfo.h and the two
 // identical copies of DataChunk.cpp (Generals, GeneralsMD); the buffer is a std::vector.
-// GeneralsX @feature fnc12 01/12/2026 Every map is read through END map content
+// END @feature fnc12 01/12/2026 Every map is read through END map content
 // (docs/WORKDIR/planning/END-TRIGGERS-DESIGN.md 7.4): for the map TheEndMap has open it serves that
 // map's map_chunks blob, and any other file that is an END map file (an .endmap, a save game's
 // embedded map) gives its map_chunks blob too. The DataChunk readers see the bytes a .map holds.
-// GeneralsX @refactor fnc12 01/12/2026 Overrides written without virtual (AGENTS.md).
+// END @refactor fnc12 01/12/2026 Overrides written without virtual (AGENTS.md).
 
 /** An instance of InputStream that reads a whole file into memory (unpacking a compressed one). */
 class CachedFileInputStream : public ChunkInputStream {

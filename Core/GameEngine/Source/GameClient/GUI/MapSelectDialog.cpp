@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 14/12/2026 The modal map dialog (GameClient/MapSelectDialog.h).
+// END @feature fnc12 14/12/2026 The modal map dialog (GameClient/MapSelectDialog.h).
 
 #include "PreRTS.h"  // This must go first in EVERY cpp file in the GameEngine
 

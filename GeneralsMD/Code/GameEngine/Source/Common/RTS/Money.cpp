@@ -76,7 +76,7 @@ UnsignedInt Money::withdraw(UnsignedInt amountToWithdraw, Bool playSound) {
     }
 
     m_money -= amountToWithdraw;
-    // GeneralsX @feature fnc12 03/12/2026 -replayTrace: the money lines.
+    // END @feature fnc12 03/12/2026 -replayTrace: the money lines.
     if (TheReplayTrace->isOn()) {
         TheReplayTrace->moneyWithdrawn(m_playerIndex, amountToWithdraw);
     }
@@ -100,7 +100,7 @@ void Money::deposit(UnsignedInt amountToDeposit, Bool playSound, Bool trackIncom
     }
 
     m_money += amountToDeposit;
-    // GeneralsX @feature fnc12 03/12/2026 -replayTrace: the money lines.
+    // END @feature fnc12 03/12/2026 -replayTrace: the money lines.
     if (TheReplayTrace->isOn()) {
         TheReplayTrace->moneyDeposited(m_playerIndex, amountToDeposit);
     }

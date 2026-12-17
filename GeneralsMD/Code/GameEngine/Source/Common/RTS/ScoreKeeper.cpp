@@ -216,8 +216,8 @@ void ScoreKeeper::addObjectCaptured(const Object* o) {
     }
 }
 
-// GeneralsX @feature fnc12 02/12/2026 Returns whether the object was counted (an END trigger reads it).
-// GeneralsX @refactor fnc12 02/12/2026 The player index without an abbreviation.
+// END @feature fnc12 02/12/2026 Returns whether the object was counted (an END trigger reads it).
+// END @refactor fnc12 02/12/2026 The player index without an abbreviation.
 Bool ScoreKeeper::addObjectDestroyed(const Object* o) {
 
     if (TheGameLogic->isScoringEnabled() == FALSE) {

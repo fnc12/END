@@ -40,7 +40,7 @@ class BIGFileSystem : public ArchiveFileSystem {
     void reset() override;
     void postProcessLoad() override;
 
-    // GeneralsX @refactor fnc12 08/12/2026 "override" without "virtual".
+    // END @refactor fnc12 08/12/2026 "override" without "virtual".
 
     // ArchiveFile operations
     void closeAllArchiveFiles() override;  ///< Close all Archivefiles currently open
@@ -67,7 +67,7 @@ class BIGFileSystem : public ArchiveFileSystem {
     void loadMods() override;
 
   protected:
-    // GeneralsX @feature fnc12 08/12/2026 END's own archives (generalsx*.big, EndMaps.big) come with END, not with the
+    // END @feature fnc12 08/12/2026 END's own archives (generalsx*.big, EndMaps.big) come with END, not with the
     // player's game data: they are mounted from END's folder (the executable's; on macOS also END.app's Resources)
     // after the game data, over it. The launchers no longer copy them into the game's folder.
     void loadEndArchives(const AsciiString& primaryAssetsDirectory);

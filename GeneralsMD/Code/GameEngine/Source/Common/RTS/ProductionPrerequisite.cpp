@@ -221,7 +221,7 @@ UnicodeString ProductionPrerequisite::getRequiresList(const Player* player) cons
     std::array<Int, MAX_PREREQ> ownCount;
     Int cnt = calcNumPrereqUnitsOwned(player, ownCount);
 
-    // GeneralsX @bugfix fnc12 15/12/2026 Each chain of "or" units (the units of one "Object =" line) is one
+    // END @bugfix fnc12 15/12/2026 Each chain of "or" units (the units of one "Object =" line) is one
     // requirement: when none of them is owned, it names every unit of the chain, each display name once
     // ("A or B or C"), through AlternativeRequirementNames. EA named only the chain's last two units, so templates
     // of the same display name read "Arms Dealer or Arms Dealer" (owner's report, 15/12/2026). Requirements after

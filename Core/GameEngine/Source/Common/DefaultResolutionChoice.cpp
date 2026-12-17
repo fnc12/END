@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @bugfix fnc12 10/12/2026 The resolution of a game that has none chosen (Common/DefaultResolutionChoice.h).
+// END @bugfix fnc12 10/12/2026 The resolution of a game that has none chosen (Common/DefaultResolutionChoice.h).
 
 #include "Common/DefaultResolutionChoice.h"
 

@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 09/12/2026 Map links from the web (endrts://map/<owner>/<map>): the words of the download
+// END @feature fnc12 09/12/2026 Map links from the web (endrts://map/<owner>/<map>): the words of the download
 // box and of the note in a battle, in English and Russian, chosen by the game's language like the sign-in's
 // (OnlineSignInTexts). No long dashes (the owner's rule for END's text). Standalone: Tests/Catch2/map_link_texts_tests.cpp.
 

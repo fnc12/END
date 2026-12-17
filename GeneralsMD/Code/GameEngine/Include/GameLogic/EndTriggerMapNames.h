@@ -24,7 +24,7 @@
 
 class EndTriggerFunctions;
 
-// GeneralsX @feature fnc12 02/12/2026 The names of the map being loaded, for the END trigger checker at
+// END @feature fnc12 02/12/2026 The names of the map being loaded, for the END trigger checker at
 // load (END-TRIGGERS-DESIGN.md 5.4): its areas (polygon triggers), the object types after its INI
 // layer, and the string labels of its map strings and the game's.
 class EndTriggerMapNames : public etg::MapNames {

@@ -1,4 +1,4 @@
-// GeneralsX @feature fnc12 08/12/2026 The text that names an END build (Common/EndVersionText.h) and the version
+// END @feature fnc12 08/12/2026 The text that names an END build (Common/EndVersionText.h) and the version
 // file the release packages and the game share (end-version.txt).
 
 #include <catch2/catch_test_macros.hpp>

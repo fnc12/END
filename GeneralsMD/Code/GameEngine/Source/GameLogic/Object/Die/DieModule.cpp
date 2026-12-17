@@ -47,14 +47,14 @@ DieMuxData::DieMuxData() :
     m_deathTypes(DEATH_TYPE_FLAGS_ALL), m_veterancyLevels(VETERANCY_LEVEL_FLAGS_ALL), m_surfaces(ALL_SURFACES) {}
 
 //-------------------------------------------------------------------------------------------------
-// GeneralsX @refactor fnc12 15/12/2026 The field table is a std::array (no C arrays), the same entries.
+// END @refactor fnc12 15/12/2026 The field table is a std::array (no C arrays), the same entries.
 const FieldParse* DieMuxData::getFieldParse() {
     static const std::array<FieldParse, 6> dataFieldParse = {{
         {"DeathTypes", INI::parseDeathTypeFlags, nullptr, offsetof(DieMuxData, m_deathTypes)},
         {"VeterancyLevels", INI::parseVeterancyLevelFlags, nullptr, offsetof(DieMuxData, m_veterancyLevels)},
         {"ExemptStatus", ObjectStatusMaskType::parseFromINI, nullptr, offsetof(DieMuxData, m_exemptStatus)},
         {"RequiredStatus", ObjectStatusMaskType::parseFromINI, nullptr, offsetof(DieMuxData, m_requiredStatus)},
-        // GeneralsX @feature fnc12 15/12/2026 Surfaces (DieModule.h).
+        // END @feature fnc12 15/12/2026 Surfaces (DieModule.h).
         {"Surfaces", INI::parseBitString32, TheLocomotorSurfaceTypeNames, offsetof(DieMuxData, m_surfaces)},
         {nullptr, nullptr, nullptr, 0},
     }};
@@ -89,7 +89,7 @@ Bool DieMuxData::isDieApplicable(const Object* obj, const DamageInfo* damageInfo
         return false;
     }
 
-    // GeneralsX @feature fnc12 15/12/2026 The surface the object dies on must be one of the module's Surfaces.
+    // END @feature fnc12 15/12/2026 The surface the object dies on must be one of the module's Surfaces.
     if (m_surfaces != ALL_SURFACES) {
         const Coord3D& position = *obj->getPosition();
         const LocomotorSurfaceTypeMask surface =

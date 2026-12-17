@@ -2937,7 +2937,7 @@ void W3DRoadBuffer::miter(Int ndx1, Int ndx2) {
     LineSegClass offsetLine2(p1, p2);
     Vector3 pInt1, pInt2;
     Real nu;  // not used.
-    // GeneralsX @bugfix fnc12 17/12/2026 The corner where the two sides meet only when it is near the joint (a miter
+    // END @bugfix fnc12 17/12/2026 The corner where the two sides meet only when it is near the joint (a miter
     // limit). Two segments that are almost in line, or that double back (a piece of road shorter than the
     // intersection next to it, turned round by it), have sides that meet far away or not at all: their corner went
     // across the map (Bay of Pigs, 16/12/2026: a street's piece in the city drawn as a long strip over the base lobes,

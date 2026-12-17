@@ -432,7 +432,7 @@ WindowMsgHandledType DiplomacySystem(GameWindow* window, UnsignedInt msg, Window
 WindowMsgHandledType DiplomacyInput(GameWindow* window, UnsignedInt msg, WindowMsgData mData1, WindowMsgData mData2);
 void ToggleDiplomacy(Bool immediate = TRUE);
 void HideDiplomacy(Bool immediate = TRUE);
-// GeneralsX @feature fnc12 08/12/2026 Lets Esc close the player list (Tab) before opening the pause menu
+// END @feature fnc12 08/12/2026 Lets Esc close the player list (Tab) before opening the pause menu
 Bool IsDiplomacyVisible();
 void ResetDiplomacy();
 

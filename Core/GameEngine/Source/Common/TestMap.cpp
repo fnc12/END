@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 27/11/2026 -testMap: start a map straight from the command line (see TestMap.h).
+// END @feature fnc12 27/11/2026 -testMap: start a map straight from the command line (see TestMap.h).
 
 #include "PreRTS.h"  // This must go first in EVERY cpp file in the GameEngine
 
@@ -90,7 +90,7 @@
 #include <array>
 #include <chrono>
 #include <cstdio>
-// GeneralsX @refactor fnc12 08/12/2026 The standard headers in order.
+// END @refactor fnc12 08/12/2026 The standard headers in order.
 #include <cstdlib>
 #include <map>
 #include <string>
@@ -135,7 +135,7 @@ Bool TestMap::isTestPlay() {
 }
 
 namespace {
-    // GeneralsX @refactor fnc12 01/12/2026 The path walked as a std::string_view, not a char pointer.
+    // END @refactor fnc12 01/12/2026 The path walked as a std::string_view, not a char pointer.
     AsciiString withSeparator(const AsciiString& path, char separator) {
         AsciiString result;
         for (const char character: std::string_view(path.str())) {
@@ -144,17 +144,17 @@ namespace {
         return result;
     }
 
-    // GeneralsX @feature fnc12 01/12/2026 The name the map list shows for the map (MapCache's display
+    // END @feature fnc12 01/12/2026 The name the map list shows for the map (MapCache's display
     // name, from its map.str or the game's strings), printed as UTF-8.
-    // GeneralsX @feature fnc12 07/12/2026 Which name: "map_name" (the map read now) or "map_list_name" (the
+    // END @feature fnc12 07/12/2026 Which name: "map_name" (the map read now) or "map_list_name" (the
     // skirmish list's entry before the test reads the map again, from MapCache.ini when the map is cached).
-    // GeneralsX @refactor fnc12 07/12/2026 The kind as a std::string_view.
+    // END @refactor fnc12 07/12/2026 The kind as a std::string_view.
     void printMapName(const MapMetaData& mapMetaData, std::string_view kind) {
         std::string name;
         for (Int i = 0; i < mapMetaData.m_displayName.getLength(); ++i) {
             end_map::appendUtf8CodePoint(name, char32_t(mapMetaData.m_displayName.getCharAt(i) & 0xFFFF));
         }
-        // GeneralsX @feature fnc12 08/12/2026 official=: which of the skirmish list's two lists shows the map (END's own
+        // END @feature fnc12 08/12/2026 official=: which of the skirmish list's two lists shows the map (END's own
         // maps of EndMaps.big are official, MapCache::loadEndMapsFromArchives).
         fprintf(stderr,
                 "TEST_MAP %.*s lookup='%s' name='%s' official=%s\n",
@@ -168,13 +168,13 @@ namespace {
     // The map's cache entry, read again from its file: a map saved over with the same size (an editor
     // that moved a start waypoint) would otherwise keep its old start positions and CRC, because the
     // cache compares only the file size.
-    // GeneralsX @refactor fnc12 02/12/2026 The name by reference, not copied.
+    // END @refactor fnc12 02/12/2026 The name by reference, not copied.
     const MapMetaData* findTestMap(const AsciiString& name) {
         if (TheMapCache == nullptr) {
             return nullptr;
         }
 
-        // GeneralsX @refactor fnc12 01/12/2026 std::array with .at() access.
+        // END @refactor fnc12 01/12/2026 std::array with .at() access.
         std::array<AsciiString, 3> candidates;
         Int count = 0;
         if (name.find('/') == nullptr && name.find('\\') == nullptr && !name.endsWithNoCase(".map")) {
@@ -226,7 +226,7 @@ namespace {
             return PLAYERTEMPLATE_RANDOM;
         }
         for (Int i = 0; i < ThePlayerTemplateStore->getPlayerTemplateCount(); ++i) {
-            // GeneralsX @refactor fnc12 04/12/2026 No abbreviation: playerTemplate, not pt.
+            // END @refactor fnc12 04/12/2026 No abbreviation: playerTemplate, not pt.
             const PlayerTemplate* playerTemplate = ThePlayerTemplateStore->getNthPlayerTemplate(i);
             if (playerTemplate && playerTemplate->isPlayableSide() &&
                 playerTemplate->getName().compareNoCase(name) == 0) {
@@ -245,7 +245,7 @@ namespace {
         return PLAYERTEMPLATE_RANDOM;
     }
 
-    // GeneralsX @feature fnc12 07/12/2026 A list "a;b;c" of -testMapAIFaction or -testMapAIStart as its items.
+    // END @feature fnc12 07/12/2026 A list "a;b;c" of -testMapAIFaction or -testMapAIStart as its items.
     std::vector<std::string> listItems(std::string_view list) {
         std::vector<std::string> items;
         while (!list.empty()) {
@@ -337,7 +337,7 @@ Bool TestMap::start(Bool toCommandList) {
     }
     local.setColor(color);
     TheSkirmishGameInfo->setSlot(0, local);
-    // GeneralsX @feature fnc12 07/12/2026 Each AI slot's faction and start position (-testMapAIFaction, -testMapAIStart).
+    // END @feature fnc12 07/12/2026 Each AI slot's faction and start position (-testMapAIFaction, -testMapAIStart).
     const std::vector<std::string> aiFactions = listItems(settings.aiFactions.str());
     const std::vector<std::string> aiStarts = listItems(settings.aiStarts.str());
     for (Int i = 1; i < MAX_SLOTS; ++i) {
@@ -404,7 +404,7 @@ printIncomeDisplay(const AsciiString& objectType, const UnicodeString& text, Int
 }
 #endif
 
-// GeneralsX @feature fnc12 28/11/2026 -headless: the state a test map's scripts and map.ini can be
+// END @feature fnc12 28/11/2026 -headless: the state a test map's scripts and map.ini can be
 // checked by, printed before the result line: each player's money (and the money its score counts
 // as earned), the ColorTint of the drawables (one line per tinted object type) and, in Zero Hour,
 // the oil derrick income displays.
@@ -428,7 +428,7 @@ static void printHeadlessDetails() {
             entry.second = *tint;
         }
     }
-    // GeneralsX @refactor fnc12 02/12/2026 A range for over references instead of an iterator loop.
+    // END @refactor fnc12 02/12/2026 A range for over references instead of an iterator loop.
     for (const auto& [objectType, drawables]: tintedDrawables) {
         fprintf(stderr,
                 "TEST_MAP color_tint object=%s drawables=%d R=%.3f G=%.3f B=%.3f\n",
@@ -442,7 +442,7 @@ static void printHeadlessDetails() {
 #if RTS_ZEROHOUR
     TheInGameUI->forEachIncomeDisplay(printIncomeDisplay, nullptr);
 
-    // GeneralsX @feature fnc12 08/12/2026 The superweapon countdowns at the top right, each player's: the power, the object,
+    // END @feature fnc12 08/12/2026 The superweapon countdowns at the top right, each player's: the power, the object,
     // whether the power has a public timer (PublicTimer) and whether the label the line shows (GUI:<power>) is found in the
     // strings. A Ranger given to the computer by a script at frame 0 showed "MISSING: 'GUI:SpecialAbilityRangerCaptureBuilding'".
     for (Int playerIndex = 0; ThePlayerList != nullptr && playerIndex < ThePlayerList->getPlayerCount();
@@ -466,7 +466,7 @@ static void printHeadlessDetails() {
         }
     }
 
-    // GeneralsX @feature fnc12 02/12/2026 The live deposit table: what each type pays now and its INI amount.
+    // END @feature fnc12 02/12/2026 The live deposit table: what each type pays now and its INI amount.
     for (const LiveDepositEntry& liveDepositEntry: TheLiveDepositTable->entries()) {
         fprintf(stderr,
                 "TEST_MAP deposit_amount type=%s amount=%d ini=%d\n",
@@ -477,7 +477,7 @@ static void printHeadlessDetails() {
 #endif
 }
 
-// GeneralsX @feature fnc12 28/11/2026 -testMapObject: what the game made of one template after the
+// END @feature fnc12 28/11/2026 -testMapObject: what the game made of one template after the
 // map's map.ini: found or not, its values, how many there are, and who can build it (command sets
 // with a UNIT_BUILD or DOZER_CONSTRUCT button for it, by the templates that use them).
 static void printObjectReport(const AsciiString& name) {
@@ -524,7 +524,7 @@ static void printObjectReport(const AsciiString& name) {
             builders.isEmpty() ? "-" : builders.str());
 }
 
-// GeneralsX @feature fnc12 04/12/2026 -testMapCells: the pathfinder's cell at each point, as the map
+// END @feature fnc12 04/12/2026 -testMapCells: the pathfinder's cell at each point, as the map
 // loaded made it (Pathfinder::classifyMapCell: a cliff from the stored bit, water when a corner is under
 // water, an obstacle from objects), the ground and water there, and whether a ground or a water
 // locomotor may enter it. Read only.
@@ -565,7 +565,7 @@ static void printCell(Real x, Real y) {
     Real groundZ = 0.0f;
     const Bool underwater = TheTerrainLogic->isUnderwater(x, y, &waterZ, &groundZ);
     const WaterHandle* waterHandle = TheTerrainLogic->getWaterHandle(x, y);
-    // GeneralsX @refactor fnc12 05/12/2026 A string_view, not a const char pointer (both name null terminated text).
+    // END @refactor fnc12 05/12/2026 A string_view, not a const char pointer (both name null terminated text).
     std::string_view waterName = "-";
     if (waterHandle != nullptr && waterHandle->m_polygon != nullptr) {
         waterName = waterHandle->m_polygon->getTriggerName().str();
@@ -625,7 +625,7 @@ static void printCells(std::string_view points) {
     fflush(stderr);
 }
 
-// GeneralsX @feature fnc12 05/12/2026 -testMapListObjects: whether the object can make a unit now, in the words of
+// END @feature fnc12 05/12/2026 -testMapListObjects: whether the object can make a unit now, in the words of
 // BuildAssistant::canMakeUnit (what the control bar greys a build button out by, with Player::canBuild's prerequisites).
 static std::string_view canMakeName(CanMakeType canMakeType) {
     switch (canMakeType) {
@@ -647,7 +647,7 @@ static std::string_view canMakeName(CanMakeType canMakeType) {
     return "unknown";
 }
 
-// GeneralsX @feature fnc12 06/12/2026 How the local player sees the object (PartitionData's shroud status).
+// END @feature fnc12 06/12/2026 How the local player sees the object (PartitionData's shroud status).
 static std::string_view shroudName(const Object& object) {
     const Player* localPlayer = ThePlayerList ? ThePlayerList->getLocalPlayer() : nullptr;
     if (localPlayer == nullptr) {
@@ -667,7 +667,7 @@ static std::string_view shroudName(const Object& object) {
     }
 }
 
-// GeneralsX @feature fnc12 07/12/2026 A template's sound for the TEST_MAP lines: the audio event's name ("-" when it has
+// END @feature fnc12 07/12/2026 A template's sound for the TEST_MAP lines: the audio event's name ("-" when it has
 // none) and whether the game knows that event.
 class SoundReport {
   public:
@@ -681,7 +681,7 @@ class SoundReport {
         return this->eventName.isEmpty() ? std::string_view("-") : std::string_view(this->eventName.str());
     }
 
-    // GeneralsX @refactor fnc12 07/12/2026 A string_view, not a const char* (the project's string rule).
+    // END @refactor fnc12 07/12/2026 A string_view, not a const char* (the project's string rule).
     std::string_view known() const {
         const Bool isKnown = TheAudio != nullptr && this->eventName.isNotEmpty() &&
                              TheAudio->findAudioEventInfo(this->eventName) != nullptr;
@@ -692,7 +692,7 @@ class SoundReport {
     AsciiString eventName;
 };
 
-// GeneralsX @feature fnc12 08/12/2026 The texts the player reads about an object's template, and whether each one was
+// END @feature fnc12 08/12/2026 The texts the player reads about an object's template, and whether each one was
 // found in the game's or the map's strings: "TEST_MAP list_text object=... template=... field=... label=... found=yes|no".
 // display_name: the template's DisplayName as the hover tooltip shows it (InGameUI), translated when the INI was read,
 // so its label is gone and a missing one shows as "MISSING: '<label>'" (the owner's playtest of 08/12/2026: the
@@ -748,11 +748,11 @@ static void printTemplateTexts(UnsignedInt objectId, const ThingTemplate& thingT
 }
 
 // One object of -testMapListObjects and its build buttons. Read only.
-// GeneralsX @feature fnc12 06/12/2026 contained=: whether the object rides in a transport or sits in a building (its
+// END @feature fnc12 06/12/2026 contained=: whether the object rides in a transport or sits in a building (its
 // position is then its container's), for the test of the computer's invasion by sea.
 static void printListedObject(Object& object) {
     const Coord3D& position =
-        *object.getPosition();  // never null (GeneralsX @refactor fnc12 11/12/2026: a reference, not a pointer)
+        *object.getPosition();  // never null (END @refactor fnc12 11/12/2026: a reference, not a pointer)
     Real waterZ = 0.0f;
     Real groundZ = 0.0f;
     const Bool overWater =
@@ -775,15 +775,15 @@ static void printListedObject(Object& object) {
     if (const PhysicsBehavior* physics = object.getPhysics()) {
         velocity = *physics->getVelocity();
     }
-    // GeneralsX @feature fnc12 07/12/2026 radar=: whether the object shows on the radar (minimap) at all, by the rule
+    // END @feature fnc12 07/12/2026 radar=: whether the object shows on the radar (minimap) at all, by the rule
     // Radar::addObject applies to its radar priority (headless, the radar itself is a dummy); health=, max_health=: its body's.
-    // GeneralsX @feature fnc12 07/12/2026 radius=: its geometry's bounding circle radius, where a weapon's range is measured
+    // END @feature fnc12 07/12/2026 radius=: its geometry's bounding circle radius, where a weapon's range is measured
     // from (Weapon::isWithinAttackRange, FROM_BOUNDINGSPHERE_2D).
     const BodyModuleInterface* body = object.getBodyModule();
-    // GeneralsX @feature fnc12 11/12/2026 team=: the team the object is on (a computer player's script team, e.g. the
+    // END @feature fnc12 11/12/2026 team=: the team the object is on (a computer player's script team, e.g. the
     // ship invasion of scripts/qa/maps/shipyard/ai_additions.py, or the player's own team).
     const Team* team = object.getTeam();
-    // GeneralsX @feature fnc12 15/12/2026 veterancy=, experience=: its rank (0 regular .. 3 heroic) and experience points
+    // END @feature fnc12 15/12/2026 veterancy=, experience=: its rank (0 regular .. 3 heroic) and experience points
     // (ExperienceTracker), and whether it can gain any (trainable=, IsTrainable); for the owner's playtest of 15/12/2026,
     // where the ships never ranked up.
     const ExperienceTracker* experienceTracker = object.getExperienceTracker();
@@ -822,7 +822,7 @@ static void printListedObject(Object& object) {
             experienceTracker != nullptr ? experienceTracker->getCurrentExperience() : 0,
             experienceTracker != nullptr && experienceTracker->isTrainable() ? "yes" : "no");
 #if RTS_ZEROHOUR
-    // GeneralsX @feature fnc12 15/12/2026 Whether its death is announced to its player as "Unit lost"
+    // END @feature fnc12 15/12/2026 Whether its death is announced to its player as "Unit lost"
     // (Object::isAnnouncedAsLostUnit; the owner's playtest of 15/12/2026: the supply drop's planes).
     fprintf(stderr,
             "TEST_MAP lost_unit_announced id=%u template=%s %s\n",
@@ -830,7 +830,7 @@ static void printListedObject(Object& object) {
             object.getTemplate()->getName().str(),
             object.isAnnouncedAsLostUnit() ? "yes" : "no");
 #endif
-    // GeneralsX @feature fnc12 11/12/2026 For each weapon that fires a projectile: the projectile's template and its
+    // END @feature fnc12 11/12/2026 For each weapon that fires a projectile: the projectile's template and its
     // scale, and where the shot starts (Weapon::calcProjectileLaunchPosition, the logic's own computation from the
     // model's launch bone, the turrets as they stand), relative to the object: "TEST_MAP launch ...". Read
     // only. For the battleship's shells, which started inside the hull at the waterline (no launch bone).
@@ -841,7 +841,7 @@ static void printListedObject(Object& object) {
             continue;
         }
         const ThingTemplate& projectile = *weapon->getTemplate()->getProjectileTemplate();
-        // GeneralsX @feature fnc12 11/12/2026 One line per barrel (barrel= of barrels=, the model's numbered launch
+        // END @feature fnc12 11/12/2026 One line per barrel (barrel= of barrels=, the model's numbered launch
         // bones that Weapon::privateFireWeapon steps through), for the battleship's volley of a missile per barrel.
         const Drawable* drawable = object.getDrawable();
         const Int barrels = std::max(1, drawable != nullptr ? drawable->getBarrelCount(weaponSlot) : 0);
@@ -865,9 +865,9 @@ static void printListedObject(Object& object) {
                     launchPosition.z - position.z);
         }
     }
-    // GeneralsX @feature fnc12 07/12/2026 The production queue as the control bar shows it: each entry's unit, its
+    // END @feature fnc12 07/12/2026 The production queue as the control bar shows it: each entry's unit, its
     // price and build time for the owner and its picture (ControlBar::populateBuildQueue shows the unit's button image).
-    // GeneralsX @feature fnc12 07/12/2026 The template's draw scale (the size it is drawn at, times its models' bounds),
+    // END @feature fnc12 07/12/2026 The template's draw scale (the size it is drawn at, times its models' bounds),
     // its sight and shroud clearing range, and its select, enter and exit sounds: each audio event's name and whether the
     // game knows that event (AudioManager's events).
     {
@@ -875,7 +875,7 @@ static void printListedObject(Object& object) {
         const SoundReport voiceSelect(thingTemplate.getVoiceSelect());
         const SoundReport soundEnter(thingTemplate.getSoundEnter());
         const SoundReport soundExit(thingTemplate.getSoundExit());
-        // GeneralsX @feature fnc12 07/12/2026 house_color=: each Draw module, by its tag, and whether its models take the
+        // END @feature fnc12 07/12/2026 house_color=: each Draw module, by its tag, and whether its models take the
         // owner's colour when the owner is set or changes (W3DModelDraw's OkToChangeModelColor), "tag:yes,tag:no".
         AsciiString houseColor;
         const ModuleInfo& drawModuleInfo = thingTemplate.getDrawModuleInfo();
@@ -887,7 +887,7 @@ static void printListedObject(Object& object) {
             houseColor.concat(drawModuleInfo.getNthTag(index).str());
             houseColor.concat(moduleData != nullptr && moduleData->isOkToChangeModelColor() ? ":yes" : ":no");
         }
-        // weapons=: the object's weapon in each slot (slot:name:range, "-" for none). GeneralsX @feature fnc12 07/12/2026
+        // weapons=: the object's weapon in each slot (slot:name:range, "-" for none). END @feature fnc12 07/12/2026
         // range: the weapon's AttackRange as its template has it, without bonuses (owner, 07/12/2026: the battleship's
         // range is 1.5 times the Tomahawk's; the check reads both from the game).
         AsciiString weapons;
@@ -906,7 +906,7 @@ static void printListedObject(Object& object) {
                          weapon->getTemplate()->getUnmodifiedAttackRange());
             weapons.concat(entry);
         }
-        // GeneralsX @feature fnc12 07/12/2026 button_image=, portrait=: the template's pictures (a ModelCameo's name when
+        // END @feature fnc12 07/12/2026 button_image=, portrait=: the template's pictures (a ModelCameo's name when
         // drawn from models: TEST_MAP model_cameo lines); draw_models=: each Draw module's model in its normal state,
         // "tag:model,..." (the house colour accessory's module among them).
         AsciiString drawModels;
@@ -979,7 +979,7 @@ static void printListedObject(Object& object) {
         }
         const Bool prerequisites = player != nullptr && player->canBuild(unit);
         const CanMakeType canMake = TheBuildAssistant->canMakeUnit(&object, unit);
-        // GeneralsX @feature fnc12 07/12/2026 image=: the button's picture (none when the control bar has none to show).
+        // END @feature fnc12 07/12/2026 image=: the button's picture (none when the control bar has none to show).
         const Image* buttonImage = button->getButtonImage();
         fprintf(stderr,
                 "TEST_MAP list_button object=%u slot=%d button=%s builds=%s prerequisites=%s can_make=%s image=%s\n",
@@ -993,7 +993,7 @@ static void printListedObject(Object& object) {
     }
 }
 
-// GeneralsX @feature fnc12 07/12/2026 Every ModelCameo block read (GameClient/ModelCameoCollection.h): its image, models,
+// END @feature fnc12 07/12/2026 Every ModelCameo block read (GameClient/ModelCameoCollection.h): its image, models,
 // size, how many of its pixels show a model, whether it came from the cache, the cached file, its warnings.
 static void printModelCameos() {
     if (TheMappedImageCollection == nullptr) {
@@ -1037,7 +1037,7 @@ static void printModelCameos() {
 }
 
 // The templates of -testMapListObjects, "a;b": every object of them, in the game's object order.
-// GeneralsX @feature fnc12 15/12/2026 -testMapMusicScripts: the skirmish music scripts as they run
+// END @feature fnc12 15/12/2026 -testMapMusicScripts: the skirmish music scripts as they run
 // (SkirmishMusicScripts.h): what each script that follows a finished track does, and each restart condition.
 static void printMusicScriptsOf(ScriptList& scriptList) {
     std::vector<Script*> scripts;
@@ -1115,11 +1115,11 @@ static void printMusicScripts() {
 
 static void printListedObjects(std::string_view templateNames) {
     printModelCameos();
-    // GeneralsX @refactor fnc12 15/12/2026 The list split by listItems, not by a copy of it.
+    // END @refactor fnc12 15/12/2026 The list split by listItems, not by a copy of it.
     const std::vector<std::string> names = listItems(templateNames);
     for (Object* object = TheGameLogic->getFirstObject(); object; object = object->getNextObject()) {
         const std::string_view templateName = object->getTemplate()->getName().str();
-        // GeneralsX @feature fnc12 07/12/2026 "*": every object.
+        // END @feature fnc12 07/12/2026 "*": every object.
         const Bool all = std::find(names.begin(), names.end(), std::string_view("*")) != names.end();
         if (all || std::find(names.begin(), names.end(), templateName) != names.end()) {
             printListedObject(*object);
@@ -1128,7 +1128,7 @@ static void printListedObjects(std::string_view templateNames) {
     fflush(stderr);
 }
 
-// GeneralsX @feature fnc12 07/12/2026 -testMapCrcTrace: an XferCRC that also prints every value it adds, with the
+// END @feature fnc12 07/12/2026 -testMapCrcTrace: an XferCRC that also prints every value it adds, with the
 // snapshot (by its class) and the part of the logic CRC it belongs to. Two platforms' traces of the same frame are
 // diffed line by line: the first different line is the field that parts them. Read only, as XferCRC is.
 class CrcTraceXfer : public XferCRC {
@@ -1262,7 +1262,7 @@ static Bool isCrcLogFrame(UnsignedInt frame) {
     return frame >= first && frame <= last;
 }
 
-// GeneralsX @feature fnc12 07/12/2026 After a logic frame: -testMapCrcLog's and -testMapCrcTrace's lines. Read only.
+// END @feature fnc12 07/12/2026 After a logic frame: -testMapCrcLog's and -testMapCrcTrace's lines. Read only.
 static void printFrameCrc() {
     const UnsignedInt frame = TheGameLogic->getFrame();
     if (isCrcLogFrame(frame)) {
@@ -1308,7 +1308,7 @@ static void printFrameCrc() {
     fflush(stderr);
 }
 
-// GeneralsX @feature fnc12 01/12/2026 How the map was read (END-TRIGGERS-DESIGN.md 7.4): as an END
+// END @feature fnc12 01/12/2026 How the map was read (END-TRIGGERS-DESIGN.md 7.4): as an END
 // map file or converted from an EA map, its ini rows, strings and files, and its END and legacy
 // identities.
 void TestMap::printEndMap() {
@@ -1354,11 +1354,11 @@ void TestMap::printEndMap() {
     fflush(stderr);
 }
 
-// GeneralsX @feature fnc12 06/12/2026 -testMapRallyPoint "name,x,y,frame": its parts.
+// END @feature fnc12 06/12/2026 -testMapRallyPoint "name,x,y,frame": its parts.
 static std::vector<std::string> rallyPointFields() {
     std::vector<std::string> fields;
     std::string field;
-    // GeneralsX @refactor fnc12 08/12/2026 The setting walked as a std::string_view, not a char pointer.
+    // END @refactor fnc12 08/12/2026 The setting walked as a std::string_view, not a char pointer.
     for (const char character: std::string_view(TestMap::s_settings.rallyPoint.str())) {
         if (character == ',') {
             fields.push_back(field);
@@ -1371,11 +1371,11 @@ static std::vector<std::string> rallyPointFields() {
     return fields;
 }
 
-// GeneralsX @feature fnc12 07/12/2026 A list "a,b,c;d,e,f" of -testMapBuild or -testMapLookAt as its orders, each split at its commas.
+// END @feature fnc12 07/12/2026 A list "a,b,c;d,e,f" of -testMapBuild or -testMapLookAt as its orders, each split at its commas.
 static std::vector<std::vector<std::string>> orderList(const AsciiString& setting) {
     std::vector<std::vector<std::string>> orders(1);
     orders.back().emplace_back();
-    // GeneralsX @refactor fnc12 11/12/2026 A string_view's characters, not a const char* walked by hand.
+    // END @refactor fnc12 11/12/2026 A string_view's characters, not a const char* walked by hand.
     for (const char character: std::string_view(setting.str())) {
         if (character == ';') {
             orders.emplace_back();
@@ -1397,7 +1397,7 @@ static UnsignedInt rallyPointFrame() {
 Bool TestMap::runFrames(UnsignedInt frames) {
     try {
         // The first updates run the new game message, which loads the map, and its first frame.
-        // GeneralsX @feature fnc12 02/12/2026 Each frame passes the message stream on to the command list
+        // END @feature fnc12 02/12/2026 Each frame passes the message stream on to the command list
         // as GameEngine::update does, so the logic CRC messages reach the recorder and the game's replay
         // (the replay of a -headless test map) has them: replay playback compares them.
         for (Int i = 0; i < 10 && TheGameLogic->getFrame() < 1 && !TheGameEngine->getQuitting(); ++i) {
@@ -1419,7 +1419,7 @@ Bool TestMap::runFrames(UnsignedInt frames) {
         }
         Bool saved = FALSE;
         Bool rallied = s_settings.rallyPoint.isEmpty();
-        // GeneralsX @feature fnc12 07/12/2026 -testMapRealTime: each frame starts at its time of a game at normal speed.
+        // END @feature fnc12 07/12/2026 -testMapRealTime: each frame starts at its time of a game at normal speed.
         const std::chrono::steady_clock::duration frameDuration =
             std::chrono::microseconds(1000000 / LOGICFRAMES_PER_SECOND);
         std::chrono::steady_clock::time_point nextFrame = std::chrono::steady_clock::now();
@@ -1440,7 +1440,7 @@ Bool TestMap::runFrames(UnsignedInt frames) {
                     return FALSE;
                 }
             }
-            // GeneralsX @feature fnc12 07/12/2026 A headless frame is a frame of the frame hitch log too
+            // END @feature fnc12 07/12/2026 A headless frame is a frame of the frame hitch log too
             // (Common/FrameHitchLog.h): the logic's stalls of a test map are found without a window.
             TheFrameHitchLog.beginFrame();
             TheGameClient->updateHeadless();
@@ -1453,7 +1453,7 @@ Bool TestMap::runFrames(UnsignedInt frames) {
             printFrameCrc();
         }
     } catch (const INIException& e) {
-        // GeneralsX @feature fnc12 02/12/2026 A malformed map ends the game here as GameEngine::execute
+        // END @feature fnc12 02/12/2026 A malformed map ends the game here as GameEngine::execute
         // ends it in a windowed game (a map.ini, or an END map's trigger rows, END-TRIGGERS-DESIGN.md 10.1).
         fprintf(stderr, "TEST_MAP error: the map load failed: %s\n", e.mFailureMessage ? e.mFailureMessage : "");
         fflush(stderr);
@@ -1496,7 +1496,7 @@ void TestMap::sendBuildOrders(UnsignedInt frame) {
         const CommandButton* button =
             TheControlBar ? TheControlBar->findCommandButton(AsciiString(order.at(1).c_str())) : nullptr;
         const ThingTemplate* unit = button ? button->getThingTemplate() : nullptr;
-        // GeneralsX @feature fnc12 13/12/2026 "dozer,button,frame,x,y": a dozer's construct button and where the structure
+        // END @feature fnc12 13/12/2026 "dozer,button,frame,x,y": a dozer's construct button and where the structure
         // goes, sent as the click on the ground sends it (PlaceEventTranslator: MSG_DOZER_CONSTRUCT).
         if (order.size() == 5) {
             sendConstructionOrder(
@@ -1647,7 +1647,7 @@ void TestMap::printRoads(UnsignedInt frame) {
     fflush(stderr);
 }
 
-// GeneralsX @feature fnc12 07/12/2026 What the cursor shows for an attack (WeaponSet's CanAttackResult).
+// END @feature fnc12 07/12/2026 What the cursor shows for an attack (WeaponSet's CanAttackResult).
 static std::string_view canAttackName(CanAttackResult canAttackResult) {
     switch (canAttackResult) {
         case ATTACKRESULT_NOT_POSSIBLE:
@@ -1739,7 +1739,7 @@ void TestMap::sendAttackOrders(UnsignedInt frame) {
 }
 
 // Each weapon's last shot frame as seen at the previous logic frame, by object and slot.
-// GeneralsX @feature fnc12 15/12/2026 -testMapSelect and -testMapMove: a drag selection and a right click on the ground,
+// END @feature fnc12 15/12/2026 -testMapSelect and -testMapMove: a drag selection and a right click on the ground,
 // with the voices the player hears (the owner's playtest of 15/12/2026: two move voices at once).
 void TestMap::sendSelectAndMoveOrders(UnsignedInt frame) {
     for (const std::vector<std::string>& order: orderList(s_settings.select)) {
@@ -1941,7 +1941,7 @@ void TestMap::printTrackedObjects(UnsignedInt frame) {
             continue;
         }
         const Coord3D& position = *object->getPosition();
-        // GeneralsX @feature fnc12 15/12/2026 z=, ground_z= and water_z= (the terrain's and the water's height there,
+        // END @feature fnc12 15/12/2026 z=, ground_z= and water_z= (the terrain's and the water's height there,
         // the water's 0 where there is none): a dying ship sinks under the water, a wreck on land stays on the ground.
         Real waterZ = 0.0f;
         Real groundZ = 0.0f;
@@ -1954,7 +1954,7 @@ void TestMap::printTrackedObjects(UnsignedInt frame) {
         const Player* player = object->getControllingPlayer();
         const ContainModuleInterface* contain = object->getContain();
         const Team* team = object->getTeam();
-        // GeneralsX @feature fnc12 15/12/2026 model_conditions=: the drawable's model condition flags by name, joined
+        // END @feature fnc12 15/12/2026 model_conditions=: the drawable's model condition flags by name, joined
         // with "+" ("-": none or no drawable), what a script's NAMED_SET_MODEL_CONDITION changed.
         std::string modelConditions;
         if (const Drawable* drawable = object->getDrawable()) {
@@ -1971,7 +1971,7 @@ void TestMap::printTrackedObjects(UnsignedInt frame) {
         if (modelConditions.empty()) {
             modelConditions = "-";
         }
-        // GeneralsX @feature fnc12 15/12/2026 using_ability=: the object is using a special ability
+        // END @feature fnc12 15/12/2026 using_ability=: the object is using a special ability
         // (OBJECT_STATUS_IS_USING_ABILITY: SpecialAbilityUpdate::startPreparation set it, a capture has begun).
         fprintf(stderr,
                 "TEST_MAP track_object frame=%u id=%u template=%s player_name='%s' x=%.1f y=%.1f over_water=%s "
@@ -2029,7 +2029,7 @@ Bool TestMap::saveAndLoad() {
         }
         fileName = saveResult.filename;
     }
-    // GeneralsX @feature fnc12 08/12/2026 The END version the save names, read back from the file as the load menu
+    // END @feature fnc12 08/12/2026 The END version the save names, read back from the file as the load menu
     // reads it (GameState::getSaveGameInfoFromFile throws on a file it cannot read).
     SaveGameInfo savedGameInfo;
     try {
@@ -2046,7 +2046,7 @@ Bool TestMap::saveAndLoad() {
     availableGameInfo.prev = nullptr;
     const SaveCode loadCode = TheGameState->loadGame(availableGameInfo);
     if (loadCode != SC_OK) {
-        // GeneralsX @feature fnc12 08/12/2026 With the player's reason, when the load gave one.
+        // END @feature fnc12 08/12/2026 With the player's reason, when the load gave one.
         fprintf(stderr,
                 "TEST_MAP error: loading the save of frame %u failed (code %d) reason='%s'\n",
                 frame,
@@ -2096,20 +2096,20 @@ Int TestMap::runHeadless() {
     }
     printHeadlessDetails();
 #if RTS_ZEROHOUR
-    // GeneralsX @feature fnc12 02/12/2026 The END triggers: the variables and each trigger's state.
+    // END @feature fnc12 02/12/2026 The END triggers: the variables and each trigger's state.
     TheEndTriggers->printTestLines();
 #endif
-    // GeneralsX @feature fnc12 01/12/2026 The logic CRC after the last frame: two builds that load a
+    // END @feature fnc12 01/12/2026 The logic CRC after the last frame: two builds that load a
     // map the same way give the same value for the same seed and frames.
     fprintf(stderr,
             "TEST_MAP logic_crc frame=%u crc=%08X\n",
             TheGameLogic->getFrame(),
             TheGameLogic->getCRC(CRC_RECALC));
-    // GeneralsX @feature fnc12 04/12/2026 After the CRC: the cells are only read.
+    // END @feature fnc12 04/12/2026 After the CRC: the cells are only read.
     if (s_settings.cells.isNotEmpty()) {
         printCells(s_settings.cells.str());
     }
-    // GeneralsX @feature fnc12 05/12/2026 After the CRC: the objects are only read.
+    // END @feature fnc12 05/12/2026 After the CRC: the objects are only read.
     if (s_settings.listObjects.isNotEmpty()) {
         printListedObjects(s_settings.listObjects.str());
     }
@@ -2119,7 +2119,7 @@ Int TestMap::runHeadless() {
     if (s_settings.musicScripts) {
         printMusicScripts();
     }
-    // GeneralsX @feature fnc12 02/12/2026 The replay of the game ends here, with its frame count, as a
+    // END @feature fnc12 02/12/2026 The replay of the game ends here, with its frame count, as a
     // game that is quit ends it (a test replay can be recorded headless: Tests/replays/macos/README.md).
     if (TheRecorder != nullptr && TheRecorder->getMode() == RECORDERMODETYPE_RECORD) {
         TheRecorder->stopRecording();

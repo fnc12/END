@@ -447,7 +447,7 @@ void PlayerList::xfer(Xfer* xfer) {
 /** Load post process */
 // ------------------------------------------------------------------------------------------------
 void PlayerList::loadPostProcess() {
-    // GeneralsX @bugfix fnc12 04/12/2026 A loaded game maps its players to the slots of the game info the save
+    // END @bugfix fnc12 04/12/2026 A loaded game maps its players to the slots of the game info the save
     // restored, as newGame() does. Before, every player's slot was left at 255 after a load, so nothing found a
     // player's slot (the CRC check of a replay that starts from a save compared no CRC at all).
     m_slotIndices.fill(-1);

@@ -60,7 +60,7 @@ void DefaultProductionExitUpdate::exitObjectViaDoor(Object* newObj, ExitDoorType
     if (creationObject) {
         const DefaultProductionExitUpdateModuleData* md = getDefaultProductionExitUpdateModuleData();
 
-        // GeneralsX @refactor fnc12 06/12/2026 const.
+        // END @refactor fnc12 06/12/2026 const.
         const Real exitAngle = creationObject->getOrientation();
         const Matrix3D* transform = creationObject->getTransformMatrix();
         Vector3 loc;
@@ -98,7 +98,7 @@ void DefaultProductionExitUpdate::exitObjectViaDoor(Object* newObj, ExitDoorType
         AIUpdateInterface* ai = newObj->getAIUpdateInterface();
         if (m_rallyPointExists) {
             tmp = m_rallyPoint;
-            // GeneralsX @bugfix fnc12 06/12/2026 A ship made on the water has no locomotor chosen yet, so it was not
+            // END @bugfix fnc12 06/12/2026 A ship made on the water has no locomotor chosen yet, so it was not
             // "doing ground movement" and never went on to its shipyard's rally point: a unit that moves on water goes
             // there too (no game unit made by a factory does).
             const Bool movesOnWater = ai && (ai->getLocomotorSet().getValidSurfaces() & LOCOMOTORSURFACE_WATER) != 0;

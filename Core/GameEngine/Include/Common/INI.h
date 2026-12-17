@@ -154,7 +154,7 @@ class MultiIniFieldParse {
 //-------------------------------------------------------------------------------------------------
 /** Function typedef for parsing INI types blocks */
 //-------------------------------------------------------------------------------------------------
-// GeneralsX @refactor fnc12 07/12/2026 using, not typedef (the project's style rule).
+// END @refactor fnc12 07/12/2026 using, not typedef (the project's style rule).
 using INIBlockParse = void (*)(INI* ini);
 typedef void (*BuildMultiIniFieldProc)(MultiIniFieldParse& p);
 
@@ -195,7 +195,7 @@ class INI {
     // Throws if the INI file is not found or is not read correctly.
     UnsignedInt load(AsciiString filename, INILoadType loadType, Xfer* pXfer);
 
-    // GeneralsX @feature fnc12 01/12/2026 Load INI text held in memory, like a file of that text: a
+    // END @feature fnc12 01/12/2026 Load INI text held in memory, like a file of that text: a
     // map's map.ini and solo.ini rows of its END map content (END-TRIGGERS-DESIGN.md 7.4). sourceName
     // stands for the file name in error messages (the map and the row name).
     // Throws if the text is not read correctly.
@@ -226,7 +226,7 @@ class INI {
     static void parseWaterTransparencyDefinition(INI* ini);
     static void parseWeatherDefinition(INI* ini);
     static void parseMappedImageDefinition(INI* ini);
-    // GeneralsX @feature fnc12 07/12/2026 A MappedImage drawn from models (GameClient/ModelCameoCollection.h).
+    // END @feature fnc12 07/12/2026 A MappedImage drawn from models (GameClient/ModelCameoCollection.h).
     static void parseModelCameoDefinition(INI* ini);
     static void parseArmorDefinition(INI* ini);
     static void parseDamageFXDefinition(INI* ini);
@@ -435,7 +435,7 @@ class INI {
 
     void readLine();
 
-    // GeneralsX @refactor fnc12 01/12/2026 The buffer owns itself (no delete[]).
+    // END @refactor fnc12 01/12/2026 The buffer owns itself (no delete[]).
     std::unique_ptr<char[]> m_readBuffer;  ///< internal read buffer
     unsigned m_readBufferNext;  ///< next char in read buffer
     unsigned m_readBufferUsed;  ///< number of bytes in read buffer

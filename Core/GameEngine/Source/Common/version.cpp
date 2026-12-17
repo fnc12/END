@@ -332,7 +332,7 @@ UnicodeString Version::getUnicodeProductAuthor() const {
     return getUnicodeBuildUserOrGitCommitAuthorName();
 }
 
-// GeneralsX @bugfix fnc12 10/12/2026 The END version (EndVersionText: "END 0.1.0 (<commit>)"), not GeneralsX's product
+// END @bugfix fnc12 10/12/2026 The END version (EndVersionText: "END 0.1.0 (<commit>)"), not GeneralsX's product
 // string: that one named the author of the last commit ("GeneralsX ~3533 By <name>") in the Options menu's version line,
 // as it did in the title bar (GameEngine.cpp).
 UnicodeString Version::getUnicodeProductString() const {
@@ -412,7 +412,7 @@ UnicodeString Version::buildUnicodeGitCommitTime() {
 }
 
 // GeneralsX @tweak FelipeBraz 13/09/2026 Support SemVer release tags and legacy tags in project watermark
-// GeneralsX @feature fnc12 08/12/2026 The watermark is the END version, "END 0.1.0 (<commit>)": the main menu's
+// END @feature fnc12 08/12/2026 The watermark is the END version, "END 0.1.0 (<commit>)": the main menu's
 // corner says which build a player runs (a screenshot of a bug names it).
 UnicodeString Version::getUnicodeProjectWatermark() const {
     return getUnicodeEndVersion();

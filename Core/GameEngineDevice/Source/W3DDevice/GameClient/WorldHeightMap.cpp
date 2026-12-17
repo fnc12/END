@@ -1083,13 +1083,13 @@ Bool WorldHeightMap::ParseBlendTileDataChunk(DataChunkInput& file, DataChunkInfo
 
 /** Function to read in the tiles for a texture class. */
 void WorldHeightMap::readTexClass(TXTextureClass* texClass, TileData** tileData) {
-    // GeneralsX @feature fnc12 13/12/2026 The tiles' pixels only make the terrain's texture (and the radar's colors);
+    // END @feature fnc12 13/12/2026 The tiles' pixels only make the terrain's texture (and the radar's colors);
     // a slim headless game draws neither and keeps no tiles (about 190 MB on Hormuz, whose tiles are 256 pixels).
     if (TheGlobalData != nullptr && TheGlobalData->isHeadlessSlim()) {
         return;
     }
 
-    // GeneralsX @refactor fnc12 13/12/2026 Without the unused path buffer.
+    // END @refactor fnc12 13/12/2026 Without the unused path buffer.
     File* theFile = nullptr;
 
     // get the file from the description in TheTerrainTypes
@@ -1416,7 +1416,7 @@ Bool WorldHeightMap::ParseObjectData(DataChunkInput& file, DataChunkInfo* info, 
 
 // Targa format:  Header
 
-// GeneralsX @refactor fnc12 07/12/2026 A struct, not a typedef of an unnamed one (the same type).
+// END @refactor fnc12 07/12/2026 A struct, not a typedef of an unnamed one (the same type).
 struct TTargaHeader {
     UnsignedByte idLength;
     UnsignedByte colorMapType;  // 0 = rgb, 1 = indexed.
@@ -1700,7 +1700,7 @@ Bool WorldHeightMap::readTiles(InputStream* pStr, TileData** tiles, Int numRows,
 Int WorldHeightMap::updateTileTexturePositions(Int* edgeHeight) {
     Int i, j;
     Int maxHeight = 0;
-    // GeneralsX @feature fnc12 08/12/2026 A narrower atlas (TheTerrainTextureWidth, TerrainTex.h) keeps its 4 pixel
+    // END @feature fnc12 08/12/2026 A narrower atlas (TheTerrainTextureWidth, TerrainTex.h) keeps its 4 pixel
     // border around each texture class: the gap between the slots grows with the reduction, so at 2048 the slots are
     // EA's own (64 px tiles, 8 px apart), and mip levels and anisotropic filtering do not reach the next class (with
     // the full-width gap scaled down, 1 pixel, they did: dark seams along the tiles). Fewer slots per row then
@@ -2003,7 +2003,7 @@ Bool WorldHeightMap::getUVForTileIndex(Int ndx, Short tileNdx, float U[4], float
         if (nU == 0.0) {
             return false;  // missing texture.
         }
-        // GeneralsX @bugfix fnc12 07/12/2026 No terrain atlas (its D3D texture could not be made, or the device made it
+        // END @bugfix fnc12 07/12/2026 No terrain atlas (its D3D texture could not be made, or the device made it
         // narrower than TEXTURE_WIDTH: TerrainTextureClass::update returned 0): no cliff UVs either. The integer
         // TEXTURE_WIDTH/m_terrainTexHeight below divided by zero (a crash on loading a map with cliffs).
         if (m_terrainTexHeight <= 0) {
@@ -2521,10 +2521,10 @@ TextureClass* WorldHeightMap::getTerrainTexture() {
         REF_PTR_RELEASE(m_alphaEdgeTex);
         m_alphaEdgeTex = MSGNEW("WorldHeightMap_getTerrainTexture") AlphaEdgeTextureClass(pow2Height);
         m_alphaEdgeHeight = m_alphaEdgeTex->update(this);
-        // GeneralsX @feature fnc12 07/12/2026 The atlases are big since the HD terrain (TILE_PIXEL_EXTENT 256,
+        // END @feature fnc12 07/12/2026 The atlases are big since the HD terrain (TILE_PIXEL_EXTENT 256,
         // TEXTURE_WIDTH 8192): say how big, so a failed creation (a 32-bit process out of address space, a device
         // whose texture size limit is smaller) can be told from the log. Bytes of the top level (16 and 32 bit).
-        // GeneralsX @feature fnc12 08/12/2026 The sizes the GPU gets: TheTerrainTextureWidth wide (TerrainTex.h).
+        // END @feature fnc12 08/12/2026 The sizes the GPU gets: TheTerrainTextureWidth wide (TerrainTex.h).
         const Int reduction = TEXTURE_WIDTH / TheTerrainTextureWidth;
         const long long terrainAtlasDeviceHeight = std::max(1, terrainAtlasHeight / reduction);
         const long long edgeAtlasDeviceHeight = std::max(1, pow2Height / reduction);
@@ -2753,7 +2753,7 @@ void WorldHeightMap::getTerrainColorAt(Real x, Real y, RGBColor* pColor) {
     }
 }
 
-// GeneralsX @performance fnc12 14/12/2026 Returns a reference (to the texture class name or the empty string), not a copy.
+// END @performance fnc12 14/12/2026 Returns a reference (to the texture class name or the empty string), not a copy.
 const AsciiString& WorldHeightMap::getTerrainNameAt(Real x, Real y) {
     Int xIndex = REAL_TO_INT_FLOOR(x / MAP_XY_FACTOR);
     Int yIndex = REAL_TO_INT_FLOOR(y / MAP_XY_FACTOR);
@@ -2870,7 +2870,7 @@ void WorldHeightMap::setupAlphaTiles() {
     if (m_alphaTiles[0] != nullptr) {
         return;
     }
-    // GeneralsX @feature fnc12 13/12/2026 The blend masks are texture pixels too (see readTexClass).
+    // END @feature fnc12 13/12/2026 The blend masks are texture pixels too (see readTexClass).
     if (TheGlobalData != nullptr && TheGlobalData->isHeadlessSlim()) {
         return;
     }

@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @bugfix fnc12 10/12/2026 A key a message box answers (GameClient/EscapeRouting.h, messageBoxButton).
+// END @bugfix fnc12 10/12/2026 A key a message box answers (GameClient/EscapeRouting.h, messageBoxButton).
 
 #pragma once
 

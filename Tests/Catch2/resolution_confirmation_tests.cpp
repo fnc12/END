@@ -1,4 +1,4 @@
-// GeneralsX @bugfix fnc12 11/12/2026 The "keep this resolution?" dialog counts down and then reverts
+// END @bugfix fnc12 11/12/2026 The "keep this resolution?" dialog counts down and then reverts
 // (Core/GameEngine/Include/GameClient/ResolutionConfirmation.h).
 #include <catch2/catch_all.hpp>
 

@@ -494,7 +494,7 @@ void IMEManager::init() {
     m_oldContext = ImmGetContext(ApplicationHWnd);
     m_disabled = 0;
 
-    // GeneralsX @bugfix fnc12 26/11/2026 The candidate and status windows are created on the first attach, not here.
+    // END @bugfix fnc12 26/11/2026 The candidate and status windows are created on the first attach, not here.
     // Only Windows has an IME manager, and loading its windows during engine init allocated name keys
     // (IMECandidateWindow.wnd:TextArea, ...) that no other platform has, so every later key, player0 included,
     // was 3 higher on Windows than on macOS and Linux.

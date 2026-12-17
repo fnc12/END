@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 10/12/2026 The words of the "Where is Zero Hour?" dialog in English and Russian, chosen by
+// END @feature fnc12 10/12/2026 The words of the "Where is Zero Hour?" dialog in English and Russian, chosen by
 // the system's language: the dialog comes before the game's data, so EA's text (and its language) is not there yet.
 // UTF-8 for the system's dialogs. No long dashes (the owner's rule for END's text). Standalone:
 // Tests/Catch2/game_data_startup_tests.cpp.

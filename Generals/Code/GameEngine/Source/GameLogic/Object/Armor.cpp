@@ -89,7 +89,7 @@ ArmorTemplate::parseArmorCoefficients(INI* ini, void* instance, void* /* store *
         return;
     }
 
-    // GeneralsX @bugfix fnc12 20/11/2026 Unknown damage type names (mods use e.g. "HEAL" or
+    // END @bugfix fnc12 20/11/2026 Unknown damage type names (mods use e.g. "HEAL" or
     // "Surrender") are skipped. The original code wrote them to m_damageCoefficient[-1]
     // (out of bounds); the strict scanIndexList variant throws and aborts the whole
     // Armor.ini, which stops such mods (Zero Hour Reborn) from loading at all.

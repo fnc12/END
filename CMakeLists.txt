@@ -37,7 +37,7 @@ include(cmake/config-vcpkg.cmake)
 # Top level project, doesn't really affect anything.
 project(genzh LANGUAGES C CXX)
 
-# GeneralsX @feature fnc12 27/11/2026 Objective-C++ for the macOS trackpad monitor
+# END @feature fnc12 27/11/2026 Objective-C++ for the macOS trackpad monitor
 # (Core/GameEngineDevice/Source/SDL3Device/Common/MacTrackpad.mm).
 if(APPLE)
     enable_language(OBJCXX)
@@ -201,7 +201,7 @@ if(RTS_BUILD_OPTION_BENCHMARKS)
     add_subdirectory(Benchmarks)
 endif()
 
-# GeneralsX @build fnc12 21/11/2026 Unit tests (Catch2), off by default
+# END @build fnc12 21/11/2026 Unit tests (Catch2), off by default
 option(GENERALSX_BUILD_TESTS "Build unit tests (Tests/Catch2, Catch2)" OFF)
 if(GENERALSX_BUILD_TESTS)
     enable_testing()

@@ -885,7 +885,7 @@ static void saveOptions() {
     // MUST NEVER ADD ANOTHER OPTION HERE AT THE END !
 }
 
-// GeneralsX @feature fnc12 10/12/2026 GENERALSX OPTIONS: opens GeneralsX's own settings (GeneralsXMenu.wnd) over this
+// END @feature fnc12 10/12/2026 GENERALSX OPTIONS: opens GeneralsX's own settings (GeneralsXMenu.wnd) over this
 // menu; the owner's decision of 10/12/2026 moved them here from a button of their own in the main menu. The button is
 // made here, not in OptionsMenu.wnd (EA's file, from the player's data): a copy of BACK in the title row
 // (GameClient/OptionsMenuGeneralsXButton.h).
@@ -1403,7 +1403,7 @@ void OptionsMenuInit(WindowLayout* layout, void* userData) {
     // set the gamma slider
     GadgetSliderSetPosition(sliderGamma, REAL_TO_INT(pref->getGammaValue()));
 
-    // GeneralsX @feature fnc12 10/12/2026 GENERALSX OPTIONS (createGeneralsXOptionsButton), made once per layout.
+    // END @feature fnc12 10/12/2026 GENERALSX OPTIONS (createGeneralsXOptionsButton), made once per layout.
     {
         const OptionsMenuGeneralsXButton optionsMenuGeneralsXButton;
         buttonGeneralsXOptionsID =
@@ -1456,7 +1456,7 @@ void OptionsMenuInit(WindowLayout* layout, void* userData) {
             textEntryFirewallPortOverride->winEnable(FALSE);
         }
 
-        // GeneralsX @feature fnc12 10/12/2026 GeneralsX's settings are changed before a game, as they were from the
+        // END @feature fnc12 10/12/2026 GeneralsX's settings are changed before a game, as they were from the
         // main menu (the camera's height and the draw distance would change in the middle of a match).
         if (buttonGeneralsXOptions) {
             buttonGeneralsXOptions->winEnable(FALSE);
@@ -1667,7 +1667,7 @@ OptionsMenuSystem(GameWindow* window, UnsignedInt msg, WindowMsgData mData1, Win
             } else if (controlID == buttonKeyboardOptionsMenu) {
                 TheShell->push("Menus/KeyboardOptionsMenu.wnd");
             }
-            // GeneralsX @feature fnc12 10/12/2026 GENERALSX OPTIONS: GeneralsX's settings over this menu, which they hide
+            // END @feature fnc12 10/12/2026 GENERALSX OPTIONS: GeneralsX's settings over this menu, which they hide
             // until they close (GeneralsXMenu.cpp).
             else if (controlID == buttonGeneralsXOptionsID) {
                 GeneralsXMenuOpen();
@@ -1706,7 +1706,7 @@ OptionsMenuSystem(GameWindow* window, UnsignedInt msg, WindowMsgData mData1, Win
             } else if (controlID == buttonFirewallRefreshID) {
                 // setting the behavior to unknown will force the firewall helper to detect the firewall behavior
                 // the next time we log into gamespy/WOL/whatever.
-                // GeneralsX @refactor fnc12 10/12/2026 Style: formatted into an AsciiString, no C array (AGENTS.md).
+                // END @refactor fnc12 10/12/2026 Style: formatted into an AsciiString, no C array (AGENTS.md).
                 TheWritableGlobalData->m_firewallBehavior = FirewallHelperClass::FIREWALL_TYPE_UNKNOWN;
                 AsciiString firewallBehavior;
                 firewallBehavior.format("%d", (Int)TheGlobalData->m_firewallBehavior);

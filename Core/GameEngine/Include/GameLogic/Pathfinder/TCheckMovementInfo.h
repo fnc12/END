@@ -22,7 +22,7 @@
 #include "Common/GameType.h"
 #include "GameLogic/LocomotorSurfaceTypeMask.h"
 
-// GeneralsX @refactor fnc12 14/12/2026 Moved out of AIPathfind.cpp into its own header (one type per file), so
+// END @refactor fnc12 14/12/2026 Moved out of AIPathfind.cpp into its own header (one type per file), so
 // MovementCheckCache can keep its answers. Unchanged otherwise.
 /// What Pathfinder::checkForMovement is asked about one cell (input) and what it found there (output).
 struct TCheckMovementInfo {

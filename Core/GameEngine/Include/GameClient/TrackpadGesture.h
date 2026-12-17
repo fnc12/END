@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 27/11/2026 Native macOS trackpad camera control.
+// END @feature fnc12 27/11/2026 Native macOS trackpad camera control.
 //
 // The decisions behind trackpad camera control, as small pure functions so the unit tests
 // (Tests/Catch2/trackpad_gesture_tests.cpp) can check them without the game:
@@ -152,7 +152,7 @@ namespace TrackpadGesture {
         return currentHeight * (1.0f / scale - 1.0f);
     }
 
-    // GeneralsX @feature fnc12 27/11/2026 Pinch zoom anchored at the cursor.
+    // END @feature fnc12 27/11/2026 Pinch zoom anchored at the cursor.
     //
     // A pinch zooms about the point under the cursor, like maps in every Mac app: the terrain point
     // under the cursor stays under it. The view does it in three steps (W3DView::zoomAt):

@@ -84,7 +84,7 @@ class ChunkInputStream : public InputStream {
     virtual Bool eof() = 0;
 };
 
-// GeneralsX @refactor fnc12 01/12/2026 CachedFileInputStream moved to its own header (one type per file).
+// END @refactor fnc12 01/12/2026 CachedFileInputStream moved to its own header (one type per file).
 #include "Common/CachedFileInputStream.h"
 
 /** An instance of InputStream that uses a FILE* to read data. */

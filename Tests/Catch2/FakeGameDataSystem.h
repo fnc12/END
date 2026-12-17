@@ -1,4 +1,4 @@
-// GeneralsX @feature fnc12 08/12/2026 A made-up system for the Zero Hour data tests (Common/GameDataSystem.h): its
+// END @feature fnc12 08/12/2026 A made-up system for the Zero Hour data tests (Common/GameDataSystem.h): its
 // environment, registry, files and folders are maps the test fills in; files written land in the same map.
 
 #pragma once

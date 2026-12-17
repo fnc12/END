@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 07/12/2026 A timed phase of the frame hitch log (see FrameHitchScope.h).
+// END @feature fnc12 07/12/2026 A timed phase of the frame hitch log (see FrameHitchScope.h).
 
 #include "PreRTS.h"  // This must go first in EVERY cpp file in the GameEngine
 

@@ -261,7 +261,7 @@ void WeaponSet::xfer(Xfer* xfer) {
             }
             xfer->xferSnapshot(m_weapons[i]);
         }
-        // GeneralsX @bugfix fnc12 04/12/2026 A slot the save has empty is empty after the load too. The object's
+        // END @bugfix fnc12 04/12/2026 A slot the save has empty is empty after the load too. The object's
         // constructor filled the slots from its default weapon set, so a slot the game had emptied (a Dozer's mine
         // disarming weapon) came back with a weapon after a load, and the loaded game played on differently.
         else if (xfer->getXferMode() == XFER_LOAD && m_weapons[i] != nullptr) {
@@ -375,7 +375,7 @@ void WeaponSet::updateWeaponSet(const Object* obj) {
         flags.set(f);
     }
 
-    // GeneralsX @refactor fnc12 04/12/2026 std::array, not a C array (its size is the slot count).
+    // END @refactor fnc12 04/12/2026 std::array, not a C array (its size is the slot count).
     static constexpr std::array<ModelConditionFlagType, WEAPONSLOT_COUNT> Using = {MODELCONDITION_USING_WEAPON_A,
                                                                                    MODELCONDITION_USING_WEAPON_B,
                                                                                    MODELCONDITION_USING_WEAPON_C};
@@ -426,7 +426,7 @@ void WeaponSet::weaponSetOnWeaponBonusChange(const Object* source) {
 }
 
 //-------------------------------------------------------------------------------------------------
-// GeneralsX @refactor fnc12 07/12/2026 No abbreviation: source, not obj.
+// END @refactor fnc12 07/12/2026 No abbreviation: source, not obj.
 Bool WeaponSet::isAnyWithinTargetPitch(const Object* source, const Object* victim) const {
     if (!m_hasPitchLimit) {
         return true;
@@ -704,7 +704,7 @@ CanAttackResult WeaponSet::getAbleToUseWeaponAgainstTarget(AbleToAttackType atta
 
         //If we don't have a victim, we are force attacking a position. Because
         //of the weapon mask check preceding this, the attack is possible!
-        // GeneralsX @feature fnc12 07/12/2026 Unless a weapon whose pitch limits apply to the ground cannot reach it.
+        // END @feature fnc12 07/12/2026 Unless a weapon whose pitch limits apply to the ground cannot reach it.
         if (!victim) {
             return isAnyWithinTargetPitch(*source, *pos) ? okResult : ATTACKRESULT_INVALID_SHOT;
         }

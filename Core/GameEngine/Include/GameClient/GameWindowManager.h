@@ -343,11 +343,11 @@ class GameWindowManager : public SubsystemInterface {
 
     virtual Int winSetModal(GameWindow* window);  ///< put at top of modal stack
     virtual Int winUnsetModal(GameWindow* window);  ///< take window off the modal stack from anywhere in the stack
-    // GeneralsX @feature fnc12 27/11/2026 Trackpad gestures leave the camera alone while a modal window is up.
+    // END @feature fnc12 27/11/2026 Trackpad gestures leave the camera alone while a modal window is up.
     Bool winIsModalActive() const {
         return m_modalHead != nullptr;
     }
-    // GeneralsX @bugfix fnc12 10/12/2026 The modal window on top (a message box answers Esc and Enter,
+    // END @bugfix fnc12 10/12/2026 The modal window on top (a message box answers Esc and Enter,
     // GameClient/MessageBoxKeys.h); nullptr when none is up.
     GameWindow* winGetModalTop() const;
 

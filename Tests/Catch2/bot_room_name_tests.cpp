@@ -1,5 +1,5 @@
-// GeneralsX @feature fnc12 12/12/2026 The END bot host's lobby name (Common/BotRoomName.h).
-// GeneralsX @feature fnc12 13/12/2026 The room's title "[BOT] vs Hard AI · 1v1 · Straight to Hormuz" from its seats, and
+// END @feature fnc12 12/12/2026 The END bot host's lobby name (Common/BotRoomName.h).
+// END @feature fnc12 13/12/2026 The room's title "[BOT] vs Hard AI · 1v1 · Straight to Hormuz" from its seats, and
 // the host's short player name.
 #include <catch2/catch_all.hpp>
 

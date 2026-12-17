@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @bugfix fnc12 07/12/2026 See LegacyUserDataFolderMigration.h.
+// END @bugfix fnc12 07/12/2026 See LegacyUserDataFolderMigration.h.
 
 #include "LegacyUserDataFolderMigration.h"
 

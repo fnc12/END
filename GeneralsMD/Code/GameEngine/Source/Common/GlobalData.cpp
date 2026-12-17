@@ -1495,7 +1495,7 @@ GlobalData* GlobalData::newOverride() {
 }
 
 //-------------------------------------------------------------------------------------------------
-// GeneralsX @feature fnc12 13/12/2026 See m_headlessFullData.
+// END @feature fnc12 13/12/2026 See m_headlessFullData.
 Bool GlobalData::isHeadlessSlim() const {
     return m_headless && !m_headlessFullData;
 }
@@ -1576,7 +1576,7 @@ void GlobalData::parseGameDataDefinition(INI* ini) {
     TheWritableGlobalData->m_clientRetaliationModeEnabled = optionPref.getRetaliationModeEnabled();
     TheWritableGlobalData->m_doubleClickAttackMove = optionPref.getDoubleClickAttackMoveEnabled();
     TheWritableGlobalData->m_jpegQuality = optionPref.getJpegQuality();
-    // GeneralsX @feature fnc12 07/12/2026 The frame hitch log, when Options.ini turns it on (Common/FrameHitchLog.h).
+    // END @feature fnc12 07/12/2026 The frame hitch log, when Options.ini turns it on (Common/FrameHitchLog.h).
     TheFrameHitchLog.setOptionsThreshold(optionPref.getFrameHitchLogMilliseconds());
     TheWritableGlobalData->m_keyboardScrollFactor = optionPref.getScrollFactor();
     TheWritableGlobalData->m_drawScrollAnchor = optionPref.getDrawScrollAnchor();
@@ -1672,8 +1672,8 @@ void GlobalData::parseGameDataDefinition(INI* ini) {
 
     TheWritableGlobalData->m_xResolution = xres;
     TheWritableGlobalData->m_yResolution = yres;
-    // GeneralsX @bugfix fnc12 10/12/2026 Options.ini's resolution is the player's; a fresh install has none.
-    // GeneralsX @bugfix fnc12 11/12/2026 Whichever is read first, -xres/-yres stay the command line's.
+    // END @bugfix fnc12 10/12/2026 Options.ini's resolution is the player's; a fresh install has none.
+    // END @bugfix fnc12 11/12/2026 Whichever is read first, -xres/-yres stay the command line's.
     if (optionPref.find("Resolution") != optionPref.end() &&
         TheWritableGlobalData->m_resolutionSource != ResolutionSource::CommandLine) {
         TheWritableGlobalData->m_resolutionSource = ResolutionSource::OptionsFile;
@@ -1789,7 +1789,7 @@ UnsignedInt GlobalData::generateExeCRC() {
 AsciiString GlobalData::BuildUserDataPathFromRegistry() {
     AsciiString userDataDir;
 
-    // GeneralsX @feature fnc12 26/11/2026 GENERALSX_USER_DATA_DIR replaces the user data folder (Maps,
+    // END @feature fnc12 26/11/2026 GENERALSX_USER_DATA_DIR replaces the user data folder (Maps,
     // Replays, Options.ini), so replay tests run with a throwaway profile on every platform.
     const char* userDataOverride = getenv("GENERALSX_USER_DATA_DIR");
     if (userDataOverride && *userDataOverride) {
@@ -1815,7 +1815,7 @@ AsciiString GlobalData::BuildUserDataPathFromRegistry() {
     const DWORD KF_FLAG_DEFAULT = 0;
 #endif
 
-    // GeneralsX @refactor fnc12 07/12/2026 using, not typedef.
+    // END @refactor fnc12 07/12/2026 using, not typedef.
     using PFN_SHGetKnownFolderPath = HRESULT(WINAPI*)(const GUID& rfid, DWORD dwFlags, HANDLE hToken, PWSTR* ppszPath);
 
     AsciiString myDocumentsDirectory;
@@ -1862,7 +1862,7 @@ AsciiString GlobalData::BuildUserDataPathFromRegistry() {
             myDocumentsDirectory.concat('\\');
         }
 
-        // GeneralsX @bugfix fnc12 07/12/2026 The path is UTF-8 and the process reads narrow paths as UTF-8
+        // END @bugfix fnc12 07/12/2026 The path is UTF-8 and the process reads narrow paths as UTF-8
         // (app.manifest). Builds before that read it in the system's code page and used another folder when
         // it had letters outside ASCII (OneDrive's Documents in Russian): its saves, options and maps are
         // copied here, nothing is deleted.

@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @tweak fnc12 13/12/2026 The free blocks of a memory pool blob (GameMemory.cpp's MemoryPoolBlob), without
+// END @tweak fnc12 13/12/2026 The free blocks of a memory pool blob (GameMemory.cpp's MemoryPoolBlob), without
 // writing every block when the blob is made.
 //
 // EA's blob linked all its blocks into one free list when it was made: every page of the blob was written at once,

@@ -1837,7 +1837,7 @@ class AIAttackMoveStateMachine : public StateMachine {
 
   protected:
     // snapshot interface
-    // GeneralsX @refactor fnc12 07/12/2026 override without virtual.
+    // END @refactor fnc12 07/12/2026 override without virtual.
     void crc(Xfer* xfer) override;
     void xfer(Xfer* xfer) override;
     void loadPostProcess() override;
@@ -4988,7 +4988,7 @@ StateReturnType AIAttackFireWeaponState::update() {
             for (Int slot = PRIMARY_WEAPON; slot < WEAPONSLOT_COUNT; slot++) {
                 // were firing with all barrels
                 Weapon* weapon = obj->getWeaponInWeaponSlot((WeaponSlotType)slot);
-                // GeneralsX @feature fnc12 07/12/2026 Not a weapon whose pitch limits apply to the ground and cannot reach it
+                // END @feature fnc12 07/12/2026 Not a weapon whose pitch limits apply to the ground and cannot reach it
                 // (Weapon::isWithinTargetPitch; true for every retail weapon), as Object::fireCurrentWeapon does.
                 if (weapon && weapon->isWithinTargetPitch(*obj, *getMachineGoalPosition())) {
                     if (weapon->fireWeapon(obj, getMachineGoalPosition())) {  //fire() returns 'reloaded'
@@ -5660,7 +5660,7 @@ Object* AIAttackSquadState::chooseVictim() {
             // everyone picks the same unit
             const VecObjectPtr& objects = victimSquad->getLiveObjects();
             if (!objects.empty()) {
-                // GeneralsX @refactor fnc12 06/12/2026 .at(), not [] (the same element; checked non-empty above).
+                // END @refactor fnc12 06/12/2026 .at(), not [] (the same element; checked non-empty above).
                 return objects.at(0);
             }
 
@@ -6736,7 +6736,7 @@ StateReturnType AIHuntState::update() {
             victim = teamVictim;
         } else {
             // do NOT do line of sight check - we want to find everything
-            // GeneralsX @bugfix fnc12 06/12/2026 (tentative) A ground-bound hunter hunts only what it can get to or already
+            // END @bugfix fnc12 06/12/2026 (tentative) A ground-bound hunter hunts only what it can get to or already
             // reaches with its weapons (PartitionFilterReachableTarget): on a map split by water it stood at the shore.
             PartitionFilterReachableTarget reachableTarget(*owner);
             PartitionFilter* huntFilter = reachableTarget.appliesTo() ? &reachableTarget : nullptr;

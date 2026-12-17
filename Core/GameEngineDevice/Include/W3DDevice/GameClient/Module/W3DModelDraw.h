@@ -68,7 +68,7 @@ enum GameLODLevel CPP_11( : Int);
 //-------------------------------------------------------------------------------------------------
 
 //-------------------------------------------------------------------------------------------------
-using TransitionSig = UnsignedInt64;  // GeneralsX @refactor fnc12 07/12/2026 using, not typedef
+using TransitionSig = UnsignedInt64;  // END @refactor fnc12 07/12/2026 using, not typedef
 
 const TransitionSig NO_TRANSITION = 0;
 
@@ -121,7 +121,7 @@ class W3DAnimationInfo {
         return m_naturalDurationInMsec;
     }
 };
-// GeneralsX @refactor fnc12 07/12/2026 using, not typedef.
+// END @refactor fnc12 07/12/2026 using, not typedef.
 using W3DAnimationVector = std::vector<W3DAnimationInfo>;
 
 //-------------------------------------------------------------------------------------------------
@@ -173,7 +173,7 @@ struct ModelConditionInfo {
         Int m_fxBone;  ///< the FX bone for this barrel (zero == no bone)
         Int m_muzzleFlashBone;  ///< the muzzle-flash subobj bone for this barrel (zero == none)
         Matrix3D m_projectileOffsetMtx;  ///< where the projectile fires from
-        // GeneralsX @bugfix fnc12 11/12/2026 Whether m_projectileOffsetMtx is a launch bone of the model (WeaponLaunchBone
+        // END @bugfix fnc12 11/12/2026 Whether m_projectileOffsetMtx is a launch bone of the model (WeaponLaunchBone
         // found), not the identity of a barrel without one: a launch bone sits on its turret and turns about it.
         Bool m_hasProjectileLaunchBone;
 #if defined(RTS_DEBUG) || defined(DEBUG_CRASHING)
@@ -198,7 +198,7 @@ struct ModelConditionInfo {
         void setMuzzleFlashHidden(RenderObjClass* fullObject, Bool hide) const;
     };
     using WeaponBarrelInfoVec =
-        std::vector<WeaponBarrelInfo>;  // GeneralsX @refactor fnc12 11/12/2026 using, not typedef
+        std::vector<WeaponBarrelInfo>;  // END @refactor fnc12 11/12/2026 using, not typedef
 
 #if defined(RTS_DEBUG) || defined(DEBUG_CRASHING)
     AsciiString m_description;
@@ -270,7 +270,7 @@ struct ModelConditionInfo {
     void validateTurretInfo() const;
     void validateCachedBones(RenderObjClass* robj, Real scale) const;
 };
-// GeneralsX @refactor fnc12 05/12/2026 using instead of typedef.
+// END @refactor fnc12 05/12/2026 using instead of typedef.
 using ModelConditionVector = std::vector<ModelConditionInfo>;
 
 //-------------------------------------------------------------------------------------------------
@@ -314,19 +314,19 @@ class W3DModelDrawModuleData : public ModuleData {
 
     Bool m_receivesDynamicLights;  ///< just like it sounds... it sets a property of Drawable, actually
 
-    // GeneralsX @feature fnc12 05/12/2026 Offset = X:<x> Y:<y> Z:<z>: where this module draws its model, in the
+    // END @feature fnc12 05/12/2026 Offset = X:<x> Y:<y> Z:<z>: where this module draws its model, in the
     // object's own space (x forward, y left, z up; rotated and moved with the object). Several Draw modules with
     // offsets make one building out of existing models, e.g. END's tech shipyard (END-SHIPYARD-DESIGN.md). Client
     // only: the object's footprint, its geometry and the bone positions the logic reads (getPristineBonePositions)
     // do not move.
     Coord3D offset;
 
-    // GeneralsX @feature fnc12 07/12/2026 ModelScale = <factor>: how much larger this module draws its model than the
+    // END @feature fnc12 07/12/2026 ModelScale = <factor>: how much larger this module draws its model than the
     // object's Scale does (around the module's own origin, after its Offset), so one accessory model fits ships of
     // several sizes (END's house colour flag, END-SHIPYARD-DESIGN.md 12). 1: as it is. Client only, like Offset.
     Real modelScale;
 
-    // GeneralsX @feature fnc12 05/12/2026 NeutralHouseColor = R:<r> G:<g> B:<b>: the house colour of this module's
+    // END @feature fnc12 05/12/2026 NeutralHouseColor = R:<r> G:<g> B:<b>: the house colour of this module's
     // model while the object is the neutral player's (whose own colour is white, NEUTRAL_PLAYER_COLOR), so a marker
     // in the owner's colour can be grey when nobody holds the object (END's tech shipyard). 0: not set. Client only.
     Int neutralHouseColor;
@@ -349,11 +349,11 @@ class W3DModelDrawModuleData : public ModuleData {
     virtual StaticGameLODLevel getMinimumRequiredGameLOD() const override {
         return m_minLODRequired;
     }
-    // GeneralsX @feature fnc12 07/12/2026 (Module.h)
+    // END @feature fnc12 07/12/2026 (Module.h)
     Bool isOkToChangeModelColor() const override {
         return m_okToChangeModelColor;
     }
-    // GeneralsX @feature fnc12 07/12/2026 (Module.h)
+    // END @feature fnc12 07/12/2026 (Module.h)
     AsciiString getNormalModelName() const override {
         return getBestModelNameForWB(ModelConditionFlags());
     }
@@ -447,7 +447,7 @@ class W3DModelDraw : public DrawModule, public ObjectDrawInterface {
     virtual void replaceModelConditionState(const ModelConditionFlags& c) override;
     virtual void replaceIndicatorColor(Color color) override;
 
-    // GeneralsX @feature fnc12 05/12/2026 The house colour to draw with for `color`, the owner's: the module's
+    // END @feature fnc12 05/12/2026 The house colour to draw with for `color`, the owner's: the module's
     // NeutralHouseColor instead while the object belongs to the neutral player.
     Color houseColorFor(Color color) const;
     virtual Bool handleWeaponFireFX(WeaponSlotType wslot,

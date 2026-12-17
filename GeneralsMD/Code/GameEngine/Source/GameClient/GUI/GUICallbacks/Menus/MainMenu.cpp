@@ -29,7 +29,7 @@
 
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
 #include "PreRTS.h"  // This must go first in EVERY cpp file in the GameEngine
-// GeneralsX @bugfix fnc12 11/12/2026 <chrono> before the engine headers that define min/max macros (GCC).
+// END @bugfix fnc12 11/12/2026 <chrono> before the engine headers that define min/max macros (GCC).
 #include "GameClient/ResolutionConfirmation.h"
 
 #if defined(SAGE_USE_GAMESPY)
@@ -132,13 +132,13 @@ static NameKeyType skirmishID = NAMEKEY_INVALID;
 static NameKeyType onlineID = NAMEKEY_INVALID;
 static NameKeyType networkID = NAMEKEY_INVALID;
 static NameKeyType optionsID = NAMEKEY_INVALID;
-// GeneralsX @feature fnc12 07/12/2026 END online: the Online button (the LAN lobby through the END relay server)
+// END @feature fnc12 07/12/2026 END online: the Online button (the LAN lobby through the END relay server)
 static NameKeyType endOnlineID = NAMEKEY_INVALID;
 static GameWindow* buttonEndOnline = nullptr;
 static OnlineConnectDialog onlineConnectDialog;
-// GeneralsX @feature fnc12 09/12/2026 Map links from the web (Common/MapLinkInbox.h): the download box, then Skirmish.
+// END @feature fnc12 09/12/2026 Map links from the web (Common/MapLinkInbox.h): the download box, then Skirmish.
 static MapLinkDialog mapLinkDialog;
-// GeneralsX @feature fnc12 15/12/2026 The line about a newer END over the version (GameClient/UpdateNoticeLine.h).
+// END @feature fnc12 15/12/2026 The line about a newer END over the version (GameClient/UpdateNoticeLine.h).
 static UpdateNoticeLine updateNoticeLine;
 static NameKeyType exitID = NAMEKEY_INVALID;
 static NameKeyType motdID = NAMEKEY_INVALID;
@@ -201,7 +201,7 @@ static GameWindow* buttonEasy = nullptr;
 static GameWindow* buttonMedium = nullptr;
 static GameWindow* buttonHard = nullptr;
 static GameWindow* buttonDiffBack = nullptr;
-// GeneralsX @refactor fnc12 07/12/2026 std::array instead of a C array.
+// END @refactor fnc12 07/12/2026 std::array instead of a C array.
 static std::array<GameWindow*, DROPDOWN_COUNT> dropDownWindows;
 
 static Bool buttonPushed = FALSE;
@@ -213,7 +213,7 @@ static GameWindow* fallbackCreditLabel = nullptr;
 
 enum { SHOW_NONE = 0, SHOW_TRAINING, SHOW_USA, SHOW_GLA, SHOW_CHINA, SHOW_SKIRMISH, SHOW_FRAMES_LIMIT = 20 };
 
-// GeneralsX @refactor fnc12 09/12/2026 Style: a flag is a Bool (AGENTS.md).
+// END @refactor fnc12 09/12/2026 Style: a flag is a Bool (AGENTS.md).
 static Bool showFade = FALSE;
 static Int dropDown = DROPDOWN_NONE;
 static Int pendingDropDown = DROPDOWN_NONE;
@@ -230,7 +230,7 @@ static Bool launchChallengeMenu = FALSE;
 
 static Bool dontAllowTransitions = FALSE;
 
-// GeneralsX @feature fnc12 21/11/2026 A screen opened from the Single Player menu (Custom Mission)
+// END @feature fnc12 21/11/2026 A screen opened from the Single Player menu (Custom Mission)
 // can ask the main menu to come back with the Single Player menu open instead of the top menu.
 static Bool returnToSinglePlayerMenu = FALSE;
 static Bool openSinglePlayerMenuOnEnter = FALSE;
@@ -238,14 +238,14 @@ void MainMenuReturnToSinglePlayerMenu() {
     returnToSinglePlayerMenu = TRUE;
 }
 
-// GeneralsX @refactor fnc12 15/12/2026 A constexpr constant.
+// END @refactor fnc12 15/12/2026 A constexpr constant.
 constexpr Int CORNER = 10;
 void AcceptResolution();
 void DeclineResolution();
 GameWindow* resAcceptMenu = nullptr;
 extern DisplaySettings oldDispSettings, newDispSettings;
 extern Bool dispChanged;
-// GeneralsX @bugfix fnc12 11/12/2026 EA's 15 s countdown of the resolution dialog, on again
+// END @bugfix fnc12 11/12/2026 EA's 15 s countdown of the resolution dialog, on again
 // (GameClient/ResolutionConfirmation.h): without an answer the old resolution comes back by itself.
 static ResolutionConfirmation resolutionConfirmation(std::chrono::seconds(15));
 static Int resolutionDialogSecondsShown = 0;
@@ -531,7 +531,7 @@ static void initLabelVersion() {
     }
 }
 
-// GeneralsX @feature fnc12 07/12/2026 END online: our Online button takes the place of the dead Generals Online
+// END @feature fnc12 07/12/2026 END online: our Online button takes the place of the dead Generals Online
 // one (it points at a server we do not run), which stays in the layout, hidden; its code is unchanged. The
 // new button copies the old one's look and place, and takes its place in the menu's transitions (they
 // would show the old one again).
@@ -580,7 +580,7 @@ static GameWindow* createEndOnlineButton(GameWindow& buttonOnline, NameKeyType e
     return button;
 }
 
-// GeneralsX @bugfix fnc12 09/12/2026 The END online button must look like EA's buttons next to it (the owner's
+// END @bugfix fnc12 09/12/2026 The END online button must look like EA's buttons next to it (the owner's
 // playtest of 09/12/2026). Prints END_ONLINE_BUTTON look=same, or the parts that differ from sibling (NETWORK):
 // font, text and outline colours per state, the images and colours of every draw data entry, the image status.
 static void checkEndOnlineButtonLook(GameWindow& button, GameWindow& sibling) {
@@ -680,7 +680,7 @@ void MainMenuInit(WindowLayout* layout, void* userData) {
     buttonSinglePlayer = TheWindowManager->winGetWindowFromId(parentMainMenu, buttonSinglePlayerID);
     buttonMultiPlayer = TheWindowManager->winGetWindowFromId(parentMainMenu, buttonMultiPlayerID);
     buttonSkirmish = TheWindowManager->winGetWindowFromId(parentMainMenu, skirmishID);
-    // GeneralsX @feature fnc12 15/12/2026 No CUSTOM MISSION in the Single Player menu (the owner's decision of 15/12/2026:
+    // END @feature fnc12 15/12/2026 No CUSTOM MISSION in the Single Player menu (the owner's decision of 15/12/2026:
     // END has no missions for it). Steam's MainMenu.wnd has the button; GameClient/MenuButtonRemover.h closes the gap.
     if (parentMainMenu) {
         MenuButtonRemover().remove(*parentMainMenu, "MainMenu.wnd:ButtonCustomMission");
@@ -692,7 +692,7 @@ void MainMenuInit(WindowLayout* layout, void* userData) {
     }
 #endif
     buttonNetwork = TheWindowManager->winGetWindowFromId(parentMainMenu, networkID);
-    // GeneralsX @feature fnc12 07/12/2026 END online (createEndOnlineButton). Back in the main menu, the relay is closed.
+    // END @feature fnc12 07/12/2026 END online (createEndOnlineButton). Back in the main menu, the relay is closed.
     if (buttonOnline) {
         buttonEndOnline = TheWindowManager->winGetWindowFromId(parentMainMenu, endOnlineID);
         if (!buttonEndOnline) {
@@ -719,7 +719,7 @@ void MainMenuInit(WindowLayout* layout, void* userData) {
     buttonLoadReplay = TheWindowManager->winGetWindowFromId(parentMainMenu, buttonLoadReplayID);
     buttonLoad = TheWindowManager->winGetWindowFromId(parentMainMenu, buttonLoadID);
     buttonCredits = TheWindowManager->winGetWindowFromId(parentMainMenu, buttonCreditsID);
-    // GeneralsX @feature fnc12 10/12/2026 No GENERALSX button here any more: GeneralsX's settings open from OPTIONS
+    // END @feature fnc12 10/12/2026 No GENERALSX button here any more: GeneralsX's settings open from OPTIONS
     // (OptionsMenu.cpp, the owner's decision of 10/12/2026), and the menu keeps EA's own buttons and size.
 
     buttonEasy = TheWindowManager->winGetWindowFromId(parentMainMenu, buttonEasyID);
@@ -787,7 +787,7 @@ void MainMenuInit(WindowLayout* layout, void* userData) {
 #endif
 
     initLabelVersion();
-    // GeneralsX @feature fnc12 15/12/2026 END's check for a newer version (Common/UpdateCheck.h): once per start of the
+    // END @feature fnc12 15/12/2026 END's check for a newer version (Common/UpdateCheck.h): once per start of the
     // game, in the background. The line's name is keyed whether or not a line comes (UpdateNoticeLine::keyName).
     updateNoticeLine.keyName();
     TheUpdateCheck.start();
@@ -858,7 +858,7 @@ void MainMenuInit(WindowLayout* layout, void* userData) {
     }
     campaignSelected = FALSE;
     //	dropDownWindows[DROPDOWN_MAIN]->winHide(FALSE);
-    // GeneralsX @feature fnc12 10/12/2026 A map link started the game (Common/MapLinkStartFlow.h): the menu stays hidden
+    // END @feature fnc12 10/12/2026 A map link started the game (Common/MapLinkStartFlow.h): the menu stays hidden
     // under the link's box and Skirmish screen, as if the player had moved the mouse already, so Back from Skirmish shows
     // it the usual way.
     if (TheMapLinkInbox.startFlow().hidesMainMenu()) {
@@ -878,7 +878,7 @@ void MainMenuInit(WindowLayout* layout, void* userData) {
             rule->winHide(FALSE);
         }
     }
-    // GeneralsX @feature fnc12 21/11/2026 Consume the request once, whatever path the menu takes
+    // END @feature fnc12 21/11/2026 Consume the request once, whatever path the menu takes
     openSinglePlayerMenuOnEnter = returnToSinglePlayerMenu;
     returnToSinglePlayerMenu = FALSE;
     TheMapLinkInbox.startFlow().mainMenuShown();
@@ -988,7 +988,7 @@ void DeclineResolution() {
     }
 }
 
-// GeneralsX @bugfix fnc12 11/12/2026 The dialog's words: the new resolution and the seconds left before the old one
+// END @bugfix fnc12 11/12/2026 The dialog's words: the new resolution and the seconds left before the old one
 // comes back.
 static UnicodeString resolutionDialogText(Int secondsLeft) {
     UnicodeString text = TheGameText->fetch("GUI:Resolution");
@@ -1000,7 +1000,7 @@ static UnicodeString resolutionDialogText(Int secondsLeft) {
     return text;
 }
 
-// GeneralsX @bugfix fnc12 11/12/2026 The countdown, once per shell update after the layouts' updates
+// END @bugfix fnc12 11/12/2026 The countdown, once per shell update after the layouts' updates
 // (Shell::setAfterLayoutsUpdate: the revert rebuilds the layouts). No answer in time is Cancel: the old resolution.
 static void ResolutionDialogUpdate() {
     if (!resolutionConfirmation.running()) {
@@ -1062,7 +1062,7 @@ void MainMenuUpdate(WindowLayout* layout, void* userData) {
     if (TheGameLogic->isInGame() && !TheGameLogic->isInShellGame()) {
         return;
     }
-    // GeneralsX @feature fnc12 15/12/2026 The update check's download; once it found a newer END, its line over the
+    // END @feature fnc12 15/12/2026 The update check's download; once it found a newer END, its line over the
     // version in the corner (GameClient/UpdateNoticeLine.h).
     TheUpdateCheck.update();
     if (parentMainMenu && fallbackCreditLabel) {
@@ -1072,7 +1072,7 @@ void MainMenuUpdate(WindowLayout* layout, void* userData) {
         justEntered = FALSE;
     }
 
-    // GeneralsX @feature fnc12 07/12/2026 END online: once the relay welcomes us, the LAN lobby opens over it.
+    // END @feature fnc12 07/12/2026 END online: once the relay welcomes us, the LAN lobby opens over it.
     if (onlineConnectDialog.isOpen() && onlineConnectDialog.update() == OnlineConnectOutcome::connected) {
         dontAllowTransitions = TRUE;
         buttonPushed = TRUE;
@@ -1098,7 +1098,7 @@ void MainMenuUpdate(WindowLayout* layout, void* userData) {
     } else if (!NGMP_OnlineServicesManager::getInstance().isWaitingBrowserLogin()) {
         // GeneralsX @bugfix fbraz3 12/09/2026 Restore main menu UI if browser login was cancelled or failed
         if (buttonPushed && dropDown == DROPDOWN_NONE) {
-            // GeneralsX @refactor fnc12 08/12/2026 Style: no one-letter names (AGENTS.md).
+            // END @refactor fnc12 08/12/2026 Style: no one-letter names (AGENTS.md).
             for (Int dropDownIndex = 0; dropDownIndex < DROPDOWN_COUNT; ++dropDownIndex) {
                 if (dropDownWindows[dropDownIndex]) {
                     dropDownWindows[dropDownIndex]->winHide(dropDownIndex != DROPDOWN_MAIN);
@@ -1121,7 +1121,7 @@ void MainMenuUpdate(WindowLayout* layout, void* userData) {
 
     if (justEntered) {
         if (initialGadgetDelay == 1) {
-            // GeneralsX @feature fnc12 21/11/2026 Back from Custom Mission: show the Single Player menu
+            // END @feature fnc12 21/11/2026 Back from Custom Mission: show the Single Player menu
             // the same way the Single Player button does, plus the logo the top menu would fade in.
             if (openSinglePlayerMenuOnEnter && dropDownWindows[DROPDOWN_SINGLE]) {
                 GameWindow* logo =
@@ -1149,10 +1149,10 @@ void MainMenuUpdate(WindowLayout* layout, void* userData) {
         dontAllowTransitions = FALSE;
     }
 
-    // GeneralsX @feature fnc12 09/12/2026 Map links from the web: a waiting link opens once the menu stands still (no
+    // END @feature fnc12 09/12/2026 Map links from the web: a waiting link opens once the menu stands still (no
     // transition, no other dialog); its map, current, opens on the Skirmish screen. ?mode=online opens Skirmish too
     // for now (the online lobby's map comes later).
-    // GeneralsX @feature fnc12 10/12/2026 A link that started the game opens at once, the menu hidden: no transition of
+    // END @feature fnc12 10/12/2026 A link that started the game opens at once, the menu hidden: no transition of
     // it to wait for (Common/MapLinkStartFlow.h).
     MapLinkStartFlow& mapLinkStartFlow = TheMapLinkInbox.startFlow();
     const Bool coldMapLink = mapLinkStartFlow.hidesMainMenu();
@@ -1749,7 +1749,7 @@ WindowMsgHandledType MainMenuSystem(GameWindow* window, UnsignedInt msg, WindowM
                 dropDown = DROPDOWN_NONE;
 
             }
-            // GeneralsX @feature fnc12 07/12/2026 END online: sign in and connect to the relay first
+            // END @feature fnc12 07/12/2026 END online: sign in and connect to the relay first
             // (OnlineConnectDialog), then MainMenuUpdate opens the LAN lobby as the Network button does.
             else if (controlID == endOnlineID) {
                 if (dontAllowTransitions || onlineConnectDialog.isOpen()) {
@@ -1800,7 +1800,7 @@ WindowMsgHandledType MainMenuSystem(GameWindow* window, UnsignedInt msg, WindowM
                 StartDownloadingPatches();
 #endif
             }
-            // GeneralsX @feature fnc12 15/12/2026 The line about a newer END: its download page in the browser.
+            // END @feature fnc12 15/12/2026 The line about a newer END: its download page in the browser.
             else if (updateNoticeLine.owns(control)) {
                 updateNoticeLine.openDownloadPage();
             } else if (controlID == exitID) {

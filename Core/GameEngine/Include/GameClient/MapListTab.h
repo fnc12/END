@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 14/12/2026 A tab of the map dialogs (skirmish, LAN and online game setup): END's own maps
+// END @feature fnc12 14/12/2026 A tab of the map dialogs (skirmish, LAN and online game setup): END's own maps
 // (the END map files of the archives END brings, EndMaps.big), EA's official maps, and the player's own maps (the user
 // data folder's Maps). Each map is in one tab only (GameClient/MapListTabs.h).
 

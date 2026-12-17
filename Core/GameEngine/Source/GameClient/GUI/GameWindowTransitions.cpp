@@ -373,7 +373,7 @@ Bool TransitionGroup::hasWindow(AsciiString winName) {
     return FALSE;
 }
 
-// GeneralsX @feature fnc12 07/12/2026 The window keeps its style and delay; the new window is looked up by
+// END @feature fnc12 07/12/2026 The window keeps its style and delay; the new window is looked up by
 // name when the group starts next (TransitionWindow::init).
 void TransitionGroup::replaceWindow(AsciiString oldWinName, AsciiString newWinName) {
     for (TransitionWindow* transitionWindow: m_transitionWindowList) {

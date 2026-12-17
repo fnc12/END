@@ -336,7 +336,7 @@ namespace {
 
 namespace {
 
-    // GeneralsX @refactor fnc12 06/12/2026 std::string_view instead of a pointer and a length.
+    // END @refactor fnc12 06/12/2026 std::string_view instead of a pointer and a length.
     Bool DecodeNextUtf8Codepoint(std::string_view text, size_t& offset, UnsignedInt& outCodepoint) {
         outCodepoint = 0;
         const size_t length = text.size();
@@ -484,7 +484,7 @@ void SDL3GameEngine::reset(void) {
  */
 void SDL3GameEngine::update() {
     {
-        // GeneralsX @feature fnc12 07/12/2026 The event pump is a phase of the frame hitch log (Common/FrameHitchLog.h).
+        // END @feature fnc12 07/12/2026 The event pump is a phase of the frame hitch log (Common/FrameHitchLog.h).
         FrameHitchScope frameHitchScope(TheFrameHitchLog, "OSEvents");
         pollSDL3Events();
     }
@@ -585,7 +585,7 @@ void SDL3GameEngine::pollSDL3Events(void) {
 
     updateTextInputState();
 
-    // GeneralsX @feature fnc12 27/11/2026 macOS trackpad: precise scrolls become pan events (no-op elsewhere)
+    // END @feature fnc12 27/11/2026 macOS trackpad: precise scrolls become pan events (no-op elsewhere)
     MacTrackpad::install();
 
     SDL_Event event;
@@ -703,7 +703,7 @@ void SDL3GameEngine::pollSDL3Events(void) {
                 break;
 #endif
 
-            // GeneralsX @feature fnc12 09/12/2026 Map links from the web: macOS hands the app its endrts:// links as
+            // END @feature fnc12 09/12/2026 Map links from the web: macOS hands the app its endrts:// links as
             // Apple events, which SDL3 gives as a dropped "file" with the link as its text (at start too).
             case SDL_EVENT_DROP_FILE:
                 if (event.drop.data != nullptr && end_links::MapLinkParser().isGameLink(event.drop.data)) {
@@ -717,7 +717,7 @@ void SDL3GameEngine::pollSDL3Events(void) {
 
             default:
 #if GENERALSX_MAC_TRACKPAD
-                // GeneralsX @feature fnc12 27/11/2026 macOS trackpad pan (MacTrackpad monitor event) and
+                // END @feature fnc12 27/11/2026 macOS trackpad pan (MacTrackpad monitor event) and
                 // pinch go to the mouse like the wheel. Other platforms keep ignoring them.
                 if (event.type == SDL_EVENT_PINCH_UPDATE ||
                     (event.type != 0 && event.type == MacTrackpad::panEventType())) {
@@ -771,7 +771,7 @@ void SDL3GameEngine::updateTextInputState(void) {
 }
 
 // GeneralsX @bugfix felipebraz 01/04/2026 Forward SDL UTF-8 text input through existing GWM_IME_CHAR path.
-// GeneralsX @refactor fnc12 09/12/2026 Style: string_view to look at text (AGENTS.md).
+// END @refactor fnc12 09/12/2026 Style: string_view to look at text (AGENTS.md).
 void SDL3GameEngine::forwardTextInputEvent(std::string_view utf8Text) {
     if (utf8Text.empty() || !TheWindowManager) {
         return;
@@ -946,7 +946,7 @@ ParticleSystemManager* SDL3GameEngine::createParticleSystemManager(Bool dummy) {
  */
 AudioManager* SDL3GameEngine::createAudioManager(Bool dummy) {
     fprintf(stderr, "INFO: SDL3GameEngine::createAudioManager()\n");
-    // GeneralsX @bugfix fnc12 06/12/2026 Headless (dummy) runs open no audio device, like the Win32 engine's
+    // END @bugfix fnc12 06/12/2026 Headless (dummy) runs open no audio device, like the Win32 engine's
     // MilesAudioManagerDummy: replays and test maps played by scripts were heard on the Mac.
     if (dummy || (TheGlobalData && !TheGlobalData->m_audioOn)) {
         fprintf(stderr, "INFO: Creating NullAudio audio backend\n");

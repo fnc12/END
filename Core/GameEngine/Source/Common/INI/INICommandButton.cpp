@@ -47,7 +47,7 @@ void INI::parseCommandButtonDefinition(INI* ini) {
 //-------------------------------------------------------------------------------------------------
 void ControlBar::parseCommandButtonDefinition(INI* ini) {
     // read the name
-    // GeneralsX @refactor fnc12 06/12/2026 const.
+    // END @refactor fnc12 06/12/2026 const.
     const AsciiString name = ini->getNextToken();
 
     // find existing item if present
@@ -70,7 +70,7 @@ void ControlBar::parseCommandButtonDefinition(INI* ini) {
     // parse the ini definition
     ini->initFromINI(button, button->getFieldParse());
 
-    // GeneralsX @bugfix fnc12 06/12/2026 A map's button (map.ini) is read after the control bar looked up the
+    // END @bugfix fnc12 06/12/2026 A map's button (map.ini) is read after the control bar looked up the
     // pictures of the game's buttons (ControlBar::postProcessCommands): look up its own now, or the button keeps
     // the picture the window had last.
     if (ini->getLoadType() == INI_LOAD_CREATE_OVERRIDES) {

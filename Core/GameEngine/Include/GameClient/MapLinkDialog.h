@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 09/12/2026 Map links from the web: the main menu's side of a link (Common/MapLinkInbox.h).
+// END @feature fnc12 09/12/2026 Map links from the web: the main menu's side of a link (Common/MapLinkInbox.h).
 // The map's map.json from endrts.com says its version, size and SHA-256 (end_links::MapManifest). The map is used as
 // it is when the player's copy (Maps/<install name>/<install name>.endmap in the user folder) or the copy shipped with
 // the game has that SHA-256; otherwise the file is downloaded, checked against map.json and written over the player's

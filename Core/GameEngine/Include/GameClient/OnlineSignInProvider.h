@@ -16,8 +16,8 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 09/12/2026 END online: a way to sign in (GameClient/OnlineSignInWindows.h).
-// GeneralsX @feature fnc12 12/12/2026 Apple and Google (the browser, then the server tells the game; docs/HOWTO/PLAYING_ONLINE.md).
+// END @feature fnc12 09/12/2026 END online: a way to sign in (GameClient/OnlineSignInWindows.h).
+// END @feature fnc12 12/12/2026 Apple and Google (the browser, then the server tells the game; docs/HOWTO/PLAYING_ONLINE.md).
 
 #pragma once
 

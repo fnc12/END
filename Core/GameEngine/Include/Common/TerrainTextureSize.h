@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 08/12/2026 The width of the terrain's textures (the atlases WorldHeightMap packs the
+// END @feature fnc12 08/12/2026 The width of the terrain's textures (the atlases WorldHeightMap packs the
 // map's terrain tiles into), chosen from what the device can afford.
 //
 // The HD terrain packs 256 px tiles (EA's 64 px tiles upscaled 4x) into atlases 8192 px wide: a 16 bit base

@@ -1,4 +1,4 @@
-// GeneralsX @bugfix fnc12 07/12/2026 The adapter the LAN lobby plays on when none is chosen
+// END @bugfix fnc12 07/12/2026 The adapter the LAN lobby plays on when none is chosen
 // (Core/GameEngine/Include/GameNetwork/LanAdapterOrder.h).
 #include <catch2/catch_all.hpp>
 

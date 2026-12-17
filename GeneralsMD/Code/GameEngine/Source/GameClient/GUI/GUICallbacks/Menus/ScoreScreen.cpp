@@ -2151,7 +2151,7 @@ void grabMultiPlayerInfo() {
 
     // Add each player and score to the map. THis allows us to sort the players based on score.
     for (Int i = 0; i < MAX_SLOTS; ++i) {
-        // GeneralsX @feature fnc12 13/12/2026 A dedicated host (the END bot host, GameInfo::hasDedicatedHost) watched
+        // END @feature fnc12 13/12/2026 A dedicated host (the END bot host, GameInfo::hasDedicatedHost) watched
         // the game and is no player: no row.
         if (TheGameInfo != nullptr && TheGameInfo->isDedicatedHostSlot(i)) {
             continue;

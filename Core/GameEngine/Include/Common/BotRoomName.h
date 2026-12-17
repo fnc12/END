@@ -16,8 +16,8 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 12/12/2026 The lobby name of an END bot host (-lanTest host with -lanTestSignIn).
-// GeneralsX @feature fnc12 13/12/2026 Rooms by what they are, not by who hosts them: the owner's players asked "why is
+// END @feature fnc12 12/12/2026 The lobby name of an END bot host (-lanTest host with -lanTestSignIn).
+// END @feature fnc12 13/12/2026 Rooms by what they are, not by who hosts them: the owner's players asked "why is
 // there an observer?" of the visible "[BOT] Hormuz hard" observer slot. A bot host is now a dedicated host
 // (GameInfo::hasDedicatedHost) that nobody sees among the players, and the lobby lists its room by a title made of the
 // room's seats, "[BOT] vs Hard AI · 1v1 · Straight to Hormuz" (any length: the lobby builds it from the game options it

@@ -181,7 +181,7 @@ class PlayerList : public SubsystemInterface, public Snapshot {
     Player* m_local;
     Int m_playerCount;
     Player* m_players[MAX_PLAYER_COUNT];
-    // GeneralsX @refactor fnc12 04/12/2026 std::array, not C arrays.
+    // END @refactor fnc12 04/12/2026 std::array, not C arrays.
     std::array<Int, MAX_PLAYER_COUNT> m_slotIndices;
     std::array<Int, MAX_SLOTS> m_slotToPlayerIndices;
 };

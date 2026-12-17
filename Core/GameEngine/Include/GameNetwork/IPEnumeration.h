@@ -83,7 +83,7 @@ class IPEnumeration {
 
   protected:
     void addNewIP(UnsignedByte a, UnsignedByte b, UnsignedByte c, UnsignedByte d);
-    // GeneralsX @bugfix fnc12 07/12/2026 The adapter of the default route first (GameNetwork/LanAdapterOrder.h).
+    // END @bugfix fnc12 07/12/2026 The adapter of the default route first (GameNetwork/LanAdapterOrder.h).
     void putDefaultRouteFirst();
     UnsignedInt getDefaultRouteAddress();
 
