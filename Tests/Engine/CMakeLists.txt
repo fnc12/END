@@ -41,6 +41,12 @@ target_link_libraries(z_engine_tests PRIVATE
 if(SAGE_USE_SDL3)
     target_link_libraries(z_engine_tests PRIVATE sdl3lib)
 endif()
+# END @bugfix fnc12 17/12/2026 Windows: the engine's libraries call the system's IME (IMEManager, imm32) and Video for
+# Windows (FrameGrabClass, vfw32), which z_generals links itself (GeneralsMD/Code/Main); without them the link fails
+# with 21 unresolved externals (LNK1120).
+if(WIN32)
+    target_link_libraries(z_engine_tests PRIVATE imm32 vfw32)
+endif()
 
 add_test(NAME z_engine_tests
     COMMAND z_engine_tests
