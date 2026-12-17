@@ -2830,7 +2830,14 @@ void W3DRoadBuffer::miter(Int ndx1, Int ndx2)
 	LineSegClass offsetLine2(p1,p2);
 	Vector3 pInt1, pInt2;
 	Real nu; // not used.
-	if (offsetLine1.Find_Intersection(offsetLine2, &pInt1, &nu, &pInt2, &nu) ) {
+	// GeneralsX @bugfix fnc12 17/12/2026 The corner where the two sides meet only when it is near the joint (a miter
+	// limit). Two segments that are almost in line, or that double back (a piece of road shorter than the
+	// intersection next to it, turned round by it), have sides that meet far away or not at all: their corner went
+	// across the map (Bay of Pigs, 16/12/2026: a street's piece in the city drawn as a long strip over the base lobes,
+	// whenever the piece's ends were in the drawn part of the map). Then the segments keep their square ends.
+	const Vector2 joint = m_roads[ndx1].m_pt1.loc;
+	const Real miterLimit = 2.0f*std::max(m_roads[ndx1].m_scale, m_roads[ndx2].m_scale);
+	if (offsetLine1.Find_Intersection(offsetLine2, &pInt1, &nu, &pInt2, &nu) && isNearJoint(pInt1, joint, miterLimit)) {
 		m_roads[ndx2].m_pt2.top.X = pInt1.X;
 		m_roads[ndx2].m_pt2.top.Y = pInt1.Y;
 		m_roads[ndx1].m_pt1.top.X = pInt1.X;
@@ -2842,12 +2849,24 @@ void W3DRoadBuffer::miter(Int ndx1, Int ndx2)
 	p1 = Vector3(m_roads[ndx2].m_pt1.bottom.X, m_roads[ndx2].m_pt1.bottom.Y, 0);
 	p2 = Vector3(m_roads[ndx2].m_pt2.bottom.X, m_roads[ndx2].m_pt2.bottom.Y, 0);
 	offsetLine2 = LineSegClass(p1,p2);
-	if (offsetLine1.Find_Intersection(offsetLine2, &pInt1, &nu, &pInt2, &nu) ) {
+	if (offsetLine1.Find_Intersection(offsetLine2, &pInt1, &nu, &pInt2, &nu) && isNearJoint(pInt1, joint, miterLimit)) {
 		m_roads[ndx2].m_pt2.bottom.X = pInt1.X;
 		m_roads[ndx2].m_pt2.bottom.Y = pInt1.Y;
 		m_roads[ndx1].m_pt1.bottom.X = pInt1.X;
 		m_roads[ndx1].m_pt1.bottom.Y = pInt1.Y;
 	}
+}
+
+//=============================================================================
+// W3DRoadBuffer::isNearJoint
+//=============================================================================
+/** Whether a mitered corner is within the miter limit of the joint. */
+//=============================================================================
+Bool W3DRoadBuffer::isNearJoint(const Vector3 &corner, const Vector2 &joint, Real miterLimit)
+{
+	const Real dx = corner.X - joint.X;
+	const Real dy = corner.Y - joint.Y;
+	return dx*dx + dy*dy <= miterLimit*miterLimit;
 }
 
 //=============================================================================

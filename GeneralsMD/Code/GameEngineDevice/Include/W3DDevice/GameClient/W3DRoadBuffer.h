@@ -245,6 +245,7 @@ protected:
 	void insertCrossTypeJoins();
 	void insertJoinAt(Int ndx);
 	void miter(Int ndx1, Int ndx2);
+	static Bool isNearJoint(const Vector3 &corner, const Vector2 &joint, Real miterLimit); ///< The miter limit.
 	void moveRoadSegTo(Int fromNdx, Int toNdx);
 	void checkLinkAfter(Int ndx);
 	void checkLinkBefore(Int ndx);
