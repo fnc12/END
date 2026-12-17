@@ -502,22 +502,22 @@ const MapMetaData* MapCache::findMapOfNewerEnd(AsciiString mapName) const {
 
 // END @feature fnc12 17/12/2026 A map file the game cannot read that is an END map of a newer END (its header's format
 // version, end_map::FormatVersionProbe): kept as such, with its folder's name, instead of being left out unseen.
-Bool MapCache::addMapOfNewerEnd(const AsciiString& fname, const AsciiString& lowerFname, Bool isOfficial) {
+Bool MapCache::addMapOfNewerEnd(const AsciiString& fileName, const AsciiString& lowerFileName, Bool isOfficial) {
     const EndMapSource endMapSource;
-    const std::optional<std::string> bytes = endMapSource.readFile(fname.str());
+    const std::optional<std::string> bytes = endMapSource.readFile(fileName.str());
     const end_map::FormatVersionProbe formatVersionProbe;
     if (!bytes.has_value() || !formatVersionProbe.isOfNewerEnd(*bytes)) {
         return FALSE;
     }
     MapMetaData mapMetaData;
-    mapMetaData.m_fileName = lowerFname;
+    mapMetaData.m_fileName = lowerFileName;
     mapMetaData.m_isOfficial = isOfficial;
     mapMetaData.m_doesExist = TRUE;
     mapMetaData.m_isMultiplayer = TRUE;
     mapMetaData.m_numPlayers = 0;
     mapMetaData.needsNewerEnd = TRUE;
     // The folder's name: the map's own name is in what this build cannot read.
-    std::string_view path(fname.str());
+    std::string_view path(fileName.str());
     const std::size_t fileStart = path.find_last_of("\\/");
     if (fileStart != std::string_view::npos) {
         path = path.substr(0, fileStart);
@@ -533,10 +533,10 @@ Bool MapCache::addMapOfNewerEnd(const AsciiString& fname, const AsciiString& low
     const std::optional<std::int64_t> version = formatVersionProbe.fileVersion(*bytes);
     fprintf(stderr,
             "[MapCache] '%s' needs a newer END: END map format version %d, this END reads up to %d\n",
-            lowerFname.str(),
+            lowerFileName.str(),
             Int(version.value_or(0)),
             Int(end_map::Format::version));
-    this->mapsOfNewerEnd[lowerFname] = mapMetaData;
+    this->mapsOfNewerEnd[lowerFileName] = mapMetaData;
     return TRUE;
 }
 

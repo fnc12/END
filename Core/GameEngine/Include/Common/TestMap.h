@@ -283,5 +283,5 @@ class TestMap {
     static void noteStartPositionObject(const Team* team);
 
     // END @feature fnc12 17/12/2026 An object of -testMapListObjects: the animation each Draw module of it plays now.
-    static void printObjectAnimations(const Object& object);
+    static void printObjectAnimations(const Object& animatedObject);
 };

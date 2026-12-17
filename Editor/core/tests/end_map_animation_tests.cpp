@@ -105,8 +105,8 @@ TEST_CASE("Map animation clips: an END map file carries them; a bad clip or name
     REQUIRE(bytes != nullptr);
     CHECK(valueOf<MapContent>(EndMapReader().read(*bytes)) == mapContent);
 
-    const auto refused = [](const MapContent& content) {
-        const auto result = EndMapWriter().write(content);
+    const auto refused = [](const MapContent& refusedMapContent) {
+        const auto result = EndMapWriter().write(refusedMapContent);
         if (const auto* writeError = std::get_if<WriteError>(&result)) {
             return writeError->message;
         }
@@ -171,33 +171,35 @@ TEST_CASE("Map format version: a map is the version its content needs, a newer o
           Format::firstVersion);
 
     // A clip: version 2, set by MapAnimationFiles (the editor and end-editor-cli), written into the file's header.
-    MapContent withClip = fullContent();
+    MapContent clipMapContent = fullContent();
     const MapAnimationFiles mapAnimationFiles;
-    mapAnimationFiles.addTo(withClip, {{"art/w3d/endprone.w3d", animationFile("ENDPRONE")}});
-    CHECK(withClip.mapInfo.formatVersion == FormatVersionRule::mapAnimationsVersion);
-    CHECK(std::is_sorted(withClip.mapFiles.begin(), withClip.mapFiles.end(), [](const auto& left, const auto& right) {
-        return left.name < right.name;
-    }));
-    const auto written = EndMapWriter().write(withClip);
+    mapAnimationFiles.addTo(clipMapContent, {{"art/w3d/endprone.w3d", animationFile("ENDPRONE")}});
+    CHECK(clipMapContent.mapInfo.formatVersion == FormatVersionRule::mapAnimationsVersion);
+    CHECK(std::is_sorted(clipMapContent.mapFiles.begin(),
+                         clipMapContent.mapFiles.end(),
+                         [](const auto& left, const auto& right) {
+                             return left.name < right.name;
+                         }));
+    const auto written = EndMapWriter().write(clipMapContent);
     const auto* bytes = std::get_if<std::string>(&written);
     REQUIRE(bytes != nullptr);
     CHECK(std::uint8_t(bytes->at(63)) == FormatVersionRule::mapAnimationsVersion);
-    CHECK(valueOf<MapContent>(EndMapReader().read(*bytes)) == withClip);
+    CHECK(valueOf<MapContent>(EndMapReader().read(*bytes)) == clipMapContent);
     // Without the clip again: back to version 1.
-    MapContent withoutClip = withClip;
-    withoutClip.mapFiles.erase(std::remove_if(withoutClip.mapFiles.begin(),
-                                              withoutClip.mapFiles.end(),
-                                              [](const MapFileRow& row) {
-                                                  return row.name.starts_with("art/");
-                                              }),
-                               withoutClip.mapFiles.end());
-    mapAnimationFiles.addTo(withoutClip, {});
-    CHECK(withoutClip.mapInfo.formatVersion == Format::firstVersion);
+    MapContent plainMapContent = clipMapContent;
+    plainMapContent.mapFiles.erase(std::remove_if(plainMapContent.mapFiles.begin(),
+                                                  plainMapContent.mapFiles.end(),
+                                                  [](const MapFileRow& row) {
+                                                      return row.name.starts_with("art/");
+                                                  }),
+                                   plainMapContent.mapFiles.end());
+    mapAnimationFiles.addTo(plainMapContent, {});
+    CHECK(plainMapContent.mapInfo.formatVersion == Format::firstVersion);
 
     // Declared other than its content needs: refused, so a map never claims less than it uses.
-    MapContent claimsLess = withClip;
-    claimsLess.mapInfo.formatVersion = Format::firstVersion;
-    CHECK(std::holds_alternative<WriteError>(EndMapWriter().write(claimsLess)));
+    MapContent claimsLessMapContent = clipMapContent;
+    claimsLessMapContent.mapInfo.formatVersion = Format::firstVersion;
+    CHECK(std::holds_alternative<WriteError>(EndMapWriter().write(claimsLessMapContent)));
 
     // A map of a newer END (its header's version above Format::version): unsupportedVersion, which the game's map
     // lists show as "needs a newer END".

@@ -195,7 +195,7 @@ class MapCache : public std::map<AsciiString, MapMetaData> {
                 FileInfo& fileInfo,
                 Bool isOfficial);  ///< returns true if it had to (re)parse the map
     // END @feature fnc12 17/12/2026 Keeps a map file of a newer END (newerEndMaps); FALSE for any other file.
-    Bool addMapOfNewerEnd(const AsciiString& fname, const AsciiString& lowerFname, Bool isOfficial);
+    Bool addMapOfNewerEnd(const AsciiString& fileName, const AsciiString& lowerFileName, Bool isOfficial);
     void writeCacheINI(const AsciiString& mapDir);
     // END @feature fnc12 16/12/2026 The map's texts from its name label (m_nameLookupTag) and its own strings:
     // m_displayName, title, description, author.

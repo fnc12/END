@@ -972,17 +972,20 @@ void ThingTemplate::parseReplaceModule(INI* ini, void* instance, void* store, co
 // (ModuleData::newExtendedCopy) that only this template uses; the game's own object is unchanged after the map.
 //-------------------------------------------------------------------------------------------------
 void ThingTemplate::parseExtendModule(INI* ini, void* instance, void* store, const void* userData) {
-    ThingTemplate* self = (ThingTemplate*)instance;
+    ThingTemplate* extendedThingTemplate = static_cast<ThingTemplate*>(instance);
+    if (ini == nullptr || extendedThingTemplate == nullptr) {
+        return;
+    }
     const AsciiString moduleTag = ini->getNextToken();
-    const ModuleData* moduleData = self->m_drawModuleInfo.findModuleDataWithTag(moduleTag);
+    const ModuleData* moduleData = extendedThingTemplate->m_drawModuleInfo.findModuleDataWithTag(moduleTag);
     if (moduleData == nullptr) {
         fprintf(stderr,
                 "[INI] line %d of '%s': ExtendModule %s: %s has no Draw module with that tag\n",
                 ini->getLineNum(),
                 ini->getFilename().str(),
                 moduleTag.str(),
-                self->getName().str());
-        DEBUG_CRASH(("ExtendModule %s was not found for %s", moduleTag.str(), self->getName().str()));
+                extendedThingTemplate->getName().str());
+        DEBUG_CRASH(("ExtendModule %s was not found for %s", moduleTag.str(), extendedThingTemplate->getName().str()));
         throw INI_INVALID_DATA;
     }
     std::unique_ptr<ModuleData> extendedModuleData = moduleData->newExtendedCopy(*ini);
@@ -992,14 +995,14 @@ void ThingTemplate::parseExtendModule(INI* ini, void* instance, void* store, con
                 ini->getLineNum(),
                 ini->getFilename().str(),
                 moduleTag.str(),
-                self->getName().str());
+                extendedThingTemplate->getName().str());
         DEBUG_CRASH(("ExtendModule %s of %s: only a W3DModelDraw module can be extended",
                      moduleTag.str(),
-                     self->getName().str()));
+                     extendedThingTemplate->getName().str()));
         throw INI_INVALID_DATA;
     }
     const ModuleData& adoptedModuleData = TheModuleFactory->adoptModuleData(std::move(extendedModuleData), moduleTag);
-    self->m_drawModuleInfo.replaceModuleDataWithTag(moduleTag, adoptedModuleData);
+    extendedThingTemplate->m_drawModuleInfo.replaceModuleDataWithTag(moduleTag, adoptedModuleData);
 }
 
 //-------------------------------------------------------------------------------------------------

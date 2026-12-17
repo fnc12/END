@@ -2180,12 +2180,12 @@ void TestMap::printAnimations(std::string_view animationNames) {
 }
 
 // END @feature fnc12 17/12/2026 The animation each Draw module of the object's drawable plays now.
-void TestMap::printObjectAnimations(const Object& object) {
-    const Drawable* drawable = object.getDrawable();
-    if (drawable == nullptr) {
+void TestMap::printObjectAnimations(const Object& animatedObject) {
+    const Drawable* objectDrawable = animatedObject.getDrawable();
+    if (objectDrawable == nullptr) {
         return;
     }
-    for (const DrawModule* const* drawModule = drawable->getDrawModules(); *drawModule != nullptr; ++drawModule) {
+    for (const DrawModule* const* drawModule = objectDrawable->getDrawModules(); *drawModule != nullptr; ++drawModule) {
         const ObjectDrawInterface* objectDrawInterface = (*drawModule)->getObjectDrawInterface();
         if (objectDrawInterface == nullptr) {
             continue;
@@ -2193,8 +2193,8 @@ void TestMap::printObjectAnimations(const Object& object) {
         const AsciiString animationName = objectDrawInterface->clientOnly_getCurrentAnimationName();
         fprintf(stderr,
                 "TEST_MAP object_animation name=%s id=%u frame=%u animation=%s\n",
-                object.getName().isEmpty() ? "-" : object.getName().str(),
-                object.getID(),
+                animatedObject.getName().isEmpty() ? "-" : animatedObject.getName().str(),
+                animatedObject.getID(),
                 TheGameLogic->getFrame(),
                 animationName.isEmpty() ? "-" : animationName.str());
     }
