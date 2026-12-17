@@ -131,6 +131,12 @@ feature and what checks it. Update that table when you add a feature.
   cmake -S Tests/Catch2 -B build/unit-tests -DCMAKE_BUILD_TYPE=Release
   cmake --build build/unit-tests && ctest --test-dir build/unit-tests --output-on-failure
   ```
+- **Engine unit tests** (`Tests/Engine`, `TESTING.md` "Engine Unit Tests"; Woodpecker's `engine-unit-tests` step): engine
+  classes linked from the game's library, with fakes through their constructors. In the game's build tree:
+  ```bash
+  cmake --preset macos-vulkan -DEND_BUILD_ENGINE_TESTS=ON
+  cmake --build build/macos-vulkan --target z_engine_tests && build/macos-vulkan/Tests/Engine/z_engine_tests
+  ```
 - **macOS checks run locally before every push.** GitHub's hosted macOS runners often never
   start a job (it fails after 15 minutes, "not acquired by Runner"). Do not wait for them: build
   and run the affected macOS tests (unit tests, `Editor/core`, the mac client build) on the

@@ -107,11 +107,20 @@ steps:
     commands:
       - cd "$${END_CI_ROOT}/END"
       - export VCPKG_ROOT="$${GENERALSX_VCPKG_ROOT}" VULKAN_SDK="$${GENERALSX_VULKAN_SDK}"
-      - cmake --preset macos-vulkan -DRTS_BUILD_GENERALS=OFF -DRTS_BUILD_CORE_TOOLS=OFF -DRTS_BUILD_ZEROHOUR_TOOLS=OFF -DRTS_BUILD_GENERALS_TOOLS=OFF > "$${END_CI_ROOT}/tmp/configure.log" 2>&1 || { tail -50 "$${END_CI_ROOT}/tmp/configure.log"; exit 2; }
+      - cmake --preset macos-vulkan -DRTS_BUILD_GENERALS=OFF -DRTS_BUILD_CORE_TOOLS=OFF -DRTS_BUILD_ZEROHOUR_TOOLS=OFF -DRTS_BUILD_GENERALS_TOOLS=OFF -DEND_BUILD_ENGINE_TESTS=ON > "$${END_CI_ROOT}/tmp/configure.log" 2>&1 || { tail -50 "$${END_CI_ROOT}/tmp/configure.log"; exit 2; }
       - cmake --build build/macos-vulkan --target z_generals --parallel 4
       - VULKAN_SDK="$${GENERALSX_VULKAN_SDK}" ./scripts/build/macos/bundle-macos-zh.sh > "$${END_CI_ROOT}/tmp/bundle.log" 2>&1 || { tail -30 "$${END_CI_ROOT}/tmp/bundle.log"; exit 1; }
       - rm -rf "$${END_CI_ROOT}/app" && mkdir -p "$${END_CI_ROOT}/app"
       - unzip -q macos-arm64-GeneralsXZH.zip -d "$${END_CI_ROOT}/app" && rm -f macos-arm64-GeneralsXZH.zip
+
+  # END @build fnc12 17/12/2026 The engine unit tests (Tests/Engine, TESTING.md): the game's logic library linked into a
+  # test program with fakes; built in the game's build tree, no window, GPU, audio or game data.
+  - name: engine-unit-tests
+    image: bash
+    commands:
+      - cd "$${END_CI_ROOT}/END"
+      - cmake --build build/macos-vulkan --target z_engine_tests --parallel 4
+      - build/macos-vulkan/Tests/Engine/z_engine_tests
 
   # The END test maps some replays play on, made from the game's own maps (never committed).
   - name: test-maps

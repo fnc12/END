@@ -40,6 +40,22 @@ A `RELEASE_CRASH` reports its reason as a failure of the running test and then e
 
 The test executables use the regular user data folder of the game, so a `RELEASE_CRASH` also writes its ReleaseCrashInfo.txt there.
 
+# Engine Unit Tests
+
+`Tests/Engine` (Catch2, the executable `z_engine_tests`) links the game's own logic library (`z_gameengine`) and tests
+engine classes with fakes given through their constructors: no window, GPU, audio or game data, and the engine's
+globals (`The*`) stay null. It builds in the game's build tree:
+```
+cmake --preset macos-vulkan -DEND_BUILD_ENGINE_TESTS=ON
+cmake --build build/macos-vulkan --target z_engine_tests
+build/macos-vulkan/Tests/Engine/z_engine_tests
+```
+To add a test: put `<class>_tests.cpp` in `Tests/Engine` and list it in `Tests/Engine/CMakeLists.txt`. Give the class
+under test its dependencies through its constructor; a fake is a class of its own (`FakePathfindServices.h`) implementing
+the engine's interface (`PathfindServicesInterface`). A class that still reads a `The*` global gets that dependency as a
+constructor parameter (an interface when the real one cannot run in a test) before it is tested, not a global set up
+by the test. Test data is small and made in the test (`SyntheticPathfindGrid` draws a pathfinder map from text).
+
 # Benchmarks
 
 Benchmarks use [Google Benchmark](https://github.com/TheSuperHackers/google-benchmark). Enable them with `RTS_BUILD_OPTION_BENCHMARKS`. They are organized like the unit tests under Benchmarks/Google, with the executables g_googlebenchmark and z_googlebenchmark. CI builds them, but does not run them.
