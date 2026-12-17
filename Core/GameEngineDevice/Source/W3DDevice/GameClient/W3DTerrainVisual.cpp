@@ -311,9 +311,9 @@ void W3DTerrainVisual::reset() {
 #endif
 }
 
-// GeneralsX @feature fnc12 16/12/2026 The terrain render object's road segment counts (-testMapRoads).
-Bool W3DTerrainVisual::getRoadSegmentCounts(Int *visible, Int *drawn) {
-    return m_terrainRenderObject != nullptr && m_terrainRenderObject->getRoadSegmentCounts(visible, drawn);
+// GeneralsX @feature fnc12 16/12/2026 The terrain render object's misplaced road segments (-testMapRoads).
+Bool W3DTerrainVisual::getMisplacedRoadSegments(Int *segments, Int *misplaced, Real *farthest) {
+    return m_terrainRenderObject != nullptr && m_terrainRenderObject->getMisplacedRoadSegments(segments, misplaced, farthest);
 }
 
 //-------------------------------------------------------------------------------------------------

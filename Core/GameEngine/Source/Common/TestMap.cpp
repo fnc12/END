@@ -1563,17 +1563,23 @@ void TestMap::moveCamera(UnsignedInt frame) {
 }
 
 void TestMap::printRoads(UnsignedInt frame) {
-    static Int printedVisible = -1;
-    static Int printedDrawn = -1;
-    Int visible = 0;
-    Int drawn = 0;
-    if (TheTerrainVisual == nullptr || !TheTerrainVisual->getRoadSegmentCounts(&visible, &drawn))
+    static Int printedSegments = -1;
+    static Int printedMisplaced = -1;
+    Int segments = 0;
+    Int misplaced = 0;
+    Real farthest = 0.0f;
+    if (TheTerrainVisual == nullptr || !TheTerrainVisual->getMisplacedRoadSegments(&segments, &misplaced, &farthest))
         return;
-    if (visible == printedVisible && drawn == printedDrawn)
+    if (segments == printedSegments && misplaced == printedMisplaced)
         return;
-    printedVisible = visible;
-    printedDrawn = drawn;
-    fprintf(stderr, "TEST_MAP roads frame=%u visible=%d drawn=%d\n", frame, visible, drawn);
+    printedSegments = segments;
+    printedMisplaced = misplaced;
+    fprintf(stderr,
+            "TEST_MAP roads frame=%u segments=%d misplaced=%d farthest=%.0f\n",
+            frame,
+            segments,
+            misplaced,
+            farthest);
     fflush(stderr);
 }
 

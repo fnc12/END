@@ -281,9 +281,9 @@ public:
 #endif
   virtual WorldHeightMap* getLogicHeightMap() {return nullptr;};
   virtual WorldHeightMap* getClientHeightMap() {return nullptr;};
-  // GeneralsX @feature fnc12 16/12/2026 Of the road segments in the drawn part of the map, how many there are and how
-  // many were drawn at the last frame that changed them (-testMapRoads); FALSE without a terrain that draws roads.
-  virtual Bool getRoadSegmentCounts(Int *visible, Int *drawn) {return FALSE;};
+  // GeneralsX @feature fnc12 16/12/2026 How many road segments the terrain draws, how many have a part drawn far from
+  // where the segment is and the farthest such part (-testMapRoads); FALSE without a terrain that draws roads.
+  virtual Bool getMisplacedRoadSegments(Int *segments, Int *misplaced, Real *farthest) {return FALSE;};
   ////////////////////////////////////////////////////
   ////////////////////////////////////////////////////
   ////////////////////////////////////////////////////

@@ -133,7 +133,7 @@ public:
   virtual void addSeismicSimulation( const SeismicSimulationNode& sim );
 #endif
   virtual WorldHeightMap* getLogicHeightMap() override {return m_logicHeightMap;};
-  virtual Bool getRoadSegmentCounts(Int *visible, Int *drawn) override;
+  virtual Bool getMisplacedRoadSegments(Int *segments, Int *misplaced, Real *farthest) override;
   virtual WorldHeightMap* getClientHeightMap() override
   {
 #ifdef DO_SEISMIC_SIMULATIONS

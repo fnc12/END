@@ -48,6 +48,7 @@
 
 #include "W3DDevice/GameClient/W3DRoadBuffer.h"
 
+#include <algorithm>
 #include <WW3D2/assetmgr.h>
 #include <WW3D2/texture.h>
 #include "Common/GlobalData.h"
@@ -1351,13 +1352,11 @@ void W3DRoadBuffer::loadRoadSegment(UnsignedShort *ib, VertexFormatXYZDUV1 *vb, 
 	if (!pRoad->m_visible) {
 		return;
 	}
-	m_visibleSegments++;
 	Int curVertex = m_curNumRoadVertices;
 	if (curVertex+pRoad->GetNumVertex() >= m_maxRoadVertex) return;
 	if (m_curNumRoadIndices+pRoad->GetNumIndex() >= m_maxRoadIndex) return;
 	m_curNumRoadVertices += pRoad->GetVertices(vb+curVertex, pRoad->GetNumVertex());
 	m_curNumRoadIndices += pRoad->GetIndices(ib+m_curNumRoadIndices, pRoad->GetNumIndex(), curVertex);
-	m_drawnSegments++;
 
 }
 
@@ -2864,6 +2863,38 @@ void W3DRoadBuffer::miter(Int ndx1, Int ndx2)
 }
 
 //=============================================================================
+// W3DRoadBuffer::getMisplacedSegments
+//=============================================================================
+/** Counts the segments with a part drawn far from where the segment is. */
+//=============================================================================
+void W3DRoadBuffer::getMisplacedSegments(Int *segments, Int *misplaced, Real *farthest)
+{
+	*segments = m_numRoads;
+	*misplaced = 0;
+	*farthest = 0.0f;
+	VertexFormatXYZDUV1 vertices[MAX_SEG_VERTEX];
+	for (Int road = 0; road < m_numRoads; road++) {
+		RoadSegment *pRoad = &m_roads[road];
+		const Int count = pRoad->GetVertices(vertices, pRoad->GetNumVertex());
+		const Real margin = 2.0f*pRoad->m_scale;
+		const Real lowX = std::min(pRoad->m_pt1.loc.X, pRoad->m_pt2.loc.X);
+		const Real highX = std::max(pRoad->m_pt1.loc.X, pRoad->m_pt2.loc.X);
+		const Real lowY = std::min(pRoad->m_pt1.loc.Y, pRoad->m_pt2.loc.Y);
+		const Real highY = std::max(pRoad->m_pt1.loc.Y, pRoad->m_pt2.loc.Y);
+		Real distance = 0.0f;
+		for (Int vertex = 0; vertex < count; vertex++) {
+			const Real dx = std::max(std::max(lowX - vertices[vertex].x, vertices[vertex].x - highX), 0.0f);
+			const Real dy = std::max(std::max(lowY - vertices[vertex].y, vertices[vertex].y - highY), 0.0f);
+			distance = std::max(distance, std::max(dx, dy));
+		}
+		if (distance > margin) {
+			(*misplaced)++;
+		}
+		*farthest = std::max(*farthest, distance);
+	}
+}
+
+//=============================================================================
 // W3DRoadBuffer::insertCurveSegmentAt
 //=============================================================================
 /** Inserts curves at the corner of 2 segments. */
@@ -3081,9 +3112,7 @@ W3DRoadBuffer::W3DRoadBuffer()	:
 	m_maxRoadTypes(8),
 	m_maxRoadVertex(1000),
 	m_maxRoadIndex(2000),
-	m_curRoadType(0),
-	m_visibleSegments(0),
-	m_drawnSegments(0)
+	m_curRoadType(0)
 
 {
 	allocateRoadBuffers();
@@ -3326,10 +3355,6 @@ void W3DRoadBuffer::drawRoads(CameraClass * camera, TextureClass *cloudTexture, 
 		}
 	}
 	m_updateBuffers = false;
-	if (loadBuffers) {
-		m_visibleSegments = 0;
-		m_drawnSegments = 0;
-	}
 
 	for (stacking=0; stacking <= maxStacking; stacking++) {
 		for (i=0; i<m_maxRoadTypes; i++) {

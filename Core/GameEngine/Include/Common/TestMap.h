@@ -81,10 +81,11 @@ struct Coord2D;
 //                                  screenshots of a windowed test game: "TEST_MAP look_at ..." (GeneralsX @feature fnc12 07/12/2026)
 //   -testMapCameraAt <x,y,frame[,zoom];...>  the same at a point of the map (world units): "TEST_MAP camera_at ..."
 //                                  (GeneralsX @feature fnc12 16/12/2026)
-//   -testMapRoads                  a windowed game: whenever they change, how many road segments are in the drawn part
-//                                  of the map and how many were drawn, "TEST_MAP roads frame=... visible=... drawn=..."
-//                                  (W3DRoadBuffer; GeneralsX @feature fnc12 16/12/2026, Bay of Pigs' road that came
-//                                  and went with the camera: the segments past the buffers' fixed size were left out)
+//   -testMapRoads                  a windowed game: whenever they change, how many road segments the terrain draws and
+//                                  how many have a part drawn farther than twice their width from the stretch between
+//                                  their ends, "TEST_MAP roads frame=... segments=... misplaced=... farthest=..." (the
+//                                  farthest such part, world units; W3DRoadBuffer; GeneralsX @feature fnc12 16/12/2026,
+//                                  Bay of Pigs' strip of road across a base lobe that came and went with the camera)
 //   -testMapAIFaction <name;...>   the AI opponents' PlayerTemplates in slot order (Random or missing: random, as before)
 //   -testMapAIStart <n;...>        the AI opponents' start positions in slot order, 1-based (0 or missing: random)
 //                                  (GeneralsX @feature fnc12 07/12/2026, to replay a playtest's setup headless)

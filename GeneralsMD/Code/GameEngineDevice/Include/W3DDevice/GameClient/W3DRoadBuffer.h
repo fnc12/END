@@ -209,9 +209,9 @@ public:
 	void updateLighting();
 	/// Notifies that the camera moved.
 	void updateCenter();
-	// GeneralsX @feature fnc12 16/12/2026 Of the road segments in the drawn part of the map at the last buffer load,
-	// how many there were and how many went into the buffers (-testMapRoads: none may be left out).
-	void getSegmentCounts(Int *visible, Int *drawn) const {*visible = m_visibleSegments; *drawn = m_drawnSegments;}
+	// GeneralsX @feature fnc12 17/12/2026 How many road segments there are, how many have a part drawn farther than
+	// twice their width from the stretch between their ends (-testMapRoads: none may), and the farthest such part.
+	void getMisplacedSegments(Int *segments, Int *misplaced, Real *farthest);
 
 protected:
 	RoadType *m_roadTypes;	///<Roads texture
@@ -235,8 +235,6 @@ protected:
 	Int			m_curNumRoadIndices;	///<Number of indices used in current road type;
 
 	Bool m_updateBuffers; ///< If true, update the vertex buffers.
-	Int m_visibleSegments; ///< Segments in the drawn part of the map at the last buffer load.
-	Int m_drawnSegments; ///< Of them, those loaded into the buffers.
 
 	void addMapObjects();
 	void addMapObject(RoadSegment *pRoad, Bool updateTheCounts);
