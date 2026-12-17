@@ -41,7 +41,7 @@
 #include "Common/FramePacer.h"
 #include "Common/GameEngine.h"
 #include "Common/GameState.h"
-#include "Common/GameStateMapInterface.h"
+#include "Common/GameStateMap.h"
 #include "Common/LatchRestore.h"
 #include "Common/MapObject.h"
 #include "Common/PlayerList.h"
@@ -181,8 +181,7 @@ GameState::SnapshotBlock* GameState::findBlockInfoByToken(AsciiString token, Sna
     // search for match our list
     SnapshotBlock* blockInfo;
     SnapshotBlockListIterator it;
-    SnapshotBlockList& snapshotBlockList = m_snapshotBlockList.at(static_cast<size_t>(which));
-    for (it = snapshotBlockList.begin(); it != snapshotBlockList.end(); ++it) {
+    for (it = m_snapshotBlockList[which].begin(); it != m_snapshotBlockList[which].end(); ++it) {
 
         // get info
         blockInfo = &(*it);
@@ -267,7 +266,7 @@ UnicodeString getUnicodeTimeBuffer(SYSTEMTIME timeVal) {
 }
 
 // ------------------------------------------------------------------------------------------------
-GameState::GameState(GameStateMapInterface& gameStateMap) : gameStateMap(gameStateMap) {
+GameState::GameState() {
 
     m_availableGames = nullptr;
     m_isInLoadGame = FALSE;
@@ -277,9 +276,15 @@ GameState::GameState(GameStateMapInterface& gameStateMap) : gameStateMap(gameSta
 // ------------------------------------------------------------------------------------------------
 GameState::~GameState() {
 
+    // END @refactor fnc12 17/12/2026 The engine's GameState clears the scratch pad maps extracted from loaded save
+    // files (GameStateMap's destructor did, through TheGameState). Done here while this object and its map are alive.
+    if (this->clearsScratchPadMapsOnDestruction) {
+        this->gameStateMap.clearScratchPadMaps(this->getSaveDirectory());
+    }
+
     // clear our snapshot block list
-    for (SnapshotBlockList& snapshotBlockList: m_snapshotBlockList) {
-        snapshotBlockList.clear();
+    for (Int i = 0; i < SNAPSHOT_MAX; ++i) {
+        m_snapshotBlockList[i].clear();
     }
 
     // make certain that the post process list is clean
@@ -294,36 +299,39 @@ GameState::~GameState() {
 // ------------------------------------------------------------------------------------------------
 void GameState::init() {
 
+    // END @refactor fnc12 17/12/2026 Only the engine's GameState is initialized (see the field).
+    this->clearsScratchPadMapsOnDestruction = true;
+
     // add all the snapshot objects to our list of data blocks for save game files
-    addSnapshotBlock(GAME_STATE_BLOCK_STRING, TheGameState, SnapshotType::saveLoad);
-    addSnapshotBlock(CAMPAIGN_BLOCK_STRING, TheCampaignManager, SnapshotType::saveLoad);
-    addSnapshotBlock("CHUNK_GameStateMap", &this->gameStateMap, SnapshotType::saveLoad);
-    addSnapshotBlock("CHUNK_TerrainLogic", TheTerrainLogic, SnapshotType::saveLoad);
-    addSnapshotBlock("CHUNK_TeamFactory", TheTeamFactory, SnapshotType::saveLoad);
-    addSnapshotBlock("CHUNK_Players", ThePlayerList, SnapshotType::saveLoad);
-    addSnapshotBlock("CHUNK_GameLogic", TheGameLogic, SnapshotType::saveLoad);
-    addSnapshotBlock("CHUNK_Radar", TheRadar, SnapshotType::saveLoad);
-    addSnapshotBlock("CHUNK_ScriptEngine", TheScriptEngine, SnapshotType::saveLoad);
+    addSnapshotBlock(GAME_STATE_BLOCK_STRING, TheGameState, SNAPSHOT_SAVELOAD);
+    addSnapshotBlock(CAMPAIGN_BLOCK_STRING, TheCampaignManager, SNAPSHOT_SAVELOAD);
+    addSnapshotBlock("CHUNK_GameStateMap", &this->gameStateMap, SNAPSHOT_SAVELOAD);
+    addSnapshotBlock("CHUNK_TerrainLogic", TheTerrainLogic, SNAPSHOT_SAVELOAD);
+    addSnapshotBlock("CHUNK_TeamFactory", TheTeamFactory, SNAPSHOT_SAVELOAD);
+    addSnapshotBlock("CHUNK_Players", ThePlayerList, SNAPSHOT_SAVELOAD);
+    addSnapshotBlock("CHUNK_GameLogic", TheGameLogic, SNAPSHOT_SAVELOAD);
+    addSnapshotBlock("CHUNK_Radar", TheRadar, SNAPSHOT_SAVELOAD);
+    addSnapshotBlock("CHUNK_ScriptEngine", TheScriptEngine, SNAPSHOT_SAVELOAD);
     // GeneralsX @feature fnc12 02/12/2026 The live deposit table (built at the map load, CHUNK_GameStateMap).
-    addSnapshotBlock("CHUNK_LiveDepositTable", TheLiveDepositTable, SnapshotType::saveLoad);
+    addSnapshotBlock("CHUNK_LiveDepositTable", TheLiveDepositTable, SNAPSHOT_SAVELOAD);
     // GeneralsX @feature fnc12 02/12/2026 The END triggers' process (compiled and linked at the map load).
-    addSnapshotBlock("CHUNK_EndTriggers", TheEndTriggers, SnapshotType::saveLoad);
-    addSnapshotBlock("CHUNK_SidesList", TheSidesList, SnapshotType::saveLoad);
-    addSnapshotBlock("CHUNK_TacticalView", TheTacticalView, SnapshotType::saveLoad);
-    addSnapshotBlock("CHUNK_GameClient", TheGameClient, SnapshotType::saveLoad);
-    addSnapshotBlock("CHUNK_InGameUI", TheInGameUI, SnapshotType::saveLoad);
-    addSnapshotBlock("CHUNK_Partition", ThePartitionManager, SnapshotType::saveLoad);
-    addSnapshotBlock("CHUNK_ParticleSystem", TheParticleSystemManager, SnapshotType::saveLoad);
-    addSnapshotBlock("CHUNK_TerrainVisual", TheTerrainVisual, SnapshotType::saveLoad);
-    addSnapshotBlock("CHUNK_GhostObject", TheGhostObjectManager, SnapshotType::saveLoad);
+    addSnapshotBlock("CHUNK_EndTriggers", TheEndTriggers, SNAPSHOT_SAVELOAD);
+    addSnapshotBlock("CHUNK_SidesList", TheSidesList, SNAPSHOT_SAVELOAD);
+    addSnapshotBlock("CHUNK_TacticalView", TheTacticalView, SNAPSHOT_SAVELOAD);
+    addSnapshotBlock("CHUNK_GameClient", TheGameClient, SNAPSHOT_SAVELOAD);
+    addSnapshotBlock("CHUNK_InGameUI", TheInGameUI, SNAPSHOT_SAVELOAD);
+    addSnapshotBlock("CHUNK_Partition", ThePartitionManager, SNAPSHOT_SAVELOAD);
+    addSnapshotBlock("CHUNK_ParticleSystem", TheParticleSystemManager, SNAPSHOT_SAVELOAD);
+    addSnapshotBlock("CHUNK_TerrainVisual", TheTerrainVisual, SNAPSHOT_SAVELOAD);
+    addSnapshotBlock("CHUNK_GhostObject", TheGhostObjectManager, SNAPSHOT_SAVELOAD);
 
     // add all the snapshot objects to our list of data blocks for deep CRCs of logic
-    addSnapshotBlock("CHUNK_TeamFactory", TheTeamFactory, SnapshotType::deepCrcLogicOnly);
-    addSnapshotBlock("CHUNK_Players", ThePlayerList, SnapshotType::deepCrcLogicOnly);
-    addSnapshotBlock("CHUNK_GameLogic", TheGameLogic, SnapshotType::deepCrcLogicOnly);
-    addSnapshotBlock("CHUNK_ScriptEngine", TheScriptEngine, SnapshotType::deepCrcLogicOnly);
-    addSnapshotBlock("CHUNK_SidesList", TheSidesList, SnapshotType::deepCrcLogicOnly);
-    addSnapshotBlock("CHUNK_Partition", ThePartitionManager, SnapshotType::deepCrcLogicOnly);
+    addSnapshotBlock("CHUNK_TeamFactory", TheTeamFactory, SNAPSHOT_DEEPCRC_LOGICONLY);
+    addSnapshotBlock("CHUNK_Players", ThePlayerList, SNAPSHOT_DEEPCRC_LOGICONLY);
+    addSnapshotBlock("CHUNK_GameLogic", TheGameLogic, SNAPSHOT_DEEPCRC_LOGICONLY);
+    addSnapshotBlock("CHUNK_ScriptEngine", TheScriptEngine, SNAPSHOT_DEEPCRC_LOGICONLY);
+    addSnapshotBlock("CHUNK_SidesList", TheSidesList, SNAPSHOT_DEEPCRC_LOGICONLY);
+    addSnapshotBlock("CHUNK_Partition", ThePartitionManager, SNAPSHOT_DEEPCRC_LOGICONLY);
 
     m_isInLoadGame = FALSE;
 }
@@ -378,7 +386,7 @@ void GameState::addSnapshotBlock(AsciiString blockName, Snapshot* snapshot, Snap
     SnapshotBlock blockInfo;
     blockInfo.snapshot = snapshot;
     blockInfo.blockName = blockName;
-    m_snapshotBlockList.at(static_cast<size_t>(which)).push_back(blockInfo);
+    m_snapshotBlockList[which].push_back(blockInfo);
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -625,7 +633,7 @@ SaveCode GameState::loadGame(AvailableGameInfo gameInfo, LoadGamePurpose loadGam
     // clear the save directory of any temporary "scratch pad" maps that were extracted
     // from any previously loaded save game files
     //
-    this->gameStateMap.clearScratchPadMaps();
+    this->gameStateMap.clearScratchPadMaps(this->getSaveDirectory());
 
     AsciiString filepath = getSaveGamePathForRead(gameInfo.filename);
 
@@ -646,7 +654,7 @@ SaveCode GameState::loadGame(AvailableGameInfo gameInfo, LoadGamePurpose loadGam
     try {
 
         // load file
-        xferSaveData(&xferLoad, SnapshotType::saveLoad);
+        xferSaveData(&xferLoad, SNAPSHOT_SAVELOAD);
 
     } catch (...) {
         error = TRUE;
@@ -1018,7 +1026,7 @@ void GameState::getSaveGameInfoFromFile(AsciiString filename, SaveGameInfo* save
         } else {
 
             // find matching token in the save file lexicon
-            blockInfo = findBlockInfoByToken(token, SnapshotType::saveLoad);
+            blockInfo = findBlockInfoByToken(token, SNAPSHOT_SAVELOAD);
             if (blockInfo == nullptr) {
                 throw SC_UNKNOWN_BLOCK;
             }
@@ -1028,8 +1036,7 @@ void GameState::getSaveGameInfoFromFile(AsciiString filename, SaveGameInfo* save
 
             // is this the block of game info data
             if (stricmp(token.str(), GAME_STATE_BLOCK_STRING) == 0) {
-                // END @refactor fnc12 17/12/2026 Reads only the game info block; it never touches the map chunk.
-                GameState tempGameState(this->gameStateMap);
+                GameState tempGameState;
 
                 // parse this data
                 try {
@@ -1145,7 +1152,7 @@ void GameState::populateSaveGameListbox(GameWindow* listbox, SaveLoadLayoutType 
     GadgetListBoxReset(listbox);
 
     // setup the first entry of the listbox to be a new game when saving is allowed
-    if (layoutType != SLLT_LOAD_ONLY) {
+    if (layoutType != SaveLoadLayoutType::loadOnly) {
         UnicodeString newGameText = TheGameText->fetch("GUI:NewSaveGame");
         Color newGameColor = GameMakeColor(200, 200, 255, 255);
 
@@ -1362,7 +1369,7 @@ void GameState::iterateSaveFiles(IterateSaveFileCallback callback, void* userDat
 /** Save game to xfer or load game using xfer */
 // ------------------------------------------------------------------------------------------------
 void GameState::friend_xferSaveDataForCRC(Xfer* xfer, SnapshotType which) {
-    DEBUG_LOG(("GameState::friend_xferSaveDataForCRC() - SnapshotType %d", static_cast<Int>(which)));
+    DEBUG_LOG(("GameState::friend_xferSaveDataForCRC() - SnapshotType %d", which));
     SaveGameInfo* gameInfo = getSaveGameInfo();
     gameInfo->description.clear();
     gameInfo->saveFileType = SAVE_FILE_TYPE_NORMAL;
@@ -1390,8 +1397,7 @@ void GameState::xferSaveData(Xfer* xfer, SnapshotType which) {
         AsciiString blockName;
         SnapshotBlock* blockInfo;
         SnapshotBlockListIterator it;
-        SnapshotBlockList& snapshotBlockList = m_snapshotBlockList.at(static_cast<size_t>(which));
-        for (it = snapshotBlockList.begin(); it != snapshotBlockList.end(); ++it) {
+        for (it = m_snapshotBlockList[which].begin(); it != m_snapshotBlockList[which].end(); ++it) {
 
             // get list data
             blockInfo = &(*it);

@@ -4444,7 +4444,7 @@ UnsignedInt GameLogic::getCRC(Int mode, AsciiString deepCRCFileName) {
     if (xferCRC->getXferMode() == XFER_SAVE) {
         marker = "MARKER:GameSave";
         xferCRC->xferAsciiString(&marker);
-        TheGameState->friend_xferSaveDataForCRC(xferCRC, SnapshotType::deepCrcLogicOnly);
+        TheGameState->friend_xferSaveDataForCRC(xferCRC, SNAPSHOT_DEEPCRC_LOGICONLY);
     }
 
     const UnsignedInt theCRC = xferCRC->getCRC();

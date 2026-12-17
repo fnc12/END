@@ -1,6 +1,6 @@
 /*
 **	Command & Conquer Generals Zero Hour(tm)
-**	Copyright 2026 END contributors
+**	Copyright 2026 TheSuperHackers
 **
 **	This program is free software: you can redistribute it and/or modify
 **	it under the terms of the GNU General Public License as published by
@@ -18,16 +18,16 @@
 
 #pragma once
 
-#include "Common/Snapshot.h"
+#include "Lib/BaseType.h"
 
-// END @refactor fnc12 17/12/2026 What GameState needs of the save file's map chunk: the chunk itself (a snapshot) and
-// clearing the scratch pad maps that loaded saves extracted. GameStateMap is the game's one (owned by GameEngine); the
-// engine unit tests (Tests/Engine) give GameState a fake, since GameStateMap's destructor deletes the .map files of
-// the save folder.
-class GameStateMapInterface : public Snapshot {
-  public:
-    virtual ~GameStateMapInterface() = default;
-
-    // Deletes the scratch pad maps from the save folder.
-    virtual void clearScratchPadMaps() = 0;
+// END @refactor fnc12 17/12/2026 Was a plain enum with SLLT_ prefixes in GameState.h; now an enum class in its own
+// file. The values are the same as before (0, 1, 2, 3).
+// The save/load window is used for a variety of formats, using this type during the
+// save/load menu initialization you can make that menu allow loading only, or allow
+// both saving and loading from the same menu.
+enum class SaveLoadLayoutType : Int {
+    invalid = 0,
+    saveAndLoad = 1,
+    loadOnly = 2,
+    saveOnly = 3,
 };

@@ -30,14 +30,14 @@
 #pragma once
 
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
+#include "Common/GameStateMap.h"
 #include "Common/LoadGamePurpose.h"
+#include "Common/SaveLoadLayoutType.h"
 #include "Common/STLTypedefs.h"
 #include "Common/Snapshot.h"
 #include "Common/SubsystemInterface.h"
 #include "Common/UnicodeString.h"
 #include "GameNetwork/NetworkDefs.h"
-
-#include <array>
 
 // Platform compatibility //////////////////////////////////////////////////////////////////////////
 // TheSuperHackers @build fighter19 11/02/2026 Use time_compat.h for SYSTEMTIME on Linux
@@ -48,24 +48,11 @@
 #endif
 
 // FORWARD REFERENCES /////////////////////////////////////////////////////////////////////////////
-class GameStateMapInterface;
 class GameWindow;
 class WindowLayout;
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 typedef void (*IterateSaveFileCallback)(AsciiString filename, void* userData);
-
-// ------------------------------------------------------------------------------------------------
-/** The save/load window is used for a variety of formats, using this type during the
-	* save/load menu initialization you can make that menu allow loading only, or allow
-	* both saving and loading from the same menu */
-// ------------------------------------------------------------------------------------------------
-enum SaveLoadLayoutType CPP_11( : Int){
-    SLLT_INVALID = 0,
-    SLLT_SAVE_AND_LOAD,
-    SLLT_LOAD_ONLY,
-    SLLT_SAVE_ONLY,
-};
 
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
@@ -148,17 +135,14 @@ struct SaveResult {
     AsciiString filename;  ///< the file that was written, empty when no filename could be found
 };
 
-// END @refactor fnc12 17/12/2026 enum class (was SnapshotType::saveLoad, ...), the same values.
-enum class SnapshotType : Int { saveLoad = 0, deepCrcLogicOnly = 1, deepCrc = 2, count = 3 };
+enum SnapshotType CPP_11( : Int){SNAPSHOT_SAVELOAD, SNAPSHOT_DEEPCRC_LOGICONLY, SNAPSHOT_DEEPCRC, SNAPSHOT_MAX};
 
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
 class GameState : public SubsystemInterface, public Snapshot {
 
   public:
-    // END @refactor fnc12 17/12/2026 The save file's map chunk comes from the owner (GameEngine), not TheGameStateMap;
-    // through its interface, so the engine unit tests can give a fake.
-    explicit GameState(GameStateMapInterface& gameStateMap);
+    GameState();
     virtual ~GameState() override;
 
     // subsystem interface
@@ -170,7 +154,7 @@ class GameState : public SubsystemInterface, public Snapshot {
     SaveResult saveGame(AsciiString filename,
                         UnicodeString desc,
                         SaveFileType saveType,
-                        SnapshotType which = SnapshotType::saveLoad);  ///< save a game
+                        SnapshotType which = SNAPSHOT_SAVELOAD);  ///< save a game
     SaveResult missionSave();  ///< do a in between mission save
     SaveCode loadGame(AvailableGameInfo gameInfo,
                       LoadGamePurpose loadGamePurpose = LoadGamePurpose::Play);  ///< load a save file
@@ -238,8 +222,7 @@ class GameState : public SubsystemInterface, public Snapshot {
     void addSnapshotBlock(AsciiString blockName, Snapshot* snapshot, SnapshotType which);
     SnapshotBlock* findBlockInfoByToken(AsciiString token, SnapshotType which);
 
-    std::array<SnapshotBlockList, static_cast<size_t>(SnapshotType::count)>
-        m_snapshotBlockList;  ///< list of snapshot blocks of save file data
+    SnapshotBlockList m_snapshotBlockList[SNAPSHOT_MAX];  ///< list of snapshot blocks of save file data
     SaveGameInfo m_gameInfo;  ///< save game info struct
 
     // GeneralsX @refactor fnc12 08/12/2026 using, not typedef.
@@ -252,8 +235,14 @@ class GameState : public SubsystemInterface, public Snapshot {
 
     Bool m_isInLoadGame;  // Brutal hack to allow bone pos validation while loading games
 
-    // END @refactor fnc12 17/12/2026 The map chunk of the save file (owned by GameEngine, outlives this object).
-    GameStateMapInterface& gameStateMap;
+    // END @refactor fnc12 17/12/2026 The map chunk of the save file, owned here (it was the global TheGameStateMap;
+    // GameState was its only user).
+    GameStateMap gameStateMap;
+
+    // END @refactor fnc12 17/12/2026 True once init() ran, i.e. for the engine's GameState only: its destructor then
+    // clears the scratch pad maps from the save folder (GameStateMap's destructor did that). A GameState made only to
+    // read a save file's header is never initialized and must not delete the maps of the game in progress.
+    bool clearsScratchPadMapsOnDestruction = false;
 };
 
 // EXTERNALS //////////////////////////////////////////////////////////////////////////////////////

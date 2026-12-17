@@ -30,26 +30,28 @@
 #pragma once
 
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
-#include "Common/GameStateMapInterface.h"
+#include "Common/Snapshot.h"
 
 // FORWARD REFERENCES /////////////////////////////////////////////////////////////////////////////
 class Xfer;
 
 // ------------------------------------------------------------------------------------------------
 // END @refactor fnc12 17/12/2026 No longer a subsystem and no longer a global (TheGameStateMap): its init, reset and
-// update did nothing. GameEngine owns the one instance and hands it to GameState's constructor.
-// END @refactor fnc12 17/12/2026 GameState sees it through GameStateMapInterface (the engine unit tests give it a fake).
+// update did nothing. GameState, its only user, owns it as a field.
 // ------------------------------------------------------------------------------------------------
-class GameStateMap : public GameStateMapInterface {
+class GameStateMap : public Snapshot {
 
   public:
     GameStateMap();
-    ~GameStateMap() override;
 
     // snapshot methods
-    void crc(Xfer* xfer) override {}
-    void xfer(Xfer* xfer) override;
-    void loadPostProcess() override {}
+    virtual void crc(Xfer* xfer) override {}
+    virtual void xfer(Xfer* xfer) override;
+    virtual void loadPostProcess() override {}
 
-    void clearScratchPadMaps() override;  ///< clear any scratch pad maps from the save directory
+    // END @refactor fnc12 17/12/2026 The save directory is passed in (it read TheGameState), so the cleanup does not
+    // depend on the GameState singleton being alive.
+    void clearScratchPadMaps(const AsciiString& saveDirectory);  ///< clear any scratch pad maps from the save directory
+
+  protected:
 };

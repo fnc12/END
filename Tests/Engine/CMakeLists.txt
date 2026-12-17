@@ -24,7 +24,8 @@ add_executable(z_engine_tests
     ExecutableGlobals.cpp
     TemporaryFile.cpp
     SyntheticPathfindGrid.cpp
-    game_state_tests.cpp
+    PathfindRequestQueueXfer.cpp
+    pathfind_request_queue_tests.cpp
     pathfind_zone_manager_tests.cpp
 )
 
