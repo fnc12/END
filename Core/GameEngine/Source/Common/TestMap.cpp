@@ -152,8 +152,7 @@ namespace {
     void printMapName(const MapMetaData& mapMetaData, std::string_view kind) {
         std::string name;
         for (Int characterIndex = 0; characterIndex < mapMetaData.m_displayName.getLength(); ++characterIndex) {
-            end_map::appendUtf8CodePoint(name,
-                                         char32_t(mapMetaData.m_displayName.getCharAt(characterIndex) & 0xFFFF));
+            end_map::appendUtf8CodePoint(name, char32_t(mapMetaData.m_displayName.getCharAt(characterIndex) & 0xFFFF));
         }
         // END @feature fnc12 08/12/2026 official=: which of the skirmish list's two lists shows the map (END's own
         // maps of EndMaps.big are official, MapCache::loadEndMapsFromArchives).
