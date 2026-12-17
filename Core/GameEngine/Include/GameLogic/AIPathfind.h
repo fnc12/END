@@ -41,9 +41,11 @@
 #include "Pathfinder/PathfindCellInfo.h"
 #include "Pathfinder/PathfindCellList.h"
 #include "Pathfinder/PathfindConstants.h"
+#include "Pathfinder/PathfinderDebugDisplay.h"
 #include "Pathfinder/PathfindLayer.h"
 #include "Pathfinder/PathfindZoneManager.h"
 #include "Pathfinder/PathNode.h"
+#include "Pathfinder/PathfindRequestQueue.h"
 #include "Pathfinder/ShoreDistances.h"
 #include "Pathfinder/ZoneBlock.h"
 
@@ -631,16 +633,11 @@ class Pathfinder : PathfindServicesInterface, public Snapshot {
                       PathfindCell* goalCell,
                       Bool center);  ///< Add pathfind cells to a path.
 
-    void debugShowSearch(Bool pathFound);  ///< Show all cells touched in the last search
     static LocomotorSurfaceTypeMask validLocomotorSurfacesForCellType(PathfindCell::CellType t);
 
     void checkChangeLayers(PathfindCell* parentCell);
 
     bool checkCellOutsideExtents(ICoord2D& cell);
-
-#if defined(RTS_DEBUG)
-    void doDebugIcons();
-#endif
 
   private:
     /// This uses WAY too much memory.  Should at least be array of pointers to cells w/ many fewer cells
@@ -654,11 +651,6 @@ class Pathfinder : PathfindServicesInterface, public Snapshot {
 
     Bool m_isMapReady;  ///< True if all cells of map have been classified
     Bool m_isTunneling;  ///< True if path started in an obstacle
-
-    Int m_frameToShowObstacles;  ///< Time to redraw obstacles.  For debug output.
-
-    Coord3D debugPathPos;  ///< Used for visual debugging
-    Path* debugPath;  ///< Used for visual debugging
 
     ObjectID m_ignoreObstacleID;  ///< Ignore the given obstacle
 
@@ -680,12 +672,11 @@ class Pathfinder : PathfindServicesInterface, public Snapshot {
     ObjectID m_moveAlliesObjects[MOVE_ALLIES_MAX_DEPTH];  ///< Object of each active moveAllies call, by depth.
 #endif
 
-    // Pathfind queue
-    std::array<ObjectID, PATHFIND_QUEUE_LEN> m_queuedPathfindRequests;
-    Int m_queuePRHead;
-    Int m_queuePRTail;
-    Bool queueFromSave;  ///< the queue of path requests came from a loaded save (Pathfinder::xfer version 2)
-    Int m_cumulativeCellsAllocated;
+    Int cumulativeCellsAllocated;  ///< The cells the searches examined since the queue's frame began (the CRC has it).
+
+    // END @refactor fnc12 17/12/2026 The debug output and the queue of path requests, moved out of Pathfinder.
+    PathfinderDebugDisplay debugDisplay;
+    PathfindRequestQueue requestQueue;
 
 #if RTS_ZEROHOUR && RETAIL_COMPATIBLE_CRC
   public:
@@ -721,18 +712,6 @@ inline Bool Pathfinder::validMovementPosition(Bool isCrusher,
     return validMovementPosition(isCrusher, layer, locomotorSet, x, y);
 }
 
-inline const Coord3D* Pathfinder::getDebugPathPosition() {
-    return &debugPathPos;
-}
-
-inline void Pathfinder::setDebugPathPosition(const Coord3D* pos) {
-    debugPathPos = *pos;
-}
-
-inline Path* Pathfinder::getDebugPath() {
-    return debugPath;
-}
-
 inline void Pathfinder::addObjectToPathfindMap(class Object* obj) {
     classifyObjectFootprint(obj, true);
 }
@@ -746,8 +725,9 @@ inline PathfindCell* Pathfinder::getCell(PathfindLayerEnum layer, Int x, Int y) 
         PathfindCell* cell = nullptr;
         if (layer > LAYER_GROUND && layer <= LAYER_LAST) {
             cell = m_layers[layer].getCell(x, y);
-            if (cell)
+            if (cell) {
                 return cell;
+            }
         }
         return &m_map[x][y];
     } else {
@@ -758,8 +738,9 @@ inline PathfindCell* Pathfinder::getCell(PathfindLayerEnum layer, Int x, Int y) 
 inline PathfindCell* Pathfinder::getCell(PathfindLayerEnum layer, const Coord3D* pos) {
     ICoord2D cell;
     Bool overflow = worldToCell(pos, &cell);
-    if (overflow)
+    if (overflow) {
         return nullptr;
+    }
     return getCell(layer, cell.x, cell.y);
 }
 
