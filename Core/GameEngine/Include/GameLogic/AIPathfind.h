@@ -89,40 +89,39 @@ class Pathfinder : PathfindServices, public Snapshot {
     // The following routines are private, but available through the doPathfind callback to aiInterface. jba.
   private:
     Path* findPath(Object* obj,
-                           const LocomotorSet& locomotorSet,
-                           const Coord3D* from,
-                           const Coord3D* to) override;  ///< Find a short, valid path between given locations
+                   const LocomotorSet& locomotorSet,
+                   const Coord3D* from,
+                   const Coord3D* to) override;  ///< Find a short, valid path between given locations
     /** Find a short, valid path to a location NEAR the to location.
 		This succeeds when the destination is unreachable (like inside a building).
 		If the destination is unreachable, it will adjust the to point.  */
     Path* findClosestPath(Object* obj,
-                                  const LocomotorSet& locomotorSet,
-                                  const Coord3D* from,
-                                  Coord3D* to,
-                                  Bool blocked,
-                                  Real pathCostMultiplier,
-                                  Bool moveAllies) override;
+                          const LocomotorSet& locomotorSet,
+                          const Coord3D* from,
+                          Coord3D* to,
+                          Bool blocked,
+                          Real pathCostMultiplier,
+                          Bool moveAllies) override;
 
     /** Find a short, valid path to a location that obj can attack victim from.  */
     Path* findAttackPath(const Object* obj,
-                                 const LocomotorSet& locomotorSet,
-                                 const Coord3D* from,
-                                 const Object* victim,
-                                 const Coord3D* victimPos,
-                                 const Weapon* weapon) override;
+                         const LocomotorSet& locomotorSet,
+                         const Coord3D* from,
+                         const Object* victim,
+                         const Coord3D* victimPos,
+                         const Weapon* weapon) override;
 
     /** Find a short, valid path to a location that is away from the repulsors.  */
     Path* findSafePath(const Object* obj,
-                               const LocomotorSet& locomotorSet,
-                               const Coord3D* from,
-                               const Coord3D* repulsorPos1,
-                               const Coord3D* repulsorPos2,
-                               Real repulsorRadius) override;
+                       const LocomotorSet& locomotorSet,
+                       const Coord3D* from,
+                       const Coord3D* repulsorPos1,
+                       const Coord3D* repulsorPos2,
+                       Real repulsorRadius) override;
 
     /** Patch to the exiting path from the current position, either because we became blocked,
   or because we had to move off the path to avoid other units. */
-    Path*
-    patchPath(const Object* obj, const LocomotorSet& locomotorSet, Path* originalPath, Bool blocked) override;
+    Path* patchPath(const Object* obj, const LocomotorSet& locomotorSet, Path* originalPath, Bool blocked) override;
 
   public:
     Pathfinder();

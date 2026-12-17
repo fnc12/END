@@ -33,8 +33,7 @@
 
 #define DEBUG_QPF
 
-PathfindRequestQueue::PathfindRequestQueue(PathfindServices& pathfindServices,
-                                           Int& cumulativeCellsAllocated) :
+PathfindRequestQueue::PathfindRequestQueue(PathfindServices& pathfindServices, Int& cumulativeCellsAllocated) :
     pathfindServices(pathfindServices), cumulativeCellsAllocated(cumulativeCellsAllocated) {}
 
 void PathfindRequestQueue::reset() {
