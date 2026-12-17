@@ -32,8 +32,8 @@
 #include <array>
 #include <cstdio>
 #ifndef _WIN32
-#include <filesystem>     // std::filesystem for Linux directory operations
-#include "socket_compat.h" // CreateDirectory stub for Linux
+#include <filesystem>  // std::filesystem for Linux directory operations
+#include "socket_compat.h"  // CreateDirectory stub for Linux
 #endif
 #include "Common/file.h"
 #include "Common/FileSystem.h"
@@ -72,745 +72,665 @@
 #include "GameLogic/SidesList.h"
 #include "GameLogic/TerrainLogic.h"
 
-
 // PUBLIC DATA ////////////////////////////////////////////////////////////////////////////////////
-GameState *TheGameState = nullptr;
+GameState* TheGameState = nullptr;
 
 // PRIVATE DATA ///////////////////////////////////////////////////////////////////////////////////
 // GeneralsX @refactor fnc12 08/12/2026 A constant array, as the block names below.
 constexpr char SAVE_FILE_EOF[] = "SG_EOF";
-static const Char *SAVE_GAME_EXTENSION = ".sav";
-static const Char *ZERO_NAME_ONLY      = "00000000";
-static const Int MAX_SAVE_FILE_NUMBER  =  99999999;
+static const Char* SAVE_GAME_EXTENSION = ".sav";
+static const Char* ZERO_NAME_ONLY = "00000000";
+static const Int MAX_SAVE_FILE_NUMBER = 99999999;
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 // GeneralsX @refactor fnc12 02/12/2026 Constants, not macros.
 constexpr char GAME_STATE_BLOCK_STRING[] = "CHUNK_GameState";  // block of save game data with game info data
-constexpr char CAMPAIGN_BLOCK_STRING[] = "CHUNK_Campaign";		 // block of game data that has campaign info
+constexpr char CAMPAIGN_BLOCK_STRING[] = "CHUNK_Campaign";  // block of game data that has campaign info
 
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
-SaveGameInfo::SaveGameInfo()
-{
+SaveGameInfo::SaveGameInfo() {
 
-	date.day					= 0;
-	date.dayOfWeek		= 0;
-	date.hour					= 0;
-	date.milliseconds = 0;
-	date.minute				= 0;
-	date.month				= 0;
-	date.second				= 0;
-	date.year					= 0;
-	missionNumber			= 0;
-	saveFileType			= SAVE_FILE_TYPE_NORMAL;
-
+    date.day = 0;
+    date.dayOfWeek = 0;
+    date.hour = 0;
+    date.milliseconds = 0;
+    date.minute = 0;
+    date.month = 0;
+    date.second = 0;
+    date.year = 0;
+    missionNumber = 0;
+    saveFileType = SAVE_FILE_TYPE_NORMAL;
 }
 
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
-SaveGameInfo::~SaveGameInfo()
-{
-
-}
+SaveGameInfo::~SaveGameInfo() {}
 
 // ------------------------------------------------------------------------------------------------
 /** Is this date newer than the other one passed in? */
 // ------------------------------------------------------------------------------------------------
-Bool SaveDate::isNewerThan( SaveDate *other )
-{
+Bool SaveDate::isNewerThan(SaveDate* other) {
 
-	// year
-	if( year > other->year )
-		return TRUE;
-	else if( year < other->year )
-		return FALSE;
-	else
-	{
+    // year
+    if (year > other->year) {
+        return TRUE;
+    } else if (year < other->year) {
+        return FALSE;
+    } else {
 
-		// month
-		if( month > other->month )
-			return TRUE;
-		else if( month < other->month )
-			return FALSE;
-		else
-		{
+        // month
+        if (month > other->month) {
+            return TRUE;
+        } else if (month < other->month) {
+            return FALSE;
+        } else {
 
-			// day
-			if( day > other->day )
-				return TRUE;
-			else if( day < other->day )
-				return FALSE;
-			else
-			{
+            // day
+            if (day > other->day) {
+                return TRUE;
+            } else if (day < other->day) {
+                return FALSE;
+            } else {
 
-				// hour
-				if( hour > other->hour )
-					return TRUE;
-				else if( hour < other->hour )
-					return FALSE;
-				else
-				{
+                // hour
+                if (hour > other->hour) {
+                    return TRUE;
+                } else if (hour < other->hour) {
+                    return FALSE;
+                } else {
 
-					// minute
-					if( minute > other->minute )
-						return TRUE;
-					else if( minute < other->minute )
-						return FALSE;
-					else
-					{
+                    // minute
+                    if (minute > other->minute) {
+                        return TRUE;
+                    } else if (minute < other->minute) {
+                        return FALSE;
+                    } else {
 
-						// second
-						if( second > other->second )
-							return TRUE;
-						else if( second < other->second )
-							return FALSE;
-						else
-						{
+                        // second
+                        if (second > other->second) {
+                            return TRUE;
+                        } else if (second < other->second) {
+                            return FALSE;
+                        } else {
 
-							// millisecond
-							if( milliseconds > other->milliseconds )
-								return TRUE;
-							else
-								return FALSE;
-
-						}
-
-					}
-
-				}
-
-			}
-
-		}
-
-	}
-
+                            // millisecond
+                            if (milliseconds > other->milliseconds) {
+                                return TRUE;
+                            } else {
+                                return FALSE;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 // ------------------------------------------------------------------------------------------------
 /** Find a snapshot block info that matches the token passed in */
 // ------------------------------------------------------------------------------------------------
-GameState::SnapshotBlock *GameState::findBlockInfoByToken( AsciiString token, SnapshotType which )
-{
+GameState::SnapshotBlock* GameState::findBlockInfoByToken(AsciiString token, SnapshotType which) {
 
-	// sanity
-	if( token.isEmpty() )
-		return nullptr;
+    // sanity
+    if (token.isEmpty()) {
+        return nullptr;
+    }
 
-	// search for match our list
-	SnapshotBlock *blockInfo;
-	SnapshotBlockListIterator it;
-	for( it = m_snapshotBlockList[which].begin(); it != m_snapshotBlockList[which].end(); ++it )
-	{
+    // search for match our list
+    SnapshotBlock* blockInfo;
+    SnapshotBlockListIterator it;
+    for (it = m_snapshotBlockList[which].begin(); it != m_snapshotBlockList[which].end(); ++it) {
 
-		// get info
-		blockInfo = &(*it);
+        // get info
+        blockInfo = &(*it);
 
-		// check for match
-		if( blockInfo->blockName == token )
-			return blockInfo;
+        // check for match
+        if (blockInfo->blockName == token) {
+            return blockInfo;
+        }
+    }
 
-	}
-
-	// not found
-	return nullptr;
-
+    // not found
+    return nullptr;
 }
 
 // TheSuperHackers @tweak Use the user's default locale instead of the system default to match Windows regional settings.
 // This allows regional formats such as Europe (English) to use 24-hour and DD/MM/YYYY formats in-game.
-UnicodeString getUnicodeDateBuffer(SYSTEMTIME timeVal)
-{
-	// setup date buffer for local region date format
-	#define DATE_BUFFER_SIZE 256
+UnicodeString getUnicodeDateBuffer(SYSTEMTIME timeVal) {
+// setup date buffer for local region date format
+#define DATE_BUFFER_SIZE 256
 #ifdef _WIN32
-	OSVERSIONINFO	osvi;
-	osvi.dwOSVersionInfoSize=sizeof(OSVERSIONINFO);
-	UnicodeString displayDateBuffer;
-	if (GetVersionEx(&osvi))
-	{
-		//check if we're running Win9x variant since they may need different characters
-		if (osvi.dwPlatformId == VER_PLATFORM_WIN32_WINDOWS)
-		{
-			char dateBuffer[ DATE_BUFFER_SIZE ];
-			GetDateFormat( LOCALE_USER_DEFAULT,
-										 DATE_SHORTDATE,
-										 &timeVal,
-										 nullptr,
-										 dateBuffer, sizeof(dateBuffer) );
-			displayDateBuffer.translate(dateBuffer);
-			return displayDateBuffer;
-		}
-	}
-	WideChar dateBuffer[ DATE_BUFFER_SIZE ];
-	GetDateFormatW( LOCALE_USER_DEFAULT,
-								 DATE_SHORTDATE,
-								 &timeVal,
-								 nullptr,
-								 dateBuffer, ARRAY_SIZE(dateBuffer) );
-	displayDateBuffer.set(dateBuffer);
-	return displayDateBuffer;
-	//displayDateBuffer.format( L"%ls", dateBuffer );
+    OSVERSIONINFO osvi;
+    osvi.dwOSVersionInfoSize = sizeof(OSVERSIONINFO);
+    UnicodeString displayDateBuffer;
+    if (GetVersionEx(&osvi)) {
+        //check if we're running Win9x variant since they may need different characters
+        if (osvi.dwPlatformId == VER_PLATFORM_WIN32_WINDOWS) {
+            char dateBuffer[DATE_BUFFER_SIZE];
+            GetDateFormat(LOCALE_USER_DEFAULT, DATE_SHORTDATE, &timeVal, nullptr, dateBuffer, sizeof(dateBuffer));
+            displayDateBuffer.translate(dateBuffer);
+            return displayDateBuffer;
+        }
+    }
+    WideChar dateBuffer[DATE_BUFFER_SIZE];
+    GetDateFormatW(LOCALE_USER_DEFAULT, DATE_SHORTDATE, &timeVal, nullptr, dateBuffer, ARRAY_SIZE(dateBuffer));
+    displayDateBuffer.set(dateBuffer);
+    return displayDateBuffer;
+    //displayDateBuffer.format( L"%ls", dateBuffer );
 #else
-	// Linux: Use simple ISO 8601 date format (YYYY-MM-DD)
-	UnicodeString displayDateBuffer;
-	// GeneralsX @refactor fnc12 04/12/2026 std::array, not a C array.
-	std::array<char, DATE_BUFFER_SIZE> dateBuffer;
-	snprintf(dateBuffer.data(), dateBuffer.size(), "%04d-%02d-%02d",
-		timeVal.wYear, timeVal.wMonth, timeVal.wDay);
-	displayDateBuffer.translate(dateBuffer.data());
-	return displayDateBuffer;
+    // Linux: Use simple ISO 8601 date format (YYYY-MM-DD)
+    UnicodeString displayDateBuffer;
+    // GeneralsX @refactor fnc12 04/12/2026 std::array, not a C array.
+    std::array<char, DATE_BUFFER_SIZE> dateBuffer;
+    snprintf(dateBuffer.data(), dateBuffer.size(), "%04d-%02d-%02d", timeVal.wYear, timeVal.wMonth, timeVal.wDay);
+    displayDateBuffer.translate(dateBuffer.data());
+    return displayDateBuffer;
 #endif
 }
 
-UnicodeString getUnicodeTimeBuffer(SYSTEMTIME timeVal)
-{
-	// setup time buffer for local region time format
-	UnicodeString displayTimeBuffer;
+UnicodeString getUnicodeTimeBuffer(SYSTEMTIME timeVal) {
+    // setup time buffer for local region time format
+    UnicodeString displayTimeBuffer;
 #ifdef _WIN32
-	OSVERSIONINFO	osvi;
-	osvi.dwOSVersionInfoSize=sizeof(OSVERSIONINFO);
-	if (GetVersionEx(&osvi))
-	{
-		//check if we're running Win9x variant since they may need different characters
-		if (osvi.dwPlatformId == VER_PLATFORM_WIN32_WINDOWS)
-		{
-			char timeBuffer[ DATE_BUFFER_SIZE ];
-			GetTimeFormat( LOCALE_USER_DEFAULT,
-										 TIME_NOSECONDS|TIME_FORCE24HOURFORMAT|TIME_NOTIMEMARKER,
-										 &timeVal,
-										 nullptr,
-										 timeBuffer, sizeof(timeBuffer) );
-			displayTimeBuffer.translate(timeBuffer);
-			return displayTimeBuffer;
-		}
-	}
-	// setup time buffer for local region time format
-	#define TIME_BUFFER_SIZE 256
-	WideChar timeBuffer[ TIME_BUFFER_SIZE ];
-	GetTimeFormatW( LOCALE_USER_DEFAULT,
-								 TIME_NOSECONDS,
-								 &timeVal,
-								 nullptr,
-								 timeBuffer,
-								 ARRAY_SIZE(timeBuffer) );
-	displayTimeBuffer.set(timeBuffer);
-	return displayTimeBuffer;
+    OSVERSIONINFO osvi;
+    osvi.dwOSVersionInfoSize = sizeof(OSVERSIONINFO);
+    if (GetVersionEx(&osvi)) {
+        //check if we're running Win9x variant since they may need different characters
+        if (osvi.dwPlatformId == VER_PLATFORM_WIN32_WINDOWS) {
+            char timeBuffer[DATE_BUFFER_SIZE];
+            GetTimeFormat(LOCALE_USER_DEFAULT,
+                          TIME_NOSECONDS | TIME_FORCE24HOURFORMAT | TIME_NOTIMEMARKER,
+                          &timeVal,
+                          nullptr,
+                          timeBuffer,
+                          sizeof(timeBuffer));
+            displayTimeBuffer.translate(timeBuffer);
+            return displayTimeBuffer;
+        }
+    }
+// setup time buffer for local region time format
+#define TIME_BUFFER_SIZE 256
+    WideChar timeBuffer[TIME_BUFFER_SIZE];
+    GetTimeFormatW(LOCALE_USER_DEFAULT, TIME_NOSECONDS, &timeVal, nullptr, timeBuffer, ARRAY_SIZE(timeBuffer));
+    displayTimeBuffer.set(timeBuffer);
+    return displayTimeBuffer;
 #else
-	// Linux: Use simple 24-hour time format (HH:MM)
-	std::array<char, DATE_BUFFER_SIZE> timeBuffer;
-	snprintf(timeBuffer.data(), timeBuffer.size(), "%02d:%02d",
-		timeVal.wHour, timeVal.wMinute);
-	displayTimeBuffer.translate(timeBuffer.data());
-	return displayTimeBuffer;
+    // Linux: Use simple 24-hour time format (HH:MM)
+    std::array<char, DATE_BUFFER_SIZE> timeBuffer;
+    snprintf(timeBuffer.data(), timeBuffer.size(), "%02d:%02d", timeVal.wHour, timeVal.wMinute);
+    displayTimeBuffer.translate(timeBuffer.data());
+    return displayTimeBuffer;
 #endif
 }
 
 // ------------------------------------------------------------------------------------------------
-GameState::GameState( GameStateMap &gameStateMap ) : m_gameStateMap( gameStateMap )
-{
+GameState::GameState(GameStateMap& gameStateMap) : m_gameStateMap(gameStateMap) {
 
-	m_availableGames = nullptr;
-	m_isInLoadGame = FALSE;
-
+    m_availableGames = nullptr;
+    m_isInLoadGame = FALSE;
 }
 
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
-GameState::~GameState()
-{
+GameState::~GameState() {
 
-	// clear our snapshot block list
-	for (Int i=0; i<SNAPSHOT_MAX; ++i)
-	m_snapshotBlockList[i].clear();
+    // clear our snapshot block list
+    for (Int i = 0; i < SNAPSHOT_MAX; ++i) {
+        m_snapshotBlockList[i].clear();
+    }
 
-	// make certain that the post process list is clean
-	m_snapshotPostProcessList.clear();
+    // make certain that the post process list is clean
+    m_snapshotPostProcessList.clear();
 
-	// clear any available game
-	clearAvailableGames();
-
+    // clear any available game
+    clearAvailableGames();
 }
 
 // ------------------------------------------------------------------------------------------------
 /** Init the game state subsystem */
 // ------------------------------------------------------------------------------------------------
-void GameState::init()
-{
+void GameState::init() {
 
-	// add all the snapshot objects to our list of data blocks for save game files
-	addSnapshotBlock( GAME_STATE_BLOCK_STRING,				TheGameState,							SNAPSHOT_SAVELOAD );
-	addSnapshotBlock( CAMPAIGN_BLOCK_STRING,					TheCampaignManager,				SNAPSHOT_SAVELOAD );
-	addSnapshotBlock( "CHUNK_GameStateMap",						&m_gameStateMap,					SNAPSHOT_SAVELOAD );
-	addSnapshotBlock( "CHUNK_TerrainLogic",						TheTerrainLogic,					SNAPSHOT_SAVELOAD );
-	addSnapshotBlock( "CHUNK_TeamFactory",						TheTeamFactory,						SNAPSHOT_SAVELOAD );
-	addSnapshotBlock( "CHUNK_Players",								ThePlayerList,						SNAPSHOT_SAVELOAD );
-	addSnapshotBlock( "CHUNK_GameLogic",							TheGameLogic,							SNAPSHOT_SAVELOAD );
-	addSnapshotBlock( "CHUNK_Radar",									TheRadar,									SNAPSHOT_SAVELOAD );
-	addSnapshotBlock( "CHUNK_ScriptEngine",						TheScriptEngine,					SNAPSHOT_SAVELOAD );
-	// GeneralsX @feature fnc12 02/12/2026 The live deposit table (built at the map load, CHUNK_GameStateMap).
-	addSnapshotBlock( "CHUNK_LiveDepositTable",				TheLiveDepositTable,			SNAPSHOT_SAVELOAD );
-	// GeneralsX @feature fnc12 02/12/2026 The END triggers' process (compiled and linked at the map load).
-	addSnapshotBlock( "CHUNK_EndTriggers",						TheEndTriggers,						SNAPSHOT_SAVELOAD );
-	addSnapshotBlock( "CHUNK_SidesList",							TheSidesList,							SNAPSHOT_SAVELOAD );
-	addSnapshotBlock( "CHUNK_TacticalView",						TheTacticalView,					SNAPSHOT_SAVELOAD );
-	addSnapshotBlock( "CHUNK_GameClient",							TheGameClient,						SNAPSHOT_SAVELOAD );
-	addSnapshotBlock( "CHUNK_InGameUI",								TheInGameUI,							SNAPSHOT_SAVELOAD );
-	addSnapshotBlock( "CHUNK_Partition",							ThePartitionManager,			SNAPSHOT_SAVELOAD );
-	addSnapshotBlock( "CHUNK_ParticleSystem",					TheParticleSystemManager,	SNAPSHOT_SAVELOAD );
-	addSnapshotBlock( "CHUNK_TerrainVisual",					TheTerrainVisual,					SNAPSHOT_SAVELOAD );
-	addSnapshotBlock( "CHUNK_GhostObject",						TheGhostObjectManager,		SNAPSHOT_SAVELOAD );
+    // add all the snapshot objects to our list of data blocks for save game files
+    addSnapshotBlock(GAME_STATE_BLOCK_STRING, TheGameState, SNAPSHOT_SAVELOAD);
+    addSnapshotBlock(CAMPAIGN_BLOCK_STRING, TheCampaignManager, SNAPSHOT_SAVELOAD);
+    addSnapshotBlock("CHUNK_GameStateMap", &m_gameStateMap, SNAPSHOT_SAVELOAD);
+    addSnapshotBlock("CHUNK_TerrainLogic", TheTerrainLogic, SNAPSHOT_SAVELOAD);
+    addSnapshotBlock("CHUNK_TeamFactory", TheTeamFactory, SNAPSHOT_SAVELOAD);
+    addSnapshotBlock("CHUNK_Players", ThePlayerList, SNAPSHOT_SAVELOAD);
+    addSnapshotBlock("CHUNK_GameLogic", TheGameLogic, SNAPSHOT_SAVELOAD);
+    addSnapshotBlock("CHUNK_Radar", TheRadar, SNAPSHOT_SAVELOAD);
+    addSnapshotBlock("CHUNK_ScriptEngine", TheScriptEngine, SNAPSHOT_SAVELOAD);
+    // GeneralsX @feature fnc12 02/12/2026 The live deposit table (built at the map load, CHUNK_GameStateMap).
+    addSnapshotBlock("CHUNK_LiveDepositTable", TheLiveDepositTable, SNAPSHOT_SAVELOAD);
+    // GeneralsX @feature fnc12 02/12/2026 The END triggers' process (compiled and linked at the map load).
+    addSnapshotBlock("CHUNK_EndTriggers", TheEndTriggers, SNAPSHOT_SAVELOAD);
+    addSnapshotBlock("CHUNK_SidesList", TheSidesList, SNAPSHOT_SAVELOAD);
+    addSnapshotBlock("CHUNK_TacticalView", TheTacticalView, SNAPSHOT_SAVELOAD);
+    addSnapshotBlock("CHUNK_GameClient", TheGameClient, SNAPSHOT_SAVELOAD);
+    addSnapshotBlock("CHUNK_InGameUI", TheInGameUI, SNAPSHOT_SAVELOAD);
+    addSnapshotBlock("CHUNK_Partition", ThePartitionManager, SNAPSHOT_SAVELOAD);
+    addSnapshotBlock("CHUNK_ParticleSystem", TheParticleSystemManager, SNAPSHOT_SAVELOAD);
+    addSnapshotBlock("CHUNK_TerrainVisual", TheTerrainVisual, SNAPSHOT_SAVELOAD);
+    addSnapshotBlock("CHUNK_GhostObject", TheGhostObjectManager, SNAPSHOT_SAVELOAD);
 
-	// add all the snapshot objects to our list of data blocks for deep CRCs of logic
-	addSnapshotBlock( "CHUNK_TeamFactory",						TheTeamFactory,						SNAPSHOT_DEEPCRC_LOGICONLY );
-	addSnapshotBlock( "CHUNK_Players",								ThePlayerList,						SNAPSHOT_DEEPCRC_LOGICONLY );
-	addSnapshotBlock( "CHUNK_GameLogic",							TheGameLogic,							SNAPSHOT_DEEPCRC_LOGICONLY );
-	addSnapshotBlock( "CHUNK_ScriptEngine",						TheScriptEngine,					SNAPSHOT_DEEPCRC_LOGICONLY );
-	addSnapshotBlock( "CHUNK_SidesList",							TheSidesList,							SNAPSHOT_DEEPCRC_LOGICONLY );
-	addSnapshotBlock( "CHUNK_Partition",							ThePartitionManager,			SNAPSHOT_DEEPCRC_LOGICONLY );
+    // add all the snapshot objects to our list of data blocks for deep CRCs of logic
+    addSnapshotBlock("CHUNK_TeamFactory", TheTeamFactory, SNAPSHOT_DEEPCRC_LOGICONLY);
+    addSnapshotBlock("CHUNK_Players", ThePlayerList, SNAPSHOT_DEEPCRC_LOGICONLY);
+    addSnapshotBlock("CHUNK_GameLogic", TheGameLogic, SNAPSHOT_DEEPCRC_LOGICONLY);
+    addSnapshotBlock("CHUNK_ScriptEngine", TheScriptEngine, SNAPSHOT_DEEPCRC_LOGICONLY);
+    addSnapshotBlock("CHUNK_SidesList", TheSidesList, SNAPSHOT_DEEPCRC_LOGICONLY);
+    addSnapshotBlock("CHUNK_Partition", ThePartitionManager, SNAPSHOT_DEEPCRC_LOGICONLY);
 
-	m_isInLoadGame = FALSE;
-
+    m_isInLoadGame = FALSE;
 }
 
 // ------------------------------------------------------------------------------------------------
 /** Reset */
 // ------------------------------------------------------------------------------------------------a
-void GameState::reset()
-{
+void GameState::reset() {
 
-	// clear the post process snapshot list
-	m_snapshotPostProcessList.clear();
+    // clear the post process snapshot list
+    m_snapshotPostProcessList.clear();
 
-	// clear any available game
-	clearAvailableGames();
+    // clear any available game
+    clearAvailableGames();
 
-	m_isInLoadGame = FALSE;
-
+    m_isInLoadGame = FALSE;
 }
 
 // ------------------------------------------------------------------------------------------------
 /** Clear any available games entries */
 // ------------------------------------------------------------------------------------------------
-void GameState::clearAvailableGames()
-{
-	AvailableGameInfo *gameInfo;
+void GameState::clearAvailableGames() {
+    AvailableGameInfo* gameInfo;
 
-	while( m_availableGames )
-	{
+    while (m_availableGames) {
 
-		gameInfo = m_availableGames->next;
-		delete m_availableGames;
-		m_availableGames = gameInfo;
-
-	}
-
+        gameInfo = m_availableGames->next;
+        delete m_availableGames;
+        m_availableGames = gameInfo;
+    }
 }
 
 // ------------------------------------------------------------------------------------------------
 /** Add a snapshot and block name pair to the systems used to load and save */
 // ------------------------------------------------------------------------------------------------
-void GameState::addSnapshotBlock( AsciiString blockName, Snapshot *snapshot, SnapshotType which )
-{
+void GameState::addSnapshotBlock(AsciiString blockName, Snapshot* snapshot, SnapshotType which) {
 
-	// sanity
-	if( blockName.isEmpty() || snapshot == nullptr )
-	{
+    // sanity
+    if (blockName.isEmpty() || snapshot == nullptr) {
 
-		DEBUG_CRASH(( "addSnapshotBlock: Invalid parameters" ));
-		return;
+        DEBUG_CRASH(("addSnapshotBlock: Invalid parameters"));
+        return;
+    }
 
-	}
+    // Snapshots with xfer disabled are not registered, so their blocks are omitted when saving
+    // and are skipped like unknown blocks when loading.
+    if (!snapshot->isXferEnabled()) {
+        return;
+    }
 
-	// Snapshots with xfer disabled are not registered, so their blocks are omitted when saving
-	// and are skipped like unknown blocks when loading.
-	if( !snapshot->isXferEnabled() )
-	{
-		return;
-	}
-
-	// add to the list
-	SnapshotBlock blockInfo;
-	blockInfo.snapshot = snapshot;
-	blockInfo.blockName = blockName;
-	m_snapshotBlockList[which].push_back( blockInfo );
-
+    // add to the list
+    SnapshotBlock blockInfo;
+    blockInfo.snapshot = snapshot;
+    blockInfo.blockName = blockName;
+    m_snapshotBlockList[which].push_back(blockInfo);
 }
 
 // ------------------------------------------------------------------------------------------------
 /** Given the filename of a save file, find the highest filename number */
 // ------------------------------------------------------------------------------------------------
-static void findHighFileNumber( AsciiString filename, void *userData )
-{
+static void findHighFileNumber(AsciiString filename, void* userData) {
 
-	// sanity
-	if( filename.isEmpty() )
-		return;
+    // sanity
+    if (filename.isEmpty()) {
+        return;
+    }
 
-	// sanity check for ".sav" at the end of the filename
-	if( filename.endsWithNoCase( SAVE_GAME_EXTENSION ) == FALSE )
-		return;
+    // sanity check for ".sav" at the end of the filename
+    if (filename.endsWithNoCase(SAVE_GAME_EXTENSION) == FALSE) {
+        return;
+    }
 
-	// strip off the extension at the end of the filename
-	AsciiString nameOnly = filename;
-	nameOnly.truncateBy( strlen( SAVE_GAME_EXTENSION ) );
+    // strip off the extension at the end of the filename
+    AsciiString nameOnly = filename;
+    nameOnly.truncateBy(strlen(SAVE_GAME_EXTENSION));
 
-	// convert filename (which is only numbers) to a number
-	Int fileNumber = atoi( nameOnly.str() );
+    // convert filename (which is only numbers) to a number
+    Int fileNumber = atoi(nameOnly.str());
 
-	//
-	// atoi will return zero if the string could not be converted, if the filename is
-	// not literally "00000000.sav" then that means the conversion could not be done so
-	// we should reject this filename from further processing
-	//
-	if( fileNumber == 0 && nameOnly.compare( ZERO_NAME_ONLY ) != 0 )
-		return;
+    //
+    // atoi will return zero if the string could not be converted, if the filename is
+    // not literally "00000000.sav" then that means the conversion could not be done so
+    // we should reject this filename from further processing
+    //
+    if (fileNumber == 0 && nameOnly.compare(ZERO_NAME_ONLY) != 0) {
+        return;
+    }
 
-	// compare against the file number we're keeping tally of in the user data parameter
-	Int *highFileNumber = (Int *)userData;
-	if( fileNumber >= *highFileNumber )
-		*highFileNumber = fileNumber;
-
+    // compare against the file number we're keeping tally of in the user data parameter
+    Int* highFileNumber = (Int*)userData;
+    if (fileNumber >= *highFileNumber) {
+        *highFileNumber = fileNumber;
+    }
 }
 
 // ------------------------------------------------------------------------------------------------
 /** Given the save files on disk, find the "next" filename to use when saving a game */
 // ------------------------------------------------------------------------------------------------
-AsciiString GameState::findNextSaveFilename( UnicodeString desc )
-{
-// works, but needs approval from mgmt (srj)
-	// GS activating for patch
+AsciiString GameState::findNextSaveFilename(UnicodeString desc) {
+    // works, but needs approval from mgmt (srj)
+    // GS activating for patch
 #define COCKBEER_DONT_USE_NORMAL_FILE_NAMES_THANKS
 #ifdef USE_NORMAL_FILE_NAMES_THANKS
 
-	Int i;
-	AsciiString adesc;
-	for (i = 0; i < desc.getLength(); ++i)
-	{
-		char c = (char)desc.getCharAt(i);
-		if (isalnum(c))
-			adesc.concat(c);
-		else
-			adesc.concat('_');
-	}
+    Int i;
+    AsciiString adesc;
+    for (i = 0; i < desc.getLength(); ++i) {
+        char c = (char)desc.getCharAt(i);
+        if (isalnum(c)) {
+            adesc.concat(c);
+        } else {
+            adesc.concat('_');
+        }
+    }
 
-	for (i = 1; i <= 9999; ++i)
-	{
-		AsciiString leaf;
-		leaf.format("%s_%04d%s", adesc.str(), i, SAVE_GAME_EXTENSION);
+    for (i = 1; i <= 9999; ++i) {
+        AsciiString leaf;
+        leaf.format("%s_%04d%s", adesc.str(), i, SAVE_GAME_EXTENSION);
 
-		AsciiString path = getFilePathInSaveDirectory(leaf);
-		if( _access( path.str(), 0 ) == -1 )
-			return leaf;	// note that this returns the leaf, not the full path
-	}
+        AsciiString path = getFilePathInSaveDirectory(leaf);
+        if (_access(path.str(), 0) == -1) {
+            return leaf;  // note that this returns the leaf, not the full path
+        }
+    }
 #else
-	//
-	// This method has code to support two modes of finding the next filename, one of
-	// them starts with a filename of 00000000.sav and counts up the number looking for
-	// a file that doesn't exist and therefore a filename we can use (LOWEST_NUMBER).
-	// The other method iterates all save files and returns a filename that is one larger
-	// than the largest filename number encountered (HIGHEST_NUMBER)
-	//
-	enum FindNextFileType { LOWEST_NUMBER = 0, HIGHEST_NUMBER = 1 };
-	FindNextFileType searchType = LOWEST_NUMBER;
+    //
+    // This method has code to support two modes of finding the next filename, one of
+    // them starts with a filename of 00000000.sav and counts up the number looking for
+    // a file that doesn't exist and therefore a filename we can use (LOWEST_NUMBER).
+    // The other method iterates all save files and returns a filename that is one larger
+    // than the largest filename number encountered (HIGHEST_NUMBER)
+    //
+    enum FindNextFileType { LOWEST_NUMBER = 0, HIGHEST_NUMBER = 1 };
+    FindNextFileType searchType = LOWEST_NUMBER;
 
-	if( searchType == HIGHEST_NUMBER )
-	{
+    if (searchType == HIGHEST_NUMBER) {
 
-		// iterate all the save files in the directory and find the highest file number
-		Int highFileNumber = -1;
-		iterateSaveFiles( findHighFileNumber, &highFileNumber );
+        // iterate all the save files in the directory and find the highest file number
+        Int highFileNumber = -1;
+        iterateSaveFiles(findHighFileNumber, &highFileNumber);
 
-		// check for a filename that is too big (this is unlikely but theoretically possible)
-		if( highFileNumber + 1 > MAX_SAVE_FILE_NUMBER )
-			return AsciiString::TheEmptyString;
+        // check for a filename that is too big (this is unlikely but theoretically possible)
+        if (highFileNumber + 1 > MAX_SAVE_FILE_NUMBER) {
+            return AsciiString::TheEmptyString;
+        }
 
-		// construct filename with a number higher than the highest one we found
-		AsciiString filename;
-		filename.format( "%08d%s", highFileNumber + 1, SAVE_GAME_EXTENSION );
-		return filename;
+        // construct filename with a number higher than the highest one we found
+        AsciiString filename;
+        filename.format("%08d%s", highFileNumber + 1, SAVE_GAME_EXTENSION);
+        return filename;
 
-	}
-	else if( searchType == LOWEST_NUMBER )
-	{
-		AsciiString filename;
-		AsciiString fullPath;
-		Int i = 0;
+    } else if (searchType == LOWEST_NUMBER) {
+        AsciiString filename;
+        AsciiString fullPath;
+        Int i = 0;
 
-		while( TRUE )
-		{
+        while (TRUE) {
 
-			// construct filename (########.sav)
-			filename.format( "%08d%s", i, SAVE_GAME_EXTENSION );
+            // construct filename (########.sav)
+            filename.format("%08d%s", i, SAVE_GAME_EXTENSION);
 
-			// construct full path to file given the filename
-			fullPath = getFilePathInSaveDirectory(filename);
+            // construct full path to file given the filename
+            fullPath = getFilePathInSaveDirectory(filename);
 
-			// if file does not exist we're all good
-			if( _access( fullPath.str(), 0 ) == -1 )
-				return filename;
+            // if file does not exist we're all good
+            if (_access(fullPath.str(), 0) == -1) {
+                return filename;
+            }
 
-			// test the text filename
-			i++;
+            // test the text filename
+            i++;
 
-			// check for at the max limit (this is highly unlikely but possible)
-			if( i > MAX_SAVE_FILE_NUMBER )
-				return AsciiString::TheEmptyString;
+            // check for at the max limit (this is highly unlikely but possible)
+            if (i > MAX_SAVE_FILE_NUMBER) {
+                return AsciiString::TheEmptyString;
+            }
+        }
 
-		}
+    } else {
 
-	}
-	else
-	{
-
-		DEBUG_CRASH(( "GameState::findNextSaveFilename - Unknown file search type '%d'", searchType ));
-		return AsciiString::TheEmptyString;
-
-	}
+        DEBUG_CRASH(("GameState::findNextSaveFilename - Unknown file search type '%d'", searchType));
+        return AsciiString::TheEmptyString;
+    }
 #endif
 
-	// no appropriate filename could be found, return the empty string
-	return AsciiString::TheEmptyString;
-
+    // no appropriate filename could be found, return the empty string
+    return AsciiString::TheEmptyString;
 }
 
 // ------------------------------------------------------------------------------------------------
 /** Save the current state of the engine in a save file
 	* NOTE: filename is a *filename only* */
 // ------------------------------------------------------------------------------------------------
-SaveResult GameState::saveGame( AsciiString filename, UnicodeString desc,
-													SaveFileType saveType, SnapshotType which )
-{
+SaveResult GameState::saveGame(AsciiString filename, UnicodeString desc, SaveFileType saveType, SnapshotType which) {
 
-	// if there is no filename, this is a new file being created, find an appropriate filename
-	if( filename.isEmpty() )
-		filename = findNextSaveFilename( desc );
-	if( filename.isEmpty() )
-	{
+    // if there is no filename, this is a new file being created, find an appropriate filename
+    if (filename.isEmpty()) {
+        filename = findNextSaveFilename(desc);
+    }
+    if (filename.isEmpty()) {
 
-		DEBUG_CRASH(( "GameState::saveGame - Unable to find valid filename for save game" ));
-		return SaveResult( SC_NO_FILE_AVAILABLE );
+        DEBUG_CRASH(("GameState::saveGame - Unable to find valid filename for save game"));
+        return SaveResult(SC_NO_FILE_AVAILABLE);
+    }
 
-	}
+    // make absolutely sure the save directory exists
+    CreateDirectory(getSaveDirectory().str(), nullptr);
 
-	// make absolutely sure the save directory exists
-	CreateDirectory( getSaveDirectory().str(), nullptr );
+    // construct path to file
+    AsciiString filepath = getFilePathInSaveDirectory(filename);
 
-	// construct path to file
-	AsciiString filepath = getFilePathInSaveDirectory(filename);
+    // save description as current description in the game state
+    m_gameInfo.description = desc;
 
-	// save description as current description in the game state
-	m_gameInfo.description = desc;
+    // open the save file
+    XferSave xferSave;
+    try {
+        xferSave.open(filepath);
+    } catch (...) {
+        DEBUG_LOG(("Error opening file '%s'", filepath.str()));
+        return SaveResult(SC_UNABLE_TO_OPEN_FILE, filename);
+    }
 
-	// open the save file
-	XferSave xferSave;
-	try {
-		xferSave.open( filepath );
-	} catch(...) {
-		DEBUG_LOG(( "Error opening file '%s'", filepath.str() ));
-		return SaveResult( SC_UNABLE_TO_OPEN_FILE, filename );
-	}
+    // save our save file type
+    SaveGameInfo* gameInfo = getSaveGameInfo();
+    gameInfo->saveFileType = saveType;
 
-	// save our save file type
-	SaveGameInfo *gameInfo = getSaveGameInfo();
-	gameInfo->saveFileType = saveType;
+    // save our mission map name if applicable
+    if (saveType == SAVE_FILE_TYPE_MISSION) {
+        gameInfo->missionMapName = TheCampaignManager->getCurrentMap();
+    } else {
+        gameInfo->missionMapName.clear();
+    }
 
-	// save our mission map name if applicable
-	if( saveType == SAVE_FILE_TYPE_MISSION )
-		gameInfo->missionMapName = TheCampaignManager->getCurrentMap();
-	else
-		gameInfo->missionMapName.clear();
+    // set the pristine map to the current campaign map
+    // this is now done during startNewGame()
+    //	gameInfo->pristineMapName = TheCampaignManager->getCurrentMap();
 
-	// set the pristine map to the current campaign map
-	// this is now done during startNewGame()
-//	gameInfo->pristineMapName = TheCampaignManager->getCurrentMap();
+    // write the save file
+    try {
 
-	// write the save file
-	try
-	{
+        // save file
+        xferSaveData(&xferSave, which);
 
-		// save file
-		xferSaveData( &xferSave, which );
+    } catch (...) {
 
-	}
-	catch( ... )
-	{
+        // close the file and get out of here
+        xferSave.close();
+        return SaveResult(SC_ERROR, filename);
+    }
 
-		// close the file and get out of here
-		xferSave.close();
-		return SaveResult( SC_ERROR, filename );
+    // close the file
+    xferSave.close();
 
-	}
-
-	// close the file
-	xferSave.close();
-
-	return SaveResult( SC_OK, filename );
-
+    return SaveResult(SC_OK, filename);
 }
 
 // ------------------------------------------------------------------------------------------------
 /** A mission save */
 // ------------------------------------------------------------------------------------------------
-SaveResult GameState::missionSave()
-{
+SaveResult GameState::missionSave() {
 
-	// get campaign
-	Campaign *campaign = TheCampaignManager->getCurrentCampaign();
+    // get campaign
+    Campaign* campaign = TheCampaignManager->getCurrentCampaign();
 
-	// get mission #
-	Int missionNumber = TheCampaignManager->getCurrentMissionNumber() + 1;
+    // get mission #
+    Int missionNumber = TheCampaignManager->getCurrentMissionNumber() + 1;
 
-	// format a string for the mission save description
-	UnicodeString format = TheGameText->fetch( "GUI:MissionSave" );
-	UnicodeString desc;
-	desc.format( format, TheGameText->fetch( campaign->m_campaignNameLabel ).str(), missionNumber );
+    // format a string for the mission save description
+    UnicodeString format = TheGameText->fetch("GUI:MissionSave");
+    UnicodeString desc;
+    desc.format(format, TheGameText->fetch(campaign->m_campaignNameLabel).str(), missionNumber);
 
-	// do an automatic mission save
-	return saveGame( "", desc, SAVE_FILE_TYPE_MISSION );
-
+    // do an automatic mission save
+    return saveGame("", desc, SAVE_FILE_TYPE_MISSION);
 }
 
 // ------------------------------------------------------------------------------------------------
 /** Load the save game pointed to by filename */
 // ------------------------------------------------------------------------------------------------
-SaveCode GameState::loadGame( AvailableGameInfo gameInfo, LoadGamePurpose loadGamePurpose )
-{
-	// GeneralsX @feature fnc12 08/12/2026 No reason of an earlier load is left for this one.
-	SaveLoadFailureReason::clear();
+SaveCode GameState::loadGame(AvailableGameInfo gameInfo, LoadGamePurpose loadGamePurpose) {
+    // GeneralsX @feature fnc12 08/12/2026 No reason of an earlier load is left for this one.
+    SaveLoadFailureReason::clear();
 
-	// sanity check for file
-	if( doesSaveGameExist( gameInfo.filename ) == FALSE )
-		return SC_FILE_NOT_FOUND;
+    // sanity check for file
+    if (doesSaveGameExist(gameInfo.filename) == FALSE) {
+        return SC_FILE_NOT_FOUND;
+    }
 
-	// clear game data just like loading from the debug map load screen for mission saves
-	if( gameInfo.saveGameInfo.saveFileType == SAVE_FILE_TYPE_MISSION )
-	{
+    // clear game data just like loading from the debug map load screen for mission saves
+    if (gameInfo.saveGameInfo.saveFileType == SAVE_FILE_TYPE_MISSION) {
 
-		if (TheGameLogic->isInGame())
-			TheGameLogic->clearGameData( FALSE );
+        if (TheGameLogic->isInGame()) {
+            TheGameLogic->clearGameData(FALSE);
+        }
+    }
 
-	}
+    //
+    // clear the save directory of any temporary "scratch pad" maps that were extracted
+    // from any previously loaded save game files
+    //
+    m_gameStateMap.clearScratchPadMaps();
 
-	//
-	// clear the save directory of any temporary "scratch pad" maps that were extracted
-	// from any previously loaded save game files
-	//
-	m_gameStateMap.clearScratchPadMaps();
+    AsciiString filepath = getSaveGamePathForRead(gameInfo.filename);
 
-	AsciiString filepath = getSaveGamePathForRead(gameInfo.filename);
+    // open the save file
+    XferLoad xferLoad;
+    xferLoad.open(filepath);
 
-	// open the save file
-	XferLoad xferLoad;
-	xferLoad.open( filepath );
+    // clear out the game engine
+    TheGameEngine->reset();
 
-	// clear out the game engine
-	TheGameEngine->reset();
+    // lock creation of new ghost objects
+    TheGhostObjectManager->saveLockGhostObjects(TRUE);
 
-	// lock creation of new ghost objects
-	TheGhostObjectManager->saveLockGhostObjects( TRUE );
+    LatchRestore<Bool> inLoadGame(m_isInLoadGame, TRUE);
 
-	LatchRestore<Bool> inLoadGame(m_isInLoadGame, TRUE);
+    // load the save data
+    Bool error = FALSE;
+    try {
 
-	// load the save data
-	Bool error = FALSE;
-	try
-	{
+        // load file
+        xferSaveData(&xferLoad, SNAPSHOT_SAVELOAD);
 
-		// load file
-		xferSaveData( &xferLoad, SNAPSHOT_SAVELOAD );
+    } catch (...) {
+        error = TRUE;
+    }
 
-	}
-	catch( ... )
-	{
-		error = TRUE;
-	}
+    // close the file
+    xferLoad.close();
 
-	// close the file
-	xferLoad.close();
+    // un-savelock the ghost objects
+    TheGhostObjectManager->saveLockGhostObjects(FALSE);
 
-	// un-savelock the ghost objects
-	TheGhostObjectManager->saveLockGhostObjects( FALSE );
+    try {
+        // do the post-process from a save game load
+        gameStatePostProcessLoad();
+    } catch (...) {
+        error = TRUE;
+    }
 
-	try
-	{
-		// do the post-process from a save game load
-		gameStatePostProcessLoad();
-	}
-	catch (...)
-	{
-		error = TRUE;
-	}
+    // GeneralsX @bugfix Moortu 02/11/2026 Re-evaluate the logic time scale after the engine reset (#334)
+    // TheGameEngine->reset() runs ScriptEngine::reset(), which restores the global render FPS limit
+    // (for example 30 -> 60) but leaves the logic time scale flag untouched. A Skirmish started with the
+    // game speed slider at the tick rate (30) has the scale disabled (30 < 30 is false), so after an
+    // in-game load the logic ran once per render frame at 60 FPS: double speed. Loading from the main
+    // menu was fine because clearGameData() re-evaluates the flag when leaving the previous game.
+    if (TheFramePacer != nullptr) {
+        const Int tickRate = TheFramePacer->getLogicTimeScaleFps();
+        const Int maxFPS = TheFramePacer->getFramesPerSecondLimit();
+        TheFramePacer->enableLogicTimeScale(tickRate < maxFPS);
+        fprintf(stderr,
+                "[SAVELOAD] Logic time scale re-evaluated after load: tick=%d Hz, render cap=%d FPS, scale=%s\n",
+                tickRate,
+                maxFPS,
+                (tickRate < maxFPS) ? "on" : "off");
+        fflush(stderr);
+    }
 
-	// GeneralsX @bugfix Moortu 02/11/2026 Re-evaluate the logic time scale after the engine reset (#334)
-	// TheGameEngine->reset() runs ScriptEngine::reset(), which restores the global render FPS limit
-	// (for example 30 -> 60) but leaves the logic time scale flag untouched. A Skirmish started with the
-	// game speed slider at the tick rate (30) has the scale disabled (30 < 30 is false), so after an
-	// in-game load the logic ran once per render frame at 60 FPS: double speed. Loading from the main
-	// menu was fine because clearGameData() re-evaluates the flag when leaving the previous game.
-	if (TheFramePacer != nullptr)
-	{
-		const Int tickRate = TheFramePacer->getLogicTimeScaleFps();
-		const Int maxFPS = TheFramePacer->getFramesPerSecondLimit();
-		TheFramePacer->enableLogicTimeScale(tickRate < maxFPS);
-		fprintf(stderr, "[SAVELOAD] Logic time scale re-evaluated after load: tick=%d Hz, render cap=%d FPS, scale=%s\n",
-			tickRate, maxFPS, (tickRate < maxFPS) ? "on" : "off");
-		fflush(stderr);
-	}
+    // check for error
+    if (error == TRUE) {
+        // clear it out, again
+        if (TheGameLogic->isInGame()) {
+            TheGameLogic->clearGameData(FALSE);
+        }
+        TheGameEngine->reset();
 
-	// check for error
-	if( error == TRUE )
-	{
-		// clear it out, again
-		if (TheGameLogic->isInGame())
-			TheGameLogic->clearGameData( FALSE );
-		TheGameEngine->reset();
+        return SC_INVALID_DATA;  // you can't use a naked "throw" outside of a catch statement!
+    }
 
-		return SC_INVALID_DATA;	// you can't use a naked "throw" outside of a catch statement!
+    //
+    // when loading a mission save, we want to do as much normal loading stuff as we
+    // can cause we don't have any real save game data to load other than the
+    // game state map info and campaign manager stuff
+    //
+    if (getSaveGameInfo()->saveFileType == SAVE_FILE_TYPE_MISSION) {
 
-	}
+        InitRandom(0);
 
-	//
-	// when loading a mission save, we want to do as much normal loading stuff as we
-	// can cause we don't have any real save game data to load other than the
-	// game state map info and campaign manager stuff
-	//
-	if( getSaveGameInfo()->saveFileType == SAVE_FILE_TYPE_MISSION )
-	{
+        TheWritableGlobalData->m_pendingFile = getSaveGameInfo()->missionMapName;
+        GameMessage* msg = TheMessageStream->appendMessage(GameMessage::MSG_NEW_GAME);
+        msg->appendIntegerArgument(GAME_SINGLE_PLAYER);
+        msg->appendIntegerArgument(TheCampaignManager->getGameDifficulty());
+        msg->appendIntegerArgument(TheCampaignManager->getRankPoints());
 
-		InitRandom(0);
+        // remove the mission save data, we've got all we need and have started the load
+        SaveGameInfo* gameInfo = getSaveGameInfo();
+        gameInfo->saveFileType = SAVE_FILE_TYPE_NORMAL;
+        gameInfo->missionMapName.clear();
 
-		TheWritableGlobalData->m_pendingFile = getSaveGameInfo()->missionMapName;
-		GameMessage *msg = TheMessageStream->appendMessage( GameMessage::MSG_NEW_GAME );
-		msg->appendIntegerArgument(GAME_SINGLE_PLAYER);
-		msg->appendIntegerArgument(TheCampaignManager->getGameDifficulty());
-		msg->appendIntegerArgument(TheCampaignManager->getRankPoints());
+    }
+    // GeneralsX @feature fnc12 04/12/2026 A game continued from a save is recorded too: its replay holds
+    // this save and starts from it (Common/ReplayStart.h). The recorder records the game modes a new game
+    // is recorded in. The previous game's recording was finished by TheGameEngine->reset() above.
+    else if (loadGamePurpose == LoadGamePurpose::Play && TheRecorder != nullptr) {
+        TheRecorder->startRecordingFromSave(filepath.str());
+    }
 
-		// remove the mission save data, we've got all we need and have started the load
-		SaveGameInfo *gameInfo = getSaveGameInfo();
-		gameInfo->saveFileType = SAVE_FILE_TYPE_NORMAL;
-		gameInfo->missionMapName.clear();
-
-	}
-	// GeneralsX @feature fnc12 04/12/2026 A game continued from a save is recorded too: its replay holds
-	// this save and starts from it (Common/ReplayStart.h). The recorder records the game modes a new game
-	// is recorded in. The previous game's recording was finished by TheGameEngine->reset() above.
-	else if( loadGamePurpose == LoadGamePurpose::Play && TheRecorder != nullptr )
-	{
-		TheRecorder->startRecordingFromSave( filepath.str() );
-	}
-
-	return SC_OK;
-
+    return SC_OK;
 }
 
 //-------------------------------------------------------------------------------------------------
-static void showQueuedSaveGameLoadFailure( void )
-{
-	UnicodeString title = TheGameText->FETCH_OR_SUBSTITUTE("GUI:SaveGameLoadFailedTitle", L"CANNOT LOAD SAVE");
-	UnicodeString body = TheGameText->FETCH_OR_SUBSTITUTE("GUI:SaveGameLoadFailed", L"The saved game file could not be opened or is invalid.");
+static void showQueuedSaveGameLoadFailure(void) {
+    UnicodeString title = TheGameText->FETCH_OR_SUBSTITUTE("GUI:SaveGameLoadFailedTitle", L"CANNOT LOAD SAVE");
+    UnicodeString body = TheGameText->FETCH_OR_SUBSTITUTE("GUI:SaveGameLoadFailed",
+                                                          L"The saved game file could not be opened or is invalid.");
 
-	MessageBoxOk(title, body, nullptr);
+    MessageBoxOk(title, body, nullptr);
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -818,570 +738,492 @@ static void showQueuedSaveGameLoadFailure( void )
 // ------------------------------------------------------------------------------------------------
 // GeneralsX @feature bobtista 28/08/2026 Import queued save loading and release-visible failure diagnostics.
 // Upstream PR: https://github.com/TheSuperHackers/GeneralsGameCode/pull/3001
-void GameState::loadQueuedSaveGame()
-{
-	AvailableGameInfo gameInfo;
-	gameInfo.filename = TheGlobalData->m_loadSaveGame;
-	gameInfo.next = nullptr;
-	gameInfo.prev = nullptr;
+void GameState::loadQueuedSaveGame() {
+    AvailableGameInfo gameInfo;
+    gameInfo.filename = TheGlobalData->m_loadSaveGame;
+    gameInfo.next = nullptr;
+    gameInfo.prev = nullptr;
 
-	TheWritableGlobalData->m_loadSaveGame.clear();
+    TheWritableGlobalData->m_loadSaveGame.clear();
 
-	if( gameInfo.filename.endsWithNoCase( SAVE_GAME_EXTENSION ) == FALSE )
-	{
-		DEBUG_LOG(("Save game '%s' is not a save game file", gameInfo.filename.str()));
-		showQueuedSaveGameLoadFailure();
-		return;
-	}
+    if (gameInfo.filename.endsWithNoCase(SAVE_GAME_EXTENSION) == FALSE) {
+        DEBUG_LOG(("Save game '%s' is not a save game file", gameInfo.filename.str()));
+        showQueuedSaveGameLoadFailure();
+        return;
+    }
 
-	// getSaveGameInfoFromFile throws when the file is missing, so check before reading it
-	if( doesSaveGameExist( gameInfo.filename ) == FALSE )
-	{
-		std::fprintf(stderr, "Save game '%s' was not found\n", gameInfo.filename.str());
-		std::fflush(stderr);
-		showQueuedSaveGameLoadFailure();
-		return;
-	}
+    // getSaveGameInfoFromFile throws when the file is missing, so check before reading it
+    if (doesSaveGameExist(gameInfo.filename) == FALSE) {
+        std::fprintf(stderr, "Save game '%s' was not found\n", gameInfo.filename.str());
+        std::fflush(stderr);
+        showQueuedSaveGameLoadFailure();
+        return;
+    }
 
-	// getSaveGameInfoFromFile throws on a malformed file instead of returning a SaveCode
-	try
-	{
-		getSaveGameInfoFromFile( gameInfo.filename, &gameInfo.saveGameInfo );
-	}
-	catch( ... )
-	{
-		std::fprintf(stderr, "Save game '%s' could not be read\n", gameInfo.filename.str());
-		std::fflush(stderr);
-		showQueuedSaveGameLoadFailure();
-		return;
-	}
+    // getSaveGameInfoFromFile throws on a malformed file instead of returning a SaveCode
+    try {
+        getSaveGameInfoFromFile(gameInfo.filename, &gameInfo.saveGameInfo);
+    } catch (...) {
+        std::fprintf(stderr, "Save game '%s' could not be read\n", gameInfo.filename.str());
+        std::fflush(stderr);
+        showQueuedSaveGameLoadFailure();
+        return;
+    }
 
-	// this hides the shell, keeping the menu screens on the stack for when the game ends
-	TheGameLogic->prepareNewGame( GAME_SINGLE_PLAYER, DIFFICULTY_NORMAL, 0 );
+    // this hides the shell, keeping the menu screens on the stack for when the game ends
+    TheGameLogic->prepareNewGame(GAME_SINGLE_PLAYER, DIFFICULTY_NORMAL, 0);
 
-	if( loadGame( gameInfo ) != SC_OK )
-	{
-		std::fprintf(stderr, "Failed to load save game '%s'\n", gameInfo.filename.str());
-		// GeneralsX @feature fnc12 08/12/2026 The player's reason, when a part of the game gave one.
-		if( !SaveLoadFailureReason::get().empty() )
-			std::fprintf(stderr, "Cannot load save game: %s\n", SaveLoadFailureReason::get().c_str());
-		std::fflush(stderr);
-		if( TheGameLogic->isInGame() )
-			TheGameLogic->clearGameData( FALSE );
-		TheGameEngine->reset();
-		TheGameEngine->setQuitting( TRUE );
-	}
+    if (loadGame(gameInfo) != SC_OK) {
+        std::fprintf(stderr, "Failed to load save game '%s'\n", gameInfo.filename.str());
+        // GeneralsX @feature fnc12 08/12/2026 The player's reason, when a part of the game gave one.
+        if (!SaveLoadFailureReason::get().empty()) {
+            std::fprintf(stderr, "Cannot load save game: %s\n", SaveLoadFailureReason::get().c_str());
+        }
+        std::fflush(stderr);
+        if (TheGameLogic->isInGame()) {
+            TheGameLogic->clearGameData(FALSE);
+        }
+        TheGameEngine->reset();
+        TheGameEngine->setQuitting(TRUE);
+    }
 }
 
 //-------------------------------------------------------------------------------------------------
-AsciiString GameState::getSaveDirectory() const
-{
-	AsciiString tmp = TheGlobalData->getPath_UserData();
-	// GeneralsX @bugfix copilot 12/03/2026 Use POSIX separator on non-Windows so saves are created inside a real Save directory.
+AsciiString GameState::getSaveDirectory() const {
+    AsciiString tmp = TheGlobalData->getPath_UserData();
+    // GeneralsX @bugfix copilot 12/03/2026 Use POSIX separator on non-Windows so saves are created inside a real Save directory.
 #ifdef _WIN32
-	tmp.concat("Save\\");
+    tmp.concat("Save\\");
 #else
-	tmp.concat("Save/");
+    tmp.concat("Save/");
 #endif
-	return tmp;
+    return tmp;
 }
 
 //-------------------------------------------------------------------------------------------------
-AsciiString GameState::getFilePathInSaveDirectory(const AsciiString& leaf) const
-{
-	AsciiString tmp = getSaveDirectory();
-	tmp.concat(leaf);
-	return tmp;
+AsciiString GameState::getFilePathInSaveDirectory(const AsciiString& leaf) const {
+    AsciiString tmp = getSaveDirectory();
+    tmp.concat(leaf);
+    return tmp;
 }
 
 //-------------------------------------------------------------------------------------------------
-AsciiString GameState::getSaveGamePathForRead(const AsciiString& filenameOrPath) const
-{
-	if (isAbsolutePath(filenameOrPath.str()))
-	{
-		return filenameOrPath;
-	}
+AsciiString GameState::getSaveGamePathForRead(const AsciiString& filenameOrPath) const {
+    if (isAbsolutePath(filenameOrPath.str())) {
+        return filenameOrPath;
+    }
 
-	return getFilePathInSaveDirectory(filenameOrPath);
+    return getFilePathInSaveDirectory(filenameOrPath);
 }
 
 //-------------------------------------------------------------------------------------------------
-Bool GameState::isInSaveDirectory(const AsciiString& path) const
-{
-	return FileSystem::isPathInDirectory(path, getSaveDirectory());
+Bool GameState::isInSaveDirectory(const AsciiString& path) const {
+    return FileSystem::isPathInDirectory(path, getSaveDirectory());
 }
 
 // ------------------------------------------------------------------------------------------------
-AsciiString GameState::getMapLeafName(const AsciiString& in) const
-{
-	const char* p = getLastPathSeparator(in.str());
-	if (p)
-	{
-		//
-		// p points to the last path separator (if found), however, if a separator was found there better
-		// be another character beyond it, otherwise the map filename would actually
-		// be a *directory*  Just move to the first character beyond it so we are looking
-		// at the name only
-		//
-		++p;
-		DEBUG_ASSERTCRASH( p != nullptr && *p != 0, ("GameState::xfer - Illegal map name encountered") );
-		return p;
-	}
-	else
-	{
-		return in;
-	}
+AsciiString GameState::getMapLeafName(const AsciiString& in) const {
+    const char* p = getLastPathSeparator(in.str());
+    if (p) {
+        //
+        // p points to the last path separator (if found), however, if a separator was found there better
+        // be another character beyond it, otherwise the map filename would actually
+        // be a *directory*  Just move to the first character beyond it so we are looking
+        // at the name only
+        //
+        ++p;
+        DEBUG_ASSERTCRASH(p != nullptr && *p != 0, ("GameState::xfer - Illegal map name encountered"));
+        return p;
+    } else {
+        return in;
+    }
 }
 
 // ------------------------------------------------------------------------------------------------
-static const char* findLastPathSeparatorInRangeInclusive(const char* start, const char* end)
-{
-	while (end >= start)
-	{
-		if (isPathSeparator(*end))
-			return end;
-		--end;
-	}
-	return nullptr;
+static const char* findLastPathSeparatorInRangeInclusive(const char* start, const char* end) {
+    while (end >= start) {
+        if (isPathSeparator(*end)) {
+            return end;
+        }
+        --end;
+    }
+    return nullptr;
 }
 
 // ------------------------------------------------------------------------------------------------
-static AsciiString getMapLeafAndDirName(const AsciiString& in)
-{
-	const char* start = in.str();
-	const char* end = in.str() + in.getLength() - 1;
-	const char* p = findLastPathSeparatorInRangeInclusive(start, end);
-	if (p)
-	{
-		const char* p2 = findLastPathSeparatorInRangeInclusive(start, p-1);
-		if (p2)
-		{
-			// we have something like:
-			//	maps\foo\foo.map
-			//	maps/foo/foo.map
-			//	c:\mydocs\c&cdata\maps\foo\foo.map
-			return p2 + 1;
-		}
-		else
-		{
-			// we have something like:
-			//  save\foo.map
-			return in;
-		}
-	}
-	else
-	{
-		DEBUG_CRASH(("Illegal map-dir-name... should have at least one path separator"));
-		return in;
-	}
+static AsciiString getMapLeafAndDirName(const AsciiString& in) {
+    const char* start = in.str();
+    const char* end = in.str() + in.getLength() - 1;
+    const char* p = findLastPathSeparatorInRangeInclusive(start, end);
+    if (p) {
+        const char* p2 = findLastPathSeparatorInRangeInclusive(start, p - 1);
+        if (p2) {
+            // we have something like:
+            //	maps\foo\foo.map
+            //	maps/foo/foo.map
+            //	c:\mydocs\c&cdata\maps\foo\foo.map
+            return p2 + 1;
+        } else {
+            // we have something like:
+            //  save\foo.map
+            return in;
+        }
+    } else {
+        DEBUG_CRASH(("Illegal map-dir-name... should have at least one path separator"));
+        return in;
+    }
 }
 
 // ------------------------------------------------------------------------------------------------
-const char* PORTABLE_SAVE				= "Save\\";
-const char* PORTABLE_MAPS				= "Maps\\";
-const char* PORTABLE_USER_MAPS	= "UserData\\Maps\\";
+const char* PORTABLE_SAVE = "Save\\";
+const char* PORTABLE_MAPS = "Maps\\";
+const char* PORTABLE_USER_MAPS = "UserData\\Maps\\";
 
 // ------------------------------------------------------------------------------------------------
-AsciiString GameState::realMapPathToPortableMapPath(const AsciiString& in) const
-{
-	AsciiString prefix;
-	if (in.startsWithNoCase(getSaveDirectory()))
-	{
-		prefix = PORTABLE_SAVE;
-		prefix.concat(getMapLeafName(in));
-	}
-	else if (in.startsWithNoCase(TheMapCache->getMapDir()))
-	{
-		prefix = PORTABLE_MAPS;
-		prefix.concat(getMapLeafAndDirName(in));
-	}
-	else if (in.startsWithNoCase(TheMapCache->getUserMapDir()))
-	{
-		prefix = PORTABLE_USER_MAPS;
-		prefix.concat(getMapLeafAndDirName(in));
-	}
-	else
-	{
-		DEBUG_CRASH(("Map file was not found in any of the expected directories; this is impossible"));
-		//throw INI_INVALID_DATA;
-		// uncaught exceptions crash us. better to just use a bad path.
-		prefix = in;
-	}
-	prefix.toLower();
-	// GeneralsX @bugfix felipebraz 07/11/2026 Canonical portable network format uses backslashes for cross-platform LAN CRC match.
-	std::string portableStr = prefix.str();
-	normalizePathSeparatorsToPortable(portableStr);
-	return AsciiString(portableStr.c_str());
+AsciiString GameState::realMapPathToPortableMapPath(const AsciiString& in) const {
+    AsciiString prefix;
+    if (in.startsWithNoCase(getSaveDirectory())) {
+        prefix = PORTABLE_SAVE;
+        prefix.concat(getMapLeafName(in));
+    } else if (in.startsWithNoCase(TheMapCache->getMapDir())) {
+        prefix = PORTABLE_MAPS;
+        prefix.concat(getMapLeafAndDirName(in));
+    } else if (in.startsWithNoCase(TheMapCache->getUserMapDir())) {
+        prefix = PORTABLE_USER_MAPS;
+        prefix.concat(getMapLeafAndDirName(in));
+    } else {
+        DEBUG_CRASH(("Map file was not found in any of the expected directories; this is impossible"));
+        //throw INI_INVALID_DATA;
+        // uncaught exceptions crash us. better to just use a bad path.
+        prefix = in;
+    }
+    prefix.toLower();
+    // GeneralsX @bugfix felipebraz 07/11/2026 Canonical portable network format uses backslashes for cross-platform LAN CRC match.
+    std::string portableStr = prefix.str();
+    normalizePathSeparatorsToPortable(portableStr);
+    return AsciiString(portableStr.c_str());
 }
 
 // ------------------------------------------------------------------------------------------------
-AsciiString GameState::portableMapPathToRealMapPath(const AsciiString& in) const
-{
-	AsciiString prefix;
-	// The directory where the real map path should be contained in.
-	AsciiString containingBasePath;
-	if (in.startsWithNoCase(PORTABLE_SAVE))
-	{
-		// the save dir ends with "\\"
-		prefix = getSaveDirectory();
-		containingBasePath = prefix;
-		prefix.concat(getMapLeafName(in));
-	}
-	else if (in.startsWithNoCase(PORTABLE_MAPS))
-	{
-		// the map dir DOES NOT end with "\\", must add it
-		prefix = TheMapCache->getMapDir();
-		prefix.concat(getNativePathSeparator());
-		containingBasePath = prefix;
-		prefix.concat(getMapLeafAndDirName(in));
-	}
-	else if (in.startsWithNoCase(PORTABLE_USER_MAPS))
-	{
-		// the map dir DOES NOT end with "\\", must add it
-		prefix = TheMapCache->getUserMapDir();
-		prefix.concat(getNativePathSeparator());
-		containingBasePath = prefix;
-		prefix.concat(getMapLeafAndDirName(in));
-	}
-	else
-	{
-		DEBUG_CRASH(("Map file was not found in any of the expected directories; this is impossible"));
-		// Empty string represents a failure, either caused by an invalid prefix or a relative path leading outside the base path.
-		return AsciiString::TheEmptyString;
-	}
+AsciiString GameState::portableMapPathToRealMapPath(const AsciiString& in) const {
+    AsciiString prefix;
+    // The directory where the real map path should be contained in.
+    AsciiString containingBasePath;
+    if (in.startsWithNoCase(PORTABLE_SAVE)) {
+        // the save dir ends with "\\"
+        prefix = getSaveDirectory();
+        containingBasePath = prefix;
+        prefix.concat(getMapLeafName(in));
+    } else if (in.startsWithNoCase(PORTABLE_MAPS)) {
+        // the map dir DOES NOT end with "\\", must add it
+        prefix = TheMapCache->getMapDir();
+        prefix.concat(getNativePathSeparator());
+        containingBasePath = prefix;
+        prefix.concat(getMapLeafAndDirName(in));
+    } else if (in.startsWithNoCase(PORTABLE_USER_MAPS)) {
+        // the map dir DOES NOT end with "\\", must add it
+        prefix = TheMapCache->getUserMapDir();
+        prefix.concat(getNativePathSeparator());
+        containingBasePath = prefix;
+        prefix.concat(getMapLeafAndDirName(in));
+    } else {
+        DEBUG_CRASH(("Map file was not found in any of the expected directories; this is impossible"));
+        // Empty string represents a failure, either caused by an invalid prefix or a relative path leading outside the base path.
+        return AsciiString::TheEmptyString;
+    }
 
-	if (!FileSystem::isPathInDirectory(prefix, containingBasePath))
-	{
-		DEBUG_LOG(("Normalized file path for '%s' was outside the expected base path of '%s'.", prefix.str(), containingBasePath.str()));
-		return AsciiString::TheEmptyString;
-	}
-	// GeneralsX @bugfix felipebraz 07/11/2026 Normalize path separators to host platform format via PathUtil.
-	std::string normalizedStr = prefix.str();
-	normalizePathSeparatorsToNative(normalizedStr, containingBasePath.getLength());
-	prefix = normalizedStr.c_str();
+    if (!FileSystem::isPathInDirectory(prefix, containingBasePath)) {
+        DEBUG_LOG(("Normalized file path for '%s' was outside the expected base path of '%s'.",
+                   prefix.str(),
+                   containingBasePath.str()));
+        return AsciiString::TheEmptyString;
+    }
+    // GeneralsX @bugfix felipebraz 07/11/2026 Normalize path separators to host platform format via PathUtil.
+    std::string normalizedStr = prefix.str();
+    normalizePathSeparatorsToNative(normalizedStr, containingBasePath.getLength());
+    prefix = normalizedStr.c_str();
 #ifdef _WIN32
-	prefix.toLower();
+    prefix.toLower();
 #endif
-	return prefix;
+    return prefix;
 }
 
 // ------------------------------------------------------------------------------------------------
 /** Does the save game file exist */
 // ------------------------------------------------------------------------------------------------
-Bool GameState::doesSaveGameExist( AsciiString filename )
-{
+Bool GameState::doesSaveGameExist(AsciiString filename) {
 
-	AsciiString filepath = getSaveGamePathForRead(filename);
+    AsciiString filepath = getSaveGamePathForRead(filename);
 
-	// open file
-	XferLoad xfer;
-	try
-	{
+    // open file
+    XferLoad xfer;
+    try {
 
-		// try to open it
-		xfer.open( filepath );
+        // try to open it
+        xfer.open(filepath);
 
-	}
-	catch( ... )
-	{
-		// unable to open file, it must not be here
-		return FALSE;
+    } catch (...) {
+        // unable to open file, it must not be here
+        return FALSE;
+    }
 
-	}
+    // close the file, we don't want to to anything with it right now
+    xfer.close();
 
-	// close the file, we don't want to to anything with it right now
-	xfer.close();
-
-	return TRUE;
-
+    return TRUE;
 }
 
 // ------------------------------------------------------------------------------------------------
 /** Get save game info from the filename specified */
 // ------------------------------------------------------------------------------------------------
-void GameState::getSaveGameInfoFromFile( AsciiString filename, SaveGameInfo *saveGameInfo )
-{
-	AsciiString token;
-	Int blockSize;
-	Bool done = FALSE;
-	SnapshotBlock *blockInfo;
+void GameState::getSaveGameInfoFromFile(AsciiString filename, SaveGameInfo* saveGameInfo) {
+    AsciiString token;
+    Int blockSize;
+    Bool done = FALSE;
+    SnapshotBlock* blockInfo;
 
-	// sanity
-	if( filename.isEmpty() == TRUE || saveGameInfo == nullptr )
-	{
+    // sanity
+    if (filename.isEmpty() == TRUE || saveGameInfo == nullptr) {
 
-		DEBUG_CRASH(( "GameState::getSaveGameInfoFromFile - Illegal parameters" ));
-		return;
+        DEBUG_CRASH(("GameState::getSaveGameInfoFromFile - Illegal parameters"));
+        return;
+    }
 
-	}
+    filename = getSaveGamePathForRead(filename);
 
-	filename = getSaveGamePathForRead( filename );
+    // open file for partial loading
+    XferLoad xferLoad;
+    xferLoad.open(filename);
 
-	// open file for partial loading
-	XferLoad xferLoad;
-	xferLoad.open( filename );
+    //
+    // disable post processing cause we're not really doing a load of game data that
+    // needs post processing and we don't want to keep track of any snapshots we loaded
+    //
+    xferLoad.setOptions(XO_NO_POST_PROCESSING);
 
-	//
-	// disable post processing cause we're not really doing a load of game data that
-	// needs post processing and we don't want to keep track of any snapshots we loaded
-	//
-	xferLoad.setOptions( XO_NO_POST_PROCESSING );
+    // read all data blocks in the file
+    while (done == FALSE) {
 
-	// read all data blocks in the file
-	while( done == FALSE )
-	{
+        // read next token
+        xferLoad.xferAsciiString(&token);
 
-		// read next token
-		xferLoad.xferAsciiString( &token );
+        // check for end of file token
+        if (token.compareNoCase(SAVE_FILE_EOF) == 0) {
 
-		// check for end of file token
-		if( token.compareNoCase( SAVE_FILE_EOF ) == 0 )
-		{
+            // we should never get here, if we did, we didn't find block of data we needed
+            DEBUG_CRASH(("GameState::getSaveGameInfoFromFile - Game info not found in file '%s'", filename.str()));
+            done = TRUE;
 
-			// we should never get here, if we did, we didn't find block of data we needed
-			DEBUG_CRASH(( "GameState::getSaveGameInfoFromFile - Game info not found in file '%s'", filename.str() ));
-			done = TRUE;
+        } else {
 
-		}
-		else
-		{
+            // find matching token in the save file lexicon
+            blockInfo = findBlockInfoByToken(token, SNAPSHOT_SAVELOAD);
+            if (blockInfo == nullptr) {
+                throw SC_UNKNOWN_BLOCK;
+            }
 
-			// find matching token in the save file lexicon
-			blockInfo = findBlockInfoByToken( token, SNAPSHOT_SAVELOAD );
-			if( blockInfo == nullptr )
-				throw SC_UNKNOWN_BLOCK;
+            // read the data size of this block
+            blockSize = xferLoad.beginBlock();
 
-			// read the data size of this block
-			blockSize = xferLoad.beginBlock();
+            // is this the block of game info data
+            if (stricmp(token.str(), GAME_STATE_BLOCK_STRING) == 0) {
+                // END @refactor fnc12 17/12/2026 Reads only the game info block; it never touches the map chunk.
+                GameState tempGameState(m_gameStateMap);
 
-			// is this the block of game info data
-			if( stricmp( token.str(), GAME_STATE_BLOCK_STRING ) == 0 )
-			{
-				// END @refactor fnc12 17/12/2026 Reads only the game info block; it never touches the map chunk.
-				GameState tempGameState( m_gameStateMap );
+                // parse this data
+                try {
 
-				// parse this data
-				try
-				{
+                    // load data
+                    xferLoad.xferSnapshot(&tempGameState);
 
-					// load data
-					xferLoad.xferSnapshot( &tempGameState );
+                } catch (...) {
 
-				}
-				catch( ... )
-				{
+                    DEBUG_CRASH(("GameState::getSaveGameInfoFromFile - Error loading block '%s' in file '%s'",
+                                 blockInfo->blockName.str(),
+                                 filename.str()));
+                    throw;
+                }
 
-					DEBUG_CRASH(( "GameState::getSaveGameInfoFromFile - Error loading block '%s' in file '%s'",
-												blockInfo->blockName.str(), filename.str() ));
-					throw;
+                // data was found, copy game state info over
+                *saveGameInfo = *tempGameState.getSaveGameInfo();
 
-				}
+                // we're all done with this file now
+                done = TRUE;
 
-				// data was found, copy game state info over
-				*saveGameInfo = *tempGameState.getSaveGameInfo();
+            } else {
 
-				// we're all done with this file now
-				done = TRUE;
+                // not a block we care about, just skip it
+                xferLoad.skip(blockSize);
 
-			}
-			else
-			{
+                // end of block
+                xferLoad.endBlock();
+            }
+        }
+    }
 
-				// not a block we care about, just skip it
-				xferLoad.skip( blockSize );
-
-				// end of block
-				xferLoad.endBlock();
-
-			}
-
-		}
-
-	}
-
-	// close the file
-	xferLoad.close();
-
+    // close the file
+    xferLoad.close();
 }
 
 // ------------------------------------------------------------------------------------------------
 /** Create game info and add to available list */
 // ------------------------------------------------------------------------------------------------
-static void addGameToAvailableList( AsciiString filename, void *userData )
-{
-	AvailableGameInfo **listHead = (AvailableGameInfo **)userData;
+static void addGameToAvailableList(AsciiString filename, void* userData) {
+    AvailableGameInfo** listHead = (AvailableGameInfo**)userData;
 
-	// sanity
-	DEBUG_ASSERTCRASH( listHead != nullptr, ("addGameToAvailableList - Illegal parameters") );
-	DEBUG_ASSERTCRASH( filename.isEmpty() == FALSE, ("addGameToAvailableList - Illegal filename") );
+    // sanity
+    DEBUG_ASSERTCRASH(listHead != nullptr, ("addGameToAvailableList - Illegal parameters"));
+    DEBUG_ASSERTCRASH(filename.isEmpty() == FALSE, ("addGameToAvailableList - Illegal filename"));
 
-	try {
-	// get header info from this listbox
-	SaveGameInfo saveGameInfo;
-	TheGameState->getSaveGameInfoFromFile( filename, &saveGameInfo );
+    try {
+        // get header info from this listbox
+        SaveGameInfo saveGameInfo;
+        TheGameState->getSaveGameInfoFromFile(filename, &saveGameInfo);
 
-	// allocate new info
-	AvailableGameInfo *newInfo = new AvailableGameInfo;
+        // allocate new info
+        AvailableGameInfo* newInfo = new AvailableGameInfo;
 
-	// assign data
-	newInfo->prev = nullptr;
-	newInfo->next = nullptr;
-	newInfo->saveGameInfo = saveGameInfo;
-	newInfo->filename = filename;
+        // assign data
+        newInfo->prev = nullptr;
+        newInfo->next = nullptr;
+        newInfo->saveGameInfo = saveGameInfo;
+        newInfo->filename = filename;
 
-	// attach to list
-	if( *listHead == nullptr )
-		*listHead = newInfo;
-	else
-	{
-		AvailableGameInfo *curr, *prev;
+        // attach to list
+        if (*listHead == nullptr) {
+            *listHead = newInfo;
+        } else {
+            AvailableGameInfo *curr, *prev;
 
-		// insert this info so that the most recent games are always at the top of this list
-		for( curr = *listHead; curr != nullptr; curr = curr->next )
-		{
+            // insert this info so that the most recent games are always at the top of this list
+            for (curr = *listHead; curr != nullptr; curr = curr->next) {
 
-			// save current as previous
-			prev = curr;
+                // save current as previous
+                prev = curr;
 
-			// check to see if curr is older than the new info, if so, put new info just ahead of curr
-			if( newInfo->saveGameInfo.date.isNewerThan( &curr->saveGameInfo.date ) )
-			{
+                // check to see if curr is older than the new info, if so, put new info just ahead of curr
+                if (newInfo->saveGameInfo.date.isNewerThan(&curr->saveGameInfo.date)) {
 
-				if( curr->prev )
-					curr->prev->next = newInfo;
-				else
-					*listHead = newInfo;
-				newInfo->prev = curr->prev;
-				curr->prev = newInfo;
-				newInfo->next = curr;
+                    if (curr->prev) {
+                        curr->prev->next = newInfo;
+                    } else {
+                        *listHead = newInfo;
+                    }
+                    newInfo->prev = curr->prev;
+                    curr->prev = newInfo;
+                    newInfo->next = curr;
 
-				break;
+                    break;
+                }
+            }
 
-			}
+            // if not inserted, put at end
+            if (curr == nullptr) {
 
-		}
-
-		// if not inserted, put at end
-		if( curr == nullptr )
-		{
-
-			prev->next = newInfo;
-			newInfo->prev = prev;
-
-		}
-
-	}
-	} catch(...) {
-		// ignore invalid save entries
-	}
-
-
+                prev->next = newInfo;
+                newInfo->prev = prev;
+            }
+        }
+    } catch (...) {
+        // ignore invalid save entries
+    }
 }
 
 // ------------------------------------------------------------------------------------------------
 /** Populate the listbox passed in with a list of the save games present on the hard drive */
 // ------------------------------------------------------------------------------------------------
-void GameState::populateSaveGameListbox( GameWindow *listbox, SaveLoadLayoutType layoutType )
-{
-	Int index;
+void GameState::populateSaveGameListbox(GameWindow* listbox, SaveLoadLayoutType layoutType) {
+    Int index;
 
-	// sanity
-	if( listbox == nullptr )
-		return;
+    // sanity
+    if (listbox == nullptr) {
+        return;
+    }
 
-	// first clear all entries in the listbox
-	GadgetListBoxReset( listbox );
+    // first clear all entries in the listbox
+    GadgetListBoxReset(listbox);
 
-	// setup the first entry of the listbox to be a new game when saving is allowed
-	if( layoutType != SLLT_LOAD_ONLY )
-	{
-		UnicodeString newGameText = TheGameText->fetch( "GUI:NewSaveGame" );
-		Color newGameColor = GameMakeColor( 200, 200, 255, 255 );
+    // setup the first entry of the listbox to be a new game when saving is allowed
+    if (layoutType != SLLT_LOAD_ONLY) {
+        UnicodeString newGameText = TheGameText->fetch("GUI:NewSaveGame");
+        Color newGameColor = GameMakeColor(200, 200, 255, 255);
 
-		index = GadgetListBoxAddEntryText( listbox, newGameText, newGameColor, -1 );
-		GadgetListBoxSetItemData( listbox, nullptr, index );
+        index = GadgetListBoxAddEntryText(listbox, newGameText, newGameColor, -1);
+        GadgetListBoxSetItemData(listbox, nullptr, index);
+    }
 
-	}
+    // clear the available games
+    clearAvailableGames();
 
-	// clear the available games
-	clearAvailableGames();
+    // iterate all the save files in the directory and populate the listbox
+    iterateSaveFiles(addGameToAvailableList, &m_availableGames);
 
-	// iterate all the save files in the directory and populate the listbox
-	iterateSaveFiles( addGameToAvailableList, &m_availableGames );
+    // add all games found to the list box
+    AvailableGameInfo* info;
+    SaveGameInfo* saveGameInfo;
+    SYSTEMTIME systemTime;
+    UnsignedInt count = 0;
+    for (info = m_availableGames; info; info = info->next, count++) {
 
-	// add all games found to the list box
-	AvailableGameInfo *info;
-	SaveGameInfo *saveGameInfo;
-	SYSTEMTIME systemTime;
-	UnsignedInt count = 0;
-	for( info = m_availableGames; info; info = info->next, count++ )
-	{
+        // get save game info
+        saveGameInfo = &info->saveGameInfo;
 
-		// get save game info
-		saveGameInfo = &info->saveGameInfo;
+        // setup a system time structure given the data we saved in the file
+        systemTime.wYear = saveGameInfo->date.year;
+        systemTime.wMonth = saveGameInfo->date.month;
+        systemTime.wDayOfWeek = saveGameInfo->date.dayOfWeek;
+        systemTime.wDay = saveGameInfo->date.day;
+        systemTime.wHour = saveGameInfo->date.hour;
+        systemTime.wMinute = saveGameInfo->date.minute;
+        systemTime.wSecond = saveGameInfo->date.second;
+        systemTime.wMilliseconds = saveGameInfo->date.milliseconds;
 
-		// setup a system time structure given the data we saved in the file
-		systemTime.wYear = saveGameInfo->date.year;
-		systemTime.wMonth = saveGameInfo->date.month;
-		systemTime.wDayOfWeek = saveGameInfo->date.dayOfWeek;
-		systemTime.wDay = saveGameInfo->date.day;
-		systemTime.wHour = saveGameInfo->date.hour;
-		systemTime.wMinute = saveGameInfo->date.minute;
-		systemTime.wSecond = saveGameInfo->date.second;
-		systemTime.wMilliseconds = saveGameInfo->date.milliseconds;
+        // setup date buffer for local region date format
+        UnicodeString displayDateBuffer = getUnicodeDateBuffer(systemTime);
 
-		// setup date buffer for local region date format
-		UnicodeString displayDateBuffer = getUnicodeDateBuffer(systemTime);
+        // setup time buffer for local region time format
+        UnicodeString displayTimeBuffer = getUnicodeTimeBuffer(systemTime);
 
-		// setup time buffer for local region time format
-		UnicodeString displayTimeBuffer = getUnicodeTimeBuffer(systemTime);
+        // description string
+        UnicodeString displayLabel = saveGameInfo->description;
+        if (displayLabel.isEmpty() == TRUE) {
+            Bool exists = FALSE;
 
-		// description string
-		UnicodeString displayLabel = saveGameInfo->description;
-		if( displayLabel.isEmpty() == TRUE )
-		{
-			Bool exists = FALSE;
+            displayLabel = TheGameText->fetch(saveGameInfo->mapLabel, &exists);
+            if (exists == FALSE) {
+                displayLabel.format(L"%S", saveGameInfo->mapLabel.str());
+            }
+        }
 
-			displayLabel = TheGameText->fetch( saveGameInfo->mapLabel, &exists );
-			if( exists == FALSE )
-				displayLabel.format( L"%S", saveGameInfo->mapLabel.str() );
-
-		}
-
-		// pick color for text (we alternate it each game)
-		Color color;
-		if( saveGameInfo->saveFileType == SAVE_FILE_TYPE_MISSION )
-			color = GameMakeColor( 200, 255, 200, 255 );
-		else if( count & 0x1 )
-		{
+        // pick color for text (we alternate it each game)
+        Color color;
+        if (saveGameInfo->saveFileType == SAVE_FILE_TYPE_MISSION) {
+            color = GameMakeColor(200, 255, 200, 255);
+        } else if (count & 0x1) {
 #if RTS_GENERALS
-			color = GameMakeColor( 255, 128, 0, 255 );
+            color = GameMakeColor(255, 128, 0, 255);
 #else
-			color = GameMakeColor( 255, 255, 255, 255 );
+            color = GameMakeColor(255, 255, 255, 255);
 #endif
-		}
-		else
-		{
+        } else {
 #if RTS_GENERALS
-			color = GameMakeColor( 255, 192, 0, 255 );
+            color = GameMakeColor(255, 192, 0, 255);
 #else
-			color = GameMakeColor( 170, 170, 235, 255 );
+            color = GameMakeColor(170, 170, 235, 255);
 #endif
-		}
+        }
 
-		// add string to listbox
-		index = GadgetListBoxAddEntryText( listbox, displayLabel, color, -1, 0 );
-		GadgetListBoxAddEntryText( listbox, displayTimeBuffer, color, index, 1 );
-		GadgetListBoxAddEntryText( listbox, displayDateBuffer, color, index, 2 );
+        // add string to listbox
+        index = GadgetListBoxAddEntryText(listbox, displayLabel, color, -1, 0);
+        GadgetListBoxAddEntryText(listbox, displayTimeBuffer, color, index, 1);
+        GadgetListBoxAddEntryText(listbox, displayDateBuffer, color, index, 2);
 
-		// add this available game info in the user data pointer of that listbox item
-		GadgetListBoxSetItemData( listbox, info, index );
+        // add this available game info in the user data pointer of that listbox item
+        GadgetListBoxSetItemData(listbox, info, index);
+    }
 
-	}
-
-	// select the top "new game" entry
-	GadgetListBoxSetSelected( listbox, 0 );
-
+    // select the top "new game" entry
+    GadgetListBoxSetSelected(listbox, 0);
 }
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
@@ -1391,312 +1233,282 @@ void GameState::populateSaveGameListbox( GameWindow *listbox, SaveLoadLayoutType
 // ------------------------------------------------------------------------------------------------
 /** Iterate the save game files */
 // ------------------------------------------------------------------------------------------------
-void GameState::iterateSaveFiles( IterateSaveFileCallback callback, void *userData )
-{
+void GameState::iterateSaveFiles(IterateSaveFileCallback callback, void* userData) {
 
-	// sanity
-	if( callback == nullptr )
-		return;
+    // sanity
+    if (callback == nullptr) {
+        return;
+    }
 
-	// save the current directory
+    // save the current directory
 #ifdef _WIN32
-	char currentDirectory[ _MAX_PATH ];
-	GetCurrentDirectory( _MAX_PATH, currentDirectory );
+    char currentDirectory[_MAX_PATH];
+    GetCurrentDirectory(_MAX_PATH, currentDirectory);
 
-	// switch into the save directory
-	SetCurrentDirectory( getSaveDirectory().str() );
+    // switch into the save directory
+    SetCurrentDirectory(getSaveDirectory().str());
 
-	// iterate all items in the directory
-	WIN32_FIND_DATA item;  // search item
-	HANDLE hFile = INVALID_HANDLE_VALUE;  // handle for search resources
+    // iterate all items in the directory
+    WIN32_FIND_DATA item;  // search item
+    HANDLE hFile = INVALID_HANDLE_VALUE;  // handle for search resources
 #else
-	// GeneralsX @bugfix Copilot 02/04/2026 Guard save-directory iteration against filesystem exceptions and invalid path lifetimes on macOS/Linux
-	std::filesystem::path currentDirectory;
-	Bool changedDirectory = FALSE;
-	AsciiString saveDirPath = getSaveDirectory();
+    // GeneralsX @bugfix Copilot 02/04/2026 Guard save-directory iteration against filesystem exceptions and invalid path lifetimes on macOS/Linux
+    std::filesystem::path currentDirectory;
+    Bool changedDirectory = FALSE;
+    AsciiString saveDirPath = getSaveDirectory();
 
-	try {
-		currentDirectory = std::filesystem::current_path();
-		const char *saveDir = saveDirPath.str();
-		std::filesystem::current_path( saveDir );
-		changedDirectory = TRUE;
+    try {
+        currentDirectory = std::filesystem::current_path();
+        const char* saveDir = saveDirPath.str();
+        std::filesystem::current_path(saveDir);
+        changedDirectory = TRUE;
 
-		for( const auto &entry : std::filesystem::directory_iterator(".") ) {
-			if( entry.is_regular_file() ) {
-				std::string filename_str = entry.path().filename().string();
+        for (const auto& entry: std::filesystem::directory_iterator(".")) {
+            if (entry.is_regular_file()) {
+                std::string filename_str = entry.path().filename().string();
 
-				// See if there is a ".sav" at end of this filename
-				const char *c = strrchr( filename_str.c_str(), '.' );
-				if( c && stricmp( c, ".sav" ) == 0 ) {
-					AsciiString filename;
-					filename.set( filename_str.c_str() );
-					callback( filename, userData );
-				}
-			}
-		}
-	} catch( const std::filesystem::filesystem_error &e ) {
+                // See if there is a ".sav" at end of this filename
+                const char* c = strrchr(filename_str.c_str(), '.');
+                if (c && stricmp(c, ".sav") == 0) {
+                    AsciiString filename;
+                    filename.set(filename_str.c_str());
+                    callback(filename, userData);
+                }
+            }
+        }
+    } catch (const std::filesystem::filesystem_error& e) {
 #ifdef _DEBUG
-		DEBUG_LOG(( "GameState::iterateSaveFiles failed while iterating save directory '%s': %s\r\n", saveDirPath.str(), e.what() ));
+        DEBUG_LOG(("GameState::iterateSaveFiles failed while iterating save directory '%s': %s\r\n",
+                   saveDirPath.str(),
+                   e.what()));
 #endif
-	} catch( ... ) {
+    } catch (...) {
 #ifdef _DEBUG
-		DEBUG_LOG(( "GameState::iterateSaveFiles failed with unknown exception while iterating save directory '%s'\r\n", saveDirPath.str() ));
+        DEBUG_LOG(("GameState::iterateSaveFiles failed with unknown exception while iterating save directory '%s'\r\n",
+                   saveDirPath.str()));
 #endif
-	}
+    }
 
-	if( changedDirectory ) {
-		try {
-			std::filesystem::current_path( currentDirectory );
-		} catch( const std::filesystem::filesystem_error &e ) {
+    if (changedDirectory) {
+        try {
+            std::filesystem::current_path(currentDirectory);
+        } catch (const std::filesystem::filesystem_error& e) {
 #ifdef _DEBUG
-			DEBUG_LOG(( "GameState::iterateSaveFiles failed to restore current directory '%s': %s\r\n", currentDirectory.string().c_str(), e.what() ));
+            DEBUG_LOG(("GameState::iterateSaveFiles failed to restore current directory '%s': %s\r\n",
+                       currentDirectory.string().c_str(),
+                       e.what()));
 #endif
-		} catch( ... ) {
+        } catch (...) {
 #ifdef _DEBUG
-			DEBUG_LOG(( "GameState::iterateSaveFiles failed with unknown exception while restoring current directory\r\n" ));
+            DEBUG_LOG(
+                ("GameState::iterateSaveFiles failed with unknown exception while restoring current directory\r\n"));
 #endif
-		}
-	}
-	return;
+        }
+    }
+    return;
 #endif
 
 // GeneralsX @build BenderAI 11/02/2026 - Windows file iteration (protected for Linux build)
 #ifdef _WIN32
-	Bool done = FALSE;
-	Bool first = TRUE;
-	while( done == FALSE )
-	{
+    Bool done = FALSE;
+    Bool first = TRUE;
+    while (done == FALSE) {
 
-		// if our first time through we need to start the search
-		if( first )
-		{
+        // if our first time through we need to start the search
+        if (first) {
 
-			// start search
-			hFile = FindFirstFile( "*", &item );
-			if( hFile == INVALID_HANDLE_VALUE )
-				return;
+            // start search
+            hFile = FindFirstFile("*", &item);
+            if (hFile == INVALID_HANDLE_VALUE) {
+                return;
+            }
 
-			// we are no longer on our first item
-			first = FALSE;
+            // we are no longer on our first item
+            first = FALSE;
+        }
 
-		}
+        // see if this is a file, and therefore a possible save file
+        if (!(item.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) {
 
-		// see if this is a file, and therefore a possible save file
-		if( !(item.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) )
-		{
+            // see if there is a ".sav" at end of this filename
+            Char* c = strrchr(item.cFileName, '.');
+            if (c && stricmp(c, ".sav") == 0) {
 
-			// see if there is a ".sav" at end of this filename
-			Char *c = strrchr( item.cFileName, '.' );
-			if( c && stricmp( c, ".sav" ) == 0 )
-			{
+                // construction asciistring filename
+                AsciiString filename;
+                filename.set(item.cFileName);
 
-				// construction asciistring filename
-				AsciiString filename;
-				filename.set( item.cFileName );
+                // call the callback
+                callback(filename, userData);
+            }
+        }
 
-				// call the callback
-				callback( filename, userData );
+        // on to the next file
+        if (FindNextFile(hFile, &item) == 0) {
+            done = TRUE;
+        }
+    }
 
-			}
+    // close search resources
+    FindClose(hFile);
 
-		}
-
-		// on to the next file
-		if( FindNextFile( hFile, &item ) == 0 )
-			done = TRUE;
-
-	}
-
-	// close search resources
-	FindClose( hFile );
-
-	// restore the current directory
-	SetCurrentDirectory( currentDirectory );
+    // restore the current directory
+    SetCurrentDirectory(currentDirectory);
 #endif
-
 }
 
 // ------------------------------------------------------------------------------------------------
 /** Save game to xfer or load game using xfer */
 // ------------------------------------------------------------------------------------------------
-void GameState::friend_xferSaveDataForCRC( Xfer *xfer, SnapshotType which )
-{
-	DEBUG_LOG(("GameState::friend_xferSaveDataForCRC() - SnapshotType %d", which));
-	SaveGameInfo *gameInfo = getSaveGameInfo();
-	gameInfo->description.clear();
-	gameInfo->saveFileType = SAVE_FILE_TYPE_NORMAL;
-	gameInfo->missionMapName.clear();
-	gameInfo->pristineMapName.clear();
+void GameState::friend_xferSaveDataForCRC(Xfer* xfer, SnapshotType which) {
+    DEBUG_LOG(("GameState::friend_xferSaveDataForCRC() - SnapshotType %d", which));
+    SaveGameInfo* gameInfo = getSaveGameInfo();
+    gameInfo->description.clear();
+    gameInfo->saveFileType = SAVE_FILE_TYPE_NORMAL;
+    gameInfo->missionMapName.clear();
+    gameInfo->pristineMapName.clear();
 
-	xferSaveData(xfer, which);
+    xferSaveData(xfer, which);
 }
 
 // ------------------------------------------------------------------------------------------------
 /** Save game to xfer or load game using xfer */
 // ------------------------------------------------------------------------------------------------
-void GameState::xferSaveData( Xfer *xfer, SnapshotType which )
-{
+void GameState::xferSaveData(Xfer* xfer, SnapshotType which) {
 
-	// sanity
-	if( xfer == nullptr )
-		throw SC_INVALID_XFER;
+    // sanity
+    if (xfer == nullptr) {
+        throw SC_INVALID_XFER;
+    }
 
-	// save or load all blocks
-	if( xfer->getXferMode() == XFER_SAVE )
-	{
-		DEBUG_LOG(("GameState::xferSaveData() - XFER_SAVE"));
+    // save or load all blocks
+    if (xfer->getXferMode() == XFER_SAVE) {
+        DEBUG_LOG(("GameState::xferSaveData() - XFER_SAVE"));
 
-		// save all blocks
-		AsciiString blockName;
-		SnapshotBlock *blockInfo;
-		SnapshotBlockListIterator it;
-		for( it = m_snapshotBlockList[which].begin(); it != m_snapshotBlockList[which].end(); ++it )
-		{
+        // save all blocks
+        AsciiString blockName;
+        SnapshotBlock* blockInfo;
+        SnapshotBlockListIterator it;
+        for (it = m_snapshotBlockList[which].begin(); it != m_snapshotBlockList[which].end(); ++it) {
 
-			// get list data
-			blockInfo = &(*it);
+            // get list data
+            blockInfo = &(*it);
 
-			// get block name
-			blockName = blockInfo->blockName;
+            // get block name
+            blockName = blockInfo->blockName;
 
-			DEBUG_LOG(("Looking at block '%s'", blockName.str()));
+            DEBUG_LOG(("Looking at block '%s'", blockName.str()));
 
-			//
-			// for mission save files, we only save the game state block and campaign manager
-			// because anything else is not needed.
-			//
-			if( getSaveGameInfo()->saveFileType != SAVE_FILE_TYPE_MISSION ||
-					(blockName.compareNoCase( GAME_STATE_BLOCK_STRING ) == 0 ||
-					 blockName.compareNoCase( CAMPAIGN_BLOCK_STRING ) == 0) )
-			{
+            //
+            // for mission save files, we only save the game state block and campaign manager
+            // because anything else is not needed.
+            //
+            if (getSaveGameInfo()->saveFileType != SAVE_FILE_TYPE_MISSION ||
+                (blockName.compareNoCase(GAME_STATE_BLOCK_STRING) == 0 ||
+                 blockName.compareNoCase(CAMPAIGN_BLOCK_STRING) == 0)) {
 
-				// xfer block name
-				xfer->xferAsciiString( &blockName );
+                // xfer block name
+                xfer->xferAsciiString(&blockName);
 
-				// xfer this block
-				try
-				{
+                // xfer this block
+                try {
 
-					// begin new data block
-					xfer->beginBlock();
+                    // begin new data block
+                    xfer->beginBlock();
 
-					// xfer block data
-					xfer->xferSnapshot( blockInfo->snapshot );
+                    // xfer block data
+                    xfer->xferSnapshot(blockInfo->snapshot);
 
-					// end this block
-					xfer->endBlock();
+                    // end this block
+                    xfer->endBlock();
 
-				}
-				catch( ... )
-				{
+                } catch (...) {
 
-					DEBUG_CRASH(( "Error saving block '%s' in file '%s'",
-												blockName.str(), xfer->getIdentifier().str() ));
-					throw;
+                    DEBUG_CRASH(("Error saving block '%s' in file '%s'", blockName.str(), xfer->getIdentifier().str()));
+                    throw;
+                }
+            }
+        }
 
-				}
+        // write an end of file token
+        AsciiString eofToken = SAVE_FILE_EOF;
+        xfer->xferAsciiString(&eofToken);
 
-			}
+    } else {
+        DEBUG_LOG(("GameState::xferSaveData() - not XFER_SAVE"));
+        AsciiString token;
+        Int blockSize;
+        Bool done = FALSE;
+        SnapshotBlock* blockInfo;
 
-		}
+        // read all data blocks in the file
+        while (done == FALSE) {
 
-		// write an end of file token
-		AsciiString eofToken = SAVE_FILE_EOF;
-		xfer->xferAsciiString( &eofToken );
+            // read next token
+            xfer->xferAsciiString(&token);
 
-	}
-	else
-	{
-		DEBUG_LOG(("GameState::xferSaveData() - not XFER_SAVE"));
-		AsciiString token;
-		Int blockSize;
-		Bool done = FALSE;
-		SnapshotBlock *blockInfo;
+            // check for end of file token
+            if (token.compareNoCase(SAVE_FILE_EOF) == 0) {
 
-		// read all data blocks in the file
-		while( done == FALSE )
-		{
+                // all done
+                done = TRUE;
 
-			// read next token
-			xfer->xferAsciiString( &token );
+            } else {
 
-			// check for end of file token
-			if( token.compareNoCase( SAVE_FILE_EOF ) == 0 )
-			{
+                // find matching token in the save file lexicon
+                blockInfo = findBlockInfoByToken(token, which);
+                if (blockInfo == nullptr) {
 
-				// all done
-				done = TRUE;
+                    // log the block not found
+                    DEBUG_LOG(("GameState::xferSaveData - Skipping unknown block '%s'", token.str()));
 
-			}
-			else
-			{
+                    //
+                    // block was not found, this could have been a block from an older file
+                    // format where the block was removed, skip the block data and try to continue
+                    //
+                    Int dataSize = xfer->beginBlock();
+                    xfer->skip(dataSize);
 
-				// find matching token in the save file lexicon
-				blockInfo = findBlockInfoByToken( token, which );
-				if( blockInfo == nullptr )
-				{
+                    // continue with while loop reading block tokens
+                    continue;
+                }
 
-					// log the block not found
-					DEBUG_LOG(( "GameState::xferSaveData - Skipping unknown block '%s'", token.str() ));
+                try {
 
-					//
-					// block was not found, this could have been a block from an older file
-					// format where the block was removed, skip the block data and try to continue
-					//
-					Int dataSize = xfer->beginBlock();
-					xfer->skip( dataSize );
+                    // read block start
+                    blockSize = xfer->beginBlock();
 
-					// continue with while loop reading block tokens
-					continue;
+                    // parse this data
+                    xfer->xferSnapshot(blockInfo->snapshot);
 
-				}
+                    // read block end
+                    xfer->endBlock();
 
-				try
-				{
+                } catch (...) {
 
-					// read block start
-					blockSize = xfer->beginBlock();
-
-					// parse this data
-					xfer->xferSnapshot( blockInfo->snapshot );
-
-					// read block end
-					xfer->endBlock();
-
-				}
-				catch( ... )
-				{
-
-					DEBUG_CRASH(( "Error loading block '%s' in file '%s'",
-												blockInfo->blockName.str(), xfer->getIdentifier().str() ));
-					throw;
-
-				}
-
-			}
-
-		}
-
-	}
-
+                    DEBUG_CRASH(("Error loading block '%s' in file '%s'",
+                                 blockInfo->blockName.str(),
+                                 xfer->getIdentifier().str()));
+                    throw;
+                }
+            }
+        }
+    }
 }
 
 // ------------------------------------------------------------------------------------------------
 /** Add a snapshot to the post process list for later */
 // ------------------------------------------------------------------------------------------------
-void GameState::addPostProcessSnapshot( Snapshot *snapshot )
-{
+void GameState::addPostProcessSnapshot(Snapshot* snapshot) {
 
-	// sanity
-	if( snapshot == nullptr )
-	{
+    // sanity
+    if (snapshot == nullptr) {
 
-		DEBUG_CRASH(( "GameState::addPostProcessSnapshot - invalid parameters" ));
-		return;
+        DEBUG_CRASH(("GameState::addPostProcessSnapshot - invalid parameters"));
+        return;
+    }
 
-	}
-
-/*
+    /*
 	//
 	// This is n^2 and gets real real, REAL slow on game maps.  jba.
 	// Please keep this code around tho, it can be useful in debugging save games
@@ -1718,45 +1530,41 @@ void GameState::addPostProcessSnapshot( Snapshot *snapshot )
 	}
 */
 
-	// add to the list
-	m_snapshotPostProcessList.push_back( snapshot );
-
+    // add to the list
+    m_snapshotPostProcessList.push_back(snapshot);
 }
 
 // ------------------------------------------------------------------------------------------------
 /** Post process entry point after all game data has been xferd from disk */
 // ------------------------------------------------------------------------------------------------
-void GameState::gameStatePostProcessLoad()
-{
+void GameState::gameStatePostProcessLoad() {
 
-	// post process each snapshot that registered with us
-	SnapshotListIterator it;
-	Snapshot *snapshot;
-	for( it = m_snapshotPostProcessList.begin(); it != m_snapshotPostProcessList.end(); /*emtpy*/ )
-	{
+    // post process each snapshot that registered with us
+    SnapshotListIterator it;
+    Snapshot* snapshot;
+    for (it = m_snapshotPostProcessList.begin(); it != m_snapshotPostProcessList.end(); /*emtpy*/) {
 
-		// get snapshot
-		snapshot = *it;
+        // get snapshot
+        snapshot = *it;
 
-		// increment iterator
-		++it;
+        // increment iterator
+        ++it;
 
-		// do processing
-		snapshot->loadPostProcess();
+        // do processing
+        snapshot->loadPostProcess();
+    }
 
-	}
+    // clear the snapshot post process list as we are now done with it
+    m_snapshotPostProcessList.clear();
 
-	// clear the snapshot post process list as we are now done with it
-	m_snapshotPostProcessList.clear();
-
-	// evil... must ensure this is updated prior to the script engine running the first time.
-	// GeneralsX @bugfix fnc12 04/12/2026 Not when the save held the partition state (PartitionManager::xfer
-	// version 3): the objects touch their saved cells already, and the ones that waited for an update when the game
-	// was saved get it at the end of the next frame, as in the saved game (an update here checked collisions the
-	// saved game never checked).
-	if( !ThePartitionManager->isRestoredFromSave() )
-		ThePartitionManager->update();
-
+    // evil... must ensure this is updated prior to the script engine running the first time.
+    // GeneralsX @bugfix fnc12 04/12/2026 Not when the save held the partition state (PartitionManager::xfer
+    // version 3): the objects touch their saved cells already, and the ones that waited for an update when the game
+    // was saved get it at the end of the next frame, as in the saved game (an update here checked collisions the
+    // saved game never checked).
+    if (!ThePartitionManager->isRestoredFromSave()) {
+        ThePartitionManager->update();
+    }
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -1766,109 +1574,96 @@ void GameState::gameStatePostProcessLoad()
 	* 2: Added save file type and mission map name (regular save vs automatic mission save)
 	* 3: Added the END version that wrote the save (GeneralsX @feature fnc12 08/12/2026) */
 // ------------------------------------------------------------------------------------------------
-void GameState::xfer( Xfer *xfer )
-{
+void GameState::xfer(Xfer* xfer) {
 
-	// version
-	XferVersion currentVersion = 3;
-	XferVersion version = currentVersion;
-	xfer->xferVersion( &version, currentVersion );
+    // version
+    XferVersion currentVersion = 3;
+    XferVersion version = currentVersion;
+    xfer->xferVersion(&version, currentVersion);
 
-	// get structure for our current game info
-	SaveGameInfo *saveGameInfo = getSaveGameInfo();
+    // get structure for our current game info
+    SaveGameInfo* saveGameInfo = getSaveGameInfo();
 
-	// version 2
-	if( version >= 2 )
-	{
+    // version 2
+    if (version >= 2) {
 
-		// file type
-		xfer->xferUser( &saveGameInfo->saveFileType, sizeof( SaveFileType ) );
+        // file type
+        xfer->xferUser(&saveGameInfo->saveFileType, sizeof(SaveFileType));
 
-		// mission map name
-		xfer->xferAsciiString( &saveGameInfo->missionMapName );
+        // mission map name
+        xfer->xferAsciiString(&saveGameInfo->missionMapName);
+    }
 
-	}
+    // current system time
+    SYSTEMTIME systemTime;
+    GetLocalTime(&systemTime);
 
-	// current system time
-	SYSTEMTIME systemTime;
-	GetLocalTime( &systemTime );
+    // date and time
+    saveGameInfo->date.year = systemTime.wYear;
+    xfer->xferUnsignedShort(&saveGameInfo->date.year);
+    saveGameInfo->date.month = systemTime.wMonth;
+    xfer->xferUnsignedShort(&saveGameInfo->date.month);
+    saveGameInfo->date.day = systemTime.wDay;
+    xfer->xferUnsignedShort(&saveGameInfo->date.day);
+    saveGameInfo->date.dayOfWeek = systemTime.wDayOfWeek;
+    xfer->xferUnsignedShort(&saveGameInfo->date.dayOfWeek);
+    saveGameInfo->date.hour = systemTime.wHour;
+    xfer->xferUnsignedShort(&saveGameInfo->date.hour);
+    saveGameInfo->date.minute = systemTime.wMinute;
+    xfer->xferUnsignedShort(&saveGameInfo->date.minute);
+    saveGameInfo->date.second = systemTime.wSecond;
+    xfer->xferUnsignedShort(&saveGameInfo->date.second);
+    saveGameInfo->date.milliseconds = systemTime.wMilliseconds;
+    xfer->xferUnsignedShort(&saveGameInfo->date.milliseconds);
 
-	// date and time
-	saveGameInfo->date.year = systemTime.wYear;
-	xfer->xferUnsignedShort( &saveGameInfo->date.year );
-	saveGameInfo->date.month = systemTime.wMonth;
-	xfer->xferUnsignedShort( &saveGameInfo->date.month );
-	saveGameInfo->date.day = systemTime.wDay;
-	xfer->xferUnsignedShort( &saveGameInfo->date.day );
-	saveGameInfo->date.dayOfWeek = systemTime.wDayOfWeek;
-	xfer->xferUnsignedShort( &saveGameInfo->date.dayOfWeek );
-	saveGameInfo->date.hour = systemTime.wHour;
-	xfer->xferUnsignedShort( &saveGameInfo->date.hour );
-	saveGameInfo->date.minute = systemTime.wMinute;
-	xfer->xferUnsignedShort( &saveGameInfo->date.minute );
-	saveGameInfo->date.second = systemTime.wSecond;
-	xfer->xferUnsignedShort( &saveGameInfo->date.second );
-	saveGameInfo->date.milliseconds = systemTime.wMilliseconds;
-	xfer->xferUnsignedShort( &saveGameInfo->date.milliseconds );
+    // user description
+    xfer->xferUnicodeString(&saveGameInfo->description);
 
-	// user description
-	xfer->xferUnicodeString( &saveGameInfo->description );
+    Bool exists = FALSE;
+    Dict* dict = MapObject::getWorldDict();
+    if (dict) {
+        saveGameInfo->mapLabel = dict->getAsciiString(TheKey_mapName, &exists);
+    }
 
-	Bool exists = FALSE;
-	Dict *dict = MapObject::getWorldDict();
-	if( dict )
-		saveGameInfo->mapLabel = dict->getAsciiString( TheKey_mapName, &exists );
+    // if no label was found, we'll use the map name (just filename, no directory info)
+    if (exists == FALSE || saveGameInfo->mapLabel == AsciiString::TheEmptyString) {
+        saveGameInfo->mapLabel = getFileName(TheGlobalData->m_mapName.str());
+    }
 
-	// if no label was found, we'll use the map name (just filename, no directory info)
-	if (exists == FALSE || saveGameInfo->mapLabel == AsciiString::TheEmptyString)
-	{
-		saveGameInfo->mapLabel = getFileName(TheGlobalData->m_mapName.str());
-	}
+    // xfer map label
+    xfer->xferAsciiString(&saveGameInfo->mapLabel);
 
-	// xfer map label
-	xfer->xferAsciiString( &saveGameInfo->mapLabel );
+    // campaign info
+    Campaign* campaign = TheCampaignManager->getCurrentCampaign();
+    if (campaign) {
 
-	// campaign info
-	Campaign *campaign = TheCampaignManager->getCurrentCampaign();
-	if( campaign )
-	{
+        // campaign side
+        saveGameInfo->campaignSide = campaign->m_name;
+        xfer->xferAsciiString(&saveGameInfo->campaignSide);
 
-		// campaign side
-		saveGameInfo->campaignSide = campaign->m_name;
-		xfer->xferAsciiString( &saveGameInfo->campaignSide );
+        // campaign mission number
+        saveGameInfo->missionNumber = TheCampaignManager->getCurrentMissionNumber();
+        xfer->xferInt(&saveGameInfo->missionNumber);
 
-		// campaign mission number
-		saveGameInfo->missionNumber = TheCampaignManager->getCurrentMissionNumber();
-		xfer->xferInt( &saveGameInfo->missionNumber );
+    } else {
 
+        // write empty campaign side
+        saveGameInfo->campaignSide = AsciiString::TheEmptyString;
+        xfer->xferAsciiString(&saveGameInfo->campaignSide);
 
-	}
-	else
-	{
+        // invalid mission number
+        saveGameInfo->missionNumber = CampaignManager::INVALID_MISSION_NUMBER;
+        xfer->xferInt(&saveGameInfo->missionNumber);
+    }
 
-		// write empty campaign side
-		saveGameInfo->campaignSide = AsciiString::TheEmptyString;
-		xfer->xferAsciiString( &saveGameInfo->campaignSide );
-
-		// invalid mission number
-		saveGameInfo->missionNumber = CampaignManager::INVALID_MISSION_NUMBER;
-		xfer->xferInt( &saveGameInfo->missionNumber );
-
-	}
-
-	// GeneralsX @feature fnc12 08/12/2026 Version 3: the END build that wrote the save, last in the block so a
-	// version 2 save (before the first END release) reads as before and gets an empty END version.
-	if( xfer->getXferMode() == XFER_SAVE )
-	{
-		saveGameInfo->endVersion = TheVersion->getAsciiEndVersion();
-	}
-	else if( version < 3 )
-	{
-		saveGameInfo->endVersion.clear();
-	}
-	if( version >= 3 )
-	{
-		xfer->xferAsciiString( &saveGameInfo->endVersion );
-	}
-
+    // GeneralsX @feature fnc12 08/12/2026 Version 3: the END build that wrote the save, last in the block so a
+    // version 2 save (before the first END release) reads as before and gets an empty END version.
+    if (xfer->getXferMode() == XFER_SAVE) {
+        saveGameInfo->endVersion = TheVersion->getAsciiEndVersion();
+    } else if (version < 3) {
+        saveGameInfo->endVersion.clear();
+    }
+    if (version >= 3) {
+        xfer->xferAsciiString(&saveGameInfo->endVersion);
+    }
 }

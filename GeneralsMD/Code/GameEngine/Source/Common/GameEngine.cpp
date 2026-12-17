@@ -203,8 +203,9 @@ static void updateWindowTitle() {
     UnicodeString productString = TheVersion->getUnicodeEndVersion();
 
     if (!productString.isEmpty()) {
-        if (!title.isEmpty())
+        if (!title.isEmpty()) {
             title.concat(L" ");
+        }
         title.concat(productString);
     }
 
@@ -227,8 +228,9 @@ static void updateWindowTitle() {
             gameTitleFinal.format(gameTitleFormat.str(), gameTitle.str());
         }
 
-        if (!title.isEmpty())
+        if (!title.isEmpty()) {
             title.concat(L" ");
+        }
         title.concat(gameTitleFinal.str());
         title.concat(L" ");
         title.concat(gameVersion.str());
@@ -334,17 +336,20 @@ GameEngine::~GameEngine() {
 //-------------------------------------------------------------------------------------------------
 Bool GameEngine::isTimeFrozen() {
     // TheSuperHackers @fix The time can no longer be frozen in Network games. It would disconnect the player.
-    if (TheNetwork != nullptr)
+    if (TheNetwork != nullptr) {
         return false;
+    }
 
     if (TheTacticalView != nullptr) {
-        if (TheTacticalView->isTimeFrozen() && !TheTacticalView->isCameraMovementFinished())
+        if (TheTacticalView->isTimeFrozen() && !TheTacticalView->isCameraMovementFinished()) {
             return true;
+        }
     }
 
     if (TheScriptEngine != nullptr) {
-        if (TheScriptEngine->isTimeFrozenDebug() || TheScriptEngine->isTimeFrozenScript())
+        if (TheScriptEngine->isTimeFrozenDebug() || TheScriptEngine->isTimeFrozenScript()) {
             return true;
+        }
     }
 
     return false;
@@ -353,11 +358,13 @@ Bool GameEngine::isTimeFrozen() {
 //-------------------------------------------------------------------------------------------------
 Bool GameEngine::isGameHalted() {
     if (TheNetwork != nullptr) {
-        if (TheNetwork->isStalling())
+        if (TheNetwork->isStalling()) {
             return true;
+        }
     } else {
-        if (TheGameLogic != nullptr && TheGameLogic->isGamePaused())
+        if (TheGameLogic != nullptr && TheGameLogic->isGamePaused()) {
             return true;
+        }
     }
 
     return false;
@@ -633,8 +640,9 @@ void GameEngine::init() {
 #endif  /////////////////////////////////////////////////////////////////////////////////////////////
 
 #if RETAIL_COMPATIBLE_CRC
-        if (xferCRC.getCRC() == 0xA1E7F8E6)
+        if (xferCRC.getCRC() == 0xA1E7F8E6) {
             TheNameKeyGenerator->verifyNameKeyID(1);
+        }
 #endif
 
         initSubsystem(TheScienceStore,
@@ -675,8 +683,9 @@ void GameEngine::init() {
         startTime64 = endTime64;  //Reset the clock ////////////////////////////////////////////////////////
 #endif  /////////////////////////////////////////////////////////////////////////////////////////////
         initSubsystem(TheAudio, "TheAudio", createAudioManager(TheGlobalData->m_headless), nullptr);
-        if (!TheAudio->isMusicAlreadyLoaded())
+        if (!TheAudio->isMusicAlreadyLoaded()) {
             setQuitting(TRUE);
+        }
 
 #if RTS_ZEROHOUR && RETAIL_COMPATIBLE_CRC
         TheNameKeyGenerator->syncNameKeyID();
@@ -807,8 +816,9 @@ void GameEngine::init() {
 #endif  /////////////////////////////////////////////////////////////////////////////////////////////
 
 #if RETAIL_COMPATIBLE_CRC
-        if (xferCRC.getCRC() == 0x6209AF6E)
+        if (xferCRC.getCRC() == 0x6209AF6E) {
             TheNameKeyGenerator->verifyNameKeyID(2265);
+        }
 #endif
 
         initSubsystem(TheUpgradeCenter,
@@ -1014,10 +1024,11 @@ void GameEngine::init() {
             RELEASE_CRASHLOCALIZED("ERROR:D3DFailurePrompt", "ERROR:D3DFailureMessage");
         }
     } catch (INIException e) {
-        if (e.mFailureMessage)
+        if (e.mFailureMessage) {
             RELEASE_CRASH((e.mFailureMessage));
-        else
+        } else {
             RELEASE_CRASH(("Uncaught Exception during initialization."));
+        }
 
     } catch (...) {
         RELEASE_CRASH(("Uncaught Exception during initialization."));
@@ -1039,15 +1050,17 @@ void GameEngine::reset() {
     background->bringForward();
     background->getFirstWindow()->winClearStatus(WIN_STATUS_IMAGE);
     Bool deleteNetwork = false;
-    if (TheGameLogic->isInMultiplayerGame())
+    if (TheGameLogic->isInMultiplayerGame()) {
         deleteNetwork = true;
+    }
 
     // GeneralsX @bugfix fnc12 03/12/2026 A game can end without the recorder seeing MSG_CLEAR_GAME_DATA:
     // a save loaded during the match, or the window closed (Cmd+Q, SDL quit) while it runs. Finish the
     // recording here, while the logic frame is still the game's, so the replay gets its end time and
     // frame count and is archived like any other; resetting the recorder alone would only close the file.
-    if (TheRecorder && TheRecorder->isRecording())
+    if (TheRecorder && TheRecorder->isRecording()) {
         TheRecorder->stopRecording();
+    }
 
     resetSubsystems();
 
@@ -1197,10 +1210,12 @@ void GameEngine::update() {
 Bool GameEngine::updateHeadlessNetworkGame() {
     TheGameClient->updateHeadless();
     TheMessageStream->propagateMessages();
-    if (TheNetwork != nullptr)
+    if (TheNetwork != nullptr) {
         TheNetwork->UPDATE();
-    if (!canUpdateGameLogic(FramePacer::IgnoreFrozenTime))
+    }
+    if (!canUpdateGameLogic(FramePacer::IgnoreFrozenTime)) {
         return FALSE;
+    }
     TheGameLogic->UPDATE();
     return TRUE;
 }
@@ -1255,16 +1270,18 @@ void GameEngine::executeFrame() {
             // GeneralsX @refactor fnc12 07/12/2026 Caught by reference, not copied.
             catch (const INIException& e) {
                 // Release CRASH doesn't return, so don't worry about executing additional code.
-                if (e.mFailureMessage)
+                if (e.mFailureMessage) {
                     RELEASE_CRASH((e.mFailureMessage));
-                else
+                } else {
                     RELEASE_CRASH(("Uncaught Exception in GameEngine::update"));
+                }
             } catch (...) {
                 // try to save info off
                 try {
                     if (TheRecorder && TheRecorder->getMode() == RECORDERMODETYPE_RECORD &&
-                        TheRecorder->isMultiplayer())
+                        TheRecorder->isMultiplayer()) {
                         TheRecorder->cleanUpReplayFile();
+                    }
                 } catch (...) {
                 }
                 RELEASE_CRASH(("Uncaught Exception in GameEngine::update"));
