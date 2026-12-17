@@ -33,44 +33,42 @@
 
 #define DEBUG_QPF
 
-PathfindRequestQueue::PathfindRequestQueue(PathfindServicesInterface& pathfindServices,
-                                           Int& m_cumulativeCellsAllocated) :
-    pathfindServices(pathfindServices), m_cumulativeCellsAllocated(m_cumulativeCellsAllocated) {}
+PathfindRequestQueue::PathfindRequestQueue(PathfindServicesInterface& pathfindServicesInterface,
+                                           Int& cumulativeCellsAllocated) :
+    pathfindServicesInterface(pathfindServicesInterface), cumulativeCellsAllocated(cumulativeCellsAllocated) {}
 
 void PathfindRequestQueue::reset() {
-    for (m_queuePRHead = 0; m_queuePRHead < PATHFIND_QUEUE_LEN; m_queuePRHead++) {
-        m_queuedPathfindRequests[m_queuePRHead] = INVALID_ID;
-    }
-    m_queuePRHead = 0;
-    m_queuePRTail = 0;
-    queueFromSave = false;
+    this->queuedObjectIDs.fill(INVALID_ID);
+    this->head = 0;
+    this->tail = 0;
+    this->queueFromSave = false;
 }
 
 /**
  * Queues an object to do a pathfind.
  * It will call the object's ai update->doPathfind() during processPathfindQueue().
  */
-Bool PathfindRequestQueue::queueForPath(ObjectID id) {
+Bool PathfindRequestQueue::queueForPath(ObjectID objectID) {
 #ifdef DEBUG_LOGGING
     {
-        Object* tmpObj = TheGameLogic->findObjectByID(id);
-        if (tmpObj) {
-            AIUpdateInterface* tmpAI = tmpObj->getAIUpdateInterface();
-            if (tmpAI) {
-                const Coord3D* pos = tmpAI->friend_getRequestedDestination();
-                DEBUG_ASSERTLOG(pos->x != 0.0 && pos->y != 0.0,
+        Object* requestingObject = TheGameLogic->findObjectByID(objectID);
+        if (requestingObject) {
+            AIUpdateInterface* aiUpdateInterface = requestingObject->getAIUpdateInterface();
+            if (aiUpdateInterface) {
+                const Coord3D* requestedDestination = aiUpdateInterface->friend_getRequestedDestination();
+                DEBUG_ASSERTLOG(requestedDestination->x != 0.0 && requestedDestination->y != 0.0,
                                 ("Queueing pathfind to (0, 0), usually a bug. (Unit Name: '%s', Type: '%s')",
-                                 tmpObj->getName().str(),
-                                 tmpObj->getTemplate()->getName().str()));
+                                 requestingObject->getName().str(),
+                                 requestingObject->getTemplate()->getName().str()));
             }
         }
     }
 #endif
 
     /* Check & see if we are already queued. */
-    Int slot = m_queuePRHead;
-    while (slot != m_queuePRTail) {
-        if (m_queuedPathfindRequests[slot] == id) {
+    Int slot = this->head;
+    while (slot != this->tail) {
+        if (this->queuedObjectIDs.at(slot) == objectID) {
             return true;
         }
         slot++;
@@ -80,16 +78,16 @@ Bool PathfindRequestQueue::queueForPath(ObjectID id) {
     }
 
     // Tail is the first available slot.
-    Int nextSlot = m_queuePRTail + 1;
+    Int nextSlot = this->tail + 1;
     if (nextSlot >= PATHFIND_QUEUE_LEN) {
         nextSlot = 0;
     }
-    if (nextSlot == m_queuePRHead) {
+    if (nextSlot == this->head) {
         DEBUG_CRASH(("Ran out of pathfind queue slots."));
         return false;
     }
-    m_queuedPathfindRequests[m_queuePRTail] = id;
-    m_queuePRTail = nextSlot;
+    this->queuedObjectIDs.at(this->tail) = objectID;
+    this->tail = nextSlot;
     return true;
 }
 
@@ -102,71 +100,75 @@ void PathfindRequestQueue::processPathfindQueue() {
     Int startTimeMS = ::GetTickCount();
     __int64 startTime64;
     double timeToUpdate = 0.0f;
-    __int64 endTime64, freq64;
-    QueryPerformanceFrequency((LARGE_INTEGER*)&freq64);
+    __int64 endTime64;
+    __int64 frequency64;
+    QueryPerformanceFrequency((LARGE_INTEGER*)&frequency64);
     QueryPerformanceCounter((LARGE_INTEGER*)&startTime64);
 #endif
 #endif
 
-    m_cumulativeCellsAllocated = 0;  // Number of pathfind cells examined.
+    this->cumulativeCellsAllocated = 0;  // Number of pathfind cells examined.
     Int pathsFound = 0;
-    while (m_cumulativeCellsAllocated < PATHFIND_CELLS_PER_FRAME && m_queuePRTail != m_queuePRHead) {
-        Object* obj = TheGameLogic->findObjectByID(m_queuedPathfindRequests[m_queuePRHead]);
-        m_queuedPathfindRequests[m_queuePRHead] = INVALID_ID;
-        if (obj) {
-            AIUpdateInterface* ai = obj->getAIUpdateInterface();
-            if (ai) {
-                // GeneralsX @feature fnc12 14/12/2026 -logicProfile: which requests a slow frame's path queue served.
+    while (this->cumulativeCellsAllocated < PATHFIND_CELLS_PER_FRAME && this->tail != this->head) {
+        Object* object = TheGameLogic->findObjectByID(this->queuedObjectIDs.at(this->head));
+        this->queuedObjectIDs.at(this->head) = INVALID_ID;
+        if (object) {
+            AIUpdateInterface* aiUpdateInterface = object->getAIUpdateInterface();
+            if (aiUpdateInterface) {
+                // END @feature fnc12 14/12/2026 -logicProfile: which requests a slow frame's path queue served.
                 if (TheLogicFrameProfiler.isOn()) {
                     const std::chrono::steady_clock::time_point requestStart = TheLogicFrameProfiler.now();
-                    const Int cellsBefore = m_cumulativeCellsAllocated;
+                    const Int cellsBefore = this->cumulativeCellsAllocated;
                     LogicFramePathRequest pathRequest;
-                    pathRequest.fromX = obj->getPosition()->x;
-                    pathRequest.fromY = obj->getPosition()->y;
-                    ai->doPathfind(&pathfindServices);
-                    if (const Coord3D* goal = ai->getGoalPosition()) {
+                    pathRequest.fromX = object->getPosition()->x;
+                    pathRequest.fromY = object->getPosition()->y;
+                    aiUpdateInterface->doPathfind(&this->pathfindServicesInterface);
+                    if (const Coord3D* goal = aiUpdateInterface->getGoalPosition()) {
                         pathRequest.goalX = goal->x;
                         pathRequest.goalY = goal->y;
                     }
-                    if (Path* path = ai->getPath()) {
+                    if (Path* path = aiUpdateInterface->getPath()) {
                         if (const PathNode* lastNode = path->getLastNode()) {
                             pathRequest.foundPath = true;
                             pathRequest.pathEndX = lastNode->getPosition()->x;
                             pathRequest.pathEndY = lastNode->getPosition()->y;
                         }
                     }
-                    pathRequest.objectName = obj->getTemplate()->getName().str();
-                    pathRequest.objectID = static_cast<unsigned int>(obj->getID());
-                    pathRequest.playerIndex =
-                        obj->getControllingPlayer() ? obj->getControllingPlayer()->getPlayerIndex() : -1;
+                    pathRequest.objectName = object->getTemplate()->getName().str();
+                    pathRequest.objectID = static_cast<unsigned int>(object->getID());
+                    if (const Player* controllingPlayer = object->getControllingPlayer()) {
+                        pathRequest.playerIndex = controllingPlayer->getPlayerIndex();
+                    } else {
+                        pathRequest.playerIndex = -1;
+                    }
                     pathRequest.milliseconds = TheLogicFrameProfiler.millisecondsSince(requestStart);
-                    pathRequest.cells = m_cumulativeCellsAllocated - cellsBefore;
+                    pathRequest.cells = this->cumulativeCellsAllocated - cellsBefore;
                     TheLogicFrameProfiler.addPathRequest(std::move(pathRequest));
                 } else {
-                    ai->doPathfind(&pathfindServices);
+                    aiUpdateInterface->doPathfind(&this->pathfindServicesInterface);
                 }
                 pathsFound++;
             }
         }
-        m_queuePRHead = m_queuePRHead + 1;
-        if (m_queuePRHead >= PATHFIND_QUEUE_LEN) {
-            m_queuePRHead = 0;
+        this->head = this->head + 1;
+        if (this->head >= PATHFIND_QUEUE_LEN) {
+            this->head = 0;
         }
     }
     if (pathsFound > 0) {
-        PROFILER_PLOT("PathfindCells", (double)m_cumulativeCellsAllocated);
-        PROFILER_PLOT("PathfindPaths", (double)pathsFound);
+        PROFILER_PLOT("PathfindCells", static_cast<double>(this->cumulativeCellsAllocated));
+        PROFILER_PLOT("PathfindPaths", static_cast<double>(pathsFound));
     }
 #ifdef DEBUG_QPF
     if (pathsFound > 0) {
 #ifdef DEBUG_LOGGING
         QueryPerformanceCounter((LARGE_INTEGER*)&endTime64);
-        timeToUpdate = ((double)(endTime64 - startTime64) / (double)(freq64));
+        timeToUpdate = static_cast<double>(endTime64 - startTime64) / static_cast<double>(frequency64);
         if (timeToUpdate > 0.01f) {
             DEBUG_LOG(("%d Pathfind queue: %d paths, %d cells --",
                        TheGameLogic->getFrame(),
                        pathsFound,
-                       m_cumulativeCellsAllocated));
+                       this->cumulativeCellsAllocated));
             DEBUG_LOG(("time %f (%f)", timeToUpdate, (::GetTickCount() - startTimeMS) / 1000.0f));
         }
 #endif
@@ -174,45 +176,42 @@ void PathfindRequestQueue::processPathfindQueue() {
 #endif
 }
 
-void PathfindRequestQueue::crcRequests(Xfer* xfer) {
-    xfer->xferUser(m_queuedPathfindRequests.data(), sizeof(ObjectID) * PATHFIND_QUEUE_LEN);
-    CRCDEBUG_LOG(("m_queuedPathfindRequests: %8.8X", ((XferCRC*)xfer)->getCRC()));
-    xfer->xferInt(&m_queuePRHead);
-    CRCDEBUG_LOG(("m_queuePRHead: %8.8X", ((XferCRC*)xfer)->getCRC()));
-    xfer->xferInt(&m_queuePRTail);
-    CRCDEBUG_LOG(("m_queuePRTail: %8.8X", ((XferCRC*)xfer)->getCRC()));
+void PathfindRequestQueue::crcRequests(Xfer& xfer) {
+    xfer.xferUser(this->queuedObjectIDs.data(), sizeof(ObjectID) * PATHFIND_QUEUE_LEN);
+    CRCDEBUG_LOG(("m_queuedPathfindRequests: %8.8X", static_cast<XferCRC&>(xfer).getCRC()));
+    xfer.xferInt(&this->head);
+    CRCDEBUG_LOG(("m_queuePRHead: %8.8X", static_cast<XferCRC&>(xfer).getCRC()));
+    xfer.xferInt(&this->tail);
+    CRCDEBUG_LOG(("m_queuePRTail: %8.8X", static_cast<XferCRC&>(xfer).getCRC()));
 }
 
-// GeneralsX @bugfix fnc12 04/12/2026 The queue of path requests: the objects waiting for a path, in the order
+// END @bugfix fnc12 04/12/2026 The queue of path requests: the objects waiting for a path, in the order
 // processPathfindQueue serves them, and where the queue stands in its ring (the ring is part of the CRC). The
 // slots outside the queue are always INVALID_ID (queueForPath fills them, processPathfindQueue clears them).
-void PathfindRequestQueue::xferRequests(Xfer* xfer) {
-    xfer->xferInt(&m_queuePRHead);
-    Int queuedCount = m_queuePRTail - m_queuePRHead;
+void PathfindRequestQueue::xferRequests(Xfer& xfer) {
+    xfer.xferInt(&this->head);
+    Int queuedCount = this->tail - this->head;
     if (queuedCount < 0) {
         queuedCount += PATHFIND_QUEUE_LEN;
     }
-    xfer->xferInt(&queuedCount);
-    if (m_queuePRHead < 0 || m_queuePRHead >= PATHFIND_QUEUE_LEN || queuedCount < 0 ||
-        queuedCount >= PATHFIND_QUEUE_LEN) {
+    xfer.xferInt(&queuedCount);
+    if (this->head < 0 || this->head >= PATHFIND_QUEUE_LEN || queuedCount < 0 || queuedCount >= PATHFIND_QUEUE_LEN) {
         throw XFER_INVALID_PARAMETERS;
     }
-    if (xfer->getXferMode() == XFER_LOAD) {
-        for (ObjectID& request: m_queuedPathfindRequests) {
-            request = INVALID_ID;
-        }
+    if (xfer.getXferMode() == XFER_LOAD) {
+        this->queuedObjectIDs.fill(INVALID_ID);
     }
-    Int slot = m_queuePRHead;
-    for (Int i = 0; i < queuedCount; ++i) {
-        xfer->xferObjectID(&m_queuedPathfindRequests.at(slot));
+    Int slot = this->head;
+    for (Int queuedIndex = 0; queuedIndex < queuedCount; ++queuedIndex) {
+        xfer.xferObjectID(&this->queuedObjectIDs.at(slot));
         slot = (slot + 1) % PATHFIND_QUEUE_LEN;
     }
-    m_queuePRTail = slot;
-    if (xfer->getXferMode() == XFER_LOAD) {
-        queueFromSave = true;
+    this->tail = slot;
+    if (xfer.getXferMode() == XFER_LOAD) {
+        this->queueFromSave = true;
     }
 }
 
 Bool PathfindRequestQueue::isQueueFromSave() const {
-    return queueFromSave;
+    return this->queueFromSave;
 }

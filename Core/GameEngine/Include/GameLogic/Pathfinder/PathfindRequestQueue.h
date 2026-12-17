@@ -32,25 +32,39 @@ class Xfer;
 // Pathfinder::xfer write its fields where they always were; it writes no version of its own.
 class PathfindRequestQueue {
   public:
-    PathfindRequestQueue(PathfindServicesInterface& pathfindServices, Int& m_cumulativeCellsAllocated);
+    /// pathfindServicesInterface is what a served object's AI asks for its path (the pathfinder);
+    /// cumulativeCellsAllocated is the pathfinder's count of the cells its searches examined, the frame's budget.
+    PathfindRequestQueue(PathfindServicesInterface& pathfindServicesInterface, Int& cumulativeCellsAllocated);
 
+    /// Empties the queue (a new map).
     void reset();
 
-    Bool queueForPath(ObjectID id);  ///< The object wants to request a pathfind, so put it on the list to process.
-    void processPathfindQueue();  ///< Process some or all of the queued pathfinds.
+    /// The object wants to request a pathfind, so put it on the list to process. False if the queue is full.
+    Bool queueForPath(ObjectID objectID);
 
-    void crcRequests(Xfer* xfer);
-    void xferRequests(Xfer* xfer);
+    /// Serves the queued objects in order (each object's AI does its pathfind) until the queue is empty or this
+    /// frame's searches examined PATHFIND_CELLS_PER_FRAME cells.
+    void processPathfindQueue();
 
+    /// The queue's part of Pathfinder::crc: the whole ring, its head and its tail.
+    void crcRequests(Xfer& xfer);
+
+    /// The queue's part of Pathfinder::xfer (version 2): the head and the queued objects in order.
+    void xferRequests(Xfer& xfer);
+
+    /// Whether the queue came from a loaded save.
     Bool isQueueFromSave() const;
 
   private:
-    PathfindServicesInterface& pathfindServices;
-    Int& m_cumulativeCellsAllocated;
+    PathfindServicesInterface& pathfindServicesInterface;
+    Int& cumulativeCellsAllocated;
 
-    // Pathfind queue
-    std::array<ObjectID, PATHFIND_QUEUE_LEN> m_queuedPathfindRequests;
-    Int m_queuePRHead;
-    Int m_queuePRTail;
-    Bool queueFromSave;  ///< the queue of path requests came from a loaded save (Pathfinder::xfer version 2)
+    /// The ring of queued objects; the slots outside head..tail are INVALID_ID.
+    std::array<ObjectID, PATHFIND_QUEUE_LEN> queuedObjectIDs{};
+    /// The slot of the next object to serve.
+    Int head = 0;
+    /// The first free slot.
+    Int tail = 0;
+    /// The queue of path requests came from a loaded save (Pathfinder::xfer version 2).
+    Bool queueFromSave = false;
 };

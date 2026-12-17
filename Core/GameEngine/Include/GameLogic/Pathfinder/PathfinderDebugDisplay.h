@@ -27,36 +27,45 @@ class PathfindCellList;
 class Pathfinder;
 
 // END @refactor fnc12 17/12/2026 The pathfinder's debug output (TheGlobalData->m_debugAI): the cells of the last
-// search, the map's cells and the last path found, moved out of Pathfinder (AIPathfind.cpp) as they were.
+// search, the map's cells and the last path found, moved out of Pathfinder (AIPathfind.cpp) as they were. It reads the
+// pathfinder's lists and layers and draws icons; it changes nothing the game logic sees.
 class PathfinderDebugDisplay {
   public:
-    PathfinderDebugDisplay(Pathfinder& m_pathfinder,
-                           PathfindCellList& m_openList,
-                           PathfindCellList& m_closedList,
-                           PathfindLayer (&m_layers)[LAYER_LAST + 1]);
+    /// The pathfinder's cell grid (its public accessors), its open and closed lists and its layers.
+    PathfinderDebugDisplay(Pathfinder& pathfinder,
+                           PathfindCellList& openPathfindCellList,
+                           PathfindCellList& closedPathfindCellList,
+                           PathfindLayer (&pathfindLayers)[LAYER_LAST + 1]);
 
+    /// Forgets the debug path and its position (a new map).
     void reset();
 
-    void debugShowSearch(Bool pathFound);  ///< Show all cells touched in the last search
+    /// Shows all cells touched in the last search.
+    void showSearch(Bool pathFound);
 
 #if defined(RTS_DEBUG)
-    void doDebugIcons();
+    /// Shows the layers and the ground cells (AI_DEBUG_CELLS: the units in them, AI_DEBUG_TERRAIN: their terrain).
+    void showCellIcons();
 #endif
 
-    const Coord3D* getDebugPathPosition();
-    void setDebugPathPosition(const Coord3D* pos);
+    const Coord3D& getDebugPathPosition() const;
+
+    void setDebugPathPosition(const Coord3D& debugPathPosition);
+
+    /// The copy of the last path found (null when there is none).
     Path* getDebugPath();
-    void setDebugPath(Path* newDebugpath);
+
+    /// Keeps a copy of the path for debugging (only when TheGlobalData->m_debugAI is on).
+    void setDebugPath(Path& path);
 
   private:
-    Pathfinder& m_pathfinder;
-    PathfindCellList& m_openList;  ///< Cells ready to be explored
-    PathfindCellList& m_closedList;  ///< Cells already explored
-    PathfindLayer (&m_layers)[LAYER_LAST + 1];
+    Pathfinder& pathfinder;
+    PathfindCellList& openPathfindCellList;  ///< Cells ready to be explored
+    PathfindCellList& closedPathfindCellList;  ///< Cells already explored
+    PathfindLayer (&pathfindLayers)[LAYER_LAST + 1];
 
-    Int frameToShowObstacles = 0;
-    Int m_frameToShowObstacles = 0;  ///< Time to redraw obstacles.  For debug output.
+    Int frameToShowObstacles = 0;  ///< Time to redraw obstacles.  For debug output.
 
-    Coord3D debugPathPos{};  ///< Used for visual debugging
-    Path* debugPath = nullptr;  ///< Used for visual debugging
+    Coord3D debugPathPosition{};  ///< Used for visual debugging
+    Path* debugPath = nullptr;  ///< Used for visual debugging (a memory pool object: newInstance, deleteInstance)
 };

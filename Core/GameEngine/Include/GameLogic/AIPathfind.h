@@ -672,8 +672,9 @@ class Pathfinder : PathfindServicesInterface, public Snapshot {
     ObjectID m_moveAlliesObjects[MOVE_ALLIES_MAX_DEPTH];  ///< Object of each active moveAllies call, by depth.
 #endif
 
-    Int m_cumulativeCellsAllocated;
+    Int cumulativeCellsAllocated;  ///< The cells the searches examined since the queue's frame began (the CRC has it).
 
+    // END @refactor fnc12 17/12/2026 The debug output and the queue of path requests, moved out of Pathfinder.
     PathfinderDebugDisplay debugDisplay;
     PathfindRequestQueue requestQueue;
 
@@ -709,18 +710,6 @@ inline Bool Pathfinder::validMovementPosition(Bool isCrusher,
     Int y = REAL_TO_INT(pos->y / PATHFIND_CELL_SIZE);
 
     return validMovementPosition(isCrusher, layer, locomotorSet, x, y);
-}
-
-inline const Coord3D* Pathfinder::getDebugPathPosition() {
-    return debugDisplay.getDebugPathPosition();
-}
-
-inline void Pathfinder::setDebugPathPosition(const Coord3D* pos) {
-    debugDisplay.setDebugPathPosition(pos);
-}
-
-inline Path* Pathfinder::getDebugPath() {
-    return debugDisplay.getDebugPath();
 }
 
 inline void Pathfinder::addObjectToPathfindMap(class Object* obj) {

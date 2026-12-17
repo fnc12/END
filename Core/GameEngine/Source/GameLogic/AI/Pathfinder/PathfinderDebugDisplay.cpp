@@ -21,34 +21,32 @@
 #include "GameLogic/Pathfinder/PathfinderDebugDisplay.h"
 
 #include "Common/GlobalData.h"
-#include "GameLogic/AI.h"
 #include "GameLogic/AIPathfind.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/TerrainLogic.h"
 
-PathfinderDebugDisplay::PathfinderDebugDisplay(Pathfinder& m_pathfinder,
-                                               PathfindCellList& m_openList,
-                                               PathfindCellList& m_closedList,
-                                               PathfindLayer (&m_layers)[LAYER_LAST + 1]) :
-    m_pathfinder(m_pathfinder), m_openList(m_openList), m_closedList(m_closedList), m_layers(m_layers) {}
+PathfinderDebugDisplay::PathfinderDebugDisplay(Pathfinder& pathfinder,
+                                               PathfindCellList& openPathfindCellList,
+                                               PathfindCellList& closedPathfindCellList,
+                                               PathfindLayer (&pathfindLayers)[LAYER_LAST + 1]) :
+    pathfinder(pathfinder), openPathfindCellList(openPathfindCellList), closedPathfindCellList(closedPathfindCellList),
+    pathfindLayers(pathfindLayers) {}
 
 void PathfinderDebugDisplay::reset() {
-    frameToShowObstacles = 0;
+    this->frameToShowObstacles = 0;
 
-    debugPathPos.x = 0.0f;
-    debugPathPos.y = 0.0f;
-    debugPathPos.z = 0.0f;
+    this->debugPathPosition.x = 0.0f;
+    this->debugPathPosition.y = 0.0f;
+    this->debugPathPosition.z = 0.0f;
 
-    deleteInstance(debugPath);
-    debugPath = nullptr;
-
-    m_frameToShowObstacles = 0;
+    deleteInstance(this->debugPath);
+    this->debugPath = nullptr;
 }
 
 /**
  * Show all cells touched in the last search
  */
-void PathfinderDebugDisplay::debugShowSearch(Bool pathFound) {
+void PathfinderDebugDisplay::showSearch(Bool pathFound) {
     if (!TheGlobalData->m_debugAI) {
         return;
     }
@@ -56,27 +54,28 @@ void PathfinderDebugDisplay::debugShowSearch(Bool pathFound) {
     extern void addIcon(const Coord3D* pos, Real width, Int numFramesDuration, RGBColor color);
 
     // show all explored cells for debugging
-    PathfindCell* s;
+    PathfindCell* pathfindCell;
     RGBColor color;
     color.red = color.blue = color.green = 1;
     if (!pathFound) {
         addIcon(nullptr, 0, 0, color);  // erase.
     }
 
-    for (s = m_openList.getHead(); s; s = s->getNextOpen()) {
+    for (pathfindCell = this->openPathfindCellList.getHead(); pathfindCell; pathfindCell = pathfindCell->getNextOpen()) {
         // create objects to show path - they decay
         RGBColor color;
         color.red = color.green = 0;
         color.blue = 1;
 
-        Coord3D pos;
-        pos.x = ((Real)s->getXIndex() + 0.5f) * PATHFIND_CELL_SIZE_F;
-        pos.y = ((Real)s->getYIndex() + 0.5f) * PATHFIND_CELL_SIZE_F;
-        pos.z = TheTerrainLogic->getLayerHeight(pos.x, pos.y, s->getLayer()) + 0.5f;
-        addIcon(&pos, PATHFIND_CELL_SIZE_F * .6f, 200, color);
+        Coord3D position;
+        position.x = (static_cast<Real>(pathfindCell->getXIndex()) + 0.5f) * PATHFIND_CELL_SIZE_F;
+        position.y = (static_cast<Real>(pathfindCell->getYIndex()) + 0.5f) * PATHFIND_CELL_SIZE_F;
+        position.z = TheTerrainLogic->getLayerHeight(position.x, position.y, pathfindCell->getLayer()) + 0.5f;
+        addIcon(&position, PATHFIND_CELL_SIZE_F * .6f, 200, color);
     }
 
-    for (s = m_closedList.getHead(); s; s = s->getNextOpen()) {
+    for (pathfindCell = this->closedPathfindCellList.getHead(); pathfindCell;
+         pathfindCell = pathfindCell->getNextOpen()) {
         // create objects to show path - they decay
         RGBColor color;
         color.red = color.blue = 1;
@@ -90,17 +89,17 @@ void PathfinderDebugDisplay::debugShowSearch(Bool pathFound) {
             length *= 2;
         }
 
-        Coord3D pos;
-        pos.x = ((Real)s->getXIndex() + 0.5f) * PATHFIND_CELL_SIZE_F;
-        pos.y = ((Real)s->getYIndex() + 0.5f) * PATHFIND_CELL_SIZE_F;
-        pos.z = TheTerrainLogic->getLayerHeight(pos.x, pos.y, s->getLayer()) + 0.5f;
-        addIcon(&pos, PATHFIND_CELL_SIZE_F * .6f, length, color);
+        Coord3D position;
+        position.x = (static_cast<Real>(pathfindCell->getXIndex()) + 0.5f) * PATHFIND_CELL_SIZE_F;
+        position.y = (static_cast<Real>(pathfindCell->getYIndex()) + 0.5f) * PATHFIND_CELL_SIZE_F;
+        position.z = TheTerrainLogic->getLayerHeight(position.x, position.y, pathfindCell->getLayer()) + 0.5f;
+        addIcon(&position, PATHFIND_CELL_SIZE_F * .6f, length, color);
     }
 #endif
 }
 
 #if defined(RTS_DEBUG)
-void PathfinderDebugDisplay::doDebugIcons() {
+void PathfinderDebugDisplay::showCellIcons() {
     const Int FRAMES_TO_SHOW_OBSTACLES = 100;
     extern void addIcon(const Coord3D* pos, Real width, Int numFramesDuration, RGBColor color);
     // render AI debug information
@@ -113,25 +112,24 @@ void PathfinderDebugDisplay::doDebugIcons() {
     addIcon(nullptr, 0, 0, color);  // clear.
     Coord3D topLeftCorner;
     Bool showCells = TheGlobalData->m_debugAI == AI_DEBUG_CELLS;
-    Int i;
-    for (i = 0; i <= LAYER_LAST; i++) {
-        m_layers[i].doDebugIcons();
+    for (Int layerIndex = 0; layerIndex <= LAYER_LAST; layerIndex++) {
+        this->pathfindLayers[layerIndex].doDebugIcons();
     }
     if (!showCells) {
-        frameToShowObstacles = TheGameLogic->getFrame() + FRAMES_TO_SHOW_OBSTACLES;
+        this->frameToShowObstacles = TheGameLogic->getFrame() + FRAMES_TO_SHOW_OBSTACLES;
         //return;
     }
     // show the pathfind grid
-    for (int j = 0; j < m_pathfinder.getExtent()->y; j++) {
-        topLeftCorner.y = (Real)j * PATHFIND_CELL_SIZE_F;
+    for (Int cellY = 0; cellY < this->pathfinder.getExtent()->y; cellY++) {
+        topLeftCorner.y = static_cast<Real>(cellY) * PATHFIND_CELL_SIZE_F;
 
-        for (int i = 0; i < m_pathfinder.getExtent()->x; i++) {
-            topLeftCorner.x = (Real)i * PATHFIND_CELL_SIZE_F;
+        for (Int cellX = 0; cellX < this->pathfinder.getExtent()->x; cellX++) {
+            topLeftCorner.x = static_cast<Real>(cellX) * PATHFIND_CELL_SIZE_F;
 
             color.red = color.green = color.blue = 0;
             Bool empty = true;
 
-            const PathfindCell* cell = TheAI->pathfinder()->getCell(LAYER_GROUND, i, j);
+            const PathfindCell* cell = this->pathfinder.getCell(LAYER_GROUND, cellX, cellY);
             if (cell) {
                 switch (cell->getType()) {
                     case PathfindCell::CELL_CLIFF:
@@ -194,37 +192,37 @@ void PathfinderDebugDisplay::doDebugIcons() {
                 }
             }
             if (!empty) {
-                Coord3D loc;
-                loc.x = topLeftCorner.x + PATHFIND_CELL_SIZE_F / 2.0f;
-                loc.y = topLeftCorner.y + PATHFIND_CELL_SIZE_F / 2.0f;
-                loc.z = TheTerrainLogic->getGroundHeight(loc.x, loc.y);
-                addIcon(&loc, PATHFIND_CELL_SIZE_F * 0.8f, FRAMES_TO_SHOW_OBSTACLES - 1, color);
+                Coord3D location;
+                location.x = topLeftCorner.x + PATHFIND_CELL_SIZE_F / 2.0f;
+                location.y = topLeftCorner.y + PATHFIND_CELL_SIZE_F / 2.0f;
+                location.z = TheTerrainLogic->getGroundHeight(location.x, location.y);
+                addIcon(&location, PATHFIND_CELL_SIZE_F * 0.8f, FRAMES_TO_SHOW_OBSTACLES - 1, color);
             }
         }
     }
 }
 #endif
 
-const Coord3D* PathfinderDebugDisplay::getDebugPathPosition() {
-    return &debugPathPos;
+const Coord3D& PathfinderDebugDisplay::getDebugPathPosition() const {
+    return this->debugPathPosition;
 }
 
-void PathfinderDebugDisplay::setDebugPathPosition(const Coord3D* pos) {
-    debugPathPos = *pos;
+void PathfinderDebugDisplay::setDebugPathPosition(const Coord3D& debugPathPosition) {
+    this->debugPathPosition = debugPathPosition;
 }
 
 Path* PathfinderDebugDisplay::getDebugPath() {
-    return debugPath;
+    return this->debugPath;
 }
 
-void PathfinderDebugDisplay::setDebugPath(Path* newDebugpath) {
+void PathfinderDebugDisplay::setDebugPath(Path& path) {
     if (TheGlobalData->m_debugAI) {
         // copy the path for debugging
-        deleteInstance(debugPath);
-        debugPath = newInstance(Path);
+        deleteInstance(this->debugPath);
+        this->debugPath = newInstance(Path);
 
-        for (PathNode* copyNode = newDebugpath->getFirstNode(); copyNode; copyNode = copyNode->getNextOptimized()) {
-            debugPath->appendNode(copyNode->getPosition(), copyNode->getLayer());
+        for (PathNode* copyNode = path.getFirstNode(); copyNode; copyNode = copyNode->getNextOptimized()) {
+            this->debugPath->appendNode(copyNode->getPosition(), copyNode->getLayer());
         }
     }
 }
