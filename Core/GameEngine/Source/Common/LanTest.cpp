@@ -195,8 +195,12 @@ Int LanTest::runHeadless()
 		return 1;
 	if (TheLAN == nullptr)
 		TheLAN = NEW LANAPI();
+	// END @feature fnc12 17/12/2026 Another END build's identity in the lobby (-lanTestEndBuild).
+	if (settings.endBuild.isNotEmpty())
+		TheLAN->overrideEndBuild(std::string_view(settings.endBuild.str()));
 	const UnsignedInt localIP = chooseLocalIP(settings.localIP);
 	TheLAN->init();
+	fprintf(stderr, "LAN_TEST end_build identity=%s\n", TheLAN->endBuild().identity().c_str());
 	if (localIP == 0 || !TheLAN->SetLocalIP(localIP))
 	{
 		fprintf(stderr, "LAN_TEST error: no network address to play on (%d.%d.%d.%d)\n", PRINTF_IP_AS_4_INTS(localIP));

@@ -9,6 +9,7 @@
 #include "end_map/end_map_reader.h"
 #include "end_map/end_map_writer.h"
 #include "end_map/engine_crc.h"
+#include "end_map/format_version_rule.h"
 #include "end_map/sha256.h"
 #include "schema.h"
 #include "temporary_folder.h"
@@ -156,7 +157,7 @@ TEST_CASE("EndMap: written canonically, read back as the same content") {
     CHECK(std::uint8_t(bytes.at(17)) == 0x00);
     CHECK(bytes.size() % 4096 == 0);
     CHECK(std::uint8_t(bytes.at(18)) == 1);  // rollback journal, not WAL
-    CHECK(bigEndian(bytes, 60) == std::uint32_t(Format::version));
+    CHECK(bigEndian(bytes, 60) == std::uint32_t(Format::firstVersion));
     CHECK(bytes.substr(68, 4) == "ENDM");
 
     CHECK(valueOf<MapContent>(endMapReader.read(bytes)) == mapContent);
@@ -166,7 +167,7 @@ TEST_CASE("EndMap: written canonically, read back as the same content") {
 
     // The smallest map: no rows but the two required ones.
     MapContent smallest;
-    smallest.mapInfo.formatVersion = Format::version;
+    smallest.mapInfo.formatVersion = Format::firstVersion;
     smallest.mapInfo.game = std::int64_t(Game::generals);
     CHECK(valueOf<MapContent>(endMapReader.read(written(smallest))) == smallest);
 }
@@ -299,9 +300,17 @@ TEST_CASE("EndMap: files that are not END maps of this version are refused") {
     auto applicationId = bytes;
     setBigEndian(applicationId, 68, 0x12345678);
     CHECK(refusal(applicationId).readErrorKind == ReadErrorKind::wrongApplicationId);
+    // END @feature fnc12 17/12/2026 A map of a newer END (FormatVersionRule): refused by its header, before SQLite.
     auto version = bytes;
-    setBigEndian(version, 60, 2);
+    setBigEndian(version, 60, std::uint32_t(Format::version + 1));
     CHECK(refusal(version).readErrorKind == ReadErrorKind::unsupportedVersion);
+    auto versionZero = bytes;
+    setBigEndian(versionZero, 60, 0);
+    CHECK(refusal(versionZero).readErrorKind == ReadErrorKind::unsupportedVersion);
+    // A header version the reader knows but map_info does not say: the file is not what it claims.
+    auto otherKnownVersion = bytes;
+    setBigEndian(otherKnownVersion, 60, std::uint32_t(FormatVersionRule::mapAnimationsVersion));
+    CHECK(refusal(otherKnownVersion).readErrorKind == ReadErrorKind::badValue);
 
     // Another program's SQLite database.
     const auto other = temporaryFile("other.sqlite");
@@ -376,14 +385,14 @@ TEST_CASE("EndMap: values of the wrong type or size are refused") {
                                     make_column("format_version", &MapInfoWithTextGameRow::formatVersion),
                                     make_column("game", &MapInfoWithTextGameRow::game),
                                     make_column("converter_version", &MapInfoWithTextGameRow::converterVersion)));
-        storage.replace(MapInfoWithTextGameRow{1, Format::version, "zero hour", 1});
+        storage.replace(MapInfoWithTextGameRow{1, Format::firstVersion, "zero hour", 1});
     }
     CHECK(refusal(readFile(textGame)).readErrorKind == ReadErrorKind::badValue);
 
     const auto twoInfos = writtenFile("two-infos.endmap", mapContent);
     {
         auto storage = makeWritingStorage(twoInfos.string(), {}, on_open({}));
-        storage.replace(MapInfoRow{2, Format::version, 1, 1});
+        storage.replace(MapInfoRow{2, Format::firstVersion, 1, 1});
     }
     CHECK(refusal(readFile(twoInfos)).readErrorKind == ReadErrorKind::badValue);
 

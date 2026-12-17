@@ -8,6 +8,9 @@
 
 #include "end_map/end_map_reader.h"
 #include "end_map/end_map_writer.h"
+#include "end_map/format.h"
+#include "end_map/format_version_rule.h"
+#include "end_map/map_animation_files.h"
 #include "end_map/map_asset_file_name.h"
 #include "end_map/w3d_animation_file_checker.h"
 
@@ -96,6 +99,7 @@ TEST_CASE("Map animation clips: an END map file carries them; a bad clip or name
     MapContent mapContent = fullContent();
     mapContent.mapFiles.insert(mapContent.mapFiles.begin(),
                                MapFileRow{"art/w3d/endprone.w3d", bytesOfString(animationFile("ENDPRONE"))});
+    mapContent.mapInfo.formatVersion = FormatVersionRule::mapAnimationsVersion;
     const auto written = EndMapWriter().write(mapContent);
     const auto* bytes = std::get_if<std::string>(&written);
     REQUIRE(bytes != nullptr);
@@ -116,6 +120,7 @@ TEST_CASE("Map animation clips: an END map file carries them; a bad clip or name
     CHECK(refused(mesh).find("not an animation") != std::string::npos);
     auto upperCase = mapContent;
     upperCase.mapFiles.at(0).name = "Art/W3D/endprone.w3d";
+    upperCase.mapInfo.formatVersion = Format::firstVersion;
     std::sort(upperCase.mapFiles.begin(), upperCase.mapFiles.end(), [](const auto& left, const auto& right) {
         return left.name < right.name;
     });
@@ -142,4 +147,61 @@ TEST_CASE("Map animation clips: the editor reads them from the map's art/w3d fol
 
     CHECK(end_editor::MapAnimationFolder().read(temporaryFolder.path()).empty());
     CHECK(end_editor::MapAnimationFolder().read(temporaryFolder.path() / "missing").empty());
+}
+
+TEST_CASE("Map format version: a map is the version its content needs, a newer one is refused as a newer END's") {
+    const FormatVersionRule formatVersionRule;
+    const auto iniContent = [](const std::string& text) {
+        MapContent mapContent = fullContent();
+        mapContent.mapIni.at(0).text = bytesOfString(text);
+        return mapContent;
+    };
+    // Nothing new: version 1, the version every END reads (the maps of before stay byte for byte).
+    CHECK(formatVersionRule.requiredVersion(fullContent()) == Format::firstVersion);
+    CHECK(formatVersionRule.requiredVersion(iniContent("Object A\n  Draw = W3DModelDraw ModuleTag_01\n  End\nEnd\n")) ==
+          Format::firstVersion);
+    // ExtendModule as the INI parser reads a field name: first word of a line, any case.
+    CHECK(formatVersionRule.requiredVersion(iniContent("Object A\n  ExtendModule ModuleTag_01\n  End\nEnd\n")) ==
+          FormatVersionRule::mapAnimationsVersion);
+    CHECK(formatVersionRule.requiredVersion(iniContent("Object A\r\n\textendmodule\r\nEnd\r\n")) ==
+          FormatVersionRule::mapAnimationsVersion);
+    CHECK(formatVersionRule.requiredVersion(iniContent("; ExtendModule in a comment\nObject A\nEnd\n")) ==
+          Format::firstVersion);
+    CHECK(formatVersionRule.requiredVersion(iniContent("Object A\n  ExtendModuleTag = 1\nEnd\n")) ==
+          Format::firstVersion);
+
+    // A clip: version 2, set by MapAnimationFiles (the editor and end-editor-cli), written into the file's header.
+    MapContent withClip = fullContent();
+    const MapAnimationFiles mapAnimationFiles;
+    mapAnimationFiles.addTo(withClip, {{"art/w3d/endprone.w3d", animationFile("ENDPRONE")}});
+    CHECK(withClip.mapInfo.formatVersion == FormatVersionRule::mapAnimationsVersion);
+    CHECK(std::is_sorted(withClip.mapFiles.begin(), withClip.mapFiles.end(), [](const auto& left, const auto& right) {
+        return left.name < right.name;
+    }));
+    const auto written = EndMapWriter().write(withClip);
+    const auto* bytes = std::get_if<std::string>(&written);
+    REQUIRE(bytes != nullptr);
+    CHECK(std::uint8_t(bytes->at(63)) == FormatVersionRule::mapAnimationsVersion);
+    CHECK(valueOf<MapContent>(EndMapReader().read(*bytes)) == withClip);
+    // Without the clip again: back to version 1.
+    MapContent withoutClip = withClip;
+    withoutClip.mapFiles.erase(std::remove_if(withoutClip.mapFiles.begin(), withoutClip.mapFiles.end(),
+                                              [](const MapFileRow& row) { return row.name.starts_with("art/"); }),
+                               withoutClip.mapFiles.end());
+    mapAnimationFiles.addTo(withoutClip, {});
+    CHECK(withoutClip.mapInfo.formatVersion == Format::firstVersion);
+
+    // Declared other than its content needs: refused, so a map never claims less than it uses.
+    MapContent claimsLess = withClip;
+    claimsLess.mapInfo.formatVersion = Format::firstVersion;
+    CHECK(std::holds_alternative<WriteError>(EndMapWriter().write(claimsLess)));
+
+    // A map of a newer END (its header's version above Format::version): unsupportedVersion, which the game's map
+    // lists show as "needs a newer END".
+    std::string newer = *bytes;
+    newer.at(63) = char(Format::version + 1);
+    const auto newerResult = EndMapReader().read(newer);
+    const auto* readError = std::get_if<ReadError>(&newerResult);
+    REQUIRE(readError != nullptr);
+    CHECK(readError->readErrorKind == ReadErrorKind::unsupportedVersion);
 }

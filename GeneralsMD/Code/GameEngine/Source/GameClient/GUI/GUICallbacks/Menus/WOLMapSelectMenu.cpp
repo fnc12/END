@@ -465,6 +465,11 @@ WindowMsgHandledType WOLMapSelectMenuSystem( GameWindow *window, UnsignedInt msg
 					else
 						asciiMap.translate( map );
 
+					// END @feature fnc12 17/12/2026 A map of a newer END is listed, not playable: OK keeps the dialog open.
+					if (TheMapCache != nullptr && TheMapCache->findMapOfNewerEnd(asciiMap) != nullptr)
+					{
+						break;
+					}
 					int newMaxPlayers = -1;
 					AsciiString strMapName;
 					bool bOfficialMap = false;

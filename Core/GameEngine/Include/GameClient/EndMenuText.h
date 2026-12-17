@@ -53,6 +53,9 @@ class EndMenuText {
     // GeneralsX @feature fnc12 16/12/2026 GUI:EndMapAuthor, before the author's name under the map dialog's preview
     // (GameClient/MapInfoText.h), written like EA's "Players:" (GUI:NumPlayers) above it.
     std::wstring_view mapAuthor(bool russian) const;
+    // END @feature fnc12 17/12/2026 GUI:EndMapNeedsNewerEnd, after the name of a map of a newer END in the map lists (its
+    // format version is newer than this build reads, end_map::FormatVersionRule): listed, not playable.
+    std::wstring_view mapNeedsNewerEnd(bool russian) const;
 
     // GeneralsX @feature fnc12 15/12/2026 The main menu's line about a newer END (GameClient/UpdateNoticeLine.h), the owner's
     // wording: "END 0.1.5 is available - download". Not in capitals: it is a link under the version, not a menu button.

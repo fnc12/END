@@ -379,6 +379,10 @@ SkirmishMapSelectMenuSystem(GameWindow* window, UnsignedInt msg, WindowMsgData m
                         asciiMap = mapFname;
                     else
                         asciiMap.translate(map);
+                    // END @feature fnc12 17/12/2026 A map of a newer END is listed, not playable: OK keeps the dialog open.
+                    if (TheMapCache != nullptr && TheMapCache->findMapOfNewerEnd(asciiMap) != nullptr) {
+                        break;
+                    }
                     TheSkirmishGameInfo->setMap(asciiMap);
 
                     const MapMetaData* md = TheMapCache->findMap(asciiMap);

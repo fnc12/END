@@ -1337,6 +1337,18 @@ UnicodeString GameTextManager::fetch(const Char* label, Bool* exists) {
             return mapAuthor;
         }
 
+        // END @feature fnc12 17/12/2026 After the name of a map of a newer END in the map lists (GameClient/MapUtil.h).
+        if (stricmp(label, "GUI:EndMapNeedsNewerEnd") == 0) {
+            if (exists)
+                *exists = TRUE;
+            const EndMenuText endMenuText;
+            static UnicodeString needsNewerEndRussian(std::wstring(endMenuText.mapNeedsNewerEnd(true)).c_str());
+            static UnicodeString needsNewerEnd(std::wstring(endMenuText.mapNeedsNewerEnd(false)).c_str());
+            if (isEndMenuTextRussian())
+                return needsNewerEndRussian;
+            return needsNewerEnd;
+        }
+
         if (stricmp(label, "GUI:SagePatchOptions") == 0) {
             if (exists)
                 *exists = TRUE;

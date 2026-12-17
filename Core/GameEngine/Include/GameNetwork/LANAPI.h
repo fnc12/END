@@ -33,6 +33,10 @@
 #include "GameNetwork/NetworkDefs.h"
 #include "GameNetwork/LANPlayer.h"
 #include "GameNetwork/LANGameInfo.h"
+#include "GameNetwork/EndLobbyBuild.h"
+
+#include <optional>
+#include <string_view>
 
 // GeneralsX @bugfix fnc12 09/12/2026 Back to EA's 20: full names in the lobby, online (Telegram's) and on the LAN. The
 // options fit in the larger LAN packet (MAX_LANAPI_PACKET_SIZE in NetworkDefs.h).
@@ -226,6 +230,10 @@ struct LANMessage
 			UnsignedInt exeCRC;
 			UnsignedInt iniCRC;
 			char serial[g_maxSerialLength];
+			// END @feature fnc12 17/12/2026 The joiner's END build (GameNetwork/EndLobbyBuild.h), after EA's fields: the
+			// message is as big as before (GameInfo is its largest part), so older ENDs read it as they did.
+			UnsignedInt endBuildMagic;
+			char endBuild[EndLobbyBuild::joinFieldSize];
 		} GameToJoin;
 
 		// GameJoined is sent with JOIN_ACCEPT
@@ -350,6 +358,11 @@ public:
 	virtual UnicodeString GetMyName() override { return m_name; }                 ///< What's my name?
 	virtual LANGameInfo* GetMyGame() override { return m_currentGame; }					      ///< What's my Game?
 	virtual UnsignedInt GetLocalIP() { return m_localIP; }								///< What's my IP?
+
+	// END @feature fnc12 17/12/2026 This END build as the lobby tells it to others (GameNetwork/EndLobbyBuild.h); set by
+	// init. overrideEndBuild: a test that plays as another build (-lanTestEndBuild), kept over later inits.
+	const EndLobbyBuild& endBuild() const;
+	void overrideEndBuild( std::string_view identity );
 	virtual void fillInLANMessage( LANMessage *msg ) override;																	///< Fill in default params
 	virtual void checkMOTD() override;
 protected:
@@ -388,6 +401,10 @@ protected:
 
 	UnsignedInt					m_localIP;
 	Transport*					m_transport;
+
+	// END @feature fnc12 17/12/2026 endBuild, and the identity a test gave it (overrideEndBuild).
+	std::optional<EndLobbyBuild> localEndBuild;
+	std::optional<std::string> endBuildOverride;
 
 	UnsignedInt					m_broadcastAddr;
 

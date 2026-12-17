@@ -63,7 +63,8 @@ GameOptionsReading GameOptionsReader::read(std::string_view options) const
 
 bool GameOptionsReader::isKnownKey(std::string_view key) const
 {
-	static constexpr std::array<std::string_view, 11> knownKeys = {"US", "M", "MC", "MS", "SD", "C", "SR", "SC", "O", "DH", "S"};
+	// END @feature fnc12 17/12/2026 EV: the host's END build (GameNetwork/EndLobbyBuild.h).
+	static constexpr std::array<std::string_view, 12> knownKeys = {"US", "M", "MC", "MS", "SD", "C", "SR", "SC", "O", "DH", "EV", "S"};
 	for (const std::string_view knownKey : knownKeys)
 	{
 		if (key == knownKey)

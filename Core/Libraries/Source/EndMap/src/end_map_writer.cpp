@@ -23,7 +23,8 @@ namespace end_map {
                                               }));
             storage.sync_schema();
             storage.pragma.application_id(Format::applicationId);
-            storage.pragma.user_version(Format::version);
+            // END @feature fnc12 17/12/2026 The content's own version (FormatVersionRule), checked above.
+            storage.pragma.user_version(int(mapContent.mapInfo.formatVersion));
             storage.transaction([&] {
                 storage.replace(mapContent.mapInfo);
                 storage.replace(mapContent.mapChunks);

@@ -1572,6 +1572,11 @@ Int parseLanTestJoinIP(char* args[], int num) {
     return parseTestMapSetting(args, num, TheLanTest.settings.joinIP);
 }
 
+// END @feature fnc12 17/12/2026 -lanTestEndBuild <identity> (Common/LanTest.h).
+Int parseLanTestEndBuild(char* args[], int num) {
+    return parseTestMapSetting(args, num, TheLanTest.settings.endBuild);
+}
+
 Int parseLanTestTimeout(char* args[], int num) {
     return parseLanTestInteger(args, num, TheLanTest.settings.timeoutSeconds);
 }
@@ -1790,6 +1795,7 @@ static const auto parametersForStartup = std::to_array<CommandLineParam>({
     {"-lanTestCRCInterval", parseLanTestCRCInterval},
     {"-lanTestLocalIP", parseLanTestLocalIP},
     {"-lanTestJoinIP", parseLanTestJoinIP},
+    {"-lanTestEndBuild", parseLanTestEndBuild},
     {"-lanTestTimeout", parseLanTestTimeout},
     {"-lanTestCount", parseLanTestCount},
     {"-lanTestQuit", parseLanTestQuit},

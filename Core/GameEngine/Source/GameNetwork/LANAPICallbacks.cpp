@@ -565,6 +565,8 @@ void LANAPI::OnGameJoin( ReturnType ret, LANGameInfo *theGame )
 		UnicodeString title, body;
 		title = TheGameText->fetch("LAN:JoinFailed");
 		body = getErrorStringFromReturnType(ret);
+		// END @feature fnc12 17/12/2026 Why, in the log as well (the headless tests read it).
+		fprintf(stderr, "[LAN] could not join the game: return type %d\n", Int(ret));
 		MessageBoxOk(title, body, nullptr);
 	}
 }

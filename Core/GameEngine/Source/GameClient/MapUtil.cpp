@@ -63,6 +63,7 @@
 #include "Common/EndMapSource.h"
 #include "end_map/content_digester.h"
 #include "end_map/format.h"
+#include "end_map/format_version_probe.h"
 #include "end_map/map_file_names.h"
 #include "end_map/map_string_labels.h"
 #include <variant>
@@ -479,6 +480,63 @@ void MapCache::forgetRejectedFiles(const AsciiString& mapDir) {
     std::erase_if(rejectedFileList, [&mapDir](const MapCatalogRejection& rejection) {
         return rejection.fileName.startsWithNoCase(mapDir.str());
     });
+    // END @feature fnc12 17/12/2026 And its maps of a newer END: found again when it is read.
+    std::erase_if(this->mapsOfNewerEnd, [&mapDir](const auto& item) {
+        return item.first.startsWithNoCase(mapDir.str());
+    });
+}
+
+const std::map<AsciiString, MapMetaData>& MapCache::newerEndMaps() const {
+    return this->mapsOfNewerEnd;
+}
+
+const MapMetaData* MapCache::findMapOfNewerEnd(AsciiString mapName) const {
+    mapName.toLower();
+    const auto found = this->mapsOfNewerEnd.find(mapName);
+    if (found == this->mapsOfNewerEnd.end()) {
+        return nullptr;
+    }
+    return &found->second;
+}
+
+// END @feature fnc12 17/12/2026 A map file the game cannot read that is an END map of a newer END (its header's format
+// version, end_map::FormatVersionProbe): kept as such, with its folder's name, instead of being left out unseen.
+Bool MapCache::addMapOfNewerEnd(const AsciiString& fname, const AsciiString& lowerFname, Bool isOfficial) {
+    const EndMapSource endMapSource;
+    const std::optional<std::string> bytes = endMapSource.readFile(fname.str());
+    const end_map::FormatVersionProbe formatVersionProbe;
+    if (!bytes.has_value() || !formatVersionProbe.isOfNewerEnd(*bytes)) {
+        return FALSE;
+    }
+    MapMetaData mapMetaData;
+    mapMetaData.m_fileName = lowerFname;
+    mapMetaData.m_isOfficial = isOfficial;
+    mapMetaData.m_doesExist = TRUE;
+    mapMetaData.m_isMultiplayer = TRUE;
+    mapMetaData.m_numPlayers = 0;
+    mapMetaData.needsNewerEnd = TRUE;
+    // The folder's name: the map's own name is in what this build cannot read.
+    std::string_view path(fname.str());
+    const std::size_t fileStart = path.find_last_of("\\/");
+    if (fileStart != std::string_view::npos) {
+        path = path.substr(0, fileStart);
+    }
+    const std::size_t folderStart = path.find_last_of("\\/");
+    if (folderStart != std::string_view::npos) {
+        path = path.substr(folderStart + 1);
+    }
+    mapMetaData.title.translate(AsciiString(std::string(path).c_str()));
+    mapMetaData.m_displayName = mapMetaData.title;
+    mapMetaData.m_displayName.concat(L" - ");
+    mapMetaData.m_displayName.concat(TheGameText->fetch("GUI:EndMapNeedsNewerEnd"));
+    const std::optional<std::int64_t> version = formatVersionProbe.fileVersion(*bytes);
+    fprintf(stderr,
+            "[MapCache] '%s' needs a newer END: END map format version %d, this END reads up to %d\n",
+            lowerFname.str(),
+            Int(version.value_or(0)),
+            Int(end_map::Format::version));
+    this->mapsOfNewerEnd[lowerFname] = mapMetaData;
+    return TRUE;
 }
 
 void MapCache::prepareUnseenMaps(const AsciiString& mapDir) {
@@ -682,6 +740,10 @@ Bool MapCache::addMap(const AsciiString& mapDir,
     // named .map) is left out of the list; its metadata was read from a map that was not there.
     if (!loadMap(fname))  // Just load for querying the data, since we aren't playing this map.
     {
+        resetMap();
+        if (this->addMapOfNewerEnd(fname, lowerFname, isOfficial)) {
+            return FALSE;
+        }
         DEBUG_LOG(("MapCache::addMap(): '%s' is not a map that can be read, left out", fname.str()));
         rejectedFileList.push_back(
             MapCatalogRejection{lowerFname, "not a map the game can read (damaged or another kind of file)"});
@@ -815,7 +877,12 @@ static Bool addMapToMapListbox(MapListBoxData& lbData, const AsciiString& mapNam
         }
     }
 
-    index = GadgetListBoxAddEntryText(lbData.listbox, mapDisplayName, lbData.color, index, lbData.numColumns - 1);
+    // END @feature fnc12 17/12/2026 A map of a newer END in grey: listed, not playable (MapMetaData::needsNewerEnd).
+    Color color = lbData.color;
+    if (mapMetaData.needsNewerEnd) {
+        color = GameMakeColor(128, 128, 128, 255);
+    }
+    index = GadgetListBoxAddEntryText(lbData.listbox, mapDisplayName, color, index, lbData.numColumns - 1);
     DEBUG_ASSERTCRASH(index >= 0, ("Expects valid index"));
 
     if (mapName == lbData.mapToSelect) {

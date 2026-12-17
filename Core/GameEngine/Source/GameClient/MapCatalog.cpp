@@ -104,6 +104,20 @@ void MapCatalog::collect(std::optional<MapListTab> tab,
                 entries->push_back(MapCatalogEntry{item->first, &item->second});
         }
     }
+
+    // END @feature fnc12 17/12/2026 The maps of a newer END after the others, by name: shown, not playable
+    // (MapMetaData::needsNewerEnd). Their players are unknown, so only the multiplayer lists show them.
+    if (entries != nullptr && isMultiplayer) {
+        using NewerMapsByName = std::map<UnicodeString, const MapCatalogEntry, rts::less_than_nocase<UnicodeString>>;
+        NewerMapsByName newerMapsByName;
+        for (const auto& [fileName, metaData]: mapCache.newerEndMaps()) {
+            const Bool inTab = !tab || mapListTabs.tabOf(metaData.m_isOfficial, MapCache::isEndMapPath(fileName)) == *tab;
+            if (inTab && fileName.startsWithNoCase(folder.str()))
+                newerMapsByName.try_emplace(metaData.m_displayName, MapCatalogEntry{fileName, &metaData});
+        }
+        for (const auto& [displayName, entry]: newerMapsByName)
+            entries->push_back(entry);
+    }
 }
 
 std::vector<MapCatalogEntry>

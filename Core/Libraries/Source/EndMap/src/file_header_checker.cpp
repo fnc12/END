@@ -44,10 +44,12 @@ namespace end_map {
                              "not an END map (application id " + std::to_string(applicationId) + ")"};
         }
         const auto userVersion = bigEndian(bytes, 60, 4);
-        if (userVersion != std::uint32_t(Format::version)) {
+        // END @feature fnc12 17/12/2026 Every version from Format::firstVersion to Format::version; a newer one is a
+        // map of a newer END (FormatVersionRule), a version 0 is not an END map file.
+        if (userVersion < std::uint32_t(Format::firstVersion) || userVersion > std::uint32_t(Format::version)) {
             return ReadError{ReadErrorKind::unsupportedVersion,
                              "END map format version " + std::to_string(userVersion) + ", this build reads " +
-                                 std::to_string(Format::version)};
+                                 std::to_string(Format::firstVersion) + " to " + std::to_string(Format::version)};
         }
         return std::nullopt;
     }

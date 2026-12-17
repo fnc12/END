@@ -85,3 +85,12 @@ TEST_CASE("END menu text: the map dialog's Author label, like EA's Players: next
     // "Автор:".
     CHECK(endMenuText.mapAuthor(true) == L"\x0410\x0432\x0442\x043E\x0440:");
 }
+
+// END @feature fnc12 17/12/2026 After the name of a map of a newer END in the map lists (GameClient/MapUtil.h).
+TEST_CASE("END menu text: a map of a newer END says so") {
+    const EndMenuText endMenuText;
+    CHECK(endMenuText.mapNeedsNewerEnd(false) == L"needs a newer END");
+    // "нужна новая версия END".
+    CHECK(endMenuText.mapNeedsNewerEnd(true) ==
+          L"\x043D\x0443\x0436\x043D\x0430 \x043D\x043E\x0432\x0430\x044F \x0432\x0435\x0440\x0441\x0438\x044F END");
+}

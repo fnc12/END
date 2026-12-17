@@ -243,6 +243,12 @@ public:
 	// TRUE for the slot of a dedicated host (slot 0, an observing human slot): a slot nobody is shown.
 	Bool isDedicatedHostSlot( Int slotIndex ) const;
 
+	// END @feature fnc12 17/12/2026 The END build of the game's host (GameNetwork/EndLobbyBuild.h), the game options' EV:
+	// set by a LAN host for its game, read from a host's options by the others; empty for a game of an older END and
+	// for a game of no lobby (skirmish, a replay), whose options then carry no EV.
+	const AsciiString& getEndBuild() const;
+	void setEndBuild( const AsciiString& endBuildIdentity );
+
 protected:
 	Int m_preorderMask;
 	Int m_crcInterval;
@@ -265,6 +271,7 @@ protected:
   UnsignedShort m_superweaponRestriction;
   Bool m_oldFactionsOnly; // Only USA, China, GLA -- not USA Air Force General, GLA Toxic General, et al
 	Bool m_dedicatedHost;
+	AsciiString endBuild;
 };
 
 extern GameInfo *TheGameInfo;

@@ -25,6 +25,9 @@ add_library(end_map STATIC
     src/map_string_file.cpp
     src/ea_map_converter.cpp
     src/ea_map_cache_key.cpp
+    src/format_version_probe.cpp
+    src/format_version_rule.cpp
+    src/map_animation_files.cpp
     src/map_asset_file_name.cpp
     src/w3d_animation_file_checker.cpp
 )

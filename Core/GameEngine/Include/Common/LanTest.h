@@ -41,6 +41,8 @@ class MapMetaData;
 //   -lanTestSeed <n>, -lanTestFrames <n>, -lanTestCRCInterval <n>, -lanTestTimeout <seconds>
 //   -lanTestLocalIP <a.b.c.d>         the adapter to play on (otherwise as the lobby picks it)
 //   -lanTestJoinIP <a.b.c.d>          (join) join the host directly ("Direct Connect"), no broadcast needed
+//   -lanTestEndBuild <identity>       (END @feature fnc12 17/12/2026) the lobby tells others it is that END build
+//                                     (GameNetwork/EndLobbyBuild.h): a test of two builds in one relay room
 //   -lanTestCount <prefix;...>        objects whose template starts with a prefix, counted per player at the end
 //   -lanTestQuit                      (windowed) quit after the last frame
 //   -lanTestBot                       the local player gives orders as clicks do (units from each producer, attack moves)

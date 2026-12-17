@@ -333,6 +333,7 @@ void GameInfo::reset()
 	m_surrendered = FALSE;
   m_oldFactionsOnly = FALSE;
 	m_dedicatedHost = FALSE;
+	this->endBuild.clear();
 //	m_localIP = 0; // BGC - actually we don't want this to be reset since the m_localIP is
 										// set properly in the constructor of LANGameInfo which uses this as a base class.
 	m_mapCRC = 0;
@@ -783,6 +784,16 @@ void GameInfo::resetStartSpots()
 // adjust the slots in the game to open or closed
 // depending on the players in there now and the number of
 // players the map can hold.
+const AsciiString& GameInfo::getEndBuild() const
+{
+	return this->endBuild;
+}
+
+void GameInfo::setEndBuild(const AsciiString& endBuildIdentity)
+{
+	this->endBuild = endBuildIdentity;
+}
+
 Bool GameInfo::isDedicatedHostSlot(Int slotIndex) const
 {
 	// Only an observing host: a host who plays is shown, whatever the options say.
@@ -1034,6 +1045,13 @@ static AsciiString buildGameInfoAsciiString(const GameInfo& game, const AsciiStr
 	// GeneralsX @feature fnc12 13/12/2026 A dedicated host (GameInfo::hasDedicatedHost).
 	if (game.hasDedicatedHost())
 		optionsString.concat("DH=Y;");
+	// END @feature fnc12 17/12/2026 The host's END build (GameInfo::getEndBuild), only for a lobby's game.
+	if (game.getEndBuild().isNotEmpty())
+	{
+		optionsString.concat("EV=");
+		optionsString.concat(game.getEndBuild());
+		optionsString.concat(';');
+	}
 
 	//add player info for each slot
 	optionsString.concat(slotListID);
@@ -1207,6 +1225,7 @@ Bool ParseAsciiStringToGameInfo(GameInfo *game, AsciiString options)
 	Bool sawCRC = FALSE;
   Bool oldFactionsOnly = FALSE;
 	Bool dedicatedHost = FALSE;
+	AsciiString endBuild;
 	Int useStats = TRUE;
   Money startingCash = TheGlobalData->m_defaultStartingCash;
   UnsignedShort restriction = 0; // Always the default
@@ -1359,6 +1378,11 @@ Bool ParseAsciiStringToGameInfo(GameInfo *game, AsciiString options)
 		else if (key.compare("DH") == 0)
 		{
 			dedicatedHost = (val.compareNoCase("Y") == 0);
+		}
+		// END @feature fnc12 17/12/2026 The host's END build (GameNetwork/EndLobbyBuild.h).
+		else if (key.compare("EV") == 0)
+		{
+			endBuild = val;
 		}
 		else if (key.getLength() == 1 && *key.str() == slotListID)
 		{
@@ -1744,6 +1768,7 @@ Bool ParseAsciiStringToGameInfo(GameInfo *game, AsciiString options)
 		game->setStartingCash(startingCash);
 		game->setOldFactionsOnly(oldFactionsOnly);
 		game->setDedicatedHost(dedicatedHost);
+		game->setEndBuild(endBuild);
 
 		return true;
 	}

@@ -298,6 +298,10 @@ LanMapSelectMenuSystem(GameWindow* window, UnsignedInt msg, WindowMsgData mData1
                         asciiMap = mapFname;
                     else
                         asciiMap.translate(map);
+                    // END @feature fnc12 17/12/2026 A map of a newer END is listed, not playable: OK keeps the dialog open.
+                    if (TheMapCache != nullptr && TheMapCache->findMapOfNewerEnd(asciiMap) != nullptr) {
+                        break;
+                    }
                     TheLAN->GetMyGame()->setMap(asciiMap);
                     // GeneralsX @bugfix felipebraz 06/11/2026 Use findMap to handle mixed/normalized path separators on macOS/Linux (Issue #372).
                     const MapMetaData* md = TheMapCache ? TheMapCache->findMap(asciiMap) : nullptr;

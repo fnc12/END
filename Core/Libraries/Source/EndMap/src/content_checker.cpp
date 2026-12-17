@@ -1,6 +1,7 @@
 #include "end_map/content_checker.h"
 
 #include "end_map/format.h"
+#include "end_map/format_version_rule.h"
 #include "end_map/game.h"
 #include "end_map/map_asset_file_name.h"
 #include "end_map/map_file_names.h"
@@ -43,9 +44,12 @@ namespace end_map {
         if (mapInfo.id != 1) {
             return "map_info: the row's id is not 1";
         }
-        if (mapInfo.formatVersion != Format::version) {
-            return "map_info: format_version " + std::to_string(mapInfo.formatVersion) + ", not " +
-                   std::to_string(Format::version);
+        // END @feature fnc12 17/12/2026 The version the content needs, no other (FormatVersionRule).
+        const FormatVersionRule formatVersionRule;
+        const std::int64_t requiredVersion = formatVersionRule.requiredVersion(mapContent);
+        if (mapInfo.formatVersion != requiredVersion) {
+            return "map_info: format_version " + std::to_string(mapInfo.formatVersion) + ", its content needs " +
+                   std::to_string(requiredVersion);
         }
         if (mapInfo.game != std::int64_t(Game::zeroHour) && mapInfo.game != std::int64_t(Game::generals)) {
             return "map_info: unknown game " + std::to_string(mapInfo.game);

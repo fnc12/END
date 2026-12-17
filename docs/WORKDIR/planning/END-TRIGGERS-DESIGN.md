@@ -513,8 +513,7 @@ map content.
 `a-z 0-9 _` (the W3D name field; lowercase, so one clip has one name everywhere), the bytes one or more W3D
 animation chunks (`0x200` or the compressed `0x280`) whose header names the clip, nothing else (no mesh, no
 hierarchy: `end_map::W3dAnimationFileChecker`; a map file is untrusted and the W3D loader trusts its input). The
-schema and the format version do not change: a file of version 1 without clips reads as before, and a build before
-this one refuses a map with clips ("unknown file name"), as it could not play it. While the map is loaded the game
+schema does not change. While the map is loaded the game
 finds the clips like its own files (`FileSystem::mountMapFiles` in `GameLogic::startNewGame`, unmounted in
 `GameLogic::reset`): an animation `<skeleton>.<clip>` loads `<clip>.w3d` from `Art/W3D/`. A clip whose path the
 game has already is not mounted, so a map only adds names. The map's INI attaches a clip to a unit with
@@ -524,6 +523,24 @@ game has already is not mounted, so a map only adds names. The map's INI attache
 list when a map is loaded, so a clip one map lacked is found by the next map that has it. Clips are client only: the
 logic and its CRC never see them. The editor reads `art/w3d/*.w3d` next to an EA map and keeps an END map's clips
 through open and save (`MapAnimationFolder`, `MapSideFiles::animationFiles`).
+
+**The END a map needs** (17/12/2026). The format version (`map_info.format_version`, the same number in the
+header's `PRAGMA user_version`) is the oldest END format that can play the map, not the newest the writer knows:
+`end_map::FormatVersionRule` gives it from the content, 1 for a map without new features (every map of before,
+byte for byte, and their cache keys unchanged), 2 for a map with clips in `art/w3d/` or an `ExtendModule` line in
+its map.ini or solo.ini. The editor and the converter write that number (`MapAnimationFiles::addTo`, the
+converter's last step); the checker refuses a map whose number is not its content's. A build reads 1 to
+`Format::version` (2 now); a header above that is `unsupportedVersion`, and one whose `map_info` says another
+number is `badValue`. The game's map list keeps such a map (`MapCache::newerEndMaps`) and shows it in grey as
+"<folder> - needs a newer END" (Russian "нужна новая версия END"); OK does nothing for it, and it is never loaded
+or offered to a lobby. Builds of before (0.1.5) cannot read this number: they leave a map with clips out of the
+list ("not a map the game can read"), refuse it in `-testMap`, and a replay on it plays to its end with no world.
+**The lobby** refuses another build: the build is `END-<commit, 12 digits>-<INI CRC>` (`EndLobbyBuild`, the same
+string the online relay already keys its rooms with, so the relay never mixes builds). On a LAN the join request
+carries it after EA's fields (`'ENDB'` and 32 characters, the message size unchanged) and the host denies a
+joiner without the same build with EA's CRC mismatch answer, which a build of before shows as such; the host's
+game options carry `EV=<build>` (builds of before skip the key), and a joiner refuses a host whose `EV` is
+missing or another. Skirmish games and replays have no `EV`, so their options and CRCs are as before.
 
 **Untrusted input.** A map file comes from other players over the network. The engine opens it
 read-only from memory: the bytes are read through `TheFileSystem` (so it works for loose files
