@@ -30,31 +30,36 @@
 
 #include "Common/LocalFileSystem.h"
 
-class Win32LocalFileSystem : public LocalFileSystem
-{
-public:
-	Win32LocalFileSystem();
-	virtual ~Win32LocalFileSystem() override;
+class Win32LocalFileSystem : public LocalFileSystem {
+  public:
+    Win32LocalFileSystem();
+    virtual ~Win32LocalFileSystem() override;
 
-	virtual void init() override;
-	virtual void reset() override;
-	virtual void update() override;
+    virtual void init() override;
+    virtual void reset() override;
+    virtual void update() override;
 
-	virtual File * openFile(const Char *filename, Int access = File::NONE, size_t bufferSize = File::BUFFERSIZE) override;	///< open the given file.
-	virtual Bool doesFileExist(const Char *filename) const override;								///< does the given file exist?
+    virtual File* openFile(const Char* filename,
+                           Int access = File::NONE,
+                           size_t bufferSize = File::BUFFERSIZE) override;  ///< open the given file.
+    virtual Bool doesFileExist(const Char* filename) const override;  ///< does the given file exist?
 
-	virtual void getFileListInDirectory(const AsciiString& currentDirectory, const AsciiString& originalDirectory, const AsciiString& searchName, FilenameList &filenameList, Bool searchSubdirectories) const override; ///< search the given directory for files matching the searchName (egs. *.ini, *.rep).  Possibly search subdirectories.
-	virtual Bool getFileInfo(const AsciiString& filename, FileInfo *fileInfo) const override;
+    virtual void getFileListInDirectory(const AsciiString& currentDirectory,
+                                        const AsciiString& originalDirectory,
+                                        const AsciiString& searchName,
+                                        FilenameList& filenameList,
+                                        Bool searchSubdirectories) const
+        override;  ///< search the given directory for files matching the searchName (egs. *.ini, *.rep).  Possibly search subdirectories.
+    virtual Bool getFileInfo(const AsciiString& filename, FileInfo* fileInfo) const override;
 
-	virtual Bool createDirectory(AsciiString directory) override;
-	virtual AsciiString normalizePath(const AsciiString& filePath) const override;
+    virtual Bool createDirectory(AsciiString directory) override;
+    virtual AsciiString normalizePath(const AsciiString& filePath) const override;
 
-	// GeneralsX @bugfix fnc12 26/11/2026 Loose files are looked up in the working directory first, then
-	// in the asset root that BIGFileSystem resolved (CNC_GENERALS_ZH_PATH, ini, registry), like StdLocalFileSystem.
-	virtual void setAssetRootPath(const AsciiString& path) override;
-	virtual AsciiString resolveReadPath(const Char *filename) const override;
+    // GeneralsX @bugfix fnc12 26/11/2026 Loose files are looked up in the working directory first, then
+    // in the asset root that BIGFileSystem resolved (CNC_GENERALS_ZH_PATH, ini, registry), like StdLocalFileSystem.
+    virtual void setAssetRootPath(const AsciiString& path) override;
+    virtual AsciiString resolveReadPath(const Char* filename) const override;
 
-protected:
-
-	AsciiString m_assetRootPath;
+  protected:
+    AsciiString m_assetRootPath;
 };

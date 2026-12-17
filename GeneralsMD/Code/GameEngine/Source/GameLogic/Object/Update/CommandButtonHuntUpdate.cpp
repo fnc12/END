@@ -31,7 +31,7 @@
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
-#include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
+#include "PreRTS.h"  // This must go first in EVERY cpp file in the GameEngine
 
 #include <array>
 
@@ -56,361 +56,334 @@
 #include "GameLogic/Module/SpecialPowerModule.h"
 #include "GameLogic/ScriptEngine.h"
 
-
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
-CommandButtonHuntUpdateModuleData::CommandButtonHuntUpdateModuleData()
-{
-	m_scanFrames				= LOGICFRAMES_PER_SECOND;
-	m_scanRange					= 9999.0f;
+CommandButtonHuntUpdateModuleData::CommandButtonHuntUpdateModuleData() {
+    m_scanFrames = LOGICFRAMES_PER_SECOND;
+    m_scanRange = 9999.0f;
 }
 
 //-------------------------------------------------------------------------------------------------
-/*static*/ void CommandButtonHuntUpdateModuleData::buildFieldParse(MultiIniFieldParse& p)
-{
-	ModuleData::buildFieldParse(p);
+/*static*/ void CommandButtonHuntUpdateModuleData::buildFieldParse(MultiIniFieldParse& p) {
+    ModuleData::buildFieldParse(p);
 
-	static const FieldParse dataFieldParse[] =
-	{
-		{ "ScanRate",							INI::parseDurationUnsignedInt,	nullptr, offsetof( CommandButtonHuntUpdateModuleData, m_scanFrames ) },
-		{ "ScanRange",						INI::parseReal,									nullptr, offsetof( CommandButtonHuntUpdateModuleData, m_scanRange ) },
-		{ nullptr, nullptr, nullptr, 0 }
-	};
-	p.add(dataFieldParse);
+    static const FieldParse dataFieldParse[] = {
+        {"ScanRate", INI::parseDurationUnsignedInt, nullptr, offsetof(CommandButtonHuntUpdateModuleData, m_scanFrames)},
+        {"ScanRange", INI::parseReal, nullptr, offsetof(CommandButtonHuntUpdateModuleData, m_scanRange)},
+        {nullptr, nullptr, nullptr, 0}};
+    p.add(dataFieldParse);
 }
 
 //-------------------------------------------------------------------------------------------------
-CommandButtonHuntUpdate::CommandButtonHuntUpdate( Thing *thing, const ModuleData* moduleData ) :
-UpdateModule( thing, moduleData ),
-m_commandButton(nullptr)
-{
-	setWakeFrame(getObject(), UPDATE_SLEEP_FOREVER);
-	m_commandButtonName = AsciiString::TheEmptyString;
+CommandButtonHuntUpdate::CommandButtonHuntUpdate(Thing* thing, const ModuleData* moduleData) :
+    UpdateModule(thing, moduleData), m_commandButton(nullptr) {
+    setWakeFrame(getObject(), UPDATE_SLEEP_FOREVER);
+    m_commandButtonName = AsciiString::TheEmptyString;
 }
 
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
-CommandButtonHuntUpdate::~CommandButtonHuntUpdate()
-{
-
-}
-
+CommandButtonHuntUpdate::~CommandButtonHuntUpdate() {}
 
 //-------------------------------------------------------------------------------------------------
-void CommandButtonHuntUpdate::onObjectCreated()
-{
-
-}
+void CommandButtonHuntUpdate::onObjectCreated() {}
 
 //-------------------------------------------------------------------------------------------------
-void CommandButtonHuntUpdate::setCommandButton(const AsciiString& buttonName)
-{
-	Object *obj = getObject();
-	m_commandButtonName = buttonName;
-	m_commandButton = nullptr;
-	const CommandSet *commandSet = TheControlBar->findCommandSet( obj->getCommandSetString() );
-	if( commandSet )
-	{
-		for( Int i = 0; i < MAX_COMMANDS_PER_SET; i++ )
-		{
-			//Get the command button.
-			m_commandButton = commandSet->getCommandButton(i);
+void CommandButtonHuntUpdate::setCommandButton(const AsciiString& buttonName) {
+    Object* obj = getObject();
+    m_commandButtonName = buttonName;
+    m_commandButton = nullptr;
+    const CommandSet* commandSet = TheControlBar->findCommandSet(obj->getCommandSetString());
+    if (commandSet) {
+        for (Int i = 0; i < MAX_COMMANDS_PER_SET; i++) {
+            //Get the command button.
+            m_commandButton = commandSet->getCommandButton(i);
 
-			if( m_commandButton )
-			{
-				if( !m_commandButton->getName().isEmpty() )
-				{
-					if( m_commandButton->getName() == m_commandButtonName )
-					{
-						break;
-					}
-				}
-			}
-			m_commandButton = nullptr;
-		}
-	}
-	if (m_commandButton==nullptr) {
-		return;
-	}
-	AIUpdateInterface *ai = obj->getAI();
-	if (ai==nullptr ) return;
+            if (m_commandButton) {
+                if (!m_commandButton->getName().isEmpty()) {
+                    if (m_commandButton->getName() == m_commandButtonName) {
+                        break;
+                    }
+                }
+            }
+            m_commandButton = nullptr;
+        }
+    }
+    if (m_commandButton == nullptr) {
+        return;
+    }
+    AIUpdateInterface* ai = obj->getAI();
+    if (ai == nullptr) {
+        return;
+    }
 
-	// Stop whatever we're doing.
-	ai->aiIdle(CMD_FROM_AI);
-	update();
-	setWakeFrame(obj, UPDATE_SLEEP_NONE); // wake up.
+    // Stop whatever we're doing.
+    ai->aiIdle(CMD_FROM_AI);
+    update();
+    setWakeFrame(obj, UPDATE_SLEEP_NONE);  // wake up.
 }
 
 //-------------------------------------------------------------------------------------------------
 /** The update callback. */
 //-------------------------------------------------------------------------------------------------
-UpdateSleepTime CommandButtonHuntUpdate::update()
-{
+UpdateSleepTime CommandButtonHuntUpdate::update() {
 
-	Object *obj = getObject();
+    Object* obj = getObject();
 
-	AIUpdateInterface *ai = obj->getAI();
-	if (ai==nullptr || m_commandButton==nullptr) return UPDATE_SLEEP_FOREVER;
+    AIUpdateInterface* ai = obj->getAI();
+    if (ai == nullptr || m_commandButton == nullptr) {
+        return UPDATE_SLEEP_FOREVER;
+    }
 
-	if (ai->getLastCommandSource() != CMD_FROM_AI) {
-		// If a script or the player (in this case should only be script, but either way)
-		// we quit hunting.
-		m_commandButton = nullptr;
-		m_commandButtonName.clear();
-		return UPDATE_SLEEP_FOREVER;
-	}
+    if (ai->getLastCommandSource() != CMD_FROM_AI) {
+        // If a script or the player (in this case should only be script, but either way)
+        // we quit hunting.
+        m_commandButton = nullptr;
+        m_commandButtonName.clear();
+        return UPDATE_SLEEP_FOREVER;
+    }
 
-	switch( m_commandButton->getCommandType() )
-	{
-		case GUI_COMMAND_SPECIAL_POWER:
-			return huntSpecialPower(ai);
-		case GUI_COMMAND_SWITCH_WEAPON:
-		case GUI_COMMAND_FIRE_WEAPON:
-			return huntWeapon(ai);
-		case GUICOMMANDMODE_HIJACK_VEHICLE:
-		case GUICOMMANDMODE_CONVERT_TO_CARBOMB:
-		case GUICOMMANDMODE_SABOTAGE_BUILDING:
-			return huntEnter( ai );
-		default:
-			return UPDATE_SLEEP_FOREVER;
-	}
-	return UPDATE_SLEEP_FOREVER;
+    switch (m_commandButton->getCommandType()) {
+        case GUI_COMMAND_SPECIAL_POWER:
+            return huntSpecialPower(ai);
+        case GUI_COMMAND_SWITCH_WEAPON:
+        case GUI_COMMAND_FIRE_WEAPON:
+            return huntWeapon(ai);
+        case GUICOMMANDMODE_HIJACK_VEHICLE:
+        case GUICOMMANDMODE_CONVERT_TO_CARBOMB:
+        case GUICOMMANDMODE_SABOTAGE_BUILDING:
+            return huntEnter(ai);
+        default:
+            return UPDATE_SLEEP_FOREVER;
+    }
+    return UPDATE_SLEEP_FOREVER;
 }
 
 //-------------------------------------------------------------------------------------------------
 /** Do a special power weapon. */
 //-------------------------------------------------------------------------------------------------
-UpdateSleepTime CommandButtonHuntUpdate::huntWeapon(AIUpdateInterface *ai)
-{
-	Object *obj = getObject();
+UpdateSleepTime CommandButtonHuntUpdate::huntWeapon(AIUpdateInterface* ai) {
+    Object* obj = getObject();
 
-	if(  ai->isIdle() )
-	{
-		ai->aiHunt(CMD_FROM_AI);
-	}
-	WeaponSlotType weaponSlot = m_commandButton->getWeaponSlot();
-	// lock it just till the weapon is empty or the attack is "done"
-	obj->setWeaponLock( weaponSlot, LOCKED_TEMPORARILY );
-	return UPDATE_SLEEP_NONE;
+    if (ai->isIdle()) {
+        ai->aiHunt(CMD_FROM_AI);
+    }
+    WeaponSlotType weaponSlot = m_commandButton->getWeaponSlot();
+    // lock it just till the weapon is empty or the attack is "done"
+    obj->setWeaponLock(weaponSlot, LOCKED_TEMPORARILY);
+    return UPDATE_SLEEP_NONE;
 }
 
 //-------------------------------------------------------------------------------------------------
 /** Do a special power hunt. */
 //-------------------------------------------------------------------------------------------------
-UpdateSleepTime CommandButtonHuntUpdate::huntSpecialPower(AIUpdateInterface *ai)
-{
-	Object *obj = getObject();
-	const CommandButtonHuntUpdateModuleData *data = getCommandButtonHuntUpdateModuleData();
-	if(  !ai->isIdle() )
-	{
-		return UPDATE_SLEEP(data->m_scanFrames);
-	}
-	const SpecialPowerTemplate *spTemplate = m_commandButton->getSpecialPowerTemplate();
-	if( spTemplate )
-	{
-		SpecialAbilityUpdate* spUpdate = obj->findSpecialAbilityUpdate( spTemplate->getSpecialPowerType() );
-		if (spUpdate == nullptr) return UPDATE_SLEEP_FOREVER;
-		if (spUpdate->isActive()) {
-			return UPDATE_SLEEP(data->m_scanFrames);
-		}
-	}
-	//Periodic scanning (expensive)
-	Object *victim = scanClosestTarget();
-	if(victim)
-	{
-		obj->doCommandButtonAtObject( m_commandButton, victim, CMD_FROM_AI );
-	}
-	return UPDATE_SLEEP(data->m_scanFrames);
+UpdateSleepTime CommandButtonHuntUpdate::huntSpecialPower(AIUpdateInterface* ai) {
+    Object* obj = getObject();
+    const CommandButtonHuntUpdateModuleData* data = getCommandButtonHuntUpdateModuleData();
+    if (!ai->isIdle()) {
+        return UPDATE_SLEEP(data->m_scanFrames);
+    }
+    const SpecialPowerTemplate* spTemplate = m_commandButton->getSpecialPowerTemplate();
+    if (spTemplate) {
+        SpecialAbilityUpdate* spUpdate = obj->findSpecialAbilityUpdate(spTemplate->getSpecialPowerType());
+        if (spUpdate == nullptr) {
+            return UPDATE_SLEEP_FOREVER;
+        }
+        if (spUpdate->isActive()) {
+            return UPDATE_SLEEP(data->m_scanFrames);
+        }
+    }
+    //Periodic scanning (expensive)
+    Object* victim = scanClosestTarget();
+    if (victim) {
+        obj->doCommandButtonAtObject(m_commandButton, victim, CMD_FROM_AI);
+    }
+    return UPDATE_SLEEP(data->m_scanFrames);
 }
 
 //-------------------------------------------------------------------------------------------------
 /** Do an enter hunt (sabotage, convert to carbomb, hijack). */
 //-------------------------------------------------------------------------------------------------
-UpdateSleepTime CommandButtonHuntUpdate::huntEnter( AIUpdateInterface *ai )
-{
-	Object *obj = getObject();
-	const CommandButtonHuntUpdateModuleData *data = getCommandButtonHuntUpdateModuleData();
-	if( !ai->isIdle() )
-	{
-		return UPDATE_SLEEP( data->m_scanFrames );
-	}
+UpdateSleepTime CommandButtonHuntUpdate::huntEnter(AIUpdateInterface* ai) {
+    Object* obj = getObject();
+    const CommandButtonHuntUpdateModuleData* data = getCommandButtonHuntUpdateModuleData();
+    if (!ai->isIdle()) {
+        return UPDATE_SLEEP(data->m_scanFrames);
+    }
 
-	//Periodic scanning (expensive)
-	Object *victim = scanClosestTarget();
-	if( victim )
-	{
-		obj->doCommandButtonAtObject( m_commandButton, victim, CMD_FROM_AI );
-	}
-	return UPDATE_SLEEP( data->m_scanFrames );
+    //Periodic scanning (expensive)
+    Object* victim = scanClosestTarget();
+    if (victim) {
+        obj->doCommandButtonAtObject(m_commandButton, victim, CMD_FROM_AI);
+    }
+    return UPDATE_SLEEP(data->m_scanFrames);
 }
 
 //-------------------------------------------------------------------------------------------------
-Object* CommandButtonHuntUpdate::scanClosestTarget()
-{
-	const CommandButtonHuntUpdateModuleData *data = getCommandButtonHuntUpdateModuleData();
-	Object *me = getObject();
+Object* CommandButtonHuntUpdate::scanClosestTarget() {
+    const CommandButtonHuntUpdateModuleData* data = getCommandButtonHuntUpdateModuleData();
+    Object* me = getObject();
 
-	PartitionFilterAlive aliveFilter;
+    PartitionFilterAlive aliveFilter;
 
-	// only consider enemies (unless it's convert to carbomb).
-	PartitionFilterRelationship::RelationshipAllowTypes relationship = PartitionFilterRelationship::ALLOW_ENEMIES;
+    // only consider enemies (unless it's convert to carbomb).
+    PartitionFilterRelationship::RelationshipAllowTypes relationship = PartitionFilterRelationship::ALLOW_ENEMIES;
 
-	Bool isEnter = FALSE;
-	switch( m_commandButton->getCommandType() )
-	{
-		case GUICOMMANDMODE_CONVERT_TO_CARBOMB:
-			relationship = PartitionFilterRelationship::ALLOW_NEUTRAL; //Only neutrals.
-			isEnter = TRUE;
-			break;
-		case GUICOMMANDMODE_HIJACK_VEHICLE:
-		case GUICOMMANDMODE_SABOTAGE_BUILDING:
-			isEnter = TRUE;
-			break;
-	}
+    Bool isEnter = FALSE;
+    switch (m_commandButton->getCommandType()) {
+        case GUICOMMANDMODE_CONVERT_TO_CARBOMB:
+            relationship = PartitionFilterRelationship::ALLOW_NEUTRAL;  //Only neutrals.
+            isEnter = TRUE;
+            break;
+        case GUICOMMANDMODE_HIJACK_VEHICLE:
+        case GUICOMMANDMODE_SABOTAGE_BUILDING:
+            isEnter = TRUE;
+            break;
+    }
 
-	PartitionFilterSameMapStatus filterMapStatus(getObject());
-	PartitionFilterRelationship	filterTeam(me, relationship );
-	PartitionFilterStealthedAndUndetected filterStealthed( me, FALSE );
+    PartitionFilterSameMapStatus filterMapStatus(getObject());
+    PartitionFilterRelationship filterTeam(me, relationship);
+    PartitionFilterStealthedAndUndetected filterStealthed(me, FALSE);
 
-	// GeneralsX @refactor fnc12 06/12/2026 A std::array, not a C array (the same layout, passed as its data).
-	std::array<PartitionFilter*, 5> filters{&aliveFilter, &filterMapStatus, &filterStealthed, &filterTeam, nullptr};
+    // GeneralsX @refactor fnc12 06/12/2026 A std::array, not a C array (the same layout, passed as its data).
+    std::array<PartitionFilter*, 5> filters{&aliveFilter, &filterMapStatus, &filterStealthed, &filterTeam, nullptr};
 
-	Bool isBlackLotusVehicleHack = FALSE;
-	Bool isCaptureBuilding = FALSE;
-	Bool isPlaceExplosive = FALSE;
- 	const SpecialPowerTemplate *spTemplate = m_commandButton->getSpecialPowerTemplate();
-	if( !isEnter )
-	{
-		if( !spTemplate )
-			return nullptr;  // isn't going to happen.
-		isBlackLotusVehicleHack = 	(spTemplate->getSpecialPowerType() == SPECIAL_BLACKLOTUS_DISABLE_VEHICLE_HACK);
-		isCaptureBuilding = 	(spTemplate->getSpecialPowerType() == SPECIAL_INFANTRY_CAPTURE_BUILDING);
-		if (isCaptureBuilding)
-		{
-			filters.at(3) = nullptr;  // It's ok (in fact necessary for oil derricks) to capture special buildings.
-			if (spTemplate->getSpecialPowerType() == SPECIAL_TIMED_CHARGES)
-				isPlaceExplosive = true;
-			if (spTemplate->getSpecialPowerType() == SPECIAL_TANKHUNTER_TNT_ATTACK)
-				isPlaceExplosive = true;
-		}
-	}
+    Bool isBlackLotusVehicleHack = FALSE;
+    Bool isCaptureBuilding = FALSE;
+    Bool isPlaceExplosive = FALSE;
+    const SpecialPowerTemplate* spTemplate = m_commandButton->getSpecialPowerTemplate();
+    if (!isEnter) {
+        if (!spTemplate) {
+            return nullptr;  // isn't going to happen.
+        }
+        isBlackLotusVehicleHack = (spTemplate->getSpecialPowerType() == SPECIAL_BLACKLOTUS_DISABLE_VEHICLE_HACK);
+        isCaptureBuilding = (spTemplate->getSpecialPowerType() == SPECIAL_INFANTRY_CAPTURE_BUILDING);
+        if (isCaptureBuilding) {
+            filters.at(3) = nullptr;  // It's ok (in fact necessary for oil derricks) to capture special buildings.
+            if (spTemplate->getSpecialPowerType() == SPECIAL_TIMED_CHARGES) {
+                isPlaceExplosive = true;
+            }
+            if (spTemplate->getSpecialPowerType() == SPECIAL_TANKHUNTER_TNT_ATTACK) {
+                isPlaceExplosive = true;
+            }
+        }
+    }
 
-	ObjectIterator *iter = ThePartitionManager->iterateObjectsInRange( me->getPosition(), data->m_scanRange,
-		FROM_CENTER_2D, filters.data(), ITER_SORTED_NEAR_TO_FAR );
-	MemoryPoolObjectHolder hold(iter);
+    ObjectIterator* iter = ThePartitionManager->iterateObjectsInRange(me->getPosition(),
+                                                                      data->m_scanRange,
+                                                                      FROM_CENTER_2D,
+                                                                      filters.data(),
+                                                                      ITER_SORTED_NEAR_TO_FAR);
+    MemoryPoolObjectHolder hold(iter);
 
-	Object *bestTarget = nullptr;
-	Int			effectivePriority=0;
-	Int			actualPriority=0;
-	const AttackPriorityInfo *info=nullptr;
-	if (me->getAI()) {
-		info = me->getAI()->getAttackInfo();
-	}
+    Object* bestTarget = nullptr;
+    Int effectivePriority = 0;
+    Int actualPriority = 0;
+    const AttackPriorityInfo* info = nullptr;
+    if (me->getAI()) {
+        info = me->getAI()->getAttackInfo();
+    }
 
-	SpecialPowerModuleInterface *mod = me->getSpecialPowerModule( spTemplate );
-	if( mod )
-	{
-		for( Object *other = iter->first(); other; other = iter->next() )
-		{
-			if (other->isDisabled() && isBlackLotusVehicleHack) {
-				// The hack disables the vehicle, so we don't want to do it again.
-				continue;
-			}
-			if (isCaptureBuilding) {
-				if (me->getControllingPlayer() == other->getControllingPlayer()) {
-					continue; // no need to capture our own buildings.
-				}
-				if (me->getRelationship(other) == ALLIES) {
-					continue; // It's not polite to capture allies buildings.
-				}
-				// GeneralsX @bugfix fnc12 06/12/2026 A building the capturer cannot reach on its own locomotors (on another
-				// shore, an island) is no target: the hunt would walk to the nearest shore and wait there for good. The
-				// pathfinder's terrain zones answer it, the same on every machine.
-				// GeneralsX @bugfix fnc12 13/12/2026 Only zones already calculated: a building placed in the last 10 s has
-				// none yet and the UI's quick check (isQuickPathAvailable) said yes; the capture of the owner's new power
-				// plant across the water kept two Red Guards at the shore for the rest of the game (online, 13/12/2026).
-				if (me->getAI() != nullptr && !TheAI->pathfinder()->quickDoesPathExistWithKnownZones(
-						me->getAI()->getLocomotorSet(), me->getPosition(), other->getPosition())) {
-					continue;
-				}
-			}
-			if( TheActionManager->canDoSpecialPowerAtObject( me, other, CMD_FROM_AI, spTemplate, 0 ) )
-			{
-				if (isPlaceExplosive) {
-					Real range = spTemplate->getViewObjectRange();
-					// Don't target things near explosives... It's just not a good idea.
-					PartitionFilterSamePlayer filterPlayer( me->getControllingPlayer() );	// Look for our own mines.
-					PartitionFilterAcceptByKindOf filterKind(MAKE_KINDOF_MASK(KINDOF_MINE), KINDOFMASK_NONE);
-					// GeneralsX @refactor fnc12 13/12/2026 A std::array, not a C array (the same layout, passed as its data).
-					std::array<PartitionFilter*, 3> mineFilters{&filterKind, &filterPlayer, nullptr};
-					Object *mine = ThePartitionManager->getClosestObject( other, range, FROM_BOUNDINGSPHERE_2D, mineFilters.data() );// could be null. this is ok.
-					if (mine) {
-						continue;
-					}
-				}
-				Real distSqr = ThePartitionManager->getDistanceSquared(me, other, FROM_BOUNDINGSPHERE_2D);
-				Real dist = WWMath::Sqrt(distSqr);
-				Int curPriority = data->m_scanRange - dist;
-				if (info) curPriority = info->getPriority(other->getTemplate());
-				if (curPriority == 0)
-					continue; // don't attack 0 priority targets.
-				Int modifier = (Int)WWMath::Div_Safe(dist, TheAI->getAiData()->m_attackPriorityDistanceModifier);
-				Int modPriority = curPriority-modifier;
-				if (modPriority < 1)
-					modPriority = 1;
-				if (modPriority > effectivePriority)
-				{
-					effectivePriority = modPriority;
-					actualPriority = curPriority;
-					bestTarget = other;
-				}
-				if (modPriority == effectivePriority && curPriority > actualPriority)
-				{
-					effectivePriority = modPriority;
-					actualPriority = curPriority;
-					bestTarget = other;
-				}
+    SpecialPowerModuleInterface* mod = me->getSpecialPowerModule(spTemplate);
+    if (mod) {
+        for (Object* other = iter->first(); other; other = iter->next()) {
+            if (other->isDisabled() && isBlackLotusVehicleHack) {
+                // The hack disables the vehicle, so we don't want to do it again.
+                continue;
+            }
+            if (isCaptureBuilding) {
+                if (me->getControllingPlayer() == other->getControllingPlayer()) {
+                    continue;  // no need to capture our own buildings.
+                }
+                if (me->getRelationship(other) == ALLIES) {
+                    continue;  // It's not polite to capture allies buildings.
+                }
+                // GeneralsX @bugfix fnc12 06/12/2026 A building the capturer cannot reach on its own locomotors (on another
+                // shore, an island) is no target: the hunt would walk to the nearest shore and wait there for good. The
+                // pathfinder's terrain zones answer it, the same on every machine.
+                // GeneralsX @bugfix fnc12 13/12/2026 Only zones already calculated: a building placed in the last 10 s has
+                // none yet and the UI's quick check (isQuickPathAvailable) said yes; the capture of the owner's new power
+                // plant across the water kept two Red Guards at the shore for the rest of the game (online, 13/12/2026).
+                if (me->getAI() != nullptr &&
+                    !TheAI->pathfinder()->quickDoesPathExistWithKnownZones(me->getAI()->getLocomotorSet(),
+                                                                           me->getPosition(),
+                                                                           other->getPosition())) {
+                    continue;
+                }
+            }
+            if (TheActionManager->canDoSpecialPowerAtObject(me, other, CMD_FROM_AI, spTemplate, 0)) {
+                if (isPlaceExplosive) {
+                    Real range = spTemplate->getViewObjectRange();
+                    // Don't target things near explosives... It's just not a good idea.
+                    PartitionFilterSamePlayer filterPlayer(me->getControllingPlayer());  // Look for our own mines.
+                    PartitionFilterAcceptByKindOf filterKind(MAKE_KINDOF_MASK(KINDOF_MINE), KINDOFMASK_NONE);
+                    // GeneralsX @refactor fnc12 13/12/2026 A std::array, not a C array (the same layout, passed as its data).
+                    std::array<PartitionFilter*, 3> mineFilters{&filterKind, &filterPlayer, nullptr};
+                    Object* mine =
+                        ThePartitionManager->getClosestObject(other,
+                                                              range,
+                                                              FROM_BOUNDINGSPHERE_2D,
+                                                              mineFilters.data());  // could be null. this is ok.
+                    if (mine) {
+                        continue;
+                    }
+                }
+                Real distSqr = ThePartitionManager->getDistanceSquared(me, other, FROM_BOUNDINGSPHERE_2D);
+                Real dist = WWMath::Sqrt(distSqr);
+                Int curPriority = data->m_scanRange - dist;
+                if (info) {
+                    curPriority = info->getPriority(other->getTemplate());
+                }
+                if (curPriority == 0) {
+                    continue;  // don't attack 0 priority targets.
+                }
+                Int modifier = (Int)WWMath::Div_Safe(dist, TheAI->getAiData()->m_attackPriorityDistanceModifier);
+                Int modPriority = curPriority - modifier;
+                if (modPriority < 1) {
+                    modPriority = 1;
+                }
+                if (modPriority > effectivePriority) {
+                    effectivePriority = modPriority;
+                    actualPriority = curPriority;
+                    bestTarget = other;
+                }
+                if (modPriority == effectivePriority && curPriority > actualPriority) {
+                    effectivePriority = modPriority;
+                    actualPriority = curPriority;
+                    bestTarget = other;
+                }
+            }
+        }
+    } else if (isEnter) {
+        Bool valid = FALSE;
+        for (Object* other = iter->first(); other; other = iter->next()) {
+            switch (m_commandButton->getCommandType()) {
+                case GUICOMMANDMODE_HIJACK_VEHICLE:
+                    valid = TheActionManager->canHijackVehicle(me, other, CMD_FROM_AI);
+                    break;
+                case GUICOMMANDMODE_SABOTAGE_BUILDING:
+                    valid = TheActionManager->canSabotageBuilding(me, other, CMD_FROM_AI);
+                    break;
+                case GUICOMMANDMODE_CONVERT_TO_CARBOMB:
+                    valid = TheActionManager->canConvertObjectToCarBomb(me, other, CMD_FROM_AI);
+                    break;
+            }
+            if (valid) {
+                return other;
+            }
+        }
+    }
 
-			}
-		}
-	}
-	else if( isEnter )
-	{
-		Bool valid = FALSE;
-		for( Object *other = iter->first(); other; other = iter->next() )
-		{
-			switch( m_commandButton->getCommandType() )
-			{
-				case GUICOMMANDMODE_HIJACK_VEHICLE:
-					valid = TheActionManager->canHijackVehicle( me, other, CMD_FROM_AI );
-					break;
-				case GUICOMMANDMODE_SABOTAGE_BUILDING:
-					valid = TheActionManager->canSabotageBuilding( me, other, CMD_FROM_AI );
-					break;
-				case GUICOMMANDMODE_CONVERT_TO_CARBOMB:
-					valid = TheActionManager->canConvertObjectToCarBomb( me, other, CMD_FROM_AI );
-					break;
-			}
-			if( valid )
-			{
-				return other;
-			}
-		}
-	}
-
-
-	return bestTarget;
+    return bestTarget;
 }
 
 // ------------------------------------------------------------------------------------------------
 /** CRC */
 // ------------------------------------------------------------------------------------------------
-void CommandButtonHuntUpdate::crc( Xfer *xfer )
-{
+void CommandButtonHuntUpdate::crc(Xfer* xfer) {
 
-	// extend base class
-	UpdateModule::crc( xfer );
-
+    // extend base class
+    UpdateModule::crc(xfer);
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -418,66 +391,52 @@ void CommandButtonHuntUpdate::crc( Xfer *xfer )
 	* Version Info:
 	* 1: Initial version */
 // ------------------------------------------------------------------------------------------------
-void CommandButtonHuntUpdate::xfer( Xfer *xfer )
-{
+void CommandButtonHuntUpdate::xfer(Xfer* xfer) {
 
-	// version
-	XferVersion currentVersion = 1;
-	XferVersion version = currentVersion;
-	xfer->xferVersion( &version, currentVersion );
+    // version
+    XferVersion currentVersion = 1;
+    XferVersion version = currentVersion;
+    xfer->xferVersion(&version, currentVersion);
 
-	// extend base class
-	UpdateModule::xfer( xfer );
+    // extend base class
+    UpdateModule::xfer(xfer);
 
-	// command button name
-	xfer->xferAsciiString( &m_commandButtonName );
+    // command button name
+    xfer->xferAsciiString(&m_commandButtonName);
 
-	// command button pointer (on loading only)
-	if( xfer->getXferMode() == XFER_LOAD )
-	{
+    // command button pointer (on loading only)
+    if (xfer->getXferMode() == XFER_LOAD) {
 
-		// initialize to no command button
-		m_commandButton = nullptr;
+        // initialize to no command button
+        m_commandButton = nullptr;
 
-		// find command button pointer if name is present
-		if( m_commandButtonName.isEmpty() == FALSE )
-		{
-			Object *us = getObject();
-			const CommandSet *commandSet = TheControlBar->findCommandSet( us->getCommandSetString() );
+        // find command button pointer if name is present
+        if (m_commandButtonName.isEmpty() == FALSE) {
+            Object* us = getObject();
+            const CommandSet* commandSet = TheControlBar->findCommandSet(us->getCommandSetString());
 
-			if( commandSet )
-			{
-				const CommandButton *button;
+            if (commandSet) {
+                const CommandButton* button;
 
-				for( Int i = 0; i < MAX_COMMANDS_PER_SET; i++ )
-				{
+                for (Int i = 0; i < MAX_COMMANDS_PER_SET; i++) {
 
-					button = commandSet->getCommandButton(i);
-					if( button && button->getName() == m_commandButtonName )
-					{
+                    button = commandSet->getCommandButton(i);
+                    if (button && button->getName() == m_commandButtonName) {
 
-						m_commandButton = button;
-						break;  // exit for, i
-
-					}
-
-				}
-
-			}
-
-		}
-
-	}
-
+                        m_commandButton = button;
+                        break;  // exit for, i
+                    }
+                }
+            }
+        }
+    }
 }
 
 // ------------------------------------------------------------------------------------------------
 /** Load post process */
 // ------------------------------------------------------------------------------------------------
-void CommandButtonHuntUpdate::loadPostProcess()
-{
+void CommandButtonHuntUpdate::loadPostProcess() {
 
-	// extend base class
-	UpdateModule::loadPostProcess();
-
+    // extend base class
+    UpdateModule::loadPostProcess();
 }

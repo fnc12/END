@@ -26,9 +26,8 @@
 #include <string>
 #include <vector>
 
-struct GameOptionsReading
-{
-	bool ok = true;                        // FALSE: a known key had no value, the options are bad
-	std::vector<GameOptionsEntry> entries;  // the known entries in their order
-	std::vector<std::string> skippedKeys;   // keys this game does not know (from a newer game), skipped
+struct GameOptionsReading {
+    bool ok = true;  // FALSE: a known key had no value, the options are bad
+    std::vector<GameOptionsEntry> entries;  // the known entries in their order
+    std::vector<std::string> skippedKeys;  // keys this game does not know (from a newer game), skipped
 };

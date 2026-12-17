@@ -42,7 +42,7 @@
 //
 //-----------------------------------------------------------------------------
 
-#include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
+#include "PreRTS.h"  // This must go first in EVERY cpp file in the GameEngine
 #include "Common/Money.h"
 
 #include "Common/AudioSettings.h"
@@ -55,114 +55,106 @@
 #include "GameLogic/ReplayTrace.h"
 
 // ------------------------------------------------------------------------------------------------
-UnsignedInt Money::withdraw(UnsignedInt amountToWithdraw, Bool playSound)
-{
+UnsignedInt Money::withdraw(UnsignedInt amountToWithdraw, Bool playSound) {
 #if defined(RTS_DEBUG)
-	Player* player = ThePlayerList->getNthPlayer(m_playerIndex);
-	if (player != nullptr && player->buildsForFree())
-		return 0;
+    Player* player = ThePlayerList->getNthPlayer(m_playerIndex);
+    if (player != nullptr && player->buildsForFree()) {
+        return 0;
+    }
 #endif
 
-	if (amountToWithdraw > m_money)
-		amountToWithdraw = m_money;
+    if (amountToWithdraw > m_money) {
+        amountToWithdraw = m_money;
+    }
 
-	if (amountToWithdraw == 0)
-		return amountToWithdraw;
+    if (amountToWithdraw == 0) {
+        return amountToWithdraw;
+    }
 
-	if (playSound)
-	{
-		triggerAudioEvent(TheAudio->getMiscAudio()->m_moneyWithdrawSound);
-	}
+    if (playSound) {
+        triggerAudioEvent(TheAudio->getMiscAudio()->m_moneyWithdrawSound);
+    }
 
-	m_money -= amountToWithdraw;
-	// GeneralsX @feature fnc12 03/12/2026 -replayTrace: the money lines.
-	if (TheReplayTrace->isOn())
-		TheReplayTrace->moneyWithdrawn(m_playerIndex, amountToWithdraw);
+    m_money -= amountToWithdraw;
+    // GeneralsX @feature fnc12 03/12/2026 -replayTrace: the money lines.
+    if (TheReplayTrace->isOn()) {
+        TheReplayTrace->moneyWithdrawn(m_playerIndex, amountToWithdraw);
+    }
 
-	return amountToWithdraw;
+    return amountToWithdraw;
 }
 
 // ------------------------------------------------------------------------------------------------
-void Money::deposit(UnsignedInt amountToDeposit, Bool playSound, Bool trackIncome)
-{
-	if (amountToDeposit == 0)
-		return;
+void Money::deposit(UnsignedInt amountToDeposit, Bool playSound, Bool trackIncome) {
+    if (amountToDeposit == 0) {
+        return;
+    }
 
-	if (playSound)
-	{
-		triggerAudioEvent(TheAudio->getMiscAudio()->m_moneyDepositSound);
-	}
+    if (playSound) {
+        triggerAudioEvent(TheAudio->getMiscAudio()->m_moneyDepositSound);
+    }
 
-	if (trackIncome)
-	{
-		m_incomeBuckets.at(m_currentBucket) += amountToDeposit;
-		m_cashPerMinute += amountToDeposit;
-	}
+    if (trackIncome) {
+        m_incomeBuckets.at(m_currentBucket) += amountToDeposit;
+        m_cashPerMinute += amountToDeposit;
+    }
 
-	m_money += amountToDeposit;
-	// GeneralsX @feature fnc12 03/12/2026 -replayTrace: the money lines.
-	if (TheReplayTrace->isOn())
-		TheReplayTrace->moneyDeposited(m_playerIndex, amountToDeposit);
+    m_money += amountToDeposit;
+    // GeneralsX @feature fnc12 03/12/2026 -replayTrace: the money lines.
+    if (TheReplayTrace->isOn()) {
+        TheReplayTrace->moneyDeposited(m_playerIndex, amountToDeposit);
+    }
 
-	if( amountToDeposit > 0 )
-	{
-		Player *player = ThePlayerList->getNthPlayer( m_playerIndex );
-		if( player )
-		{
-			player->getAcademyStats()->recordIncome();
-		}
-	}
+    if (amountToDeposit > 0) {
+        Player* player = ThePlayerList->getNthPlayer(m_playerIndex);
+        if (player) {
+            player->getAcademyStats()->recordIncome();
+        }
+    }
 }
 
 // ------------------------------------------------------------------------------------------------
-void Money::setStartingCash(UnsignedInt amount)
-{
-	m_money = amount;
-	m_incomeBuckets.fill(0u);
-	m_currentBucket = 0u;
-	m_cashPerMinute = 0u;
+void Money::setStartingCash(UnsignedInt amount) {
+    m_money = amount;
+    m_incomeBuckets.fill(0u);
+    m_currentBucket = 0u;
+    m_cashPerMinute = 0u;
 }
 
 // ------------------------------------------------------------------------------------------------
-void Money::updateIncomeBucket()
-{
-	UnsignedInt frame = TheGameLogic->getFrame();
-	UnsignedInt nextBucket = (frame / LOGICFRAMES_PER_SECOND) % m_incomeBuckets.size();
-	if (nextBucket != m_currentBucket)
-	{
-		m_cashPerMinute -= m_incomeBuckets.at(nextBucket);
-		m_currentBucket = nextBucket;
-		m_incomeBuckets.at(m_currentBucket) = 0u;
-	}
+void Money::updateIncomeBucket() {
+    UnsignedInt frame = TheGameLogic->getFrame();
+    UnsignedInt nextBucket = (frame / LOGICFRAMES_PER_SECOND) % m_incomeBuckets.size();
+    if (nextBucket != m_currentBucket) {
+        m_cashPerMinute -= m_incomeBuckets.at(nextBucket);
+        m_currentBucket = nextBucket;
+        m_incomeBuckets.at(m_currentBucket) = 0u;
+    }
 }
 
 // ------------------------------------------------------------------------------------------------
-UnsignedInt Money::getCashPerMinute() const
-{
-	return m_cashPerMinute;
+UnsignedInt Money::getCashPerMinute() const {
+    return m_cashPerMinute;
 }
 
-void Money::triggerAudioEvent(const AudioEventRTS& audioEvent)
-{
-	Real volume = TheAudio->getAudioSettings()->m_preferredMoneyTransactionVolume;
-	volume *= audioEvent.getVolume();
-	if (volume <= 0.0f)
-		return;
+void Money::triggerAudioEvent(const AudioEventRTS& audioEvent) {
+    Real volume = TheAudio->getAudioSettings()->m_preferredMoneyTransactionVolume;
+    volume *= audioEvent.getVolume();
+    if (volume <= 0.0f) {
+        return;
+    }
 
-	//@todo: Do we do this frequently enough that it is a performance hit?
-	AudioEventRTS event = audioEvent;
-	event.setPlayerIndex(m_playerIndex);
-	event.setVolume(volume);
-	TheAudio->addAudioEvent(&event);
+    //@todo: Do we do this frequently enough that it is a performance hit?
+    AudioEventRTS event = audioEvent;
+    event.setPlayerIndex(m_playerIndex);
+    event.setVolume(volume);
+    TheAudio->addAudioEvent(&event);
 }
 
 // ------------------------------------------------------------------------------------------------
 /** CRC */
 // ------------------------------------------------------------------------------------------------
-void Money::crc( Xfer *xfer )
-{
-
-}
+void Money::crc(Xfer* xfer) {}
 
 // ------------------------------------------------------------------------------------------------
 /** Xfer method
@@ -171,51 +163,42 @@ void Money::crc( Xfer *xfer )
 	* 2: TheSuperHackers @tweak Serialize income tracking
 	*/
 // ------------------------------------------------------------------------------------------------
-void Money::xfer( Xfer *xfer )
-{
+void Money::xfer(Xfer* xfer) {
 
-	// version
+    // version
 #if RETAIL_COMPATIBLE_XFER_SAVE
-	XferVersion currentVersion = 1;
+    XferVersion currentVersion = 1;
 #else
-	XferVersion currentVersion = 2;
+    XferVersion currentVersion = 2;
 #endif
-	XferVersion version = currentVersion;
-	xfer->xferVersion( &version, currentVersion );
+    XferVersion version = currentVersion;
+    xfer->xferVersion(&version, currentVersion);
 
-	// money value
-	xfer->xferUnsignedInt( &m_money );
+    // money value
+    xfer->xferUnsignedInt(&m_money);
 
-	if (version <= 1)
-	{
-		setStartingCash(m_money);
-	}
-	else
-	{
-		xfer->xferUser(m_incomeBuckets.data(), sizeof(m_incomeBuckets));
-		xfer->xferUnsignedInt(&m_currentBucket);
+    if (version <= 1) {
+        setStartingCash(m_money);
+    } else {
+        xfer->xferUser(m_incomeBuckets.data(), sizeof(m_incomeBuckets));
+        xfer->xferUnsignedInt(&m_currentBucket);
 
-		m_cashPerMinute = std::accumulate(m_incomeBuckets.begin(), m_incomeBuckets.end(), 0u);
-	}
+        m_cashPerMinute = std::accumulate(m_incomeBuckets.begin(), m_incomeBuckets.end(), 0u);
+    }
 }
 
 // ------------------------------------------------------------------------------------------------
 /** Load post process */
 // ------------------------------------------------------------------------------------------------
-void Money::loadPostProcess()
-{
-
-}
-
+void Money::loadPostProcess() {}
 
 // ------------------------------------------------------------------------------------------------
 /** Parse a money amount for the ini file. E.g. DefaultStartingMoney = 10000 */
 // ------------------------------------------------------------------------------------------------
-void Money::parseMoneyAmount( INI *ini, void *instance, void *store, const void* userData )
-{
-  // Someday, maybe, have multiple fields like Gold:10000 Wood:1000 Tiberian:10
-  Money * money = (Money *)store;
-	UnsignedInt moneyAmount;
-	INI::parseUnsignedInt( ini, instance, &moneyAmount, userData );
-	money->setStartingCash(moneyAmount);
+void Money::parseMoneyAmount(INI* ini, void* instance, void* store, const void* userData) {
+    // Someday, maybe, have multiple fields like Gold:10000 Wood:1000 Tiberian:10
+    Money* money = (Money*)store;
+    UnsignedInt moneyAmount;
+    INI::parseUnsignedInt(ini, instance, &moneyAmount, userData);
+    money->setStartingCash(moneyAmount);
 }

@@ -34,41 +34,40 @@ class ThingTemplate;
 // the entry of its object's type; the legacy OIL_DERRICK_SET_INCOME actions and the trigger system's
 // DepositAmount write it. Saved in save games (by template name, never name keys); in the logic CRC
 // only on maps with END triggers (EndTriggers::crc), so the CRC of every other map is unchanged.
-class LiveDepositTable : public Snapshot
-{
-public:
-	// The table of the map being loaded, from the thing factory (the INI layer is applied).
-	void build();
+class LiveDepositTable : public Snapshot {
+  public:
+    // The table of the map being loaded, from the thing factory (the INI layer is applied).
+    void build();
 
-	void clear();
+    void clear();
 
-	// The entry of a type: its own (the same final template), else the first entry of a type it is
-	// equivalent to (a reskin, a build variation). None for a type without an AutoDepositUpdate.
-	std::optional<Int> amountOf(const ThingTemplate &thingTemplate) const;
+    // The entry of a type: its own (the same final template), else the first entry of a type it is
+    // equivalent to (a reskin, a build variation). None for a type without an AutoDepositUpdate.
+    std::optional<Int> amountOf(const ThingTemplate& thingTemplate) const;
 
-	// Sets the amount of every entry of a type equivalent to the given one; returns whether there
-	// was any.
-	bool setAmountOf(const ThingTemplate &thingTemplate, Int amount);
+    // Sets the amount of every entry of a type equivalent to the given one; returns whether there
+    // was any.
+    bool setAmountOf(const ThingTemplate& thingTemplate, Int amount);
 
-	// Sets the amount of every entry.
-	void setEveryAmount(Int amount);
+    // Sets the amount of every entry.
+    void setEveryAmount(Int amount);
 
-	std::vector<LiveDepositEntry> &entries();
+    std::vector<LiveDepositEntry>& entries();
 
-	const std::vector<LiveDepositEntry> &entries() const;
+    const std::vector<LiveDepositEntry>& entries() const;
 
-	// The table in the logic CRC (EndTriggers::crc calls it on maps with END triggers).
-	void crc(Xfer *xfer) override;
+    // The table in the logic CRC (EndTriggers::crc calls it on maps with END triggers).
+    void crc(Xfer* xfer) override;
 
-	// Save games: the amounts by template name.
-	void xfer(Xfer *xfer) override;
+    // Save games: the amounts by template name.
+    void xfer(Xfer* xfer) override;
 
-	void loadPostProcess() override;
+    void loadPostProcess() override;
 
-private:
-	bool sameType(const ThingTemplate &leftThingTemplate, const ThingTemplate &rightThingTemplate) const;
+  private:
+    bool sameType(const ThingTemplate& leftThingTemplate, const ThingTemplate& rightThingTemplate) const;
 
-	std::vector<LiveDepositEntry> depositEntries;
+    std::vector<LiveDepositEntry> depositEntries;
 };
 
-extern LiveDepositTable *TheLiveDepositTable;
+extern LiveDepositTable* TheLiveDepositTable;

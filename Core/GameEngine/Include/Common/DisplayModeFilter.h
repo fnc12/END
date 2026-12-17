@@ -34,13 +34,13 @@
 
 #include <vector>
 
-class DisplayModeFilter
-{
-public:
-	std::vector<DisplayMode> filter(const std::vector<DisplayMode> &deviceModes, int displayHeight, bool pillarboxed) const;
+class DisplayModeFilter {
+  public:
+    std::vector<DisplayMode>
+    filter(const std::vector<DisplayMode>& deviceModes, int displayHeight, bool pillarboxed) const;
 
-private:
-	int narrowestWidth(int height) const;
+  private:
+    int narrowestWidth(int height) const;
 
-	int widestWidth(int height) const;
+    int widestWidth(int height) const;
 };

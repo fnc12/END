@@ -74,10 +74,12 @@ class WorkOrder : public MemoryPoolObject, public Snapshot {
 };
 
 inline Bool WorkOrder::isWaitingToBuild() {
-    if (m_factoryID != INVALID_ID)
+    if (m_factoryID != INVALID_ID) {
         return false;
-    if (m_numCompleted >= m_numRequired)
+    }
+    if (m_numCompleted >= m_numRequired) {
         return false;
+    }
     return true;
 }
 

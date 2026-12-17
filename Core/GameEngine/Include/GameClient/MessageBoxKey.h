@@ -20,8 +20,7 @@
 
 #pragma once
 
-enum class MessageBoxKey
-{
-	Escape, // Esc
-	Enter,  // Enter or the keypad's Enter
+enum class MessageBoxKey {
+    Escape,  // Esc
+    Enter,  // Enter or the keypad's Enter
 };

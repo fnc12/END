@@ -58,20 +58,17 @@
 
 Int TheTerrainTextureWidth = TEXTURE_WIDTH;
 
-namespace
-{
-	// GeneralsX @feature fnc12 08/12/2026 How many full-width atlas pixels (the layout of the tiles, TEXTURE_WIDTH
-	// wide) one pixel of the atlas the GPU gets covers: 1 for the full HD atlas, 2 or 4 for a narrower one.
-	Int terrainAtlasReduction()
-	{
-		return TEXTURE_WIDTH / TheTerrainTextureWidth;
-	}
+namespace {
+    // GeneralsX @feature fnc12 08/12/2026 How many full-width atlas pixels (the layout of the tiles, TEXTURE_WIDTH
+    // wide) one pixel of the atlas the GPU gets covers: 1 for the full HD atlas, 2 or 4 for a narrower one.
+    Int terrainAtlasReduction() {
+        return TEXTURE_WIDTH / TheTerrainTextureWidth;
+    }
 
-	// The height of the atlas the GPU gets for an atlas laid out fullWidthHeight pixels high.
-	Int terrainAtlasDeviceHeight(Int fullWidthHeight)
-	{
-		return std::max(1, fullWidthHeight / terrainAtlasReduction());
-	}
+    // The height of the atlas the GPU gets for an atlas laid out fullWidthHeight pixels high.
+    Int terrainAtlasDeviceHeight(Int fullWidthHeight) {
+        return std::max(1, fullWidthHeight / terrainAtlasReduction());
+    }
 }
 
 /******************************************************************************
@@ -88,11 +85,8 @@ namespace
 texture of the desired height and mip level. */
 //=============================================================================
 TerrainTextureClass::TerrainTextureClass(int height) :
-	TextureClass(TheTerrainTextureWidth, terrainAtlasDeviceHeight(height),
-		WW3D_FORMAT_A1R5G5B5, MIP_LEVELS_3 ),
-	fullWidthHeight(height)
-{
-}
+    TextureClass(TheTerrainTextureWidth, terrainAtlasDeviceHeight(height), WW3D_FORMAT_A1R5G5B5, MIP_LEVELS_3),
+    fullWidthHeight(height) {}
 
 //=============================================================================
 // TerrainTextureClass::TerrainTextureClass
@@ -101,11 +95,7 @@ TerrainTextureClass::TerrainTextureClass(int height) :
 texture of the desired height and mip level. */
 //=============================================================================
 TerrainTextureClass::TerrainTextureClass(int height, int width) :
-	TextureClass(width, height,
-		WW3D_FORMAT_A1R5G5B5, MIP_LEVELS_ALL )
-{
-}
-
+    TextureClass(width, height, WW3D_FORMAT_A1R5G5B5, MIP_LEVELS_ALL) {}
 
 //=============================================================================
 // TerrainTextureClass::update
@@ -114,125 +104,126 @@ TerrainTextureClass::TerrainTextureClass(int height, int width) :
 	pixel borders around them, so that when the tiles are scaled and bilinearly
 	interpolated, you don't get seams between the tiles.  */
 //=============================================================================
-int TerrainTextureClass::update(WorldHeightMap *htMap)
-{
-	// D3DTexture is our texture;
+int TerrainTextureClass::update(WorldHeightMap* htMap) {
+    // D3DTexture is our texture;
 
-	IDirect3DSurface8 *surface_level;
-	D3DSURFACE_DESC surface_desc;
-	D3DLOCKED_RECT locked_rect;
-	// GeneralsX @bugfix fnc12 07/12/2026 The D3D texture is missing when its creation failed (the 32-bit Windows
-	// game ran out of address space for the terrain atlas: a campaign's second mission crashed here). Without it
-	// the terrain has no texture, but the game goes on instead of reading through a null pointer.
-	if (Peek_D3D_Texture() == nullptr) {
-		fprintf(stderr, "[GeneralsX] TerrainTextureClass::update: no D3D texture (its creation failed), the terrain stays untextured\n");
-		fflush(stderr);
-		return 0;
-	}
-	DX8_ErrorCode(Peek_D3D_Texture()->GetSurfaceLevel(0, &surface_level));
-	DX8_ErrorCode(surface_level->GetDesc(&surface_desc));
-	// GeneralsX @feature fnc12 08/12/2026 The atlas is TheTerrainTextureWidth wide (Common/TerrainTextureSize.h):
-	// each tile goes in at TILE_PIXEL_EXTENT/reduction pixels, from its mip level of that size (TileData's box
-	// filtered copies: for EA's 64 px tiles upscaled 4x, the 64 px level is the stock tile), at its full-width
-	// place divided by the reduction (the layout makes every place a multiple of it). A device that made the
-	// texture narrower than asked (a GPU with smaller textures) gets no tiles: they would not fit.
-	const Int reduction = terrainAtlasReduction();
-	if ((Int)surface_desc.Width != TheTerrainTextureWidth) {
-		surface_level->Release();
-		return 0;
-	}
+    IDirect3DSurface8* surface_level;
+    D3DSURFACE_DESC surface_desc;
+    D3DLOCKED_RECT locked_rect;
+    // GeneralsX @bugfix fnc12 07/12/2026 The D3D texture is missing when its creation failed (the 32-bit Windows
+    // game ran out of address space for the terrain atlas: a campaign's second mission crashed here). Without it
+    // the terrain has no texture, but the game goes on instead of reading through a null pointer.
+    if (Peek_D3D_Texture() == nullptr) {
+        fprintf(stderr,
+                "[GeneralsX] TerrainTextureClass::update: no D3D texture (its creation failed), the terrain stays "
+                "untextured\n");
+        fflush(stderr);
+        return 0;
+    }
+    DX8_ErrorCode(Peek_D3D_Texture()->GetSurfaceLevel(0, &surface_level));
+    DX8_ErrorCode(surface_level->GetDesc(&surface_desc));
+    // GeneralsX @feature fnc12 08/12/2026 The atlas is TheTerrainTextureWidth wide (Common/TerrainTextureSize.h):
+    // each tile goes in at TILE_PIXEL_EXTENT/reduction pixels, from its mip level of that size (TileData's box
+    // filtered copies: for EA's 64 px tiles upscaled 4x, the 64 px level is the stock tile), at its full-width
+    // place divided by the reduction (the layout makes every place a multiple of it). A device that made the
+    // texture narrower than asked (a GPU with smaller textures) gets no tiles: they would not fit.
+    const Int reduction = terrainAtlasReduction();
+    if ((Int)surface_desc.Width != TheTerrainTextureWidth) {
+        surface_level->Release();
+        return 0;
+    }
 
-	DX8_ErrorCode(surface_level->LockRect(&locked_rect, nullptr, 0));
+    DX8_ErrorCode(surface_level->LockRect(&locked_rect, nullptr, 0));
 
-	Int tilePixelExtent = TILE_PIXEL_EXTENT/reduction;
-	// The border around each texture class, so bilinear filtering finds no seams: 4 pixels at every width (the
-	// layout spaces the classes TILE_OFFSET*reduction full-width pixels apart, WorldHeightMap::updateTileTexturePositions).
-	const Int border = TILE_OFFSET/2;
-	Int tilesPerRow = surface_desc.Width/(2*tilePixelExtent+2*border);
-	tilesPerRow *= 2;
+    Int tilePixelExtent = TILE_PIXEL_EXTENT / reduction;
+    // The border around each texture class, so bilinear filtering finds no seams: 4 pixels at every width (the
+    // layout spaces the classes TILE_OFFSET*reduction full-width pixels apart, WorldHeightMap::updateTileTexturePositions).
+    const Int border = TILE_OFFSET / 2;
+    Int tilesPerRow = surface_desc.Width / (2 * tilePixelExtent + 2 * border);
+    tilesPerRow *= 2;
 #ifdef RTS_DEBUG
-	DEBUG_ASSERTCRASH((Int)surface_desc.Width >= tilePixelExtent*tilesPerRow, ("Bitmap too small."));
+    DEBUG_ASSERTCRASH((Int)surface_desc.Width >= tilePixelExtent * tilesPerRow, ("Bitmap too small."));
 #endif
-	if (surface_desc.Format == D3DFMT_A1R5G5B5) {
-		Int tileNdx;
-		Int pixelBytes = 2;
-		for (tileNdx=0; tileNdx < htMap->m_numBitmapTiles; tileNdx++) {
-			TileData *pTile = htMap->getSourceTile(tileNdx);
-			if (!pTile) continue;
-			ICoord2D position = pTile->m_tileLocationInTexture;
-			if (position.x<=0) continue; // all real tile offsets start at 2.  jba.
-			position.x /= reduction;
-			position.y /= reduction;
+    if (surface_desc.Format == D3DFMT_A1R5G5B5) {
+        Int tileNdx;
+        Int pixelBytes = 2;
+        for (tileNdx = 0; tileNdx < htMap->m_numBitmapTiles; tileNdx++) {
+            TileData* pTile = htMap->getSourceTile(tileNdx);
+            if (!pTile) {
+                continue;
+            }
+            ICoord2D position = pTile->m_tileLocationInTexture;
+            if (position.x <= 0) {
+                continue;  // all real tile offsets start at 2.  jba.
+            }
+            position.x /= reduction;
+            position.y /= reduction;
 
-			Int i,j;
-			for (j=0; j<tilePixelExtent; j++) {
-				UnsignedByte *pBGR = pTile->getRGBDataForWidth(tilePixelExtent);
-				pBGR += (tilePixelExtent-1-j)*TILE_BYTES_PER_PIXEL*tilePixelExtent; // invert to match.
-				Int row = position.y+j;
-				UnsignedByte *pBGRX = ((UnsignedByte*)locked_rect.pBits) +
-							(row)*surface_desc.Width*pixelBytes;
+            Int i, j;
+            for (j = 0; j < tilePixelExtent; j++) {
+                UnsignedByte* pBGR = pTile->getRGBDataForWidth(tilePixelExtent);
+                pBGR += (tilePixelExtent - 1 - j) * TILE_BYTES_PER_PIXEL * tilePixelExtent;  // invert to match.
+                Int row = position.y + j;
+                UnsignedByte* pBGRX = ((UnsignedByte*)locked_rect.pBits) + (row)*surface_desc.Width * pixelBytes;
 
-				Int column = position.x;
-				pBGRX += column*pixelBytes;
-				for (i=0; i<tilePixelExtent; i++) {
-					*((Short*)pBGRX) = 0x8000 + ((pBGR[2]>>3)<<10) + ((pBGR[1]>>3)<<5) + (pBGR[0]>>3);
-					pBGRX +=pixelBytes;
-					pBGR +=TILE_BYTES_PER_PIXEL;
-				}
-			}
-		}
-		// Now draw the 4 pixel border around each tile class.
-		Int texClass;
-		for (texClass=0; texClass<htMap->m_numTextureClasses; texClass++) {
-			Int width = htMap->m_textureClasses[texClass].width;
-			ICoord2D origin = htMap->m_textureClasses[texClass].positionInTexture;
-			if (origin.x<=0) continue;
-			origin.x /= reduction;
-			origin.y /= reduction;
-			width *= tilePixelExtent;
-			// Duplicate border columns of pixels before and after.
-			Int j;
-			for (j=0; j<width; j++) {
-				Int row = origin.y+j;
-				UnsignedByte *pBGRX = ((UnsignedByte*)locked_rect.pBits) +
-							(row)*surface_desc.Width*pixelBytes;
+                Int column = position.x;
+                pBGRX += column * pixelBytes;
+                for (i = 0; i < tilePixelExtent; i++) {
+                    *((Short*)pBGRX) = 0x8000 + ((pBGR[2] >> 3) << 10) + ((pBGR[1] >> 3) << 5) + (pBGR[0] >> 3);
+                    pBGRX += pixelBytes;
+                    pBGR += TILE_BYTES_PER_PIXEL;
+                }
+            }
+        }
+        // Now draw the 4 pixel border around each tile class.
+        Int texClass;
+        for (texClass = 0; texClass < htMap->m_numTextureClasses; texClass++) {
+            Int width = htMap->m_textureClasses[texClass].width;
+            ICoord2D origin = htMap->m_textureClasses[texClass].positionInTexture;
+            if (origin.x <= 0) {
+                continue;
+            }
+            origin.x /= reduction;
+            origin.y /= reduction;
+            width *= tilePixelExtent;
+            // Duplicate border columns of pixels before and after.
+            Int j;
+            for (j = 0; j < width; j++) {
+                Int row = origin.y + j;
+                UnsignedByte* pBGRX = ((UnsignedByte*)locked_rect.pBits) + (row)*surface_desc.Width * pixelBytes;
 
-				Int column = origin.x;
-				pBGRX += column*pixelBytes;
-				// copy before
-				memcpy(pBGRX-(border)*pixelBytes, pBGRX+(width-border)*pixelBytes, border*pixelBytes);
-				// copy after
-				memcpy(pBGRX+(width*pixelBytes), pBGRX, border*pixelBytes);
-			}
+                Int column = origin.x;
+                pBGRX += column * pixelBytes;
+                // copy before
+                memcpy(pBGRX - (border)*pixelBytes, pBGRX + (width - border) * pixelBytes, border * pixelBytes);
+                // copy after
+                memcpy(pBGRX + (width * pixelBytes), pBGRX, border * pixelBytes);
+            }
 
-			// Duplicate border rows of pixels before and after.
-			for (j=0; j<border; j++) {
-				// copy before.
-				Int row = origin.y-j-1;
-				UnsignedByte *pBGRX = ((UnsignedByte*)locked_rect.pBits) +
-							(row)*surface_desc.Width*pixelBytes;
-				UnsignedByte *target = pBGRX+(origin.x-border)*pixelBytes;
-				memcpy(target, target+width*surface_desc.Width*pixelBytes, (width+2*border)*pixelBytes);
-				// copy after.
-				row = origin.y+j;
-				pBGRX = ((UnsignedByte*)locked_rect.pBits) +
-							(row)*surface_desc.Width*pixelBytes;
-				target = pBGRX+(origin.x-border)*pixelBytes;
-				memcpy(target+width*surface_desc.Width*pixelBytes, target, (width+2*border)*pixelBytes);
-			}
-
-		}
-
-	}
-	surface_level->UnlockRect();
-	surface_level->Release();
-	DX8_ErrorCode(D3DXFilterTexture(Peek_D3D_Texture(), nullptr, 0, D3DX_FILTER_BOX));
-	if (WW3D::Get_Texture_Reduction()) {
-		Peek_D3D_Texture()->SetLOD(WW3D::Get_Texture_Reduction());
-	}
-	// The height in full-width pixels, which the texture coordinates are computed in (at the full width the
-	// texture's own height).
-	return reduction == 1 ? surface_desc.Height : this->fullWidthHeight;
+            // Duplicate border rows of pixels before and after.
+            for (j = 0; j < border; j++) {
+                // copy before.
+                Int row = origin.y - j - 1;
+                UnsignedByte* pBGRX = ((UnsignedByte*)locked_rect.pBits) + (row)*surface_desc.Width * pixelBytes;
+                UnsignedByte* target = pBGRX + (origin.x - border) * pixelBytes;
+                memcpy(target, target + width * surface_desc.Width * pixelBytes, (width + 2 * border) * pixelBytes);
+                // copy after.
+                row = origin.y + j;
+                pBGRX = ((UnsignedByte*)locked_rect.pBits) + (row)*surface_desc.Width * pixelBytes;
+                target = pBGRX + (origin.x - border) * pixelBytes;
+                memcpy(target + width * surface_desc.Width * pixelBytes, target, (width + 2 * border) * pixelBytes);
+            }
+        }
+    }
+    surface_level->UnlockRect();
+    surface_level->Release();
+    DX8_ErrorCode(D3DXFilterTexture(Peek_D3D_Texture(), nullptr, 0, D3DX_FILTER_BOX));
+    if (WW3D::Get_Texture_Reduction()) {
+        Peek_D3D_Texture()->SetLOD(WW3D::Get_Texture_Reduction());
+    }
+    // The height in full-width pixels, which the texture coordinates are computed in (at the full width the
+    // texture's own height).
+    return reduction == 1 ? surface_desc.Height : this->fullWidthHeight;
 }
 
 //=============================================================================
@@ -240,9 +231,10 @@ int TerrainTextureClass::update(WorldHeightMap *htMap)
 //=============================================================================
 /** Sets the lod of the texture to be loaded into the video card.  */
 //=============================================================================
-void TerrainTextureClass::setLOD(Int LOD)
-{
-	if (Peek_D3D_Texture()) Peek_D3D_Texture()->SetLOD(LOD);
+void TerrainTextureClass::setLOD(Int LOD) {
+    if (Peek_D3D_Texture()) {
+        Peek_D3D_Texture()->SetLOD(LOD);
+    }
 }
 //=============================================================================
 // TerrainTextureClass::update
@@ -251,36 +243,36 @@ void TerrainTextureClass::setLOD(Int LOD)
 	pixel borders around them, so that when the tiles are scaled and bilinearly
 	interpolated, you don't get seams between the tiles.  */
 //=============================================================================
-Bool TerrainTextureClass::updateFlat(WorldHeightMap *htMap, Int xCell, Int yCell, Int cellWidth, Int pixelsPerCell)
-{
-	// D3DTexture is our texture;
+Bool TerrainTextureClass::updateFlat(WorldHeightMap* htMap, Int xCell, Int yCell, Int cellWidth, Int pixelsPerCell) {
+    // D3DTexture is our texture;
 
-	IDirect3DSurface8 *surface_level;
-	D3DSURFACE_DESC surface_desc;
-	D3DLOCKED_RECT locked_rect;
-	// GeneralsX @bugfix fnc12 07/12/2026 The D3D texture is missing when its creation failed (the 32-bit Windows
-	// game ran out of address space for the terrain atlas: a campaign's second mission crashed here). Without it
-	// the terrain has no texture, but the game goes on instead of reading through a null pointer.
-	if (Peek_D3D_Texture() == nullptr) {
-		fprintf(stderr, "[GeneralsX] TerrainTextureClass::updateFlat: no D3D texture (its creation failed), the terrain stays untextured\n");
-		fflush(stderr);
-		return false;
-	}
-	DX8_ErrorCode(Peek_D3D_Texture()->GetSurfaceLevel(0, &surface_level));
-	DX8_ErrorCode(surface_level->GetDesc(&surface_desc));
-	DEBUG_ASSERTCRASH((Int)surface_desc.Width == cellWidth*pixelsPerCell, ("Bitmap too small."));
-	DEBUG_ASSERTCRASH((Int)surface_desc.Height == cellWidth*pixelsPerCell, ("Bitmap too small."));
-	if (surface_desc.Width != cellWidth*pixelsPerCell) {
-		return false;
-	}
+    IDirect3DSurface8* surface_level;
+    D3DSURFACE_DESC surface_desc;
+    D3DLOCKED_RECT locked_rect;
+    // GeneralsX @bugfix fnc12 07/12/2026 The D3D texture is missing when its creation failed (the 32-bit Windows
+    // game ran out of address space for the terrain atlas: a campaign's second mission crashed here). Without it
+    // the terrain has no texture, but the game goes on instead of reading through a null pointer.
+    if (Peek_D3D_Texture() == nullptr) {
+        fprintf(stderr,
+                "[GeneralsX] TerrainTextureClass::updateFlat: no D3D texture (its creation failed), the terrain stays "
+                "untextured\n");
+        fflush(stderr);
+        return false;
+    }
+    DX8_ErrorCode(Peek_D3D_Texture()->GetSurfaceLevel(0, &surface_level));
+    DX8_ErrorCode(surface_level->GetDesc(&surface_desc));
+    DEBUG_ASSERTCRASH((Int)surface_desc.Width == cellWidth * pixelsPerCell, ("Bitmap too small."));
+    DEBUG_ASSERTCRASH((Int)surface_desc.Height == cellWidth * pixelsPerCell, ("Bitmap too small."));
+    if (surface_desc.Width != cellWidth * pixelsPerCell) {
+        return false;
+    }
 
-	DX8_ErrorCode(surface_level->LockRect(&locked_rect, nullptr, 0));
+    DX8_ErrorCode(surface_level->LockRect(&locked_rect, nullptr, 0));
 
+    if (surface_desc.Format == D3DFMT_A1R5G5B5) {
 
-	if (surface_desc.Format == D3DFMT_A1R5G5B5) {
-
-		Int pixelBytes = 2;
-		Int cellX, cellY;
+        Int pixelBytes = 2;
+        Int cellX, cellY;
 #if 0
 		UnsignedInt X, Y;
 		for (X = 0; X < surface_desc.Width; X++) {
@@ -290,29 +282,32 @@ Bool TerrainTextureClass::updateFlat(WorldHeightMap *htMap, Int xCell, Int yCell
 			}
 		}
 #endif
-		for (cellX = 0; cellX < cellWidth; cellX++) {
-			for (cellY = 0; cellY < cellWidth; cellY++) {
-				UnsignedByte *pBGRX_data = ((UnsignedByte*)locked_rect.pBits);
-				UnsignedByte *pBGR = htMap->getPointerToTileData(xCell+cellX, yCell+cellY, pixelsPerCell);
-				if (pBGR == nullptr) continue; // past end of defined terrain. [3/24/2003]
-				Int k, l;
-				for (k=pixelsPerCell-1; k>=0; k--) {
-					UnsignedByte *pBGRX = pBGRX_data + (pixelsPerCell*(cellWidth-cellY-1)+k)*surface_desc.Width*pixelBytes +
-						cellX*pixelsPerCell*pixelBytes;
-					for (l=0; l<pixelsPerCell; l++) {
-						*((Short*)pBGRX) = 0x8000 + ((pBGR[2]>>3)<<10) + ((pBGR[1]>>3)<<5) + (pBGR[0]>>3);
-						pBGRX +=pixelBytes;
-						pBGR +=TILE_BYTES_PER_PIXEL;
-					}
-				}
-			}
-		}
-	}
+        for (cellX = 0; cellX < cellWidth; cellX++) {
+            for (cellY = 0; cellY < cellWidth; cellY++) {
+                UnsignedByte* pBGRX_data = ((UnsignedByte*)locked_rect.pBits);
+                UnsignedByte* pBGR = htMap->getPointerToTileData(xCell + cellX, yCell + cellY, pixelsPerCell);
+                if (pBGR == nullptr) {
+                    continue;  // past end of defined terrain. [3/24/2003]
+                }
+                Int k, l;
+                for (k = pixelsPerCell - 1; k >= 0; k--) {
+                    UnsignedByte* pBGRX =
+                        pBGRX_data + (pixelsPerCell * (cellWidth - cellY - 1) + k) * surface_desc.Width * pixelBytes +
+                        cellX * pixelsPerCell * pixelBytes;
+                    for (l = 0; l < pixelsPerCell; l++) {
+                        *((Short*)pBGRX) = 0x8000 + ((pBGR[2] >> 3) << 10) + ((pBGR[1] >> 3) << 5) + (pBGR[0] >> 3);
+                        pBGRX += pixelBytes;
+                        pBGR += TILE_BYTES_PER_PIXEL;
+                    }
+                }
+            }
+        }
+    }
 
-	surface_level->UnlockRect();
-	surface_level->Release();
-	DX8_ErrorCode(D3DXFilterTexture(Peek_D3D_Texture(), nullptr, 0, D3DX_FILTER_BOX));
-	return(surface_desc.Height);
+    surface_level->UnlockRect();
+    surface_level->Release();
+    DX8_ErrorCode(D3DXFilterTexture(Peek_D3D_Texture(), nullptr, 0, D3DX_FILTER_BOX));
+    return (surface_desc.Height);
 }
 
 //=============================================================================
@@ -321,11 +316,10 @@ Bool TerrainTextureClass::updateFlat(WorldHeightMap *htMap, Int xCell, Int yCell
 /** Sets the texture as the current D3D texture, and does some custom setup
 (standard D3D setup, but beyond the scope of W3D).  */
 //=============================================================================
-void TerrainTextureClass::Apply(unsigned int stage)
-{
-	// Do the base apply.
-	TextureClass::Apply(stage);
-#if 0 // obsolete [4/1/2003]
+void TerrainTextureClass::Apply(unsigned int stage) {
+    // Do the base apply.
+    TextureClass::Apply(stage);
+#if 0  // obsolete [4/1/2003]
 	if (TheGlobalData && (TheGlobalData->m_bilinearTerrainTex || TheGlobalData->m_trilinearTerrainTex)) {
 		DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_MINFILTER, D3DTEXF_LINEAR);
 		DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_MAGFILTER, D3DTEXF_LINEAR);
@@ -371,15 +365,12 @@ then uses the base texture's D3D texture. This way the base tiles pass, drawn
 using TerrainTextureClass shares the same texture with the blended edges pass,
 saving lots of texture memory, and preventing seams between blended tiles. */
 //=============================================================================
-AlphaTerrainTextureClass::AlphaTerrainTextureClass( TextureClass *pBaseTex ):
-	TextureClass(8, 8,
-		WW3D_FORMAT_A1R5G5B5, MIP_LEVELS_1 )
-{
-	// Attach the base texture's d3d texture.
-	IDirect3DTexture8 * d3d_tex = pBaseTex->Peek_D3D_Texture();
-	Set_D3D_Base_Texture(d3d_tex);
+AlphaTerrainTextureClass::AlphaTerrainTextureClass(TextureClass* pBaseTex) :
+    TextureClass(8, 8, WW3D_FORMAT_A1R5G5B5, MIP_LEVELS_1) {
+    // Attach the base texture's d3d texture.
+    IDirect3DTexture8* d3d_tex = pBaseTex->Peek_D3D_Texture();
+    Set_D3D_Base_Texture(d3d_tex);
 }
-
 
 //=============================================================================
 // AlphaTerrainTextureClass::Apply
@@ -391,135 +382,132 @@ for a single texture.  If stage==1, then we are doing a single pass, and we
 set up the pipe so that we blend onto the base texture in stage 0.
 (standard D3D setup, but beyond the scope of W3D). */
 //=============================================================================
-void AlphaTerrainTextureClass::Apply(unsigned int stage)
-{
-	// Do the base apply.
-	TextureClass::Apply(stage);
+void AlphaTerrainTextureClass::Apply(unsigned int stage) {
+    // Do the base apply.
+    TextureClass::Apply(stage);
 
-	// Set the bilinear or trilinear filtering.
-	if (TheGlobalData && (TheGlobalData->m_bilinearTerrainTex || TheGlobalData->m_trilinearTerrainTex)) {
-		DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_MINFILTER, D3DTEXF_LINEAR);
-		DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_MAGFILTER, D3DTEXF_LINEAR);
-	} else {
-		DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_MINFILTER, D3DTEXF_POINT);
-		DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_MAGFILTER, D3DTEXF_POINT);
-	}
-	if (TheGlobalData && TheGlobalData->m_trilinearTerrainTex) {
-		DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_MIPFILTER, D3DTEXF_LINEAR);
-	} else {
-		DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_MIPFILTER, D3DTEXF_POINT);
-	}
-	// Since we are using multiple distinct tiles, the textures doesn't wrap, so clamp it.
-	DX8Wrapper::Set_DX8_Texture_Stage_State( 0, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
-	DX8Wrapper::Set_DX8_Texture_Stage_State( 0, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
-	// Now setup the texture pipeline.
-	if (stage==0) {
-		// Modulate the diffuse color with the texture as lighting comes from diffuse.
-		DX8Wrapper::Set_DX8_Texture_Stage_State( 0, D3DTSS_COLORARG1, D3DTA_TEXTURE );
-		DX8Wrapper::Set_DX8_Texture_Stage_State( 0, D3DTSS_COLORARG2, D3DTA_DIFFUSE );
-		DX8Wrapper::Set_DX8_Texture_Stage_State( 0, D3DTSS_COLOROP,   D3DTOP_MODULATE );
-		DX8Wrapper::Set_DX8_Texture_Stage_State( 0, D3DTSS_ALPHAOP,   D3DTOP_MODULATE );
-		DX8Wrapper::Set_DX8_Texture_Stage_State( 0, D3DTSS_TEXCOORDINDEX, 1 );
-		// Blend the result using the alpha. (came from diffuse mod texture)
-		DX8Wrapper::Set_DX8_Render_State(D3DRS_ALPHABLENDENABLE,true);
-		DX8Wrapper::Set_DX8_Render_State(D3DRS_SRCBLEND,D3DBLEND_SRCALPHA);
-		DX8Wrapper::Set_DX8_Render_State(D3DRS_DESTBLEND,D3DBLEND_INVSRCALPHA);
-		// Disable stage 2.
-		DX8Wrapper::Set_DX8_Texture_Stage_State( 1, D3DTSS_COLOROP,   D3DTOP_DISABLE );
-		DX8Wrapper::Set_DX8_Texture_Stage_State( 1, D3DTSS_ALPHAOP,   D3DTOP_DISABLE );
-	}	else if (stage==1) {
+    // Set the bilinear or trilinear filtering.
+    if (TheGlobalData && (TheGlobalData->m_bilinearTerrainTex || TheGlobalData->m_trilinearTerrainTex)) {
+        DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_MINFILTER, D3DTEXF_LINEAR);
+        DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_MAGFILTER, D3DTEXF_LINEAR);
+    } else {
+        DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_MINFILTER, D3DTEXF_POINT);
+        DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_MAGFILTER, D3DTEXF_POINT);
+    }
+    if (TheGlobalData && TheGlobalData->m_trilinearTerrainTex) {
+        DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_MIPFILTER, D3DTEXF_LINEAR);
+    } else {
+        DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_MIPFILTER, D3DTEXF_POINT);
+    }
+    // Since we are using multiple distinct tiles, the textures doesn't wrap, so clamp it.
+    DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
+    DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
+    // Now setup the texture pipeline.
+    if (stage == 0) {
+        // Modulate the diffuse color with the texture as lighting comes from diffuse.
+        DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_COLORARG1, D3DTA_TEXTURE);
+        DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_COLORARG2, D3DTA_DIFFUSE);
+        DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_COLOROP, D3DTOP_MODULATE);
+        DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_ALPHAOP, D3DTOP_MODULATE);
+        DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_TEXCOORDINDEX, 1);
+        // Blend the result using the alpha. (came from diffuse mod texture)
+        DX8Wrapper::Set_DX8_Render_State(D3DRS_ALPHABLENDENABLE, true);
+        DX8Wrapper::Set_DX8_Render_State(D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
+        DX8Wrapper::Set_DX8_Render_State(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
+        // Disable stage 2.
+        DX8Wrapper::Set_DX8_Texture_Stage_State(1, D3DTSS_COLOROP, D3DTOP_DISABLE);
+        DX8Wrapper::Set_DX8_Texture_Stage_State(1, D3DTSS_ALPHAOP, D3DTOP_DISABLE);
+    } else if (stage == 1) {
 
-		if (TheGlobalData && !TheGlobalData->m_multiPassTerrain)
-		{
-			///@todo: Remove 8-Stage Nvidia hack after drivers are fixed.
-			//This method is a backdoor specific to Nvidia based cards.  It will fail on
-			//other hardware.  Allows single pass blend of 2 textures and post modulate diffuse.
-			DX8Wrapper::Set_DX8_Texture_Stage_State( 0, D3DTSS_COLOROP, D3DTOP_MODULATE);
-			DX8Wrapper::Set_DX8_Texture_Stage_State( 0, D3DTSS_TEXCOORDINDEX, 0);
-			DX8Wrapper::Set_DX8_Texture_Stage_State( 0, D3DTSS_COLORARG1, D3DTA_TEXTURE);
-			DX8Wrapper::Set_DX8_Texture_Stage_State( 0, D3DTSS_COLORARG2, D3DTA_DIFFUSE);
-			DX8Wrapper::Set_DX8_Texture_Stage_State( 0, D3DTSS_ALPHAOP,   D3DTOP_MODULATE);
-			DX8Wrapper::Set_DX8_Texture_Stage_State( 0, D3DTSS_ALPHAARG1, D3DTA_TEXTURE);
-			DX8Wrapper::Set_DX8_Texture_Stage_State( 0, D3DTSS_ALPHAARG2, D3DTA_DIFFUSE);
+        if (TheGlobalData && !TheGlobalData->m_multiPassTerrain) {
+            ///@todo: Remove 8-Stage Nvidia hack after drivers are fixed.
+            //This method is a backdoor specific to Nvidia based cards.  It will fail on
+            //other hardware.  Allows single pass blend of 2 textures and post modulate diffuse.
+            DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_COLOROP, D3DTOP_MODULATE);
+            DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_TEXCOORDINDEX, 0);
+            DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_COLORARG1, D3DTA_TEXTURE);
+            DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_COLORARG2, D3DTA_DIFFUSE);
+            DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_ALPHAOP, D3DTOP_MODULATE);
+            DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_ALPHAARG1, D3DTA_TEXTURE);
+            DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_ALPHAARG2, D3DTA_DIFFUSE);
 
-			DX8Wrapper::Set_DX8_Texture_Stage_State( 1, D3DTSS_COLOROP, D3DTOP_ADD);
-			DX8Wrapper::Set_DX8_Texture_Stage_State( 1, D3DTSS_TEXCOORDINDEX, 1);
-			DX8Wrapper::Set_DX8_Texture_Stage_State( 1, D3DTSS_COLORARG1, D3DTA_DIFFUSE | D3DTA_COMPLEMENT | D3DTA_ALPHAREPLICATE);
-			DX8Wrapper::Set_DX8_Texture_Stage_State( 1, D3DTSS_COLORARG2, D3DTA_DIFFUSE);
-			DX8Wrapper::Set_DX8_Texture_Stage_State( 1, D3DTSS_ALPHAOP,   D3DTOP_ADD);
-			DX8Wrapper::Set_DX8_Texture_Stage_State( 1, D3DTSS_ALPHAARG1, D3DTA_TFACTOR | D3DTA_COMPLEMENT);
-			DX8Wrapper::Set_DX8_Texture_Stage_State( 1, D3DTSS_ALPHAARG2, D3DTA_TFACTOR);
+            DX8Wrapper::Set_DX8_Texture_Stage_State(1, D3DTSS_COLOROP, D3DTOP_ADD);
+            DX8Wrapper::Set_DX8_Texture_Stage_State(1, D3DTSS_TEXCOORDINDEX, 1);
+            DX8Wrapper::Set_DX8_Texture_Stage_State(1,
+                                                    D3DTSS_COLORARG1,
+                                                    D3DTA_DIFFUSE | D3DTA_COMPLEMENT | D3DTA_ALPHAREPLICATE);
+            DX8Wrapper::Set_DX8_Texture_Stage_State(1, D3DTSS_COLORARG2, D3DTA_DIFFUSE);
+            DX8Wrapper::Set_DX8_Texture_Stage_State(1, D3DTSS_ALPHAOP, D3DTOP_ADD);
+            DX8Wrapper::Set_DX8_Texture_Stage_State(1, D3DTSS_ALPHAARG1, D3DTA_TFACTOR | D3DTA_COMPLEMENT);
+            DX8Wrapper::Set_DX8_Texture_Stage_State(1, D3DTSS_ALPHAARG2, D3DTA_TFACTOR);
 
-			DX8Wrapper::Set_DX8_Texture(2, nullptr);
-			DX8Wrapper::Set_DX8_Texture_Stage_State( 2, D3DTSS_COLOROP, D3DTOP_MODULATE);
-			DX8Wrapper::Set_DX8_Texture_Stage_State( 2, D3DTSS_TEXCOORDINDEX, 2);
-			DX8Wrapper::Set_DX8_Texture_Stage_State( 2, D3DTSS_COLORARG1, D3DTA_TEXTURE);
-			DX8Wrapper::Set_DX8_Texture_Stage_State( 2, D3DTSS_COLORARG2, D3DTA_TEXTURE);
-			DX8Wrapper::Set_DX8_Texture_Stage_State( 2, D3DTSS_ALPHAOP,   D3DTOP_MODULATE);
-			DX8Wrapper::Set_DX8_Texture_Stage_State( 2, D3DTSS_ALPHAARG1, D3DTA_TFACTOR);
-			DX8Wrapper::Set_DX8_Texture_Stage_State( 2, D3DTSS_ALPHAARG2, D3DTA_TFACTOR);
+            DX8Wrapper::Set_DX8_Texture(2, nullptr);
+            DX8Wrapper::Set_DX8_Texture_Stage_State(2, D3DTSS_COLOROP, D3DTOP_MODULATE);
+            DX8Wrapper::Set_DX8_Texture_Stage_State(2, D3DTSS_TEXCOORDINDEX, 2);
+            DX8Wrapper::Set_DX8_Texture_Stage_State(2, D3DTSS_COLORARG1, D3DTA_TEXTURE);
+            DX8Wrapper::Set_DX8_Texture_Stage_State(2, D3DTSS_COLORARG2, D3DTA_TEXTURE);
+            DX8Wrapper::Set_DX8_Texture_Stage_State(2, D3DTSS_ALPHAOP, D3DTOP_MODULATE);
+            DX8Wrapper::Set_DX8_Texture_Stage_State(2, D3DTSS_ALPHAARG1, D3DTA_TFACTOR);
+            DX8Wrapper::Set_DX8_Texture_Stage_State(2, D3DTSS_ALPHAARG2, D3DTA_TFACTOR);
 
-			DX8Wrapper::Set_DX8_Texture(3, nullptr);
-			DX8Wrapper::Set_DX8_Texture_Stage_State( 3, D3DTSS_COLOROP, D3DTOP_SELECTARG1);
-			DX8Wrapper::Set_DX8_Texture_Stage_State( 3, D3DTSS_TEXCOORDINDEX, 3);
-			DX8Wrapper::Set_DX8_Texture_Stage_State( 3, D3DTSS_COLORARG1, D3DTA_DIFFUSE | 0 | D3DTA_ALPHAREPLICATE);
-			DX8Wrapper::Set_DX8_Texture_Stage_State( 3, D3DTSS_COLORARG2, D3DTA_DIFFUSE);
-			DX8Wrapper::Set_DX8_Texture_Stage_State( 3, D3DTSS_ALPHAOP,   D3DTOP_SELECTARG1);
-			DX8Wrapper::Set_DX8_Texture_Stage_State( 3, D3DTSS_ALPHAARG1, D3DTA_TFACTOR);
-			DX8Wrapper::Set_DX8_Texture_Stage_State( 3, D3DTSS_ALPHAARG2, D3DTA_TFACTOR);
+            DX8Wrapper::Set_DX8_Texture(3, nullptr);
+            DX8Wrapper::Set_DX8_Texture_Stage_State(3, D3DTSS_COLOROP, D3DTOP_SELECTARG1);
+            DX8Wrapper::Set_DX8_Texture_Stage_State(3, D3DTSS_TEXCOORDINDEX, 3);
+            DX8Wrapper::Set_DX8_Texture_Stage_State(3, D3DTSS_COLORARG1, D3DTA_DIFFUSE | 0 | D3DTA_ALPHAREPLICATE);
+            DX8Wrapper::Set_DX8_Texture_Stage_State(3, D3DTSS_COLORARG2, D3DTA_DIFFUSE);
+            DX8Wrapper::Set_DX8_Texture_Stage_State(3, D3DTSS_ALPHAOP, D3DTOP_SELECTARG1);
+            DX8Wrapper::Set_DX8_Texture_Stage_State(3, D3DTSS_ALPHAARG1, D3DTA_TFACTOR);
+            DX8Wrapper::Set_DX8_Texture_Stage_State(3, D3DTSS_ALPHAARG2, D3DTA_TFACTOR);
 
-			DX8Wrapper::Set_DX8_Texture(4, nullptr);
-			DX8Wrapper::Set_DX8_Texture_Stage_State( 4, D3DTSS_COLOROP, D3DTOP_MODULATE);
-			DX8Wrapper::Set_DX8_Texture_Stage_State( 4, D3DTSS_TEXCOORDINDEX, 4);
-			DX8Wrapper::Set_DX8_Texture_Stage_State( 4, D3DTSS_COLORARG1, D3DTA_CURRENT);
-			DX8Wrapper::Set_DX8_Texture_Stage_State( 4, D3DTSS_COLORARG2, D3DTA_DIFFUSE);
-			DX8Wrapper::Set_DX8_Texture_Stage_State( 4, D3DTSS_ALPHAOP,   D3DTOP_MODULATE);
-			DX8Wrapper::Set_DX8_Texture_Stage_State( 4, D3DTSS_ALPHAARG1, D3DTA_CURRENT);
-			DX8Wrapper::Set_DX8_Texture_Stage_State( 4, D3DTSS_ALPHAARG2, D3DTA_DIFFUSE);
+            DX8Wrapper::Set_DX8_Texture(4, nullptr);
+            DX8Wrapper::Set_DX8_Texture_Stage_State(4, D3DTSS_COLOROP, D3DTOP_MODULATE);
+            DX8Wrapper::Set_DX8_Texture_Stage_State(4, D3DTSS_TEXCOORDINDEX, 4);
+            DX8Wrapper::Set_DX8_Texture_Stage_State(4, D3DTSS_COLORARG1, D3DTA_CURRENT);
+            DX8Wrapper::Set_DX8_Texture_Stage_State(4, D3DTSS_COLORARG2, D3DTA_DIFFUSE);
+            DX8Wrapper::Set_DX8_Texture_Stage_State(4, D3DTSS_ALPHAOP, D3DTOP_MODULATE);
+            DX8Wrapper::Set_DX8_Texture_Stage_State(4, D3DTSS_ALPHAARG1, D3DTA_CURRENT);
+            DX8Wrapper::Set_DX8_Texture_Stage_State(4, D3DTSS_ALPHAARG2, D3DTA_DIFFUSE);
 
-			DX8Wrapper::Set_DX8_Texture(5, nullptr);
-			DX8Wrapper::Set_DX8_Texture_Stage_State( 5, D3DTSS_COLOROP, D3DTOP_ADD);
-			DX8Wrapper::Set_DX8_Texture_Stage_State( 5, D3DTSS_TEXCOORDINDEX, 5);
-			DX8Wrapper::Set_DX8_Texture_Stage_State( 5, D3DTSS_COLORARG1, D3DTA_DIFFUSE);
-			DX8Wrapper::Set_DX8_Texture_Stage_State( 5, D3DTSS_COLORARG2, D3DTA_DIFFUSE);
-			DX8Wrapper::Set_DX8_Texture_Stage_State( 5, D3DTSS_ALPHAOP,   D3DTOP_ADD);
-			DX8Wrapper::Set_DX8_Texture_Stage_State( 5, D3DTSS_ALPHAARG1, D3DTA_TFACTOR | D3DTA_COMPLEMENT);
-			DX8Wrapper::Set_DX8_Texture_Stage_State( 5, D3DTSS_ALPHAARG2, D3DTA_TFACTOR);
+            DX8Wrapper::Set_DX8_Texture(5, nullptr);
+            DX8Wrapper::Set_DX8_Texture_Stage_State(5, D3DTSS_COLOROP, D3DTOP_ADD);
+            DX8Wrapper::Set_DX8_Texture_Stage_State(5, D3DTSS_TEXCOORDINDEX, 5);
+            DX8Wrapper::Set_DX8_Texture_Stage_State(5, D3DTSS_COLORARG1, D3DTA_DIFFUSE);
+            DX8Wrapper::Set_DX8_Texture_Stage_State(5, D3DTSS_COLORARG2, D3DTA_DIFFUSE);
+            DX8Wrapper::Set_DX8_Texture_Stage_State(5, D3DTSS_ALPHAOP, D3DTOP_ADD);
+            DX8Wrapper::Set_DX8_Texture_Stage_State(5, D3DTSS_ALPHAARG1, D3DTA_TFACTOR | D3DTA_COMPLEMENT);
+            DX8Wrapper::Set_DX8_Texture_Stage_State(5, D3DTSS_ALPHAARG2, D3DTA_TFACTOR);
 
-			DX8Wrapper::Set_DX8_Texture(6, nullptr);
-			DX8Wrapper::Set_DX8_Texture_Stage_State( 6, D3DTSS_COLOROP, D3DTOP_MODULATE);
-			DX8Wrapper::Set_DX8_Texture_Stage_State( 6, D3DTSS_TEXCOORDINDEX, 6);
-			DX8Wrapper::Set_DX8_Texture_Stage_State( 6, D3DTSS_COLORARG1, D3DTA_TFACTOR);
-			DX8Wrapper::Set_DX8_Texture_Stage_State( 6, D3DTSS_COLORARG2, D3DTA_TFACTOR);
-			DX8Wrapper::Set_DX8_Texture_Stage_State( 6, D3DTSS_ALPHAOP,   D3DTOP_MODULATE);
-			DX8Wrapper::Set_DX8_Texture_Stage_State( 6, D3DTSS_ALPHAARG1, D3DTA_TFACTOR);
-			DX8Wrapper::Set_DX8_Texture_Stage_State( 6, D3DTSS_ALPHAARG2, D3DTA_TFACTOR);
+            DX8Wrapper::Set_DX8_Texture(6, nullptr);
+            DX8Wrapper::Set_DX8_Texture_Stage_State(6, D3DTSS_COLOROP, D3DTOP_MODULATE);
+            DX8Wrapper::Set_DX8_Texture_Stage_State(6, D3DTSS_TEXCOORDINDEX, 6);
+            DX8Wrapper::Set_DX8_Texture_Stage_State(6, D3DTSS_COLORARG1, D3DTA_TFACTOR);
+            DX8Wrapper::Set_DX8_Texture_Stage_State(6, D3DTSS_COLORARG2, D3DTA_TFACTOR);
+            DX8Wrapper::Set_DX8_Texture_Stage_State(6, D3DTSS_ALPHAOP, D3DTOP_MODULATE);
+            DX8Wrapper::Set_DX8_Texture_Stage_State(6, D3DTSS_ALPHAARG1, D3DTA_TFACTOR);
+            DX8Wrapper::Set_DX8_Texture_Stage_State(6, D3DTSS_ALPHAARG2, D3DTA_TFACTOR);
 
-			DX8Wrapper::Set_DX8_Texture(7, nullptr);
-			DX8Wrapper::Set_DX8_Texture_Stage_State( 7, D3DTSS_COLOROP, D3DTOP_SELECTARG1);
-			DX8Wrapper::Set_DX8_Texture_Stage_State( 7, D3DTSS_TEXCOORDINDEX, 7);
-			DX8Wrapper::Set_DX8_Texture_Stage_State( 7, D3DTSS_COLORARG1, D3DTA_TFACTOR);
-			DX8Wrapper::Set_DX8_Texture_Stage_State( 7, D3DTSS_COLORARG2, D3DTA_TFACTOR);
-			DX8Wrapper::Set_DX8_Texture_Stage_State( 7, D3DTSS_ALPHAOP,   D3DTOP_SELECTARG1);
-			DX8Wrapper::Set_DX8_Texture_Stage_State( 7, D3DTSS_ALPHAARG1, D3DTA_TFACTOR);
-			DX8Wrapper::Set_DX8_Texture_Stage_State( 7, D3DTSS_ALPHAARG2, D3DTA_TFACTOR);
-		}
-		else
-		{
-  			DX8Wrapper::Set_DX8_Texture_Stage_State( 0, D3DTSS_COLORARG1, D3DTA_TEXTURE );
-			DX8Wrapper::Set_DX8_Texture_Stage_State( 0, D3DTSS_COLOROP,   D3DTOP_SELECTARG1 );
-			DX8Wrapper::Set_DX8_Texture_Stage_State( 0, D3DTSS_ALPHAARG1, D3DTA_TEXTURE );
-			DX8Wrapper::Set_DX8_Texture_Stage_State( 0, D3DTSS_ALPHAOP,   D3DTOP_SELECTARG1 );
+            DX8Wrapper::Set_DX8_Texture(7, nullptr);
+            DX8Wrapper::Set_DX8_Texture_Stage_State(7, D3DTSS_COLOROP, D3DTOP_SELECTARG1);
+            DX8Wrapper::Set_DX8_Texture_Stage_State(7, D3DTSS_TEXCOORDINDEX, 7);
+            DX8Wrapper::Set_DX8_Texture_Stage_State(7, D3DTSS_COLORARG1, D3DTA_TFACTOR);
+            DX8Wrapper::Set_DX8_Texture_Stage_State(7, D3DTSS_COLORARG2, D3DTA_TFACTOR);
+            DX8Wrapper::Set_DX8_Texture_Stage_State(7, D3DTSS_ALPHAOP, D3DTOP_SELECTARG1);
+            DX8Wrapper::Set_DX8_Texture_Stage_State(7, D3DTSS_ALPHAARG1, D3DTA_TFACTOR);
+            DX8Wrapper::Set_DX8_Texture_Stage_State(7, D3DTSS_ALPHAARG2, D3DTA_TFACTOR);
+        } else {
+            DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_COLORARG1, D3DTA_TEXTURE);
+            DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_COLOROP, D3DTOP_SELECTARG1);
+            DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_ALPHAARG1, D3DTA_TEXTURE);
+            DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_ALPHAOP, D3DTOP_SELECTARG1);
 
-			DX8Wrapper::Set_DX8_Texture_Stage_State( 1, D3DTSS_COLORARG1, D3DTA_TEXTURE );
-			DX8Wrapper::Set_DX8_Texture_Stage_State( 1, D3DTSS_COLOROP,   D3DTOP_MODULATE );
-			DX8Wrapper::Set_DX8_Texture_Stage_State( 1, D3DTSS_COLORARG2, D3DTA_CURRENT );
-			DX8Wrapper::Set_DX8_Texture_Stage_State( 1, D3DTSS_ALPHAARG1, D3DTA_TEXTURE );
-			DX8Wrapper::Set_DX8_Texture_Stage_State( 1, D3DTSS_ALPHAOP,   D3DTOP_SELECTARG1 );
-		}
-	}
+            DX8Wrapper::Set_DX8_Texture_Stage_State(1, D3DTSS_COLORARG1, D3DTA_TEXTURE);
+            DX8Wrapper::Set_DX8_Texture_Stage_State(1, D3DTSS_COLOROP, D3DTOP_MODULATE);
+            DX8Wrapper::Set_DX8_Texture_Stage_State(1, D3DTSS_COLORARG2, D3DTA_CURRENT);
+            DX8Wrapper::Set_DX8_Texture_Stage_State(1, D3DTSS_ALPHAARG1, D3DTA_TEXTURE);
+            DX8Wrapper::Set_DX8_Texture_Stage_State(1, D3DTSS_ALPHAOP, D3DTOP_SELECTARG1);
+        }
+    }
 }
-
 
 /******************************************************************************
 						LightMapTerrainTextureClass
@@ -534,15 +522,16 @@ void AlphaTerrainTextureClass::Apply(unsigned int stage)
 /** Constructor. Calls parent constructor to load the .tga texture. */
 //=============================================================================
 LightMapTerrainTextureClass::LightMapTerrainTextureClass(AsciiString name, MipCountType mipLevelCount) :
-TextureClass(name.isEmpty()?"TSNoiseUrb.tga":name.str(),name.isEmpty()?"TSNoiseUrb.tga":name.str(), mipLevelCount )
-{
-	Get_Filter().Set_Min_Filter(TextureFilterClass::FILTER_TYPE_BEST);
-	Get_Filter().Set_Mag_Filter(TextureFilterClass::FILTER_TYPE_BEST);
-	Get_Filter().Set_U_Addr_Mode(TextureFilterClass::TEXTURE_ADDRESS_REPEAT);
-	Get_Filter().Set_V_Addr_Mode(TextureFilterClass::TEXTURE_ADDRESS_REPEAT);
+    TextureClass(name.isEmpty() ? "TSNoiseUrb.tga" : name.str(),
+                 name.isEmpty() ? "TSNoiseUrb.tga" : name.str(),
+                 mipLevelCount) {
+    Get_Filter().Set_Min_Filter(TextureFilterClass::FILTER_TYPE_BEST);
+    Get_Filter().Set_Mag_Filter(TextureFilterClass::FILTER_TYPE_BEST);
+    Get_Filter().Set_U_Addr_Mode(TextureFilterClass::TEXTURE_ADDRESS_REPEAT);
+    Get_Filter().Set_V_Addr_Mode(TextureFilterClass::TEXTURE_ADDRESS_REPEAT);
 }
 
-#define STRETCH_FACTOR ((float)(1/(63.0*MAP_XY_FACTOR/2))) /* covers 63/2 tiles */
+#define STRETCH_FACTOR ((float)(1 / (63.0 * MAP_XY_FACTOR / 2))) /* covers 63/2 tiles */
 
 //=============================================================================
 // LightMapTerrainTextureClass::Apply
@@ -558,10 +547,9 @@ Also, texture is mapped using the x/y coordinates of the map, saving us
 yet another set of uv coordinates.
 (standard D3D setup, but beyond the scope of W3D). */
 //=============================================================================
-void LightMapTerrainTextureClass::Apply(unsigned int stage)
-{
-	TextureClass::Apply(stage);
-#if 0 // obsolete [4/1/2003]
+void LightMapTerrainTextureClass::Apply(unsigned int stage) {
+    TextureClass::Apply(stage);
+#if 0  // obsolete [4/1/2003]
 	// Do the base apply.
 	/* previous setup */
 	if (TheGlobalData && TheGlobalData->m_trilinearTerrainTex) {
@@ -622,14 +610,6 @@ void LightMapTerrainTextureClass::Apply(unsigned int stage)
 #endif
 }
 
-
-
-
-
-
-
-
-
 /******************************************************************************
 						AlphaEdgeTextureClass
 ******************************************************************************/
@@ -641,114 +621,114 @@ void LightMapTerrainTextureClass::Apply(unsigned int stage)
 * AlphaEdgeTextureClass - Generates the alpha edge blending for terrain.
 *
 */
-AlphaEdgeTextureClass::AlphaEdgeTextureClass( int height, MipCountType mipLevelCount) :
-//	TextureClass("EdgingTemplate.tga","EdgingTemplate.tga", mipLevelCount )
-	TextureClass(TheTerrainTextureWidth, terrainAtlasDeviceHeight(height), WW3D_FORMAT_A8R8G8B8, mipLevelCount ),
-	fullWidthHeight(height)
-{
+AlphaEdgeTextureClass::AlphaEdgeTextureClass(int height, MipCountType mipLevelCount) :
+    //	TextureClass("EdgingTemplate.tga","EdgingTemplate.tga", mipLevelCount )
+    TextureClass(TheTerrainTextureWidth, terrainAtlasDeviceHeight(height), WW3D_FORMAT_A8R8G8B8, mipLevelCount),
+    fullWidthHeight(height) {}
 
+int AlphaEdgeTextureClass::update256(WorldHeightMap* htMap) {
+    return 1;
 }
 
-int AlphaEdgeTextureClass::update256(WorldHeightMap *htMap)
-{
-	return 1;
+int AlphaEdgeTextureClass::update(WorldHeightMap* htMap) {
+    // D3DTexture is our texture;
+
+    IDirect3DSurface8* surface_level;
+    D3DSURFACE_DESC surface_desc;
+    D3DLOCKED_RECT locked_rect;
+    // GeneralsX @bugfix fnc12 07/12/2026 The D3D texture is missing when its creation failed (the 32-bit Windows
+    // game ran out of address space for the terrain atlas: a campaign's second mission crashed here). Without it
+    // the terrain has no texture, but the game goes on instead of reading through a null pointer.
+    if (Peek_D3D_Texture() == nullptr) {
+        fprintf(stderr,
+                "[GeneralsX] AlphaEdgeTextureClass::update: no D3D texture (its creation failed), the terrain stays "
+                "untextured\n");
+        fflush(stderr);
+        return 0;
+    }
+    DX8_ErrorCode(Peek_D3D_Texture()->GetSurfaceLevel(0, &surface_level));
+    DX8_ErrorCode(surface_level->GetDesc(&surface_desc));
+    // GeneralsX @feature fnc12 08/12/2026 The edge atlas is TheTerrainTextureWidth wide too (see
+    // TerrainTextureClass::update). Its pixels are taken from the full tile every reduction-th pixel and not
+    // from a box filtered mip level: the alpha comes from exact black and white pixels of the edge tiles, which
+    // averaging would blur into grey. A device that made it narrower than asked (before, the tiles were written
+    // past its end) gets no tiles.
+    const Int reduction = terrainAtlasReduction();
+    if ((Int)surface_desc.Width != TheTerrainTextureWidth) {
+        surface_level->Release();
+        return 0;
+    }
+    DX8_ErrorCode(surface_level->LockRect(&locked_rect, nullptr, 0));
+
+    Int tilePixelExtent = TILE_PIXEL_EXTENT / reduction;  // blend tiles are 1/4 tiles.
+
+    if (surface_desc.Format == D3DFMT_A8R8G8B8) {
+#if 1
+#if 1
+        Int cellX, cellY;
+        for (cellX = 0; (UnsignedInt)cellX < surface_desc.Width; cellX++) {
+            for (cellY = 0; cellY < surface_desc.Height; cellY++) {
+                UnsignedByte* pBGR = ((UnsignedByte*)locked_rect.pBits) + (cellY * surface_desc.Width + cellX) * 4;
+                pBGR[2] = 255 - cellY * reduction / 2;
+                pBGR[0] = cellX * reduction / 2;
+                pBGR[3] = 128;  // alpha.
+            }
+        }
+#endif
+#if 1
+        Int tileNdx;
+        Int pixelBytes = 4;
+        for (tileNdx = 0; tileNdx < htMap->m_numEdgeTiles; tileNdx++) {
+            TileData* pTile = htMap->getEdgeTile(tileNdx);
+            if (!pTile) {
+                continue;
+            }
+            ICoord2D position = pTile->m_tileLocationInTexture;
+            if (position.x <= 0) {
+                continue;  // all real edge offsets start at 4.  jba.
+            }
+            Int i, j;
+            Int column = position.x / reduction;
+            for (j = 0; j < tilePixelExtent; j++) {
+                Int row = position.y / reduction + j;
+                UnsignedByte* pBGR = pTile->getRGBDataForWidth(TILE_PIXEL_EXTENT);
+                pBGR += (TILE_PIXEL_EXTENT - 1 - j * reduction) * TILE_BYTES_PER_PIXEL *
+                        TILE_PIXEL_EXTENT;  // invert to match.
+                UnsignedByte* pBGRX = ((UnsignedByte*)locked_rect.pBits) + (row)*surface_desc.Width * pixelBytes;
+                pBGRX += column * pixelBytes;
+
+                for (i = 0; i < tilePixelExtent; i++) {
+                    pBGRX[0] = pBGR[0];  //r
+                    pBGRX[1] = pBGR[1];  //g
+                    pBGRX[2] = pBGR[2];  //b
+                    if (pBGR[0] == 0 && pBGR[1] == 0 && pBGR[2] == 0) {
+                        pBGRX[3] = 0x80;
+                    } else if (pBGR[0] == 0xff && pBGR[1] == 0xff && pBGR[2] == 0xff) {
+                        pBGRX[3] = 0x00;
+                    } else {
+                        pBGRX[3] = 0xff;
+                    }
+
+                    pBGRX += pixelBytes;
+                    pBGR += TILE_BYTES_PER_PIXEL * reduction;
+                }
+            }
+        }
+#endif
+#endif
+    }
+    surface_level->UnlockRect();
+    surface_level->Release();
+    DX8_ErrorCode(D3DXFilterTexture(Peek_D3D_Texture(), nullptr, 0, D3DX_FILTER_BOX));
+    // The height in full-width pixels, which the texture coordinates are computed in (at the full width the
+    // texture's own height).
+    return reduction == 1 ? surface_desc.Height : this->fullWidthHeight;
 }
 
-int AlphaEdgeTextureClass::update(WorldHeightMap *htMap)
-{
-	// D3DTexture is our texture;
-
-	IDirect3DSurface8 *surface_level;
-	D3DSURFACE_DESC surface_desc;
-	D3DLOCKED_RECT locked_rect;
-	// GeneralsX @bugfix fnc12 07/12/2026 The D3D texture is missing when its creation failed (the 32-bit Windows
-	// game ran out of address space for the terrain atlas: a campaign's second mission crashed here). Without it
-	// the terrain has no texture, but the game goes on instead of reading through a null pointer.
-	if (Peek_D3D_Texture() == nullptr) {
-		fprintf(stderr, "[GeneralsX] AlphaEdgeTextureClass::update: no D3D texture (its creation failed), the terrain stays untextured\n");
-		fflush(stderr);
-		return 0;
-	}
-	DX8_ErrorCode(Peek_D3D_Texture()->GetSurfaceLevel(0, &surface_level));
-	DX8_ErrorCode(surface_level->GetDesc(&surface_desc));
-	// GeneralsX @feature fnc12 08/12/2026 The edge atlas is TheTerrainTextureWidth wide too (see
-	// TerrainTextureClass::update). Its pixels are taken from the full tile every reduction-th pixel and not
-	// from a box filtered mip level: the alpha comes from exact black and white pixels of the edge tiles, which
-	// averaging would blur into grey. A device that made it narrower than asked (before, the tiles were written
-	// past its end) gets no tiles.
-	const Int reduction = terrainAtlasReduction();
-	if ((Int)surface_desc.Width != TheTerrainTextureWidth) {
-		surface_level->Release();
-		return 0;
-	}
-	DX8_ErrorCode(surface_level->LockRect(&locked_rect, nullptr, 0));
-
-	Int tilePixelExtent = TILE_PIXEL_EXTENT/reduction; // blend tiles are 1/4 tiles.
-
-	if (surface_desc.Format == D3DFMT_A8R8G8B8) {
-#if 1
-#if 1
-		Int cellX, cellY;
-		for (cellX = 0; (UnsignedInt)cellX < surface_desc.Width; cellX++) {
-			for (cellY = 0; cellY < surface_desc.Height; cellY++) {
-				UnsignedByte *pBGR = ((UnsignedByte *)locked_rect.pBits)+(cellY*surface_desc.Width+cellX)*4;
-				pBGR[2] = 255-cellY*reduction/2;
-				pBGR[0] = cellX*reduction/2;
-				pBGR[3] = 128;  // alpha.
-			}
-		}
-#endif
-#if 1
-		Int tileNdx;
-		Int pixelBytes = 4;
-		for (tileNdx=0; tileNdx < htMap->m_numEdgeTiles; tileNdx++) {
-			TileData *pTile = htMap->getEdgeTile(tileNdx);
-			if (!pTile) continue;
-			ICoord2D position = pTile->m_tileLocationInTexture;
-			if (position.x<=0) continue; // all real edge offsets start at 4.  jba.
-			Int i,j;
-			Int column = position.x/reduction;
-			for (j=0; j<tilePixelExtent; j++) {
-				Int row = position.y/reduction+j;
-				UnsignedByte *pBGR = pTile->getRGBDataForWidth(TILE_PIXEL_EXTENT);
-				pBGR += (TILE_PIXEL_EXTENT-1-j*reduction)*TILE_BYTES_PER_PIXEL*TILE_PIXEL_EXTENT; // invert to match.
-				UnsignedByte *pBGRX = ((UnsignedByte*)locked_rect.pBits) +
-							(row)*surface_desc.Width*pixelBytes;
-				pBGRX += column*pixelBytes;
-
-				for (i=0; i<tilePixelExtent; i++) {
-					pBGRX[0] = pBGR[0];  //r
-					pBGRX[1] = pBGR[1];	//g
-					pBGRX[2] = pBGR[2];	//b
-					if (pBGR[0]==0 && pBGR[1]==0 && pBGR[2]==0) {
-						pBGRX[3] = 0x80;
-					} else if (pBGR[0]==0xff && pBGR[1]==0xff && pBGR[2]==0xff) {
-						pBGRX[3] = 0x00;
-					}	else {
-						pBGRX[3] = 0xff;
-					}
-
-					pBGRX += pixelBytes;
-					pBGR += TILE_BYTES_PER_PIXEL*reduction;
-				}
-			}
-		}
-#endif
-#endif
-	}
-	surface_level->UnlockRect();
-	surface_level->Release();
-	DX8_ErrorCode(D3DXFilterTexture(Peek_D3D_Texture(), nullptr, 0, D3DX_FILTER_BOX));
-	// The height in full-width pixels, which the texture coordinates are computed in (at the full width the
-	// texture's own height).
-	return reduction == 1 ? surface_desc.Height : this->fullWidthHeight;
-}
-
-void AlphaEdgeTextureClass::Apply(unsigned int stage)
-{
-	// Do the base apply.
-	TextureClass::Apply(stage);
-#if 0 // obsolete [4/1/2003]
+void AlphaEdgeTextureClass::Apply(unsigned int stage) {
+    // Do the base apply.
+    TextureClass::Apply(stage);
+#if 0  // obsolete [4/1/2003]
 
 	if (TheGlobalData && (TheGlobalData->m_bilinearTerrainTex || TheGlobalData->m_trilinearTerrainTex)) {
 		DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_MINFILTER, D3DTEXF_LINEAR);
@@ -801,7 +781,6 @@ void AlphaEdgeTextureClass::Apply(unsigned int stage)
 #endif
 }
 
-
 /******************************************************************************
 						CloudMapTerrainTextureClass
 ******************************************************************************/
@@ -817,15 +796,13 @@ up the "sliding" parameters for the clouds to slide over the terrain. */
 //=============================================================================
 //@todo - Allow adjustment of the cloud slide rate, and lose the hard coded "cloudmap.tga"
 CloudMapTerrainTextureClass::CloudMapTerrainTextureClass(MipCountType mipLevelCount) :
-	TextureClass("TSCloudMed.tga","TSCloudMed.tga", mipLevelCount )
-{
-	Get_Filter().Set_Mip_Mapping( TextureFilterClass::FILTER_TYPE_FAST );
-	m_xSlidePerSecond = -0.02f;
-	m_ySlidePerSecond =  1.50f * m_xSlidePerSecond;
-	m_curTick = 0;
-	m_xOffset = 0;
-	m_yOffset = 0;
-
+    TextureClass("TSCloudMed.tga", "TSCloudMed.tga", mipLevelCount) {
+    Get_Filter().Set_Mip_Mapping(TextureFilterClass::FILTER_TYPE_FAST);
+    m_xSlidePerSecond = -0.02f;
+    m_ySlidePerSecond = 1.50f * m_xSlidePerSecond;
+    m_curTick = 0;
+    m_xOffset = 0;
+    m_yOffset = 0;
 }
 
 //=============================================================================
@@ -842,13 +819,11 @@ Also, texture is mapped using the x/y coordinates of the map, saving us
 yet another set of uv coordinates.
 (standard D3D setup, but beyond the scope of W3D). */
 //=============================================================================
-void CloudMapTerrainTextureClass::Apply(unsigned int stage)
-{
+void CloudMapTerrainTextureClass::Apply(unsigned int stage) {
 
-
-	// Do the base apply.
-	TextureClass::Apply(stage);
-#if 0   // obsolete
+    // Do the base apply.
+    TextureClass::Apply(stage);
+#if 0  // obsolete
 	/* previous setup */
 	if (TheGlobalData && TheGlobalData->m_trilinearTerrainTex) {
 		DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_MIPFILTER, D3DTEXF_LINEAR);
@@ -932,50 +907,47 @@ void CloudMapTerrainTextureClass::Apply(unsigned int stage)
 /** Cleans up any custom settings to the texturing pipeline that may not be
 understood by w3d. */
 //=============================================================================
-void CloudMapTerrainTextureClass::restore()
-{
-	DX8Wrapper::Set_DX8_Texture_Stage_State( 0, D3DTSS_COLORARG1, D3DTA_TEXTURE );
-	DX8Wrapper::Set_DX8_Texture_Stage_State( 0, D3DTSS_COLORARG2, D3DTA_DIFFUSE );
-	DX8Wrapper::Set_DX8_Texture_Stage_State( 0, D3DTSS_COLOROP,   D3DTOP_MODULATE );
-	DX8Wrapper::Set_DX8_Texture_Stage_State( 0, D3DTSS_ALPHAOP,   D3DTOP_DISABLE );
+void CloudMapTerrainTextureClass::restore() {
+    DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_COLORARG1, D3DTA_TEXTURE);
+    DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_COLORARG2, D3DTA_DIFFUSE);
+    DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_COLOROP, D3DTOP_MODULATE);
+    DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_ALPHAOP, D3DTOP_DISABLE);
 
-	DX8Wrapper::Set_DX8_Texture_Stage_State( 0, D3DTSS_ADDRESSU, D3DTADDRESS_WRAP);
-	DX8Wrapper::Set_DX8_Texture_Stage_State( 0, D3DTSS_ADDRESSV, D3DTADDRESS_WRAP);
-	DX8Wrapper::Set_DX8_Texture_Stage_State( 0, D3DTSS_TEXCOORDINDEX, 0 );
-	DX8Wrapper::Set_DX8_Texture_Stage_State( 0, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_DISABLE);
+    DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_ADDRESSU, D3DTADDRESS_WRAP);
+    DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_ADDRESSV, D3DTADDRESS_WRAP);
+    DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_TEXCOORDINDEX, 0);
+    DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_DISABLE);
 
-	DX8Wrapper::Set_DX8_Texture_Stage_State( 1, D3DTSS_COLORARG1, D3DTA_TEXTURE );
-	DX8Wrapper::Set_DX8_Texture_Stage_State( 1, D3DTSS_COLORARG2, D3DTA_DIFFUSE );
-	DX8Wrapper::Set_DX8_Texture_Stage_State( 1, D3DTSS_COLOROP,   D3DTOP_MODULATE );
-	DX8Wrapper::Set_DX8_Texture_Stage_State( 1, D3DTSS_ALPHAOP,   D3DTOP_DISABLE );
+    DX8Wrapper::Set_DX8_Texture_Stage_State(1, D3DTSS_COLORARG1, D3DTA_TEXTURE);
+    DX8Wrapper::Set_DX8_Texture_Stage_State(1, D3DTSS_COLORARG2, D3DTA_DIFFUSE);
+    DX8Wrapper::Set_DX8_Texture_Stage_State(1, D3DTSS_COLOROP, D3DTOP_MODULATE);
+    DX8Wrapper::Set_DX8_Texture_Stage_State(1, D3DTSS_ALPHAOP, D3DTOP_DISABLE);
 
-	DX8Wrapper::Set_DX8_Texture_Stage_State( 1, D3DTSS_ADDRESSU, D3DTADDRESS_WRAP);
-	DX8Wrapper::Set_DX8_Texture_Stage_State( 1, D3DTSS_ADDRESSV, D3DTADDRESS_WRAP);
-	DX8Wrapper::Set_DX8_Texture_Stage_State( 1, D3DTSS_TEXCOORDINDEX, 0 );
-	DX8Wrapper::Set_DX8_Texture_Stage_State( 1, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_DISABLE);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_ALPHABLENDENABLE,false);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_SRCBLEND,D3DBLEND_SRCALPHA);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_DESTBLEND,D3DBLEND_INVSRCALPHA);
+    DX8Wrapper::Set_DX8_Texture_Stage_State(1, D3DTSS_ADDRESSU, D3DTADDRESS_WRAP);
+    DX8Wrapper::Set_DX8_Texture_Stage_State(1, D3DTSS_ADDRESSV, D3DTADDRESS_WRAP);
+    DX8Wrapper::Set_DX8_Texture_Stage_State(1, D3DTSS_TEXCOORDINDEX, 0);
+    DX8Wrapper::Set_DX8_Texture_Stage_State(1, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_DISABLE);
+    DX8Wrapper::Set_DX8_Render_State(D3DRS_ALPHABLENDENABLE, false);
+    DX8Wrapper::Set_DX8_Render_State(D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
+    DX8Wrapper::Set_DX8_Render_State(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
 
+    if (TheGlobalData && !TheGlobalData->m_multiPassTerrain) {
+        ///@todo: Remove 8-Stage Nvidia hack after drivers are fixed.
+        //This method is a backdoor specific to Nvidia based cards.  It will fail on
+        //other hardware.  Allows single pass blend of 2 textures and post modulate diffuse.
+        Int i;
+        for (i = 0; i < 8; i++) {
+            DX8Wrapper::Set_DX8_Texture_Stage_State(i, D3DTSS_COLOROP, D3DTOP_DISABLE);
+            DX8Wrapper::Set_DX8_Texture_Stage_State(i, D3DTSS_TEXCOORDINDEX, i);
+            DX8Wrapper::Set_DX8_Texture_Stage_State(i, D3DTSS_COLORARG1, D3DTA_TEXTURE);
+            DX8Wrapper::Set_DX8_Texture_Stage_State(i, D3DTSS_COLORARG2, D3DTA_DIFFUSE);
+            DX8Wrapper::Set_DX8_Texture_Stage_State(i, D3DTSS_ALPHAOP, D3DTOP_DISABLE);
+            DX8Wrapper::Set_DX8_Texture_Stage_State(i, D3DTSS_ALPHAARG1, D3DTA_TEXTURE);
+            DX8Wrapper::Set_DX8_Texture_Stage_State(i, D3DTSS_ALPHAARG2, D3DTA_DIFFUSE);
 
-	if (TheGlobalData && !TheGlobalData->m_multiPassTerrain)
-	{
-		///@todo: Remove 8-Stage Nvidia hack after drivers are fixed.
-		//This method is a backdoor specific to Nvidia based cards.  It will fail on
-		//other hardware.  Allows single pass blend of 2 textures and post modulate diffuse.
-		Int i;
-		for (i=0; i<8; i++) {
-			DX8Wrapper::Set_DX8_Texture_Stage_State( i, D3DTSS_COLOROP, D3DTOP_DISABLE);
-			DX8Wrapper::Set_DX8_Texture_Stage_State( i, D3DTSS_TEXCOORDINDEX, i);
-			DX8Wrapper::Set_DX8_Texture_Stage_State( i, D3DTSS_COLORARG1, D3DTA_TEXTURE);
-			DX8Wrapper::Set_DX8_Texture_Stage_State( i, D3DTSS_COLORARG2, D3DTA_DIFFUSE);
-			DX8Wrapper::Set_DX8_Texture_Stage_State( i, D3DTSS_ALPHAOP,   D3DTOP_DISABLE);
-			DX8Wrapper::Set_DX8_Texture_Stage_State( i, D3DTSS_ALPHAARG1, D3DTA_TEXTURE);
-			DX8Wrapper::Set_DX8_Texture_Stage_State( i, D3DTSS_ALPHAARG2, D3DTA_DIFFUSE);
-
-			DX8Wrapper::Set_DX8_Texture(i, nullptr);
-		}
-	}
+            DX8Wrapper::Set_DX8_Texture(i, nullptr);
+        }
+    }
 }
 
 /******************************************************************************
@@ -992,11 +964,10 @@ void CloudMapTerrainTextureClass::restore()
 //=============================================================================
 /// @todo - get "EXScorch01.tga" from not hard coded location.
 ScorchTextureClass::ScorchTextureClass(MipCountType mipLevelCount) :
-	TextureClass("EXScorch01.tga","EXScorch01.tga", mipLevelCount )
+    TextureClass("EXScorch01.tga", "EXScorch01.tga", mipLevelCount)
 // Hack to disable texture reduction.
 //	TextureClass("EXScorch01.tga","EXScorch01.tga", mipLevelCount,WW3D_FORMAT_UNKNOWN,true,false)
-{
-}
+{}
 
 //=============================================================================
 // ScorchTextureClass::Apply
@@ -1006,40 +977,37 @@ The ScorchTextureClass is applied by iteself, as it's mesh is a subset of the
 terrain mesh.
 (standard D3D setup, but beyond the scope of W3D). */
 //=============================================================================
-void ScorchTextureClass::Apply(unsigned int stage)
-{
-	// Do the base apply.
-	TextureClass::Apply(stage);
-	// Setup bilinear or trilinear filtering as specified in global data.
-	if (TheGlobalData && (TheGlobalData->m_bilinearTerrainTex || TheGlobalData->m_trilinearTerrainTex)) {
-		DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_MINFILTER, D3DTEXF_LINEAR);
-		DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_MAGFILTER, D3DTEXF_LINEAR);
-	} else {
-		DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_MINFILTER, D3DTEXF_POINT);
-		DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_MAGFILTER, D3DTEXF_POINT);
-	}
-	if (TheGlobalData && TheGlobalData->m_trilinearTerrainTex) {
-		DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_MIPFILTER, D3DTEXF_LINEAR);
-	} else {
-		DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_MIPFILTER, D3DTEXF_POINT);
-	}
+void ScorchTextureClass::Apply(unsigned int stage) {
+    // Do the base apply.
+    TextureClass::Apply(stage);
+    // Setup bilinear or trilinear filtering as specified in global data.
+    if (TheGlobalData && (TheGlobalData->m_bilinearTerrainTex || TheGlobalData->m_trilinearTerrainTex)) {
+        DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_MINFILTER, D3DTEXF_LINEAR);
+        DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_MAGFILTER, D3DTEXF_LINEAR);
+    } else {
+        DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_MINFILTER, D3DTEXF_POINT);
+        DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_MAGFILTER, D3DTEXF_POINT);
+    }
+    if (TheGlobalData && TheGlobalData->m_trilinearTerrainTex) {
+        DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_MIPFILTER, D3DTEXF_LINEAR);
+    } else {
+        DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_MIPFILTER, D3DTEXF_POINT);
+    }
 
-	DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_DISABLE);
-	DX8Wrapper::Set_DX8_Texture_Stage_State( 0, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
-	DX8Wrapper::Set_DX8_Texture_Stage_State( 0, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
-	// Now setup the texture pipeline.
+    DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_DISABLE);
+    DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
+    DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
+    // Now setup the texture pipeline.
 
-	DX8Wrapper::Set_DX8_Texture_Stage_State( 0, D3DTSS_COLORARG1, D3DTA_TEXTURE );
-	DX8Wrapper::Set_DX8_Texture_Stage_State( 0, D3DTSS_COLORARG2, D3DTA_DIFFUSE );
-	DX8Wrapper::Set_DX8_Texture_Stage_State( 0, D3DTSS_COLOROP,   D3DTOP_MODULATE );
-	DX8Wrapper::Set_DX8_Texture_Stage_State( 0, D3DTSS_ALPHAOP,   D3DTOP_SELECTARG1 );
-	DX8Wrapper::Set_DX8_Texture_Stage_State( 0, D3DTSS_TEXCOORDINDEX, 0 );
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_ALPHABLENDENABLE,true);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_SRCBLEND,D3DBLEND_SRCALPHA);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_DESTBLEND,D3DBLEND_INVSRCALPHA);
+    DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_COLORARG1, D3DTA_TEXTURE);
+    DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_COLORARG2, D3DTA_DIFFUSE);
+    DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_COLOROP, D3DTOP_MODULATE);
+    DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_ALPHAOP, D3DTOP_SELECTARG1);
+    DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_TEXCOORDINDEX, 0);
+    DX8Wrapper::Set_DX8_Render_State(D3DRS_ALPHABLENDENABLE, true);
+    DX8Wrapper::Set_DX8_Render_State(D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
+    DX8Wrapper::Set_DX8_Render_State(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
 
-	DX8Wrapper::Set_DX8_Texture_Stage_State( 1, D3DTSS_COLOROP,   D3DTOP_DISABLE );
-	DX8Wrapper::Set_DX8_Texture_Stage_State( 1, D3DTSS_ALPHAOP,   D3DTOP_DISABLE );
+    DX8Wrapper::Set_DX8_Texture_Stage_State(1, D3DTSS_COLOROP, D3DTOP_DISABLE);
+    DX8Wrapper::Set_DX8_Texture_Stage_State(1, D3DTSS_ALPHAOP, D3DTOP_DISABLE);
 }
-
-

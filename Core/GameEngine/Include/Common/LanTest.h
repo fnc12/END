@@ -86,94 +86,93 @@ class MapMetaData;
 //                                     or team (the 2v2 room puts the person on team 1 that way)
 // Output lines for it: "LAN_TEST lobby_game listed=..." (a joiner: the lobby's list entry of the game it joins),
 // "LAN_TEST room listed=... dedicated_host=yes|no" and "LAN_TEST slot ... shown=yes|no" at the start.
-class LanTest
-{
-public:
-	LanTestSettings settings;
+class LanTest {
+  public:
+    LanTestSettings settings;
 
-	Bool isRequested() const;
+    Bool isRequested() const;
 
-	// -headless: the lobby, the game and the result; returns the exit code.
-	Int runHeadless();
+    // -headless: the lobby, the game and the result; returns the exit code.
+    Int runHeadless();
 
-	// A windowed game (-lanTest without -headless), once per GameEngine::update: the real lobby menus are opened
-	// and driven as a player clicks them, then the game is watched like a headless one (the same output lines);
-	// with -lanTestQuit the game quits after the last frame.
-	void updateWindowed();
+    // A windowed game (-lanTest without -headless), once per GameEngine::update: the real lobby menus are opened
+    // and driven as a player clicks them, then the game is watched like a headless one (the same output lines);
+    // with -lanTestQuit the game quits after the last frame.
+    void updateWindowed();
 
-private:
-	// -onlineServer: join the END relay before the lobby; FALSE (after an error line) when it fails.
-	Bool connectOnline();
-	// -lanTestSignIn: sign in as an account and start connecting with its access token; FALSE (after an error line)
-	// when the sign-in failed.
-	Bool signInOnline(std::string_view url);
-	// The host's map: the -lanTestMap one (see LanTestSettings::map); nullptr when there is none.
-	const MapMetaData *findHostedMap(AsciiString &mapKey) const;
-	// The player's name in the lobby: -lanTestName, the bot's name for a signed-in host, else "Host" or "Joiner".
-	UnicodeString lobbyName() const;
-	// The "LAN_TEST network" line.
-	void printNetwork() const;
-	// GeneralsX @feature fnc12 13/12/2026 The "LAN_TEST memory" line: when (lobby, loaded, end), whether the headless
-	// game is slim (GlobalData::isHeadlessSlim), its resident memory and the peak so far (Common/ProcessMemory.h).
-	void printMemory(std::string_view when) const;
-	// One pass of the headless lobby; TRUE once the game is starting (TheNetwork exists).
-	Bool updateLobby();
-	// Host, or look for a game and join it.
-	void updateLobbyRequests();
-	// What the game options menu's init does, headless; TRUE once the game is starting.
-	Bool updateHeadlessGameOptions();
-	void updateHost(LANGameInfo &game);
-	void updateJoiner(LANGameInfo &game);
-	void setUpHostedGame(LANGameInfo &game);
-	void applySlotSettings(LANGameInfo &game);
-	Bool slotSettingsApplied(const LANGameInfo &game) const;
-	Int humanCount(const LANGameInfo &game) const;
-	void printGameStart(const LANGameInfo &game);
+  private:
+    // -onlineServer: join the END relay before the lobby; FALSE (after an error line) when it fails.
+    Bool connectOnline();
+    // -lanTestSignIn: sign in as an account and start connecting with its access token; FALSE (after an error line)
+    // when the sign-in failed.
+    Bool signInOnline(std::string_view url);
+    // The host's map: the -lanTestMap one (see LanTestSettings::map); nullptr when there is none.
+    const MapMetaData* findHostedMap(AsciiString& mapKey) const;
+    // The player's name in the lobby: -lanTestName, the bot's name for a signed-in host, else "Host" or "Joiner".
+    UnicodeString lobbyName() const;
+    // The "LAN_TEST network" line.
+    void printNetwork() const;
+    // GeneralsX @feature fnc12 13/12/2026 The "LAN_TEST memory" line: when (lobby, loaded, end), whether the headless
+    // game is slim (GlobalData::isHeadlessSlim), its resident memory and the peak so far (Common/ProcessMemory.h).
+    void printMemory(std::string_view when) const;
+    // One pass of the headless lobby; TRUE once the game is starting (TheNetwork exists).
+    Bool updateLobby();
+    // Host, or look for a game and join it.
+    void updateLobbyRequests();
+    // What the game options menu's init does, headless; TRUE once the game is starting.
+    Bool updateHeadlessGameOptions();
+    void updateHost(LANGameInfo& game);
+    void updateJoiner(LANGameInfo& game);
+    void setUpHostedGame(LANGameInfo& game);
+    void applySlotSettings(LANGameInfo& game);
+    Bool slotSettingsApplied(const LANGameInfo& game) const;
+    Int humanCount(const LANGameInfo& game) const;
+    void printGameStart(const LANGameInfo& game);
 
-	// The game after the start: TRUE when it ran all frames.
-	Bool runGame();
-	// The output lines of the running game, and whether it is over.
-	LanTestProgress observeGame();
-	// The last lines; returns the exit code.
-	Int printResult(Bool ranAllFrames) const;
-	void sendBotOrders(UnsignedInt frame);
-	void printPlayers() const;
-	void printCounts() const;
-	// -lanTestFrames 0: TRUE once one side has won; prints "LAN_TEST game_over ..." once.
-	Bool updateGameOver(UnsignedInt frame);
-	// GeneralsX @bugfix fnc12 13/12/2026 -lanTestFrames 0: TRUE once no human player is left in the game (each one
-	// disconnected or defeated); prints "LAN_TEST game_end reason=no_humans ..." once. A bot room's host would
-	// otherwise simulate the computers' war for hours after the person left an FFA or 2v2 game.
-	Bool updateNoHumansLeft(UnsignedInt frame);
+    // The game after the start: TRUE when it ran all frames.
+    Bool runGame();
+    // The output lines of the running game, and whether it is over.
+    LanTestProgress observeGame();
+    // The last lines; returns the exit code.
+    Int printResult(Bool ranAllFrames) const;
+    void sendBotOrders(UnsignedInt frame);
+    void printPlayers() const;
+    void printCounts() const;
+    // -lanTestFrames 0: TRUE once one side has won; prints "LAN_TEST game_over ..." once.
+    Bool updateGameOver(UnsignedInt frame);
+    // GeneralsX @bugfix fnc12 13/12/2026 -lanTestFrames 0: TRUE once no human player is left in the game (each one
+    // disconnected or defeated); prints "LAN_TEST game_end reason=no_humans ..." once. A bot room's host would
+    // otherwise simulate the computers' war for hours after the person left an FFA or 2v2 game.
+    Bool updateNoHumansLeft(UnsignedInt frame);
 
-	UnsignedInt lastRequestTime = 0;
-	UnsignedInt lastAcceptTime = 0;
-	UnsignedInt allJoinedTime = 0;
-	Bool gameCreated = FALSE;
-	Bool gameJoined = FALSE;
-	Bool slotsApplied = FALSE;
-	UnsignedInt startPressedTime = 0;
-	Bool hadMapBeforeStart = FALSE;
-	Bool sawCRCMismatch = FALSE;
-	UnsignedInt mismatchFrame = 0;
-	UnsignedInt startTime = 0;
-	UnsignedInt gameStartTime = 0;
-	UnsignedInt lastProgressTime = 0;
-	UnsignedInt lastFrame = 0;
-	UnsignedInt printedFrame = 0;
-	UnsignedInt endTime = 0;
-	UnsignedInt stalledMilliseconds = 0;
-	UnsignedInt loadedTime = 0;
-	Bool loaded = FALSE;
-	Bool lobbyOpened = FALSE;
-	Bool nameSet = FALSE;
-	Bool hostSetUp = FALSE;
-	Bool gameStartPrinted = FALSE;
-	Bool windowedDone = FALSE;
-	Bool surrendered = FALSE;
-	Bool gameOver = FALSE;
-	Bool noHumansLeft = FALSE;
-	Bool lobbyGamePrinted = FALSE;
+    UnsignedInt lastRequestTime = 0;
+    UnsignedInt lastAcceptTime = 0;
+    UnsignedInt allJoinedTime = 0;
+    Bool gameCreated = FALSE;
+    Bool gameJoined = FALSE;
+    Bool slotsApplied = FALSE;
+    UnsignedInt startPressedTime = 0;
+    Bool hadMapBeforeStart = FALSE;
+    Bool sawCRCMismatch = FALSE;
+    UnsignedInt mismatchFrame = 0;
+    UnsignedInt startTime = 0;
+    UnsignedInt gameStartTime = 0;
+    UnsignedInt lastProgressTime = 0;
+    UnsignedInt lastFrame = 0;
+    UnsignedInt printedFrame = 0;
+    UnsignedInt endTime = 0;
+    UnsignedInt stalledMilliseconds = 0;
+    UnsignedInt loadedTime = 0;
+    Bool loaded = FALSE;
+    Bool lobbyOpened = FALSE;
+    Bool nameSet = FALSE;
+    Bool hostSetUp = FALSE;
+    Bool gameStartPrinted = FALSE;
+    Bool windowedDone = FALSE;
+    Bool surrendered = FALSE;
+    Bool gameOver = FALSE;
+    Bool noHumansLeft = FALSE;
+    Bool lobbyGamePrinted = FALSE;
 };
 
 extern LanTest TheLanTest;

@@ -26,11 +26,10 @@
 #include <optional>
 #include <string>
 
-struct LanTestSlotSetting
-{
-	std::optional<std::string> faction; // "FactionAmerica", "Random", "Observer" (any case)
-	std::optional<int> startPosition;   // 0-based; -1: random (the item's 0)
-	std::optional<int> team;            // 0-based; -1: no team (the item's 0)
+struct LanTestSlotSetting {
+    std::optional<std::string> faction;  // "FactionAmerica", "Random", "Observer" (any case)
+    std::optional<int> startPosition;  // 0-based; -1: random (the item's 0)
+    std::optional<int> team;  // 0-based; -1: no team (the item's 0)
 
-	bool isObserver() const;
+    bool isObserver() const;
 };

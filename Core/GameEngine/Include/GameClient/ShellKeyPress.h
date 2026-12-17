@@ -25,11 +25,10 @@
 
 #include <string>
 
-struct ShellKeyPress
-{
-	// The name as written ("escape", "enter").
-	std::string keyName;
+struct ShellKeyPress {
+    // The name as written ("escape", "enter").
+    std::string keyName;
 
-	// The engine's key code (KeyDefs.h).
-	unsigned char key = 0;
+    // The engine's key code (KeyDefs.h).
+    unsigned char key = 0;
 };

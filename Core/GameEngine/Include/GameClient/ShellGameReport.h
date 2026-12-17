@@ -21,6 +21,4 @@
 
 #pragma once
 
-struct ShellGameReport
-{
-};
+struct ShellGameReport {};

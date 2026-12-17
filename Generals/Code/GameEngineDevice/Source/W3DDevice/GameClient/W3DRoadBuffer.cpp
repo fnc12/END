@@ -131,10 +131,12 @@ at 0,0, then the cross product can be interpreted as -1 means v2 is to the right
 
 static Int xpSign(const Vector2& v1, const Vector2& v2) {
     Real xpdct = v1.X * v2.Y - v1.Y * v2.X;
-    if (xpdct < 0)
+    if (xpdct < 0) {
         return -1;
-    if (xpdct > 0)
+    }
+    if (xpdct > 0) {
         return 1;
+    }
     return 0;
 }
 
@@ -256,12 +258,14 @@ void RoadSegment::SetVertexBuffer(VertexFormatXYZDUV1* vb, Int numVertex) {
     m_numVertex = 0;
 
     Vector3 verts[MAX_SEG_VERTEX];
-    if (numVertex < 1 || numVertex > MAX_SEG_VERTEX)
+    if (numVertex < 1 || numVertex > MAX_SEG_VERTEX) {
         return;
+    }
 
     m_vb = NEW VertexFormatXYZDUV1[numVertex];  // pool[]ify
-    if (!m_vb)
+    if (!m_vb) {
         return;
+    }
 
     m_numVertex = numVertex;
     memcpy(m_vb, vb, numVertex * sizeof(VertexFormatXYZDUV1));
@@ -285,12 +289,14 @@ void RoadSegment::SetIndexBuffer(UnsignedShort* ib, Int numIndex) {
     m_ib = nullptr;
     m_numIndex = 0;
 
-    if (numIndex < 1 || numIndex > MAX_SEG_INDEX)
+    if (numIndex < 1 || numIndex > MAX_SEG_INDEX) {
         return;
+    }
 
     m_ib = NEW UnsignedShort[numIndex];
-    if (!m_ib)
+    if (!m_ib) {
         return;
+    }
 
     m_numIndex = numIndex;
     memcpy(m_ib, ib, numIndex * sizeof(UnsignedShort));
@@ -302,10 +308,12 @@ void RoadSegment::SetIndexBuffer(UnsignedShort* ib, Int numIndex) {
 /** Copies vertex entries into destination_vb. */
 //=============================================================================
 Int RoadSegment::GetVertices(VertexFormatXYZDUV1* destination_vb, Int numToCopy) {
-    if (m_vb == nullptr || numToCopy < 1)
+    if (m_vb == nullptr || numToCopy < 1) {
         return (0);
-    if (numToCopy > m_numVertex)
+    }
+    if (numToCopy > m_numVertex) {
         return (0);
+    }
     memcpy(destination_vb, m_vb, numToCopy * sizeof(VertexFormatXYZDUV1));
     return (numToCopy);
 }
@@ -316,10 +324,12 @@ Int RoadSegment::GetVertices(VertexFormatXYZDUV1* destination_vb, Int numToCopy)
 /** Copies index entries into destination_ib. */
 //=============================================================================
 Int RoadSegment::GetIndices(UnsignedShort* destination_ib, Int numToCopy, Int offset) {
-    if (m_ib == nullptr || numToCopy < 1)
+    if (m_ib == nullptr || numToCopy < 1) {
         return (0);
-    if (numToCopy > m_numIndex)
+    }
+    if (numToCopy > m_numIndex) {
         return (0);
+    }
     Int i;
     for (i = 0; i < numToCopy; i++) {
         destination_ib[i] = m_ib[i] + offset;
@@ -486,8 +496,9 @@ void W3DRoadBuffer::loadH(RoadSegment* pRoad, Vector2 loc1, Vector2 loc2, Bool f
     corners[bottomRight] = corners[bottomLeft] + width;
     corners[topRight] = corners[bottomRight] + roadNormal;
     corners[topLeft] = corners[bottomLeft] + roadNormal;
-    if (flip)
+    if (flip) {
         roadNormal = -roadNormal;
+    }
     loadFloat4PtSection(pRoad, loc1, roadNormal, roadVector, corners, uOffset, vOffset, scale, scale);
 }
 
@@ -515,8 +526,9 @@ void W3DRoadBuffer::loadFloatSection(RoadSegment* pRoad,
     roadVector *= right;
 
     roadNormal.Normalize();
-    if (halfHeight < 0)
+    if (halfHeight < 0) {
         halfHeight = -halfHeight;
+    }
     roadNormal *= halfHeight;
 
     Vector2 roadLeft = roadVector;
@@ -584,11 +596,13 @@ void W3DRoadBuffer::loadFloat4PtSection(RoadSegment* pRoad,
     roadVector.Normalize();
     Vector2 curVector;
     Int uCount = (roadLen / MAP_XY_FACTOR) + 1;
-    if (uCount < 2)
+    if (uCount < 2) {
         uCount = 2;
+    }
     Int vCount = (2 * halfHeight / MAP_XY_FACTOR) + 1;
-    if (vCount < 2)
+    if (vCount < 2) {
         vCount = 2;
+    }
 
     const int maxRows = 100;
     typedef struct {
@@ -602,8 +616,9 @@ void W3DRoadBuffer::loadFloat4PtSection(RoadSegment* pRoad,
     } TColumn;
     const Int DIFFUSE_LIMIT = 25;  // if more than that, we tesselate :) jba.
 
-    if (vCount > maxRows)
+    if (vCount > maxRows) {
         vCount = maxRows;
+    }
     TColumn prevColumn, curColumn, nextColumn;
 
     prevColumn.deleted = true;
@@ -639,10 +654,12 @@ void W3DRoadBuffer::loadFloat4PtSection(RoadSegment* pRoad,
                 nextColumn.vtx[j] = origin + (uVector1 * jBarFactor * iFactor) + (uVector2 * jFactor * iFactor) +
                                     (vVector1 * iBarFactor * jFactor) + (vVector2 * iFactor * jFactor);
                 Real z = TheTerrainRenderObject->getMaxCellHeight(nextColumn.vtx[j].X, nextColumn.vtx[j].Y);
-                if (z < minHeight)
+                if (z < minHeight) {
                     minHeight = z;
-                if (z > maxHeight)
+                }
+                if (z > maxHeight) {
                     maxHeight = z;
+                }
                 nextColumn.vertexIndex[j] = -1;
                 nextColumn.vtx[j].Z = z;
                 Int diffuse = 0;
@@ -817,13 +834,15 @@ void W3DRoadBuffer::loadLit4PtSection(RoadSegment* pRoad,
         if (Spheres_Intersect(pRoad->getBounds(), bounds)) {
             lights[numLights] = pLight;
             numLights++;
-            if (numLights == maxLights)
+            if (numLights == maxLights) {
                 break;
+            }
         }
     }
 
-    if (numLights == 0)
+    if (numLights == 0) {
         return;
+    }
 
     TRoadSegInfo info;
     pRoad->GetRoadSegInfo(&info);
@@ -847,8 +866,9 @@ void W3DRoadBuffer::loadLit4PtSection(RoadSegment* pRoad,
     } TColumn;
     //	const Int DIFFUSE_LIMIT = 25; // if more than that, we tesselate :) jba.
 
-    if (vCount > maxRows)
+    if (vCount > maxRows) {
         vCount = maxRows;
+    }
     TColumn prevColumn, curColumn, nextColumn;
 
     prevColumn.deleted = true;
@@ -884,10 +904,12 @@ void W3DRoadBuffer::loadLit4PtSection(RoadSegment* pRoad,
                 nextColumn.vtx[j] = origin + (uVector1 * jBarFactor * iFactor) + (uVector2 * jFactor * iFactor) +
                                     (vVector1 * iBarFactor * jFactor) + (vVector2 * iFactor * jFactor);
                 Real z = TheTerrainRenderObject->getMaxCellHeight(nextColumn.vtx[j].X, nextColumn.vtx[j].Y);
-                if (z < minHeight)
+                if (z < minHeight) {
                     minHeight = z;
-                if (z > maxHeight)
+                }
+                if (z > maxHeight) {
                     maxHeight = z;
+                }
                 nextColumn.vertexIndex[j] = -1;
                 nextColumn.vtx[j].Z = z;
                 Int k;
@@ -960,19 +982,25 @@ void W3DRoadBuffer::loadLit4PtSection(RoadSegment* pRoad,
                         Vector3 offset = vtx - lightLoc;
                         double range, midRange;
                         lights[k]->Get_Far_Attenuation_Range(midRange, range);
-                        if (vtx.X < lightLoc.X - range)
+                        if (vtx.X < lightLoc.X - range) {
                             continue;
-                        if (vtx.X > lightLoc.X + range)
+                        }
+                        if (vtx.X > lightLoc.X + range) {
                             continue;
-                        if (vtx.Y < lightLoc.Y - range)
+                        }
+                        if (vtx.Y < lightLoc.Y - range) {
                             continue;
-                        if (vtx.Y > lightLoc.Y + range)
+                        }
+                        if (vtx.Y > lightLoc.Y + range) {
                             continue;
+                        }
                         Real dist = offset.Length();
-                        if (dist >= range)
+                        if (dist >= range) {
                             continue;
-                        if (midRange < 0.1)
+                        }
+                        if (midRange < 0.1) {
                             continue;
+                        }
 #if 1
                         factor = 1.0f - (dist - midRange) / (range - midRange);
 #else
@@ -991,10 +1019,12 @@ void W3DRoadBuffer::loadLit4PtSection(RoadSegment* pRoad,
                         lights[k]->Get_Diffuse(&diffuse);
                         Vector3 ambient;
                         lights[k]->Get_Ambient(&ambient);
-                        if (shade > 1.0)
+                        if (shade > 1.0) {
                             shade = 1.0;
-                        if (shade < 0.0f)
+                        }
+                        if (shade < 0.0f) {
                             shade = 0.0f;
+                        }
                         shadeR += shade * diffuse.X;
                         shadeG += shade * diffuse.Y;
                         shadeB += shade * diffuse.Z;
@@ -1003,18 +1033,24 @@ void W3DRoadBuffer::loadLit4PtSection(RoadSegment* pRoad,
                         shadeB += factor * ambient.Z;
                     }
                 }
-                if (shadeR > 1.0)
+                if (shadeR > 1.0) {
                     shadeR = 1.0;
-                if (shadeR < 0.0f)
+                }
+                if (shadeR < 0.0f) {
                     shadeR = 0.0f;
-                if (shadeG > 1.0)
+                }
+                if (shadeG > 1.0) {
                     shadeG = 1.0;
-                if (shadeG < 0.0f)
+                }
+                if (shadeG < 0.0f) {
                     shadeG = 0.0f;
-                if (shadeB > 1.0)
+                }
+                if (shadeB > 1.0) {
                     shadeB = 1.0;
-                if (shadeB < 0.0f)
+                }
+                if (shadeB < 0.0f) {
                     shadeB = 0.0f;
+                }
                 shadeR *= 255;
                 shadeG *= 255;
                 shadeB *= 255;
@@ -1349,10 +1385,12 @@ void W3DRoadBuffer::loadRoadSegment(UnsignedShort* ib, VertexFormatXYZDUV1* vb, 
         return;
     }
     Int curVertex = m_curNumRoadVertices;
-    if (curVertex + pRoad->GetNumVertex() >= m_maxRoadVertex)
+    if (curVertex + pRoad->GetNumVertex() >= m_maxRoadVertex) {
         return;
-    if (m_curNumRoadIndices + pRoad->GetNumIndex() >= m_maxRoadIndex)
+    }
+    if (m_curNumRoadIndices + pRoad->GetNumIndex() >= m_maxRoadIndex) {
         return;
+    }
     m_curNumRoadVertices += pRoad->GetVertices(vb + curVertex, pRoad->GetNumVertex());
     m_curNumRoadIndices += pRoad->GetIndices(ib + m_curNumRoadIndices, pRoad->GetNumIndex(), curVertex);
 }
@@ -1396,8 +1434,9 @@ void W3DRoadBuffer::moveRoadSegTo(Int fromNdx, Int toNdx) {
 #endif
         return;
     }
-    if (fromNdx == toNdx)
+    if (fromNdx == toNdx) {
         return;
+    }
     RoadSegment cur = m_roads[fromNdx];
     Int i;
     if (fromNdx < toNdx) {
@@ -1445,8 +1484,9 @@ void W3DRoadBuffer::checkLinkBefore(Int ndx) {
 #endif
             moveRoadSegTo(checkNdx, ndx);
             loc2 = m_roads[ndx].m_pt2.loc;
-            if (m_roads[ndx].m_pt2.count != 1)
+            if (m_roads[ndx].m_pt2.count != 1) {
                 return;
+            }
             endOfCurSeg++;
         } else if (m_roads[checkNdx].m_pt2.loc == loc2) {
 #ifdef RTS_DEBUG
@@ -1458,8 +1498,9 @@ void W3DRoadBuffer::checkLinkBefore(Int ndx) {
             flipTheRoad(&m_roads[checkNdx]);
             moveRoadSegTo(checkNdx, ndx);
             loc2 = m_roads[ndx].m_pt2.loc;
-            if (m_roads[ndx].m_pt2.count != 1)
+            if (m_roads[ndx].m_pt2.count != 1) {
                 return;
+            }
             endOfCurSeg++;
         } else {
             checkNdx++;
@@ -1498,8 +1539,9 @@ void W3DRoadBuffer::checkLinkAfter(Int ndx) {
             ndx++;
             moveRoadSegTo(checkNdx, ndx);
             loc1 = m_roads[ndx].m_pt1.loc;
-            if (m_roads[ndx].m_pt1.count != 1)
+            if (m_roads[ndx].m_pt1.count != 1) {
                 return;
+            }
         } else if (m_roads[checkNdx].m_pt1.loc == loc1) {
 #ifdef RTS_DEBUG
             DEBUG_ASSERTLOG(m_roads[checkNdx].m_pt1.count == 1, ("Wrong m_pt1.count."));
@@ -1511,8 +1553,9 @@ void W3DRoadBuffer::checkLinkAfter(Int ndx) {
             ndx++;
             moveRoadSegTo(checkNdx, ndx);
             loc1 = m_roads[ndx].m_pt1.loc;
-            if (m_roads[ndx].m_pt1.count != 1)
+            if (m_roads[ndx].m_pt1.count != 1) {
                 return;
+            }
         } else {
             checkNdx++;
         }
@@ -1633,10 +1676,12 @@ void W3DRoadBuffer::addMapObjects() {
 #ifdef RTS_DEBUG
             DEBUG_ASSERTLOG(pMapObj2 && pMapObj2->getFlag(FLAG_ROAD_POINT2), ("Bad Flag"));
 #endif
-            if (pMapObj2 == nullptr)
+            if (pMapObj2 == nullptr) {
                 break;
-            if (!pMapObj2->getFlag(FLAG_ROAD_POINT2))
+            }
+            if (!pMapObj2->getFlag(FLAG_ROAD_POINT2)) {
                 continue;
+            }
             Vector2 loc1, loc2;
             loc1.Set(pMapObj->getLocation()->x, pMapObj->getLocation()->y);
             loc2.Set(pMapObj2->getLocation()->x, pMapObj2->getLocation()->y);
@@ -1946,8 +1991,9 @@ void W3DRoadBuffer::insertTee(Vector2 loc, Int index1, Real scale) {
         // Do a not slanted tee.
         Real angle = (PI / 2);  // 90 degrees.
         Real xpdct = Vector3::Cross_Product_Z(Vector3(upVector.X, upVector.Y, 0), Vector3(decider.X, decider.Y, 0));
-        if (xpdct < 0)
+        if (xpdct < 0) {
             angle = -angle;
+        }
         upVector.Normalize();
         upVector *= 0.5 * scale;  // we are offseting one half road width.
         Vector2 teeVector(upVector);
@@ -2063,12 +2109,15 @@ Bool W3DRoadBuffer::insertY(Vector2 loc, Int index1, Real scale) {
     const Real cos30 = 0.866f;
     const Real cos45 = 0.707f;
 
-    if (dot12 < (-cos30))
+    if (dot12 < (-cos30)) {
         return false;  // Too close to a straigh line, do a straight side tee.
-    if (dot13 < (-cos30))
+    }
+    if (dot13 < (-cos30)) {
         return false;  // Too close to a straigh line, do a straight side tee.
-    if (dot32 < (-cos30))
+    }
+    if (dot32 < (-cos30)) {
         return false;  // Too close to a straigh line, to a straight side tee.
+    }
 
     Int s1 = 0;
     Int s2 = xpSign(v1, v2);
@@ -2168,8 +2217,9 @@ Bool W3DRoadBuffer::insertY(Vector2 loc, Int index1, Real scale) {
     pc3->last = true;
     pc3->count = 0;
 
-    if (m_numRoads >= m_maxRoadSegments)
+    if (m_numRoads >= m_maxRoadSegments) {
         return false;
+    }
     m_roads[m_numRoads].m_pt1.loc.Set(loc);
     m_roads[m_numRoads].m_pt2.loc.Set(loc + teeVector);
     m_roads[m_numRoads].m_pt1.last = true;  // if not, that one will clear flag in prior loop.
@@ -2386,8 +2436,9 @@ void W3DRoadBuffer::offset4Way(TRoadPt* pc1,
     Vector2 v3 = pr3->loc - loc;
     Real angle = (PI / 2);  // 90 degrees.
     Real xpdct = Vector3::Cross_Product_Z(Vector3(alignVector.X, alignVector.Y, 0), Vector3(v3.X, v3.Y, 0));
-    if (xpdct < 0)
+    if (xpdct < 0) {
         angle = -angle;
+    }
     Vector2 teeVector(alignVector);
     teeVector.Rotate(angle);
     pc3->loc = loc + teeVector;
@@ -2679,11 +2730,13 @@ Int W3DRoadBuffer::findCrossTypeJoinVector(Vector2 loc, Vector2* joinVector, Int
     Int i;
     for (i = 0; i < numRoadSegments; i++) {
         // we only want different road types.
-        if (m_roads[i].m_uniqueID == uniqueID)
+        if (m_roads[i].m_uniqueID == uniqueID) {
             continue;
+        }
         // Only join to straight line segments.
-        if (m_roads[i].m_type != SEGMENT)
+        if (m_roads[i].m_type != SEGMENT) {
             continue;
+        }
         Vector2 loc1, loc2;
         loc1 = m_roads[i].m_pt1.loc;
         loc2 = m_roads[i].m_pt2.loc;
@@ -2691,14 +2744,18 @@ Int W3DRoadBuffer::findCrossTypeJoinVector(Vector2 loc, Vector2* joinVector, Int
         bounds.lo.x = loc1.X;
         bounds.lo.y = loc1.Y;
         bounds.hi = bounds.lo;
-        if (bounds.lo.x > loc2.X)
+        if (bounds.lo.x > loc2.X) {
             bounds.lo.x = loc2.X;
-        if (bounds.lo.y > loc2.Y)
+        }
+        if (bounds.lo.y > loc2.Y) {
             bounds.lo.y = loc2.Y;
-        if (bounds.hi.x < loc2.X)
+        }
+        if (bounds.hi.x < loc2.X) {
             bounds.hi.x = loc2.X;
-        if (bounds.hi.y < loc2.Y)
+        }
+        if (bounds.hi.y < loc2.Y) {
             bounds.hi.y = loc2.Y;
+        }
         bounds.lo.x -= m_roads[i].m_scale / 2;
         bounds.lo.y -= m_roads[i].m_scale / 2;
         bounds.hi.x += m_roads[i].m_scale / 2;
@@ -2734,20 +2791,24 @@ Int W3DRoadBuffer::findCrossTypeJoinVector(Vector2 loc, Vector2* joinVector, Int
 void W3DRoadBuffer::adjustStacking(Int topUniqueID, Int bottomUniqueID) {
     Int i, j;
     for (i = 0; i < m_maxRoadTypes; i++) {
-        if (m_roadTypes[i].getUniqueID() == topUniqueID)
+        if (m_roadTypes[i].getUniqueID() == topUniqueID) {
             break;
+        }
     }
     DEBUG_ASSERTLOG(i < m_maxRoadTypes, ("***** Wrong unique id- john a should fix."));
-    if (i >= m_maxRoadTypes)
+    if (i >= m_maxRoadTypes) {
         return;
+    }
 
     for (j = 0; j < m_maxRoadTypes; j++) {
-        if (m_roadTypes[j].getUniqueID() == bottomUniqueID)
+        if (m_roadTypes[j].getUniqueID() == bottomUniqueID) {
             break;
+        }
     }
     DEBUG_ASSERTLOG(j < m_maxRoadTypes, ("***** Wrong unique id- john a should fix."));
-    if (j >= m_maxRoadTypes)
+    if (j >= m_maxRoadTypes) {
         return;
+    }
 
     if (m_roadTypes[i].getStacking() > m_roadTypes[j].getStacking()) {
         return;  // It's already on top.
@@ -3196,8 +3257,9 @@ void W3DRoadBuffer::allocateRoadBuffers() {
             Int id = road->getID();
             m_roadTypes[i++].loadTexture(road->getTexture(), id);
 #ifdef LOAD_TEST_ASSETS
-            if (m_maxUID < id)
+            if (m_maxUID < id) {
                 m_maxUID = id;
+            }
 #endif  // LOAD_TEST_ASSETS
         }
     }
@@ -3219,16 +3281,18 @@ void W3DRoadBuffer::allocateRoadBuffers() {
 //=============================================================================
 void W3DRoadBuffer::clearAllRoads() {
     Int i;
-    if (m_roads)
+    if (m_roads) {
         for (i = 0; i < m_numRoads; i++) {
             m_roads[i].SetIndexBuffer(nullptr, 0);
             m_roads[i].SetVertexBuffer(nullptr, 0);
         }
+    }
     m_numRoads = 0;
-    if (m_roadTypes)
+    if (m_roadTypes) {
         for (i = 0; i < m_maxRoadTypes; i++) {
             m_roadTypes[i].setStacking(0);  // Reset stacking orders
         }
+    }
 }
 //=============================================================================
 // W3DRoadBuffer::setMap
@@ -3317,10 +3381,12 @@ void W3DRoadBuffer::drawRoads(CameraClass* camera,
     W3DShaderManager::ShaderTypes st = W3DShaderManager::ST_ROAD_BASE;  //set default shader
     if (cloudTexture) {
         st = W3DShaderManager::ST_ROAD_BASE_NOISE1;
-        if (noiseTexture)
+        if (noiseTexture) {
             st = W3DShaderManager::ST_ROAD_BASE_NOISE12;
-    } else if (noiseTexture)
+        }
+    } else if (noiseTexture) {
         st = W3DShaderManager::ST_ROAD_BASE_NOISE2;
+    }
 
     Int devicePasses = 1;  //assume regular rendering
     //Find number of passes required to render current shader
@@ -3337,8 +3403,9 @@ void W3DRoadBuffer::drawRoads(CameraClass* camera,
             m_curUniqueID = m_roadTypes[i].getUniqueID();
             m_curRoadType = i;
             loadRoadsInVertexAndIndexBuffers();
-            if (m_roadTypes[i].getNumIndices() == 0)
+            if (m_roadTypes[i].getNumIndices() == 0) {
                 continue;
+            }
             if (wireframe) {
                 m_roadTypes[i].applyTexture();
                 DX8Wrapper::Set_Texture(0, nullptr);
@@ -3350,14 +3417,16 @@ void W3DRoadBuffer::drawRoads(CameraClass* camera,
             //DX8Wrapper::Set_Shader(detailShader); // shows clipping.
 #endif
             for (Int pass = 0; pass < devicePasses; pass++) {
-                if (!wireframe)
+                if (!wireframe) {
                     W3DShaderManager::setShader(st, pass);
+                }
                 //Draw all this road type.
                 DX8Wrapper::Draw_Triangles(0, m_roadTypes[i].getNumIndices() / 3, 0, m_roadTypes[i].getNumVertices());
             }
 
-            if (!wireframe)  //shader was applied at least once?
+            if (!wireframe) {  //shader was applied at least once?
                 W3DShaderManager::resetShader(st);
+            }
         }
     }
 

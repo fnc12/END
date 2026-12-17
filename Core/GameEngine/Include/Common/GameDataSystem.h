@@ -28,31 +28,32 @@
 #include <string_view>
 #include <vector>
 
-class GameDataSystem
-{
-public:
-	virtual ~GameDataSystem() = default;
+class GameDataSystem {
+  public:
+    virtual ~GameDataSystem() = default;
 
-	// nullopt when the variable is not set or empty.
-	virtual std::optional<std::string> environmentVariable(std::string_view name) const = 0;
+    // nullopt when the variable is not set or empty.
+    virtual std::optional<std::string> environmentVariable(std::string_view name) const = 0;
 
-	// A text value of a key under HKEY_CURRENT_USER or HKEY_LOCAL_MACHINE, as a 32-bit program reads it (the game
-	// is one on Windows: HKLM\\SOFTWARE is the WOW6432Node view there); nullopt when missing or not on Windows.
-	virtual std::optional<std::string> currentUserRegistryText(std::string_view keyPath, std::string_view valueName) const = 0;
-	virtual std::optional<std::string> localMachineRegistryText(std::string_view keyPath, std::string_view valueName) const = 0;
+    // A text value of a key under HKEY_CURRENT_USER or HKEY_LOCAL_MACHINE, as a 32-bit program reads it (the game
+    // is one on Windows: HKLM\\SOFTWARE is the WOW6432Node view there); nullopt when missing or not on Windows.
+    virtual std::optional<std::string> currentUserRegistryText(std::string_view keyPath,
+                                                               std::string_view valueName) const = 0;
+    virtual std::optional<std::string> localMachineRegistryText(std::string_view keyPath,
+                                                                std::string_view valueName) const = 0;
 
-	virtual bool fileExists(std::string_view path) const = 0;
+    virtual bool fileExists(std::string_view path) const = 0;
 
-	// The whole file; nullopt when it cannot be read.
-	virtual std::optional<std::string> readTextFile(std::string_view path) const = 0;
+    // The whole file; nullopt when it cannot be read.
+    virtual std::optional<std::string> readTextFile(std::string_view path) const = 0;
 
-	// The full paths of the folders right inside that folder (none when it does not exist).
-	virtual std::vector<std::string> subdirectories(std::string_view path) const = 0;
+    // The full paths of the folders right inside that folder (none when it does not exist).
+    virtual std::vector<std::string> subdirectories(std::string_view path) const = 0;
 
-	// The folder of the game's executable; empty when unknown.
-	virtual std::string executableDirectory() const = 0;
+    // The folder of the game's executable; empty when unknown.
+    virtual std::string executableDirectory() const = 0;
 
-	// GeneralsX @feature fnc12 10/12/2026 Writes the whole file atomically (a temporary file next to it, then renamed
-	// over it, so a crash never leaves half a file), making its folders first; false when it could not.
-	virtual bool writeTextFile(std::string_view path, std::string_view text) const = 0;
+    // GeneralsX @feature fnc12 10/12/2026 Writes the whole file atomically (a temporary file next to it, then renamed
+    // over it, so a crash never leaves half a file), making its folders first; false when it could not.
+    virtual bool writeTextFile(std::string_view path, std::string_view text) const = 0;
 };

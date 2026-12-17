@@ -32,23 +32,22 @@ class SidesList;
 // SkirmishScripts.scb. When every such script is in a group whose name starts with "[END additions]", the stock
 // scripts load as for a map without scripts and these groups (each on its own side) and the map's teams are added on
 // top of them, so a map can add computer player behaviour (building ships) without replacing the stock behaviour.
-class SkirmishScriptAdditions
-{
-public:
-	~SkirmishScriptAdditions();
+class SkirmishScriptAdditions {
+  public:
+    ~SkirmishScriptAdditions();
 
-	// Takes copies of the marked groups and the map's skirmish teams when every skirmish script of the map is marked;
-	// FALSE (and nothing taken) when not.
-	Bool collect(SidesList &sidesList);
+    // Takes copies of the marked groups and the map's skirmish teams when every skirmish script of the map is marked;
+    // FALSE (and nothing taken) when not.
+    Bool collect(SidesList& sidesList);
 
-	// After the stock scripts are loaded: each group appended to its side's scripts, each map team its side has added
-	// unless the stock scripts have a team of that name.
-	void apply(SidesList &sidesList);
+    // After the stock scripts are loaded: each group appended to its side's scripts, each map team its side has added
+    // unless the stock scripts have a team of that name.
+    void apply(SidesList& sidesList);
 
-private:
-	Bool isAdditionsGroup(const ScriptGroup &scriptGroup) const;
+  private:
+    Bool isAdditionsGroup(const ScriptGroup& scriptGroup) const;
 
-	std::vector<std::pair<AsciiString, ScriptGroup *> > groups; // player name, the group's copy (owned)
-	std::vector<Dict> teams;
-	Bool active = FALSE;
+    std::vector<std::pair<AsciiString, ScriptGroup*>> groups;  // player name, the group's copy (owned)
+    std::vector<Dict> teams;
+    Bool active = FALSE;
 };

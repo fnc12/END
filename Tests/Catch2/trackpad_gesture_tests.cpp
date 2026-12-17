@@ -86,8 +86,8 @@ TEST_CASE("Trackpad: list box rows follow the fingers in whole steps") {
 
 TEST_CASE("Trackpad: pan moves the camera so the terrain follows the fingers") {
     // Top-down camera, 2 world units per pixel, screen x = world x, screen y (down) = world -y.
-    const Vec2 perX = { 2.0f, 0.0f };
-    const Vec2 perY = { 0.0f, -2.0f };
+    const Vec2 perX = {2.0f, 0.0f};
+    const Vec2 perY = {0.0f, -2.0f};
 
     // Fingers (content) move 10 px right: the camera moves 20 world units left.
     Vec2 d = panCameraDelta(perX, perY, 10.0f, 0.0f, 1.0f);
@@ -107,8 +107,8 @@ TEST_CASE("Trackpad: pan moves the camera so the terrain follows the fingers") {
     CHECK(terrainMovedY == Approx(perX.y * dx + perY.y * dy));
 
     // A rotated camera (screen right = world +y) is handled by the measured Jacobian.
-    const Vec2 rotX = { 0.0f, 1.5f };
-    const Vec2 rotY = { 1.5f, 0.0f };
+    const Vec2 rotX = {0.0f, 1.5f};
+    const Vec2 rotY = {1.5f, 0.0f};
     d = panCameraDelta(rotX, rotY, 4.0f, 0.0f, 1.0f);
     CHECK(d.x == Approx(0.0f));
     CHECK(d.y == Approx(-6.0f));
@@ -119,13 +119,13 @@ TEST_CASE("Trackpad: pan moves the camera so the terrain follows the fingers") {
 }
 
 TEST_CASE("Trackpad: the pan Jacobian from two terrain probes") {
-    const Vec2 a = { 100.0f, 200.0f };
-    const Vec2 b = { 164.0f, 200.0f };
+    const Vec2 a = {100.0f, 200.0f};
+    const Vec2 b = {164.0f, 200.0f};
     Vec2 j = worldPerPixel(a, b, 32.0f);
     CHECK(j.x == Approx(2.0f));
     CHECK(j.y == Approx(0.0f));
     // Probing to the left (negative step) gives the same per-pixel slope.
-    const Vec2 c = { 36.0f, 200.0f };
+    const Vec2 c = {36.0f, 200.0f};
     j = worldPerPixel(a, c, -32.0f);
     CHECK(j.x == Approx(2.0f));
     j = worldPerPixel(a, b, 0.0f);
@@ -159,57 +159,58 @@ namespace {
     // (on the ground) by k and keeps its orientation, so the ray through a screen pixel keeps its
     // direction and only its start moves.
     Vec3 scaleAbout(Vec3 p, Vec3 c, float k) {
-        Vec3 r = { p.x + (c.x - p.x) * k, p.y + (c.y - p.y) * k, p.z + (c.z - p.z) * k };
+        Vec3 r = {p.x + (c.x - p.x) * k, p.y + (c.y - p.y) * k, p.z + (c.z - p.z) * k};
         return r;
     }
     Vec3 along(Vec3 start, Vec3 dir, float t) {
-        Vec3 r = { start.x + dir.x * t, start.y + dir.y * t, start.z + dir.z * t };
+        Vec3 r = {start.x + dir.x * t, start.y + dir.y * t, start.z + dir.z * t};
         return r;
     }
 
     // Zooms by k with the anchor pixel's ray direction dir, anchors, and returns where the ray of
     // that pixel then crosses the anchor's height (must be the anchor again).
-    Vec2 zoomAndAnchor(Vec3 pivot, Vec3 camera, Vec3 anchor, float k, Vec2 *cameraMove = nullptr) {
-        const Vec3 dir = { anchor.x - camera.x, anchor.y - camera.y, anchor.z - camera.z };
+    Vec2 zoomAndAnchor(Vec3 pivot, Vec3 camera, Vec3 anchor, float k, Vec2* cameraMove = nullptr) {
+        const Vec3 dir = {anchor.x - camera.x, anchor.y - camera.y, anchor.z - camera.z};
         const Vec3 zoomed = scaleAbout(pivot, camera, k);
-        Vec2 hit = { 0.0f, 0.0f };
+        Vec2 hit = {0.0f, 0.0f};
         REQUIRE(segmentAtHeight(zoomed, along(zoomed, dir, 10.0f), anchor.z, hit));
-        const Vec2 anchorXY = { anchor.x, anchor.y };
+        const Vec2 anchorXY = {anchor.x, anchor.y};
         const Vec2 move = pinchAnchorCameraDelta(anchorXY, hit);
-        if (cameraMove)
+        if (cameraMove) {
             *cameraMove = move;
-        const Vec3 moved = { zoomed.x + move.x, zoomed.y + move.y, zoomed.z };
-        Vec2 after = { 0.0f, 0.0f };
+        }
+        const Vec3 moved = {zoomed.x + move.x, zoomed.y + move.y, zoomed.z};
+        Vec2 after = {0.0f, 0.0f};
         REQUIRE(segmentAtHeight(moved, along(moved, dir, 10.0f), anchor.z, after));
         return after;
     }
 }
 
 TEST_CASE("Trackpad: a pick ray crosses a height") {
-    const Vec3 a = { 0.0f, 0.0f, 100.0f };
-    const Vec3 b = { 40.0f, -20.0f, 0.0f };
-    Vec2 out = { 0.0f, 0.0f };
+    const Vec3 a = {0.0f, 0.0f, 100.0f};
+    const Vec3 b = {40.0f, -20.0f, 0.0f};
+    Vec2 out = {0.0f, 0.0f};
     REQUIRE(segmentAtHeight(a, b, 50.0f, out));
     CHECK(out.x == Approx(20.0f));
     CHECK(out.y == Approx(-10.0f));
     REQUIRE(segmentAtHeight(a, b, 0.0f, out));
     CHECK(out.x == Approx(40.0f));
     // Looking at the sky, along the horizon, or not reaching the height: no crossing.
-    const Vec3 up = { 40.0f, 0.0f, 150.0f };
+    const Vec3 up = {40.0f, 0.0f, 150.0f};
     CHECK_FALSE(segmentAtHeight(a, up, 0.0f, out));
-    const Vec3 flat = { 40.0f, 0.0f, 100.0f };
+    const Vec3 flat = {40.0f, 0.0f, 100.0f};
     CHECK_FALSE(segmentAtHeight(a, flat, 0.0f, out));
     CHECK_FALSE(segmentAtHeight(a, b, -10.0f, out));
 }
 
 TEST_CASE("Trackpad: pinch keeps the terrain point under the cursor") {
-    const Vec3 pivot = { 1000.0f, 800.0f, 10.0f };
-    const Vec3 camera = { 1000.0f, 500.0f, 310.0f };  // behind the pivot, pitched down
+    const Vec3 pivot = {1000.0f, 800.0f, 10.0f};
+    const Vec3 camera = {1000.0f, 500.0f, 310.0f};  // behind the pivot, pitched down
 
     // A point off the screen centre, on flat ground at the pivot's height.
-    const Vec3 flat = { 1150.0f, 900.0f, 10.0f };
-    for (float k : { 0.5f, 0.8f, 0.97f, 1.03f, 1.25f, 2.0f }) {
-        Vec2 move = { 0.0f, 0.0f };
+    const Vec3 flat = {1150.0f, 900.0f, 10.0f};
+    for (float k: {0.5f, 0.8f, 0.97f, 1.03f, 1.25f, 2.0f}) {
+        Vec2 move = {0.0f, 0.0f};
         const Vec2 after = zoomAndAnchor(pivot, camera, flat, k, &move);
         CHECK(after.x == Approx(flat.x));
         CHECK(after.y == Approx(flat.y));
@@ -220,15 +221,15 @@ TEST_CASE("Trackpad: pinch keeps the terrain point under the cursor") {
     }
 
     // A point on a hill (above the pivot's ground) stays exactly under the cursor as well.
-    const Vec3 hill = { 870.0f, 1020.0f, 55.0f };
-    for (float k : { 0.6f, 1.1f, 1.7f }) {
+    const Vec3 hill = {870.0f, 1020.0f, 55.0f};
+    for (float k: {0.6f, 1.1f, 1.7f}) {
         const Vec2 after = zoomAndAnchor(pivot, camera, hill, k);
         CHECK(after.x == Approx(hill.x));
         CHECK(after.y == Approx(hill.y));
     }
 
     // Zooming at the screen centre needs no sideways move: the old centred zoom is the special case.
-    Vec2 move = { 1.0f, 1.0f };
+    Vec2 move = {1.0f, 1.0f};
     const Vec3 centre = pivot;
     zoomAndAnchor(pivot, camera, centre, 0.7f, &move);
     CHECK(move.x == Approx(0.0f).margin(1e-3));
@@ -237,12 +238,12 @@ TEST_CASE("Trackpad: pinch keeps the terrain point under the cursor") {
 
 TEST_CASE("Trackpad: without the anchor move the point under the cursor slides") {
     // What the centred zoom did: after zooming in, the ray of the same pixel lands elsewhere.
-    const Vec3 pivot = { 1000.0f, 800.0f, 10.0f };
-    const Vec3 camera = { 1000.0f, 500.0f, 310.0f };
-    const Vec3 anchor = { 1150.0f, 900.0f, 10.0f };
-    const Vec3 dir = { anchor.x - camera.x, anchor.y - camera.y, anchor.z - camera.z };
+    const Vec3 pivot = {1000.0f, 800.0f, 10.0f};
+    const Vec3 camera = {1000.0f, 500.0f, 310.0f};
+    const Vec3 anchor = {1150.0f, 900.0f, 10.0f};
+    const Vec3 dir = {anchor.x - camera.x, anchor.y - camera.y, anchor.z - camera.z};
     const Vec3 zoomed = scaleAbout(pivot, camera, 0.5f);
-    Vec2 hit = { 0.0f, 0.0f };
+    Vec2 hit = {0.0f, 0.0f};
     REQUIRE(segmentAtHeight(zoomed, along(zoomed, dir, 10.0f), anchor.z, hit));
     CHECK(hit.x != Approx(anchor.x));
     CHECK(hit.x == Approx(1075.0f));  // halfway back to the pivot

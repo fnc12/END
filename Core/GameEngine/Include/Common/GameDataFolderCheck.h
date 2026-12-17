@@ -32,21 +32,20 @@
 #include "Common/GameDataFolderChoice.h"
 #include "Common/GameDataSystem.h"
 
-class GameDataFolderCheck
-{
-public:
-	explicit GameDataFolderCheck(const GameDataSystem &gameDataSystem);
+class GameDataFolderCheck {
+  public:
+    explicit GameDataFolderCheck(const GameDataSystem& gameDataSystem);
 
-	// The game's archives the folder lacks, in the order above; none when it is Zero Hour's data.
-	std::vector<std::string> missingFiles(std::string_view folder) const;
+    // The game's archives the folder lacks, in the order above; none when it is Zero Hour's data.
+    std::vector<std::string> missingFiles(std::string_view folder) const;
 
-	// The Zero Hour folder the picked folder means: the first of the picked folder, the folders inside it, Steam's
-	// install folder under it (as a Steam library or Steam itself) and the folder it is in that has all the
-	// archives. None has them: the first one that has INIZH.big at least, else the picked folder, with what it lacks.
-	GameDataFolderChoice resolve(std::string_view pickedFolder) const;
+    // The Zero Hour folder the picked folder means: the first of the picked folder, the folders inside it, Steam's
+    // install folder under it (as a Steam library or Steam itself) and the folder it is in that has all the
+    // archives. None has them: the first one that has INIZH.big at least, else the picked folder, with what it lacks.
+    GameDataFolderChoice resolve(std::string_view pickedFolder) const;
 
-private:
-	bool hasFile(std::string_view folder, std::string_view name) const;
+  private:
+    bool hasFile(std::string_view folder, std::string_view name) const;
 
-	const GameDataSystem &gameDataSystem;
+    const GameDataSystem& gameDataSystem;
 };

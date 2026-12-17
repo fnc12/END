@@ -28,18 +28,17 @@ class Drawable;
 // tech shipyard's hangar) was only picked on its roof, and the capture cursor was lost on its walls. When the ray hits
 // no model, a selectable structure whose geometry (its footprint as the object's geometry gives it, up to its height)
 // the ray passes through is picked, the one nearest the camera. Client only: the game's logic is not touched.
-class StructureGeometryPick
-{
-public:
-	StructureGeometryPick(const Vector3 &rayStart, const Vector3 &rayEnd);
+class StructureGeometryPick {
+  public:
+    StructureGeometryPick(const Vector3& rayStart, const Vector3& rayEnd);
 
-	// The nearest selectable structure the ray passes through, or null.
-	Drawable *nearest() const;
+    // The nearest selectable structure the ray passes through, or null.
+    Drawable* nearest() const;
 
-private:
-	// Where along the ray (0 at its start, 1 at its end) it enters the drawable's geometry; FALSE when it misses.
-	Bool entry(const Drawable &drawable, Real &fraction) const;
+  private:
+    // Where along the ray (0 at its start, 1 at its end) it enters the drawable's geometry; FALSE when it misses.
+    Bool entry(const Drawable& drawable, Real& fraction) const;
 
-	const Vector3 rayStart;
-	const Vector3 rayEnd;
+    const Vector3 rayStart;
+    const Vector3 rayEnd;
 };

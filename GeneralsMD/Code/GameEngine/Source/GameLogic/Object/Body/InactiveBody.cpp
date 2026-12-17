@@ -30,7 +30,7 @@
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
-#include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
+#include "PreRTS.h"  // This must go first in EVERY cpp file in the GameEngine
 #include "Common/ThingTemplate.h"
 #include "Common/Xfer.h"
 #include "GameLogic/Module/InactiveBody.h"
@@ -43,134 +43,116 @@
 
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
-InactiveBody::InactiveBody( Thing *thing, const ModuleData* moduleData )
-						: BodyModule( thing, moduleData ), m_dieCalled(false)
-{
-	getObject()->setEffectivelyDead(true);
+InactiveBody::InactiveBody(Thing* thing, const ModuleData* moduleData) :
+    BodyModule(thing, moduleData), m_dieCalled(false) {
+    getObject()->setEffectivelyDead(true);
 }
 
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
-InactiveBody::~InactiveBody()
-{
+InactiveBody::~InactiveBody() {}
 
+//-------------------------------------------------------------------------------------------------
+//-------------------------------------------------------------------------------------------------
+Real InactiveBody::estimateDamage(DamageInfoInput& damageInfo) const {
+    // Inactive bodies have no health so no damage can really be done
+    Real amount = 0.0f;
+
+    // exception!
+    if (damageInfo.m_damageType == DAMAGE_UNRESISTABLE) {
+        amount = damageInfo.m_amount;
+    }
+
+    return amount;
 }
 
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
-Real InactiveBody::estimateDamage( DamageInfoInput& damageInfo ) const
-{
-	// Inactive bodies have no health so no damage can really be done
-	Real amount = 0.0f;
+void InactiveBody::attemptDamage(DamageInfo* damageInfo) {
+    if (damageInfo == nullptr) {
+        return;
+    }
 
-	// exception!
-	if (damageInfo.m_damageType == DAMAGE_UNRESISTABLE)
-	{
-		amount = damageInfo.m_amount;
-	}
+    if (damageInfo->in.m_damageType == DAMAGE_HEALING) {
+        // Healing and Damage are separate, so this shouldn't happen
+        attemptHealing(damageInfo);
+        return;
+    }
 
-	return amount;
+    // Inactive bodies have no health so no damage can really be done
+    damageInfo->out.m_actualDamageDealt = 0.0f;
+    damageInfo->out.m_actualDamageClipped = 0.0f;
+    damageInfo->out.m_noEffect = true;
+
+    // exception: damage type KILL always wipes us out
+    if (damageInfo->in.m_damageType == DAMAGE_UNRESISTABLE) {
+
+        DEBUG_ASSERTCRASH(!getObject()->getTemplate()->isPrerequisite(),
+                          ("Prerequisites should not have InactiveBody"));
+
+        damageInfo->out.m_noEffect = false;
+
+        // since we have no Health, we do not call DamageModules, nor do DamageFX.
+        // however, we DO process DieModules.
+        if (!m_dieCalled) {
+            getObject()->onDie(damageInfo);
+            m_dieCalled = true;
+        }
+    }
 }
 
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
-void InactiveBody::attemptDamage( DamageInfo *damageInfo )
-{
-	if( damageInfo == nullptr )
-		return;
+void InactiveBody::attemptHealing(DamageInfo* damageInfo) {
+    if (damageInfo == nullptr) {
+        return;
+    }
 
-	if( damageInfo->in.m_damageType == DAMAGE_HEALING )
-	{
-		// Healing and Damage are separate, so this shouldn't happen
-		attemptHealing( damageInfo );
-		return;
-	}
+    if (damageInfo->in.m_damageType != DAMAGE_HEALING) {
+        // Healing and Damage are separate, so this shouldn't happen
+        attemptDamage(damageInfo);
+        return;
+    }
 
-	// Inactive bodies have no health so no damage can really be done
-	damageInfo->out.m_actualDamageDealt = 0.0f;
-	damageInfo->out.m_actualDamageClipped = 0.0f;
-	damageInfo->out.m_noEffect = true;
-
-	// exception: damage type KILL always wipes us out
-	if (damageInfo->in.m_damageType == DAMAGE_UNRESISTABLE)
-	{
-
-		DEBUG_ASSERTCRASH(!getObject()->getTemplate()->isPrerequisite(), ("Prerequisites should not have InactiveBody"));
-
-		damageInfo->out.m_noEffect = false;
-
-		// since we have no Health, we do not call DamageModules, nor do DamageFX.
-		// however, we DO process DieModules.
-		if (!m_dieCalled)
-		{
-			getObject()->onDie( damageInfo );
-			m_dieCalled = true;
-		}
-	}
+    // Inactive bodies have no health so no damage can really be done
+    damageInfo->out.m_actualDamageDealt = 0.0f;
+    damageInfo->out.m_actualDamageClipped = 0.0f;
+    damageInfo->out.m_noEffect = true;
 }
 
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
-void InactiveBody::attemptHealing( DamageInfo *damageInfo )
-{
-	if( damageInfo == nullptr )
-		return;
+void InactiveBody::internalChangeHealth(Real delta) {
 
-	if( damageInfo->in.m_damageType != DAMAGE_HEALING )
-	{
-		// Healing and Damage are separate, so this shouldn't happen
-		attemptDamage( damageInfo );
-		return;
-	}
-
-	// Inactive bodies have no health so no damage can really be done
-	damageInfo->out.m_actualDamageDealt = 0.0f;
-	damageInfo->out.m_actualDamageClipped = 0.0f;
-	damageInfo->out.m_noEffect = true;
+    // Inactive bodies have no health to increase or decrease
 }
 
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
-void InactiveBody::internalChangeHealth( Real delta )
-{
+Real InactiveBody::getHealth() const {
 
-	// Inactive bodies have no health to increase or decrease
-
+    // Inactive bodies have no health to get
+    return 0.0f;
 }
 
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
-Real InactiveBody::getHealth() const
-{
-
-	// Inactive bodies have no health to get
-	return 0.0f;
-
-}
-
-//-------------------------------------------------------------------------------------------------
-//-------------------------------------------------------------------------------------------------
-BodyDamageType InactiveBody::getDamageState() const
-{
-	return BODY_PRISTINE;
+BodyDamageType InactiveBody::getDamageState() const {
+    return BODY_PRISTINE;
 }
 
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
-void InactiveBody::setDamageState( BodyDamageType  )	///< control damage state directly.  Will adjust hitpoints.
-{
-
-}
+void InactiveBody::setDamageState(BodyDamageType)  ///< control damage state directly.  Will adjust hitpoints.
+{}
 
 // ------------------------------------------------------------------------------------------------
 /** CRC */
 // ------------------------------------------------------------------------------------------------
-void InactiveBody::crc( Xfer *xfer )
-{
+void InactiveBody::crc(Xfer* xfer) {
 
-	// extend base class
-	BodyModule::crc( xfer );
-
+    // extend base class
+    BodyModule::crc(xfer);
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -179,38 +161,33 @@ void InactiveBody::crc( Xfer *xfer )
 	* 1: Initial version
 	* 2: GeneralsX: m_dieCalled */
 // ------------------------------------------------------------------------------------------------
-void InactiveBody::xfer( Xfer *xfer )
-{
+void InactiveBody::xfer(Xfer* xfer) {
 
-	// version
+    // version
 #if RETAIL_COMPATIBLE_XFER_SAVE
-	const XferVersion currentVersion = 1;
+    const XferVersion currentVersion = 1;
 #else
-	const XferVersion currentVersion = 2;
+    const XferVersion currentVersion = 2;
 #endif
-	XferVersion version = currentVersion;
-	xfer->xferVersion( &version, currentVersion );
+    XferVersion version = currentVersion;
+    xfer->xferVersion(&version, currentVersion);
 
-	// base class
-	BodyModule::xfer( xfer );
+    // base class
+    BodyModule::xfer(xfer);
 
-	// GeneralsX @bugfix fnc12 04/12/2026 Whether the die modules ran. Without it every loaded piece of debris that
-	// had already died (resting on the ground, killed again by its physics each update) ran its die modules once
-	// more, and each of them drew a random number the saved game never drew.
-	if( version >= 2 )
-		xfer->xferBool( &m_dieCalled );
-
+    // GeneralsX @bugfix fnc12 04/12/2026 Whether the die modules ran. Without it every loaded piece of debris that
+    // had already died (resting on the ground, killed again by its physics each update) ran its die modules once
+    // more, and each of them drew a random number the saved game never drew.
+    if (version >= 2) {
+        xfer->xferBool(&m_dieCalled);
+    }
 }
 
 // ------------------------------------------------------------------------------------------------
 /** Load post process */
 // ------------------------------------------------------------------------------------------------
-void InactiveBody::loadPostProcess()
-{
+void InactiveBody::loadPostProcess() {
 
-	// extend base class
-	BodyModule::loadPostProcess();
-
+    // extend base class
+    BodyModule::loadPostProcess();
 }
-
-

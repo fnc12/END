@@ -10,7 +10,7 @@ namespace end_online {
     // for the server's anonymous match statistics. Made by GameReportBuilder, which keeps it within the server's
     // limits (a report outside them would end the connection).
     struct GameReport {
-        std::string mapName;               // 1..64 bytes of UTF-8 without control characters
+        std::string mapName;  // 1..64 bytes of UTF-8 without control characters
         std::uint32_t mapCrc = 0;
         std::uint8_t computerPlayers = 0;  // 0..8
 

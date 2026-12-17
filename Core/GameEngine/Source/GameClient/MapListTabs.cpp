@@ -23,49 +23,48 @@
 #include <algorithm>
 #include <cctype>
 
-std::array<MapListTab, 3> MapListTabs::order() const
-{
-	return { MapListTab::EndMaps, MapListTab::OfficialMaps, MapListTab::UnofficialMaps };
+std::array<MapListTab, 3> MapListTabs::order() const {
+    return {MapListTab::EndMaps, MapListTab::OfficialMaps, MapListTab::UnofficialMaps};
 }
 
-MapListTab MapListTabs::tabOf(bool isOfficial, bool isEndMapFile) const
-{
-	if (!isOfficial)
-		return MapListTab::UnofficialMaps;
-	return isEndMapFile ? MapListTab::EndMaps : MapListTab::OfficialMaps;
+MapListTab MapListTabs::tabOf(bool isOfficial, bool isEndMapFile) const {
+    if (!isOfficial) {
+        return MapListTab::UnofficialMaps;
+    }
+    return isEndMapFile ? MapListTab::EndMaps : MapListTab::OfficialMaps;
 }
 
-MapListTab MapListTabs::openingTab(std::optional<MapListTab> lastChosenTab, std::optional<MapListTab> currentMapTab) const
-{
-	if (lastChosenTab)
-		return *lastChosenTab;
-	return currentMapTab.value_or(MapListTab::EndMaps);
+MapListTab MapListTabs::openingTab(std::optional<MapListTab> lastChosenTab,
+                                   std::optional<MapListTab> currentMapTab) const {
+    if (lastChosenTab) {
+        return *lastChosenTab;
+    }
+    return currentMapTab.value_or(MapListTab::EndMaps);
 }
 
-std::string_view MapListTabs::nameOf(MapListTab tab) const
-{
-	switch (tab)
-	{
-	case MapListTab::EndMaps:
-		return "END";
-	case MapListTab::OfficialMaps:
-		return "Official";
-	case MapListTab::UnofficialMaps:
-		return "Unofficial";
-	}
-	return "END";
+std::string_view MapListTabs::nameOf(MapListTab tab) const {
+    switch (tab) {
+        case MapListTab::EndMaps:
+            return "END";
+        case MapListTab::OfficialMaps:
+            return "Official";
+        case MapListTab::UnofficialMaps:
+            return "Unofficial";
+    }
+    return "END";
 }
 
-std::optional<MapListTab> MapListTabs::tabNamed(std::string_view name) const
-{
-	for (const MapListTab tab : order())
-	{
-		const std::string_view tabName = nameOf(tab);
-		const bool sameName = tabName.size() == name.size()
-			&& std::equal(tabName.begin(), tabName.end(), name.begin(),
-				[](char left, char right) { return std::tolower(static_cast<unsigned char>(left)) == std::tolower(static_cast<unsigned char>(right)); });
-		if (sameName)
-			return tab;
-	}
-	return std::nullopt;
+std::optional<MapListTab> MapListTabs::tabNamed(std::string_view name) const {
+    for (const MapListTab tab: order()) {
+        const std::string_view tabName = nameOf(tab);
+        const bool sameName = tabName.size() == name.size() &&
+                              std::equal(tabName.begin(), tabName.end(), name.begin(), [](char left, char right) {
+                                  return std::tolower(static_cast<unsigned char>(left)) ==
+                                         std::tolower(static_cast<unsigned char>(right));
+                              });
+        if (sameName) {
+            return tab;
+        }
+    }
+    return std::nullopt;
 }

@@ -29,18 +29,17 @@
 
 #include "Common/GameDataPrompt.h"
 
-class SdlGameDataPrompt : public GameDataPrompt
-{
-public:
-	~SdlGameDataPrompt() override;
+class SdlGameDataPrompt : public GameDataPrompt {
+  public:
+    ~SdlGameDataPrompt() override;
 
-	std::optional<std::string> askForFolder(const GameDataQuestion &gameDataQuestion) override;
+    std::optional<std::string> askForFolder(const GameDataQuestion& gameDataQuestion) override;
 
-	std::string systemLanguage() const override;
+    std::string systemLanguage() const override;
 
-private:
-	// The folder picked; empty when the picker was closed without one or could not open.
-	std::string pickFolder(const GameDataQuestion &gameDataQuestion);
+  private:
+    // The folder picked; empty when the picker was closed without one or could not open.
+    std::string pickFolder(const GameDataQuestion& gameDataQuestion);
 
-	bool videoStarted = false;
+    bool videoStarted = false;
 };

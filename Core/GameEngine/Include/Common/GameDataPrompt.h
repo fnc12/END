@@ -29,15 +29,14 @@
 
 #include "Common/GameDataQuestion.h"
 
-class GameDataPrompt
-{
-public:
-	virtual ~GameDataPrompt() = default;
+class GameDataPrompt {
+  public:
+    virtual ~GameDataPrompt() = default;
 
-	// The folder the player picked; an empty text when the player closed the picker without one (the question is
-	// asked again); nullopt for Quit.
-	virtual std::optional<std::string> askForFolder(const GameDataQuestion &gameDataQuestion) = 0;
+    // The folder the player picked; an empty text when the player closed the picker without one (the question is
+    // asked again); nullopt for Quit.
+    virtual std::optional<std::string> askForFolder(const GameDataQuestion& gameDataQuestion) = 0;
 
-	// The system's language for END's own words ("ru", "ru-RU", "en_US.UTF-8"); empty when unknown.
-	virtual std::string systemLanguage() const = 0;
+    // The system's language for END's own words ("ru", "ru-RU", "en_US.UTF-8"); empty when unknown.
+    virtual std::string systemLanguage() const = 0;
 };

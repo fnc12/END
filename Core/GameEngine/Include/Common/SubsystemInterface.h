@@ -43,43 +43,41 @@ class Xfer;
 	* functions, it is only here to provide a basic interface and rules for behavior
 	* all subsystems
 	*/
-class SubsystemInterface
-{
+class SubsystemInterface {
 
-public:
-
-	//-----------------------------------------------------------------------------------------------
-	/** - Constructors should initialize any data to a valid state.  That DOES NOT mean
+  public:
+    //-----------------------------------------------------------------------------------------------
+    /** - Constructors should initialize any data to a valid state.  That DOES NOT mean
 		*		the data has default values (something done in the init() method), only that
 		*		nothing is left pointing to garbage, un-initialized memory.  In most cases
 		*		this probably means just setting members to zero or nullptr.
 		*/
-	SubsystemInterface();
+    SubsystemInterface();
 
-	//-----------------------------------------------------------------------------------------------
-	/** - Free any resources allocated for this class.
+    //-----------------------------------------------------------------------------------------------
+    /** - Free any resources allocated for this class.
 		*
 		* - DO NOT throw exceptions during any destruction ever, and do not call other
 		*		methods that have the possibility of throwing exceptions.  Try to keep it
 		*		simple and keep as much work actually inside the destructor as possible.
 		*/
-	virtual ~SubsystemInterface();
+    virtual ~SubsystemInterface();
 
-	//-----------------------------------------------------------------------------------------------
-	/** - Assign any default values to data required for the class
+    //-----------------------------------------------------------------------------------------------
+    /** - Assign any default values to data required for the class
 		*
 		* - Allocate any memory and resources needed throughout the lifetime of the class
 		*/
-	virtual void init() = 0;
+    virtual void init() = 0;
 
-	//-----------------------------------------------------------------------------------------------
-	/** - Called for all subsystems after all other Subsystems are inited.
+    //-----------------------------------------------------------------------------------------------
+    /** - Called for all subsystems after all other Subsystems are inited.
 		* (allows for initializing inter-system dependencies)
 		*/
-	virtual void postProcessLoad() { }
+    virtual void postProcessLoad() {}
 
-	//-----------------------------------------------------------------------------------------------
-	/** - Any system should be able to reset all data and go back to an empty state
+    //-----------------------------------------------------------------------------------------------
+    /** - Any system should be able to reset all data and go back to an empty state
 		*		that is ready to accept a completely new set of data.  Reset() can expect
 		*		to be used in the context of resetting the engine in order to start or
 		*		load a new game.
@@ -92,10 +90,10 @@ public:
 		*		system make sure you maintain it while restoring or re-initializing other
 		*		transient parts.
 		*/
-	virtual void reset() = 0;
+    virtual void reset() = 0;
 
-	//-----------------------------------------------------------------------------------------------
-	/** - Update methods are the place to do system per frame processing.  You
+    //-----------------------------------------------------------------------------------------------
+    /** - Update methods are the place to do system per frame processing.  You
 		*		should call the system update once each time through the game loop
 		*		to service the system.
 		*
@@ -104,67 +102,82 @@ public:
 		*		client will adjust how many loops can be done during one server
 		*		time slice in order to improve performance on low end machines.
 		*/
-	virtual void update() = 0;
+    virtual void update() = 0;
 
-
-	virtual void draw(){DEBUG_CRASH(("Shouldn't call base class.  jba."));}
+    virtual void draw() {
+        DEBUG_CRASH(("Shouldn't call base class.  jba."));
+    }
 
 #ifdef DUMP_PERF_STATS
-	void UPDATE();
-	void DRAW();
-	Real getUpdateTime() {return m_curUpdateTime;}
-	Real getDrawTime() {return m_curDrawTime;}
-	Bool doDumpUpdate() {return m_dumpUpdate;}
-	Bool doDumpDraw() {return m_dumpDraw;}
-	static Real getTotalTime() {return s_msConsumed;}
-	static void clearTotalTime() {s_msConsumed = 0;}
-protected:
-	static Real s_msConsumed;
-	Real m_startTimeConsumed;
-	Real m_curUpdateTime;
+    void UPDATE();
+    void DRAW();
+    Real getUpdateTime() {
+        return m_curUpdateTime;
+    }
+    Real getDrawTime() {
+        return m_curDrawTime;
+    }
+    Bool doDumpUpdate() {
+        return m_dumpUpdate;
+    }
+    Bool doDumpDraw() {
+        return m_dumpDraw;
+    }
+    static Real getTotalTime() {
+        return s_msConsumed;
+    }
+    static void clearTotalTime() {
+        s_msConsumed = 0;
+    }
 
-	Real m_startDrawTimeConsumed;
-	Real m_curDrawTime;
-	Bool m_dumpUpdate;
-	Bool m_dumpDraw;
+  protected:
+    static Real s_msConsumed;
+    Real m_startTimeConsumed;
+    Real m_curUpdateTime;
+
+    Real m_startDrawTimeConsumed;
+    Real m_curDrawTime;
+    Bool m_dumpUpdate;
+    Bool m_dumpDraw;
 #else
-	// GeneralsX @feature fnc12 07/12/2026 Timed for the frame hitch log when it is on (Common/FrameHitchLog.h).
-	void UPDATE();
-	void DRAW();
+    // GeneralsX @feature fnc12 07/12/2026 Timed for the frame hitch log when it is on (Common/FrameHitchLog.h).
+    void UPDATE();
+    void DRAW();
 #endif
-protected:
-	AsciiString m_name;
-public:
-	AsciiString getName() {return m_name;}
-	void setName(AsciiString name) {m_name = name;}
+  protected:
+    AsciiString m_name;
 
+  public:
+    AsciiString getName() {
+        return m_name;
+    }
+    void setName(AsciiString name) {
+        m_name = name;
+    }
 };
 
 //-------------------------------------------------------------------------------------------------
-class SubsystemInterfaceList
-{
-public:
+class SubsystemInterfaceList {
+  public:
+    SubsystemInterfaceList();
+    ~SubsystemInterfaceList();
 
-	SubsystemInterfaceList();
-	~SubsystemInterfaceList();
-
-	void initSubsystem(SubsystemInterface* sys, const char* path1, const char* path2, Xfer *pXfer, AsciiString name="");
-	void addSubsystem(SubsystemInterface* sys);
-	void removeSubsystem(SubsystemInterface* sys);
-	void postProcessLoadAll();
-	void resetAll();
-	void shutdownAll();
+    void
+    initSubsystem(SubsystemInterface* sys, const char* path1, const char* path2, Xfer* pXfer, AsciiString name = "");
+    void addSubsystem(SubsystemInterface* sys);
+    void removeSubsystem(SubsystemInterface* sys);
+    void postProcessLoadAll();
+    void resetAll();
+    void shutdownAll();
 #ifdef DUMP_PERF_STATS
-	AsciiString dumpTimesForAll();
+    AsciiString dumpTimesForAll();
 #endif
 
-private:
-
-	// GeneralsX @refactor fnc12 07/12/2026 using, not typedef.
-	using SubsystemList = std::vector<SubsystemInterface*>;
-	SubsystemList m_subsystems;
-	SubsystemList m_allSubsystems;
-
+  private:
+    // GeneralsX @refactor fnc12 07/12/2026 using, not typedef.
+    using SubsystemList = std::vector<SubsystemInterface*>;
+    SubsystemList m_subsystems;
+    SubsystemList m_allSubsystems;
 };
 
 extern SubsystemInterfaceList* TheSubsystemList;

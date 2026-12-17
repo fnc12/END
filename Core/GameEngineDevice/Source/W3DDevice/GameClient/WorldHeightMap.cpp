@@ -112,8 +112,9 @@ MapObject::MapObject(Coord3D loc,
         m_properties.setBool(TheKey_objectTargetable, false);
     }
 
-    for (Int i = 0; i < BRIDGE_MAX_TOWERS; ++i)
+    for (Int i = 0; i < BRIDGE_MAX_TOWERS; ++i) {
         setBridgeRenderObject((BridgeTowerType)i, nullptr);
+    }
 }
 
 MapObject::~MapObject() {
@@ -129,8 +130,9 @@ MapObject::~MapObject() {
             cur = next;
         }
     }
-    for (Int i = 0; i < BRIDGE_MAX_TOWERS; ++i)
+    for (Int i = 0; i < BRIDGE_MAX_TOWERS; ++i) {
         setBridgeRenderObject((BridgeTowerType)i, nullptr);
+    }
 }
 
 MapObject* MapObject::duplicate() {
@@ -147,14 +149,16 @@ void MapObject::setRenderObj(RenderObjClass* pObj) {
 
 void MapObject::setBridgeRenderObject(BridgeTowerType type, RenderObjClass* renderObj) {
 
-    if (type >= 0 && type < BRIDGE_MAX_TOWERS)
+    if (type >= 0 && type < BRIDGE_MAX_TOWERS) {
         REF_PTR_SET(m_bridgeTowers[type], renderObj);
+    }
 }
 
 RenderObjClass* MapObject::getBridgeRenderObject(BridgeTowerType type) {
 
-    if (type >= 0 && type < BRIDGE_MAX_TOWERS)
+    if (type >= 0 && type < BRIDGE_MAX_TOWERS) {
         return m_bridgeTowers[type];
+    }
     return nullptr;
 }
 
@@ -337,16 +341,18 @@ void MapObject::setWaypointName(AsciiString n) {
 /*static */ Int MapObject::countMapObjectsWithOwner(const AsciiString& n) {
     Int count = 0;
     for (MapObject* pMapObj = MapObject::getFirstMapObject(); pMapObj; pMapObj = pMapObj->getNext()) {
-        if (pMapObj->getProperties()->getAsciiString(TheKey_originalOwner) == n)
+        if (pMapObj->getProperties()->getAsciiString(TheKey_originalOwner) == n) {
             ++count;
+        }
     }
     return count;
 }
 
 //-------------------------------------------------------------------------------------------------
 const ThingTemplate* MapObject::getThingTemplate() const {
-    if (m_thingTemplate)
+    if (m_thingTemplate) {
         return (const ThingTemplate*)m_thingTemplate->getFinalOverride();
+    }
 
     return nullptr;
 }
@@ -521,15 +527,17 @@ Bool WorldHeightMap::isTerrainFlat(const IRegion2D& bounds) const {
 
     const Int width = bounds.width();
     const Int height = bounds.height();
-    if (width <= 0 || height <= 0)
+    if (width <= 0 || height <= 0) {
         return true;
+    }
 
     const UnsignedByte* firstRow = m_data + (bounds.lo.y + m_borderSize) * m_width + bounds.lo.x + m_borderSize;
     const UnsignedByte referenceHeight = firstRow[0];
     for (Int j = 0; j < height; j++) {
         const UnsignedByte* row = firstRow + j * m_width;
-        if (memcchr(row, referenceHeight, width) != nullptr)
+        if (memcchr(row, referenceHeight, width) != nullptr) {
             return false;
+        }
     }
 
     return true;
@@ -539,28 +547,36 @@ Bool WorldHeightMap::isTerrainFlat(const IRegion2D& bounds) const {
 *	instead of getAlphaUVData() whenever possible.
 */
 Bool WorldHeightMap::getFlipState(Int xIndex, Int yIndex) const {
-    if (xIndex < 0 || yIndex < 0)
+    if (xIndex < 0 || yIndex < 0) {
         return false;
-    if (yIndex >= m_height)
+    }
+    if (yIndex >= m_height) {
         return false;
-    if (xIndex >= m_width)
+    }
+    if (xIndex >= m_width) {
         return false;
-    if (!m_cellFlipState)
+    }
+    if (!m_cellFlipState) {
         return false;
+    }
     return m_cellFlipState[yIndex * m_flipStateWidth + (xIndex >> 3)] & (1 << (xIndex & 0x7));
 }
 
 /** Sets the value of the flip state bit.
 */
 void WorldHeightMap::setFlipState(Int xIndex, Int yIndex, Bool value) {
-    if (xIndex < 0 || yIndex < 0)
+    if (xIndex < 0 || yIndex < 0) {
         return;
-    if (yIndex >= m_height)
+    }
+    if (yIndex >= m_height) {
         return;
-    if (xIndex >= m_width)
+    }
+    if (xIndex >= m_width) {
         return;
-    if (!m_cellFlipState)
+    }
+    if (!m_cellFlipState) {
         return;
+    }
     UnsignedByte* curVal = &m_cellFlipState[yIndex * m_flipStateWidth + (xIndex >> 3)];
     if (value) {
         *curVal |= (1 << (xIndex & 0x7));
@@ -579,25 +595,33 @@ void WorldHeightMap::clearFlipStates() {
 
 //////////////////////////////////////////////////////////////////////////////m_SeismicUpdateFlag
 Bool WorldHeightMap::getSeismicUpdateFlag(Int xIndex, Int yIndex) const {
-    if (xIndex < 0 || yIndex < 0)
+    if (xIndex < 0 || yIndex < 0) {
         return false;
-    if (yIndex >= m_height)
+    }
+    if (yIndex >= m_height) {
         return false;
-    if (xIndex >= m_width)
+    }
+    if (xIndex >= m_width) {
         return false;
-    if (!m_seismicUpdateFlag)
+    }
+    if (!m_seismicUpdateFlag) {
         return false;
+    }
     return m_seismicUpdateFlag[yIndex * m_seismicUpdateWidth + (xIndex >> 3)] & (1 << (xIndex & 0x7));
 }
 void WorldHeightMap::setSeismicUpdateFlag(Int xIndex, Int yIndex, Bool value) {
-    if (xIndex < 0 || yIndex < 0)
+    if (xIndex < 0 || yIndex < 0) {
         return;
-    if (yIndex >= m_height)
+    }
+    if (yIndex >= m_height) {
         return;
-    if (xIndex >= m_width)
+    }
+    if (xIndex >= m_width) {
         return;
-    if (!m_seismicUpdateFlag)
+    }
+    if (!m_seismicUpdateFlag) {
         return;
+    }
     UnsignedByte* curVal = &m_seismicUpdateFlag[yIndex * m_seismicUpdateWidth + (xIndex >> 3)];
     if (value) {
         *curVal |= (1 << (xIndex & 0x7));
@@ -613,43 +637,57 @@ void WorldHeightMap::clearSeismicUpdateFlags() {
 
 ///////////////////////////////////////////////m_SeismicZVelocities
 Real WorldHeightMap::getSeismicZVelocity(Int xIndex, Int yIndex) const {
-    if (xIndex < 0 || yIndex < 0)
+    if (xIndex < 0 || yIndex < 0) {
         return false;
-    if (yIndex >= m_height)
+    }
+    if (yIndex >= m_height) {
         return false;
-    if (xIndex >= m_width)
+    }
+    if (xIndex >= m_width) {
         return false;
-    if (!m_seismicZVelocities)
+    }
+    if (!m_seismicZVelocities) {
         return false;
+    }
     return m_seismicZVelocities[yIndex * m_width + xIndex];
 }
 void WorldHeightMap::setSeismicZVelocity(Int xIndex, Int yIndex, Real value) {
-    if (xIndex < 0 || yIndex < 0)
+    if (xIndex < 0 || yIndex < 0) {
         return;
-    if (yIndex >= m_height)
+    }
+    if (yIndex >= m_height) {
         return;
-    if (xIndex >= m_width)
+    }
+    if (xIndex >= m_width) {
         return;
-    if (!m_seismicZVelocities)
+    }
+    if (!m_seismicZVelocities) {
         return;
+    }
     m_seismicZVelocities[yIndex * m_width + xIndex] = value;
 }
 void WorldHeightMap::fillSeismicZVelocities(Real value) {
-    if (!m_seismicZVelocities)
+    if (!m_seismicZVelocities) {
         return;
-    for (Int idx = 0; idx < m_width * m_height; ++idx)
+    }
+    for (Int idx = 0; idx < m_width * m_height; ++idx) {
         m_seismicZVelocities[idx] = value;
+    }
 }
 
 Real WorldHeightMap::getBilinearSampleSeismicZVelocity(Int x, Int y) {
-    if (x < 0 || y < 0)
+    if (x < 0 || y < 0) {
         return 0;
-    if (y >= m_height)
+    }
+    if (y >= m_height) {
         return 0;
-    if (x >= m_width)
+    }
+    if (x >= m_width) {
         return 0;
-    if (!m_seismicZVelocities)
+    }
+    if (!m_seismicZVelocities) {
         return 0;
+    }
 
     Real collector = 0.0f;
     Real divisor = 0.0f;
@@ -700,14 +738,18 @@ Real WorldHeightMap::getBilinearSampleSeismicZVelocity(Int x, Int y) {
 /** Get whether the cell is a cliff cell (impassable to ground vehicles).
 */
 Bool WorldHeightMap::getCliffState(Int xIndex, Int yIndex) const {
-    if (xIndex < 0 || yIndex < 0)
+    if (xIndex < 0 || yIndex < 0) {
         return false;
-    if (yIndex >= m_height)
+    }
+    if (yIndex >= m_height) {
         return false;
-    if (xIndex >= m_width)
+    }
+    if (xIndex >= m_width) {
         return false;
-    if (!m_cellCliffState)
+    }
+    if (!m_cellCliffState) {
         return false;
+    }
     return m_cellCliffState[yIndex * m_flipStateWidth + (xIndex >> 3)] & (1 << (xIndex & 0x7));
 }
 
@@ -717,14 +759,18 @@ Bool WorldHeightMap::getCliffState(Int xIndex, Int yIndex) const {
 /** Sets the cliff state for a given cell. */
 //=============================================================================
 void WorldHeightMap::setCliffState(Int xIndex, Int yIndex, Bool state) {
-    if (xIndex < 0 || yIndex < 0)
+    if (xIndex < 0 || yIndex < 0) {
         return;
-    if (yIndex >= m_height)
+    }
+    if (yIndex >= m_height) {
         return;
-    if (xIndex >= m_width)
+    }
+    if (xIndex >= m_width) {
         return;
-    if (!m_cellCliffState)
+    }
+    if (!m_cellCliffState) {
         return;
+    }
     UnsignedByte flagByte = m_cellCliffState[yIndex * m_flipStateWidth + (xIndex >> 3)];
     UnsignedByte flagMask = (1 << (xIndex & 0x7));
     if (state) {
@@ -844,26 +890,32 @@ Bool WorldHeightMap::ParseObjectsDataChunk(DataChunkInput& file, DataChunkInfo* 
 }
 
 Bool WorldHeightMap::isValidTotalMapSize(Int width, Int height, Int borderSize) {
-    if (width <= 0 || width > MAX_MAP_DIMENSION)
+    if (width <= 0 || width > MAX_MAP_DIMENSION) {
         return false;
-    if (height <= 0 || height > MAX_MAP_DIMENSION)
+    }
+    if (height <= 0 || height > MAX_MAP_DIMENSION) {
         return false;
+    }
 
-    if (borderSize < 0 || borderSize > (width - 1) / 2 || borderSize > (height - 1) / 2)
+    if (borderSize < 0 || borderSize > (width - 1) / 2 || borderSize > (height - 1) / 2) {
         return false;
+    }
 
-    if (width * height > MAX_MAP_AREA)
+    if (width * height > MAX_MAP_AREA) {
         return false;
+    }
 
     return true;
 }
 
 Bool WorldHeightMap::isValidPlayableMapSize(Int width, Int height, Int borderSize) {
-    if (width <= 0 || height <= 0 || borderSize < 0)
+    if (width <= 0 || height <= 0 || borderSize < 0) {
         return false;
+    }
 
-    if (borderSize > (INT_MAX - width) / 2 || borderSize > (INT_MAX - height) / 2)
+    if (borderSize > (INT_MAX - width) / 2 || borderSize > (INT_MAX - height) / 2) {
         return false;
+    }
 
     return isValidTotalMapSize(width + 2 * borderSize, height + 2 * borderSize, borderSize);
 }
@@ -1033,8 +1085,9 @@ Bool WorldHeightMap::ParseBlendTileDataChunk(DataChunkInput& file, DataChunkInfo
 void WorldHeightMap::readTexClass(TXTextureClass* texClass, TileData** tileData) {
     // GeneralsX @feature fnc12 13/12/2026 The tiles' pixels only make the terrain's texture (and the radar's colors);
     // a slim headless game draws neither and keeps no tiles (about 190 MB on Hormuz, whose tiles are 256 pixels).
-    if (TheGlobalData != nullptr && TheGlobalData->isHeadlessSlim())
+    if (TheGlobalData != nullptr && TheGlobalData->isHeadlessSlim()) {
         return;
+    }
 
     // GeneralsX @refactor fnc12 13/12/2026 Without the unused path buffer.
     File* theFile = nullptr;
@@ -1108,8 +1161,9 @@ Bool WorldHeightMap::ParseBlendTileData(DataChunkInput& file, DataChunkInfo* inf
         file.readArrayOfBytes((char*)m_extraBlendTileNdxes, m_dataSize * sizeof(Short));
         //Allow clearing of extra blend tiles via ini and resaving of map.
         //Useful for flushing out initial maps made with buggy 3-way blending.
-        if (!TheGlobalData->m_use3WayTerrainBlends)
+        if (!TheGlobalData->m_use3WayTerrainBlends) {
             memset(m_extraBlendTileNdxes, 0, m_dataSize * sizeof(Short));
+        }
     }
     if (info->version >= K_BLEND_TILE_VERSION_5) {
         file.readArrayOfBytes((char*)m_cliffInfoNdxes, m_dataSize * sizeof(Short));
@@ -1223,8 +1277,9 @@ Bool WorldHeightMap::ParseBlendTileData(DataChunkInput& file, DataChunkInfo* inf
         m_blendedTiles[i].inverted = file.readByte();
         //Allow clearing of extra blend tiles via ini and resaving of map.
         //Useful for flushing out initial maps made with buggy 3-way blending.
-        if (!TheGlobalData->m_use3WayTerrainBlends)
+        if (!TheGlobalData->m_use3WayTerrainBlends) {
             m_blendedTiles[i].inverted &= ~FLIPPED_MASK;  //filter out extra flips from 3-way
+        }
 
         if (info->version >= K_BLEND_TILE_VERSION_3) {
             m_blendedTiles[i].longDiagonal = file.readByte();
@@ -1335,14 +1390,17 @@ Bool WorldHeightMap::ParseObjectData(DataChunkInput& file, DataChunkInfo* info, 
 
     //DEBUG_LOG(("obj %s owner %s",name.str(),d.getAsciiString(TheKey_originalOwner).str()));
 
-    if (pThisOne->getProperties()->getType(TheKey_waypointID) == Dict::DICT_INT)
+    if (pThisOne->getProperties()->getType(TheKey_waypointID) == Dict::DICT_INT) {
         pThisOne->setIsWaypoint();
+    }
 
-    if (pThisOne->getProperties()->getType(TheKey_lightHeightAboveTerrain) == Dict::DICT_REAL)
+    if (pThisOne->getProperties()->getType(TheKey_lightHeightAboveTerrain) == Dict::DICT_REAL) {
         pThisOne->setIsLight();
+    }
 
-    if (pThisOne->getProperties()->getType(TheKey_scorchType) == Dict::DICT_INT)
+    if (pThisOne->getProperties()->getType(TheKey_scorchType) == Dict::DICT_INT) {
         pThisOne->setIsScorch();
+    }
 
     if (pPrevious) {
         DEBUG_ASSERTCRASH(MapObject::TheMapObjectListPtr != nullptr && pPrevious->getNext() == nullptr,
@@ -1445,8 +1503,9 @@ Int WorldHeightMap::countTiles(InputStream* pStr, Bool* halfTile, Int expectedTi
         *pIsLegacyGrid = false;
     }
     Int len = pStr->read(&hdr, sizeof(hdr));
-    if (len != sizeof(hdr))
+    if (len != sizeof(hdr)) {
         return (0);
+    }
 
     if (hdr.colorMapType != 0) {
         return (0);  // we don't do indexed at this time. jba.
@@ -1455,47 +1514,61 @@ Int WorldHeightMap::countTiles(InputStream* pStr, Bool* halfTile, Int expectedTi
         return (0);  // we don't do indexed at this time. jba.
     }
 
-    if (hdr.pixelDepth < 24)
+    if (hdr.pixelDepth < 24) {
         return (false);
-    if (hdr.pixelDepth > 32)
+    }
+    if (hdr.pixelDepth > 32) {
         return (false);
+    }
 
     Int tileWidth, tileHeight;
     Bool isLegacyGrid = false;
     if (ChooseTileGrid(hdr.imageWidth, hdr.imageHeight, expectedTileCount, tileWidth, tileHeight, isLegacyGrid)) {
-        if (pIsLegacyGrid)
+        if (pIsLegacyGrid) {
             *pIsLegacyGrid = isLegacyGrid;
+        }
         // 3x3 gives 9,
         // 2x2 gives 4,
         // 1x1 gives 1,
         // else 0;
-        if (tileWidth >= 10 && tileHeight >= 10)
+        if (tileWidth >= 10 && tileHeight >= 10) {
             return (100);
-        if (tileWidth >= 9 && tileHeight >= 9)
+        }
+        if (tileWidth >= 9 && tileHeight >= 9) {
             return (81);
-        if (tileWidth >= 8 && tileHeight >= 8)
+        }
+        if (tileWidth >= 8 && tileHeight >= 8) {
             return (64);
-        if (tileWidth >= 7 && tileHeight >= 7)
+        }
+        if (tileWidth >= 7 && tileHeight >= 7) {
             return (49);
-        if (tileWidth >= 6 && tileHeight >= 6)
+        }
+        if (tileWidth >= 6 && tileHeight >= 6) {
             return (36);
-        if (tileWidth >= 5 && tileHeight >= 5)
+        }
+        if (tileWidth >= 5 && tileHeight >= 5) {
             return (25);
-        if (tileWidth >= 4 && tileHeight >= 4)
+        }
+        if (tileWidth >= 4 && tileHeight >= 4) {
             return (16);
-        if (tileWidth >= 3 && tileHeight >= 3)
+        }
+        if (tileWidth >= 3 && tileHeight >= 3) {
             return (9);
-        if (tileWidth >= 2 && tileHeight >= 2)
+        }
+        if (tileWidth >= 2 && tileHeight >= 2) {
             return (4);
-        if (tileWidth >= 1 && tileHeight >= 1)
+        }
+        if (tileWidth >= 1 && tileHeight >= 1) {
             return (1);
+        }
     }
     // Neither native nor legacy full-cell grid fit -- last resort: a lone image half
     // as wide/tall as one LEGACY cell (32x32), always legacy-scattered.
     if (halfTile && hdr.imageHeight == LEGACY_TILE_PIXEL_EXTENT / 2 && hdr.imageWidth == LEGACY_TILE_PIXEL_EXTENT / 2) {
         *halfTile = true;
-        if (pIsLegacyGrid)
+        if (pIsLegacyGrid) {
             *pIsLegacyGrid = true;
+        }
         return 1;
     }
     return (0);
@@ -1541,14 +1614,17 @@ Bool WorldHeightMap::readTiles(InputStream* pStr, TileData** tiles, Int numRows,
     int row = 0;
     int column = 0;
     int bytesPerPixel = (hdr.pixelDepth + 7) / 8;
-    if (bytesPerPixel < 3)
+    if (bytesPerPixel < 3) {
         return (false);
-    if (bytesPerPixel > 4)
+    }
+    if (bytesPerPixel > 4) {
         return (false);
+    }
     int i;
     for (i = 0; i < numRows * numRows; i++) {
-        if (tiles[i] == nullptr)
+        if (tiles[i] == nullptr) {
             tiles[i] = MSGNEW("WorldHeightMap_readTiles") TileData;
+        }
     }
     UnsignedByte buf[4];
     int repeatCount = 0;
@@ -1570,8 +1646,9 @@ Bool WorldHeightMap::readTiles(InputStream* pStr, TileData** tiles, Int numRows,
                         running = false;
                     }
                 }
-                if (compressed)
+                if (compressed) {
                     repeatCount--;
+                }
                 if (!running) {
                     pStr->read(buf, bytesPerPixel);
                 }
@@ -1586,8 +1663,9 @@ Bool WorldHeightMap::readTiles(InputStream* pStr, TileData** tiles, Int numRows,
             } else {
                 r = g = b = a = 0;
             }
-            if (column >= (numRows * srcCellExtent))
+            if (column >= (numRows * srcCellExtent)) {
                 continue;
+            }
             int tileNdx = (column / srcCellExtent) + numRows * (row / srcCellExtent);
             int cellCol = column % srcCellExtent;
             int cellRow = row % srcCellExtent;
@@ -1652,8 +1730,9 @@ Int WorldHeightMap::updateTileTexturePositions(Int* edgeHeight) {
     for (tileWidth = tilesPerRow; tileWidth > 0; tileWidth--) {
         for (texClass = 0; texClass < m_numTextureClasses; texClass++) {
             Int width = m_textureClasses[texClass].width;
-            if (width != tileWidth)
+            if (width != tileWidth) {
                 continue;
+            }
             // Find an available block of space.
             Bool found = false;
             for (row = 0; row < tilesPerRow - width + 1 && !found; row++) {
@@ -1667,13 +1746,15 @@ Int WorldHeightMap::updateTileTexturePositions(Int* edgeHeight) {
                                 }
                             }
                         }
-                        if (open)
+                        if (open) {
                             found = true;
+                        }
                         break;
                     }
                 }
-                if (found)
+                if (found) {
                     break;
+                }
             }
             if (!found) {
                 m_textureClasses[texClass].positionInTexture.x = 0;
@@ -1686,16 +1767,18 @@ Int WorldHeightMap::updateTileTexturePositions(Int* edgeHeight) {
             m_textureClasses[texClass].positionInTexture.x = xOrigin;
             m_textureClasses[texClass].positionInTexture.y = yOrigin;
             Int classHeight = yOrigin + width * TILE_PIXEL_EXTENT + tileOffset / 2;
-            if (maxHeight < classHeight)
+            if (maxHeight < classHeight) {
                 maxHeight = classHeight;
+            }
 
             for (i = 0; i < width; i++) {
                 for (j = 0; j < width; j++) {
                     availableGrid[row + j][column + i] = false;
                     Int baseNdx = m_textureClasses[texClass].firstTile + i + j * width;
                     // In case we are just checking for room...
-                    if (m_sourceTiles[baseNdx] == nullptr)
+                    if (m_sourceTiles[baseNdx] == nullptr) {
                         continue;
+                    }
                     Int x = xOrigin + i * TILE_PIXEL_EXTENT;
                     Int y = yOrigin + (width - j - 1) * TILE_PIXEL_EXTENT;
                     m_sourceTiles[baseNdx]->m_tileLocationInTexture.x = x;
@@ -1735,13 +1818,15 @@ Int WorldHeightMap::updateTileTexturePositions(Int* edgeHeight) {
                             }
                         }
                     }
-                    if (open)
+                    if (open) {
                         found = true;
+                    }
                     break;
                 }
             }
-            if (found)
+            if (found) {
                 break;
+            }
         }
         if (!found) {
             m_edgeTextureClasses[texClass].positionInTexture.x = 0;
@@ -1754,16 +1839,18 @@ Int WorldHeightMap::updateTileTexturePositions(Int* edgeHeight) {
         m_edgeTextureClasses[texClass].positionInTexture.x = xOrigin;
         m_edgeTextureClasses[texClass].positionInTexture.y = yOrigin;
         Int classHeight = yOrigin + width * TILE_PIXEL_EXTENT + tileOffset / 2;
-        if (maxEdgeHeight < classHeight)
+        if (maxEdgeHeight < classHeight) {
             maxEdgeHeight = classHeight;
+        }
 
         for (i = 0; i < width; i++) {
             for (j = 0; j < width; j++) {
                 availableGrid[row + j][column + i] = false;
                 Int baseNdx = m_edgeTextureClasses[texClass].firstTile + i + j * width;
                 // In case we are just checking for room...
-                if (m_edgeTiles[baseNdx] == nullptr)
+                if (m_edgeTiles[baseNdx] == nullptr) {
                     continue;
+                }
                 Int x = xOrigin + i * TILE_PIXEL_EXTENT;
                 Int y = yOrigin + (width - j - 1) * TILE_PIXEL_EXTENT;
                 // Use negative offsets to differentiate between tiles & edges.
@@ -1772,8 +1859,9 @@ Int WorldHeightMap::updateTileTexturePositions(Int* edgeHeight) {
             }
         }
     }
-    if (edgeHeight)
+    if (edgeHeight) {
         *edgeHeight = maxEdgeHeight;
+    }
     return maxHeight;
 }
 
@@ -1996,40 +2084,54 @@ Bool WorldHeightMap::getUVForTileIndex(Int ndx, Short tileNdx, float U[4], float
             Int h3 = m_data[ndx + m_width];
             Int minH, maxH;
             minH = maxH = h0;
-            if (minH > h1)
+            if (minH > h1) {
                 minH = h1;
-            if (maxH < h1)
+            }
+            if (maxH < h1) {
                 maxH = h1;
-            if (minH > h2)
+            }
+            if (minH > h2) {
                 minH = h2;
-            if (maxH < h2)
+            }
+            if (maxH < h2) {
                 maxH = h2;
-            if (minH > h3)
+            }
+            if (minH > h3) {
                 minH = h3;
-            if (maxH < h3)
+            }
+            if (maxH < h3) {
                 maxH = h3;
+            }
             //			Int avgH = (h1+h2+h3+h0+2)/4;
             Int deltaH = maxH - minH;
             Int below = 0;
             Int above = 0;
             Int belowLimit = minH + (2 * deltaH + 1) / 3;
             Int aboveLimit = minH + (deltaH + 1) / 3;
-            if (h0 < belowLimit)
+            if (h0 < belowLimit) {
                 below++;
-            if (h1 < belowLimit)
+            }
+            if (h1 < belowLimit) {
                 below++;
-            if (h2 < belowLimit)
+            }
+            if (h2 < belowLimit) {
                 below++;
-            if (h3 < belowLimit)
+            }
+            if (h3 < belowLimit) {
                 below++;
-            if (h0 > aboveLimit)
+            }
+            if (h0 > aboveLimit) {
                 above++;
-            if (h1 > aboveLimit)
+            }
+            if (h1 > aboveLimit) {
                 above++;
-            if (h2 > aboveLimit)
+            }
+            if (h2 > aboveLimit) {
                 above++;
-            if (h3 > aboveLimit)
+            }
+            if (h3 > aboveLimit) {
                 above++;
+            }
             if (deltaH * HEIGHT_SCALE < STRETCH_LIMIT) {
                 return false;
             }
@@ -2046,8 +2148,9 @@ Bool WorldHeightMap::getUVForTileIndex(Int ndx, Short tileNdx, float U[4], float
                     break;
                 }
             }
-            if (texClass >= m_numTextureClasses)
+            if (texClass >= m_numTextureClasses) {
                 return false;
+            }
             Real nUb, nVb, xUb, xVb;
             nUb = m_textureClasses[texClass].positionInTexture.x;
             nVb = m_textureClasses[texClass].positionInTexture.y;
@@ -2060,10 +2163,12 @@ Bool WorldHeightMap::getUVForTileIndex(Int ndx, Short tileNdx, float U[4], float
             // Now covers texture bounds.
             // too much stretch.
             Real divisor = TILE_LIMIT / (deltaH * HEIGHT_SCALE);
-            if (divisor > TILE_LIMIT)
+            if (divisor > TILE_LIMIT) {
                 divisor = TILE_LIMIT;
-            if (divisor < 1.0f)
+            }
+            if (divisor < 1.0f) {
                 divisor = 1.0f;
+            }
             Real deltaV = (xVb - nVb);
             //			Real deltaU = (xUb-nUb);
 
@@ -2126,14 +2231,18 @@ Bool WorldHeightMap::getUVForTileIndex(Int ndx, Short tileNdx, float U[4], float
                 dx = sqrt(1 + dx * dx);  // length of the bottom of the cell
                 Real dy = (h3 - h0) * HEIGHT_SCALE;
                 dy = sqrt(1 + dy * dy);  // length of the left side.
-                if (dx < STRETCH_LIMIT)
+                if (dx < STRETCH_LIMIT) {
                     dx = 1.0f;  // don't make a seam unless there is great stretch.
-                if (dy < STRETCH_LIMIT)
+                }
+                if (dy < STRETCH_LIMIT) {
                     dy = 1.0f;  // don't make a seam unless there is great stretch.
-                if (dx > TILE_LIMIT)
+                }
+                if (dx > TILE_LIMIT) {
                     dx = TILE_LIMIT;  // don't tile past the texture's edge.
-                if (dy > TILE_LIMIT)
+                }
+                if (dy > TILE_LIMIT) {
                     dy = TILE_LIMIT;  // don't tile past the texture's edge.
+                }
                 dx *= xU - nU;
                 dy *= xV - nV;
                 U[0] = nU;
@@ -2152,14 +2261,18 @@ Bool WorldHeightMap::getUVForTileIndex(Int ndx, Short tileNdx, float U[4], float
                 dx = sqrt(1 + dx * dx);  // length of the bottom of the cell
                 dy = (h2 - h1) * HEIGHT_SCALE;
                 dy = sqrt(1 + dy * dy);  // length of the left side.
-                if (dx < STRETCH_LIMIT)
+                if (dx < STRETCH_LIMIT) {
                     dx = 1.0f;  // don't make a seam unless there is great stretch.
-                if (dy < STRETCH_LIMIT)
+                }
+                if (dy < STRETCH_LIMIT) {
                     dy = 1.0f;  // don't make a seam unless there is great stretch.
-                if (dx > TILE_LIMIT)
+                }
+                if (dx > TILE_LIMIT) {
                     dx = TILE_LIMIT;  // don't tile past the texture's edge.
-                if (dy > TILE_LIMIT)
+                }
+                if (dy > TILE_LIMIT) {
                     dy = TILE_LIMIT;  // don't tile past the texture's edge.
+                }
                 dx *= xU - nU;
                 dy *= xV - nV;
                 U[1] = U[0] + dx;
@@ -2170,18 +2283,21 @@ Bool WorldHeightMap::getUVForTileIndex(Int ndx, Short tileNdx, float U[4], float
             Real adjV = 0;
             Int i;
             for (i = 0; i < 4; i++) {
-                if (nVb - V[i] > adjV)
+                if (nVb - V[i] > adjV) {
                     adjV = nVb - V[i];
+                }
             }
             for (i = 0; i < 4; i++) {
                 V[i] += adjV;
             }
             adjV = 0;
             for (i = 0; i < 4; i++) {
-                if (U[i] - xUb > adjU)
+                if (U[i] - xUb > adjU) {
                     adjU = U[i] - xUb;
-                if (V[i] - xVb > adjV)
+                }
+                if (V[i] - xVb > adjV) {
                     adjV = V[i] - xVb;
+                }
             }
             for (i = 0; i < 4; i++) {
                 U[i] -= adjU;
@@ -2377,8 +2493,9 @@ void WorldHeightMap::getAlphaUVData(Int xIndex, Int yIndex, float U[4], float V[
 }
 
 void WorldHeightMap::setTextureLOD(Int lod) {
-    if (m_terrainTex)
+    if (m_terrainTex) {
         m_terrainTex->setLOD(lod);
+    }
 }
 
 TextureClass* WorldHeightMap::getTerrainTexture() {
@@ -2428,7 +2545,7 @@ TextureClass* WorldHeightMap::getTerrainTexture() {
         //Not the best place to put this but getAlphaUVData() requires a valid terrain
         //texture to return valid values.
 
-        for (Int y = 0; y < (m_height - 1); y++)
+        for (Int y = 0; y < (m_height - 1); y++) {
             for (Int x = 0; x < (m_width - 1); x++) {
                 UnsignedByte alpha[4];
                 float UA[4], VA[4];
@@ -2439,6 +2556,7 @@ TextureClass* WorldHeightMap::getTerrainTexture() {
                 m_cellFlipState[y * m_flipStateWidth + (x >> 3)] |= flipForBlend << (x & 0x7);
                 DEBUG_ASSERTCRASH((y * m_flipStateWidth + (x >> 3)) < (m_flipStateWidth * m_height), ("Bad range"));
             }
+        }
     }
 
     return m_terrainTex;
@@ -2525,8 +2643,9 @@ Bool WorldHeightMap::setDrawOrg(Int xOrg, Int yOrg) {
 Int WorldHeightMap::getTextureClass(Int xIndex, Int yIndex, Bool baseClass) {
     Int ndx = (yIndex * m_width) + xIndex;
     DEBUG_ASSERTCRASH((ndx >= 0 && ndx < this->m_dataSize), ("oops"));
-    if (ndx < 0 || ndx >= this->m_dataSize)
+    if (ndx < 0 || ndx >= this->m_dataSize) {
         return (-1);
+    }
     Int textureNdx = m_tileNdxes[ndx];
     if (!baseClass && (m_blendTileNdxes[ndx] != 0 || m_extraBlendTileNdxes[ndx] != 0)) {
         return (-1);  // blended, so not of the original class.
@@ -2552,19 +2671,25 @@ void WorldHeightMap::setCellCliffFlagFromHeights(Int xIndex, Int yIndex) {
     Real height3 = getHeight(xIndex, yIndex + 1) * MAP_HEIGHT_SCALE;
     Real height4 = getHeight(xIndex + 1, yIndex + 1) * MAP_HEIGHT_SCALE;
     Real minZ = height1;
-    if (minZ > height2)
+    if (minZ > height2) {
         minZ = height2;
-    if (minZ > height3)
+    }
+    if (minZ > height3) {
         minZ = height3;
-    if (minZ > height4)
+    }
+    if (minZ > height4) {
         minZ = height4;
+    }
     Real maxZ = height1;
-    if (maxZ < height2)
+    if (maxZ < height2) {
         maxZ = height2;
-    if (maxZ < height3)
+    }
+    if (maxZ < height3) {
         maxZ = height3;
-    if (maxZ < height4)
+    }
+    if (maxZ < height4) {
         maxZ = height4;
+    }
     const Real cliffRange = PATHFIND_CLIFF_SLOPE_LIMIT_F;
     Bool isCliff = (maxZ - minZ > cliffRange);
     setCliffState(xIndex, yIndex, isCliff);
@@ -2597,17 +2722,22 @@ void WorldHeightMap::getTerrainColorAt(Real x, Real y, RGBColor* pColor) {
     xIndex += m_borderSize;
     yIndex += m_borderSize;
     pColor->red = pColor->green = pColor->blue = 0;
-    if (xIndex < 0)
+    if (xIndex < 0) {
         xIndex = 0;
-    if (yIndex < 0)
+    }
+    if (yIndex < 0) {
         yIndex = 0;
-    if (xIndex >= m_width)
+    }
+    if (xIndex >= m_width) {
         xIndex = m_width - 1;
-    if (yIndex >= m_height)
+    }
+    if (yIndex >= m_height) {
         yIndex = m_height - 1;
+    }
     Int ndx = (yIndex * m_width) + xIndex;
-    if (ndx < 0 || ndx >= this->m_dataSize)
+    if (ndx < 0 || ndx >= this->m_dataSize) {
         return;
+    }
     Int tileNdx = m_tileNdxes[ndx];
     tileNdx = tileNdx >> 2;  // We pack 4 grids into a tile.
 
@@ -2629,17 +2759,22 @@ const AsciiString& WorldHeightMap::getTerrainNameAt(Real x, Real y) {
     Int yIndex = REAL_TO_INT_FLOOR(y / MAP_XY_FACTOR);
     xIndex += m_borderSize;
     yIndex += m_borderSize;
-    if (xIndex < 0)
+    if (xIndex < 0) {
         xIndex = 0;
-    if (yIndex < 0)
+    }
+    if (yIndex < 0) {
         yIndex = 0;
-    if (xIndex >= m_width)
+    }
+    if (xIndex >= m_width) {
         xIndex = m_width - 1;
-    if (yIndex >= m_height)
+    }
+    if (yIndex >= m_height) {
         yIndex = m_height - 1;
+    }
     Int ndx = (yIndex * m_width) + xIndex;
-    if (ndx < 0 || ndx >= this->m_dataSize)
+    if (ndx < 0 || ndx >= this->m_dataSize) {
         return AsciiString::TheEmptyString;
+    }
     Int tileNdx = m_tileNdxes[ndx];
     tileNdx = tileNdx >> 2;  // We pack 4 grids into a tile.
 
@@ -2715,12 +2850,14 @@ UnsignedByte* WorldHeightMap::getRGBAlphaDataForWidth(Int width, TBlendTileInfo*
         alphaTileNdx = K_VERT;
     } else if (pBlend->rightDiagonal) {
         alphaTileNdx = K_RDIAG;
-        if (pBlend->longDiagonal)
+        if (pBlend->longDiagonal) {
             alphaTileNdx = K_LRDIAG;
+        }
     } else if (pBlend->leftDiagonal) {
         alphaTileNdx = K_LDIAG;
-        if (pBlend->longDiagonal)
+        if (pBlend->longDiagonal) {
             alphaTileNdx = K_LLDIAG;
+        }
     }
     if (pBlend->inverted) {
         alphaTileNdx += K_INV;
@@ -2730,11 +2867,13 @@ UnsignedByte* WorldHeightMap::getRGBAlphaDataForWidth(Int width, TBlendTileInfo*
 
 void WorldHeightMap::setupAlphaTiles() {
     TBlendTileInfo blendInfo;
-    if (m_alphaTiles[0] != nullptr)
+    if (m_alphaTiles[0] != nullptr) {
         return;
+    }
     // GeneralsX @feature fnc12 13/12/2026 The blend masks are texture pixels too (see readTexClass).
-    if (TheGlobalData != nullptr && TheGlobalData->isHeadlessSlim())
+    if (TheGlobalData != nullptr && TheGlobalData->isHeadlessSlim()) {
         return;
+    }
     Int k;
     for (k = 0; k < NUM_ALPHA_TILES; k++) {
         memset(&blendInfo, 0, sizeof(blendInfo));
@@ -2776,25 +2915,29 @@ void WorldHeightMap::setupAlphaTiles() {
                 Int v = j;
                 Int alpha = 255;  // 0 - 255.
                 if (blendInfo.horiz) {
-                    if (!blendInfo.inverted)
+                    if (!blendInfo.inverted) {
                         h = TILE_PIXEL_EXTENT - h - 1;
+                    }
                     alpha = (alpha * h) / (TILE_PIXEL_EXTENT - 1);
                 } else if (blendInfo.vert) {
-                    if (!blendInfo.inverted)
+                    if (!blendInfo.inverted) {
                         v = TILE_PIXEL_EXTENT - v - 1;
+                    }
                     alpha = (alpha * v) / (TILE_PIXEL_EXTENT - 1);
                 } else if (blendInfo.rightDiagonal) {
                     h = TILE_PIXEL_EXTENT - h - 1;
-                    if (!blendInfo.inverted)
+                    if (!blendInfo.inverted) {
                         v = TILE_PIXEL_EXTENT - v - 1;
+                    }
                     v += h;  // angled
                     if (blendInfo.longDiagonal) {
                         v -= TILE_PIXEL_EXTENT;
                     }
                     alpha = (alpha * v) / (TILE_PIXEL_EXTENT - 1);
                 } else if (blendInfo.leftDiagonal) {
-                    if (!blendInfo.inverted)
+                    if (!blendInfo.inverted) {
                         v = TILE_PIXEL_EXTENT - v - 1;
+                    }
                     v += h;  // angled
                     if (blendInfo.longDiagonal) {
                         v -= TILE_PIXEL_EXTENT;
@@ -2802,10 +2945,12 @@ void WorldHeightMap::setupAlphaTiles() {
                     alpha = (alpha * v) / (TILE_PIXEL_EXTENT - 1);
                 }
 
-                if (alpha > 255)
+                if (alpha > 255) {
                     alpha = 255;
-                if (alpha < 0)
+                }
+                if (alpha < 0) {
                     alpha = 0;
+                }
                 alpha = 255 - alpha;
 
                 pDest += 3;  // skip blue, green & red bytes.
@@ -2831,10 +2976,12 @@ Bool WorldHeightMap::getRawTileData(Short tileNdx, Int width, UnsignedByte* buff
         UnsignedByte* pSrcData = pSrc->getRGBDataForWidth(2 * width);
         Int xOffset = 0;
         Int yOffset = 0;
-        if (tileNdx & 1)
+        if (tileNdx & 1) {
             xOffset = width;
-        if (tileNdx & 2)
+        }
+        if (tileNdx & 2) {
             yOffset = width;
+        }
         for (j = 0; j < width; j++) {
             UnsignedByte* pDestData = buffer;
             pDestData += j * (width)*TILE_BYTES_PER_PIXEL;

@@ -41,22 +41,21 @@ extern Int FRAME_DATA_LENGTH;
 extern Int FRAMES_TO_KEEP;
 
 // This is the connection numbering: 1-8 are for players
-enum ConnectionNumbers CPP_11(: Int)
-{
-	MAX_PLAYER = 7,			// The index of the highest possible player number.  This is 0 based, so the most players allowed in a game is MAX_PLAYER+1.
+enum ConnectionNumbers CPP_11( : Int){
+    MAX_PLAYER =
+        7,  // The index of the highest possible player number.  This is 0 based, so the most players allowed in a game is MAX_PLAYER+1.
 };
 
 #pragma pack(push, 1)
-struct TransportMessageHeader
-{
-	UnsignedInt crc;											///< packet-level CRC (must be first in packet)
-	UnsignedShort magic;									///< Magic number identifying Generals packets
-	//	Int id;
-	//	NetMessageFlags flags;
+struct TransportMessageHeader {
+    UnsignedInt crc;  ///< packet-level CRC (must be first in packet)
+    UnsignedShort magic;  ///< Magic number identifying Generals packets
+    //	Int id;
+    //	NetMessageFlags flags;
 };
 #pragma pack(pop)
 
-static constexpr const Int MAX_SLOTS = MAX_PLAYER+1;
+static constexpr const Int MAX_SLOTS = MAX_PLAYER + 1;
 
 // TheSuperHackers @info As we are not detecting for network fragmentation and dynamically adjusting payload sizes, we set an 1100 bytes UDP payload as a safe upper limit for various networks
 // We chose 1100 bytes as when taking mobile networks into account, maximum transmission unit sizes can vary from 1340 - 1500 bytes
@@ -88,13 +87,13 @@ static constexpr const Int MAX_MESSAGES = 256;
  * Command packet - contains frame #, total # of commands, and each command.  This is what gets sent
  * to each player every frame
  */
-static const Int numCommandsPerCommandPacket = (MAX_NETWORK_MESSAGE_LEN - sizeof(UnsignedInt) - sizeof(UnsignedShort))/sizeof(GameMessage);
+static const Int numCommandsPerCommandPacket =
+    (MAX_NETWORK_MESSAGE_LEN - sizeof(UnsignedInt) - sizeof(UnsignedShort)) / sizeof(GameMessage);
 #pragma pack(push, 1)
-struct CommandPacket
-{
-	UnsignedInt m_frame;
-	UnsignedShort m_numCommands;
-	unsigned char m_commands[numCommandsPerCommandPacket * sizeof(GameMessage)];
+struct CommandPacket {
+    UnsignedInt m_frame;
+    UnsignedShort m_numCommands;
+    unsigned char m_commands[numCommandsPerCommandPacket * sizeof(GameMessage)];
 };
 #pragma pack(pop)
 
@@ -105,31 +104,30 @@ struct CommandPacket
  * packet.  These structs make up the in/out buffers at the transport layer.
  */
 #pragma pack(push, 1)
-struct TransportMessage
-{
-	TransportMessageHeader header;
+struct TransportMessage {
+    TransportMessageHeader header;
 #if RETAIL_COMPATIBLE_NETWORKING
-	// TheSuperHackers @info This value is not the correct one that should be used here, it should have been max packet size
-	// The non retail max network message len takes the extra bytes of the network message header into account when handling UDP payload data
-	// In retail this only works since no data larger than the retail game packet size is put into a network message
-	UnsignedByte data[MAX_NETWORK_MESSAGE_LEN];
+    // TheSuperHackers @info This value is not the correct one that should be used here, it should have been max packet size
+    // The non retail max network message len takes the extra bytes of the network message header into account when handling UDP payload data
+    // In retail this only works since no data larger than the retail game packet size is put into a network message
+    UnsignedByte data[MAX_NETWORK_MESSAGE_LEN];
 #else
-	UnsignedByte data[MAX_PACKET_SIZE];
+    UnsignedByte data[MAX_PACKET_SIZE];
 #endif
-	Int length;
-	UnsignedInt addr;
-	UnsignedShort port;
+    Int length;
+    UnsignedInt addr;
+    UnsignedShort port;
 };
 #pragma pack(pop)
 
-static_assert(MAX_LANAPI_PACKET_SIZE <= sizeof(TransportMessage::data), "a LAN lobby message must fit in a transport message");
+static_assert(MAX_LANAPI_PACKET_SIZE <= sizeof(TransportMessage::data),
+              "a LAN lobby message must fit in a transport message");
 
 #if defined(RTS_DEBUG)
 #pragma pack(push, 1)
-struct DelayedTransportMessage
-{
-	UnsignedInt deliveryTime;
-	TransportMessage message;
+struct DelayedTransportMessage {
+    UnsignedInt deliveryTime;
+    TransportMessage message;
 };
 #pragma pack(pop)
 #endif
@@ -137,65 +135,56 @@ struct DelayedTransportMessage
 /**
  * Message types
  */
-enum NetMessageFlag CPP_11(: Int) {
-	MSG_ACK = 1,
-	MSG_NEEDACK = 2,
-	MSG_SEQUENCED = 4,
-	MSG_SUPERCEDING = 8
-};
+enum NetMessageFlag CPP_11( : Int){MSG_ACK = 1, MSG_NEEDACK = 2, MSG_SEQUENCED = 4, MSG_SUPERCEDING = 8};
 typedef UnsignedByte NetMessageFlags;
 
-enum NetCommandType CPP_11(: Int) {
-	NETCOMMANDTYPE_UNKNOWN = -1,
-	NETCOMMANDTYPE_ACKBOTH = 0,
-	NETCOMMANDTYPE_ACKSTAGE1,
-	NETCOMMANDTYPE_ACKSTAGE2,
-	NETCOMMANDTYPE_FRAMEINFO,
-	NETCOMMANDTYPE_GAMECOMMAND,
-	NETCOMMANDTYPE_PLAYERLEAVE,
-	NETCOMMANDTYPE_RUNAHEADMETRICS,
-	NETCOMMANDTYPE_RUNAHEAD,
-	NETCOMMANDTYPE_DESTROYPLAYER,
-	NETCOMMANDTYPE_KEEPALIVE,
-	NETCOMMANDTYPE_DISCONNECTCHAT,
-	NETCOMMANDTYPE_CHAT,
-	NETCOMMANDTYPE_MANGLERQUERY,
-	NETCOMMANDTYPE_MANGLERRESPONSE,
-	NETCOMMANDTYPE_PROGRESS,
-	NETCOMMANDTYPE_LOADCOMPLETE,
-	NETCOMMANDTYPE_TIMEOUTSTART,
-	NETCOMMANDTYPE_WRAPPER,							// A wrapper command that holds a command that's too big to fit in a single packet.
-	NETCOMMANDTYPE_FILE,
-	NETCOMMANDTYPE_FILEANNOUNCE,
-	NETCOMMANDTYPE_FILEPROGRESS,
-	NETCOMMANDTYPE_FRAMERESENDREQUEST,
+enum NetCommandType CPP_11( : Int){
+    NETCOMMANDTYPE_UNKNOWN = -1,
+    NETCOMMANDTYPE_ACKBOTH = 0,
+    NETCOMMANDTYPE_ACKSTAGE1,
+    NETCOMMANDTYPE_ACKSTAGE2,
+    NETCOMMANDTYPE_FRAMEINFO,
+    NETCOMMANDTYPE_GAMECOMMAND,
+    NETCOMMANDTYPE_PLAYERLEAVE,
+    NETCOMMANDTYPE_RUNAHEADMETRICS,
+    NETCOMMANDTYPE_RUNAHEAD,
+    NETCOMMANDTYPE_DESTROYPLAYER,
+    NETCOMMANDTYPE_KEEPALIVE,
+    NETCOMMANDTYPE_DISCONNECTCHAT,
+    NETCOMMANDTYPE_CHAT,
+    NETCOMMANDTYPE_MANGLERQUERY,
+    NETCOMMANDTYPE_MANGLERRESPONSE,
+    NETCOMMANDTYPE_PROGRESS,
+    NETCOMMANDTYPE_LOADCOMPLETE,
+    NETCOMMANDTYPE_TIMEOUTSTART,
+    NETCOMMANDTYPE_WRAPPER,  // A wrapper command that holds a command that's too big to fit in a single packet.
+    NETCOMMANDTYPE_FILE,
+    NETCOMMANDTYPE_FILEANNOUNCE,
+    NETCOMMANDTYPE_FILEPROGRESS,
+    NETCOMMANDTYPE_FRAMERESENDREQUEST,
 
-	// Disconnect menu command section.
-	NETCOMMANDTYPE_DISCONNECTSTART,
-	NETCOMMANDTYPE_DISCONNECTKEEPALIVE,
-	NETCOMMANDTYPE_DISCONNECTPLAYER,
-	NETCOMMANDTYPE_PACKETROUTERQUERY,
-	NETCOMMANDTYPE_PACKETROUTERACK,
-	NETCOMMANDTYPE_DISCONNECTVOTE,
-	NETCOMMANDTYPE_DISCONNECTFRAME,
-	NETCOMMANDTYPE_DISCONNECTSCREENOFF,
-	NETCOMMANDTYPE_DISCONNECTEND,
+    // Disconnect menu command section.
+    NETCOMMANDTYPE_DISCONNECTSTART,
+    NETCOMMANDTYPE_DISCONNECTKEEPALIVE,
+    NETCOMMANDTYPE_DISCONNECTPLAYER,
+    NETCOMMANDTYPE_PACKETROUTERQUERY,
+    NETCOMMANDTYPE_PACKETROUTERACK,
+    NETCOMMANDTYPE_DISCONNECTVOTE,
+    NETCOMMANDTYPE_DISCONNECTFRAME,
+    NETCOMMANDTYPE_DISCONNECTSCREENOFF,
+    NETCOMMANDTYPE_DISCONNECTEND,
 };
 
-enum NetLocalStatus CPP_11(: Int) {
-	NETLOCALSTATUS_PREGAME = 0,
-	NETLOCALSTATUS_INGAME,
-	NETLOCALSTATUS_LEAVING,
-	NETLOCALSTATUS_LEFT,
-	NETLOCALSTATUS_POSTGAME
-};
+enum NetLocalStatus CPP_11( : Int){NETLOCALSTATUS_PREGAME = 0,
+                                   NETLOCALSTATUS_INGAME,
+                                   NETLOCALSTATUS_LEAVING,
+                                   NETLOCALSTATUS_LEFT,
+                                   NETLOCALSTATUS_POSTGAME};
 
-enum PlayerLeaveCode CPP_11(: Int) {
-	PLAYERLEAVECODE_CLIENT = 0,
-	PLAYERLEAVECODE_LOCAL,
-	PLAYERLEAVECODE_PACKETROUTER,
-	PLAYERLEAVECODE_UNKNOWN
-};
+enum PlayerLeaveCode CPP_11( : Int){PLAYERLEAVECODE_CLIENT = 0,
+                                    PLAYERLEAVECODE_LOCAL,
+                                    PLAYERLEAVECODE_PACKETROUTER,
+                                    PLAYERLEAVECODE_UNKNOWN};
 
 // Magic number for identifying a Generals packet.
 static const UnsignedShort GENERALS_MAGIC_NUMBER = 0xF00D;
@@ -233,6 +222,6 @@ static const Int NETWORK_BASE_PORT_NUMBER = 8088;
 
 // the singleton
 class NetworkInterface;
-extern NetworkInterface *TheNetwork;
+extern NetworkInterface* TheNetwork;
 
-#define PRINTF_IP_AS_4_INTS(ip) ((ip) >> 24) & 0xff, ((ip) >> 16) & 0xff, ((ip) >> 8 ) & 0xff, (ip) & 0xff
+#define PRINTF_IP_AS_4_INTS(ip) ((ip) >> 24) & 0xff, ((ip) >> 16) & 0xff, ((ip) >> 8) & 0xff, (ip) & 0xff

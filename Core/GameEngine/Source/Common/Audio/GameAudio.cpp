@@ -399,19 +399,23 @@ AudioHandle AudioManager::addAudioEvent(const AudioEventRTS* eventToAdd) {
     // still need to be in flight in case the user raises the volume on runtime after the audio was already triggered.
     switch (soundType) {
         case AT_Music:
-            if (!isOn(AudioAffect_Music))
+            if (!isOn(AudioAffect_Music)) {
                 return AHSV_NoSound;
+            }
             break;
         case AT_SoundEffect:
-            if (!isOn(AudioAffect_Sound) || !isOn(AudioAffect_Sound3D))
+            if (!isOn(AudioAffect_Sound) || !isOn(AudioAffect_Sound3D)) {
                 return AHSV_NoSound;
+            }
             break;
         case AT_Streaming:
             // if we're currently playing uninterruptable speech, then disallow the addition of this sample
-            if (getDisallowSpeech())
+            if (getDisallowSpeech()) {
                 return AHSV_NoSound;
-            if (!isOn(AudioAffect_Speech))
+            }
+            if (!isOn(AudioAffect_Speech)) {
                 return AHSV_NoSound;
+            }
             break;
     }
 
@@ -1026,8 +1030,9 @@ void AudioManager::muteAudio(MuteAudioReason reason) {
                m_muteReasonBits,
                (int)(m_muteReasonBits != 0)));
 
-    if (m_muteReasonBits == 0 || m_savedValues)
+    if (m_muteReasonBits == 0 || m_savedValues) {
         return;
+    }
 
     // Make all the audio go silent.
     m_savedValues = NEW Real[NUM_VOLUME_TYPES];
@@ -1049,8 +1054,9 @@ void AudioManager::unmuteAudio(MuteAudioReason reason) {
                m_muteReasonBits,
                (int)(m_muteReasonBits != 0)));
 
-    if (m_muteReasonBits != 0 || !m_savedValues)
+    if (m_muteReasonBits != 0 || !m_savedValues) {
         return;
+    }
 
     // Restore the previous audio values.
     setVolume(m_savedValues[VOLUME_TYPE_MUSIC], (AudioAffect)(AudioAffect_Music | AudioAffect_SystemSetting));

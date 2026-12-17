@@ -106,8 +106,9 @@ void countObjects(Object* obj, void* userData) {
                obj->isDestroyed(),
                *numObjects));
 
-    if (!obj->isEffectivelyDead() && !obj->isDestroyed() && !obj->isKindOf(KINDOF_INERT))
+    if (!obj->isEffectivelyDead() && !obj->isDestroyed() && !obj->isKindOf(KINDOF_INERT)) {
         ++(*numObjects);
+    }
 }
 
 void printObjects(Object* obj, void* userData) {
@@ -116,14 +117,14 @@ void printObjects(Object* obj, void* userData) {
     AsciiString statusStr = (isDead) ? "Dead" : (isInert) ? "Inert" : "Living";
 
     AsciiString line;
-    if (obj->getName().isEmpty())
+    if (obj->getName().isEmpty()) {
         line.format("  Obj#%d %s - (%g,%g) %s",
                     obj->getID(),
                     obj->getTemplate()->getName().str(),
                     obj->getPosition()->x,
                     obj->getPosition()->y,
                     statusStr.str());
-    else
+    } else {
         line.format("  Obj#%d %s (%s) - (%g,%g) %s",
                     obj->getID(),
                     obj->getTemplate()->getName().str(),
@@ -131,6 +132,7 @@ void printObjects(Object* obj, void* userData) {
                     obj->getPosition()->x,
                     obj->getPosition()->y,
                     statusStr.str());
+    }
     TheScriptEngine->AppendDebugMessage(line, FALSE);
 }
 
@@ -172,8 +174,9 @@ Bool hasThingsInProduction(PlayerType playerType) {
     for (Int n = 0; n < ThePlayerList->getPlayerCount(); ++n) {
         Player* player = ThePlayerList->getNthPlayer(n);
         if (player->getPlayerType() == playerType) {
-            if (hasThingsInProduction(player))
+            if (hasThingsInProduction(player)) {
                 return true;
+            }
         }
     }
     return false;
@@ -202,8 +205,9 @@ bool changeMaxRenderFps(FpsValueChange change) {
 }
 
 bool changeLogicTimeScale(FpsValueChange change) {
-    if (TheNetwork != nullptr)
+    if (TheNetwork != nullptr) {
         return false;
+    }
 
     const UnsignedInt maxRenderFps = TheFramePacer->getFramesPerSecondLimit();
     UnsignedInt maxRenderRemainder = LogicTimeScaleFpsPreset::StepFpsValue;
@@ -323,8 +327,9 @@ static CanAttackResult canObjectForceAttack(Object* obj, const Object* victim, c
                     if (rider) {
                         result =
                             rider->getAbleToAttackSpecificObject(ATTACK_NEW_TARGET_FORCED, victim, CMD_FROM_PLAYER);
-                        if (result != ATTACKRESULT_NOT_POSSIBLE)
+                        if (result != ATTACKRESULT_NOT_POSSIBLE) {
                             return result;
+                        }
                     }
                 }
             }
@@ -352,8 +357,9 @@ static CanAttackResult canObjectForceAttack(Object* obj, const Object* victim, c
                         ContainModuleInterface* contain = obj->getContain();
                         if (contain) {
                             Object* rider = contain->getClosestRider(pos);
-                            if (rider)
+                            if (rider) {
                                 testObj = rider;
+                            }
                         }
                     }
                 }
@@ -420,8 +426,9 @@ void pickAndPlayUnitVoiceResponse(const DrawableList* list, GameMessage::Type ms
     for (DrawableListCIt it = list->begin(); it != list->end(); ++it) {
         Object* obj = (*it)->getObject();
 
-        if (obj->isKindOf(KINDOF_IGNORED_IN_GUI))
+        if (obj->isKindOf(KINDOF_IGNORED_IN_GUI)) {
             continue;
+        }
 
         // Use the object instead of the drawable to get the thing template from. This way, we get the
         // sounds even if the thing is disguised as something else. (Ala bomb truck.)
@@ -599,12 +606,14 @@ void pickAndPlayUnitVoiceResponse(const DrawableList* list, GameMessage::Type ms
             case GameMessage::MSG_DO_WEAPON_AT_OBJECT: {
                 if (!soundToPlayPtr) {
                     //Low priority sounds -- only do this if uninitialized.
-                    if (info && info->m_air)
+                    if (info && info->m_air) {
                         soundToPlayPtr = templ->getVoiceAttackAir();
+                    }
 
                     // TheSuperHackers @tweak Stubbjax 31/10/2026 Fall back to VoiceAttack if VoiceAttackAir is invalid.
-                    if (!soundToPlayPtr || !TheAudio->isValidAudioEvent(soundToPlayPtr))
+                    if (!soundToPlayPtr || !TheAudio->isValidAudioEvent(soundToPlayPtr)) {
                         soundToPlayPtr = templ->getVoiceAttack();
+                    }
 
                     objectWithSound = obj;
                 }
@@ -664,12 +673,14 @@ void pickAndPlayUnitVoiceResponse(const DrawableList* list, GameMessage::Type ms
 
                 if (!soundToPlayPtr) {
                     //Low priority sounds -- only do this if uninitialized.
-                    if (info && info->m_air)
+                    if (info && info->m_air) {
                         soundToPlayPtr = templ->getVoiceAttackAir();
+                    }
 
                     // TheSuperHackers @tweak Stubbjax 31/10/2026 Fall back to VoiceAttack if VoiceAttackAir is invalid.
-                    if (!soundToPlayPtr || !TheAudio->isValidAudioEvent(soundToPlayPtr))
+                    if (!soundToPlayPtr || !TheAudio->isValidAudioEvent(soundToPlayPtr)) {
                         soundToPlayPtr = templ->getVoiceAttack();
+                    }
 
                     objectWithSound = obj;
                 }
@@ -752,8 +763,9 @@ void pickAndPlayUnitVoiceResponse(const DrawableList* list, GameMessage::Type ms
         }
     }
 
-    if (!soundToPlayPtr)
+    if (!soundToPlayPtr) {
         return;
+    }
 
     AudioEventRTS soundToPlay = *soundToPlayPtr;
 
@@ -848,8 +860,9 @@ void findCommandCenterOrMostExpensiveBuilding(Object* obj, void* vccl) {
 
 static void viewCommandCenter() {
     Player* localPlayer = rts::getObservedOrLocalPlayer();
-    if (!localPlayer->isPlayerActive())
+    if (!localPlayer->isPlayerActive()) {
         return;
+    }
 
     CommandCenterLocator ccl;
     localPlayer->iterateObjects(findCommandCenterOrMostExpensiveBuilding, &ccl);
@@ -879,8 +892,9 @@ void amIAHero(Object* obj, void* heroHolder) {
 
 static Object* iNeedAHero() {
     Player* localPlayer = rts::getObservedOrLocalPlayer();
-    if (!localPlayer->isPlayerActive())
+    if (!localPlayer->isPlayerActive()) {
         return nullptr;
+    }
 
     HeroHolder heroHolder;
     heroHolder.hero = nullptr;
@@ -919,10 +933,11 @@ GameMessage::Type CommandTranslator::issueMoveToLocationCommand(const Coord3D* p
         }
         if (commandType == DO_COMMAND) {
             GameMessage* movemsg = TheMessageStream->appendMessage(msgType);
-            if (msgType == GameMessage::MSG_DO_ATTACK_OBJECT)
+            if (msgType == GameMessage::MSG_DO_ATTACK_OBJECT) {
                 movemsg->appendObjectIDArgument(obj->getID());
-            else
+            } else {
                 movemsg->appendLocationArgument(*pos);
+            }
         }
     }
 
@@ -933,8 +948,9 @@ GameMessage::Type CommandTranslator::issueMoveToLocationCommand(const Coord3D* p
         pickAndPlayUnitVoiceResponse(TheInGameUI->getAllSelectedDrawables(), GameMessage::MSG_DO_MOVETO, &info);
     }
 
-    if (TheStatsCollector)
+    if (TheStatsCollector) {
         TheStatsCollector->incrementMoveCount();
+    }
 
     // return the actual msg type used
     return msgType;
@@ -947,12 +963,14 @@ CommandTranslator::createAttackMessage(Drawable* draw, Drawable* other, CommandE
     GameMessage::Type msgType = GameMessage::MSG_INVALID;
 
     // the drawable must have an object to be able to attack
-    if (draw->getObject() == nullptr)
+    if (draw->getObject() == nullptr) {
         return msgType;
+    }
 
     // the target must have an object to be attacked
-    if (other->getObject() == nullptr)
+    if (other->getObject() == nullptr) {
         return msgType;
+    }
 
     // insert object attack command message into stream
     msgType = GameMessage::MSG_DO_ATTACK_OBJECT;
@@ -977,13 +995,15 @@ GameMessage::Type
 CommandTranslator::issueAttackCommand(Drawable* target, CommandEvaluateType commandType, GUICommandType command) {
     GameMessage::Type msgType = GameMessage::MSG_INVALID;
 
-    if (target == nullptr)
+    if (target == nullptr) {
         return msgType;
+    }
 
     // you cannot attack an enemy that has no object representation
     Object* targetObj = target->getObject();
-    if (!targetObj)
+    if (!targetObj) {
         return msgType;
+    }
 
     if (m_teamExists) {
 
@@ -1013,8 +1033,9 @@ CommandTranslator::issueAttackCommand(Drawable* target, CommandEvaluateType comm
             attackMsg->appendObjectIDArgument(targetObj->getID());  // must pass target object ID to logic
 
             // if we have a stats collector, increment the stats
-            if (TheStatsCollector)
+            if (TheStatsCollector) {
                 TheStatsCollector->incrementAttackCount();
+            }
         }
     } else {
         DEBUG_LOG(("issuing NON-team-attack cmd against %s", target->getTemplate()->getName().str()));
@@ -1059,8 +1080,9 @@ GameMessage::Type CommandTranslator::issueSpecialPowerCommand(const CommandButto
 
     if (BitIsSet(command->getOptions(), COMMAND_OPTION_NEED_OBJECT_TARGET)) {
         // OBJECT BASED SPECIAL
-        if (!command->isValidObjectTarget(sourceDraw, target))
+        if (!command->isValidObjectTarget(sourceDraw, target)) {
             return msgType;
+        }
 
         msgType = GameMessage::MSG_DO_SPECIAL_POWER_AT_OBJECT;
         if (commandType == DO_COMMAND) {
@@ -1154,8 +1176,9 @@ GameMessage::Type CommandTranslator::issueCombatDropCommand(const CommandButton*
     if (target != nullptr && BitIsSet(command->getOptions(), COMMAND_OPTION_NEED_OBJECT_TARGET)) {
 
         // OBJECT BASED SPECIAL
-        if (!command->isValidObjectTarget(TheInGameUI->getFirstSelectedDrawable(), target))
+        if (!command->isValidObjectTarget(TheInGameUI->getFirstSelectedDrawable(), target)) {
             return GameMessage::MSG_INVALID;
+        }
 
         GameMessage::Type msgType = GameMessage::MSG_COMBATDROP_AT_OBJECT;
         if (commandType == DO_COMMAND) {
@@ -1192,11 +1215,13 @@ GameMessage::Type CommandTranslator::issueFireWeaponCommand(const CommandButton*
 
     if (BitIsSet(command->getOptions(), COMMAND_OPTION_NEED_OBJECT_TARGET)) {
         //OBJECT BASED FIRE WEAPON
-        if (!target || !target->getObject())
+        if (!target || !target->getObject()) {
             return msgType;
+        }
 
-        if (!command->isValidObjectTarget(TheInGameUI->getFirstSelectedDrawable(), target))
+        if (!command->isValidObjectTarget(TheInGameUI->getFirstSelectedDrawable(), target)) {
             return msgType;
+        }
 
         if (BitIsSet(command->getOptions(), ATTACK_OBJECTS_POSITION)) {
             //Actually, you know what.... we want to attack the object's location instead.
@@ -1262,11 +1287,13 @@ GameMessage::Type CommandTranslator::createEnterMessage(Drawable* enter, Command
     GameMessage::Type msgType = GameMessage::MSG_ENTER;
 
     // if we're just evaluating then get out of here without actually doing the action
-    if (commandType == EVALUATE_ONLY)
+    if (commandType == EVALUATE_ONLY) {
         return msgType;
+    }
 
-    if (!enter || !enter->getObject())
+    if (!enter || !enter->getObject()) {
         return msgType;
+    }
 
     // sanity
     DEBUG_ASSERTCRASH(commandType == DO_COMMAND, ("createEnterMessage - commandType is not DO_COMMAND"));
@@ -1496,15 +1523,16 @@ GameMessage::Type CommandTranslator::handleGuiCommand(const CommandButton* comma
         case GUI_COMMAND_SPECIAL_POWER_FROM_SHORTCUT: {
             Object* unit = ThePlayerList->getLocalPlayer()->findMostReadyShortcutSpecialPowerOfType(
                 command->getSpecialPowerTemplate()->getSpecialPowerType());
-            if (unit)
+            if (unit) {
                 currentlyValid = TheInGameUI->canSelectedObjectsDoSpecialPower(command,
                                                                                obj,
                                                                                pos,
                                                                                InGameUI::SELECTION_ANY,
                                                                                command->getOptions(),
                                                                                unit);
-            else
+            } else {
                 currentlyValid = false;
+            }
             break;
         }
         case GUI_COMMAND_SPECIAL_POWER:
@@ -1543,8 +1571,9 @@ GameMessage::Type CommandTranslator::handleGuiCommand(const CommandButton* comma
                 case GUI_COMMAND_SPECIAL_POWER_FROM_SHORTCUT: {
                     Object* unit = ThePlayerList->getLocalPlayer()->findMostReadyShortcutSpecialPowerOfType(
                         command->getSpecialPowerTemplate()->getSpecialPowerType());
-                    if (unit)
+                    if (unit) {
                         msgType = issueSpecialPowerCommand(command, type, draw, pos, unit);
+                    }
                     break;
                 }
                 case GUI_COMMAND_SPECIAL_POWER:  //lorenzen
@@ -1593,8 +1622,9 @@ GameMessage::Type CommandTranslator::handleSpecialPowerConstructCommand(const Co
             case GUI_COMMAND_SPECIAL_POWER_FROM_SHORTCUT: {
                 Object* unit = ThePlayerList->getLocalPlayer()->findMostReadyShortcutSpecialPowerOfType(
                     command->getSpecialPowerTemplate()->getSpecialPowerType());
-                if (unit)
+                if (unit) {
                     msgType = issueSpecialPowerCommand(command, type, draw, pos, unit);
+                }
                 break;
             }
             case GUI_COMMAND_SPECIAL_POWER:  //lorenzen
@@ -2060,8 +2090,9 @@ GameMessage::Type CommandTranslator::handleDefaultMoveCommand(Drawable* draw,
         // to do. Therefore, lets not issue a move command, and instead we'll return that there
         // wasn't a command for us to perform.
 
-        if (draw == nullptr)
+        if (draw == nullptr) {
             msgType = issueMoveToLocationCommand(pos, drawableInWay, type);
+        }
     } else {
         if (!validQuickPath) {
             msgType = GameMessage::MSG_DO_INVALID_HINT;
@@ -2250,8 +2281,9 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
         case GameMessage::MSG_LOGIC_CRC:
             break;
         default:
-            if (!TheInGameUI->getInputEnabled())
+            if (!TheInGameUI->getInputEnabled()) {
                 return DESTROY_MESSAGE;
+            }
 
             break;
     }
@@ -2276,8 +2308,9 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
             /* because list is prepended, iterate through backwards */
 
             // if there is nothing on the screen, bail
-            if (TheGameClient->firstDrawable() == nullptr)
+            if (TheGameClient->firstDrawable() == nullptr) {
                 break;
+            }
 
             // if nothing is selected
             Drawable* temp;
@@ -2372,8 +2405,9 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
             /* because list is prepended, iterate through forwards */
 
             // if there is nothing on the screen, bail
-            if (TheGameClient->firstDrawable() == nullptr)
+            if (TheGameClient->firstDrawable() == nullptr) {
                 break;
+            }
 
             Drawable* temp;
             // if nothing is selected
@@ -2473,8 +2507,9 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
             /* because list is prepended, iterate through backwards */
 
             // if there is nothing on the screen, bail
-            if (TheGameClient->firstDrawable() == nullptr)
+            if (TheGameClient->firstDrawable() == nullptr) {
                 break;
+            }
 
             Drawable* temp;
             // if nothing is selected
@@ -2572,8 +2607,9 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
             /* because list is prepended, iterate through forwards */
 
             // if there is nothing on the screen, bail
-            if (TheGameClient->firstDrawable() == nullptr)
+            if (TheGameClient->firstDrawable() == nullptr) {
                 break;
+            }
 
             Drawable* temp;
             // if nothing is selected
@@ -2680,21 +2716,25 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
         //-----------------------------------------------------------------------------------------
         case GameMessage::MSG_META_SELECT_HERO: {
             // if there is nothing on the screen, bail
-            if (TheGameClient->firstDrawable() == nullptr)
+            if (TheGameClient->firstDrawable() == nullptr) {
                 break;
+            }
 
             Object* hero = iNeedAHero();
 
-            if (hero == nullptr)
+            if (hero == nullptr) {
                 break;
+            }
 
-            if (hero->isContained())
+            if (hero->isContained()) {
                 hero = hero->getContainedBy();
+            }
 
             Drawable* heroDraw = hero->getDrawable();
 
-            if (heroDraw == nullptr)
+            if (heroDraw == nullptr) {
                 break;
+            }
 
             //deselect other units
             TheInGameUI->deselectAllDrawables();
@@ -3028,8 +3068,9 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
                     TheWritableGlobalData->m_useCloudMap = oldCloudMap;
                     TheWritableGlobalData->m_maxParticleCount = oldMaxParticleCount;
                     TheGameLogic->setShowBehindBuildingMarkers(oldBehindBuildingMarkers);
-                    if (TheInGameUI)
+                    if (TheInGameUI) {
                         TheInGameUI->message("GUI:ReturnGraphicsToPreviousSettings");
+                    }
                 } else {
                     oldShadowVolumsValue = TheGlobalData->m_useShadowVolumes;
                     TheWritableGlobalData->m_useShadowVolumes = FALSE;
@@ -3046,8 +3087,9 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
                     oldMaxParticleCount = TheGlobalData->m_maxParticleCount;
                     TheWritableGlobalData->m_maxParticleCount = DROPPED_MAX_PARTICLE_COUNT;
 
-                    if (TheInGameUI)
+                    if (TheInGameUI) {
                         TheInGameUI->message("GUI:DetailsSetToLowest");
+                    }
                 }
             }
             disp = DESTROY_MESSAGE;
@@ -3068,8 +3110,9 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
                     Int id = (Int)TheNameKeyGenerator->nameToKey("ControlBar.wnd:ControlBarParent");
                     GameWindow* window = TheWindowManager->winGetWindowFromId(nullptr, id);
 
-                    if (window)
+                    if (window) {
                         hide = !window->winIsHidden();
+                    }
                 }
 
                 ToggleControlBar();
@@ -3111,8 +3154,9 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
             TheInGameUI->setCameraRotateLeft(false);
             break;
         case GameMessage::MSG_META_ALT_CAMERA_ROTATE_LEFT:
-            if (TheTacticalView->isCameraMovementFinished())
+            if (TheTacticalView->isCameraMovementFinished()) {
                 TheTacticalView->rotateCamera(-1.0f / 8.0f, 500, 100, 400);
+            }
             break;
         case GameMessage::MSG_META_BEGIN_CAMERA_ROTATE_RIGHT:
             DEBUG_ASSERTCRASH(!TheInGameUI->isCameraRotatingRight(),
@@ -3125,8 +3169,9 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
             TheInGameUI->setCameraRotateRight(false);
             break;
         case GameMessage::MSG_META_ALT_CAMERA_ROTATE_RIGHT:
-            if (TheTacticalView->isCameraMovementFinished())
+            if (TheTacticalView->isCameraMovementFinished()) {
                 TheTacticalView->rotateCamera(1.0f / 8.0f, 500, 100, 400);
+            }
             break;
         case GameMessage::MSG_META_BEGIN_CAMERA_ZOOM_IN:
             DEBUG_ASSERTCRASH(!TheInGameUI->isCameraZoomingIn(), ("Setting zoom camera in, but it's already set!"));
@@ -3225,14 +3270,15 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
 
                     TheWritableGlobalData->m_specialPowerUsesDelay = 1 - TheGlobalData->m_specialPowerUsesDelay;
 
-                    if (TheGlobalData->m_specialPowerUsesDelay)
+                    if (TheGlobalData->m_specialPowerUsesDelay) {
                         TheInGameUI->messageNoFormat(
                             TheGameText->FETCH_OR_SUBSTITUTE("GUI:DebugSpecialPowerDelaysOn",
                                                              L"Special Power (Superweapon) Delay is ON"));
-                    else
+                    } else {
                         TheInGameUI->messageNoFormat(
                             TheGameText->FETCH_OR_SUBSTITUTE("GUI:DebugSpecialPowerDelaysOff",
                                                              L"Special Power (Superweapon) Delay is OFF"));
+                    }
                 }
 
                 disp = DESTROY_MESSAGE;
@@ -3253,11 +3299,13 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
                     Int idxOrig = idx;
                     do {
                         ++idx;
-                        if (idx >= ThePlayerList->getPlayerCount())
+                        if (idx >= ThePlayerList->getPlayerCount()) {
                             idx = 0;
+                        }
 
-                        if (idx == idxOrig)
+                        if (idx == idxOrig) {
                             break;
+                        }
 
                     } while (ThePlayerList->getNthPlayer(idx) == ThePlayerList->getNeutralPlayer());
 
@@ -3283,12 +3331,13 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
                 Player* localPlayer = ThePlayerList->getLocalPlayer();
                 localPlayer->toggleInstantBuild();
 
-                if (localPlayer->buildsInstantly())
+                if (localPlayer->buildsInstantly()) {
                     TheInGameUI->messageNoFormat(
                         TheGameText->FETCH_OR_SUBSTITUTE("GUI:DebugInstantBuildOn", L"Instant Build is ON"));
-                else
+                } else {
                     TheInGameUI->messageNoFormat(
                         TheGameText->FETCH_OR_SUBSTITUTE("GUI:DebugInstantBuildOff", L"Instant Build is OFF"));
+                }
 
                 disp = DESTROY_MESSAGE;
             }
@@ -3318,8 +3367,9 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
         case GameMessage::MSG_CHEAT_GIVE_SCIENCEPURCHASEPOINTS: {
             if (!TheGameLogic->isInMultiplayerGame()) {
                 Player* player = ThePlayerList->getLocalPlayer();
-                if (player)
+                if (player) {
                     player->addSciencePurchasePoints(1);
+                }
 
                 TheInGameUI->messageNoFormat(TheGameText->FETCH_OR_SUBSTITUTE("GUI:DebugGiveSciencePurchasePoint",
                                                                               L"Adding a SciencePurchasePoint"));
@@ -3331,12 +3381,13 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
             if (!TheGameLogic->isInMultiplayerGame()) {
                 TheWritableGlobalData->m_showObjectHealth = 1 - TheGlobalData->m_showObjectHealth;
 
-                if (TheGlobalData->m_showObjectHealth)
+                if (TheGlobalData->m_showObjectHealth) {
                     TheInGameUI->messageNoFormat(
                         TheGameText->FETCH_OR_SUBSTITUTE("GUI:DebugObjectHealthOn", L"Object Health is ON"));
-                else
+                } else {
                     TheInGameUI->messageNoFormat(
                         TheGameText->FETCH_OR_SUBSTITUTE("GUI:DebugObjectHealthOff", L"Object Health is OFF"));
+                }
             }
             break;
         }
@@ -3347,8 +3398,9 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
                 TheInGameUI->toggleMessages();
 
                 // when messages get turned on, display a message
-                if (TheInGameUI->isMessagesOn())
+                if (TheInGameUI->isMessagesOn()) {
                     TheInGameUI->message("GUI:MessagesOn");
+                }
 
                 disp = DESTROY_MESSAGE;
             }
@@ -3413,15 +3465,17 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
 
         // --------------------------------------------------------------------------------------------
         case GameMessage::MSG_META_TAKE_SCREENSHOT: {
-            if (TheDisplay)
+            if (TheDisplay) {
                 TheDisplay->takeScreenShot(SCREENSHOT_JPEG, TheGlobalData->m_jpegQuality);
+            }
             disp = DESTROY_MESSAGE;
             break;
         }
 
         case GameMessage::MSG_META_TAKE_SCREENSHOT_PNG: {
-            if (TheDisplay)
+            if (TheDisplay) {
                 TheDisplay->takeScreenShot(SCREENSHOT_PNG);
+            }
             disp = DESTROY_MESSAGE;
             break;
         }
@@ -3571,8 +3625,9 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
             if (TheGlobalData->m_useAlternateMouse && TheGlobalData->m_doubleClickAttackMove) {
                 // create the message and append arguments for a guard location
                 Coord3D pos;
-                if (!TheTacticalView->screenToTerrain(&msg->getArgument(0)->pixel, &pos))
+                if (!TheTacticalView->screenToTerrain(&msg->getArgument(0)->pixel, &pos)) {
                     break;
+                }
 
                 GameMessage* newMsg = TheMessageStream->appendMessage(GameMessage::MSG_DO_GUARD_POSITION);
                 newMsg->appendLocationArgument(pos);
@@ -3597,13 +3652,15 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
                 // Issue move command to all currently selected objects.
 
                 // sanity
-                if (TheTacticalView == nullptr)
+                if (TheTacticalView == nullptr) {
                     break;
+                }
 
                 // translate from screen coordinates to terrain coords
                 Coord3D pos;
-                if (!TheTacticalView->screenToTerrain(&msg->getArgument(0)->pixel, &pos))
+                if (!TheTacticalView->screenToTerrain(&msg->getArgument(0)->pixel, &pos)) {
                     break;
+                }
 
                 const CommandButton* command = TheInGameUI->getGUICommand();
                 Bool isPoint =
@@ -3641,8 +3698,9 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
             if (!TheGlobalData->m_useAlternateMouse && TheGlobalData->m_doubleClickAttackMove) {
                 // create the message and append arguments for a guard location
                 Coord3D pos;
-                if (!TheTacticalView->screenToTerrain(&msg->getArgument(0)->pixel, &pos))
+                if (!TheTacticalView->screenToTerrain(&msg->getArgument(0)->pixel, &pos)) {
                     break;
+                }
 
                 GameMessage* newMsg = TheMessageStream->appendMessage(GameMessage::MSG_DO_GUARD_POSITION);
                 newMsg->appendLocationArgument(pos);
@@ -3662,13 +3720,15 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
             // Issue move command to all currently selected objects.
 
             // sanity
-            if (TheTacticalView == nullptr)
+            if (TheTacticalView == nullptr) {
                 break;
+            }
 
             // translate from screen coordinates to terrain coords
             Coord3D pos;
-            if (!TheTacticalView->screenToTerrain(&msg->getArgument(0)->pixel, &pos))
+            if (!TheTacticalView->screenToTerrain(&msg->getArgument(0)->pixel, &pos)) {
                 break;
+            }
 
             const CommandButton* command = TheInGameUI->getGUICommand();
             // maintain this as the list of GUI button initiated commands that fire with left click in alt mouse mode
@@ -3681,8 +3741,9 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
                              command->getCommandType() == GUICOMMANDMODE_CONVERT_TO_CARBOMB));
 
             // in alternate mouse mode, this left click is only actioned here if we're firing a gui command
-            if ((TheGlobalData->m_useAlternateMouse) && (!isFiringGUICommand))
+            if ((TheGlobalData->m_useAlternateMouse) && (!isFiringGUICommand)) {
                 break;
+            }
 
             Bool isPoint =
                 (msg->getArgument(0)->pixelRegion.height() == 0 && msg->getArgument(0)->pixelRegion.width() == 0);
@@ -3734,8 +3795,9 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
                 do {
 
                     ++idx;
-                    if (idx >= ThePlayerList->getPlayerCount())
+                    if (idx >= ThePlayerList->getPlayerCount()) {
                         idx = 0;
+                    }
 
                     if (idx == idxOrig) {
                         break;
@@ -3852,14 +3914,16 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
                     Int id = (Int)TheNameKeyGenerator->nameToKey("ControlBar.wnd:ControlBarParent");
                     GameWindow* window = TheWindowManager->winGetWindowFromId(nullptr, id);
 
-                    if (window)
+                    if (window) {
                         hide = !window->winIsHidden();
+                    }
                 }
 
-                if (hide)
+                if (hide) {
                     HideControlBar();
-                else
+                } else {
                     ShowControlBar(FALSE);
+                }
                 TheDisplay->toggleLetterBox();
             }
             disp = DESTROY_MESSAGE;
@@ -3874,8 +3938,9 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
             TheInGameUI->toggleMessages();
 
             // when messages get turned on, display a message
-            if (TheInGameUI->isMessagesOn())
+            if (TheInGameUI->isMessagesOn()) {
                 TheInGameUI->message("GUI:MessagesOn");
+            }
 
             disp = DESTROY_MESSAGE;
             break;
@@ -3989,8 +4054,9 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
 
             level--;
 
-            if (level < DYNAMIC_GAME_LOD_LOW)
+            if (level < DYNAMIC_GAME_LOD_LOW) {
                 level = DYNAMIC_GAME_LOD_VERY_HIGH;
+            }
 
             TheGameLODManager->setDynamicLODLevel((DynamicGameLODLevel)level);
 
@@ -4017,12 +4083,13 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
             TheWritableGlobalData->m_useShadowVolumes = !TheGlobalData->m_useShadowVolumes;
             TheWritableGlobalData->m_useShadowDecals = !TheGlobalData->m_useShadowDecals;
 
-            if (TheWritableGlobalData->m_useShadowVolumes)
+            if (TheWritableGlobalData->m_useShadowVolumes) {
                 TheInGameUI->messageNoFormat(
                     TheGameText->FETCH_OR_SUBSTITUTE("GUI:DebugShadowVolumesOn", L"Shadow Volumes is ON"));
-            else
+            } else {
                 TheInGameUI->messageNoFormat(
                     TheGameText->FETCH_OR_SUBSTITUTE("GUI:DebugShadowVolumesOff", L"Shadow Volumes is OFF"));
+            }
 
             disp = DESTROY_MESSAGE;
             break;
@@ -4033,12 +4100,13 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
         case GameMessage::MSG_META_DEMO_TOGGLE_FOGOFWAR: {
             TheWritableGlobalData->m_fogOfWarOn = !TheGlobalData->m_fogOfWarOn;
 
-            if (TheWritableGlobalData->m_fogOfWarOn)
+            if (TheWritableGlobalData->m_fogOfWarOn) {
                 TheInGameUI->messageNoFormat(
                     TheGameText->FETCH_OR_SUBSTITUTE("GUI:DebugFogOfWarOn", L"Fog of War is ON"));
-            else
+            } else {
                 TheInGameUI->messageNoFormat(
                     TheGameText->FETCH_OR_SUBSTITUTE("GUI:DebugFogOfWarOff", L"Fog of War is OFF"));
+            }
 
             disp = DESTROY_MESSAGE;
             break;
@@ -4071,22 +4139,26 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
         //-----------------------------------------------------------------------------------------
         case GameMessage::MSG_META_DEBUG_GIVE_VETERANCY:
         case GameMessage::MSG_META_DEBUG_TAKE_VETERANCY: {
-            if (TheGameLogic->isInMultiplayerGame())
+            if (TheGameLogic->isInMultiplayerGame()) {
                 break;
+            }
 
             const DrawableList* list = TheInGameUI->getAllSelectedDrawables();
             for (DrawableListCIt it = list->begin(); it != list->end(); ++it) {
                 Drawable* pDraw = *it;
-                if (!pDraw)
+                if (!pDraw) {
                     continue;
+                }
 
                 Object* pObject = pDraw->getObject();
-                if (!pObject)
+                if (!pObject) {
                     continue;
+                }
 
                 ExperienceTracker* et = pObject->getExperienceTracker();
-                if (!et || !et->isTrainable())
+                if (!et || !et->isTrainable()) {
                     continue;
+                }
 
                 VeterancyLevel oldVet = et->getVeterancyLevel();
                 VeterancyLevel newVet = oldVet;
@@ -4131,82 +4203,108 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
         //------------------------------------------------------------------------------- DEMO MESSAGES
         //-----------------------------------------------------------------------------------------
         case GameMessage::MSG_META_DEBUG_CYCLE_EXTENT_TYPE:
-            if (extentModType == EXTENTMOD_INVALID)
+            if (extentModType == EXTENTMOD_INVALID) {
                 extentModType = EXTENTMOD_TYPE;
-            if (!extentModAmount)
+            }
+            if (!extentModAmount) {
                 extentModAmount = 1.0f;
+            }
             FALLTHROUGH;
         case GameMessage::MSG_META_DEBUG_INCREASE_EXTENT_MAJOR:
-            if (extentModType == EXTENTMOD_INVALID)
+            if (extentModType == EXTENTMOD_INVALID) {
                 extentModType = EXTENTMOD_MAJOR;
-            if (!extentModAmount)
+            }
+            if (!extentModAmount) {
                 extentModAmount = 1.0f;
+            }
             FALLTHROUGH;
         case GameMessage::MSG_META_DEBUG_INCREASE_EXTENT_MAJOR_BIG:
-            if (extentModType == EXTENTMOD_INVALID)
+            if (extentModType == EXTENTMOD_INVALID) {
                 extentModType = EXTENTMOD_MAJOR;
-            if (!extentModAmount)
+            }
+            if (!extentModAmount) {
                 extentModAmount = EXTENT_BIG_CHANGE;
+            }
             FALLTHROUGH;
         case GameMessage::MSG_META_DEBUG_DECREASE_EXTENT_MAJOR:
-            if (extentModType == EXTENTMOD_INVALID)
+            if (extentModType == EXTENTMOD_INVALID) {
                 extentModType = EXTENTMOD_MAJOR;
-            if (!extentModAmount)
+            }
+            if (!extentModAmount) {
                 extentModAmount = -1.0f;
+            }
             FALLTHROUGH;
         case GameMessage::MSG_META_DEBUG_DECREASE_EXTENT_MAJOR_BIG:
-            if (extentModType == EXTENTMOD_INVALID)
+            if (extentModType == EXTENTMOD_INVALID) {
                 extentModType = EXTENTMOD_MAJOR;
-            if (!extentModAmount)
+            }
+            if (!extentModAmount) {
                 extentModAmount = -EXTENT_BIG_CHANGE;
+            }
             FALLTHROUGH;
         case GameMessage::MSG_META_DEBUG_INCREASE_EXTENT_MINOR:
-            if (extentModType == EXTENTMOD_INVALID)
+            if (extentModType == EXTENTMOD_INVALID) {
                 extentModType = EXTENTMOD_MINOR;
-            if (!extentModAmount)
+            }
+            if (!extentModAmount) {
                 extentModAmount = 1.0f;
+            }
             FALLTHROUGH;
         case GameMessage::MSG_META_DEBUG_INCREASE_EXTENT_MINOR_BIG:
-            if (extentModType == EXTENTMOD_INVALID)
+            if (extentModType == EXTENTMOD_INVALID) {
                 extentModType = EXTENTMOD_MINOR;
-            if (!extentModAmount)
+            }
+            if (!extentModAmount) {
                 extentModAmount = EXTENT_BIG_CHANGE;
+            }
             FALLTHROUGH;
         case GameMessage::MSG_META_DEBUG_DECREASE_EXTENT_MINOR:
-            if (extentModType == EXTENTMOD_INVALID)
+            if (extentModType == EXTENTMOD_INVALID) {
                 extentModType = EXTENTMOD_MINOR;
-            if (!extentModAmount)
+            }
+            if (!extentModAmount) {
                 extentModAmount = -1.0f;
+            }
             FALLTHROUGH;
         case GameMessage::MSG_META_DEBUG_DECREASE_EXTENT_MINOR_BIG:
-            if (extentModType == EXTENTMOD_INVALID)
+            if (extentModType == EXTENTMOD_INVALID) {
                 extentModType = EXTENTMOD_MINOR;
-            if (!extentModAmount)
+            }
+            if (!extentModAmount) {
                 extentModAmount = -EXTENT_BIG_CHANGE;
+            }
             FALLTHROUGH;
         case GameMessage::MSG_META_DEBUG_INCREASE_EXTENT_HEIGHT:
-            if (extentModType == EXTENTMOD_INVALID)
+            if (extentModType == EXTENTMOD_INVALID) {
                 extentModType = EXTENTMOD_HEIGHT;
-            if (!extentModAmount)
+            }
+            if (!extentModAmount) {
                 extentModAmount = 1.0f;
+            }
             FALLTHROUGH;
         case GameMessage::MSG_META_DEBUG_INCREASE_EXTENT_HEIGHT_BIG:
-            if (extentModType == EXTENTMOD_INVALID)
+            if (extentModType == EXTENTMOD_INVALID) {
                 extentModType = EXTENTMOD_HEIGHT;
-            if (!extentModAmount)
+            }
+            if (!extentModAmount) {
                 extentModAmount = EXTENT_BIG_CHANGE;
+            }
             FALLTHROUGH;
         case GameMessage::MSG_META_DEBUG_DECREASE_EXTENT_HEIGHT:
-            if (extentModType == EXTENTMOD_INVALID)
+            if (extentModType == EXTENTMOD_INVALID) {
                 extentModType = EXTENTMOD_HEIGHT;
-            if (!extentModAmount)
+            }
+            if (!extentModAmount) {
                 extentModAmount = -1.0f;
+            }
             FALLTHROUGH;
         case GameMessage::MSG_META_DEBUG_DECREASE_EXTENT_HEIGHT_BIG:
-            if (extentModType == EXTENTMOD_INVALID)
+            if (extentModType == EXTENTMOD_INVALID) {
                 extentModType = EXTENTMOD_HEIGHT;
-            if (!extentModAmount)
+            }
+            if (!extentModAmount) {
                 extentModAmount = -EXTENT_BIG_CHANGE;
+            }
             {
                 const DrawableList* list = TheInGameUI->getAllSelectedDrawables();
                 for (DrawableListCIt it = list->begin(); it != list->end(); ++it) {
@@ -4288,12 +4386,13 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
         case GameMessage::MSG_META_DEMO_TOGGLE_TRACKMARKS: {
             TheWritableGlobalData->m_makeTrackMarks = !TheGlobalData->m_makeTrackMarks;
 
-            if (TheGlobalData->m_makeTrackMarks)
+            if (TheGlobalData->m_makeTrackMarks) {
                 TheInGameUI->messageNoFormat(
                     TheGameText->FETCH_OR_SUBSTITUTE("GUI:DebugTrackMarksOn", L"Track Marks is ON"));
-            else
+            } else {
                 TheInGameUI->messageNoFormat(
                     TheGameText->FETCH_OR_SUBSTITUTE("GUI:DebugTrackMarksOff", L"Track Marks is OFF"));
+            }
 
             disp = DESTROY_MESSAGE;
             break;
@@ -4304,12 +4403,13 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
         case GameMessage::MSG_META_DEMO_TOGGLE_WATERPLANE: {
             TheWritableGlobalData->m_useWaterPlane = !TheGlobalData->m_useWaterPlane;
 
-            if (TheGlobalData->m_useWaterPlane)
+            if (TheGlobalData->m_useWaterPlane) {
                 TheInGameUI->messageNoFormat(
                     TheGameText->FETCH_OR_SUBSTITUTE("GUI:DebugWaterPlaneOn", L"Water Plane is ON"));
-            else
+            } else {
                 TheInGameUI->messageNoFormat(
                     TheGameText->FETCH_OR_SUBSTITUTE("GUI:DebugWaterPlaneOff", L"Water Plane is OFF"));
+            }
 
             disp = DESTROY_MESSAGE;
             break;
@@ -4319,8 +4419,9 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
         //-----------------------------------------------------------------------------------------
         case GameMessage::MSG_META_DEMO_TIME_OF_DAY: {
             TimeOfDay tod = TimeOfDay((Int)TheGlobalData->m_timeOfDay + 1);
-            if (tod < TIME_OF_DAY_FIRST || tod >= TIME_OF_DAY_COUNT)
+            if (tod < TIME_OF_DAY_FIRST || tod >= TIME_OF_DAY_COUNT) {
                 tod = TIME_OF_DAY_FIRST;
+            }
             if (TheWritableGlobalData->setTimeOfDay(tod)) {
                 TheGameClient->setTimeOfDay(TheGlobalData->m_timeOfDay);
                 if (TheGlobalData->m_forceModelsToFollowTimeOfDay) {
@@ -4350,16 +4451,18 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
 
             for (Int n = 0; n < ThePlayerList->getPlayerCount(); ++n) {
                 Player* player = ThePlayerList->getNthPlayer(n);
-                if (player->getPlayerType() == PLAYER_HUMAN)
+                if (player->getPlayerType() == PLAYER_HUMAN) {
                     player->enableIgnorePrereqs(enable);
+                }
             }
 
-            if (enable)
+            if (enable) {
                 TheInGameUI->messageNoFormat(
                     TheGameText->FETCH_OR_SUBSTITUTE("GUI:DebugIgnorePrereqOn", L"Ignore Prerequisites is ON"));
-            else
+            } else {
                 TheInGameUI->messageNoFormat(
                     TheGameText->FETCH_OR_SUBSTITUTE("GUI:DebugIgnorePrereqOff", L"Ignore Prerequisites is OFF"));
+            }
 
             disp = DESTROY_MESSAGE;
             break;
@@ -4375,16 +4478,18 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
 
                 for (Int n = 0; n < ThePlayerList->getPlayerCount(); ++n) {
                     Player* player = ThePlayerList->getNthPlayer(n);
-                    if (player->getPlayerType() == PLAYER_HUMAN)
+                    if (player->getPlayerType() == PLAYER_HUMAN) {
                         player->enableInstantBuild(enable);
+                    }
                 }
 
-                if (enable)
+                if (enable) {
                     TheInGameUI->messageNoFormat(
                         TheGameText->FETCH_OR_SUBSTITUTE("GUI:DebugInstantBuildOn", L"Instant Build is ON"));
-                else
+                } else {
                     TheInGameUI->messageNoFormat(
                         TheGameText->FETCH_OR_SUBSTITUTE("GUI:DebugInstantBuildOff", L"Instant Build is OFF"));
+                }
 
                 disp = DESTROY_MESSAGE;
             }
@@ -4400,16 +4505,18 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
 
             for (Int n = 0; n < ThePlayerList->getPlayerCount(); ++n) {
                 Player* player = ThePlayerList->getNthPlayer(n);
-                if (player->getPlayerType() == PLAYER_HUMAN)
+                if (player->getPlayerType() == PLAYER_HUMAN) {
                     player->enableFreeBuild(enable);
+                }
             }
 
-            if (enable)
+            if (enable) {
                 TheInGameUI->messageNoFormat(
                     TheGameText->FETCH_OR_SUBSTITUTE("GUI:DebugFreeBuildOn", L"Free Build is ON"));
-            else
+            } else {
                 TheInGameUI->messageNoFormat(
                     TheGameText->FETCH_OR_SUBSTITUTE("GUI:DebugFreeBuildOff", L"Free Build is OFF"));
+            }
 
             disp = DESTROY_MESSAGE;
             break;
@@ -4480,8 +4587,9 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
             if (TheGameLogic->isInGame()) {
                 if (t == GameMessage::MSG_META_DEMO_NEXT_OBJECTIVE_MOVIE) {
                     m_objective++;
-                    if (m_objective > 6)
+                    if (m_objective > 6) {
                         m_objective = 1;
+                    }
                 } else {
                     m_objective = t - GameMessage::MSG_META_DEMO_PLAY_OBJECTIVE_MOVIE1 + 1;
                 }
@@ -4560,17 +4668,19 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
         //-----------------------------------------------------------------------------------------
         case GameMessage::MSG_META_DEMO_TOGGLE_AI_DEBUG: {
             TheWritableGlobalData->m_debugAI = (AIDebugOptions)((Int)TheGlobalData->m_debugAI + 1);
-            if (TheGlobalData->m_debugAI >= AI_DEBUG_END)
+            if (TheGlobalData->m_debugAI >= AI_DEBUG_END) {
                 TheWritableGlobalData->m_debugAI = AI_DEBUG_NONE;
+            }
 
             UnicodeString line;
             line.format(L"Level %d", TheGlobalData->m_debugAI);
-            if (TheGlobalData->m_debugAI != AI_DEBUG_NONE)
+            if (TheGlobalData->m_debugAI != AI_DEBUG_NONE) {
                 TheInGameUI->messageNoFormat(
                     TheGameText->FETCH_OR_SUBSTITUTE_FORMAT("GUI:DebugAiDebugOn", L"Debug AI Mode is %s", line.str()));
-            else
+            } else {
                 TheInGameUI->messageNoFormat(
                     TheGameText->FETCH_OR_SUBSTITUTE("GUI:DebugAiDebugOff", L"Debug AI Mode is OFF"));
+            }
             disp = DESTROY_MESSAGE;
             break;
         }
@@ -4580,12 +4690,13 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
         case GameMessage::MSG_META_DEMO_TOGGLE_SUPPLY_CENTER_PLACEMENT: {
             TheWritableGlobalData->m_debugSupplyCenterPlacement = !TheWritableGlobalData->m_debugSupplyCenterPlacement;
 
-            if (TheGlobalData->m_debugSupplyCenterPlacement)
+            if (TheGlobalData->m_debugSupplyCenterPlacement) {
                 TheInGameUI->messageNoFormat(TheGameText->FETCH_OR_SUBSTITUTE("GUI:DebugSupplyCenterPlacementOn",
                                                                               L"Log SupplyCenter Placement is ON"));
-            else
+            } else {
                 TheInGameUI->messageNoFormat(TheGameText->FETCH_OR_SUBSTITUTE("GUI:DebugSupplyCenterPlacementOff",
                                                                               L"Log SupplyCenter Placement is OFF"));
+            }
 
             disp = DESTROY_MESSAGE;
             break;
@@ -4595,8 +4706,9 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
         //-----------------------------------------------------------------------------------------
         case GameMessage::MSG_META_DEMO_GIVE_SCIENCEPURCHASEPOINTS: {
             Player* player = ThePlayerList->getLocalPlayer();
-            if (player)
+            if (player) {
                 player->addSciencePurchasePoints(1);
+            }
 
             TheInGameUI->messageNoFormat(TheGameText->FETCH_OR_SUBSTITUTE("GUI:DebugGiveSciencePurchasePoint",
                                                                           L"Adding a SciencePurchasePoint"));
@@ -4610,8 +4722,9 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
             // TheSuperHackers @info In multiplayer, all clients need to enable this cheat at the same time, otherwise game will mismatch
             for (Int n = 0; n < ThePlayerList->getPlayerCount(); ++n) {
                 Player* player = ThePlayerList->getNthPlayer(n);
-                if (player->getPlayerType() == PLAYER_HUMAN)
+                if (player->getPlayerType() == PLAYER_HUMAN) {
                     giveAllSciences(player);
+                }
             }
 
             TheInGameUI->messageNoFormat(
@@ -4624,8 +4737,9 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
         //-----------------------------------------------------------------------------------------
         case GameMessage::MSG_META_DEMO_GIVE_RANKLEVEL: {
             Player* player = ThePlayerList->getLocalPlayer();
-            if (player)
+            if (player) {
                 player->setRankLevel(player->getRankLevel() + 1);
+            }
 
             TheInGameUI->messageNoFormat(
                 TheGameText->FETCH_OR_SUBSTITUTE("GUI:DebugAddRankLevel", L"Adding a Rank Level"));
@@ -4638,8 +4752,9 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
         //-----------------------------------------------------------------------------------------
         case GameMessage::MSG_META_DEMO_TAKE_RANKLEVEL: {
             Player* player = ThePlayerList->getLocalPlayer();
-            if (player)
+            if (player) {
                 player->setRankLevel(player->getRankLevel() - 1);
+            }
 
             TheInGameUI->messageNoFormat(
                 TheGameText->FETCH_OR_SUBSTITUTE("GUI:DebugSubRankLevel", L"Subtracting a Rank Level"));
@@ -4653,12 +4768,13 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
         case GameMessage::MSG_META_DEMO_TOGGLE_CAMERA_DEBUG: {
             TheWritableGlobalData->m_debugCamera = !TheGlobalData->m_debugCamera;
 
-            if (TheTacticalView->isZoomLimited())
+            if (TheTacticalView->isZoomLimited()) {
                 TheInGameUI->messageNoFormat(
                     TheGameText->FETCH_OR_SUBSTITUTE("GUI:DebugCameraModeOn", L"Debug Camera Mode is ON"));
-            else
+            } else {
                 TheInGameUI->messageNoFormat(
                     TheGameText->FETCH_OR_SUBSTITUTE("GUI:DebugCameraModeOff", L"Debug Camera Mode is OFF"));
+            }
 
             disp = DESTROY_MESSAGE;
             break;
@@ -4684,8 +4800,9 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
             TheScriptEngine->AppendDebugMessage(line, FALSE);
             for (Int i = 0; i < MAX_PLAYER_COUNT; ++i) {
                 Player* pPlayer = ThePlayerList->getNthPlayer(i);
-                if (!pPlayer || !pPlayer->getPlayerTemplate() || !pPlayer->getPlayerTemplate()->isPlayableSide())
+                if (!pPlayer || !pPlayer->getPlayerTemplate() || !pPlayer->getPlayerTemplate()->isPlayableSide()) {
                     continue;
+                }
 
                 Int numObjects = 0;
                 pPlayer->iterateObjects(countObjects, &numObjects);
@@ -4718,10 +4835,11 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
         //------------------------------------------------------------------------------- DEMO MESSAGES
         //-----------------------------------------------------------------------------------------
         case GameMessage::MSG_META_DEMO_TOGGLE_PARTICLEDEBUG: {
-            if (TheDisplay->getDebugDisplayCallback() == ParticleSystemDebugDisplay)
+            if (TheDisplay->getDebugDisplayCallback() == ParticleSystemDebugDisplay) {
                 TheDisplay->setDebugDisplayCallback(nullptr);
-            else
+            } else {
                 TheDisplay->setDebugDisplayCallback(ParticleSystemDebugDisplay);
+            }
             disp = DESTROY_MESSAGE;
             break;
         }
@@ -4731,12 +4849,13 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
         case GameMessage::MSG_META_DEMO_TOGGLE_VISIONDEBUG: {
             TheWritableGlobalData->m_debugVisibility = !TheGlobalData->m_debugVisibility;
 
-            if (TheGlobalData->m_debugVisibility)
+            if (TheGlobalData->m_debugVisibility) {
                 TheInGameUI->messageNoFormat(
                     TheGameText->FETCH_OR_SUBSTITUTE("GUI:DebugVisionModeOn", L"Debug Vision Mode is ON"));
-            else
+            } else {
                 TheInGameUI->messageNoFormat(
                     TheGameText->FETCH_OR_SUBSTITUTE("GUI:DebugVisionModeOff", L"Debug Vision Mode is OFF"));
+            }
 
             disp = DESTROY_MESSAGE;
             break;
@@ -4747,12 +4866,13 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
         case GameMessage::MSG_META_DEMO_TOGGLE_PROJECTILEDEBUG: {
             TheWritableGlobalData->m_debugProjectilePath = !TheGlobalData->m_debugProjectilePath;
 
-            if (TheGlobalData->m_debugProjectilePath)
+            if (TheGlobalData->m_debugProjectilePath) {
                 TheInGameUI->messageNoFormat(TheGameText->FETCH_OR_SUBSTITUTE("GUI:DebugProjectilePathModeOn",
                                                                               L"Debug Projectile Path Mode is ON"));
-            else
+            } else {
                 TheInGameUI->messageNoFormat(TheGameText->FETCH_OR_SUBSTITUTE("GUI:DebugProjectilePathModeOff",
                                                                               L"Debug Projectile Path Mode is OFF"));
+            }
 
             disp = DESTROY_MESSAGE;
             break;
@@ -4766,12 +4886,13 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
                 TheWritableGlobalData->m_debugCashValueMap = false;
             }
 
-            if (TheGlobalData->m_debugThreatMap)
+            if (TheGlobalData->m_debugThreatMap) {
                 TheInGameUI->messageNoFormat(
                     TheGameText->FETCH_OR_SUBSTITUTE("GUI:DebugThreadMapOn", L"Debug Threat Map is ON"));
-            else
+            } else {
                 TheInGameUI->messageNoFormat(
                     TheGameText->FETCH_OR_SUBSTITUTE("GUI:DebugThreadMapOff", L"Debug Threat Map is OFF"));
+            }
 
             disp = DESTROY_MESSAGE;
             break;
@@ -4785,12 +4906,13 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
                 TheWritableGlobalData->m_debugThreatMap = false;
             }
 
-            if (TheGlobalData->m_debugCashValueMap)
+            if (TheGlobalData->m_debugCashValueMap) {
                 TheInGameUI->messageNoFormat(
                     TheGameText->FETCH_OR_SUBSTITUTE("GUI:DebugCashValueMapOn", L"Debug Cash Value Map is ON"));
-            else
+            } else {
                 TheInGameUI->messageNoFormat(
                     TheGameText->FETCH_OR_SUBSTITUTE("GUI:DebugCashValueMapOff", L"Debug Cash Value Map is OFF"));
+            }
 
             disp = DESTROY_MESSAGE;
             break;
@@ -4809,12 +4931,13 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
         case GameMessage::MSG_META_DEBUG_SHOW_EXTENTS:
             TheWritableGlobalData->m_showCollisionExtents = 1 - TheGlobalData->m_showCollisionExtents;
 
-            if (TheGlobalData->m_showCollisionExtents)
+            if (TheGlobalData->m_showCollisionExtents) {
                 TheInGameUI->messageNoFormat(
                     TheGameText->FETCH_OR_SUBSTITUTE("GUI:DebugObjectExtentsOn", L"Show Object Extents is ON"));
-            else
+            } else {
                 TheInGameUI->messageNoFormat(
                     TheGameText->FETCH_OR_SUBSTITUTE("GUI:DebugObjectExtentsOff", L"Show Object Extents is OFF"));
+            }
 
             break;
 
@@ -4823,12 +4946,13 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
         case GameMessage::MSG_META_DEBUG_SHOW_AUDIO_LOCATIONS:
             TheWritableGlobalData->m_showAudioLocations = 1 - TheGlobalData->m_showAudioLocations;
 
-            if (TheGlobalData->m_showAudioLocations)
+            if (TheGlobalData->m_showAudioLocations) {
                 TheInGameUI->messageNoFormat(
                     TheGameText->FETCH_OR_SUBSTITUTE("GUI:DebugAudioLocationsOn", L"Show Audio Locations is ON"));
-            else
+            } else {
                 TheInGameUI->messageNoFormat(
                     TheGameText->FETCH_OR_SUBSTITUTE("GUI:DebugAudioLocationsOff", L"Show Audio Locations is OFF"));
+            }
 
             break;
 
@@ -4838,12 +4962,13 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
 
             TheWritableGlobalData->m_showObjectHealth = 1 - TheGlobalData->m_showObjectHealth;
 
-            if (TheGlobalData->m_showObjectHealth)
+            if (TheGlobalData->m_showObjectHealth) {
                 TheInGameUI->messageNoFormat(
                     TheGameText->FETCH_OR_SUBSTITUTE("GUI:DebugObjectHealthOn", L"Object Health is ON"));
-            else
+            } else {
                 TheInGameUI->messageNoFormat(
                     TheGameText->FETCH_OR_SUBSTITUTE("GUI:DebugObjectHealthOff", L"Object Health is OFF"));
+            }
             break;
         }
 
@@ -4851,10 +4976,11 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
         //-----------------------------------------------------------------------------------------
         case GameMessage::MSG_META_DEMO_PLAY_CAMEO_MOVIE: {
             if (TheGameLogic->isInGame()) {
-                if (TheInGameUI->cameoVideoBuffer() == nullptr)
+                if (TheInGameUI->cameoVideoBuffer() == nullptr) {
                     TheInGameUI->playCameoMovie("CameoMovie");
-                else
+                } else {
                     TheInGameUI->stopCameoMovie();
+                }
             }
             disp = DESTROY_MESSAGE;
             break;
@@ -4868,12 +4994,13 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
 
                 TheTacticalView->setZoomLimited(!TheTacticalView->isZoomLimited());
 
-                if (TheTacticalView->isZoomLimited())
+                if (TheTacticalView->isZoomLimited()) {
                     TheInGameUI->messageNoFormat(
                         TheGameText->FETCH_OR_SUBSTITUTE("GUI:DebugCameraZoomLimitOn", L"Camera Zoom Limit is ON"));
-                else
+                } else {
                     TheInGameUI->messageNoFormat(
                         TheGameText->FETCH_OR_SUBSTITUTE("GUI:DebugCameraZoomLimitOff", L"Camera Zoom Limit is OFF"));
+                }
             }
 
             disp = DESTROY_MESSAGE;
@@ -4888,14 +5015,15 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
 
                 TheWritableGlobalData->m_specialPowerUsesDelay = 1 - TheGlobalData->m_specialPowerUsesDelay;
 
-                if (TheGlobalData->m_specialPowerUsesDelay)
+                if (TheGlobalData->m_specialPowerUsesDelay) {
                     TheInGameUI->messageNoFormat(
                         TheGameText->FETCH_OR_SUBSTITUTE("GUI:DebugSpecialPowerDelaysOn",
                                                          L"Special Power (Superweapon) Delay is ON"));
-                else
+                } else {
                     TheInGameUI->messageNoFormat(
                         TheGameText->FETCH_OR_SUBSTITUTE("GUI:DebugSpecialPowerDelaysOff",
                                                          L"Special Power (Superweapon) Delay is OFF"));
+                }
             }
 
             disp = DESTROY_MESSAGE;
@@ -4926,8 +5054,9 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
         //------------------------------------------------------------------------------- DEMO MESSAGES
         // --------------------------------------------------------------------------------------------
         case GameMessage::MSG_META_DEMO_TOGGLE_AVI: {
-            if (TheDisplay)
+            if (TheDisplay) {
                 TheDisplay->toggleMovieCapture();
+            }
             disp = DESTROY_MESSAGE;
             break;
         }
@@ -4956,8 +5085,9 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
         // --------------------------------------------------------------------------------------------
         case GameMessage::MSG_META_DEBUG_TOGGLE_FEATHER_WATER: {
             --TheWritableGlobalData->m_featherWater;
-            if (TheGlobalData->m_featherWater < 0)
+            if (TheGlobalData->m_featherWater < 0) {
                 TheWritableGlobalData->m_featherWater = 5;
+            }
 
             disp = DESTROY_MESSAGE;
             break;
@@ -4976,10 +5106,11 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
         //------------------------------------------------------------------------DEMO MESSAGES
         //-----------------------------------------------------------------------------------------
         case GameMessage::MSG_META_DEMO_TOGGLE_DEBUG_STATS: {
-            if (TheDisplay->getDebugDisplayCallback() == StatDebugDisplay)
+            if (TheDisplay->getDebugDisplayCallback() == StatDebugDisplay) {
                 TheDisplay->setDebugDisplayCallback(nullptr);
-            else
+            } else {
                 TheDisplay->setDebugDisplayCallback(StatDebugDisplay);
+            }
             disp = DESTROY_MESSAGE;
             break;
         }
@@ -5123,10 +5254,11 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
         //-----------------------------------------------------------------------------------------
 #if defined(RTS_DEBUG)
         case GameMessage::MSG_META_DEMO_TOGGLE_AUDIODEBUG: {
-            if (TheDisplay->getDebugDisplayCallback() == AudioDebugDisplay)
+            if (TheDisplay->getDebugDisplayCallback() == AudioDebugDisplay) {
                 TheDisplay->setDebugDisplayCallback(nullptr);
-            else
+            } else {
                 TheDisplay->setDebugDisplayCallback(AudioDebugDisplay);
+            }
             disp = DESTROY_MESSAGE;
             break;
         }

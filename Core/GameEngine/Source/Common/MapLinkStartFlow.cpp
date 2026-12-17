@@ -21,30 +21,27 @@
 
 #include "Common/MapLinkStartFlow.h"
 
-void MapLinkStartFlow::linkArrived()
-{
-	if (!this->mainMenuWasShown)
-		this->coldLinkWaiting = true;
+void MapLinkStartFlow::linkArrived() {
+    if (!this->mainMenuWasShown) {
+        this->coldLinkWaiting = true;
+    }
 }
 
-void MapLinkStartFlow::mainMenuShown()
-{
-	if (!this->coldLinkWaiting)
-		this->mainMenuWasShown = true;
+void MapLinkStartFlow::mainMenuShown() {
+    if (!this->coldLinkWaiting) {
+        this->mainMenuWasShown = true;
+    }
 }
 
-void MapLinkStartFlow::linkFinished()
-{
-	this->coldLinkWaiting = false;
-	this->mainMenuWasShown = true;
+void MapLinkStartFlow::linkFinished() {
+    this->coldLinkWaiting = false;
+    this->mainMenuWasShown = true;
 }
 
-bool MapLinkStartFlow::skipsIntro() const
-{
-	return this->coldLinkWaiting;
+bool MapLinkStartFlow::skipsIntro() const {
+    return this->coldLinkWaiting;
 }
 
-bool MapLinkStartFlow::hidesMainMenu() const
-{
-	return this->coldLinkWaiting;
+bool MapLinkStartFlow::hidesMainMenu() const {
+    return this->coldLinkWaiting;
 }

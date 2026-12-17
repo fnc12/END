@@ -38,65 +38,58 @@
 #include <gmath.h>
 #endif
 
-Real FLOAT_RETURN_IN_SSE Sin(Real x)
-{
+Real FLOAT_RETURN_IN_SSE Sin(Real x) {
 #if USE_DETERMINISTIC_MATH
-	return gm_sinf(x);
+    return gm_sinf(x);
 #else
-	return sinf(x);
+    return sinf(x);
 #endif
 }
 
-Real FLOAT_RETURN_IN_SSE Cos(Real x)
-{
+Real FLOAT_RETURN_IN_SSE Cos(Real x) {
 #if USE_DETERMINISTIC_MATH
-	return gm_cosf(x);
+    return gm_cosf(x);
 #else
-	return cosf(x);
+    return cosf(x);
 #endif
 }
 
-Real FLOAT_RETURN_IN_SSE Tan(Real x)
-{
+Real FLOAT_RETURN_IN_SSE Tan(Real x) {
 #if USE_DETERMINISTIC_MATH
-	return gm_tanf(x);
+    return gm_tanf(x);
 #else
-	return tanf(x);
+    return tanf(x);
 #endif
 }
 
-Real FLOAT_RETURN_IN_SSE ACos(Real x)
-{
+Real FLOAT_RETURN_IN_SSE ACos(Real x) {
 #if USE_DETERMINISTIC_MATH
-	return gm_acosf(x);
+    return gm_acosf(x);
 #else
-	return acosf(x);
+    return acosf(x);
 #endif
 }
 
-Real FLOAT_RETURN_IN_SSE ASin(Real x)
-{
+Real FLOAT_RETURN_IN_SSE ASin(Real x) {
 #if USE_DETERMINISTIC_MATH
-	return gm_asinf(x);
+    return gm_asinf(x);
 #else
-	return asinf(x);
+    return asinf(x);
 #endif
 }
 
-Real FLOAT_RETURN_IN_SSE Sqrt(Real x)
-{
+Real FLOAT_RETURN_IN_SSE Sqrt(Real x) {
 #if USE_DETERMINISTIC_MATH
-	return gm_sqrtf(x);
+    return gm_sqrtf(x);
 #else
-	return (Real)sqrt((double)x);
+    return (Real)sqrt((double)x);
 #endif
 }
 
-double FLOAT_RETURN_IN_SSE Sqrt(double x)
-{
+double FLOAT_RETURN_IN_SSE Sqrt(double x) {
 #if USE_DETERMINISTIC_MATH
-	return gm_sqrt(x);
+    return gm_sqrt(x);
 #else
-	return sqrt(x);
+    return sqrt(x);
 #endif
 }

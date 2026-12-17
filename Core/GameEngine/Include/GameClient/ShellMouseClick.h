@@ -25,7 +25,6 @@
 
 #include <string>
 
-struct ShellMouseClick
-{
-	std::string windowName;
+struct ShellMouseClick {
+    std::string windowName;
 };

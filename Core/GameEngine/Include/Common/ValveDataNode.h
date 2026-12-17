@@ -28,18 +28,17 @@
 #include <variant>
 #include <vector>
 
-struct ValveDataNode
-{
-	std::string key;
-	std::variant<std::string, std::vector<ValveDataNode>> value;
+struct ValveDataNode {
+    std::string key;
+    std::variant<std::string, std::vector<ValveDataNode>> value;
 
-	// The first entry of this block with that key (keys compare without case, as Steam reads them); null when this
-	// is a text or has no such entry.
-	const ValveDataNode *child(std::string_view childKey) const;
+    // The first entry of this block with that key (keys compare without case, as Steam reads them); null when this
+    // is a text or has no such entry.
+    const ValveDataNode* child(std::string_view childKey) const;
 
-	// The entries of this block (empty for a text).
-	const std::vector<ValveDataNode> &children() const;
+    // The entries of this block (empty for a text).
+    const std::vector<ValveDataNode>& children() const;
 
-	// The text of this entry; nullopt for a block.
-	std::optional<std::string_view> text() const;
+    // The text of this entry; nullopt for a block.
+    std::optional<std::string_view> text() const;
 };

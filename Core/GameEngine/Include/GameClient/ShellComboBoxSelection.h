@@ -25,9 +25,8 @@
 
 #include <string>
 
-struct ShellComboBoxSelection
-{
-	std::string windowName;
+struct ShellComboBoxSelection {
+    std::string windowName;
 
-	std::string entryText;
+    std::string entryText;
 };

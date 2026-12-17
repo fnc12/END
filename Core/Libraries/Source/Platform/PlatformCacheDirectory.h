@@ -32,32 +32,31 @@
 
 namespace Platform {
 
-// The directory (not created here); nothing when the environment names no home.
-inline std::optional<std::filesystem::path> GetUserCacheDirectory()
-{
+    // The directory (not created here); nothing when the environment names no home.
+    inline std::optional<std::filesystem::path> GetUserCacheDirectory() {
 #if defined(_WIN32)
-	const wchar_t *localAppData = _wgetenv( L"LOCALAPPDATA" );
-	if ( localAppData == nullptr || localAppData[0] == L'\0' ) {
-		return std::nullopt;
-	}
-	return std::filesystem::path( localAppData ) / "GeneralsX" / "Cache";
+        const wchar_t* localAppData = _wgetenv(L"LOCALAPPDATA");
+        if (localAppData == nullptr || localAppData[0] == L'\0') {
+            return std::nullopt;
+        }
+        return std::filesystem::path(localAppData) / "GeneralsX" / "Cache";
 #elif defined(__APPLE__)
-	const char *home = getenv( "HOME" );
-	if ( home == nullptr || home[0] == '\0' ) {
-		return std::nullopt;
-	}
-	return std::filesystem::path( home ) / "Library" / "Caches" / "GeneralsX";
+        const char* home = getenv("HOME");
+        if (home == nullptr || home[0] == '\0') {
+            return std::nullopt;
+        }
+        return std::filesystem::path(home) / "Library" / "Caches" / "GeneralsX";
 #else
-	const char *xdgCacheHome = getenv( "XDG_CACHE_HOME" );
-	if ( xdgCacheHome != nullptr && xdgCacheHome[0] == '/' ) {
-		return std::filesystem::path( xdgCacheHome ) / "GeneralsX";
-	}
-	const char *home = getenv( "HOME" );
-	if ( home == nullptr || home[0] == '\0' ) {
-		return std::nullopt;
-	}
-	return std::filesystem::path( home ) / ".cache" / "GeneralsX";
+        const char* xdgCacheHome = getenv("XDG_CACHE_HOME");
+        if (xdgCacheHome != nullptr && xdgCacheHome[0] == '/') {
+            return std::filesystem::path(xdgCacheHome) / "GeneralsX";
+        }
+        const char* home = getenv("HOME");
+        if (home == nullptr || home[0] == '\0') {
+            return std::nullopt;
+        }
+        return std::filesystem::path(home) / ".cache" / "GeneralsX";
 #endif
-}
+    }
 
-} // namespace Platform
+}  // namespace Platform

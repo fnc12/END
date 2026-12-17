@@ -23,9 +23,8 @@
 
 #include <string>
 
-struct ShellButton
-{
-	std::string name;     // the window's name from its .wnd file, e.g. "MainMenu.wnd:ButtonMultiBack"
-	bool visible = false; // the button and all its parents are shown
-	bool enabled = false;
+struct ShellButton {
+    std::string name;  // the window's name from its .wnd file, e.g. "MainMenu.wnd:ButtonMultiBack"
+    bool visible = false;  // the button and all its parents are shown
+    bool enabled = false;
 };

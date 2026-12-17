@@ -32,21 +32,20 @@
 // GeneralsX @refactor fnc12 01/12/2026 Overrides written without virtual (AGENTS.md).
 
 /** An instance of InputStream that reads a whole file into memory (unpacking a compressed one). */
-class CachedFileInputStream : public ChunkInputStream
-{
-public:
-	Bool open(AsciiString path);	///< Returns true if open succeeded.
-	void close();  ///< Explict close.  Destructor closes if file is left open.
-	Int read(void *pData, Int numBytes) override;
-	UnsignedInt tell() override;
-	Bool absoluteSeek(UnsignedInt pos) override;
-	Bool eof() override;
-	void rewind();
+class CachedFileInputStream : public ChunkInputStream {
+  public:
+    Bool open(AsciiString path);  ///< Returns true if open succeeded.
+    void close();  ///< Explict close.  Destructor closes if file is left open.
+    Int read(void* pData, Int numBytes) override;
+    UnsignedInt tell() override;
+    Bool absoluteSeek(UnsignedInt pos) override;
+    Bool eof() override;
+    void rewind();
 
-private:
-	void decompressIfCompressed();
+  private:
+    void decompressIfCompressed();
 
-	std::vector<char> buffer;
+    std::vector<char> buffer;
 
-	Int position = 0;
+    Int position = 0;
 };

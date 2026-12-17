@@ -27,26 +27,25 @@
 #include "GameClient/MessageBoxFitInput.h"
 #include "GameClient/MessageBoxLayout.h"
 
-class MessageBoxFit
-{
-public:
-	// EA's static text wraps its words this much narrower than the window (W3DStaticText.cpp).
-	static constexpr int staticTextWrapInset = 10;
+class MessageBoxFit {
+  public:
+    // EA's static text wraps its words this much narrower than the window (W3DStaticText.cpp).
+    static constexpr int staticTextWrapInset = 10;
 
-	int boxWidth(const MessageBoxFitInput &input) const;
+    int boxWidth(const MessageBoxFitInput& input) const;
 
-	// The message's window: the box but for the margins. Its words wrap at this less staticTextWrapInset.
-	int messageWidth(const MessageBoxFitInput &input) const;
+    // The message's window: the box but for the margins. Its words wrap at this less staticTextWrapInset.
+    int messageWidth(const MessageBoxFitInput& input) const;
 
-	// messageTextHeight: the message's height wrapped at its width.
-	MessageBoxLayout layout(const MessageBoxFitInput &input, int messageTextHeight) const;
+    // messageTextHeight: the message's height wrapped at its width.
+    MessageBoxLayout layout(const MessageBoxFitInput& input, int messageTextHeight) const;
 
-private:
-	// A button wide enough for its label, never narrower than EA's.
-	int buttonWidth(const MessageBoxFitInput &input, int textWidth) const;
+  private:
+    // A button wide enough for its label, never narrower than EA's.
+    int buttonWidth(const MessageBoxFitInput& input, int textWidth) const;
 
-	int buttonRowWidth(const MessageBoxFitInput &input) const;
+    int buttonRowWidth(const MessageBoxFitInput& input) const;
 
-	// GeneralsX @feature fnc12 12/12/2026 The width of stacked buttons: the widest one's.
-	int stackedButtonWidth(const MessageBoxFitInput &input) const;
+    // GeneralsX @feature fnc12 12/12/2026 The width of stacked buttons: the widest one's.
+    int stackedButtonWidth(const MessageBoxFitInput& input) const;
 };

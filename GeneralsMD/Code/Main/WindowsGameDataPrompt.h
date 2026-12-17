@@ -25,14 +25,13 @@
 
 #include "Common/GameDataPrompt.h"
 
-class WindowsGameDataPrompt : public GameDataPrompt
-{
-public:
-	std::optional<std::string> askForFolder(const GameDataQuestion &gameDataQuestion) override;
+class WindowsGameDataPrompt : public GameDataPrompt {
+  public:
+    std::optional<std::string> askForFolder(const GameDataQuestion& gameDataQuestion) override;
 
-	std::string systemLanguage() const override;
+    std::string systemLanguage() const override;
 
-private:
-	// The folder picked; empty when the picker was closed without one or could not open.
-	std::string pickFolder(const GameDataQuestion &gameDataQuestion) const;
+  private:
+    // The folder picked; empty when the picker was closed without one or could not open.
+    std::string pickFolder(const GameDataQuestion& gameDataQuestion) const;
 };

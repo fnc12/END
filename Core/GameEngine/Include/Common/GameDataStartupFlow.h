@@ -34,24 +34,25 @@
 #include "Common/GameDataPrompt.h"
 #include "Common/GameDataSystem.h"
 
-class GameDataStartupFlow
-{
-public:
-	// gameDataPrompt: nullptr when nobody can be asked.
-	GameDataStartupFlow(const GameDataSystem &gameDataSystem, GameDataPlatform gameDataPlatform, GameDataPrompt *gameDataPrompt);
+class GameDataStartupFlow {
+  public:
+    // gameDataPrompt: nullptr when nobody can be asked.
+    GameDataStartupFlow(const GameDataSystem& gameDataSystem,
+                        GameDataPlatform gameDataPlatform,
+                        GameDataPrompt* gameDataPrompt);
 
-	// The Zero Hour folder to start with; nullopt when there is none (the player chose Quit, or nobody could be asked).
-	std::optional<GameDataLocation> run() const;
+    // The Zero Hour folder to start with; nullopt when there is none (the player chose Quit, or nobody could be asked).
+    std::optional<GameDataLocation> run() const;
 
-	static constexpr const char *rememberedSource = "remembered";
-	static constexpr const char *pickedSource = "picked by the player";
+    static constexpr const char* rememberedSource = "remembered";
+    static constexpr const char* pickedSource = "picked by the player";
 
-private:
-	std::optional<GameDataLocation> ask(const std::optional<std::string> &rememberedPath) const;
+  private:
+    std::optional<GameDataLocation> ask(const std::optional<std::string>& rememberedPath) const;
 
-	void remember(std::string_view zeroHourPath) const;
+    void remember(std::string_view zeroHourPath) const;
 
-	const GameDataSystem &gameDataSystem;
-	GameDataPlatform gameDataPlatform;
-	GameDataPrompt *gameDataPrompt;
+    const GameDataSystem& gameDataSystem;
+    GameDataPlatform gameDataPlatform;
+    GameDataPrompt* gameDataPrompt;
 };

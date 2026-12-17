@@ -23,7 +23,6 @@
 
 #include <string>
 
-struct ShellButtonPress
-{
-	std::string windowName;
+struct ShellButtonPress {
+    std::string windowName;
 };

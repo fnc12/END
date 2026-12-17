@@ -119,8 +119,9 @@ static AsciiString obfuscate(AsciiString in) {
     char* c = buf;
     const char* c2 = xorWord;
     while (*c) {
-        if (!*c2)
+        if (!*c2) {
             c2 = xorWord;
+        }
         if (*c != *c2) {
             *c = *c ^ *c2;
         }
@@ -149,8 +150,9 @@ Bool GameSpyLoginPreferences::loadFromIniFile() {
 }
 
 Bool GameSpyLoginPreferences::load(AsciiString fname) {
-    if (!UserPreferences::load(fname))
+    if (!UserPreferences::load(fname)) {
         return false;
+    }
 
     UserPreferences::iterator upIt = begin();
     while (upIt != end()) {
@@ -188,8 +190,9 @@ Bool GameSpyLoginPreferences::load(AsciiString fname) {
 }
 
 Bool GameSpyLoginPreferences::write() {
-    if (m_filename.isEmpty())
+    if (m_filename.isEmpty()) {
         return false;
+    }
 
     FILE* fp = fopen(m_filename.str(), "w");
     if (fp) {
@@ -233,11 +236,13 @@ Bool GameSpyLoginPreferences::write() {
 }
 AsciiString
 GameSpyLoginPreferences::getDateForEmail(AsciiString email, AsciiString& month, AsciiString& date, AsciiString& year) {
-    if (m_emailDateMap.find(email) == m_emailDateMap.end())
+    if (m_emailDateMap.find(email) == m_emailDateMap.end()) {
         return AsciiString::TheEmptyString;
+    }
     AsciiString fullDate = m_emailDateMap[email];
-    if (fullDate.getLength() != 8)
+    if (fullDate.getLength() != 8) {
         return AsciiString::TheEmptyString;
+    }
     month.format("%c%c", fullDate.getCharAt(0), fullDate.getCharAt(1));
     date.format("%c%c", fullDate.getCharAt(2), fullDate.getCharAt(3));
     year.format("%c%c%c%c", fullDate.getCharAt(4), fullDate.getCharAt(5), fullDate.getCharAt(6), fullDate.getCharAt(7));
@@ -245,8 +250,9 @@ GameSpyLoginPreferences::getDateForEmail(AsciiString email, AsciiString& month, 
 }
 
 AsciiString GameSpyLoginPreferences::getPasswordForEmail(AsciiString email) {
-    if (m_emailPasswordMap.find(email) == m_emailPasswordMap.end())
+    if (m_emailPasswordMap.find(email) == m_emailPasswordMap.end()) {
         return AsciiString::TheEmptyString;
+    }
     return m_emailPasswordMap[email];
 }
 
@@ -259,8 +265,9 @@ AsciiStringList GameSpyLoginPreferences::getNicksForEmail(AsciiString email) {
 }
 
 void GameSpyLoginPreferences::addLogin(AsciiString email, AsciiString nick, AsciiString password, AsciiString date) {
-    if (std::find(m_emailNickMap[email].begin(), m_emailNickMap[email].end(), nick) == m_emailNickMap[email].end())
+    if (std::find(m_emailNickMap[email].begin(), m_emailNickMap[email].end(), nick) == m_emailNickMap[email].end()) {
         m_emailNickMap[email].push_back(nick);
+    }
     m_emailPasswordMap[email] = password;
     m_emailDateMap[email] = date;
 }
@@ -372,33 +379,46 @@ static GameWindow* textEntryDay = nullptr;
 static GameWindow* textEntryYear = nullptr;
 
 void EnableLoginControls(Bool state) {
-    if (buttonLogin)
+    if (buttonLogin) {
         buttonLogin->winEnable(state);
-    if (buttonCreateAccount)
+    }
+    if (buttonCreateAccount) {
         buttonCreateAccount->winEnable(state);
-    if (buttonUseAccount)
+    }
+    if (buttonUseAccount) {
         buttonUseAccount->winEnable(state);
-    if (buttonDontUseAccount)
+    }
+    if (buttonDontUseAccount) {
         buttonDontUseAccount->winEnable(state);
-    if (comboBoxEmail)
+    }
+    if (comboBoxEmail) {
         comboBoxEmail->winEnable(state);
-    if (comboBoxLoginName)
+    }
+    if (comboBoxLoginName) {
         comboBoxLoginName->winEnable(state);
-    if (textEntryLoginName)
+    }
+    if (textEntryLoginName) {
         textEntryLoginName->winEnable(state);
-    if (textEntryPassword)
+    }
+    if (textEntryPassword) {
         textEntryPassword->winEnable(state);
-    if (checkBoxRememberPassword)
+    }
+    if (checkBoxRememberPassword) {
         checkBoxRememberPassword->winEnable(state);
-    if (buttonTOS)
+    }
+    if (buttonTOS) {
         buttonTOS->winEnable(state);
+    }
 
-    if (textEntryMonth)
+    if (textEntryMonth) {
         textEntryMonth->winEnable(state);
-    if (textEntryDay)
+    }
+    if (textEntryDay) {
         textEntryDay->winEnable(state);
-    if (textEntryYear)
+    }
+    if (textEntryYear) {
         textEntryYear->winEnable(state);
+    }
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -582,8 +602,9 @@ void WOLLoginMenuInit(WindowLayout* layout, void* userData) {
             UnicodeString uniEmail;
             uniEmail.translate(*eIt);
             Int pos = GadgetComboBoxAddEntry(comboBoxEmail, uniEmail, GameSpyColor[GSCOLOR_DEFAULT]);
-            if (*eIt == lastEmail)
+            if (*eIt == lastEmail) {
                 selectedPos = pos;
+            }
 
             ++eIt;
         }
@@ -616,8 +637,9 @@ void WOLLoginMenuInit(WindowLayout* layout, void* userData) {
             UnicodeString uniNick;
             uniNick.translate(*nIt);
             Int pos = GadgetComboBoxAddEntry(comboBoxLoginName, uniNick, GameSpyColor[GSCOLOR_DEFAULT]);
-            if (*nIt == lastName)
+            if (*nIt == lastName) {
                 selectedPos = pos;
+            }
 
             ++nIt;
         }
@@ -626,10 +648,11 @@ void WOLLoginMenuInit(WindowLayout* layout, void* userData) {
             markCheckBox = TRUE;
         }
         // always start with not storing information
-        if (markCheckBox)
+        if (markCheckBox) {
             GadgetCheckBoxSetChecked(checkBoxRememberPassword, TRUE);
-        else
+        } else {
             GadgetCheckBoxSetChecked(checkBoxRememberPassword, FALSE);
+        }
 #ifdef ALLOW_NON_PROFILED_LOGIN
     } else {
         // Read login names from registry...
@@ -772,8 +795,9 @@ void WOLLoginMenuUpdate(WindowLayout* layout, void* userData) {
 #endif
 
     // We'll only be successful if we've requested to
-    if (isShuttingDown && TheShell->isAnimFinished() && TheTransitionHandler->isFinished())
+    if (isShuttingDown && TheShell->isAnimFinished() && TheTransitionHandler->isFinished()) {
         shutdownComplete(layout);
+    }
 
 #if !defined(SAGE_USE_NGMP)
     if (TheShell->isAnimFinished() && !buttonPushed && TheGameSpyPeerMessageQueue) {
@@ -870,8 +894,9 @@ WOLLoginMenuInput(GameWindow* window, UnsignedInt msg, WindowMsgData mData1, Win
         case GWM_CHAR: {
             UnsignedByte key = mData1;
             UnsignedByte state = mData2;
-            if (buttonPushed)
+            if (buttonPushed) {
                 break;
+            }
 
             switch (key) {
 
@@ -903,28 +928,33 @@ static Bool isNickOkay(UnicodeString nick) {
     static const WideChar* legalIRCChars = L"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789[]`_^{|}-";
 
     Int len = nick.getLength();
-    if (len == 0)
+    if (len == 0) {
         return TRUE;
+    }
 
-    if (len == 1 && nick.getCharAt(0) == L'-')
+    if (len == 1 && nick.getCharAt(0) == L'-') {
         return FALSE;
+    }
 
     WideChar newChar = nick.getCharAt(len - 1);
-    if (wcschr(legalIRCChars, newChar) == nullptr)
+    if (wcschr(legalIRCChars, newChar) == nullptr) {
         return FALSE;
+    }
 
     return TRUE;
 }
 
 static Bool isAgeOkay(AsciiString& month, AsciiString& day, AsciiString year) {
-    if (month.isEmpty() || day.isEmpty() || year.isEmpty() || year.getLength() != 4)
+    if (month.isEmpty() || day.isEmpty() || year.isEmpty() || year.getLength() != 4) {
         return FALSE;
+    }
 
     Int monthInt = atoi(month.str());
     Int dayInt = atoi(day.str());
 
-    if (monthInt > 12 || dayInt > 31)
+    if (monthInt > 12 || dayInt > 31) {
         return FALSE;
+    }
     // setup date buffer for local region date format
     month.format("%02.2d", monthInt);
     day.format("%02.2d", dayInt);
@@ -935,24 +965,27 @@ static Bool isAgeOkay(AsciiString& month, AsciiString& day, AsciiString year) {
     GetDateFormat(LOCALE_SYSTEM_DEFAULT, 0, nullptr, "yyyy", dateBuffer, DATE_BUFFER_SIZE);
     Int sysVal = atoi(dateBuffer);
     Int userVal = atoi(year.str());
-    if (sysVal - userVal >= 14)
+    if (sysVal - userVal >= 14) {
         return TRUE;
-    else if (sysVal - userVal <= 12)
+    } else if (sysVal - userVal <= 12) {
         return FALSE;
+    }
 
     GetDateFormat(LOCALE_SYSTEM_DEFAULT, 0, nullptr, "MM", dateBuffer, DATE_BUFFER_SIZE);
     sysVal = atoi(dateBuffer);
     userVal = atoi(month.str());
-    if (sysVal - userVal > 0)
+    if (sysVal - userVal > 0) {
         return TRUE;
-    else if (sysVal - userVal < 0)
+    } else if (sysVal - userVal < 0) {
         return FALSE;
+    }
     //	month.format("%02.2d",userVal);
     GetDateFormat(LOCALE_SYSTEM_DEFAULT, 0, nullptr, "dd", dateBuffer, DATE_BUFFER_SIZE);
     sysVal = atoi(dateBuffer);
     userVal = atoi(day.str());
-    if (sysVal - userVal < 0)
+    if (sysVal - userVal < 0) {
         return FALSE;
+    }
     //	day.format("%02.2d",userVal);
     return TRUE;
 }
@@ -976,8 +1009,9 @@ WOLLoginMenuSystem(GameWindow* window, UnsignedInt msg, WindowMsgData mData1, Wi
 
         case GWM_INPUT_FOCUS: {
             // if we're givin the opportunity to take the keyboard focus we must say we want it
-            if (mData1 == TRUE)
+            if (mData1 == TRUE) {
                 *(Bool*)mData2 = TRUE;
+            }
 
             return MSG_HANDLED;
         }
@@ -1060,8 +1094,9 @@ WOLLoginMenuSystem(GameWindow* window, UnsignedInt msg, WindowMsgData mData1, Wi
         }
 
         case GCM_SELECTED: {
-            if (buttonPushed)
+            if (buttonPushed) {
                 break;
+            }
             GameWindow* control = (GameWindow*)mData1;
             Int controlID = control->winGetWindowId();
 
@@ -1114,8 +1149,9 @@ WOLLoginMenuSystem(GameWindow* window, UnsignedInt msg, WindowMsgData mData1, Wi
         }
 
         case GBM_SELECTED: {
-            if (buttonPushed)
+            if (buttonPushed) {
                 break;
+            }
             GameWindow* control = (GameWindow*)mData1;
             Int controlID = control->winGetWindowId();
 
@@ -1197,28 +1233,29 @@ WOLLoginMenuSystem(GameWindow* window, UnsignedInt msg, WindowMsgData mData1, Wi
                         startPings();
                     } else {
                         // user didn't fill in all info.  prompt him.
-                        if (email.isEmpty() && login.isEmpty() && password.isEmpty())
+                        if (email.isEmpty() && login.isEmpty() && password.isEmpty()) {
                             GSMessageBoxOk(TheGameText->fetch("GUI:Error"), TheGameText->fetch("GUI:GSNoLoginInfoAll"));
-                        else if (email.isEmpty() && login.isEmpty())
+                        } else if (email.isEmpty() && login.isEmpty()) {
                             GSMessageBoxOk(TheGameText->fetch("GUI:Error"),
                                            TheGameText->fetch("GUI:GSNoLoginInfoEmailNickname"));
-                        else if (email.isEmpty() && password.isEmpty())
+                        } else if (email.isEmpty() && password.isEmpty()) {
                             GSMessageBoxOk(TheGameText->fetch("GUI:Error"),
                                            TheGameText->fetch("GUI:GSNoLoginInfoEmailPassword"));
-                        else if (login.isEmpty() && password.isEmpty())
+                        } else if (login.isEmpty() && password.isEmpty()) {
                             GSMessageBoxOk(TheGameText->fetch("GUI:Error"),
                                            TheGameText->fetch("GUI:GSNoLoginInfoNicknamePassword"));
-                        else if (email.isEmpty())
+                        } else if (email.isEmpty()) {
                             GSMessageBoxOk(TheGameText->fetch("GUI:Error"),
                                            TheGameText->fetch("GUI:GSNoLoginInfoEmail"));
-                        else if (password.isEmpty())
+                        } else if (password.isEmpty()) {
                             GSMessageBoxOk(TheGameText->fetch("GUI:Error"),
                                            TheGameText->fetch("GUI:GSNoLoginInfoPassword"));
-                        else if (login.isEmpty())
+                        } else if (login.isEmpty()) {
                             GSMessageBoxOk(TheGameText->fetch("GUI:Error"),
                                            TheGameText->fetch("GUI:GSNoLoginInfoNickname"));
-                        else
+                        } else {
                             GSMessageBoxOk(TheGameText->fetch("GUI:Error"), TheGameText->fetch("GUI:GSNoLoginInfoAll"));
+                        }
                     }
 #ifdef ALLOW_NON_PROFILED_LOGIN
                 } else {
@@ -1296,30 +1333,31 @@ WOLLoginMenuSystem(GameWindow* window, UnsignedInt msg, WindowMsgData mData1, Wi
                         startPings();
                     } else {
                         // user didn't fill in all info.  prompt him.
-                        if (email.isEmpty() && login.isEmpty() && password.isEmpty())
+                        if (email.isEmpty() && login.isEmpty() && password.isEmpty()) {
                             GSMessageBoxOk(TheGameText->fetch("GUI:GSErrorTitle"),
                                            TheGameText->fetch("GUI:GSNoLoginInfoAll"));
-                        else if (email.isEmpty() && login.isEmpty())
+                        } else if (email.isEmpty() && login.isEmpty()) {
                             GSMessageBoxOk(TheGameText->fetch("GUI:GSErrorTitle"),
                                            TheGameText->fetch("GUI:GSNoLoginInfoEmailNickname"));
-                        else if (email.isEmpty() && password.isEmpty())
+                        } else if (email.isEmpty() && password.isEmpty()) {
                             GSMessageBoxOk(TheGameText->fetch("GUI:GSErrorTitle"),
                                            TheGameText->fetch("GUI:GSNoLoginInfoEmailPassword"));
-                        else if (login.isEmpty() && password.isEmpty())
+                        } else if (login.isEmpty() && password.isEmpty()) {
                             GSMessageBoxOk(TheGameText->fetch("GUI:GSErrorTitle"),
                                            TheGameText->fetch("GUI:GSNoLoginInfoNicknamePassword"));
-                        else if (email.isEmpty())
+                        } else if (email.isEmpty()) {
                             GSMessageBoxOk(TheGameText->fetch("GUI:GSErrorTitle"),
                                            TheGameText->fetch("GUI:GSNoLoginInfoEmail"));
-                        else if (password.isEmpty())
+                        } else if (password.isEmpty()) {
                             GSMessageBoxOk(TheGameText->fetch("GUI:GSErrorTitle"),
                                            TheGameText->fetch("GUI:GSNoLoginInfoPassword"));
-                        else if (login.isEmpty())
+                        } else if (login.isEmpty()) {
                             GSMessageBoxOk(TheGameText->fetch("GUI:GSErrorTitle"),
                                            TheGameText->fetch("GUI:GSNoLoginInfoNickname"));
-                        else
+                        } else {
                             GSMessageBoxOk(TheGameText->fetch("GUI:GSErrorTitle"),
                                            TheGameText->fetch("GUI:GSNoLoginInfoAll"));
+                        }
                     }
 #ifdef ALLOW_NON_PROFILED_LOGIN
                 } else {

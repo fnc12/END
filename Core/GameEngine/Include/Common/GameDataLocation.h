@@ -23,8 +23,7 @@
 
 #include <string>
 
-struct GameDataLocation
-{
-	std::string zeroHourPath;
-	std::string source;
+struct GameDataLocation {
+    std::string zeroHourPath;
+    std::string source;
 };

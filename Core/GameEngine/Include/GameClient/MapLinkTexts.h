@@ -28,29 +28,28 @@
 #include <string>
 #include <string_view>
 
-class MapLinkTexts
-{
-public:
-	explicit MapLinkTexts(bool useRussian);
+class MapLinkTexts {
+  public:
+    explicit MapLinkTexts(bool useRussian);
 
-	std::wstring title() const;
+    std::wstring title() const;
 
-	std::wstring checking() const;
+    std::wstring checking() const;
 
-	// "Downloading Straight to Hormuz: 45% (0.8 of 1.9 MB)"; the percent and the sizes from the bytes.
-	std::wstring downloading(std::wstring_view mapTitle, std::uint64_t receivedBytes, std::uint64_t totalBytes) const;
+    // "Downloading Straight to Hormuz: 45% (0.8 of 1.9 MB)"; the percent and the sizes from the bytes.
+    std::wstring downloading(std::wstring_view mapTitle, std::uint64_t receivedBytes, std::uint64_t totalBytes) const;
 
-	std::wstring failed(MapLinkFailure mapLinkFailure) const;
+    std::wstring failed(MapLinkFailure mapLinkFailure) const;
 
-	// The note in a battle: "Map link fnc12/hormuz received. Open it again after the battle."
-	std::wstring battleNote(std::string_view owner, std::string_view map) const;
+    // The note in a battle: "Map link fnc12/hormuz received. Open it again after the battle."
+    std::wstring battleNote(std::string_view owner, std::string_view map) const;
 
-	std::wstring cancelButton() const;
+    std::wstring cancelButton() const;
 
-private:
-	const wchar_t *pick(const wchar_t *english, const wchar_t *russian) const;
+  private:
+    const wchar_t* pick(const wchar_t* english, const wchar_t* russian) const;
 
-	std::wstring megabytes(std::uint64_t bytes) const;
+    std::wstring megabytes(std::uint64_t bytes) const;
 
-	bool russian;
+    bool russian;
 };

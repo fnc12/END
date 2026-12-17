@@ -28,7 +28,7 @@
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
-#include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
+#include "PreRTS.h"  // This must go first in EVERY cpp file in the GameEngine
 
 #include "Common/RandomValue.h"
 #include "GameClient/Shell.h"
@@ -46,395 +46,361 @@
 #endif
 
 // PUBLIC DATA ////////////////////////////////////////////////////////////////////////////////////
-Shell *TheShell = nullptr;  ///< the shell singleton definition
-
+Shell* TheShell = nullptr;  ///< the shell singleton definition
 
 // PUBLIC FUNCTIONS ///////////////////////////////////////////////////////////////////////////////
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
-Shell::Shell()
-{
-	construct();
-
+Shell::Shell() {
+    construct();
 }
 
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
-Shell::~Shell()
-{
-	deconstruct();
-
+Shell::~Shell() {
+    deconstruct();
 }
 
 //-------------------------------------------------------------------------------------------------
-void Shell::construct()
-{
-	Int i;
+void Shell::construct() {
+    Int i;
 
-	m_screenCount = 0;
-	for( i = 0; i < MAX_SHELL_STACK; i++ )
-		m_screenStack[ i ] = nullptr;
+    m_screenCount = 0;
+    for (i = 0; i < MAX_SHELL_STACK; i++) {
+        m_screenStack[i] = nullptr;
+    }
 
-	m_pendingPush = FALSE;
-	m_pendingPop = FALSE;
-	m_pendingPushName.set( "" );
-	m_isShellActive = TRUE;
-	m_shellMapOn = FALSE;
-	m_background = nullptr;
-	m_clearBackground = FALSE;
-	m_animateWindowManager = NEW AnimateWindowManager;
-	m_schemeManager = NEW ShellMenuSchemeManager;
-	m_saveLoadMenuLayout = nullptr;
-	m_popupReplayLayout = nullptr;
-	m_optionsLayout = nullptr;
-	m_screenCount = 0;
+    m_pendingPush = FALSE;
+    m_pendingPop = FALSE;
+    m_pendingPushName.set("");
+    m_isShellActive = TRUE;
+    m_shellMapOn = FALSE;
+    m_background = nullptr;
+    m_clearBackground = FALSE;
+    m_animateWindowManager = NEW AnimateWindowManager;
+    m_schemeManager = NEW ShellMenuSchemeManager;
+    m_saveLoadMenuLayout = nullptr;
+    m_popupReplayLayout = nullptr;
+    m_optionsLayout = nullptr;
+    m_screenCount = 0;
 }
 
 //-------------------------------------------------------------------------------------------------
-void Shell::deconstruct()
-{
-	destroyScreenStack();
+void Shell::deconstruct() {
+    destroyScreenStack();
 
-	if(m_background)
-	{
-		m_background->destroyWindows();
-		deleteInstance(m_background);
-		m_background = nullptr;
-	}
+    if (m_background) {
+        m_background->destroyWindows();
+        deleteInstance(m_background);
+        m_background = nullptr;
+    }
 
-	delete m_animateWindowManager;
-	m_animateWindowManager = nullptr;
+    delete m_animateWindowManager;
+    m_animateWindowManager = nullptr;
 
-	delete m_schemeManager;
-	m_schemeManager = nullptr;
+    delete m_schemeManager;
+    m_schemeManager = nullptr;
 
-	// delete the save/load menu if present
-	if( m_saveLoadMenuLayout )
-	{
+    // delete the save/load menu if present
+    if (m_saveLoadMenuLayout) {
 
-		m_saveLoadMenuLayout->destroyWindows();
-		deleteInstance(m_saveLoadMenuLayout);
-		m_saveLoadMenuLayout = nullptr;
+        m_saveLoadMenuLayout->destroyWindows();
+        deleteInstance(m_saveLoadMenuLayout);
+        m_saveLoadMenuLayout = nullptr;
+    }
 
-	}
+    // delete the replay save menu if present
+    if (m_popupReplayLayout) {
 
-	// delete the replay save menu if present
-	if( m_popupReplayLayout )
-	{
+        m_popupReplayLayout->destroyWindows();
+        deleteInstance(m_popupReplayLayout);
+        m_popupReplayLayout = nullptr;
+    }
 
-		m_popupReplayLayout->destroyWindows();
-		deleteInstance(m_popupReplayLayout);
-		m_popupReplayLayout = nullptr;
-
-	}
-
-	// delete the options menu if present.
-	if (m_optionsLayout != nullptr) {
-		m_optionsLayout->destroyWindows();
-		deleteInstance(m_optionsLayout);
-		m_optionsLayout = nullptr;
-	}
+    // delete the options menu if present.
+    if (m_optionsLayout != nullptr) {
+        m_optionsLayout->destroyWindows();
+        deleteInstance(m_optionsLayout);
+        m_optionsLayout = nullptr;
+    }
 }
 
 //-------------------------------------------------------------------------------------------------
 /** TheSuperHackers @bugfix CryoTheRenegade 10/08/2026 Tear down every screen on the stack without initializing uncovered layouts.
 	* Used when the shell itself is being destroyed. */
 //-------------------------------------------------------------------------------------------------
-void Shell::destroyScreenStack()
-{
-	while( top() )
-	{
-		WindowLayout *screen = top();
+void Shell::destroyScreenStack() {
+    while (top()) {
+        WindowLayout* screen = top();
 
-		// do NOT set pending pop, we are going to force a pop after the shutdown is run
-		m_pendingPop = FALSE;
+        // do NOT set pending pop, we are going to force a pop after the shutdown is run
+        m_pendingPop = FALSE;
 
-		Bool immediatePop = TRUE;
-		screen->runShutdown( &immediatePop );
+        Bool immediatePop = TRUE;
+        screen->runShutdown(&immediatePop);
 
-		unlinkScreen( screen );
-		screen->destroyWindows();
-		deleteInstance( screen );
-	}
+        unlinkScreen(screen);
+        screen->destroyWindows();
+        deleteInstance(screen);
+    }
 
-	if (TheIMEManager)
-		TheIMEManager->detach();
+    if (TheIMEManager) {
+        TheIMEManager->detach();
+    }
 }
 
 //-------------------------------------------------------------------------------------------------
 /** Initialize the shell system */
 //-------------------------------------------------------------------------------------------------
-void Shell::init()
-{
-	INI ini;
-	// Read from INI all the ShellMenuScheme
-	ini.loadFileDirectory( "Data\\INI\\Default\\ShellMenuScheme", INI_LOAD_OVERWRITE, nullptr );
-	ini.loadFileDirectory( "Data\\INI\\ShellMenuScheme", INI_LOAD_OVERWRITE, nullptr );
+void Shell::init() {
+    INI ini;
+    // Read from INI all the ShellMenuScheme
+    ini.loadFileDirectory("Data\\INI\\Default\\ShellMenuScheme", INI_LOAD_OVERWRITE, nullptr);
+    ini.loadFileDirectory("Data\\INI\\ShellMenuScheme", INI_LOAD_OVERWRITE, nullptr);
 
-	if( m_schemeManager )
-		m_schemeManager->init();
-
+    if (m_schemeManager) {
+        m_schemeManager->init();
+    }
 }
 
 //-------------------------------------------------------------------------------------------------
 /** Reset the shell system to a clean state just as though init had
 	* just been called and ready to re-use */
 //-------------------------------------------------------------------------------------------------
-void Shell::reset()
-{
+void Shell::reset() {
 
-	if (TheIMEManager)
-		TheIMEManager->detach();
+    if (TheIMEManager) {
+        TheIMEManager->detach();
+    }
 
-	// pop all screens
-	while( m_screenCount )
-		popImmediate();
+    // pop all screens
+    while (m_screenCount) {
+        popImmediate();
+    }
 
-	m_animateWindowManager->reset();
-
+    m_animateWindowManager->reset();
 }
 
 //-------------------------------------------------------------------------------------------------
 /** Update shell system cycle.  All windows are updated that are on the stack, starting
 	* with the top layout and progressing to the bottom one */
 //-------------------------------------------------------------------------------------------------
-void Shell::update()
-{
-	static Int lastUpdate = timeGetTime();
-	static const Int shellUpdateDelay = 30;  // try to update 30 frames a second
-	Int now = timeGetTime();
+void Shell::update() {
+    static Int lastUpdate = timeGetTime();
+    static const Int shellUpdateDelay = 30;  // try to update 30 frames a second
+    Int now = timeGetTime();
 
-	//
-	// we keep the shell updates fixed in time so that we can write consistent animation
-	// speeds during the screen update functions
-	//
-	if( now - lastUpdate >= ((1000.0f / shellUpdateDelay ) - 1) )
-	{
+    //
+    // we keep the shell updates fixed in time so that we can write consistent animation
+    // speeds during the screen update functions
+    //
+    if (now - lastUpdate >= ((1000.0f / shellUpdateDelay) - 1)) {
 
-		// run the updates for every window layout on the stack
-		for( Int i = m_screenCount - 1; i >= 0; i-- )
-		{
+        // run the updates for every window layout on the stack
+        for (Int i = m_screenCount - 1; i >= 0; i--) {
 
-			DEBUG_ASSERTCRASH( m_screenStack[ i ], ("Top of shell stack is null!") );
-			m_screenStack[ i ]->runUpdate( nullptr );
+            DEBUG_ASSERTCRASH(m_screenStack[i], ("Top of shell stack is null!"));
+            m_screenStack[i]->runUpdate(nullptr);
+        }
+        if (TheGlobalData->m_shellMapOn && m_shellMapOn && m_background) {
 
-		}
-		if(TheGlobalData->m_shellMapOn && m_shellMapOn &&m_background)
-		{
+            m_background->destroyWindows();
+            deleteInstance(m_background);
+            m_background = nullptr;
+        }
 
-			m_background->destroyWindows();
-			deleteInstance(m_background);
-			m_background = nullptr;
+        m_schemeManager->update();
 
-		}
+        // mark last time we ran the updates
+        lastUpdate = now;
+    }
 
-		m_schemeManager->update();
+    m_animateWindowManager->update();
 
-		// mark last time we ran the updates
-		lastUpdate = now;
+    // GeneralsX @bugfix fnc12 11/12/2026 After the layouts' updates: may rebuild them (Shell::setAfterLayoutsUpdate).
+    if (this->afterLayoutsUpdate != nullptr) {
+        this->afterLayoutsUpdate();
+    }
 
-	}
-
-	m_animateWindowManager->update();
-
-	// GeneralsX @bugfix fnc12 11/12/2026 After the layouts' updates: may rebuild them (Shell::setAfterLayoutsUpdate).
-	if (this->afterLayoutsUpdate != nullptr)
-		this->afterLayoutsUpdate();
-
-	// GeneralsX @feature fnc12 08/12/2026 -shellClicks: the menu buttons a check presses (GameClient/ShellClicks.h).
-	TheShellClicks.update();
-
+    // GeneralsX @feature fnc12 08/12/2026 -shellClicks: the menu buttons a check presses (GameClient/ShellClicks.h).
+    TheShellClicks.update();
 }
 
-void Shell::setAfterLayoutsUpdate( AfterLayoutsUpdate afterLayoutsUpdate )
-{
-	this->afterLayoutsUpdate = afterLayoutsUpdate;
+void Shell::setAfterLayoutsUpdate(AfterLayoutsUpdate afterLayoutsUpdate) {
+    this->afterLayoutsUpdate = afterLayoutsUpdate;
 }
 
 //-------------------------------------------------------------------------------------------------
-namespace
-{
-	struct ScreenInfo
-	{
-		ScreenInfo() : isHidden(false) {}
-		AsciiString filename;
-		bool isHidden;
-	};
+namespace {
+    struct ScreenInfo {
+        ScreenInfo() : isHidden(false) {}
+        AsciiString filename;
+        bool isHidden;
+    };
 }
 
 //-------------------------------------------------------------------------------------------------
-void Shell::recreateWindowLayouts()
-{
-		// collect state of the current shell
-	const Int screenCount = getScreenCount();
-	std::vector<ScreenInfo> screenStackInfos;
+void Shell::recreateWindowLayouts() {
+    // collect state of the current shell
+    const Int screenCount = getScreenCount();
+    std::vector<ScreenInfo> screenStackInfos;
 
-	{
-		screenStackInfos.resize(screenCount);
-		Int screenIndex = 0;
-		for (; screenIndex < screenCount; ++screenIndex)
-		{
-			const WindowLayout* layout = getScreenLayout(screenIndex);
-			ScreenInfo& screenInfo = screenStackInfos[screenIndex];
-			screenInfo.filename = layout->getFilename();
-			screenInfo.isHidden = layout->isHidden();
-		}
-	}
+    {
+        screenStackInfos.resize(screenCount);
+        Int screenIndex = 0;
+        for (; screenIndex < screenCount; ++screenIndex) {
+            const WindowLayout* layout = getScreenLayout(screenIndex);
+            ScreenInfo& screenInfo = screenStackInfos[screenIndex];
+            screenInfo.filename = layout->getFilename();
+            screenInfo.isHidden = layout->isHidden();
+        }
+    }
 
-	// reconstruct the shell now
-	deconstruct();
-	construct();
-	init();
+    // reconstruct the shell now
+    deconstruct();
+    construct();
+    init();
 
-	// restore the screen stack
-	Int screenIndex = 0;
-	for (; screenIndex < screenCount; ++screenIndex)
-	{
-		const ScreenInfo& screenInfo = screenStackInfos[screenIndex];
-		if (!push(screenInfo.filename, TRUE))
-		{
-			// GeneralsX @bugfix fbraz3 15/10/2026 Abort reconstruction if layout creation failed
-			fprintf(stderr, "[ERROR] Shell::recreateWindowLayouts: Failed to push layout '%s', stopping stack reconstruction\n", screenInfo.filename.str());
-			fflush(stderr);
-			break;
-		}
+    // restore the screen stack
+    Int screenIndex = 0;
+    for (; screenIndex < screenCount; ++screenIndex) {
+        const ScreenInfo& screenInfo = screenStackInfos[screenIndex];
+        if (!push(screenInfo.filename, TRUE)) {
+            // GeneralsX @bugfix fbraz3 15/10/2026 Abort reconstruction if layout creation failed
+            fprintf(stderr,
+                    "[ERROR] Shell::recreateWindowLayouts: Failed to push layout '%s', stopping stack reconstruction\n",
+                    screenInfo.filename.str());
+            fflush(stderr);
+            break;
+        }
 
-		WindowLayout* layout = getScreenLayout(screenIndex);
-		if (layout == nullptr)
-		{
-			break;
-		}
-		layout->hide(screenInfo.isHidden);
-	}
+        WindowLayout* layout = getScreenLayout(screenIndex);
+        if (layout == nullptr) {
+            break;
+        }
+        layout->hide(screenInfo.isHidden);
+    }
 }
 
 //-------------------------------------------------------------------------------------------------
 /** Find a screen via the .wnd script filename loaded */
 //-------------------------------------------------------------------------------------------------
-WindowLayout *Shell::findScreenByFilename( AsciiString filename )
-{
+WindowLayout* Shell::findScreenByFilename(AsciiString filename) {
 
-	if (filename.isEmpty())
-		return nullptr;
+    if (filename.isEmpty()) {
+        return nullptr;
+    }
 
-	// search screen list
-	WindowLayout *screen;
-	Int i;
-	for( i = 0; i < MAX_SHELL_STACK; i++ )
-	{
+    // search screen list
+    WindowLayout* screen;
+    Int i;
+    for (i = 0; i < MAX_SHELL_STACK; i++) {
 
-		screen = m_screenStack[ i ];
-		if( screen && filename.compareNoCase(screen->getFilename()) == 0 )
-			return screen;
+        screen = m_screenStack[i];
+        if (screen && filename.compareNoCase(screen->getFilename()) == 0) {
+            return screen;
+        }
+    }
 
-	}
-
-	return nullptr;
-
+    return nullptr;
 }
 
 //-------------------------------------------------------------------------------------------------
-WindowLayout *Shell::getScreenLayout( Int index ) const
-{
-	if (index >= 0 && index < m_screenCount)
-		return m_screenStack[index];
+WindowLayout* Shell::getScreenLayout(Int index) const {
+    if (index >= 0 && index < m_screenCount) {
+        return m_screenStack[index];
+    }
 
-	return nullptr;
+    return nullptr;
 }
 
 //-------------------------------------------------------------------------------------------------
 /** Hide or unhide all window layouts loaded */
 //-------------------------------------------------------------------------------------------------
-void Shell::hide( Bool hide )
-{
-	Int i;
+void Shell::hide(Bool hide) {
+    Int i;
 
-	for( i = 0; i < MAX_SHELL_STACK; i++ )
-		if( m_screenStack[ i ] )
-			m_screenStack[ i ]->hide( hide );
+    for (i = 0; i < MAX_SHELL_STACK; i++) {
+        if (m_screenStack[i]) {
+            m_screenStack[i]->hide(hide);
+        }
+    }
 
-	if (TheIMEManager)
-		TheIMEManager->detach();
-
+    if (TheIMEManager) {
+        TheIMEManager->detach();
+    }
 }
 
 //-------------------------------------------------------------------------------------------------
 /** Push layout onto shell */
 //-------------------------------------------------------------------------------------------------
-Bool Shell::push( AsciiString filename, Bool shutdownImmediate )
-{
-	// GeneralsX @feature BenderAI 18/02/2026 Debug logging for shell push
-	fprintf(stderr, "DEBUG: Shell::push() called with filename='%s'\n", filename.str());
-	fflush(stderr);
+Bool Shell::push(AsciiString filename, Bool shutdownImmediate) {
+    // GeneralsX @feature BenderAI 18/02/2026 Debug logging for shell push
+    fprintf(stderr, "DEBUG: Shell::push() called with filename='%s'\n", filename.str());
+    fflush(stderr);
 
-	// sanity
-	if( filename.isEmpty() )
-		return FALSE;
+    // sanity
+    if (filename.isEmpty()) {
+        return FALSE;
+    }
 #if defined(SAGE_USE_GAMESPY)
-	if(TheGameSpyInfo)
-			GameSpyCloseAllOverlays();
+    if (TheGameSpyInfo) {
+        GameSpyCloseAllOverlays();
+    }
 #endif
-
 
 #ifdef DEBUG_LOGGING
-	DEBUG_LOG(("Shell:push(%s) - stack was", filename.str()));
-	for (Int i=0; i<m_screenCount; ++i)
-	{
-		DEBUG_LOG(("\t\t%s", m_screenStack[i]->getFilename().str()));
-	}
+    DEBUG_LOG(("Shell:push(%s) - stack was", filename.str()));
+    for (Int i = 0; i < m_screenCount; ++i) {
+        DEBUG_LOG(("\t\t%s", m_screenStack[i]->getFilename().str()));
+    }
 #endif
 
-	// make sure we have an available spot for another screen
-	if( m_screenCount >= MAX_SHELL_STACK )
-	{
+    // make sure we have an available spot for another screen
+    if (m_screenCount >= MAX_SHELL_STACK) {
 
-		DEBUG_LOG(( "Unable to load screen '%s', max '%d' reached",
-								filename.str(), MAX_SHELL_STACK ));
-		fprintf(stderr, "DEBUG: Shell::push() failed - max stack reached\n");
-		fflush(stderr);
-		return FALSE;
+        DEBUG_LOG(("Unable to load screen '%s', max '%d' reached", filename.str(), MAX_SHELL_STACK));
+        fprintf(stderr, "DEBUG: Shell::push() failed - max stack reached\n");
+        fflush(stderr);
+        return FALSE;
+    }
 
-	}
+    // set a push as pending with the layout name passed in
+    m_pendingPush = TRUE;
+    m_pendingPushName = filename;
+    fprintf(stderr, "DEBUG: Shell::push() marked as pending, will load '%s' next frame\n", filename.str());
+    fflush(stderr);
 
-	// set a push as pending with the layout name passed in
-	m_pendingPush = TRUE;
-	m_pendingPushName = filename;
-	fprintf(stderr, "DEBUG: Shell::push() marked as pending, will load '%s' next frame\n", filename.str());
-	fflush(stderr);
+    // get the top of the current stack
+    WindowLayout* currentTop = top();
 
-	// get the top of the current stack
-	WindowLayout *currentTop = top();
+    //
+    // if we have something on the top of the stack we won't do the push
+    // right now, we will instead shutdown the top, and when the top tells
+    // us it's done shutting down (via the shutdownComplete() method) we do
+    // the push then
+    //
+    if (currentTop && !currentTop->isHidden()) {
 
-	//
-	// if we have something on the top of the stack we won't do the push
-	// right now, we will instead shutdown the top, and when the top tells
-	// us it's done shutting down (via the shutdownComplete() method) we do
-	// the push then
-	//
-	if( currentTop && !currentTop->isHidden() )
-	{
+        // run the shutdown
+        currentTop->runShutdown(&shutdownImmediate);
 
-		// run the shutdown
-		currentTop->runShutdown( &shutdownImmediate );
+    } else {
 
-	}
-	else
-	{
+        // just call shutdownComplete() which will immediately cause the push to happen
+        shutdownComplete(nullptr);
+    }
 
-		// just call shutdownComplete() which will immediately cause the push to happen
-		shutdownComplete( nullptr );
+    //	if (TheIMEManager)
+    //		TheIMEManager->detach();
 
-	}
+    // GeneralsX @bugfix fbraz3 15/10/2026 Check if the requested layout was pushed or is still pending
+    WindowLayout* newTop = top();
+    if (newTop && newTop->getFilename().compareNoCase(filename) == 0) {
+        return TRUE;
+    }
 
-//	if (TheIMEManager)
-//		TheIMEManager->detach();
-
-	// GeneralsX @bugfix fbraz3 15/10/2026 Check if the requested layout was pushed or is still pending
-	WindowLayout *newTop = top();
-	if (newTop && newTop->getFilename().compareNoCase(filename) == 0)
-		return TRUE;
-
-	return m_pendingPush;
+    return m_pendingPush;
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -442,41 +408,40 @@ Bool Shell::push( AsciiString filename, Bool shutdownImmediate )
 	* we instead run the layout shutdown.  That shutdown() in turn notifies the
 	* shell when the shutdown is complete and at that point we do the actual pop */
 //-------------------------------------------------------------------------------------------------
-void Shell::pop()
-{
-	WindowLayout *screen = top();
+void Shell::pop() {
+    WindowLayout* screen = top();
 #if defined(SAGE_USE_GAMESPY)
-	if(TheGameSpyInfo)
-			GameSpyCloseAllOverlays();
+    if (TheGameSpyInfo) {
+        GameSpyCloseAllOverlays();
+    }
 #endif
 
-
-	// sanity
-	if( screen == nullptr )
-		return;
+    // sanity
+    if (screen == nullptr) {
+        return;
+    }
 
 #ifdef DEBUG_LOGGING
-	DEBUG_LOG(("Shell:pop() - stack was"));
-	for (Int i=0; i<m_screenCount; ++i)
-	{
-		DEBUG_LOG(("\t\t%s", m_screenStack[i]->getFilename().str()));
-	}
+    DEBUG_LOG(("Shell:pop() - stack was"));
+    for (Int i = 0; i < m_screenCount; ++i) {
+        DEBUG_LOG(("\t\t%s", m_screenStack[i]->getFilename().str()));
+    }
 #endif
 
-	// set a pop as pending
-	m_pendingPop = TRUE;
+    // set a pop as pending
+    m_pendingPop = TRUE;
 
-	//
-	// run the shutdown function for the screen, when it's actually shutdown it
-	// will call Shell::shutdownComplete(), where the pending pop will be seen
-	// and the actual pop will occur
-	//
-	Bool immediatePop = FALSE;
-	screen->runShutdown( &immediatePop );
+    //
+    // run the shutdown function for the screen, when it's actually shutdown it
+    // will call Shell::shutdownComplete(), where the pending pop will be seen
+    // and the actual pop will occur
+    //
+    Bool immediatePop = FALSE;
+    screen->runShutdown(&immediatePop);
 
-	if (TheIMEManager)
-		TheIMEManager->detach();
-
+    if (TheIMEManager) {
+        TheIMEManager->detach();
+    }
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -487,36 +452,35 @@ void Shell::pop()
 	* the stack */
 //-------------------------------------------------------------------------------------------------
 // GeneralsX @bugfix fbraz3 02/11/2026 Allow immediate pop without running new top init to prevent shell reset (#328, #390).
-void Shell::popImmediate( Bool runNewTopInit )
-{
-	WindowLayout *screen = top();
+void Shell::popImmediate(Bool runNewTopInit) {
+    WindowLayout* screen = top();
 
-	// sanity
-	if( screen == nullptr )
-		return;
+    // sanity
+    if (screen == nullptr) {
+        return;
+    }
 
 #ifdef DEBUG_LOGGING
-	DEBUG_LOG(("Shell:popImmediate() - stack was"));
-	for (Int i=0; i<m_screenCount; ++i)
-	{
-		DEBUG_LOG(("\t\t%s", m_screenStack[i]->getFilename().str()));
-	}
+    DEBUG_LOG(("Shell:popImmediate() - stack was"));
+    for (Int i = 0; i < m_screenCount; ++i) {
+        DEBUG_LOG(("\t\t%s", m_screenStack[i]->getFilename().str()));
+    }
 #endif
 
-	// do NOT set pending pop, we are going to force a pop after the shutdown is run
-	m_pendingPop = FALSE;
+    // do NOT set pending pop, we are going to force a pop after the shutdown is run
+    m_pendingPop = FALSE;
 
-	// run the shutdown
-	Bool immediatePop = TRUE;
-	screen->runShutdown( &immediatePop );
+    // run the shutdown
+    Bool immediatePop = TRUE;
+    screen->runShutdown(&immediatePop);
 
-	// pop the screen of the stack
-	// GeneralsX @bugfix fbraz3 02/11/2026 Allow callers to suppress running runInit on the uncovered screen
-	doPop( FALSE, runNewTopInit );
+    // pop the screen of the stack
+    // GeneralsX @bugfix fbraz3 02/11/2026 Allow callers to suppress running runInit on the uncovered screen
+    doPop(FALSE, runNewTopInit);
 
-	if (TheIMEManager)
-		TheIMEManager->detach();
-
+    if (TheIMEManager) {
+        TheIMEManager->detach();
+    }
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -525,120 +489,107 @@ void Shell::popImmediate( Bool runNewTopInit )
 	* pushed on the stack, but it's already there (ie going from in game back to the
 	* pre-game shell menus */
 //-------------------------------------------------------------------------------------------------
-void Shell::showShell( Bool runInit )
-{
-	DEBUG_LOG(("Shell:showShell() - %s (%s)", TheGlobalData->m_initialFile.str(), (top())?top()->getFilename().str():"no top screen"));
+void Shell::showShell(Bool runInit) {
+    DEBUG_LOG(("Shell:showShell() - %s (%s)",
+               TheGlobalData->m_initialFile.str(),
+               (top()) ? top()->getFilename().str() : "no top screen"));
 
-	if(!TheGlobalData->m_initialFile.isEmpty() || !TheGlobalData->m_simulateReplays.empty())
-	{
-		return;
-	}
+    if (!TheGlobalData->m_initialFile.isEmpty() || !TheGlobalData->m_simulateReplays.empty()) {
+        return;
+    }
 
-	// runInit is used if we want show shell to run
-	if(runInit)
-	{
-		WindowLayout *layout = top();
+    // runInit is used if we want show shell to run
+    if (runInit) {
+        WindowLayout* layout = top();
 
-		if( layout )
-		{
-			layout->runInit( nullptr );
-		//	layout->bringForward();
-		}
-	}
-	// @todo remove this hack
-//	TheGlobalData->m_inGame = FALSE;
-	// add in the background stuff
+        if (layout) {
+            layout->runInit(nullptr);
+            //	layout->bringForward();
+        }
+    }
+    // @todo remove this hack
+    //	TheGlobalData->m_inGame = FALSE;
+    // add in the background stuff
 
-//	if(TheGlobalData->m_shellMapOn)
-	//	{
-	//		if( top() )
-	//			top()->hide(TRUE);
-	//		m_background = TheWindowManager->winCreateLayout("Menus/BlankWindow.wnd");
-	//		DEBUG_ASSERTCRASH(m_background,("We Couldn't Load Menus/BlankWindow.wnd"));
-	//		m_background->hide(FALSE);
-	//		m_background->bringForward();
-	//		if (TheGameLogic->isInGame())
-	//				TheMessageStream->appendMessage( GameMessage::MSG_CLEAR_GAME_DATA );
-	//
-	//		TheGlobalData->m_pendingFile = TheGlobalData->m_shellMapName;
-	//		GameMessage *msg = TheMessageStream->appendMessage( GameMessage::MSG_NEW_GAME );
-	//		msg->appendIntegerArgument(GAME_SHELL);
-	//	}
-	//	else
-	//	{
-	//
-	//		m_background = TheWindowManager->winCreateLayout("Menus/BlankWindow.wnd");
-	//
-	//		DEBUG_ASSERTCRASH(m_background,("We Couldn't Load Menus/BlankWindow.wnd"));
-	//		m_background->hide(FALSE);
-	//		if (top())
-	//			top()->bringForward();
-	//
-	//	}
+    //	if(TheGlobalData->m_shellMapOn)
+    //	{
+    //		if( top() )
+    //			top()->hide(TRUE);
+    //		m_background = TheWindowManager->winCreateLayout("Menus/BlankWindow.wnd");
+    //		DEBUG_ASSERTCRASH(m_background,("We Couldn't Load Menus/BlankWindow.wnd"));
+    //		m_background->hide(FALSE);
+    //		m_background->bringForward();
+    //		if (TheGameLogic->isInGame())
+    //				TheMessageStream->appendMessage( GameMessage::MSG_CLEAR_GAME_DATA );
+    //
+    //		TheGlobalData->m_pendingFile = TheGlobalData->m_shellMapName;
+    //		GameMessage *msg = TheMessageStream->appendMessage( GameMessage::MSG_NEW_GAME );
+    //		msg->appendIntegerArgument(GAME_SHELL);
+    //	}
+    //	else
+    //	{
+    //
+    //		m_background = TheWindowManager->winCreateLayout("Menus/BlankWindow.wnd");
+    //
+    //		DEBUG_ASSERTCRASH(m_background,("We Couldn't Load Menus/BlankWindow.wnd"));
+    //		m_background->hide(FALSE);
+    //		if (top())
+    //			top()->bringForward();
+    //
+    //	}
 
-
-	if (!TheGlobalData->m_shellMapOn && m_screenCount == 0)
-  {
+    if (!TheGlobalData->m_shellMapOn && m_screenCount == 0) {
 #ifdef RTS_PROFILE_LEGACY
-    Profile::StopRange("init");
+        Profile::StopRange("init");
 #endif
-	//else
-		push( "Menus/MainMenu.wnd" );
-  }
-	m_isShellActive = TRUE;
+        //else
+        push("Menus/MainMenu.wnd");
+    }
+    m_isShellActive = TRUE;
 }
 
-void Shell::showShellMap(Bool useShellMap )
-{
-	// we don't want any of this to show if we're loading straight into a file
-	if (TheGlobalData->m_initialFile.isNotEmpty() || !TheGameLogic || !TheGlobalData->m_simulateReplays.empty())
-	{
-		return;
-	}
-	if(useShellMap && TheGlobalData->m_shellMapOn)
-	{
-		// we're already in a shell game, return
-		if(TheGameLogic->isInGame() && TheGameLogic->getGameMode() == GAME_SHELL)
-		{
-			return;
-		}
-		// we're in some other kind of game, clear it out foo!
-		if(TheGameLogic->isInGame())
-		{
-			TheGameLogic->exitGame();
-		}
-		TheWritableGlobalData->m_pendingFile = TheGlobalData->m_shellMapName;
-		InitRandom(0);
-		GameMessage *msg = TheMessageStream->appendMessage( GameMessage::MSG_NEW_GAME );
-		msg->appendIntegerArgument(GAME_SHELL);
-		m_shellMapOn = TRUE;
-	}
-	else
-	{
-		// we're in a shell game, stop it!
-		if(TheGameLogic->isInGame() && TheGameLogic->getGameMode() == GAME_SHELL)
-		{
-			TheGameLogic->exitGame();
-		}
+void Shell::showShellMap(Bool useShellMap) {
+    // we don't want any of this to show if we're loading straight into a file
+    if (TheGlobalData->m_initialFile.isNotEmpty() || !TheGameLogic || !TheGlobalData->m_simulateReplays.empty()) {
+        return;
+    }
+    if (useShellMap && TheGlobalData->m_shellMapOn) {
+        // we're already in a shell game, return
+        if (TheGameLogic->isInGame() && TheGameLogic->getGameMode() == GAME_SHELL) {
+            return;
+        }
+        // we're in some other kind of game, clear it out foo!
+        if (TheGameLogic->isInGame()) {
+            TheGameLogic->exitGame();
+        }
+        TheWritableGlobalData->m_pendingFile = TheGlobalData->m_shellMapName;
+        InitRandom(0);
+        GameMessage* msg = TheMessageStream->appendMessage(GameMessage::MSG_NEW_GAME);
+        msg->appendIntegerArgument(GAME_SHELL);
+        m_shellMapOn = TRUE;
+    } else {
+        // we're in a shell game, stop it!
+        if (TheGameLogic->isInGame() && TheGameLogic->getGameMode() == GAME_SHELL) {
+            TheGameLogic->exitGame();
+        }
 
-		// if the shell is active,we need a background
-		if(!m_isShellActive)
-		{
-			return;
-		}
-		if(!m_background)
-		{
-			m_background = TheWindowManager->winCreateLayout("Menus/BlankWindow.wnd");
-		}
+        // if the shell is active,we need a background
+        if (!m_isShellActive) {
+            return;
+        }
+        if (!m_background) {
+            m_background = TheWindowManager->winCreateLayout("Menus/BlankWindow.wnd");
+        }
 
-		DEBUG_ASSERTCRASH(m_background,("We Couldn't Load Menus/BlankWindow.wnd"));
-		m_background->getFirstWindow()->winSetStatus(WIN_STATUS_IMAGE);
-		m_background->hide(FALSE);
-		if (top())
-			top()->bringForward();
-		m_shellMapOn = FALSE;
-		m_clearBackground = FALSE;
-	}
+        DEBUG_ASSERTCRASH(m_background, ("We Couldn't Load Menus/BlankWindow.wnd"));
+        m_background->getFirstWindow()->winSetStatus(WIN_STATUS_IMAGE);
+        m_background->hide(FALSE);
+        if (top()) {
+            top()->bringForward();
+        }
+        m_shellMapOn = FALSE;
+        m_clearBackground = FALSE;
+    }
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -647,181 +598,170 @@ void Shell::showShellMap(Bool useShellMap )
 	* pre-game menus and entering the game and want the shell to still exist and contain
 	* the stack information but don't want it to go away */
 //-------------------------------------------------------------------------------------------------
-void Shell::hideShell()
-{
-	// If we have the 3d background running, mark it to close
-	m_clearBackground = TRUE;
+void Shell::hideShell() {
+    // If we have the 3d background running, mark it to close
+    m_clearBackground = TRUE;
 
-	DEBUG_LOG(("Shell:hideShell() - %s", (top())?top()->getFilename().str():"no top screen"));
+    DEBUG_LOG(("Shell:hideShell() - %s", (top()) ? top()->getFilename().str() : "no top screen"));
 
-	WindowLayout *layout = top();
+    WindowLayout* layout = top();
 
-	if( layout )
-	{
-		Bool immediatePop = TRUE;
+    if (layout) {
+        Bool immediatePop = TRUE;
 
-		layout->runShutdown( &immediatePop );
+        layout->runShutdown(&immediatePop);
+    }
 
-	}
+    if (TheIMEManager) {
+        TheIMEManager->detach();
+    }
 
-	if (TheIMEManager)
-		TheIMEManager->detach();
-
-	// Mark that the shell is no longer up.
-	m_isShellActive = FALSE;
-
+    // Mark that the shell is no longer up.
+    m_isShellActive = FALSE;
 }
 
 //-------------------------------------------------------------------------------------------------
 /** Return the top layout on the stack */
 //-------------------------------------------------------------------------------------------------
-WindowLayout *Shell::top()
-{
+WindowLayout* Shell::top() {
 
-	// empty stack
-	if( m_screenCount == 0 )
-		return nullptr;
+    // empty stack
+    if (m_screenCount == 0) {
+        return nullptr;
+    }
 
-	// top layout is at count index
-	return m_screenStack[ m_screenCount - 1 ];
-
+    // top layout is at count index
+    return m_screenStack[m_screenCount - 1];
 }
 
 // PRIVATE FUNCTIONS //////////////////////////////////////////////////////////////////////////////
 //-------------------------------------------------------------------------------------------------
 /** Add screen to our list */
 //-------------------------------------------------------------------------------------------------
-void Shell::linkScreen( WindowLayout *screen )
-{
+void Shell::linkScreen(WindowLayout* screen) {
 
-	// sanity
-	if( screen == nullptr )
-		return;
+    // sanity
+    if (screen == nullptr) {
+        return;
+    }
 
-	// check to see if at top already
-	if( m_screenCount == MAX_SHELL_STACK )
-	{
+    // check to see if at top already
+    if (m_screenCount == MAX_SHELL_STACK) {
 
-		DEBUG_CRASH(( "No room in shell stack for screen" ));
-		return;
+        DEBUG_CRASH(("No room in shell stack for screen"));
+        return;
+    }
 
-	}
-
-	// add to array at top index
-	m_screenStack[ m_screenCount++ ] = screen;
-
+    // add to array at top index
+    m_screenStack[m_screenCount++] = screen;
 }
 
 //-------------------------------------------------------------------------------------------------
 /** Remove screen from our list */
 //-------------------------------------------------------------------------------------------------
-void Shell::unlinkScreen( WindowLayout *screen )
-{
+void Shell::unlinkScreen(WindowLayout* screen) {
 
-	// sanity
-	if( screen == nullptr )
-		return;
+    // sanity
+    if (screen == nullptr) {
+        return;
+    }
 
-	DEBUG_ASSERTCRASH( m_screenStack[ m_screenCount - 1 ] == screen,
-										 ("Screen not on top of stack") );
+    DEBUG_ASSERTCRASH(m_screenStack[m_screenCount - 1] == screen, ("Screen not on top of stack"));
 
-	// remove reference to screen and decrease count
-	if( m_screenStack[ m_screenCount - 1 ] == screen )
-		m_screenStack[ --m_screenCount ] = nullptr;
-
+    // remove reference to screen and decrease count
+    if (m_screenStack[m_screenCount - 1] == screen) {
+        m_screenStack[--m_screenCount] = nullptr;
+    }
 }
 
 //-------------------------------------------------------------------------------------------------
 /** Actually do the work for a push */
 //-------------------------------------------------------------------------------------------------
-Bool Shell::doPush( AsciiString layoutFile, Bool restoreTopOnFail )
-{
-	// GeneralsX @feature BenderAI 18/02/2026 Debug logging - actually pushing layout
-	fprintf(stderr, "DEBUG: Shell::doPush() called with layoutFile='%s'\n", layoutFile.str());
-	fflush(stderr);
+Bool Shell::doPush(AsciiString layoutFile, Bool restoreTopOnFail) {
+    // GeneralsX @feature BenderAI 18/02/2026 Debug logging - actually pushing layout
+    fprintf(stderr, "DEBUG: Shell::doPush() called with layoutFile='%s'\n", layoutFile.str());
+    fflush(stderr);
 
 #if defined(SAGE_USE_GAMESPY)
-	if(TheGameSpyInfo)
-			GameSpyCloseAllOverlays();
+    if (TheGameSpyInfo) {
+        GameSpyCloseAllOverlays();
+    }
 #endif
-	WindowLayout *newScreen;
+    WindowLayout* newScreen;
 
-	// create new layout and load from window manager
-	fprintf(stderr, "DEBUG: About to call TheWindowManager->winCreateLayout('%s')\n", layoutFile.str());
-	fflush(stderr);
-	newScreen = TheWindowManager->winCreateLayout( layoutFile );
-	fprintf(stderr, "DEBUG: winCreateLayout returned: %p\n", newScreen);
-	fflush(stderr);
-	
-	if (newScreen == nullptr)
-	{
-		// GeneralsX @bugfix fbraz3 14/10/2026 Restore current layout if pending push layout failed to load and was shut down
-		fprintf(stderr, "[ERROR] Shell::doPush: Failed to create layout '%s'%s\n", layoutFile.str(),
-			restoreTopOnFail ? ", restoring previous screen" : "");
-		fflush(stderr);
-		if (restoreTopOnFail)
-		{
-			WindowLayout *currentTop = top();
-			if (currentTop)
-			{
-				currentTop->runInit(nullptr);
-				currentTop->hide(FALSE);
-				currentTop->bringForward();
-			}
-		}
-		return FALSE;
-	}
+    // create new layout and load from window manager
+    fprintf(stderr, "DEBUG: About to call TheWindowManager->winCreateLayout('%s')\n", layoutFile.str());
+    fflush(stderr);
+    newScreen = TheWindowManager->winCreateLayout(layoutFile);
+    fprintf(stderr, "DEBUG: winCreateLayout returned: %p\n", newScreen);
+    fflush(stderr);
 
-	// link screen to the top
-	linkScreen( newScreen );
+    if (newScreen == nullptr) {
+        // GeneralsX @bugfix fbraz3 14/10/2026 Restore current layout if pending push layout failed to load and was shut down
+        fprintf(stderr,
+                "[ERROR] Shell::doPush: Failed to create layout '%s'%s\n",
+                layoutFile.str(),
+                restoreTopOnFail ? ", restoring previous screen" : "");
+        fflush(stderr);
+        if (restoreTopOnFail) {
+            WindowLayout* currentTop = top();
+            if (currentTop) {
+                currentTop->runInit(nullptr);
+                currentTop->hide(FALSE);
+                currentTop->bringForward();
+            }
+        }
+        return FALSE;
+    }
 
-	if (TheIMEManager)
-		TheIMEManager->detach();
+    // link screen to the top
+    linkScreen(newScreen);
 
-	// run the init function automatically
-	newScreen->runInit( nullptr );
-	newScreen->bringForward();
+    if (TheIMEManager) {
+        TheIMEManager->detach();
+    }
 
-	fprintf(stderr, "DEBUG: Shell::doPush() completed successfully\n");
-	fflush(stderr);
-	return TRUE;
+    // run the init function automatically
+    newScreen->runInit(nullptr);
+    newScreen->bringForward();
+
+    fprintf(stderr, "DEBUG: Shell::doPush() completed successfully\n");
+    fflush(stderr);
+    return TRUE;
 }
 
 //-------------------------------------------------------------------------------------------------
 /** Actually do the work for a pop */
 //-------------------------------------------------------------------------------------------------
 // GeneralsX @bugfix fbraz3 02/11/2026 Support skipping top layout runInit() when popping (#328, #390).
-void Shell::doPop( Bool impendingPush, Bool runNewTopInit )
-{
-	WindowLayout *currentTop = top();
+void Shell::doPop(Bool impendingPush, Bool runNewTopInit) {
+    WindowLayout* currentTop = top();
 
-	// there better be a top of the stack since we're popping
-	DEBUG_ASSERTCRASH( currentTop, ("Shell: No top of stack and we want to pop!") );
+    // there better be a top of the stack since we're popping
+    DEBUG_ASSERTCRASH(currentTop, ("Shell: No top of stack and we want to pop!"));
 
-	if (currentTop)
-	{
-		// remove this screen from our list
-		unlinkScreen(currentTop);
+    if (currentTop) {
+        // remove this screen from our list
+        unlinkScreen(currentTop);
 
-		// delete all the windows in the screen
-		currentTop->destroyWindows();
+        // delete all the windows in the screen
+        currentTop->destroyWindows();
 
-		// release the screen object back to the memory pool
-		deleteInstance(currentTop);
-	}
+        // release the screen object back to the memory pool
+        deleteInstance(currentTop);
+    }
 
-	// run the init for the new top of the stack if present
-	WindowLayout *newTop = top();
-	// GeneralsX @bugfix fbraz3 02/11/2026 Guard newTop initialization when suppressed by caller or when shell is inactive
-	if( newTop && !impendingPush && runNewTopInit && m_isShellActive )
-	{
-		newTop->runInit( nullptr );
-		//newTop->bringForward();
-	}
+    // run the init for the new top of the stack if present
+    WindowLayout* newTop = top();
+    // GeneralsX @bugfix fbraz3 02/11/2026 Guard newTop initialization when suppressed by caller or when shell is inactive
+    if (newTop && !impendingPush && runNewTopInit && m_isShellActive) {
+        newTop->runInit(nullptr);
+        //newTop->bringForward();
+    }
 
-	if (TheIMEManager)
-		TheIMEManager->detach();
-
+    if (TheIMEManager) {
+        TheIMEManager->detach();
+    }
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -834,178 +774,160 @@ void Shell::doPop( Bool impendingPush, Bool runNewTopInit )
 	*       short circuiting the shutdown logic because there is no layout
 	*				to actually shutdown (ie, the stack is empty and we push) */
 //-------------------------------------------------------------------------------------------------
-void Shell::shutdownComplete( WindowLayout *screen, Bool impendingPush )
-{
+void Shell::shutdownComplete(WindowLayout* screen, Bool impendingPush) {
 
-	// there should never be a pending push AND pop operation
-	DEBUG_ASSERTCRASH( m_pendingPush == FALSE || m_pendingPop == FALSE,
-										 ("There is a pending push AND pop in the shell.  Not allowed!") );
+    // there should never be a pending push AND pop operation
+    DEBUG_ASSERTCRASH(m_pendingPush == FALSE || m_pendingPop == FALSE,
+                      ("There is a pending push AND pop in the shell.  Not allowed!"));
 
-	// Reset the AnimateWindowManager
-	m_animateWindowManager->reset();
+    // Reset the AnimateWindowManager
+    m_animateWindowManager->reset();
 
-	// check for pending push or pop
-	if( m_pendingPush )
-	{
-		// GeneralsX @feature BenderAI 18/02/2026 Debug logging - pending push being processed
-		fprintf(stderr, "DEBUG: Shell::update() - Processing pending push: '%s'\n", m_pendingPushName.str());
-		fflush(stderr);
+    // check for pending push or pop
+    if (m_pendingPush) {
+        // GeneralsX @feature BenderAI 18/02/2026 Debug logging - pending push being processed
+        fprintf(stderr, "DEBUG: Shell::update() - Processing pending push: '%s'\n", m_pendingPushName.str());
+        fflush(stderr);
 
-		// do the push - only restore top on failure if a prior screen was actually shut down
-		Bool screenWasShutDown = (screen != nullptr);
-		doPush( m_pendingPushName, screenWasShutDown );
+        // do the push - only restore top on failure if a prior screen was actually shut down
+        Bool screenWasShutDown = (screen != nullptr);
+        doPush(m_pendingPushName, screenWasShutDown);
 
-		// no more pending pushy for you!
-		m_pendingPush = FALSE;
-		m_pendingPushName.set( "" );
-		fprintf(stderr, "DEBUG: Shell::update() - Push completed\n");
-		fflush(stderr);
+        // no more pending pushy for you!
+        m_pendingPush = FALSE;
+        m_pendingPushName.set("");
+        fprintf(stderr, "DEBUG: Shell::update() - Push completed\n");
+        fflush(stderr);
 
-	}
-	else if( m_pendingPop )
-	{
+    } else if (m_pendingPop) {
 
-		// do the pop
-		doPop( impendingPush );
+        // do the pop
+        doPop(impendingPush);
 
-		// no more pending pop for you!
-		m_pendingPop = FALSE;
+        // no more pending pop for you!
+        m_pendingPop = FALSE;
+    }
 
-	}
-
-	if(m_clearBackground)
-	{
-		if(m_background)
-		{
-			m_background->destroyWindows();
-			deleteInstance(m_background);
-			m_background = nullptr;
-			m_clearBackground = FALSE;
-		}
-
-	}
-
+    if (m_clearBackground) {
+        if (m_background) {
+            m_background->destroyWindows();
+            deleteInstance(m_background);
+            m_background = nullptr;
+            m_clearBackground = FALSE;
+        }
+    }
 }
 
-
-void Shell::registerWithAnimateManager( GameWindow *win, AnimTypes animType, Bool needsToFinish, UnsignedInt delayMS)
-{
-	if(!m_animateWindowManager)
-	{
-		DEBUG_CRASH(("We called registerWithAnimateManager and we don't have an Animate Manager created"));
-		return;
-	}
-	if (TheGlobalData->m_animateWindows)
-		m_animateWindowManager->registerGameWindow(win,animType,needsToFinish, 500,delayMS);
+void Shell::registerWithAnimateManager(GameWindow* win, AnimTypes animType, Bool needsToFinish, UnsignedInt delayMS) {
+    if (!m_animateWindowManager) {
+        DEBUG_CRASH(("We called registerWithAnimateManager and we don't have an Animate Manager created"));
+        return;
+    }
+    if (TheGlobalData->m_animateWindows) {
+        m_animateWindowManager->registerGameWindow(win, animType, needsToFinish, 500, delayMS);
+    }
 }
 
-Bool Shell::isAnimFinished()
-{
-	// check the new way also.
-	if (!TheTransitionHandler->isFinished())
-		return FALSE;
+Bool Shell::isAnimFinished() {
+    // check the new way also.
+    if (!TheTransitionHandler->isFinished()) {
+        return FALSE;
+    }
 
-	if(!m_animateWindowManager)
-	{
-		DEBUG_CRASH(("We called registerWithAnimateManager and we don't have an Animate Manager created"));
-		return TRUE;
-	}
-	if (TheGlobalData->m_animateWindows)
-		return m_animateWindowManager->isFinished();
-	else
-		return TRUE;
+    if (!m_animateWindowManager) {
+        DEBUG_CRASH(("We called registerWithAnimateManager and we don't have an Animate Manager created"));
+        return TRUE;
+    }
+    if (TheGlobalData->m_animateWindows) {
+        return m_animateWindowManager->isFinished();
+    } else {
+        return TRUE;
+    }
 }
 
-void Shell::reverseAnimatewindow()
-{
-	if(!m_animateWindowManager)
-	{
-		DEBUG_CRASH(("We called registerWithAnimateManager and we don't have an Animate Manager created"));
-		return;
-	}
-	if (TheGlobalData->m_animateWindows)
-		m_animateWindowManager->reverseAnimateWindow();
+void Shell::reverseAnimatewindow() {
+    if (!m_animateWindowManager) {
+        DEBUG_CRASH(("We called registerWithAnimateManager and we don't have an Animate Manager created"));
+        return;
+    }
+    if (TheGlobalData->m_animateWindows) {
+        m_animateWindowManager->reverseAnimateWindow();
+    }
 }
 
-Bool Shell::isAnimReversed()
-{
-	if(!m_animateWindowManager)
-	{
-		DEBUG_CRASH(("We called registerWithAnimateManager and we don't have an Animate Manager created"));
-		return TRUE;
-	}
-	if (TheGlobalData->m_animateWindows)
-		return m_animateWindowManager->isReversed();
-	else
-		return TRUE;
+Bool Shell::isAnimReversed() {
+    if (!m_animateWindowManager) {
+        DEBUG_CRASH(("We called registerWithAnimateManager and we don't have an Animate Manager created"));
+        return TRUE;
+    }
+    if (TheGlobalData->m_animateWindows) {
+        return m_animateWindowManager->isReversed();
+    } else {
+        return TRUE;
+    }
 }
 
+void Shell::loadScheme(AsciiString name) {
+    if (!m_schemeManager) {
+        return;
+    }
 
-void Shell::loadScheme( AsciiString name )
-{
-	if(!m_schemeManager)
-		return;
-
-	m_schemeManager->setShellMenuScheme( name );
+    m_schemeManager->setShellMenuScheme(name);
 }
 
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
-WindowLayout *Shell::getSaveLoadMenuLayout()
-{
+WindowLayout* Shell::getSaveLoadMenuLayout() {
 
-	// if layout has not been created, create it now
-	if( m_saveLoadMenuLayout == nullptr )
-   m_saveLoadMenuLayout = TheWindowManager->winCreateLayout( "Menus/PopupSaveLoad.wnd" );
+    // if layout has not been created, create it now
+    if (m_saveLoadMenuLayout == nullptr) {
+        m_saveLoadMenuLayout = TheWindowManager->winCreateLayout("Menus/PopupSaveLoad.wnd");
+    }
 
-	// sanity
-	DEBUG_ASSERTCRASH( m_saveLoadMenuLayout, ("Unable to create save/load menu layout") );
+    // sanity
+    DEBUG_ASSERTCRASH(m_saveLoadMenuLayout, ("Unable to create save/load menu layout"));
 
-	// return the layout
-	return m_saveLoadMenuLayout;
-
+    // return the layout
+    return m_saveLoadMenuLayout;
 }
 
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
-WindowLayout *Shell::getPopupReplayLayout()
-{
+WindowLayout* Shell::getPopupReplayLayout() {
 
-	// if layout has not been created, create it now
-	if( m_popupReplayLayout == nullptr )
-   m_popupReplayLayout = TheWindowManager->winCreateLayout( "Menus/PopupReplay.wnd" );
+    // if layout has not been created, create it now
+    if (m_popupReplayLayout == nullptr) {
+        m_popupReplayLayout = TheWindowManager->winCreateLayout("Menus/PopupReplay.wnd");
+    }
 
-	// sanity
-	DEBUG_ASSERTCRASH( m_popupReplayLayout, ("Unable to create replay save menu layout") );
+    // sanity
+    DEBUG_ASSERTCRASH(m_popupReplayLayout, ("Unable to create replay save menu layout"));
 
-	// return the layout
-	return m_popupReplayLayout;
-
+    // return the layout
+    return m_popupReplayLayout;
 }
 
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
-WindowLayout *Shell::getOptionsLayout( Bool create )
-{
-	// if layout has not been created, create it now
-	if ((m_optionsLayout == nullptr) && (create == TRUE))
-	{
-		m_optionsLayout = TheWindowManager->winCreateLayout( "Menus/OptionsMenu.wnd" );
+WindowLayout* Shell::getOptionsLayout(Bool create) {
+    // if layout has not been created, create it now
+    if ((m_optionsLayout == nullptr) && (create == TRUE)) {
+        m_optionsLayout = TheWindowManager->winCreateLayout("Menus/OptionsMenu.wnd");
 
-		// sanity
-		DEBUG_ASSERTCRASH( m_optionsLayout, ("Unable to create options menu layout") );
-	}
+        // sanity
+        DEBUG_ASSERTCRASH(m_optionsLayout, ("Unable to create options menu layout"));
+    }
 
-	// return the layout
-	return m_optionsLayout;
+    // return the layout
+    return m_optionsLayout;
 }
 
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
 void Shell::destroyOptionsLayout() {
-	if (m_optionsLayout != nullptr) {
-		m_optionsLayout->destroyWindows();
-		deleteInstance(m_optionsLayout);
-		m_optionsLayout = nullptr;
-	}
+    if (m_optionsLayout != nullptr) {
+        m_optionsLayout->destroyWindows();
+        deleteInstance(m_optionsLayout);
+        m_optionsLayout = nullptr;
+    }
 }

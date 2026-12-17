@@ -27,10 +27,9 @@
 
 #include "WW3D2/dx8wrapper.h"
 
-class W3DShaderManagerResetHook : public DX8_CleanupHook
-{
-public:
-	void ReleaseResources() override;
+class W3DShaderManagerResetHook : public DX8_CleanupHook {
+  public:
+    void ReleaseResources() override;
 
-	void ReAcquireResources() override;
+    void ReAcquireResources() override;
 };

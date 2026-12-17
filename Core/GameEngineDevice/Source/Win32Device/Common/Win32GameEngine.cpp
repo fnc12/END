@@ -44,88 +44,78 @@ extern DWORD TheMessageTime;
 //-------------------------------------------------------------------------------------------------
 /** Constructor for Win32GameEngine */
 //-------------------------------------------------------------------------------------------------
-Win32GameEngine::Win32GameEngine()
-{
-	// Stop blue screen
-	m_previousErrorMode = SetErrorMode( SEM_FAILCRITICALERRORS );
+Win32GameEngine::Win32GameEngine() {
+    // Stop blue screen
+    m_previousErrorMode = SetErrorMode(SEM_FAILCRITICALERRORS);
 }
 
 //-------------------------------------------------------------------------------------------------
 /** Destructor for Win32GameEngine */
 //-------------------------------------------------------------------------------------------------
-Win32GameEngine::~Win32GameEngine()
-{
-	// restore it (this isn't really necessary, but feels good.)
-	SetErrorMode( m_previousErrorMode );
+Win32GameEngine::~Win32GameEngine() {
+    // restore it (this isn't really necessary, but feels good.)
+    SetErrorMode(m_previousErrorMode);
 }
-
 
 //-------------------------------------------------------------------------------------------------
 /** Initialize the game engine */
 //-------------------------------------------------------------------------------------------------
-void Win32GameEngine::init()
-{
+void Win32GameEngine::init() {
 
-	// extending functionality
-	GameEngine::init();
-
+    // extending functionality
+    GameEngine::init();
 }
 
 //-------------------------------------------------------------------------------------------------
 /** Reset the system */
 //-------------------------------------------------------------------------------------------------
-void Win32GameEngine::reset()
-{
+void Win32GameEngine::reset() {
 
-	// extending functionality
-	GameEngine::reset();
-
+    // extending functionality
+    GameEngine::reset();
 }
 
 //-------------------------------------------------------------------------------------------------
 /** Update the game engine by updating the GameClient and
 	* GameLogic singletons. */
 //-------------------------------------------------------------------------------------------------
-void Win32GameEngine::update()
-{
-	// call the engine normal update
-	GameEngine::update();
+void Win32GameEngine::update() {
+    // call the engine normal update
+    GameEngine::update();
 
-	extern HWND ApplicationHWnd;
-	if (ApplicationHWnd && ::IsIconic(ApplicationHWnd)) {
-		while (ApplicationHWnd && ::IsIconic(ApplicationHWnd)) {
-			// We are alt-tabbed out here.  Sleep a bit, & process windows
-			// so that we can become un-alt-tabbed out.
-			Sleep(5);
-			serviceWindowsOS();
+    extern HWND ApplicationHWnd;
+    if (ApplicationHWnd && ::IsIconic(ApplicationHWnd)) {
+        while (ApplicationHWnd && ::IsIconic(ApplicationHWnd)) {
+            // We are alt-tabbed out here.  Sleep a bit, & process windows
+            // so that we can become un-alt-tabbed out.
+            Sleep(5);
+            serviceWindowsOS();
 
-			if (TheLAN != nullptr) {
-				// BGC - need to update TheLAN so we can process and respond to other
-				// people's messages who may not be alt-tabbed out like we are.
-				TheLAN->setIsActive(isActive());
-				TheLAN->update();
-			}
+            if (TheLAN != nullptr) {
+                // BGC - need to update TheLAN so we can process and respond to other
+                // people's messages who may not be alt-tabbed out like we are.
+                TheLAN->setIsActive(isActive());
+                TheLAN->update();
+            }
 
-			// If we are running a multiplayer game, keep running the logic.
-			// There is code in the client to skip client redraw if we are
-			// iconic.  jba.
-			if (TheGameEngine->getQuitting() || TheGameLogic->isInInternetGame() || TheGameLogic->isInLanGame()) {
-				break; // keep running.
-			}
-		}
+            // If we are running a multiplayer game, keep running the logic.
+            // There is code in the client to skip client redraw if we are
+            // iconic.  jba.
+            if (TheGameEngine->getQuitting() || TheGameLogic->isInInternetGame() || TheGameLogic->isInLanGame()) {
+                break;  // keep running.
+            }
+        }
 
-    // When we are alt-tabbed out... the MilesAudioManager seems to go into a coma sometimes
-    // and not regain focus properly when we come back. This seems to wake it up nicely.
-    AudioAffect aa = (AudioAffect)0x10;
-		TheAudio->setVolume(TheAudio->getVolume( aa ), aa );
+        // When we are alt-tabbed out... the MilesAudioManager seems to go into a coma sometimes
+        // and not regain focus properly when we come back. This seems to wake it up nicely.
+        AudioAffect aa = (AudioAffect)0x10;
+        TheAudio->setVolume(TheAudio->getVolume(aa), aa);
+    }
 
-	}
-
-	// allow windows to perform regular windows maintenance stuff like msgs
-	// GeneralsX @feature fnc12 07/12/2026 The message pump is a phase of the frame hitch log (Common/FrameHitchLog.h).
-	FrameHitchScope frameHitchScope(TheFrameHitchLog, "OSEvents");
-	serviceWindowsOS();
-
+    // allow windows to perform regular windows maintenance stuff like msgs
+    // GeneralsX @feature fnc12 07/12/2026 The message pump is a phase of the frame hitch log (Common/FrameHitchLog.h).
+    FrameHitchScope frameHitchScope(TheFrameHitchLog, "OSEvents");
+    serviceWindowsOS();
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -134,24 +124,22 @@ void Win32GameEngine::update()
 	* we would call this at least once each time around the game loop to keep
 	* Windows services from backing up */
 //-------------------------------------------------------------------------------------------------
-void Win32GameEngine::serviceWindowsOS()
-{
-	MSG msg;
-  Int returnValue;
+void Win32GameEngine::serviceWindowsOS() {
+    MSG msg;
+    Int returnValue;
 
-	//
-	// see if we have any messages to process, a nullptr window handle tells the
-	// OS to look at the main window associated with the calling thread, us!
-	//
-	while( PeekMessage( &msg, nullptr, 0, 0, PM_NOREMOVE ) )
-	{
+    //
+    // see if we have any messages to process, a nullptr window handle tells the
+    // OS to look at the main window associated with the calling thread, us!
+    //
+    while (PeekMessage(&msg, nullptr, 0, 0, PM_NOREMOVE)) {
 
-		// get the message
-		returnValue = GetMessage( &msg, nullptr, 0, 0 );
+        // get the message
+        returnValue = GetMessage(&msg, nullptr, 0, 0);
 
-		// this is one possible way to check for quitting conditions as a message
-		// of WM_QUIT will cause GetMessage() to return 0
-/*
+        // this is one possible way to check for quitting conditions as a message
+        // of WM_QUIT will cause GetMessage() to return 0
+        /*
 		if( returnValue == 0 )
 		{
 
@@ -161,89 +149,84 @@ void Win32GameEngine::serviceWindowsOS()
 		}
 */
 
-		TheMessageTime = msg.time;
-		// translate and dispatch the message
-		TranslateMessage( &msg );
-		DispatchMessage( &msg );
-		TheMessageTime = 0;
-
-	}
-
+        TheMessageTime = msg.time;
+        // translate and dispatch the message
+        TranslateMessage(&msg);
+        DispatchMessage(&msg);
+        TheMessageTime = 0;
+    }
 }
 
 //-------------------------------------------------------------------------------------------------
-void Win32GameEngine::setBusyState(Bool busyDisplay, Bool busySystem)
-{
-	EXECUTION_STATE state = ES_CONTINUOUS;
-	state |= busyDisplay ? ES_DISPLAY_REQUIRED : 0;
-	state |= busySystem ? ES_SYSTEM_REQUIRED : 0;
+void Win32GameEngine::setBusyState(Bool busyDisplay, Bool busySystem) {
+    EXECUTION_STATE state = ES_CONTINUOUS;
+    state |= busyDisplay ? ES_DISPLAY_REQUIRED : 0;
+    state |= busySystem ? ES_SYSTEM_REQUIRED : 0;
 
-	::SetThreadExecutionState(state);
+    ::SetThreadExecutionState(state);
 }
 
 //-------------------------------------------------------------------------------------------------
-static void RTSFlagsToOSFlags(UnsignedInt buttonFlags, UnsignedInt otherFlags, UnsignedInt& outWindowsFlags)
-{
-	outWindowsFlags = 0;
+static void RTSFlagsToOSFlags(UnsignedInt buttonFlags, UnsignedInt otherFlags, UnsignedInt& outWindowsFlags) {
+    outWindowsFlags = 0;
 
-	if (BitIsSet(buttonFlags, OSDBT_OK)) {
-		outWindowsFlags |= MB_OK;
-	}
+    if (BitIsSet(buttonFlags, OSDBT_OK)) {
+        outWindowsFlags |= MB_OK;
+    }
 
-	if (BitIsSet(buttonFlags, OSDBT_CANCEL)) {
-		outWindowsFlags |= MB_OKCANCEL;
-	}
+    if (BitIsSet(buttonFlags, OSDBT_CANCEL)) {
+        outWindowsFlags |= MB_OKCANCEL;
+    }
 
-	//-----------------------------------------------------------------------------------------------
-	if (BitIsSet(otherFlags, OSDOF_SYSTEMMODAL)) {
-		outWindowsFlags |= MB_SYSTEMMODAL;
-	}
+    //-----------------------------------------------------------------------------------------------
+    if (BitIsSet(otherFlags, OSDOF_SYSTEMMODAL)) {
+        outWindowsFlags |= MB_SYSTEMMODAL;
+    }
 
-	if (BitIsSet(otherFlags, OSDOF_APPLICATIONMODAL)) {
-		outWindowsFlags |= MB_APPLMODAL;
-	}
+    if (BitIsSet(otherFlags, OSDOF_APPLICATIONMODAL)) {
+        outWindowsFlags |= MB_APPLMODAL;
+    }
 
-	if (BitIsSet(otherFlags, OSDOF_TASKMODAL)) {
-		outWindowsFlags |= MB_TASKMODAL;
-	}
+    if (BitIsSet(otherFlags, OSDOF_TASKMODAL)) {
+        outWindowsFlags |= MB_TASKMODAL;
+    }
 
-	if (BitIsSet(otherFlags, OSDOF_EXCLAMATIONICON)) {
-		outWindowsFlags |= MB_ICONEXCLAMATION;
-	}
+    if (BitIsSet(otherFlags, OSDOF_EXCLAMATIONICON)) {
+        outWindowsFlags |= MB_ICONEXCLAMATION;
+    }
 
-	if (BitIsSet(otherFlags, OSDOF_INFORMATIONICON)) {
-		outWindowsFlags |= MB_ICONINFORMATION;
-	}
+    if (BitIsSet(otherFlags, OSDOF_INFORMATIONICON)) {
+        outWindowsFlags |= MB_ICONINFORMATION;
+    }
 
-	if (BitIsSet(otherFlags, OSDOF_ERRORICON)) {
-		outWindowsFlags |= MB_ICONERROR;
-	}
+    if (BitIsSet(otherFlags, OSDOF_ERRORICON)) {
+        outWindowsFlags |= MB_ICONERROR;
+    }
 
-	if (BitIsSet(otherFlags, OSDOF_STOPICON)) {
-		outWindowsFlags |= MB_ICONSTOP;
-	}
-
+    if (BitIsSet(otherFlags, OSDOF_STOPICON)) {
+        outWindowsFlags |= MB_ICONSTOP;
+    }
 }
 
 //-------------------------------------------------------------------------------------------------
-OSDisplayButtonType Win32GameEngine::displayWarningBox(AsciiString p, AsciiString m, UnsignedInt buttonFlags, UnsignedInt otherFlags)
-{
-	if (!TheGameText) {
-		return OSDBT_ERROR;
-	}
+OSDisplayButtonType
+Win32GameEngine::displayWarningBox(AsciiString p, AsciiString m, UnsignedInt buttonFlags, UnsignedInt otherFlags) {
+    if (!TheGameText) {
+        return OSDBT_ERROR;
+    }
 
-	UnicodeString promptStr = TheGameText->fetch(p);
-	UnicodeString mesgStr = TheGameText->fetch(m);
+    UnicodeString promptStr = TheGameText->fetch(p);
+    UnicodeString mesgStr = TheGameText->fetch(m);
 
-	UnsignedInt windowsOptionsFlags = 0;
-	RTSFlagsToOSFlags(buttonFlags, otherFlags, windowsOptionsFlags);
+    UnsignedInt windowsOptionsFlags = 0;
+    RTSFlagsToOSFlags(buttonFlags, otherFlags, windowsOptionsFlags);
 
-	// @todo Make this return more than just ok/cancel - jkmcd
-	// (we need a function to translate back the other way.)
-	const Int returnResult = ::MessageBoxW(nullptr, mesgStr.str(), promptStr.str(), windowsOptionsFlags);
-	if (returnResult == IDOK) {
-		return OSDBT_OK;
-	}
+    // @todo Make this return more than just ok/cancel - jkmcd
+    // (we need a function to translate back the other way.)
+    const Int returnResult = ::MessageBoxW(nullptr, mesgStr.str(), promptStr.str(), windowsOptionsFlags);
+    if (returnResult == IDOK) {
+        return OSDBT_OK;
+    }
 
-	return OSDBT_CANCEL;
+    return OSDBT_CANCEL;
 }

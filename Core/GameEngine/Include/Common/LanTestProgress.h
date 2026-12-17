@@ -19,9 +19,8 @@
 #pragma once
 
 // GeneralsX @feature fnc12 07/12/2026 Where a -lanTest game is (Common/LanTest.h).
-enum class LanTestProgress
-{
-	running,
-	finished,
-	failed,
+enum class LanTestProgress {
+    running,
+    finished,
+    failed,
 };

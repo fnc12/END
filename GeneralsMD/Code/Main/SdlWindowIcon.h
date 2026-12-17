@@ -27,9 +27,8 @@
 
 struct SDL_Window;
 
-class SdlWindowIcon
-{
-public:
-	// Sets the icon; when SDL cannot, says so on stderr and leaves the window as it is.
-	void applyTo(SDL_Window &window) const;
+class SdlWindowIcon {
+  public:
+    // Sets the icon; when SDL cannot, says so on stderr and leaves the window as it is.
+    void applyTo(SDL_Window& window) const;
 };

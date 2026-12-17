@@ -40,69 +40,68 @@
 #include "GameClient/OnlineSignInProvider.h"
 #include "GameClient/OnlineSignInWindow.h"
 
-class OnlineSignInWindows
-{
-public:
-	// The sign-in started (a stored one is being tried, or a request is on its way).
-	void showProgress();
+class OnlineSignInWindows {
+  public:
+    // The sign-in started (a stored one is being tried, or a request is on its way).
+    void showProgress();
 
-	// No stored sign-in: the player chooses among `providers` (the server's; in this order, one button each).
-	void showProviders(std::vector<OnlineSignInProvider> providers);
+    // No stored sign-in: the player chooses among `providers` (the server's; in this order, one button each).
+    void showProviders(std::vector<OnlineSignInProvider> providers);
 
-	// The player chose a provider (the server is asked next).
-	void chooseProvider(OnlineSignInProvider provider);
+    // The player chose a provider (the server is asked next).
+    void chooseProvider(OnlineSignInProvider provider);
 
-	// The Telegram login is open on the server: OPEN TELEGRAM or COPY LINK.
-	void showTelegramWays();
+    // The Telegram login is open on the server: OPEN TELEGRAM or COPY LINK.
+    void showTelegramWays();
 
-	// OPEN TELEGRAM was pressed; `opened`: the app or the t.me page opened.
-	void openTelegram(bool opened);
+    // OPEN TELEGRAM was pressed; `opened`: the app or the t.me page opened.
+    void openTelegram(bool opened);
 
-	// COPY LINK was pressed; `copied`: the link is on the clipboard.
-	void copyLink(bool copiedToClipboard);
+    // COPY LINK was pressed; `copied`: the link is on the clipboard.
+    void copyLink(bool copiedToClipboard);
 
-	// GeneralsX @feature fnc12 12/12/2026 The Apple or Google login is open on the server: OPEN BROWSER or COPY LINK.
-	void showBrowserWays();
+    // GeneralsX @feature fnc12 12/12/2026 The Apple or Google login is open on the server: OPEN BROWSER or COPY LINK.
+    void showBrowserWays();
 
-	// OPEN BROWSER was pressed; `opened`: the system browser took the link.
-	void openBrowser(bool opened);
+    // OPEN BROWSER was pressed; `opened`: the system browser took the link.
+    void openBrowser(bool opened);
 
-	// Cancel (a button or Esc): no window.
-	void cancel();
+    // Cancel (a button or Esc): no window.
+    void cancel();
 
-	// Signed in, or failed (the dialog shows its own message): no window.
-	void close();
+    // Signed in, or failed (the dialog shows its own message): no window.
+    void close();
 
-	OnlineSignInWindow window() const;
+    OnlineSignInWindow window() const;
 
-	const std::vector<OnlineSignInProvider> &providers() const;
+    const std::vector<OnlineSignInProvider>& providers() const;
 
-	// The provider chosen last.
-	OnlineSignInProvider chosenProvider() const;
+    // The provider chosen last.
+    OnlineSignInProvider chosenProvider() const;
 
-	// Notes in TelegramWays.
-	bool linkCopied() const;
-	bool copyFailed() const;
-	bool telegramNotOpened() const;
-	bool browserNotOpened() const;
+    // Notes in TelegramWays.
+    bool linkCopied() const;
+    bool copyFailed() const;
+    bool telegramNotOpened() const;
+    bool browserNotOpened() const;
 
-	bool cancelled() const;
+    bool cancelled() const;
 
-	// Grows with every change of what the window shows (the dialog redraws when it changes).
-	int revision() const;
+    // Grows with every change of what the window shows (the dialog redraws when it changes).
+    int revision() const;
 
-	// What Esc acts on now: the open sign-in window, PauseMenu when none is open (in the shell: nothing).
-	EscapeTarget escapeTarget() const;
+    // What Esc acts on now: the open sign-in window, PauseMenu when none is open (in the shell: nothing).
+    EscapeTarget escapeTarget() const;
 
-private:
-	void show(OnlineSignInWindow nextWindow);
+  private:
+    void show(OnlineSignInWindow nextWindow);
 
-	OnlineSignInWindow currentWindow = OnlineSignInWindow::None;
-	std::vector<OnlineSignInProvider> providerList;
-	OnlineSignInProvider chosen = OnlineSignInProvider::Telegram;
-	bool copied = false;
-	bool copyFailure = false;
-	bool notOpened = false;
-	bool wasCancelled = false;
-	int changes = 0;
+    OnlineSignInWindow currentWindow = OnlineSignInWindow::None;
+    std::vector<OnlineSignInProvider> providerList;
+    OnlineSignInProvider chosen = OnlineSignInProvider::Telegram;
+    bool copied = false;
+    bool copyFailure = false;
+    bool notOpened = false;
+    bool wasCancelled = false;
+    int changes = 0;
 };

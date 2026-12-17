@@ -30,57 +30,57 @@
 #include "Common/GameDataStartupFlow.h"
 #include "StdDevice/Common/HostGameDataSystem.h"
 
-namespace
-{
-	GameDataPlatform hostPlatform()
-	{
+namespace {
+    GameDataPlatform hostPlatform() {
 #ifdef _WIN32
-		return GameDataPlatform::windowsSystem;
+        return GameDataPlatform::windowsSystem;
 #elif defined(__APPLE__)
-		return GameDataPlatform::macOSSystem;
+        return GameDataPlatform::macOSSystem;
 #else
-		return GameDataPlatform::linuxSystem;
+        return GameDataPlatform::linuxSystem;
 #endif
-	}
+    }
 
-	void setEnvironmentVariable(const char *name, const std::string &value)
-	{
+    void setEnvironmentVariable(const char* name, const std::string& value) {
 #ifdef _WIN32
-		_putenv_s(name, value.c_str());
+        _putenv_s(name, value.c_str());
 #else
-		setenv(name, value.c_str(), 1);
+        setenv(name, value.c_str(), 1);
 #endif
-	}
+    }
 }
 
-bool GameDataStartup::prepare(std::string_view assetPathArgument, GameDataPrompt *gameDataPrompt) const
-{
-	const HostGameDataSystem hostGameDataSystem;
-	const GameDataLocator gameDataLocator(hostGameDataSystem, hostPlatform());
-	if (gameDataLocator.isChosenByPlayer(assetPathArgument))
-	{
-		std::fprintf(stderr, "[END] Zero Hour data: the folder the player chose (-assetPath, CNC_GENERALS_ZH_PATH or Options.ini)\n");
-		return true;
-	}
-	const GameDataStartupFlow gameDataStartupFlow(hostGameDataSystem, hostPlatform(), gameDataPrompt);
-	const std::optional<GameDataLocation> gameDataLocation = gameDataStartupFlow.run();
-	if (!gameDataLocation)
-	{
-		std::fprintf(stderr, "[END] Zero Hour data not found%s. Looked in:\n", gameDataPrompt != nullptr ? " (the player chose Quit)" : "");
-		for (const GameDataLocation &candidate : gameDataLocator.candidates())
-		{
-			std::fprintf(stderr, "[END]   %s (%s)\n", candidate.zeroHourPath.c_str(), candidate.source.c_str());
-		}
-		std::fflush(stderr);
-		return false;
-	}
-	std::fprintf(stderr, "[END] Zero Hour data: %s (%s)\n", gameDataLocation->zeroHourPath.c_str(), gameDataLocation->source.c_str());
-	setEnvironmentVariable("CNC_GENERALS_ZH_PATH", gameDataLocation->zeroHourPath);
+bool GameDataStartup::prepare(std::string_view assetPathArgument, GameDataPrompt* gameDataPrompt) const {
+    const HostGameDataSystem hostGameDataSystem;
+    const GameDataLocator gameDataLocator(hostGameDataSystem, hostPlatform());
+    if (gameDataLocator.isChosenByPlayer(assetPathArgument)) {
+        std::fprintf(
+            stderr,
+            "[END] Zero Hour data: the folder the player chose (-assetPath, CNC_GENERALS_ZH_PATH or Options.ini)\n");
+        return true;
+    }
+    const GameDataStartupFlow gameDataStartupFlow(hostGameDataSystem, hostPlatform(), gameDataPrompt);
+    const std::optional<GameDataLocation> gameDataLocation = gameDataStartupFlow.run();
+    if (!gameDataLocation) {
+        std::fprintf(stderr,
+                     "[END] Zero Hour data not found%s. Looked in:\n",
+                     gameDataPrompt != nullptr ? " (the player chose Quit)" : "");
+        for (const GameDataLocation& candidate: gameDataLocator.candidates()) {
+            std::fprintf(stderr, "[END]   %s (%s)\n", candidate.zeroHourPath.c_str(), candidate.source.c_str());
+        }
+        std::fflush(stderr);
+        return false;
+    }
+    std::fprintf(stderr,
+                 "[END] Zero Hour data: %s (%s)\n",
+                 gameDataLocation->zeroHourPath.c_str(),
+                 gameDataLocation->source.c_str());
+    setEnvironmentVariable("CNC_GENERALS_ZH_PATH", gameDataLocation->zeroHourPath);
 #ifndef _WIN32
-	// The game reads loose files of its data relative to the working folder, as from the launchers' "cd".
-	std::error_code errorCode;
-	std::filesystem::current_path(std::filesystem::path(gameDataLocation->zeroHourPath), errorCode);
+    // The game reads loose files of its data relative to the working folder, as from the launchers' "cd".
+    std::error_code errorCode;
+    std::filesystem::current_path(std::filesystem::path(gameDataLocation->zeroHourPath), errorCode);
 #endif
-	std::fflush(stderr);
-	return true;
+    std::fflush(stderr);
+    return true;
 }

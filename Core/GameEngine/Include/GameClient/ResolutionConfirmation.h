@@ -27,26 +27,25 @@
 
 #include <chrono>
 
-class ResolutionConfirmation
-{
-public:
-	explicit ResolutionConfirmation(std::chrono::steady_clock::duration timeout);
+class ResolutionConfirmation {
+  public:
+    explicit ResolutionConfirmation(std::chrono::steady_clock::duration timeout);
 
-	void start(std::chrono::steady_clock::time_point now);
+    void start(std::chrono::steady_clock::time_point now);
 
-	void stop();
+    void stop();
 
-	bool running() const;
+    bool running() const;
 
-	// Whole seconds left, rounded up: the full timeout at the start, 1 in the last second, 0 once the time is up.
-	int secondsLeft(std::chrono::steady_clock::time_point now) const;
+    // Whole seconds left, rounded up: the full timeout at the start, 1 in the last second, 0 once the time is up.
+    int secondsLeft(std::chrono::steady_clock::time_point now) const;
 
-	bool expired(std::chrono::steady_clock::time_point now) const;
+    bool expired(std::chrono::steady_clock::time_point now) const;
 
-private:
-	std::chrono::steady_clock::duration timeout;
+  private:
+    std::chrono::steady_clock::duration timeout;
 
-	std::chrono::steady_clock::time_point startTime;
+    std::chrono::steady_clock::time_point startTime;
 
-	bool started = false;
+    bool started = false;
 };

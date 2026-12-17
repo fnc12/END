@@ -28,7 +28,7 @@
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
-#include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
+#include "PreRTS.h"  // This must go first in EVERY cpp file in the GameEngine
 
 #include "Common/ThingFactory.h"
 #include "Common/ThingTemplate.h"
@@ -48,11 +48,10 @@
 #include "GameClient/Drawable.h"
 #include "Common/INI.h"
 
-
 enum { TEMPLATE_HASH_SIZE = 12288 };
 
 // PUBLIC DATA ////////////////////////////////////////////////////////////////////////////////////
-ThingFactory *TheThingFactory = nullptr;  ///< Thing manager singleton declaration
+ThingFactory* TheThingFactory = nullptr;  ///< Thing manager singleton declaration
 
 // STATIC FUNCTIONS ///////////////////////////////////////////////////////////////////////////////
 
@@ -63,36 +62,32 @@ ThingFactory *TheThingFactory = nullptr;  ///< Thing manager singleton declarati
 //-------------------------------------------------------------------------------------------------
 /** Free all data loaded into this template database */
 //-------------------------------------------------------------------------------------------------
-void ThingFactory::freeDatabase()
-{
-	while (m_firstTemplate)
-	{
-		ThingTemplate* tmpl = m_firstTemplate;
-		m_firstTemplate = m_firstTemplate->friend_getNextTemplate();
-		deleteInstance(tmpl);
-	}
+void ThingFactory::freeDatabase() {
+    while (m_firstTemplate) {
+        ThingTemplate* tmpl = m_firstTemplate;
+        m_firstTemplate = m_firstTemplate->friend_getNextTemplate();
+        deleteInstance(tmpl);
+    }
 
-	m_templateHashMap.clear();
-
+    m_templateHashMap.clear();
 }
 
 //-------------------------------------------------------------------------------------------------
 /** add the thing template passed in, into the database */
 //-------------------------------------------------------------------------------------------------
-void ThingFactory::addTemplate( ThingTemplate *tmplate )
-{
-	ThingTemplateHashMapIt tIt = m_templateHashMap.find(tmplate->getName());
+void ThingFactory::addTemplate(ThingTemplate* tmplate) {
+    ThingTemplateHashMapIt tIt = m_templateHashMap.find(tmplate->getName());
 
-	if (tIt != m_templateHashMap.end()) {
-		DEBUG_CRASH(("Duplicate Thing Template name found: %s", tmplate->getName().str()));
-	}
+    if (tIt != m_templateHashMap.end()) {
+        DEBUG_CRASH(("Duplicate Thing Template name found: %s", tmplate->getName().str()));
+    }
 
-	// Link it to the list
-	tmplate->friend_setNextTemplate(m_firstTemplate);
-	m_firstTemplate = tmplate;
+    // Link it to the list
+    tmplate->friend_setNextTemplate(m_firstTemplate);
+    m_firstTemplate = tmplate;
 
-	// Add it to the hash table.
-	m_templateHashMap[tmplate->getName()] = tmplate;
+    // Add it to the hash table.
+    m_templateHashMap[tmplate->getName()] = tmplate;
 }
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
@@ -101,62 +96,55 @@ void ThingFactory::addTemplate( ThingTemplate *tmplate )
 
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
-ThingFactory::ThingFactory()
-{
-	m_firstTemplate = nullptr;
-	m_nextTemplateID = 1;	// not zero!
+ThingFactory::ThingFactory() {
+    m_firstTemplate = nullptr;
+    m_nextTemplateID = 1;  // not zero!
 
 #ifdef USING_STLPORT
-	m_templateHashMap.resize( TEMPLATE_HASH_SIZE );
+    m_templateHashMap.resize(TEMPLATE_HASH_SIZE);
 #else
-	m_templateHashMap.reserve( TEMPLATE_HASH_SIZE );
+    m_templateHashMap.reserve(TEMPLATE_HASH_SIZE);
 #endif
 }
 
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
-ThingFactory::~ThingFactory()
-{
+ThingFactory::~ThingFactory() {
 
-	// free all the template data
-	freeDatabase();
-
+    // free all the template data
+    freeDatabase();
 }
 
 //-------------------------------------------------------------------------------------------------
 /** Create a new template with name 'name' and add to our template list */
 //-------------------------------------------------------------------------------------------------
-ThingTemplate *ThingFactory::newTemplate( const AsciiString& name )
-{
-	ThingTemplate *newTemplate;
+ThingTemplate* ThingFactory::newTemplate(const AsciiString& name) {
+    ThingTemplate* newTemplate;
 
-	// allocate template
-	newTemplate = newInstance(ThingTemplate);
+    // allocate template
+    newTemplate = newInstance(ThingTemplate);
 
-	// if the default template is present, get it and copy over any data to the new template
-	const ThingTemplate *defaultT = findTemplate( "DefaultThingTemplate", FALSE );
-	if( defaultT )
-	{
+    // if the default template is present, get it and copy over any data to the new template
+    const ThingTemplate* defaultT = findTemplate("DefaultThingTemplate", FALSE);
+    if (defaultT) {
 
-		// copy over static data
-		*newTemplate = *defaultT;
-		newTemplate->setCopiedFromDefault();
+        // copy over static data
+        *newTemplate = *defaultT;
+        newTemplate->setCopiedFromDefault();
+    }
 
-	}
+    // give template a unique identifier
+    newTemplate->friend_setTemplateID(m_nextTemplateID++);
+    DEBUG_ASSERTCRASH(m_nextTemplateID != 0, ("m_nextTemplateID wrapped to zero"));
 
-	// give template a unique identifier
-	newTemplate->friend_setTemplateID( m_nextTemplateID++ );
-	DEBUG_ASSERTCRASH( m_nextTemplateID != 0, ("m_nextTemplateID wrapped to zero") );
+    // assign name
+    newTemplate->friend_setTemplateName(name);
 
-	// assign name
-	newTemplate->friend_setTemplateName( name );
+    // add to list
+    addTemplate(newTemplate);
 
-	// add to list
-	addTemplate( newTemplate );
-
-	// return the newly created template
-	return newTemplate;
-
+    // return the newly created template
+    return newTemplate;
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -165,206 +153,192 @@ ThingTemplate *ThingFactory::newTemplate( const AsciiString& name )
 	* is *NOT* added to master template list, it is a hidden place to store
 	* override values for 'thingTemplate' */
 //-------------------------------------------------------------------------------------------------
-ThingTemplate* ThingFactory::newOverride( ThingTemplate *thingTemplate )
-{
+ThingTemplate* ThingFactory::newOverride(ThingTemplate* thingTemplate) {
 
-	// sanity
-	DEBUG_ASSERTCRASH( thingTemplate, ("newOverride(): null 'parent' thing template") );
+    // sanity
+    DEBUG_ASSERTCRASH(thingTemplate, ("newOverride(): null 'parent' thing template"));
 
-	// sanity just for debugging, the weapon must be in the master list to do overrides
-	DEBUG_ASSERTCRASH( findTemplate( thingTemplate->getName() ) != nullptr,
-										 ("newOverride(): Thing template '%s' not in master list",
-										 thingTemplate->getName().str()) );
+    // sanity just for debugging, the weapon must be in the master list to do overrides
+    DEBUG_ASSERTCRASH(findTemplate(thingTemplate->getName()) != nullptr,
+                      ("newOverride(): Thing template '%s' not in master list", thingTemplate->getName().str()));
 
-	// find final override of the 'parent' template
-	ThingTemplate *child = (ThingTemplate*) thingTemplate->friend_getFinalOverride();
+    // find final override of the 'parent' template
+    ThingTemplate* child = (ThingTemplate*)thingTemplate->friend_getFinalOverride();
 
-	// allocate new template
-	ThingTemplate *newTemplate = newInstance(ThingTemplate);
+    // allocate new template
+    ThingTemplate* newTemplate = newInstance(ThingTemplate);
 
-	// copy data from final override to 'newTemplate' as a set of initial default values
-	*newTemplate = *child;
-	newTemplate->setCopiedFromDefault();
+    // copy data from final override to 'newTemplate' as a set of initial default values
+    *newTemplate = *child;
+    newTemplate->setCopiedFromDefault();
 
-	newTemplate->markAsOverride();
-	child->setNextOverride(newTemplate);
+    newTemplate->markAsOverride();
+    child->setNextOverride(newTemplate);
 
-	// return the newly created override for us to set values with etc
-	return newTemplate;
-
+    // return the newly created override for us to set values with etc
+    return newTemplate;
 }
 
 //-------------------------------------------------------------------------------------------------
 /** Init */
 //-------------------------------------------------------------------------------------------------
-void ThingFactory::init()
-{
-
-}
+void ThingFactory::init() {}
 
 //-------------------------------------------------------------------------------------------------
 /** Reset */
 //-------------------------------------------------------------------------------------------------
-void ThingFactory::reset()
-{
-	ThingTemplate *t;
-	// go through all templates and delete any overrides
-	for( t = m_firstTemplate; t; /* empty */ )
-	{
-		Bool possibleAdjustment = FALSE;
-		// t itself can be deleted if it is something created for this map only. Therefore,
-		// we need to store what the next item is so that we don't orphan a bunch of templates.
-		ThingTemplate *nextT = t->friend_getNextTemplate();
-		DEBUG_ASSERTCRASH(!nextT || t->getTemplateID() == nextT->getTemplateID() + 1, ("Next template ID is unexpected"));
+void ThingFactory::reset() {
+    ThingTemplate* t;
+    // go through all templates and delete any overrides
+    for (t = m_firstTemplate; t; /* empty */) {
+        Bool possibleAdjustment = FALSE;
+        // t itself can be deleted if it is something created for this map only. Therefore,
+        // we need to store what the next item is so that we don't orphan a bunch of templates.
+        ThingTemplate* nextT = t->friend_getNextTemplate();
+        DEBUG_ASSERTCRASH(!nextT || t->getTemplateID() == nextT->getTemplateID() + 1,
+                          ("Next template ID is unexpected"));
 
-		if (t == m_firstTemplate) {
-			possibleAdjustment = TRUE;
-		}
+        if (t == m_firstTemplate) {
+            possibleAdjustment = TRUE;
+        }
 
-		// if stillValid is nullptr after we delete the overrides, then this template was created for
-		// this map only. If it also happens to be m_firstTemplate, then we need to update m_firstTemplate
-		// as well. Finally, if it was only created for this map, we need to remove the name from the
-		// hash map, to prevent any crashes.
+        // if stillValid is nullptr after we delete the overrides, then this template was created for
+        // this map only. If it also happens to be m_firstTemplate, then we need to update m_firstTemplate
+        // as well. Finally, if it was only created for this map, we need to remove the name from the
+        // hash map, to prevent any crashes.
 
-		AsciiString templateName = t->getName();
+        AsciiString templateName = t->getName();
 
-		Overridable *stillValid = t->deleteOverrides();
-		if (stillValid == nullptr && possibleAdjustment) {
-			m_firstTemplate = nextT;
-		}
+        Overridable* stillValid = t->deleteOverrides();
+        if (stillValid == nullptr && possibleAdjustment) {
+            m_firstTemplate = nextT;
+        }
 
-		if (stillValid == nullptr) {
-			// Also needs to be removed from the Hash map.
-			m_templateHashMap.erase(templateName);
-		}
+        if (stillValid == nullptr) {
+            // Also needs to be removed from the Hash map.
+            m_templateHashMap.erase(templateName);
+        }
 
-		t = nextT;
-	}
+        t = nextT;
+    }
 
-	// TheSuperHackers @bugfix Caball009 25/12/2025 Avoid mismatches by making m_nextTemplateID unique for a single match instead of unique since game launch.
-	DEBUG_ASSERTCRASH(m_firstTemplate && m_firstTemplate->getTemplateID() == m_templateHashMap.size(), ("Template ID is unexpected after deleting overrides"));
-	m_nextTemplateID = static_cast<UnsignedShort>(m_firstTemplate->getTemplateID() + 1);
+    // TheSuperHackers @bugfix Caball009 25/12/2025 Avoid mismatches by making m_nextTemplateID unique for a single match instead of unique since game launch.
+    DEBUG_ASSERTCRASH(m_firstTemplate && m_firstTemplate->getTemplateID() == m_templateHashMap.size(),
+                      ("Template ID is unexpected after deleting overrides"));
+    m_nextTemplateID = static_cast<UnsignedShort>(m_firstTemplate->getTemplateID() + 1);
 }
 
 //-------------------------------------------------------------------------------------------------
 /** Update */
 //-------------------------------------------------------------------------------------------------
-void ThingFactory::update()
-{
+void ThingFactory::update() {}
 
+//-------------------------------------------------------------------------------------------------
+/** Return the template with the matching database name */
+//-------------------------------------------------------------------------------------------------
+const ThingTemplate* ThingFactory::findByTemplateID(UnsignedShort id) {
+    for (ThingTemplate* tmpl = m_firstTemplate; tmpl; tmpl = tmpl->friend_getNextTemplate()) {
+        if (tmpl->getTemplateID() == id) {
+            return tmpl;
+        }
+    }
+    DEBUG_CRASH(("template %d not found", (Int)id));
+    return nullptr;
 }
 
 //-------------------------------------------------------------------------------------------------
 /** Return the template with the matching database name */
 //-------------------------------------------------------------------------------------------------
-const ThingTemplate *ThingFactory::findByTemplateID( UnsignedShort id )
-{
-	for (ThingTemplate *tmpl = m_firstTemplate; tmpl; tmpl = tmpl->friend_getNextTemplate())
-	{
-		if (tmpl->getTemplateID() == id)
-			return tmpl;
-	}
-	DEBUG_CRASH(("template %d not found",(Int)id));
-	return nullptr;
-}
+ThingTemplate* ThingFactory::findTemplateInternal(const AsciiString& name, Bool check) {
+    ThingTemplateHashMapIt tIt = m_templateHashMap.find(name);
 
-//-------------------------------------------------------------------------------------------------
-/** Return the template with the matching database name */
-//-------------------------------------------------------------------------------------------------
-ThingTemplate *ThingFactory::findTemplateInternal( const AsciiString& name, Bool check )
-{
-	ThingTemplateHashMapIt tIt = m_templateHashMap.find(name);
-
-	if (tIt != m_templateHashMap.end()) {
-		return tIt->second;
-	}
+    if (tIt != m_templateHashMap.end()) {
+        return tIt->second;
+    }
 
 #ifdef LOAD_TEST_ASSETS
-	if (!strncmp(name.str(), TEST_STRING, strlen(TEST_STRING)))
-	{
-		ThingTemplate *tmplate = newTemplate( "Un-namedTemplate" );
+    if (!strncmp(name.str(), TEST_STRING, strlen(TEST_STRING))) {
+        ThingTemplate* tmplate = newTemplate("Un-namedTemplate");
 
-		// load the values
-		tmplate->initForLTA( name );
+        // load the values
+        tmplate->initForLTA(name);
 
-		// Kinda lame, but necessary.
-		m_templateHashMap.erase("Un-namedTemplate");
-		m_templateHashMap[name] = tmplate;
+        // Kinda lame, but necessary.
+        m_templateHashMap.erase("Un-namedTemplate");
+        m_templateHashMap[name] = tmplate;
 
-		// add tmplate template to the database
-		return findTemplateInternal( name );
-
-	}
+        // add tmplate template to the database
+        return findTemplateInternal(name);
+    }
 
 #endif
 
-	if( check && name.isNotEmpty() )
-	{
-		DEBUG_CRASH( ("Failed to find thing template %s (case sensitive) This issue has a chance of crashing after you ignore it!", name.str() ) );
-	}
-	return nullptr;
-
+    if (check && name.isNotEmpty()) {
+        DEBUG_CRASH(("Failed to find thing template %s (case sensitive) This issue has a chance of crashing after you "
+                     "ignore it!",
+                     name.str()));
+    }
+    return nullptr;
 }
 
 //=============================================================================
-Object *ThingFactory::newObject( const ThingTemplate *tmplate, Team *team, ObjectStatusMaskType statusBits )
-{
-	if (tmplate == nullptr)
-		throw ERROR_BAD_ARG;
+Object* ThingFactory::newObject(const ThingTemplate* tmplate, Team* team, ObjectStatusMaskType statusBits) {
+    if (tmplate == nullptr) {
+        throw ERROR_BAD_ARG;
+    }
 
-	const std::vector<AsciiString>& asv = tmplate->getBuildVariations();
-	if (!asv.empty())
-	{
-		Int which = GameLogicRandomValue(0, asv.size()-1);
-		const ThingTemplate* tmp = findTemplate( asv[which] );
-		if (tmp != nullptr)
-			tmplate = tmp;
-	}
+    const std::vector<AsciiString>& asv = tmplate->getBuildVariations();
+    if (!asv.empty()) {
+        Int which = GameLogicRandomValue(0, asv.size() - 1);
+        const ThingTemplate* tmp = findTemplate(asv[which]);
+        if (tmp != nullptr) {
+            tmplate = tmp;
+        }
+    }
 
-	DEBUG_ASSERTCRASH(!tmplate->isKindOf(KINDOF_DRAWABLE_ONLY), ("You may not create Objects with the template %s, only Drawables",tmplate->getName().str()));
+    DEBUG_ASSERTCRASH(!tmplate->isKindOf(KINDOF_DRAWABLE_ONLY),
+                      ("You may not create Objects with the template %s, only Drawables", tmplate->getName().str()));
 
-	// have the game logic create an object of the correct type.
-	// (this will throw an exception on failure.)
-	//Added ability to pass in optional statusBits. This is needed to be set prior to
-	//the onCreate() calls... in the case of constructing.
-	Object *obj = TheGameLogic->friend_createObject( tmplate, statusBits, team );
+    // have the game logic create an object of the correct type.
+    // (this will throw an exception on failure.)
+    //Added ability to pass in optional statusBits. This is needed to be set prior to
+    //the onCreate() calls... in the case of constructing.
+    Object* obj = TheGameLogic->friend_createObject(tmplate, statusBits, team);
 
-	// run the create function for the thing
-	for (BehaviorModule** m = obj->getBehaviorModules(); *m; ++m)
-	{
-		CreateModuleInterface* create = (*m)->getCreate();
-		if (!create)
-			continue;
+    // run the create function for the thing
+    for (BehaviorModule** m = obj->getBehaviorModules(); *m; ++m) {
+        CreateModuleInterface* create = (*m)->getCreate();
+        if (!create) {
+            continue;
+        }
 
-		create->onCreate();
-	}
+        create->onCreate();
+    }
 
-	//
-	// all objects are part of the partition manager system, add it to that
-	// system now
-	//
-	ThePartitionManager->registerObject( obj );
+    //
+    // all objects are part of the partition manager system, add it to that
+    // system now
+    //
+    ThePartitionManager->registerObject(obj);
 
-	obj->initObject();
+    obj->initObject();
 
-	return obj;
-
+    return obj;
 }
 
 //=============================================================================
-Drawable *ThingFactory::newDrawable(const ThingTemplate *tmplate, DrawableStatusBits statusBits)
-{
-	if (tmplate == nullptr)
-		throw ERROR_BAD_ARG;
+Drawable* ThingFactory::newDrawable(const ThingTemplate* tmplate, DrawableStatusBits statusBits) {
+    if (tmplate == nullptr) {
+        throw ERROR_BAD_ARG;
+    }
 
-	Drawable *draw = TheGameClient->friend_createDrawable( tmplate, statusBits );
+    Drawable* draw = TheGameClient->friend_createDrawable(tmplate, statusBits);
 
-	/** @todo we should keep track of all the drawables we've allocated here
+    /** @todo we should keep track of all the drawables we've allocated here
 	but we'll wait until we have an drawable storage to do that cause it will
 	all be tied together */
 
-	return draw;
-
+    return draw;
 }
 
 #if defined(RTS_DEBUG) || defined(DEBUG_CRASHING)
@@ -374,76 +348,66 @@ AsciiString TheThingTemplateBeingParsedName;
 //-------------------------------------------------------------------------------------------------
 /** Parse Object entry */
 //-------------------------------------------------------------------------------------------------
-/*static*/ void ThingFactory::parseObjectDefinition( INI* ini, const AsciiString& name, const AsciiString& reskinFrom )
-{
+/*static*/ void ThingFactory::parseObjectDefinition(INI* ini, const AsciiString& name, const AsciiString& reskinFrom) {
 #if defined(RTS_DEBUG) || defined(DEBUG_CRASHING)
-	TheThingTemplateBeingParsedName = name;
+    TheThingTemplateBeingParsedName = name;
 #endif
 
-	// find existing item if present
-	ThingTemplate *thingTemplate = TheThingFactory->findTemplateInternal( name, FALSE );
-	if( !thingTemplate )
-	{
-		// no item is present, create a new one
-		thingTemplate = TheThingFactory->newTemplate( name );
-		if ( ini->getLoadType() == INI_LOAD_CREATE_OVERRIDES )
-		{
-			// This ThingTemplate is actually an override, so we will mark it as such so that it properly
-			// gets deleted on ::reset().
-			thingTemplate->markAsOverride();
-		}
-	}
-	else if( ini->getLoadType() != INI_LOAD_CREATE_OVERRIDES )
-	{
-		//Holy crap, this sucks to debug!!!
-		//If you have two different objects, the previous code would simply
-		//allow you to define multiple objects with the same name, and just
-		//nuke the old one with the new one. So, I (KM) have added this
-		//assert to notify in case of two same-name objects.
-		DEBUG_CRASH(( "[LINE: %d in '%s'] Duplicate factionunit %s found!", ini->getLineNum(), ini->getFilename().str(), name.str() ));
-	}
-	// GeneralsX @bugfix fnc12 06/12/2026 A template the map's INI made itself (an Object or ObjectReskin of a new
-	// name) and defines again (an ObjectReskin, then an Object block with the fields a reskin cannot take) is
-	// completed in place. Before, the second definition made an override of it: the objects were created from the
-	// override, but a command button, the production queue and the build cost and time read the first one (the
-	// button holds the template its Object names), so a map's own unit was built for the reskinned unit's price and
-	// time and showed no queue picture. A game template a map overrides still gets an override, as before.
-	else if( thingTemplate->isOverride() == FALSE )
-	{
-		thingTemplate = TheThingFactory->newOverride( thingTemplate );
-	}
+    // find existing item if present
+    ThingTemplate* thingTemplate = TheThingFactory->findTemplateInternal(name, FALSE);
+    if (!thingTemplate) {
+        // no item is present, create a new one
+        thingTemplate = TheThingFactory->newTemplate(name);
+        if (ini->getLoadType() == INI_LOAD_CREATE_OVERRIDES) {
+            // This ThingTemplate is actually an override, so we will mark it as such so that it properly
+            // gets deleted on ::reset().
+            thingTemplate->markAsOverride();
+        }
+    } else if (ini->getLoadType() != INI_LOAD_CREATE_OVERRIDES) {
+        //Holy crap, this sucks to debug!!!
+        //If you have two different objects, the previous code would simply
+        //allow you to define multiple objects with the same name, and just
+        //nuke the old one with the new one. So, I (KM) have added this
+        //assert to notify in case of two same-name objects.
+        DEBUG_CRASH(("[LINE: %d in '%s'] Duplicate factionunit %s found!",
+                     ini->getLineNum(),
+                     ini->getFilename().str(),
+                     name.str()));
+    }
+    // GeneralsX @bugfix fnc12 06/12/2026 A template the map's INI made itself (an Object or ObjectReskin of a new
+    // name) and defines again (an ObjectReskin, then an Object block with the fields a reskin cannot take) is
+    // completed in place. Before, the second definition made an override of it: the objects were created from the
+    // override, but a command button, the production queue and the build cost and time read the first one (the
+    // button holds the template its Object names), so a map's own unit was built for the reskinned unit's price and
+    // time and showed no queue picture. A game template a map overrides still gets an override, as before.
+    else if (thingTemplate->isOverride() == FALSE) {
+        thingTemplate = TheThingFactory->newOverride(thingTemplate);
+    }
 
-	if (reskinFrom.isNotEmpty())
-	{
-		// GeneralsX @refactor fnc12 06/12/2026 No abbreviation: reskinTemplate.
-		const ThingTemplate* reskinTemplate = TheThingFactory->findTemplate(reskinFrom);
-		if (reskinTemplate)
-		{
-			thingTemplate->copyFrom(reskinTemplate);
-			thingTemplate->setCopiedFromDefault();
-			thingTemplate->setReskinnedFrom(reskinTemplate);
-			ini->initFromINI( thingTemplate, thingTemplate->getReskinFieldParse() );
-		}
-		else
-		{
-			DEBUG_CRASH(("ObjectReskin must come after the original Object (%s, %s).",reskinFrom.str(),name.str()));
-			throw INI_INVALID_DATA;
-		}
-	}
-	else
-	{
-		ini->initFromINI( thingTemplate, thingTemplate->getFieldParse() );
-	}
+    if (reskinFrom.isNotEmpty()) {
+        // GeneralsX @refactor fnc12 06/12/2026 No abbreviation: reskinTemplate.
+        const ThingTemplate* reskinTemplate = TheThingFactory->findTemplate(reskinFrom);
+        if (reskinTemplate) {
+            thingTemplate->copyFrom(reskinTemplate);
+            thingTemplate->setCopiedFromDefault();
+            thingTemplate->setReskinnedFrom(reskinTemplate);
+            ini->initFromINI(thingTemplate, thingTemplate->getReskinFieldParse());
+        } else {
+            DEBUG_CRASH(("ObjectReskin must come after the original Object (%s, %s).", reskinFrom.str(), name.str()));
+            throw INI_INVALID_DATA;
+        }
+    } else {
+        ini->initFromINI(thingTemplate, thingTemplate->getFieldParse());
+    }
 
-	thingTemplate->validate();
+    thingTemplate->validate();
 
-	if( ini->getLoadType() == INI_LOAD_CREATE_OVERRIDES )
-	{
-		thingTemplate->resolveNames();
-	}
+    if (ini->getLoadType() == INI_LOAD_CREATE_OVERRIDES) {
+        thingTemplate->resolveNames();
+    }
 
 #if defined(RTS_DEBUG) || defined(DEBUG_CRASHING)
-	TheThingTemplateBeingParsedName.clear();
+    TheThingTemplateBeingParsedName.clear();
 #endif
 }
 
@@ -452,70 +416,63 @@ AsciiString TheThingTemplateBeingParsedName;
 
 #include "Common/STLTypedefs.h"
 
-const char *outFilenameINI				= "thing.txt";
-const char *outFilenameStringFile	= "thingString.txt";
+const char* outFilenameINI = "thing.txt";
+const char* outFilenameStringFile = "thingString.txt";
 
-void resetReportFile()
-{
-	FILE *fp = fopen(outFilenameINI, "w");
-	if (fp)
-	{
-		fprintf(fp, "-- ThingTemplate INI Report --\n\n");
-		fclose(fp);
-	}
+void resetReportFile() {
+    FILE* fp = fopen(outFilenameINI, "w");
+    if (fp) {
+        fprintf(fp, "-- ThingTemplate INI Report --\n\n");
+        fclose(fp);
+    }
 
-	fp = fopen(outFilenameStringFile, "w");
-	if (fp)
-	{
-		fprintf(fp, "-- ThingTemplate String File Report --\n\n");
-		fclose(fp);
-	}
+    fp = fopen(outFilenameStringFile, "w");
+    if (fp) {
+        fprintf(fp, "-- ThingTemplate String File Report --\n\n");
+        fclose(fp);
+    }
 }
 
 AsciiStringList missingStrings;
-void reportMissingNameInStringFile( AsciiString templateName )
-{
-	// see if we've seen it before
-	AsciiStringListConstIterator cit = std::find(missingStrings.begin(), missingStrings.end(), templateName);
-	if (cit != missingStrings.end())
-		return;
+void reportMissingNameInStringFile(AsciiString templateName) {
+    // see if we've seen it before
+    AsciiStringListConstIterator cit = std::find(missingStrings.begin(), missingStrings.end(), templateName);
+    if (cit != missingStrings.end()) {
+        return;
+    }
 
-	missingStrings.push_back(templateName);
+    missingStrings.push_back(templateName);
 }
 
-void dumpMissingStringNames()
-{
-	missingStrings.sort();
-	FILE *fp = fopen(outFilenameStringFile, "w");
-	if (fp)
-	{
-		fprintf(fp, "-- ThingTemplate String File Report --\n\n");
-		for (AsciiStringListConstIterator cit = missingStrings.begin(); cit!=missingStrings.end(); cit++)
-		{
-			fprintf(fp, "OBJECT:%s\n\"%s\"\nEND\n\n", cit->str(), cit->str());
-		}
-		fclose(fp);
-	}
+void dumpMissingStringNames() {
+    missingStrings.sort();
+    FILE* fp = fopen(outFilenameStringFile, "w");
+    if (fp) {
+        fprintf(fp, "-- ThingTemplate String File Report --\n\n");
+        for (AsciiStringListConstIterator cit = missingStrings.begin(); cit != missingStrings.end(); cit++) {
+            fprintf(fp, "OBJECT:%s\n\"%s\"\nEND\n\n", cit->str(), cit->str());
+        }
+        fclose(fp);
+    }
 }
 
 AsciiStringList missingNames;
-void reportMissingNameInTemplate( AsciiString templateName )
-{
-	// see if we've seen it before
-	AsciiStringListConstIterator cit = std::find(missingNames.begin(), missingNames.end(), templateName);
-	if (cit != missingNames.end())
-		return;
+void reportMissingNameInTemplate(AsciiString templateName) {
+    // see if we've seen it before
+    AsciiStringListConstIterator cit = std::find(missingNames.begin(), missingNames.end(), templateName);
+    if (cit != missingNames.end()) {
+        return;
+    }
 
-	missingNames.push_back(templateName);
+    missingNames.push_back(templateName);
 
-	FILE *fp = fopen(outFilenameINI, "a+");
-	if (fp)
-	{
-		fprintf(fp, "  DisplayName      = OBJECT:%s\n", templateName.str());
-		fclose(fp);
-	}
+    FILE* fp = fopen(outFilenameINI, "a+");
+    if (fp) {
+        fprintf(fp, "  DisplayName      = OBJECT:%s\n", templateName.str());
+        fclose(fp);
+    }
 
-	//reportMissingNameInStringFile( templateName );
+    //reportMissingNameInStringFile( templateName );
 }
 
 #endif
@@ -523,40 +480,33 @@ void reportMissingNameInTemplate( AsciiString templateName )
 //-------------------------------------------------------------------------------------------------
 /** Post process phase after loading the database files */
 //-------------------------------------------------------------------------------------------------
-void ThingFactory::postProcessLoad()
-{
+void ThingFactory::postProcessLoad() {
 #ifdef CHECK_THING_NAMES
-	//resetReportFile();
+    //resetReportFile();
 #endif
 
-	// go through all thing templates
-	for( ThingTemplate *thingTemplate = m_firstTemplate;
-			 thingTemplate;
-			 thingTemplate = thingTemplate->friend_getNextTemplate() )
-	{
+    // go through all thing templates
+    for (ThingTemplate* thingTemplate = m_firstTemplate; thingTemplate;
+         thingTemplate = thingTemplate->friend_getNextTemplate()) {
 
-		// resolve the prerequisite names
-		thingTemplate->resolveNames();
+        // resolve the prerequisite names
+        thingTemplate->resolveNames();
 
 #ifdef CHECK_THING_NAMES
-		if (thingTemplate->getDisplayName().isEmpty())
-		{
-			reportMissingNameInTemplate( thingTemplate->getName() );
-		}
-		else if (wcsstr(thingTemplate->getDisplayName().str(), L"MISSING:"))
-		{
-			AsciiString asciiName;
-			asciiName.translate(thingTemplate->getDisplayName());
-			asciiName.removeLastChar();
-			asciiName = asciiName.str() + 17;
-			reportMissingNameInStringFile( asciiName );
-		}
+        if (thingTemplate->getDisplayName().isEmpty()) {
+            reportMissingNameInTemplate(thingTemplate->getName());
+        } else if (wcsstr(thingTemplate->getDisplayName().str(), L"MISSING:")) {
+            AsciiString asciiName;
+            asciiName.translate(thingTemplate->getDisplayName());
+            asciiName.removeLastChar();
+            asciiName = asciiName.str() + 17;
+            reportMissingNameInStringFile(asciiName);
+        }
 #endif
-
-	}
+    }
 
 #ifdef CHECK_THING_NAMES
-	dumpMissingStringNames();
-	exit(0);
+    dumpMissingStringNames();
+    exit(0);
 #endif
 }

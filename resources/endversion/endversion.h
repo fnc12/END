@@ -29,5 +29,5 @@ extern "C" {
 extern const char EndVersion[];
 
 #ifdef __cplusplus
-} // extern "C"
+}  // extern "C"
 #endif

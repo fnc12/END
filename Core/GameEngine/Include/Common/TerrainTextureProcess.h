@@ -21,15 +21,14 @@
 
 #pragma once
 
-enum class TerrainTextureProcess
-{
-	// A 64-bit desktop process: as much address space as the textures want.
-	Desktop64Bit,
+enum class TerrainTextureProcess {
+    // A 64-bit desktop process: as much address space as the textures want.
+    Desktop64Bit,
 
-	// A 32-bit desktop process (the Windows build): 2 GB of address space, 4 GB when large address aware,
-	// shared with everything else the game holds.
-	Desktop32Bit,
+    // A 32-bit desktop process (the Windows build): 2 GB of address space, 4 GB when large address aware,
+    // shared with everything else the game holds.
+    Desktop32Bit,
 
-	// A phone or a tablet (iOS, iPadOS): the system ends a game that takes too much memory.
-	Mobile,
+    // A phone or a tablet (iOS, iPadOS): the system ends a game that takes too much memory.
+    Mobile,
 };

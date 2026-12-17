@@ -27,10 +27,9 @@
 
 #pragma once
 
-class ShellEscape
-{
-public:
-	// Presses the Back or Cancel button of the topmost layout that has one shown, from the top down to the shell
-	// screen on top. FALSE when there is none to press, the shell is not active or a modal window (a message box) is up.
-	Bool pressBackButton() const;
+class ShellEscape {
+  public:
+    // Presses the Back or Cancel button of the topmost layout that has one shown, from the top down to the shell
+    // screen on top. FALSE when there is none to press, the shell is not active or a modal window (a message box) is up.
+    Bool pressBackButton() const;
 };

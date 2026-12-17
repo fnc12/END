@@ -33,9 +33,9 @@ TEST_CASE("Map list tabs: with no tab chosen yet the dialog opens on the current
 
 TEST_CASE("Map list tabs: the tab chosen last wins, also when the current map is in another tab") {
     const MapListTabs mapListTabs;
-    for (const MapListTab lastChosenTab : mapListTabs.order()) {
+    for (const MapListTab lastChosenTab: mapListTabs.order()) {
         CHECK(mapListTabs.openingTab(lastChosenTab, std::nullopt) == lastChosenTab);
-        for (const MapListTab currentMapTab : mapListTabs.order()) {
+        for (const MapListTab currentMapTab: mapListTabs.order()) {
             CHECK(mapListTabs.openingTab(lastChosenTab, currentMapTab) == lastChosenTab);
         }
     }
@@ -46,7 +46,7 @@ TEST_CASE("Map list tabs: a tab's name in the settings file reads back as the sa
     CHECK(mapListTabs.nameOf(MapListTab::EndMaps) == "END");
     CHECK(mapListTabs.nameOf(MapListTab::OfficialMaps) == "Official");
     CHECK(mapListTabs.nameOf(MapListTab::UnofficialMaps) == "Unofficial");
-    for (const MapListTab tab : mapListTabs.order()) {
+    for (const MapListTab tab: mapListTabs.order()) {
         CHECK(mapListTabs.tabNamed(mapListTabs.nameOf(tab)) == tab);
     }
     CHECK(mapListTabs.tabNamed("official") == MapListTab::OfficialMaps);

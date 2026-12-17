@@ -23,15 +23,16 @@
 
 #include "Common/GameDataSystem.h"
 
-class HostGameDataSystem : public GameDataSystem
-{
-public:
-	std::optional<std::string> environmentVariable(std::string_view name) const override;
-	std::optional<std::string> currentUserRegistryText(std::string_view keyPath, std::string_view valueName) const override;
-	std::optional<std::string> localMachineRegistryText(std::string_view keyPath, std::string_view valueName) const override;
-	bool fileExists(std::string_view path) const override;
-	std::optional<std::string> readTextFile(std::string_view path) const override;
-	std::vector<std::string> subdirectories(std::string_view path) const override;
-	std::string executableDirectory() const override;
-	bool writeTextFile(std::string_view path, std::string_view text) const override;
+class HostGameDataSystem : public GameDataSystem {
+  public:
+    std::optional<std::string> environmentVariable(std::string_view name) const override;
+    std::optional<std::string> currentUserRegistryText(std::string_view keyPath,
+                                                       std::string_view valueName) const override;
+    std::optional<std::string> localMachineRegistryText(std::string_view keyPath,
+                                                        std::string_view valueName) const override;
+    bool fileExists(std::string_view path) const override;
+    std::optional<std::string> readTextFile(std::string_view path) const override;
+    std::vector<std::string> subdirectories(std::string_view path) const override;
+    std::string executableDirectory() const override;
+    bool writeTextFile(std::string_view path, std::string_view text) const override;
 };

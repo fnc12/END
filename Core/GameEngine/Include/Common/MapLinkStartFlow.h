@@ -31,26 +31,25 @@
 
 #pragma once
 
-class MapLinkStartFlow
-{
-public:
-	// A map link came in for the menu (not one noted in a battle).
-	void linkArrived();
+class MapLinkStartFlow {
+  public:
+    // A map link came in for the menu (not one noted in a battle).
+    void linkArrived();
 
-	// The main menu showed itself to the player without a cold link waiting.
-	void mainMenuShown();
+    // The main menu showed itself to the player without a cold link waiting.
+    void mainMenuShown();
 
-	// The cold link is done: its Skirmish screen opened, or its map could not be had (then the menu shows).
-	void linkFinished();
+    // The cold link is done: its Skirmish screen opened, or its map could not be had (then the menu shows).
+    void linkFinished();
 
-	// The EA logo and the intro movie are skipped: a link started the game and waits.
-	bool skipsIntro() const;
+    // The EA logo and the intro movie are skipped: a link started the game and waits.
+    bool skipsIntro() const;
 
-	// The main menu stays hidden and the link opens at once, without waiting for the menu's transitions.
-	bool hidesMainMenu() const;
+    // The main menu stays hidden and the link opens at once, without waiting for the menu's transitions.
+    bool hidesMainMenu() const;
 
-private:
-	bool mainMenuWasShown = false;
+  private:
+    bool mainMenuWasShown = false;
 
-	bool coldLinkWaiting = false;
+    bool coldLinkWaiting = false;
 };

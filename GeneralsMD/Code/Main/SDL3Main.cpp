@@ -46,8 +46,8 @@
 #include <cctype>
 #include <cstring>
 #include <cstdio>
-#include <unistd.h>   // _exit()
-#include <glob.h>     // glob() for Vulkan ICD discovery
+#include <unistd.h>  // _exit()
+#include <glob.h>  // glob() for Vulkan ICD discovery
 
 // USER INCLUDES (match WinMain.cpp pattern)
 #include "Lib/BaseType.h"
@@ -80,8 +80,8 @@ static CriticalSection critSec4;
 // TheSuperHackers @build felipebraz 13/02/2026
 // Store argc/argv from main() for use by CommandLine.cpp parseCommandLine() on Linux
 // Windows provides these automatically; Linux needs explicit globals
-int __argc = 0;          ///< global argument count
-char** __argv = nullptr; ///< global argument vector
+int __argc = 0;  ///< global argument count
+char** __argv = nullptr;  ///< global argument vector
 
 // GLOBAL WINDOW HANDLE
 // TheSuperHackers @build felipebraz 13/02/2026
@@ -99,8 +99,8 @@ SDL_Window* TheSDL3Window = nullptr;
 // GameText.cpp uses these paths to load CSF and STR files (game localization)
 // Format %s is replaced with language code in GameTextManager::init()
 // GeneralsX @bugfix BenderAI 13/02/2026 - Fix case-sensitivity on Linux (generals.csf vs Generals.csf)
-const Char *g_csfFile = "data/%s/generals.csf";  ///< CSF file path (lowercase for Linux compatibility)
-const Char *g_strFile = "data/Generals.str";     ///< STR file path
+const Char* g_csfFile = "data/%s/generals.csf";  ///< CSF file path (lowercase for Linux compatibility)
+const Char* g_strFile = "data/Generals.str";  ///< STR file path
 
 // Extern declarations (from GameMain.cpp)
 extern Int GameMain();
@@ -121,61 +121,60 @@ extern Int GameMain();
  *
  * GeneralsX @bugfix BenderAI 06/03/2026
  */
-static void FilterSoftwareVulkanICDs()
-{
-	if (getenv("VK_DRIVER_FILES") || getenv("VK_ICD_FILENAMES")) {
-		return;
-	}
+static void FilterSoftwareVulkanICDs() {
+    if (getenv("VK_DRIVER_FILES") || getenv("VK_ICD_FILENAMES")) {
+        return;
+    }
 
-	auto icd_is_software = [](const char *name) -> bool {
-		char low[256] = "";
-		// GeneralsX @refactor fnc12 09/12/2026 Style: no one-letter names (AGENTS.md).
-		for (int index = 0; name[index] && index < 255; ++index) {
-			low[index] = (char)tolower((unsigned char)name[index]);
-		}
-		return strstr(low, "lvp") || strstr(low, "lavapipe") || strstr(low, "softpipe") || strstr(low, "llvmpipe");
-	};
+    auto icd_is_software = [](const char* name) -> bool {
+        char low[256] = "";
+        // GeneralsX @refactor fnc12 09/12/2026 Style: no one-letter names (AGENTS.md).
+        for (int index = 0; name[index] && index < 255; ++index) {
+            low[index] = (char)tolower((unsigned char)name[index]);
+        }
+        return strstr(low, "lvp") || strstr(low, "lavapipe") || strstr(low, "softpipe") || strstr(low, "llvmpipe");
+    };
 
-	static char hw_icds[4096] = "";
-	// GeneralsX @refactor fnc12 08/12/2026 std::array, not a C array ended by a null.
-	constexpr std::array<const char *, 2> patterns = {
-		"/usr/share/vulkan/icd.d/*.json",
-		"/etc/vulkan/icd.d/*.json",
-	};
+    static char hw_icds[4096] = "";
+    // GeneralsX @refactor fnc12 08/12/2026 std::array, not a C array ended by a null.
+    constexpr std::array<const char*, 2> patterns = {
+        "/usr/share/vulkan/icd.d/*.json",
+        "/etc/vulkan/icd.d/*.json",
+    };
 
-	// GeneralsX @refactor fnc12 10/12/2026 Style: no abbreviations (AGENTS.md).
-	glob_t globResult = {};
-	int globFlags = 0;
-	for (const char *pattern : patterns) {
-		if (glob(pattern, globFlags, nullptr, &globResult) == 0) {
-			globFlags = GLOB_APPEND;
-		}
-	}
+    // GeneralsX @refactor fnc12 10/12/2026 Style: no abbreviations (AGENTS.md).
+    glob_t globResult = {};
+    int globFlags = 0;
+    for (const char* pattern: patterns) {
+        if (glob(pattern, globFlags, nullptr, &globResult) == 0) {
+            globFlags = GLOB_APPEND;
+        }
+    }
 
-	bool found_hw = false;
-	for (size_t i = 0; i < globResult.gl_pathc; ++i) {
-		const char *path = globResult.gl_pathv[i];
-		const char *base = strrchr(path, '/');
-		base = base ? base + 1 : path;
-		if (icd_is_software(base)) {
-			fprintf(stderr, "INFO: Vulkan ICD filter: skipping software ICD '%s'\n", base);
-			continue;
-		}
-		if (found_hw) {
-			strncat(hw_icds, ":", sizeof(hw_icds) - strlen(hw_icds) - 1);
-		}
-		strncat(hw_icds, path, sizeof(hw_icds) - strlen(hw_icds) - 1);
-		found_hw = true;
-	}
-	globfree(&globResult);
+    bool found_hw = false;
+    for (size_t i = 0; i < globResult.gl_pathc; ++i) {
+        const char* path = globResult.gl_pathv[i];
+        const char* base = strrchr(path, '/');
+        base = base ? base + 1 : path;
+        if (icd_is_software(base)) {
+            fprintf(stderr, "INFO: Vulkan ICD filter: skipping software ICD '%s'\n", base);
+            continue;
+        }
+        if (found_hw) {
+            strncat(hw_icds, ":", sizeof(hw_icds) - strlen(hw_icds) - 1);
+        }
+        strncat(hw_icds, path, sizeof(hw_icds) - strlen(hw_icds) - 1);
+        found_hw = true;
+    }
+    globfree(&globResult);
 
-	if (found_hw) {
-		setenv("VK_DRIVER_FILES", hw_icds, 1);
-		fprintf(stderr, "INFO: Vulkan ICD filter: VK_DRIVER_FILES=%s\n", hw_icds);
-	} else {
-		fprintf(stderr, "WARNING: Vulkan ICD filter: no hardware ICDs found, LLVMpipe exclusion skipped\n");
-		fprintf(stderr, "WARNING: If startup crashes in libvulkan_lvp.so, set VK_DRIVER_FILES manually\n");
-	}
+    if (found_hw) {
+        setenv("VK_DRIVER_FILES", hw_icds, 1);
+        fprintf(stderr, "INFO: Vulkan ICD filter: VK_DRIVER_FILES=%s\n", hw_icds);
+    } else {
+        fprintf(stderr, "WARNING: Vulkan ICD filter: no hardware ICDs found, LLVMpipe exclusion skipped\n");
+        fprintf(stderr, "WARNING: If startup crashes in libvulkan_lvp.so, set VK_DRIVER_FILES manually\n");
+    }
 }
 
 /**
@@ -200,29 +199,28 @@ static void FilterSoftwareVulkanICDs()
  *
  * GeneralsX @bugfix 09/03/2026
  */
-static void FilterPipeWireOpenAL()
-{
-	// GeneralsX @bugfix Copilot 24/03/2026 PipeWire/OpenAL workaround is Linux-only; keep macOS CoreAudio backend selection untouched.
-	#if defined(__linux__)
-	// Crash: alcOpenDevice() hits 'movaps %xmm1,0x26260(%rbx)' — SSE movaps requires
-	// 16-byte alignment; a misaligned ALCdevice struct faults regardless of backend.
-	// Disabling CPU extensions forces openal-soft to use scalar code that has no
-	// alignment requirements. Also exclude pipewire which has its own crash at
-	// device-open time on PipeWire 1.4.x.
-	// NOTE: these env vars are authoritative only when set before the binary loads
-	// (openal-soft reads them from a static constructor). The launch scripts set them
-	// first; this is a best-effort fallback for lazy-init builds.
-	if (!getenv("ALSOFT_DISABLE_CPU_EXTS")) {
-		setenv("ALSOFT_DISABLE_CPU_EXTS", "all", 1);
-		fprintf(stderr, "INFO: OpenAL: ALSOFT_DISABLE_CPU_EXTS=all (movaps alignment crash workaround)\n");
-	}
-	if (!getenv("ALSOFT_DRIVERS")) {
-		setenv("ALSOFT_DRIVERS", "pulse,alsa,oss,jack,null,wave", 1);
-		fprintf(stderr, "INFO: OpenAL: ALSOFT_DRIVERS=pulse,alsa,oss,jack,null,wave (pipewire excluded)\n");
-	}
-	#else
-	fprintf(stderr, "INFO: OpenAL: keeping default driver selection on non-Linux platform\n");
-	#endif
+static void FilterPipeWireOpenAL() {
+// GeneralsX @bugfix Copilot 24/03/2026 PipeWire/OpenAL workaround is Linux-only; keep macOS CoreAudio backend selection untouched.
+#if defined(__linux__)
+    // Crash: alcOpenDevice() hits 'movaps %xmm1,0x26260(%rbx)' — SSE movaps requires
+    // 16-byte alignment; a misaligned ALCdevice struct faults regardless of backend.
+    // Disabling CPU extensions forces openal-soft to use scalar code that has no
+    // alignment requirements. Also exclude pipewire which has its own crash at
+    // device-open time on PipeWire 1.4.x.
+    // NOTE: these env vars are authoritative only when set before the binary loads
+    // (openal-soft reads them from a static constructor). The launch scripts set them
+    // first; this is a best-effort fallback for lazy-init builds.
+    if (!getenv("ALSOFT_DISABLE_CPU_EXTS")) {
+        setenv("ALSOFT_DISABLE_CPU_EXTS", "all", 1);
+        fprintf(stderr, "INFO: OpenAL: ALSOFT_DISABLE_CPU_EXTS=all (movaps alignment crash workaround)\n");
+    }
+    if (!getenv("ALSOFT_DRIVERS")) {
+        setenv("ALSOFT_DRIVERS", "pulse,alsa,oss,jack,null,wave", 1);
+        fprintf(stderr, "INFO: OpenAL: ALSOFT_DRIVERS=pulse,alsa,oss,jack,null,wave (pipewire excluded)\n");
+    }
+#else
+    fprintf(stderr, "INFO: OpenAL: keeping default driver selection on non-Linux platform\n");
+#endif
 }
 
 /**
@@ -233,11 +231,10 @@ static void FilterPipeWireOpenAL()
  *
  * @return SDL3GameEngine instance
  */
-GameEngine *CreateGameEngine(void)
-{
-	fprintf(stderr, "INFO: CreateGameEngine() - Creating SDL3GameEngine for Linux\n");
-	SDL3GameEngine *engine = NEW SDL3GameEngine();
-	return engine;
+GameEngine* CreateGameEngine(void) {
+    fprintf(stderr, "INFO: CreateGameEngine() - Creating SDL3GameEngine for Linux\n");
+    SDL3GameEngine* engine = NEW SDL3GameEngine();
+    return engine;
 }
 
 /**
@@ -250,230 +247,228 @@ GameEngine *CreateGameEngine(void)
  * @param argv Command line arguments
  * @return Exit code (0 = success)
  */
-int main(int argc, char* argv[])
-{
-	int exitcode = 1;
+int main(int argc, char* argv[]) {
+    int exitcode = 1;
 
-	// TheSuperHackers @build felipebraz 13/02/2026
-	// Store command line arguments in globals for CommandLine.cpp parser
-	__argc = argc;
-	__argv = argv;
+    // TheSuperHackers @build felipebraz 13/02/2026
+    // Store command line arguments in globals for CommandLine.cpp parser
+    __argc = argc;
+    __argv = argv;
 
 #if defined(TARGET_OS_IPHONE) && TARGET_OS_IPHONE
-	{
-		static const char *const zeroHourAssets[] = { "ZH_Generals", nullptr };
-		IOSApp::prepareProcess(argc, argv, IOSApp::Game{ "GeneralsZH", "GeneralsXZH", zeroHourAssets });
-	}
+    {
+        static const char* const zeroHourAssets[] = {"ZH_Generals", nullptr};
+        IOSApp::prepareProcess(argc, argv, IOSApp::Game{"GeneralsZH", "GeneralsXZH", zeroHourAssets});
+    }
 #endif
 
-	fprintf(stderr, "=================================================\n");
-	fprintf(stderr, " Command & Conquer Generals: Zero Hour (Linux)\n");
-	fprintf(stderr, " SDL3 + DXVK Build\n");
-	fprintf(stderr, "=================================================\n\n");
+    fprintf(stderr, "=================================================\n");
+    fprintf(stderr, " Command & Conquer Generals: Zero Hour (Linux)\n");
+    fprintf(stderr, " SDL3 + DXVK Build\n");
+    fprintf(stderr, "=================================================\n\n");
 
-	try {
-		// Initialize critical sections (required by game engine)
-		TheAsciiStringCriticalSection = &critSec1;
-		TheUnicodeStringCriticalSection = &critSec2;
-		TheDmaCriticalSection = &critSec3;
-		TheMemoryPoolCriticalSection = &critSec4;
+    try {
+        // Initialize critical sections (required by game engine)
+        TheAsciiStringCriticalSection = &critSec1;
+        TheUnicodeStringCriticalSection = &critSec2;
+        TheDmaCriticalSection = &critSec3;
+        TheMemoryPoolCriticalSection = &critSec4;
 
-		// Initialize memory manager early (required by NEW operator)
-		initMemoryManager();
+        // Initialize memory manager early (required by NEW operator)
+        initMemoryManager();
 
-		// GeneralsX @bugfix BenderAI 14/02/2026 Initialize Version singleton
-		// GameEngine::init() calls updateWindowTitle() which uses TheVersion
-		// Must be created before GameMain() to avoid nullptr dereference
-		TheVersion = NEW Version;
+        // GeneralsX @bugfix BenderAI 14/02/2026 Initialize Version singleton
+        // GameEngine::init() calls updateWindowTitle() which uses TheVersion
+        // Must be created before GameMain() to avoid nullptr dereference
+        TheVersion = NEW Version;
 
-		// Parse command line (CommandLine class handles argc/argv internally)
-		// TheSuperHackers @build felipebraz 10/02/2026 Phase 1.5
-		// Store argc/argv for CommandLine parser to access via _NSGetArgc/_NSGetArgv or /proc/self/cmdline
-		// For now, let CommandLine::parseCommandLineForStartup() handle this
-		CommandLine::parseCommandLineForStartup();
+        // Parse command line (CommandLine class handles argc/argv internally)
+        // TheSuperHackers @build felipebraz 10/02/2026 Phase 1.5
+        // Store argc/argv for CommandLine parser to access via _NSGetArgc/_NSGetArgv or /proc/self/cmdline
+        // For now, let CommandLine::parseCommandLineForStartup() handle this
+        CommandLine::parseCommandLineForStartup();
 
 #if !(defined(TARGET_OS_IPHONE) && TARGET_OS_IPHONE)
-		// GeneralsX @feature fnc12 09/12/2026 Map links from the web (Common/MapLinkInbox.h): a start with an endrts://
-		// link (Linux' .desktop file passes it) gives it to the game that already runs and quits, so there is never a
-		// second game; otherwise the link waits for the main menu and this game listens for later starts.
-		if (TheMapLinkInbox.handOffArguments(argc, argv))
-		{
-			fprintf(stderr, "INFO: the running game took the map link\n");
-			return 0;
-		}
+        // GeneralsX @feature fnc12 09/12/2026 Map links from the web (Common/MapLinkInbox.h): a start with an endrts://
+        // link (Linux' .desktop file passes it) gives it to the game that already runs and quits, so there is never a
+        // second game; otherwise the link waits for the main menu and this game listens for later starts.
+        if (TheMapLinkInbox.handOffArguments(argc, argv)) {
+            fprintf(stderr, "INFO: the running game took the map link\n");
+            return 0;
+        }
 #endif
 
-		// GeneralsX @feature fnc12 08/12/2026 The END build, first in the log, and the player's Zero Hour data (Steam,
-		// Wine bottles, ~/GeneralsX/GeneralsZH), unless the player chose the folder; without it the game cannot
-		// start, so the player is told what to do. (The iOS app and the browser build bring their own data.)
-		fprintf(stderr, "[END] %s\n", TheVersion->getAsciiEndVersion().str());
+        // GeneralsX @feature fnc12 08/12/2026 The END build, first in the log, and the player's Zero Hour data (Steam,
+        // Wine bottles, ~/GeneralsX/GeneralsZH), unless the player chose the folder; without it the game cannot
+        // start, so the player is told what to do. (The iOS app and the browser build bring their own data.)
+        fprintf(stderr, "[END] %s\n", TheVersion->getAsciiEndVersion().str());
 #if !(defined(TARGET_OS_IPHONE) && TARGET_OS_IPHONE) && !defined(SAGE_USE_WEBGPU)
-		// GeneralsX @feature fnc12 10/12/2026 The folder is remembered; without one the player is asked where Zero Hour
-		// is (Common/GameDataStartupFlow.h). Quit there ends the game here.
-		{
-			const GameDataStartup gameDataStartup;
-			SdlGameDataPrompt sdlGameDataPrompt;
-			if (!gameDataStartup.prepare(TheGlobalData->m_assetPath.str(), TheGlobalData->m_headless ? nullptr : &sdlGameDataPrompt))
-			{
-				return 3;
-			}
-		}
+        // GeneralsX @feature fnc12 10/12/2026 The folder is remembered; without one the player is asked where Zero Hour
+        // is (Common/GameDataStartupFlow.h). Quit there ends the game here.
+        {
+            const GameDataStartup gameDataStartup;
+            SdlGameDataPrompt sdlGameDataPrompt;
+            if (!gameDataStartup.prepare(TheGlobalData->m_assetPath.str(),
+                                         TheGlobalData->m_headless ? nullptr : &sdlGameDataPrompt)) {
+                return 3;
+            }
+        }
 #endif
 
-		// GeneralsX @bugfix Copilot 17/05/2026 Skip SDL3 window bootstrap for CLI/headless replay execution.
+        // GeneralsX @bugfix Copilot 17/05/2026 Skip SDL3 window bootstrap for CLI/headless replay execution.
 #if defined(SAGE_USE_WEBGPU)
-		setenv("CNC_GENERALS_ZH_PATH", "/GeneralsZH", 0);
-		setenv("CNC_GENERALS_PATH", "/Generals", 0);
+        setenv("CNC_GENERALS_ZH_PATH", "/GeneralsZH", 0);
+        setenv("CNC_GENERALS_PATH", "/Generals", 0);
 #endif
-		const bool isHeadlessMode = (TheGlobalData != nullptr && TheGlobalData->m_headless);
-		if (isHeadlessMode) {
-			fprintf(stderr, "INFO: Headless mode detected, skipping SDL3 video/Vulkan window initialization\n");
-		} else {
+        const bool isHeadlessMode = (TheGlobalData != nullptr && TheGlobalData->m_headless);
+        if (isHeadlessMode) {
+            fprintf(stderr, "INFO: Headless mode detected, skipping SDL3 video/Vulkan window initialization\n");
+        } else {
 
-		// GeneralsX @bugfix felipebraz 16/02/2026
-		// Initialize SDL3 and Vulkan BEFORE creating GameEngine (fighter19 pattern)
-		// This prevents LLVM SIGSEGV crash during Vulkan driver enumeration
-		// Must be done here, not in SDL3GameEngine::init() which is too late
-		fprintf(stderr, "INFO: Initializing SDL3 video subsystem...\n");
+            // GeneralsX @bugfix felipebraz 16/02/2026
+            // Initialize SDL3 and Vulkan BEFORE creating GameEngine (fighter19 pattern)
+            // This prevents LLVM SIGSEGV crash during Vulkan driver enumeration
+            // Must be done here, not in SDL3GameEngine::init() which is too late
+            fprintf(stderr, "INFO: Initializing SDL3 video subsystem...\n");
 #if defined(TARGET_OS_IPHONE) && TARGET_OS_IPHONE
-		IOSApp::setSDLHints();
+            IOSApp::setSDLHints();
 #endif
-		if (!SDL_InitSubSystem(SDL_INIT_VIDEO | SDL_INIT_AUDIO)) {
-			fprintf(stderr, "FATAL: Failed to initialize SDL3: %s\n", SDL_GetError());
-			return 1;
-		}
+            if (!SDL_InitSubSystem(SDL_INIT_VIDEO | SDL_INIT_AUDIO)) {
+                fprintf(stderr, "FATAL: Failed to initialize SDL3: %s\n", SDL_GetError());
+                return 1;
+            }
 
-		// Set DXVK WSI driver before loading Vulkan
+            // Set DXVK WSI driver before loading Vulkan
 #if defined(SAGE_USE_WEBGPU)
-		setenv("CNC_GENERALS_ZH_PATH", "/GeneralsZH", 1);
-		setenv("CNC_GENERALS_PATH", "/Generals", 1);
+            setenv("CNC_GENERALS_ZH_PATH", "/GeneralsZH", 1);
+            setenv("CNC_GENERALS_PATH", "/Generals", 1);
 #else
-		setenv("DXVK_WSI_DRIVER", "SDL3", 1);
+            setenv("DXVK_WSI_DRIVER", "SDL3", 1);
 
-		// GeneralsX @bugfix BenderAI 06/03/2026 - Exclude LLVMpipe Vulkan ICD before loading Vulkan.
-		// libvulkan_lvp.so crashes during static initialization with LLVM 20.x when the Vulkan
-		// loader enumerates all ICDs. Restrict to hardware ICDs first.
-		FilterSoftwareVulkanICDs();
-		FilterPipeWireOpenAL();
+            // GeneralsX @bugfix BenderAI 06/03/2026 - Exclude LLVMpipe Vulkan ICD before loading Vulkan.
+            // libvulkan_lvp.so crashes during static initialization with LLVM 20.x when the Vulkan
+            // loader enumerates all ICDs. Restrict to hardware ICDs first.
+            FilterSoftwareVulkanICDs();
+            FilterPipeWireOpenAL();
 
-		// Load Vulkan library for DXVK DirectX8→Vulkan translation
-		fprintf(stderr, "INFO: Loading Vulkan library...\n");
-		if (!SDL_Vulkan_LoadLibrary(nullptr)) {
-			fprintf(stderr, "WARNING: Failed to load Vulkan: %s\n", SDL_GetError());
-			fprintf(stderr, "WARNING: Continuing without Vulkan (may use software rendering)\n");
-		}
+            // Load Vulkan library for DXVK DirectX8→Vulkan translation
+            fprintf(stderr, "INFO: Loading Vulkan library...\n");
+            if (!SDL_Vulkan_LoadLibrary(nullptr)) {
+                fprintf(stderr, "WARNING: Failed to load Vulkan: %s\n", SDL_GetError());
+                fprintf(stderr, "WARNING: Continuing without Vulkan (may use software rendering)\n");
+            }
 #endif
 
-		// Create SDL3 window
-		fprintf(stderr, "INFO: Creating SDL3 window...\n");
+            // Create SDL3 window
+            fprintf(stderr, "INFO: Creating SDL3 window...\n");
 #if defined(SAGE_USE_WEBGPU)
-		// Browser canvas size is synced by WebGPUContext/W3DDisplay; avoid SDL_WINDOW_RESIZABLE so CSS letterboxing does not skew mouse scaling.
-		Uint32 windowFlags = SDL_WINDOW_HIDDEN;
+            // Browser canvas size is synced by WebGPUContext/W3DDisplay; avoid SDL_WINDOW_RESIZABLE so CSS letterboxing does not skew mouse scaling.
+            Uint32 windowFlags = SDL_WINDOW_HIDDEN;
 #else
-		Uint32 windowFlags = SDL_WINDOW_VULKAN | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIDDEN;  // Start hidden, show after D3D init
+            Uint32 windowFlags =
+                SDL_WINDOW_VULKAN | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIDDEN;  // Start hidden, show after D3D init
 #endif
 #ifdef __APPLE__
-		// GeneralsX @bugfix macOS HiDPI: request a native-resolution (Retina) Metal drawable so the
-		// DXVK swapchain renders at physical pixels instead of being upscaled by the compositor.
-		// Requires NSHighResolutionCapable=true in the app bundle, the DXVK SDL3 WSI querying pixels
-		// (SDL_GetWindowSizeInPixels), and the density-aware pillarbox/mouse mapping in DX8Wrapper.
-		windowFlags |= SDL_WINDOW_HIGH_PIXEL_DENSITY;
+            // GeneralsX @bugfix macOS HiDPI: request a native-resolution (Retina) Metal drawable so the
+            // DXVK swapchain renders at physical pixels instead of being upscaled by the compositor.
+            // Requires NSHighResolutionCapable=true in the app bundle, the DXVK SDL3 WSI querying pixels
+            // (SDL_GetWindowSizeInPixels), and the density-aware pillarbox/mouse mapping in DX8Wrapper.
+            windowFlags |= SDL_WINDOW_HIGH_PIXEL_DENSITY;
 #endif
-		TheSDL3Window = SDL_CreateWindow(
-			"Command & Conquer Generals: Zero Hour",
-			1024, 768,  // Default resolution
-			windowFlags
-		);
+            TheSDL3Window = SDL_CreateWindow("Command & Conquer Generals: Zero Hour",
+                                             1024,
+                                             768,  // Default resolution
+                                             windowFlags);
 
-		if (!TheSDL3Window) {
-			fprintf(stderr, "FATAL: Failed to create SDL3 window: %s\n", SDL_GetError());
-			SDL_Quit();
-			return 1;
-		}
+            if (!TheSDL3Window) {
+                fprintf(stderr, "FATAL: Failed to create SDL3 window: %s\n", SDL_GetError());
+                SDL_Quit();
+                return 1;
+            }
 
-		// GeneralsX @bugfix Claude 11/08/2026 Multi-monitor: SDL_CreateWindow() takes no position and
-		// resolves to SDL_WINDOWPOS_UNDEFINED, which SDL maps to display index 0 of its own enumeration
-		// order — not necessarily the OS primary display. On multi-monitor setups the game could open on
-		// a secondary monitor, and fullscreen then inherited that same wrong display. Pin the initial
-		// placement to the primary display while the window is still hidden, so there is no visible jump.
+            // GeneralsX @bugfix Claude 11/08/2026 Multi-monitor: SDL_CreateWindow() takes no position and
+            // resolves to SDL_WINDOWPOS_UNDEFINED, which SDL maps to display index 0 of its own enumeration
+            // order — not necessarily the OS primary display. On multi-monitor setups the game could open on
+            // a secondary monitor, and fullscreen then inherited that same wrong display. Pin the initial
+            // placement to the primary display while the window is still hidden, so there is no visible jump.
 #if !defined(SAGE_USE_WEBGPU)
-		{
-			const SDL_DisplayID primaryDisplay = SDL_GetPrimaryDisplay();
-			if (primaryDisplay != 0) {
-				const int centered = SDL_WINDOWPOS_CENTERED_DISPLAY(primaryDisplay);
-				if (!SDL_SetWindowPosition(TheSDL3Window, centered, centered)) {
-					// Wayland refuses programmatic positioning and lets the compositor place the window.
-					// Not fatal — the game is still usable, it just lands wherever the compositor decides.
-					fprintf(stderr, "WARNING: SDL_SetWindowPosition(primary display) failed: %s\n", SDL_GetError());
-				}
-			} else {
-				fprintf(stderr, "WARNING: SDL_GetPrimaryDisplay failed: %s\n", SDL_GetError());
-			}
-		}
+            {
+                const SDL_DisplayID primaryDisplay = SDL_GetPrimaryDisplay();
+                if (primaryDisplay != 0) {
+                    const int centered = SDL_WINDOWPOS_CENTERED_DISPLAY(primaryDisplay);
+                    if (!SDL_SetWindowPosition(TheSDL3Window, centered, centered)) {
+                        // Wayland refuses programmatic positioning and lets the compositor place the window.
+                        // Not fatal — the game is still usable, it just lands wherever the compositor decides.
+                        fprintf(stderr, "WARNING: SDL_SetWindowPosition(primary display) failed: %s\n", SDL_GetError());
+                    }
+                } else {
+                    fprintf(stderr, "WARNING: SDL_GetPrimaryDisplay failed: %s\n", SDL_GetError());
+                }
+            }
 #endif
 
 #ifdef END_WINDOW_ICON
-		// GeneralsX @feature fnc12 10/12/2026 END's icon on the window (and the Dock on macOS), not SDL's default.
-		SdlWindowIcon().applyTo(*TheSDL3Window);
+            // GeneralsX @feature fnc12 10/12/2026 END's icon on the window (and the Dock on macOS), not SDL's default.
+            SdlWindowIcon().applyTo(*TheSDL3Window);
 #endif
 
-		// Store window handle globally (cast SDL_Window* to HWND for compatibility)
-		ApplicationHWnd = (HWND)TheSDL3Window;
-		fprintf(stderr, "INFO: SDL3 window created successfully\n");
+            // Store window handle globally (cast SDL_Window* to HWND for compatibility)
+            ApplicationHWnd = (HWND)TheSDL3Window;
+            fprintf(stderr, "INFO: SDL3 window created successfully\n");
 
 #if defined(TARGET_OS_IPHONE) && TARGET_OS_IPHONE
-		IOSApp::appendScreenResolution(TheSDL3Window, __argc, __argv);
+            IOSApp::appendScreenResolution(TheSDL3Window, __argc, __argv);
 #endif
-		}
+        }
 
-		// Call cross-platform game entry point
-		exitcode = GameMain();
+        // Call cross-platform game entry point
+        exitcode = GameMain();
 
-		fprintf(stderr, "INFO: GameMain() returned with code %d\n", exitcode);
+        fprintf(stderr, "INFO: GameMain() returned with code %d\n", exitcode);
 
-	} catch (const std::exception& e) {
-		fprintf(stderr, "FATAL: Unhandled exception in main(): %s\n", e.what());
-		exitcode = 1;
-	} catch (...) {
-		fprintf(stderr, "FATAL: Unknown exception in main()\n");
-		exitcode = 1;
-	}
+    } catch (const std::exception& e) {
+        fprintf(stderr, "FATAL: Unhandled exception in main(): %s\n", e.what());
+        exitcode = 1;
+    } catch (...) {
+        fprintf(stderr, "FATAL: Unknown exception in main()\n");
+        exitcode = 1;
+    }
 
-	// Cleanup SDL3 resources
-	if (TheSDL3Window) {
-		SDL_DestroyWindow(TheSDL3Window);
-		TheSDL3Window = nullptr;
-		ApplicationHWnd = nullptr;
-	}
-	SDL_Quit();
+    // Cleanup SDL3 resources
+    if (TheSDL3Window) {
+        SDL_DestroyWindow(TheSDL3Window);
+        TheSDL3Window = nullptr;
+        ApplicationHWnd = nullptr;
+    }
+    SDL_Quit();
 
-	// GeneralsX @bugfix BenderAI 14/02/2026 Cleanup Version singleton
-	if (TheVersion) {
-		delete TheVersion;
-		TheVersion = nullptr;
-	}
+    // GeneralsX @bugfix BenderAI 14/02/2026 Cleanup Version singleton
+    if (TheVersion) {
+        delete TheVersion;
+        TheVersion = nullptr;
+    }
 
-	// GeneralsX @bugfix BenderAI 19/02/2026 Shutdown memory manager BEFORE nulling critical
-	// sections. Without this, global pool destructors (ObjectPoolClass) crash during atexit()
-	// because they call ::operator delete after the memory manager is already gone (SIGSEGV).
-	// Matches WinMain.cpp cleanup order: TheVersion -> shutdownMemoryManager -> null critSecs.
-	shutdownMemoryManager();
+    // GeneralsX @bugfix BenderAI 19/02/2026 Shutdown memory manager BEFORE nulling critical
+    // sections. Without this, global pool destructors (ObjectPoolClass) crash during atexit()
+    // because they call ::operator delete after the memory manager is already gone (SIGSEGV).
+    // Matches WinMain.cpp cleanup order: TheVersion -> shutdownMemoryManager -> null critSecs.
+    shutdownMemoryManager();
 
-	// Cleanup critical sections (after memory manager, which may use them during shutdown)
-	TheAsciiStringCriticalSection = nullptr;
-	TheUnicodeStringCriticalSection = nullptr;
-	TheDmaCriticalSection = nullptr;
-	TheMemoryPoolCriticalSection = nullptr;
+    // Cleanup critical sections (after memory manager, which may use them during shutdown)
+    TheAsciiStringCriticalSection = nullptr;
+    TheUnicodeStringCriticalSection = nullptr;
+    TheDmaCriticalSection = nullptr;
+    TheMemoryPoolCriticalSection = nullptr;
 
-	fprintf(stderr, "\nExiting with code %d\n", exitcode);
+    fprintf(stderr, "\nExiting with code %d\n", exitcode);
 
-	// GeneralsX @bugfix BenderAI 25/02/2026 — use _exit() to skip C++ global destructors.
-	// On macOS, __cxa_finalize_ranges runs ObjectPoolClass<X,256> global dtors after main() returns.
-	// Those dtors crash with a corrupted BlockListHead (SIGSEGV at 0x4ade32ec4ade0018) because
-	// pool block memory was already reused/overwritten during game shutdown.
-	// Windows never had this problem — ExitProcess() terminates without running C++ global dtors.
-	// _exit() matches that behavior. Explicit cleanup already done above (SDL_Quit, shutdownMemoryManager).
-	_exit(exitcode);
+    // GeneralsX @bugfix BenderAI 25/02/2026 — use _exit() to skip C++ global destructors.
+    // On macOS, __cxa_finalize_ranges runs ObjectPoolClass<X,256> global dtors after main() returns.
+    // Those dtors crash with a corrupted BlockListHead (SIGSEGV at 0x4ade32ec4ade0018) because
+    // pool block memory was already reused/overwritten during game shutdown.
+    // Windows never had this problem — ExitProcess() terminates without running C++ global dtors.
+    // _exit() matches that behavior. Explicit cleanup already done above (SDL_Quit, shutdownMemoryManager).
+    _exit(exitcode);
 }
 
-#endif // !_WIN32
+#endif  // !_WIN32

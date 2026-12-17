@@ -41,57 +41,57 @@
 
 namespace Platform {
 
-struct ProcessMemory
-{
-	std::uint64_t virtualBytes = 0;
-	std::uint64_t residentBytes = 0;
-	std::uint64_t largestFreeBlockBytes = 0;
-};
+    struct ProcessMemory {
+        std::uint64_t virtualBytes = 0;
+        std::uint64_t residentBytes = 0;
+        std::uint64_t largestFreeBlockBytes = 0;
+    };
 
-inline ProcessMemory GetProcessMemory()
-{
-	ProcessMemory processMemory;
+    inline ProcessMemory GetProcessMemory() {
+        ProcessMemory processMemory;
 #if defined(_WIN32)
-	SYSTEM_INFO systemInfo;
-	GetSystemInfo( &systemInfo );
-	const char *address = static_cast<const char *>( systemInfo.lpMinimumApplicationAddress );
-	const char *end = static_cast<const char *>( systemInfo.lpMaximumApplicationAddress );
-	MEMORY_BASIC_INFORMATION memoryInformation;
-	while ( address < end && VirtualQuery( address, &memoryInformation, sizeof( memoryInformation ) ) == sizeof( memoryInformation ) ) {
-		if ( memoryInformation.State == MEM_FREE ) {
-			if ( memoryInformation.RegionSize > processMemory.largestFreeBlockBytes ) {
-				processMemory.largestFreeBlockBytes = memoryInformation.RegionSize;
-			}
-		} else {
-			processMemory.virtualBytes += memoryInformation.RegionSize;
-		}
-		address = static_cast<const char *>( memoryInformation.BaseAddress ) + memoryInformation.RegionSize;
-	}
-	PROCESS_MEMORY_COUNTERS counters;
-	if ( K32GetProcessMemoryInfo( GetCurrentProcess(), &counters, sizeof( counters ) ) ) {
-		processMemory.residentBytes = counters.WorkingSetSize;
-	}
+        SYSTEM_INFO systemInfo;
+        GetSystemInfo(&systemInfo);
+        const char* address = static_cast<const char*>(systemInfo.lpMinimumApplicationAddress);
+        const char* end = static_cast<const char*>(systemInfo.lpMaximumApplicationAddress);
+        MEMORY_BASIC_INFORMATION memoryInformation;
+        while (address < end &&
+               VirtualQuery(address, &memoryInformation, sizeof(memoryInformation)) == sizeof(memoryInformation)) {
+            if (memoryInformation.State == MEM_FREE) {
+                if (memoryInformation.RegionSize > processMemory.largestFreeBlockBytes) {
+                    processMemory.largestFreeBlockBytes = memoryInformation.RegionSize;
+                }
+            } else {
+                processMemory.virtualBytes += memoryInformation.RegionSize;
+            }
+            address = static_cast<const char*>(memoryInformation.BaseAddress) + memoryInformation.RegionSize;
+        }
+        PROCESS_MEMORY_COUNTERS counters;
+        if (K32GetProcessMemoryInfo(GetCurrentProcess(), &counters, sizeof(counters))) {
+            processMemory.residentBytes = counters.WorkingSetSize;
+        }
 #elif defined(__APPLE__)
-	mach_task_basic_info_data_t info;
-	mach_msg_type_number_t count = MACH_TASK_BASIC_INFO_COUNT;
-	if ( task_info( mach_task_self(), MACH_TASK_BASIC_INFO, reinterpret_cast<task_info_t>( &info ), &count ) == KERN_SUCCESS ) {
-		processMemory.virtualBytes = info.virtual_size;
-		processMemory.residentBytes = info.resident_size;
-	}
+        mach_task_basic_info_data_t info;
+        mach_msg_type_number_t count = MACH_TASK_BASIC_INFO_COUNT;
+        if (task_info(mach_task_self(), MACH_TASK_BASIC_INFO, reinterpret_cast<task_info_t>(&info), &count) ==
+            KERN_SUCCESS) {
+            processMemory.virtualBytes = info.virtual_size;
+            processMemory.residentBytes = info.resident_size;
+        }
 #else
-	std::FILE *statm = std::fopen( "/proc/self/statm", "r" );
-	if ( statm != nullptr ) {
-		unsigned long long sizePages = 0;
-		unsigned long long residentPages = 0;
-		if ( std::fscanf( statm, "%llu %llu", &sizePages, &residentPages ) == 2 ) {
-			const std::uint64_t pageBytes = static_cast<std::uint64_t>( sysconf( _SC_PAGESIZE ) );
-			processMemory.virtualBytes = sizePages * pageBytes;
-			processMemory.residentBytes = residentPages * pageBytes;
-		}
-		std::fclose( statm );
-	}
+        std::FILE* statm = std::fopen("/proc/self/statm", "r");
+        if (statm != nullptr) {
+            unsigned long long sizePages = 0;
+            unsigned long long residentPages = 0;
+            if (std::fscanf(statm, "%llu %llu", &sizePages, &residentPages) == 2) {
+                const std::uint64_t pageBytes = static_cast<std::uint64_t>(sysconf(_SC_PAGESIZE));
+                processMemory.virtualBytes = sizePages * pageBytes;
+                processMemory.residentBytes = residentPages * pageBytes;
+            }
+            std::fclose(statm);
+        }
 #endif
-	return processMemory;
-}
+        return processMemory;
+    }
 
-} // namespace Platform
+}  // namespace Platform

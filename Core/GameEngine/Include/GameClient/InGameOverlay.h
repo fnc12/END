@@ -23,8 +23,7 @@
 
 #include "GameClient/EscapeTarget.h"
 
-struct InGameOverlay
-{
-	EscapeTarget target = EscapeTarget::PauseMenu;
-	bool visible = false;
+struct InGameOverlay {
+    EscapeTarget target = EscapeTarget::PauseMenu;
+    bool visible = false;
 };

@@ -47,26 +47,25 @@ class ImageCollection;
 // The picture is drawn by EndModel's CameoRenderer in software (the same without a window, a headless game draws it
 // too) and kept in the user's cache folder (<cache>/cameos/, EndModel's CameoCache); nothing of it is shipped. Client
 // only: no logic reads it, and defining it keys only the image's name, like a MappedImage block, on every machine.
-class ModelCameoCollection
-{
-public:
-	// Reads the block after its "ModelCameo" keyword and defines (or redefines) the image of its name in
-	// `imageCollection`, with the picture drawn or taken from the cache.
-	void parseDefinition(INI &ini, ImageCollection &imageCollection);
+class ModelCameoCollection {
+  public:
+    // Reads the block after its "ModelCameo" keyword and defines (or redefines) the image of its name in
+    // `imageCollection`, with the picture drawn or taken from the cache.
+    void parseDefinition(INI& ini, ImageCollection& imageCollection);
 
-	const ModelCameo *find(std::string_view imageName) const;
+    const ModelCameo* find(std::string_view imageName) const;
 
-	// Calls visit(const ModelCameo&) for every block read, in name order.
-	template<class Visit>
-	void forEach(Visit &&visit) const
-	{
-		for (const auto &item : this->modelCameos)
-			visit(item.second);
-	}
+    // Calls visit(const ModelCameo&) for every block read, in name order.
+    template<class Visit>
+    void forEach(Visit&& visit) const {
+        for (const auto& item: this->modelCameos) {
+            visit(item.second);
+        }
+    }
 
-private:
-	void draw(ModelCameo &modelCameo) const;
+  private:
+    void draw(ModelCameo& modelCameo) const;
 
-	std::map<std::string, ModelCameo, std::less<>> modelCameos;
-	std::uint32_t revisions = 0;
+    std::map<std::string, ModelCameo, std::less<>> modelCameos;
+    std::uint32_t revisions = 0;
 };

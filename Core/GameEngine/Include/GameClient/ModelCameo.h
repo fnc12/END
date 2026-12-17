@@ -27,15 +27,14 @@
 // GeneralsX @feature fnc12 07/12/2026 One ModelCameo block of an INI file (docs/WORKDIR/planning/END-SHIPYARD-DESIGN.md 11):
 // the MappedImage it defines, how it is drawn from models, and the picture drawn for it on this machine from this
 // machine's game data (or read from the user's cache folder, where it was drawn before). Client only.
-struct ModelCameo
-{
-	std::string imageName;
-	end_model::CameoRequest cameoRequest;
-	end_model::CameoPicture cameoPicture;
-	std::string cachePath;  // the cached picture's file ("" without a cache folder)
-	bool fromCache = false;  // read from the cache, not drawn
-	std::uint32_t revision = 0;  // changes whenever the picture does (a map defining the same image anew)
-	// The size of the texture the picture is put on (a power of two on each side, as old devices want).
-	std::uint32_t textureWidth = 0;
-	std::uint32_t textureHeight = 0;
+struct ModelCameo {
+    std::string imageName;
+    end_model::CameoRequest cameoRequest;
+    end_model::CameoPicture cameoPicture;
+    std::string cachePath;  // the cached picture's file ("" without a cache folder)
+    bool fromCache = false;  // read from the cache, not drawn
+    std::uint32_t revision = 0;  // changes whenever the picture does (a map defining the same image anew)
+    // The size of the texture the picture is put on (a power of two on each side, as old devices want).
+    std::uint32_t textureWidth = 0;
+    std::uint32_t textureHeight = 0;
 };

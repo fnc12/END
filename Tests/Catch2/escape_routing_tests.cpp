@@ -43,10 +43,10 @@ TEST_CASE("Esc: an open pause menu is closed whatever is under it") {
 // GeneralsX @feature fnc12 09/12/2026 Esc in the shell presses the Back button of the screen on top: the owner's
 // playtest of 09/12/2026, Esc on the main menu's MULTIPLAYER submenu did nothing.
 namespace {
-    ShellButton shown(const char *name) {
+    ShellButton shown(const char* name) {
         return {name, true, true};
     }
-    ShellButton hidden(const char *name) {
+    ShellButton hidden(const char* name) {
         return {name, false, true};
     }
 }
@@ -92,7 +92,8 @@ TEST_CASE("Esc in the shell: a panel's Cancel over the screen wins over the scre
         hidden("PopupSaveLoad.wnd:ButtonDeleteCancel"),
     };
     CHECK(escapeRouting.shellBackButton(saveLoad) == std::optional<std::size_t>(1));
-    CHECK(escapeRouting.shellBackButton({shown("SkirmishGameOptionsMenu.wnd:ButtonBack")}) == std::optional<std::size_t>(0));
+    CHECK(escapeRouting.shellBackButton({shown("SkirmishGameOptionsMenu.wnd:ButtonBack")}) ==
+          std::optional<std::size_t>(0));
     CHECK(escapeRouting.shellBackButton({shown("PopupHostGame.wnd:ButtonCancel")}) == std::optional<std::size_t>(0));
 }
 
@@ -162,10 +163,15 @@ TEST_CASE("Message box: with several buttons Esc presses CANCEL, else NO, and En
 
 TEST_CASE("Message box: a disabled button, other windows' buttons and an empty box are left alone") {
     const EscapeRouting escapeRouting;
-    CHECK_FALSE(escapeRouting.messageBoxButton(MessageBoxKey::Escape, {{"MessageBox.wnd:ButtonOk", true, false}}).has_value());
-    CHECK_FALSE(escapeRouting.messageBoxButton(MessageBoxKey::Enter, messageBox(false, false, false, false)).has_value());
-    CHECK_FALSE(escapeRouting.messageBoxButton(MessageBoxKey::Enter, {{"PopupHostGame.wnd:ButtonOk", true, true}}).has_value());
-    CHECK_FALSE(escapeRouting.messageBoxButton(MessageBoxKey::Escape, {{"DifficultySelect.wnd:ButtonCancel", true, true}}).has_value());
+    CHECK_FALSE(
+        escapeRouting.messageBoxButton(MessageBoxKey::Escape, {{"MessageBox.wnd:ButtonOk", true, false}}).has_value());
+    CHECK_FALSE(
+        escapeRouting.messageBoxButton(MessageBoxKey::Enter, messageBox(false, false, false, false)).has_value());
+    CHECK_FALSE(
+        escapeRouting.messageBoxButton(MessageBoxKey::Enter, {{"PopupHostGame.wnd:ButtonOk", true, true}}).has_value());
+    CHECK_FALSE(
+        escapeRouting.messageBoxButton(MessageBoxKey::Escape, {{"DifficultySelect.wnd:ButtonCancel", true, true}})
+            .has_value());
 }
 
 TEST_CASE("Message box: which window names are message box buttons") {

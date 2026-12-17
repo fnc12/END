@@ -31,30 +31,28 @@
 #include <string>
 #include <string_view>
 
-class BotRoomConfiguration
-{
-public:
-	enum class Mode
-	{
-		oneVersusOne,
-		twoVersusTwo,
-		freeForAll,
-	};
+class BotRoomConfiguration {
+  public:
+    enum class Mode {
+        oneVersusOne,
+        twoVersusTwo,
+        freeForAll,
+    };
 
-	// FALSE for anything but the names above (case does not matter).
-	bool parse(std::string_view name);
+    // FALSE for anything but the names above (case does not matter).
+    bool parse(std::string_view name);
 
-	Mode mode() const;
-	const std::string &difficulty() const;
-	// "1v1-hard": the room's name as the pool and the logs know it.
-	std::string name() const;
+    Mode mode() const;
+    const std::string& difficulty() const;
+    // "1v1-hard": the room's name as the pool and the logs know it.
+    std::string name() const;
 
-	// The settings of -lanTest host the room means:
-	int humans() const;                  // -lanTestPlayers: the host and the person
-	std::string computerPlayers() const; // -lanTestAI: "hard" or "hard;hard;hard"
-	std::string slots() const;           // -lanTestSlots: "Observer" (the host), the person's and computers' teams
+    // The settings of -lanTest host the room means:
+    int humans() const;  // -lanTestPlayers: the host and the person
+    std::string computerPlayers() const;  // -lanTestAI: "hard" or "hard;hard;hard"
+    std::string slots() const;  // -lanTestSlots: "Observer" (the host), the person's and computers' teams
 
-private:
-	Mode roomMode = Mode::oneVersusOne;
-	std::string roomDifficulty = "hard";
+  private:
+    Mode roomMode = Mode::oneVersusOne;
+    std::string roomDifficulty = "hard";
 };

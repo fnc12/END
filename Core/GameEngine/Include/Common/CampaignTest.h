@@ -40,50 +40,49 @@ class Mission;
 // tested. Output lines (stderr): "CAMPAIGN_TEST mission ..." per mission (its map, frames, objects, logic CRC
 // and the process's memory: Platform::ProcessMemory) and the last line "CAMPAIGN_TEST ok|error ...". Exit
 // code 0 only when every mission loaded and ran all its frames.
-class CampaignTest
-{
-public:
-	CampaignTestSettings settings;
+class CampaignTest {
+  public:
+    CampaignTestSettings settings;
 
-	// TRUE until the first mission was started.
-	Bool isRequested() const;
+    // TRUE until the first mission was started.
+    Bool isRequested() const;
 
-	// -headless: every mission and the result; returns the exit code.
-	Int runHeadless();
+    // -headless: every mission and the result; returns the exit code.
+    Int runHeadless();
 
-	// A windowed game: starts the first mission once the client runs (after the intro, as -testMap).
-	void startQueued();
+    // A windowed game: starts the first mission once the client runs (after the intro, as -testMap).
+    void startQueued();
 
-	// A windowed game, once per GameEngine::update: the end of a mission and the start of the next.
-	void updateWindowed();
+    // A windowed game, once per GameEngine::update: the end of a mission and the start of the next.
+    void updateWindowed();
 
-private:
-	// Selects the campaign and its first mission to play; FALSE (and prints why) when there is none.
-	Bool selectCampaign();
+  private:
+    // Selects the campaign and its first mission to play; FALSE (and prints why) when there is none.
+    Bool selectCampaign();
 
-	// Starts the current mission: through TheMessageStream in a window, straight to TheCommandList headless.
-	Bool startMission(Bool toCommandList);
+    // Starts the current mission: through TheMessageStream in a window, straight to TheCommandList headless.
+    Bool startMission(Bool toCommandList);
 
-	// The frames of one headless mission; FALSE when it did not start or its load failed.
-	Bool runMissionHeadless();
+    // The frames of one headless mission; FALSE when it did not start or its load failed.
+    Bool runMissionHeadless();
 
-	// The "CAMPAIGN_TEST mission ..." line of the mission that is running.
-	void printMission() const;
+    // The "CAMPAIGN_TEST mission ..." line of the mission that is running.
+    void printMission() const;
 
-	// The mission is won and its game data cleared; FALSE when the test is over.
-	Bool finishMission();
+    // The mission is won and its game data cleared; FALSE when the test is over.
+    Bool finishMission();
 
-	// The last line; returns the exit code.
-	Int printResult() const;
+    // The last line; returns the exit code.
+    Int printResult() const;
 
-	Bool started = FALSE;
-	Bool failed = FALSE;
-	Bool done = FALSE;
-	Int missionNumber = 0;   // 1-based number of the current mission in its campaign
-	Int missionsPlayed = 0;
-	UnsignedInt lastFrame = 0;   // the last logic frame of the headless mission that runs
-	const Mission *mission = nullptr;
-	AsciiString failure;
+    Bool started = FALSE;
+    Bool failed = FALSE;
+    Bool done = FALSE;
+    Int missionNumber = 0;  // 1-based number of the current mission in its campaign
+    Int missionsPlayed = 0;
+    UnsignedInt lastFrame = 0;  // the last logic frame of the headless mission that runs
+    const Mission* mission = nullptr;
+    AsciiString failure;
 };
 
 extern CampaignTest TheCampaignTest;

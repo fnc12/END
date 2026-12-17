@@ -2,10 +2,9 @@
 
 #pragma once
 
-enum class OnlineConnectOutcome
-{
-	waiting,
-	connected,
-	failed,
-	cancelled,
+enum class OnlineConnectOutcome {
+    waiting,
+    connected,
+    failed,
+    cancelled,
 };

@@ -26,8 +26,7 @@
 #include <string>
 #include <string_view>
 
-class EndVersionText
-{
-public:
-	std::string text(std::string_view version, std::string_view shortHash, bool uncommittedChanges) const;
+class EndVersionText {
+  public:
+    std::string text(std::string_view version, std::string_view shortHash, bool uncommittedChanges) const;
 };

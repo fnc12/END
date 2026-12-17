@@ -746,8 +746,9 @@ inline PathfindCell* Pathfinder::getCell(PathfindLayerEnum layer, Int x, Int y) 
         PathfindCell* cell = nullptr;
         if (layer > LAYER_GROUND && layer <= LAYER_LAST) {
             cell = m_layers[layer].getCell(x, y);
-            if (cell)
+            if (cell) {
                 return cell;
+            }
         }
         return &m_map[x][y];
     } else {
@@ -758,8 +759,9 @@ inline PathfindCell* Pathfinder::getCell(PathfindLayerEnum layer, Int x, Int y) 
 inline PathfindCell* Pathfinder::getCell(PathfindLayerEnum layer, const Coord3D* pos) {
     ICoord2D cell;
     Bool overflow = worldToCell(pos, &cell);
-    if (overflow)
+    if (overflow) {
         return nullptr;
+    }
     return getCell(layer, cell.x, cell.y);
 }
 

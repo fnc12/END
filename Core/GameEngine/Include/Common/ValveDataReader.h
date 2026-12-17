@@ -29,8 +29,7 @@
 
 #include "Common/ValveDataNode.h"
 
-class ValveDataReader
-{
-public:
-	std::optional<ValveDataNode> read(std::string_view text) const;
+class ValveDataReader {
+  public:
+    std::optional<ValveDataNode> read(std::string_view text) const;
 };

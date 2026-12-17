@@ -28,11 +28,10 @@
 
 #include "GameClient/MessageBoxKey.h"
 
-class MessageBoxKeys
-{
-public:
-	// TRUE when the modal window on top is a message box that answers `key`: the key is used, down and up, and the
-	// button is pressed when the key is released (`released`). FALSE when no message box is up or it leaves the key
-	// alone (the key goes on as before).
-	Bool handleKey(MessageBoxKey key, Bool released) const;
+class MessageBoxKeys {
+  public:
+    // TRUE when the modal window on top is a message box that answers `key`: the key is used, down and up, and the
+    // button is pressed when the key is released (`released`). FALSE when no message box is up or it leaves the key
+    // alone (the key goes on as before).
+    Bool handleKey(MessageBoxKey key, Bool released) const;
 };

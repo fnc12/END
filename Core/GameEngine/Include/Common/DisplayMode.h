@@ -23,11 +23,10 @@
 
 #include "Common/DisplayResolution.h"
 
-struct DisplayMode
-{
-	DisplayResolution displayResolution;
+struct DisplayMode {
+    DisplayResolution displayResolution;
 
-	int bitDepth = 0;
+    int bitDepth = 0;
 
-	bool operator==(const DisplayMode &) const = default;
+    bool operator==(const DisplayMode&) const = default;
 };

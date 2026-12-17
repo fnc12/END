@@ -45,40 +45,42 @@
 #include "Common/GameDataPlatform.h"
 #include "Common/GameDataSystem.h"
 
-class GameDataLocator
-{
-public:
-	GameDataLocator(const GameDataSystem &gameDataSystem, GameDataPlatform gameDataPlatform);
+class GameDataLocator {
+  public:
+    GameDataLocator(const GameDataSystem& gameDataSystem, GameDataPlatform gameDataPlatform);
 
-	// Whether the player chose the data folder (see above); assetPathArgument: the -assetPath argument, empty when
-	// none.
-	bool isChosenByPlayer(std::string_view assetPathArgument) const;
+    // Whether the player chose the data folder (see above); assetPathArgument: the -assetPath argument, empty when
+    // none.
+    bool isChosenByPlayer(std::string_view assetPathArgument) const;
 
-	// Every place to look in, in order (also the ones without the data).
-	std::vector<GameDataLocation> candidates() const;
+    // Every place to look in, in order (also the ones without the data).
+    std::vector<GameDataLocation> candidates() const;
 
-	// The first candidate that holds Zero Hour's data; nullopt when none does.
-	std::optional<GameDataLocation> locate() const;
+    // The first candidate that holds Zero Hour's data; nullopt when none does.
+    std::optional<GameDataLocation> locate() const;
 
-	// Whether the folder holds Zero Hour's data (INIZH.big).
-	bool holdsZeroHourData(std::string_view path) const;
+    // Whether the folder holds Zero Hour's data (INIZH.big).
+    bool holdsZeroHourData(std::string_view path) const;
 
-	// The Zero Hour folders of the Steam installed at steamRoot (one per library that has the app). bottleRoot: the
-	// Wine bottle that Steam runs in (its libraries are Windows paths), empty for a Steam of this system.
-	std::vector<std::string> steamZeroHourFolders(std::string_view steamRoot, std::string_view bottleRoot) const;
+    // The Zero Hour folders of the Steam installed at steamRoot (one per library that has the app). bottleRoot: the
+    // Wine bottle that Steam runs in (its libraries are Windows paths), empty for a Steam of this system.
+    std::vector<std::string> steamZeroHourFolders(std::string_view steamRoot, std::string_view bottleRoot) const;
 
-	// A Windows path of a Wine bottle as a path of this system: "C:\Games\X" in /b is /b/drive_c/Games/X.
-	std::string bottlePath(std::string_view bottleRoot, std::string_view windowsPath) const;
+    // A Windows path of a Wine bottle as a path of this system: "C:\Games\X" in /b is /b/drive_c/Games/X.
+    std::string bottlePath(std::string_view bottleRoot, std::string_view windowsPath) const;
 
-private:
-	void addSteamCandidates(std::vector<GameDataLocation> &gameDataLocations, std::string_view steamRoot,
-		std::string_view bottleRoot, std::string_view source) const;
+  private:
+    void addSteamCandidates(std::vector<GameDataLocation>& gameDataLocations,
+                            std::string_view steamRoot,
+                            std::string_view bottleRoot,
+                            std::string_view source) const;
 
-	void addBottleCandidates(std::vector<GameDataLocation> &gameDataLocations, std::string_view bottlesFolder,
-		std::string_view source) const;
+    void addBottleCandidates(std::vector<GameDataLocation>& gameDataLocations,
+                             std::string_view bottlesFolder,
+                             std::string_view source) const;
 
-	std::string homeDirectory() const;
+    std::string homeDirectory() const;
 
-	const GameDataSystem &gameDataSystem;
-	GameDataPlatform gameDataPlatform;
+    const GameDataSystem& gameDataSystem;
+    GameDataPlatform gameDataPlatform;
 };

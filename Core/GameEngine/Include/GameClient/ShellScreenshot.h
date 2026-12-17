@@ -21,6 +21,4 @@
 
 #pragma once
 
-struct ShellScreenshot
-{
-};
+struct ShellScreenshot {};

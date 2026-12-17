@@ -20,6 +20,4 @@
 
 #pragma once
 
-struct ShellQuit
-{
-};
+struct ShellQuit {};

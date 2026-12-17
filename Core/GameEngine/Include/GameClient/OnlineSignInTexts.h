@@ -24,13 +24,12 @@
 
 #include "GameClient/OnlineSignInTextKey.h"
 
-class OnlineSignInTexts
-{
-public:
-	explicit OnlineSignInTexts(bool useRussian);
+class OnlineSignInTexts {
+  public:
+    explicit OnlineSignInTexts(bool useRussian);
 
-	const wchar_t *text(OnlineSignInTextKey key) const;
+    const wchar_t* text(OnlineSignInTextKey key) const;
 
-private:
-	bool russian;
+  private:
+    bool russian;
 };

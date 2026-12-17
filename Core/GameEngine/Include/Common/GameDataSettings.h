@@ -36,27 +36,26 @@
 #include "Common/GameDataPlatform.h"
 #include "Common/GameDataSystem.h"
 
-class GameDataSettings
-{
-public:
-	GameDataSettings(const GameDataSystem &gameDataSystem, GameDataPlatform gameDataPlatform);
+class GameDataSettings {
+  public:
+    GameDataSettings(const GameDataSystem& gameDataSystem, GameDataPlatform gameDataPlatform);
 
-	// The file above; empty when the system names no home folder.
-	std::string filePath() const;
+    // The file above; empty when the system names no home folder.
+    std::string filePath() const;
 
-	// The path remembered in the file; nullopt when there is no file or no path in it.
-	std::optional<std::string> rememberedZeroHourPath() const;
+    // The path remembered in the file; nullopt when there is no file or no path in it.
+    std::optional<std::string> rememberedZeroHourPath() const;
 
-	// Writes the path into the file (atomically); false when it could not.
-	bool rememberZeroHourPath(std::string_view zeroHourPath) const;
+    // Writes the path into the file (atomically); false when it could not.
+    bool rememberZeroHourPath(std::string_view zeroHourPath) const;
 
-	// ZeroHourPath of the [GameData] section of the file's text.
-	std::optional<std::string> zeroHourPathInText(std::string_view settingsText) const;
+    // ZeroHourPath of the [GameData] section of the file's text.
+    std::optional<std::string> zeroHourPathInText(std::string_view settingsText) const;
 
-	// The file's text with ZeroHourPath set to the path (added when missing), every other line as it was.
-	std::string textWithZeroHourPath(std::string_view settingsText, std::string_view zeroHourPath) const;
+    // The file's text with ZeroHourPath set to the path (added when missing), every other line as it was.
+    std::string textWithZeroHourPath(std::string_view settingsText, std::string_view zeroHourPath) const;
 
-private:
-	const GameDataSystem &gameDataSystem;
-	GameDataPlatform gameDataPlatform;
+  private:
+    const GameDataSystem& gameDataSystem;
+    GameDataPlatform gameDataPlatform;
 };

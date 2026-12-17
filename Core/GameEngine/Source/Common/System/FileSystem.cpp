@@ -56,33 +56,23 @@
 #include "Common/LocalFileSystem.h"
 #include "Common/PerfTimer.h"
 
-
-
 DECLARE_PERF_TIMER(FileSystem)
 
 //----------------------------------------------------------------------------
 //         Externals
 //----------------------------------------------------------------------------
 
-
-
 //----------------------------------------------------------------------------
 //         Defines
 //----------------------------------------------------------------------------
-
-
 
 //----------------------------------------------------------------------------
 //         Private Types
 //----------------------------------------------------------------------------
 
-
-
 //----------------------------------------------------------------------------
 //         Private Data
 //----------------------------------------------------------------------------
-
-
 
 //----------------------------------------------------------------------------
 //         Public Data
@@ -103,7 +93,7 @@ DECLARE_PERF_TIMER(FileSystem)
 	*/
 //===============================
 
-FileSystem	*TheFileSystem = nullptr;
+FileSystem* TheFileSystem = nullptr;
 
 //----------------------------------------------------------------------------
 //         Private Prototypes
@@ -114,92 +104,81 @@ FileSystem	*TheFileSystem = nullptr;
 //----------------------------------------------------------------------------
 
 // The character as it is written in a path key.
-static UnsignedByte toPathKeyChar(Char ch)
-{
-	if (isPathSeparator(ch))
-		return '\\';
+static UnsignedByte toPathKeyChar(Char ch) {
+    if (isPathSeparator(ch)) {
+        return '\\';
+    }
 
-	if (ch >= 'A' && ch <= 'Z')
-		return (UnsignedByte)(ch + ('a' - 'A'));
+    if (ch >= 'A' && ch <= 'Z') {
+        return (UnsignedByte)(ch + ('a' - 'A'));
+    }
 
-	return (UnsignedByte)ch;
+    return (UnsignedByte)ch;
 }
 
 // Returns the end of the separator pair that starts a UNC or device path, such as \\server\share.
 // Windows keeps this pair apart from the single separator of a rooted path. Other platforms read
 // two leading separators as one.
-static const Char* getPathKeyPairEnd(const Char* path)
-{
+static const Char* getPathKeyPairEnd(const Char* path) {
 #ifdef _WIN32
-	if (isPathSeparator(path[0]) && isPathSeparator(path[1]))
-		return path + 2;
+    if (isPathSeparator(path[0]) && isPathSeparator(path[1])) {
+        return path + 2;
+    }
 #endif
-	return path;
+    return path;
 }
 
 #if ENABLE_FILESYSTEM_EXISTENCE_CACHE
 // Returns the key under which a file is held in the file exist cache.
 // A path that is too long for a path key is held under its own spelling.
-static const Char* getFileExistKey(Char* keyBuffer, size_t keyBufferSize, const Char* filename)
-{
-	return FileSystem::makePathKey(keyBuffer, keyBufferSize, filename) ? keyBuffer : filename;
+static const Char* getFileExistKey(Char* keyBuffer, size_t keyBufferSize, const Char* filename) {
+    return FileSystem::makePathKey(keyBuffer, keyBufferSize, filename) ? keyBuffer : filename;
 }
 #endif
-
 
 //----------------------------------------------------------------------------
 //         Public Functions
 //----------------------------------------------------------------------------
 
-
 //============================================================================
 // FileSystem::FileSystem
 //============================================================================
 
-FileSystem::FileSystem()
-{
-
-}
+FileSystem::FileSystem() {}
 
 //============================================================================
 // FileSystem::~FileSystem
 //============================================================================
 
-FileSystem::~FileSystem()
-{
-
-}
+FileSystem::~FileSystem() {}
 
 //============================================================================
 // FileSystem::init
 //============================================================================
 
-void		FileSystem::init()
-{
-	TheLocalFileSystem->init();
-	TheArchiveFileSystem->init();
+void FileSystem::init() {
+    TheLocalFileSystem->init();
+    TheArchiveFileSystem->init();
 }
 
 //============================================================================
 // FileSystem::update
 //============================================================================
 
-void		FileSystem::update()
-{
-	USE_PERF_TIMER(FileSystem)
-	TheLocalFileSystem->update();
-	TheArchiveFileSystem->update();
+void FileSystem::update() {
+    USE_PERF_TIMER(FileSystem)
+    TheLocalFileSystem->update();
+    TheArchiveFileSystem->update();
 }
 
 //============================================================================
 // FileSystem::reset
 //============================================================================
 
-void		FileSystem::reset()
-{
-	USE_PERF_TIMER(FileSystem)
-	TheLocalFileSystem->reset();
-	TheArchiveFileSystem->reset();
+void FileSystem::reset() {
+    USE_PERF_TIMER(FileSystem)
+    TheLocalFileSystem->reset();
+    TheArchiveFileSystem->reset();
 }
 
 //============================================================================
@@ -208,401 +187,387 @@ void		FileSystem::reset()
 
 // GeneralsX @feature fnc12 07/12/2026 A file open on the main thread is a phase of the frame hitch log, and the
 // slowest of a frame is named in its line (Common/FrameHitchLog.h).
-File*		FileSystem::openFile( const Char *filename, Int access, size_t bufferSize, FileInstance instance )
-{
-	if (!TheFrameHitchLog.isTimingThisThread())
-		return openFileUntimed(filename, access, bufferSize, instance);
-	const FrameHitchLog::Clock::time_point start = FrameHitchLog::Clock::now();
-	File *file = nullptr;
-	{
-		FrameHitchScope frameHitchScope(TheFrameHitchLog, "FileOpen");
-		file = openFileUntimed(filename, access, bufferSize, instance);
-	}
-	TheFrameHitchLog.noteFileOpen(filename, FrameHitchLog::Clock::now() - start);
-	return file;
+File* FileSystem::openFile(const Char* filename, Int access, size_t bufferSize, FileInstance instance) {
+    if (!TheFrameHitchLog.isTimingThisThread()) {
+        return openFileUntimed(filename, access, bufferSize, instance);
+    }
+    const FrameHitchLog::Clock::time_point start = FrameHitchLog::Clock::now();
+    File* file = nullptr;
+    {
+        FrameHitchScope frameHitchScope(TheFrameHitchLog, "FileOpen");
+        file = openFileUntimed(filename, access, bufferSize, instance);
+    }
+    TheFrameHitchLog.noteFileOpen(filename, FrameHitchLog::Clock::now() - start);
+    return file;
 }
 
-File*		FileSystem::openFileUntimed( const Char *filename, Int access, size_t bufferSize, FileInstance instance )
-{
-	USE_PERF_TIMER(FileSystem)
-	File *file = nullptr;
+File* FileSystem::openFileUntimed(const Char* filename, Int access, size_t bufferSize, FileInstance instance) {
+    USE_PERF_TIMER(FileSystem)
+    File* file = nullptr;
 
 #if ENABLE_FILESYSTEM_EXISTENCE_CACHE
-	Char keyBuffer[_MAX_PATH];
-	const Char* key = getFileExistKey(keyBuffer, ARRAY_SIZE(keyBuffer), filename);
+    Char keyBuffer[_MAX_PATH];
+    const Char* key = getFileExistKey(keyBuffer, ARRAY_SIZE(keyBuffer), filename);
 #endif
 
-	// GeneralsX @bugfix felipebraz 02/10/2026 Allow mod archives (e.g. !*.big, custom SkirmishScripts)
-	// to override stock loose files that otherwise shadow mod contents.
-	const Bool hasModOverride = (TheArchiveFileSystem != nullptr) &&
-	                            !(access & File::WRITE) &&
-	                            TheArchiveFileSystem->hasModArchiveOverride(filename);
+    // GeneralsX @bugfix felipebraz 02/10/2026 Allow mod archives (e.g. !*.big, custom SkirmishScripts)
+    // to override stock loose files that otherwise shadow mod contents.
+    const Bool hasModOverride = (TheArchiveFileSystem != nullptr) && !(access & File::WRITE) &&
+                                TheArchiveFileSystem->hasModArchiveOverride(filename);
 
-	FileInstance remainingInstance = instance;
+    FileInstance remainingInstance = instance;
 
-	if (hasModOverride)
-	{
-		FileInstance modArchiveCount = TheArchiveFileSystem->getFileCount(filename, ArchiveFileSystem::ARCHIVE_FILTER_MOD_ONLY);
-		if (remainingInstance < modArchiveCount)
-		{
-			return TheArchiveFileSystem->openFile( filename, access, remainingInstance, ArchiveFileSystem::ARCHIVE_FILTER_MOD_ONLY );
-		}
-		remainingInstance -= modArchiveCount;
-	}
+    if (hasModOverride) {
+        FileInstance modArchiveCount =
+            TheArchiveFileSystem->getFileCount(filename, ArchiveFileSystem::ARCHIVE_FILTER_MOD_ONLY);
+        if (remainingInstance < modArchiveCount) {
+            return TheArchiveFileSystem->openFile(filename,
+                                                  access,
+                                                  remainingInstance,
+                                                  ArchiveFileSystem::ARCHIVE_FILTER_MOD_ONLY);
+        }
+        remainingInstance -= modArchiveCount;
+    }
 
-	if ( TheLocalFileSystem != nullptr )
-	{
-		if (remainingInstance != 0)
-		{
-			if (TheLocalFileSystem->doesFileExist(filename))
-			{
-				--remainingInstance;
-			}
-		}
-		else
-		{
-			file = TheLocalFileSystem->openFile( filename, access, bufferSize );
+    if (TheLocalFileSystem != nullptr) {
+        if (remainingInstance != 0) {
+            if (TheLocalFileSystem->doesFileExist(filename)) {
+                --remainingInstance;
+            }
+        } else {
+            file = TheLocalFileSystem->openFile(filename, access, bufferSize);
 
 #if ENABLE_FILESYSTEM_EXISTENCE_CACHE
-			if (file != nullptr && (file->getAccess() & File::CREATE))
-			{
-				FastCriticalSectionClass::LockClass lock(m_fileExistMutex);
-				FileExistMap::iterator it = m_fileExist.find(FileExistMap::key_type::temporary(key));
-				if (it != m_fileExist.end())
-				{
-					++it->second.instanceExists;
-					if (it->second.instanceDoesNotExist != ~FileInstance(0))
-						++it->second.instanceDoesNotExist;
-				}
-				else
-				{
-					m_fileExist[key];
-				}
-			}
+            if (file != nullptr && (file->getAccess() & File::CREATE)) {
+                FastCriticalSectionClass::LockClass lock(m_fileExistMutex);
+                FileExistMap::iterator it = m_fileExist.find(FileExistMap::key_type::temporary(key));
+                if (it != m_fileExist.end()) {
+                    ++it->second.instanceExists;
+                    if (it->second.instanceDoesNotExist != ~FileInstance(0)) {
+                        ++it->second.instanceDoesNotExist;
+                    }
+                } else {
+                    m_fileExist[key];
+                }
+            }
 #endif
-		}
-	}
+        }
+    }
 
-	if ( (TheArchiveFileSystem != nullptr) && (file == nullptr) )
-	{
-		// Non-mod (ordinary) archives fallback if mod overrides were active, or all archives if not.
-		ArchiveFileSystem::ArchiveFilter filter = hasModOverride ? ArchiveFileSystem::ARCHIVE_FILTER_NON_MOD_ONLY : ArchiveFileSystem::ARCHIVE_FILTER_ALL;
-		file = TheArchiveFileSystem->openFile( filename, 0, remainingInstance, filter );
-	}
+    if ((TheArchiveFileSystem != nullptr) && (file == nullptr)) {
+        // Non-mod (ordinary) archives fallback if mod overrides were active, or all archives if not.
+        ArchiveFileSystem::ArchiveFilter filter =
+            hasModOverride ? ArchiveFileSystem::ARCHIVE_FILTER_NON_MOD_ONLY : ArchiveFileSystem::ARCHIVE_FILTER_ALL;
+        file = TheArchiveFileSystem->openFile(filename, 0, remainingInstance, filter);
+    }
 
-	return file;
+    return file;
 }
 
 //============================================================================
 // FileSystem::doesFileExist
 //============================================================================
 
-Bool FileSystem::doesFileExist(const Char *filename, FileInstance instance) const
-{
-	USE_PERF_TIMER(FileSystem)
+Bool FileSystem::doesFileExist(const Char* filename, FileInstance instance) const {
+    USE_PERF_TIMER(FileSystem)
 
 #if ENABLE_FILESYSTEM_EXISTENCE_CACHE
-	Char keyBuffer[_MAX_PATH];
-	const Char* key = getFileExistKey(keyBuffer, ARRAY_SIZE(keyBuffer), filename);
+    Char keyBuffer[_MAX_PATH];
+    const Char* key = getFileExistKey(keyBuffer, ARRAY_SIZE(keyBuffer), filename);
 
-	{
-		FastCriticalSectionClass::LockClass lock(m_fileExistMutex);
-		FileExistMap::const_iterator it = m_fileExist.find(FileExistMap::key_type::temporary(key));
-		if (it != m_fileExist.end())
-		{
-			// Must test instanceDoesNotExist first!
-			if (instance >= it->second.instanceDoesNotExist)
-				return FALSE;
-			if (instance <= it->second.instanceExists)
-				return TRUE;
-		}
-	}
+    {
+        FastCriticalSectionClass::LockClass lock(m_fileExistMutex);
+        FileExistMap::const_iterator it = m_fileExist.find(FileExistMap::key_type::temporary(key));
+        if (it != m_fileExist.end()) {
+            // Must test instanceDoesNotExist first!
+            if (instance >= it->second.instanceDoesNotExist) {
+                return FALSE;
+            }
+            if (instance <= it->second.instanceExists) {
+                return TRUE;
+            }
+        }
+    }
 #endif
 
-	const FileInstance requestedInstance = instance;
-	FileInstance remainingInstance = instance;
+    const FileInstance requestedInstance = instance;
+    FileInstance remainingInstance = instance;
 
-	// GeneralsX @bugfix felipebraz 02/10/2026 Prioritize mod archive existence if an override is active.
-	const Bool hasModOverride = (TheArchiveFileSystem != nullptr) &&
-	                            TheArchiveFileSystem->hasModArchiveOverride(filename);
+    // GeneralsX @bugfix felipebraz 02/10/2026 Prioritize mod archive existence if an override is active.
+    const Bool hasModOverride =
+        (TheArchiveFileSystem != nullptr) && TheArchiveFileSystem->hasModArchiveOverride(filename);
 
-	if (hasModOverride)
-	{
-		FileInstance modArchiveCount = TheArchiveFileSystem->getFileCount(filename, ArchiveFileSystem::ARCHIVE_FILTER_MOD_ONLY);
-		if (remainingInstance < modArchiveCount)
-		{
+    if (hasModOverride) {
+        FileInstance modArchiveCount =
+            TheArchiveFileSystem->getFileCount(filename, ArchiveFileSystem::ARCHIVE_FILTER_MOD_ONLY);
+        if (remainingInstance < modArchiveCount) {
 #if ENABLE_FILESYSTEM_EXISTENCE_CACHE
-			{
-				FastCriticalSectionClass::LockClass lock(m_fileExistMutex);
-				FileExistMap::mapped_type& value = m_fileExist[key];
-				value.instanceExists = max(value.instanceExists, requestedInstance);
-			}
+            {
+                FastCriticalSectionClass::LockClass lock(m_fileExistMutex);
+                FileExistMap::mapped_type& value = m_fileExist[key];
+                value.instanceExists = max(value.instanceExists, requestedInstance);
+            }
 #endif
-			return TRUE;
-		}
-		remainingInstance -= modArchiveCount;
-	}
+            return TRUE;
+        }
+        remainingInstance -= modArchiveCount;
+    }
 
-	if (TheLocalFileSystem->doesFileExist(filename))
-	{
-		if (remainingInstance == 0)
-		{
+    if (TheLocalFileSystem->doesFileExist(filename)) {
+        if (remainingInstance == 0) {
 #if ENABLE_FILESYSTEM_EXISTENCE_CACHE
-			{
-				FastCriticalSectionClass::LockClass lock(m_fileExistMutex);
-				FileExistMap::mapped_type& value = m_fileExist[key];
-				value.instanceExists = max(value.instanceExists, requestedInstance);
-			}
+            {
+                FastCriticalSectionClass::LockClass lock(m_fileExistMutex);
+                FileExistMap::mapped_type& value = m_fileExist[key];
+                value.instanceExists = max(value.instanceExists, requestedInstance);
+            }
 #endif
-			return TRUE;
-		}
+            return TRUE;
+        }
 
-		--remainingInstance;
-	}
+        --remainingInstance;
+    }
 
-	ArchiveFileSystem::ArchiveFilter filter = hasModOverride ? ArchiveFileSystem::ARCHIVE_FILTER_NON_MOD_ONLY : ArchiveFileSystem::ARCHIVE_FILTER_ALL;
-	if (TheArchiveFileSystem->doesFileExist(filename, remainingInstance, filter))
-	{
+    ArchiveFileSystem::ArchiveFilter filter =
+        hasModOverride ? ArchiveFileSystem::ARCHIVE_FILTER_NON_MOD_ONLY : ArchiveFileSystem::ARCHIVE_FILTER_ALL;
+    if (TheArchiveFileSystem->doesFileExist(filename, remainingInstance, filter)) {
 #if ENABLE_FILESYSTEM_EXISTENCE_CACHE
-		{
-			FastCriticalSectionClass::LockClass lock(m_fileExistMutex);
-			FileExistMap::mapped_type& value = m_fileExist[key];
-			value.instanceExists = max(value.instanceExists, requestedInstance);
-		}
+        {
+            FastCriticalSectionClass::LockClass lock(m_fileExistMutex);
+            FileExistMap::mapped_type& value = m_fileExist[key];
+            value.instanceExists = max(value.instanceExists, requestedInstance);
+        }
 #endif
-		return TRUE;
-	}
+        return TRUE;
+    }
 
 #if ENABLE_FILESYSTEM_EXISTENCE_CACHE
-	{
-		FastCriticalSectionClass::LockClass lock(m_fileExistMutex);
-		FileExistMap::mapped_type& value = m_fileExist[key];
-		value.instanceDoesNotExist = min(value.instanceDoesNotExist, requestedInstance);
-	}
+    {
+        FastCriticalSectionClass::LockClass lock(m_fileExistMutex);
+        FileExistMap::mapped_type& value = m_fileExist[key];
+        value.instanceDoesNotExist = min(value.instanceDoesNotExist, requestedInstance);
+    }
 #endif
-	return FALSE;
+    return FALSE;
 }
 
 //============================================================================
 // FileSystem::getFileListInDirectory
 //============================================================================
-void FileSystem::getFileListInDirectory(const AsciiString& directory, const AsciiString& searchName, FilenameList &filenameList, Bool searchSubdirectories) const
-{
-	USE_PERF_TIMER(FileSystem)
-	TheLocalFileSystem->getFileListInDirectory(AsciiString::TheEmptyString, directory, searchName, filenameList, searchSubdirectories);
-	TheArchiveFileSystem->getFileListInDirectory(AsciiString::TheEmptyString, directory, searchName, filenameList, searchSubdirectories);
+void FileSystem::getFileListInDirectory(const AsciiString& directory,
+                                        const AsciiString& searchName,
+                                        FilenameList& filenameList,
+                                        Bool searchSubdirectories) const {
+    USE_PERF_TIMER(FileSystem)
+    TheLocalFileSystem->getFileListInDirectory(AsciiString::TheEmptyString,
+                                               directory,
+                                               searchName,
+                                               filenameList,
+                                               searchSubdirectories);
+    TheArchiveFileSystem->getFileListInDirectory(AsciiString::TheEmptyString,
+                                                 directory,
+                                                 searchName,
+                                                 filenameList,
+                                                 searchSubdirectories);
 }
 
 //============================================================================
 // FileSystem::getFileInfo
 //============================================================================
-Bool FileSystem::getFileInfo(const AsciiString& filename, FileInfo *fileInfo, FileInstance instance) const
-{
-	USE_PERF_TIMER(FileSystem)
+Bool FileSystem::getFileInfo(const AsciiString& filename, FileInfo* fileInfo, FileInstance instance) const {
+    USE_PERF_TIMER(FileSystem)
 
-	// TheSuperHackers @todo Add file info cache?
+    // TheSuperHackers @todo Add file info cache?
 
-	if (fileInfo == nullptr) {
-		return FALSE;
-	}
-	memset(fileInfo, 0, sizeof(*fileInfo));
+    if (fileInfo == nullptr) {
+        return FALSE;
+    }
+    memset(fileInfo, 0, sizeof(*fileInfo));
 
-	FileInstance remainingInstance = instance;
+    FileInstance remainingInstance = instance;
 
-	// GeneralsX @bugfix felipebraz 02/10/2026 Prioritize mod archive metadata if an override is active.
-	const Bool hasModOverride = (TheArchiveFileSystem != nullptr) &&
-	                            TheArchiveFileSystem->hasModArchiveOverride(filename.str());
+    // GeneralsX @bugfix felipebraz 02/10/2026 Prioritize mod archive metadata if an override is active.
+    const Bool hasModOverride =
+        (TheArchiveFileSystem != nullptr) && TheArchiveFileSystem->hasModArchiveOverride(filename.str());
 
-	if (hasModOverride)
-	{
-		FileInstance modArchiveCount = TheArchiveFileSystem->getFileCount(filename.str(), ArchiveFileSystem::ARCHIVE_FILTER_MOD_ONLY);
-		if (remainingInstance < modArchiveCount)
-		{
-			return TheArchiveFileSystem->getFileInfo(filename, fileInfo, remainingInstance, ArchiveFileSystem::ARCHIVE_FILTER_MOD_ONLY);
-		}
-		remainingInstance -= modArchiveCount;
-	}
+    if (hasModOverride) {
+        FileInstance modArchiveCount =
+            TheArchiveFileSystem->getFileCount(filename.str(), ArchiveFileSystem::ARCHIVE_FILTER_MOD_ONLY);
+        if (remainingInstance < modArchiveCount) {
+            return TheArchiveFileSystem->getFileInfo(filename,
+                                                     fileInfo,
+                                                     remainingInstance,
+                                                     ArchiveFileSystem::ARCHIVE_FILTER_MOD_ONLY);
+        }
+        remainingInstance -= modArchiveCount;
+    }
 
-	if (TheLocalFileSystem->getFileInfo(filename, fileInfo)) {
-		if (remainingInstance == 0) {
-			return TRUE;
-		}
+    if (TheLocalFileSystem->getFileInfo(filename, fileInfo)) {
+        if (remainingInstance == 0) {
+            return TRUE;
+        }
 
-		--remainingInstance;
-	}
+        --remainingInstance;
+    }
 
-	ArchiveFileSystem::ArchiveFilter filter = hasModOverride ? ArchiveFileSystem::ARCHIVE_FILTER_NON_MOD_ONLY : ArchiveFileSystem::ARCHIVE_FILTER_ALL;
-	if (TheArchiveFileSystem->getFileInfo(filename, fileInfo, remainingInstance, filter)) {
-		return TRUE;
-	}
+    ArchiveFileSystem::ArchiveFilter filter =
+        hasModOverride ? ArchiveFileSystem::ARCHIVE_FILTER_NON_MOD_ONLY : ArchiveFileSystem::ARCHIVE_FILTER_ALL;
+    if (TheArchiveFileSystem->getFileInfo(filename, fileInfo, remainingInstance, filter)) {
+        return TRUE;
+    }
 
-	return FALSE;
+    return FALSE;
 }
 
 //============================================================================
 // FileSystem::createDirectory
 //============================================================================
-Bool FileSystem::createDirectory(AsciiString directory)
-{
-	USE_PERF_TIMER(FileSystem)
-	if (TheLocalFileSystem != nullptr) {
-		return TheLocalFileSystem->createDirectory(directory);
-	}
-	return FALSE;
+Bool FileSystem::createDirectory(AsciiString directory) {
+    USE_PERF_TIMER(FileSystem)
+    if (TheLocalFileSystem != nullptr) {
+        return TheLocalFileSystem->createDirectory(directory);
+    }
+    return FALSE;
 }
 
 //============================================================================
 // FileSystem::normalizePath
 //============================================================================
-AsciiString FileSystem::normalizePath(const AsciiString& path)
-{
-	return TheLocalFileSystem->normalizePath(path);
+AsciiString FileSystem::normalizePath(const AsciiString& path) {
+    return TheLocalFileSystem->normalizePath(path);
 }
 
 //============================================================================
 // FileSystem::isPathInDirectory
 //============================================================================
-Bool FileSystem::isPathInDirectory(const AsciiString& testPath, const AsciiString& basePath)
-{
-	AsciiString testPathNormalized = TheFileSystem->normalizePath(testPath);
-	AsciiString basePathNormalized = TheFileSystem->normalizePath(basePath);
+Bool FileSystem::isPathInDirectory(const AsciiString& testPath, const AsciiString& basePath) {
+    AsciiString testPathNormalized = TheFileSystem->normalizePath(testPath);
+    AsciiString basePathNormalized = TheFileSystem->normalizePath(basePath);
 
-	if (basePathNormalized.isEmpty())
-	{
-		DEBUG_CRASH(("Unable to normalize base directory path '%s'.", basePath.str()));
-		return false;
-	}
-	else if (testPathNormalized.isEmpty())
-	{
-		DEBUG_CRASH(("Unable to normalize file path '%s'.", testPath.str()));
-		return false;
-	}
+    if (basePathNormalized.isEmpty()) {
+        DEBUG_CRASH(("Unable to normalize base directory path '%s'.", basePath.str()));
+        return false;
+    } else if (testPathNormalized.isEmpty()) {
+        DEBUG_CRASH(("Unable to normalize file path '%s'.", testPath.str()));
+        return false;
+    }
 
 #ifdef _WIN32
-	const char* pathSep = "\\";
+    const char* pathSep = "\\";
 #else
-	const char* pathSep = "/";
+    const char* pathSep = "/";
 #endif
 
-	if (!basePathNormalized.endsWith(pathSep))
-	{
-		basePathNormalized.concat(pathSep);
-	}
+    if (!basePathNormalized.endsWith(pathSep)) {
+        basePathNormalized.concat(pathSep);
+    }
 
 #ifdef _WIN32
-	if (!testPathNormalized.startsWithNoCase(basePathNormalized))
+    if (!testPathNormalized.startsWithNoCase(basePathNormalized))
 #else
-	if (!testPathNormalized.startsWith(basePathNormalized))
+    if (!testPathNormalized.startsWith(basePathNormalized))
 #endif
-	{
-		return false;
-	}
+    {
+        return false;
+    }
 
-	return true;
+    return true;
 }
 
 //============================================================================
 // FileSystem::removeExtension - Ascii handling variant
 //============================================================================
-bool FileSystem::removeExtension(AsciiString& path)
-{
-	if (const Char* ext = getExtension(path.str()))
-	{
-		path.truncateTo(ext - path.str());
-		return true;
-	}
+bool FileSystem::removeExtension(AsciiString& path) {
+    if (const Char* ext = getExtension(path.str())) {
+        path.truncateTo(ext - path.str());
+        return true;
+    }
 
-	return false;
+    return false;
 }
 
 //============================================================================
 // FileSystem::removeExtension - Unicode handling variant
 //============================================================================
-bool FileSystem::removeExtension(UnicodeString& path)
-{
-	if (const WideChar* ext = getExtension(path.str()))
-	{
-		path.truncateTo(ext - path.str());
-		return true;
-	}
+bool FileSystem::removeExtension(UnicodeString& path) {
+    if (const WideChar* ext = getExtension(path.str())) {
+        path.truncateTo(ext - path.str());
+        return true;
+    }
 
-	return false;
+    return false;
 }
 
 //============================================================================
 // FileSystem::ensureTrailingPathSeparatorInPath
 //============================================================================
-void FileSystem::ensureTrailingPathSeparatorInPath(AsciiString& path)
-{
-	if (path.isNotEmpty() && !isPathSeparator(path.back()))
-	{
-		path.concat(getNativePathSeparator());
-	}
+void FileSystem::ensureTrailingPathSeparatorInPath(AsciiString& path) {
+    if (path.isNotEmpty() && !isPathSeparator(path.back())) {
+        path.concat(getNativePathSeparator());
+    }
 }
 
 //============================================================================
 // FileSystem::makePathKey
 //============================================================================
-Bool FileSystem::makePathKey(Char* key, size_t keySize, const Char* path)
-{
-	DEBUG_ASSERTCRASH(keySize > 0, ("FileSystem::makePathKey - key buffer is empty"));
+Bool FileSystem::makePathKey(Char* key, size_t keySize, const Char* path) {
+    DEBUG_ASSERTCRASH(keySize > 0, ("FileSystem::makePathKey - key buffer is empty"));
 
-	Char* const keyBegin = key;
-	const Char* const keyEnd = key + keySize - 1;
-	const Char* const pairEnd = getPathKeyPairEnd(path);
+    Char* const keyBegin = key;
+    const Char* const keyEnd = key + keySize - 1;
+    const Char* const pairEnd = getPathKeyPairEnd(path);
 
-	for (;;)
-	{
-		const UnsignedByte ch = toPathKeyChar(*path);
+    for (;;) {
+        const UnsignedByte ch = toPathKeyChar(*path);
 
-		if (ch == '\0')
-			break;
+        if (ch == '\0') {
+            break;
+        }
 
-		if (key == keyEnd)
-		{
-			*keyBegin = '\0';
-			return FALSE;
-		}
+        if (key == keyEnd) {
+            *keyBegin = '\0';
+            return FALSE;
+        }
 
-		*key++ = ch;
-		++path;
+        *key++ = ch;
+        ++path;
 
-		if (ch == '\\')
-		{
-			while (path > pairEnd && isPathSeparator(*path))
-				++path;
-		}
-	}
+        if (ch == '\\') {
+            while (path > pairEnd && isPathSeparator(*path)) {
+                ++path;
+            }
+        }
+    }
 
-	*key = '\0';
-	return TRUE;
+    *key = '\0';
+    return TRUE;
 }
 
 //============================================================================
 // FileSystem::comparePath
 //============================================================================
-Int FileSystem::comparePath(const Char* a, const Char* b)
-{
-	const Char* const pairEndA = getPathKeyPairEnd(a);
-	const Char* const pairEndB = getPathKeyPairEnd(b);
+Int FileSystem::comparePath(const Char* a, const Char* b) {
+    const Char* const pairEndA = getPathKeyPairEnd(a);
+    const Char* const pairEndB = getPathKeyPairEnd(b);
 
-	for (;;)
-	{
-		const UnsignedByte ca = toPathKeyChar(*a);
-		const UnsignedByte cb = toPathKeyChar(*b);
+    for (;;) {
+        const UnsignedByte ca = toPathKeyChar(*a);
+        const UnsignedByte cb = toPathKeyChar(*b);
 
-		if (ca != cb || ca == '\0')
-			return (Int)ca - (Int)cb;
+        if (ca != cb || ca == '\0') {
+            return (Int)ca - (Int)cb;
+        }
 
-		++a;
-		++b;
+        ++a;
+        ++b;
 
-		if (ca == '\\')
-		{
-			while (a > pairEndA && isPathSeparator(*a))
-				++a;
-			while (b > pairEndB && isPathSeparator(*b))
-				++b;
-		}
-	}
+        if (ca == '\\') {
+            while (a > pairEndA && isPathSeparator(*a)) {
+                ++a;
+            }
+            while (b > pairEndB && isPathSeparator(*b)) {
+                ++b;
+            }
+        }
+    }
 }

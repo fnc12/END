@@ -28,7 +28,7 @@
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
-#include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
+#include "PreRTS.h"  // This must go first in EVERY cpp file in the GameEngine
 
 #include "Common/INI.h"
 #include "GameClient/Image.h"
@@ -40,52 +40,50 @@
 //-------------------------------------------------------------------------------------------------
 /** Parse mapped image entry */
 //-------------------------------------------------------------------------------------------------
-void INI::parseMappedImageDefinition( INI* ini )
-{
-	// read the name
-	const char* name = ini->getNextToken();
+void INI::parseMappedImageDefinition(INI* ini) {
+    // read the name
+    const char* name = ini->getNextToken();
 
-	//
-	// find existing item if present, note that we do not support overrides
-	// in the images like we do in systems that are more "design" oriented, images
-	// are assets as they are
-	//
-	if( !TheMappedImageCollection )
-	{
-		//We don't need it if we're in the builder... which doesn't have this.
-		return;
-	}
-	Image *image = const_cast<Image*>(TheMappedImageCollection->findImageByName( name ));
-	if(image)
-		DEBUG_ASSERTCRASH(!image->getRawTextureData(), ("We are trying to parse over an existing image that contains a non-null rawTextureData, you should fix that"));
+    //
+    // find existing item if present, note that we do not support overrides
+    // in the images like we do in systems that are more "design" oriented, images
+    // are assets as they are
+    //
+    if (!TheMappedImageCollection) {
+        //We don't need it if we're in the builder... which doesn't have this.
+        return;
+    }
+    Image* image = const_cast<Image*>(TheMappedImageCollection->findImageByName(name));
+    if (image) {
+        DEBUG_ASSERTCRASH(!image->getRawTextureData(),
+                          ("We are trying to parse over an existing image that contains a non-null rawTextureData, you "
+                           "should fix that"));
+    }
 
-	if( image == nullptr )
-	{
+    if (image == nullptr) {
 
-		// image not found, create a new one
-		image = newInstance(Image);
-		image->setName( name );
-		TheMappedImageCollection->addImage(image);
-		DEBUG_ASSERTCRASH( image, ("parseMappedImage: unable to allocate image for '%s'", name) );
+        // image not found, create a new one
+        image = newInstance(Image);
+        image->setName(name);
+        TheMappedImageCollection->addImage(image);
+        DEBUG_ASSERTCRASH(image, ("parseMappedImage: unable to allocate image for '%s'", name));
+    }
 
-	}
+    // GeneralsX @feature fnc12 07/12/2026 A MappedImage block over an image a ModelCameo block made: its texture's now.
+    image->setModelCameo(nullptr);
 
-	// GeneralsX @feature fnc12 07/12/2026 A MappedImage block over an image a ModelCameo block made: its texture's now.
-	image->setModelCameo( nullptr );
-
-	// parse the ini definition
-	ini->initFromINI( image, image->getFieldParse());
-
+    // parse the ini definition
+    ini->initFromINI(image, image->getFieldParse());
 }
 
 //-------------------------------------------------------------------------------------------------
 // GeneralsX @feature fnc12 07/12/2026 Parse a ModelCameo block: a mapped image whose picture is drawn from models
 // (GameClient/ModelCameoCollection.h, docs/WORKDIR/planning/END-SHIPYARD-DESIGN.md 11).
 //-------------------------------------------------------------------------------------------------
-void INI::parseModelCameoDefinition( INI* ini )
-{
-	// Without an image collection (the tools that have none) it is read past like a MappedImage block.
-	if( TheMappedImageCollection == nullptr )
-		return;
-	TheMappedImageCollection->modelCameoCollection().parseDefinition( *ini, *TheMappedImageCollection );
+void INI::parseModelCameoDefinition(INI* ini) {
+    // Without an image collection (the tools that have none) it is read past like a MappedImage block.
+    if (TheMappedImageCollection == nullptr) {
+        return;
+    }
+    TheMappedImageCollection->modelCameoCollection().parseDefinition(*ini, *TheMappedImageCollection);
 }

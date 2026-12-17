@@ -17,10 +17,9 @@
 // - a wrapped chunk whose numbers do not add up (offset and length inside the total, the chunk inside the
 //   count) or whose total is beyond what a map transfer needs (32 MB).
 // A packet the game itself made is always valid, so valid games read exactly what they read before.
-class NetPacketValidator
-{
-public:
-	// `commandType` is the command type before the packet names one (NetPacket::getCommandList starts with 0,
-	// ConstructNetCommandMsgFromRawData with NETCOMMANDTYPE_GAMECOMMAND).
-	Bool isValid(const UnsignedByte *packet, Int length, UnsignedByte commandType) const;
+class NetPacketValidator {
+  public:
+    // `commandType` is the command type before the packet names one (NetPacket::getCommandList starts with 0,
+    // ConstructNetCommandMsgFromRawData with NETCOMMANDTYPE_GAMECOMMAND).
+    Bool isValid(const UnsignedByte* packet, Int length, UnsignedByte commandType) const;
 };

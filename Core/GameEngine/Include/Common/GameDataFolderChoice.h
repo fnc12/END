@@ -25,13 +25,11 @@
 #include <string>
 #include <vector>
 
-struct GameDataFolderChoice
-{
-	std::string zeroHourPath;
-	std::vector<std::string> missingFiles;
+struct GameDataFolderChoice {
+    std::string zeroHourPath;
+    std::vector<std::string> missingFiles;
 
-	bool holdsZeroHourData() const
-	{
-		return !this->zeroHourPath.empty() && this->missingFiles.empty();
-	}
+    bool holdsZeroHourData() const {
+        return !this->zeroHourPath.empty() && this->missingFiles.empty();
+    }
 };

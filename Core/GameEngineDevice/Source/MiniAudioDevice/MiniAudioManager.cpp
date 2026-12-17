@@ -178,8 +178,9 @@ void MiniAudioManager::audioDebugDisplay(DebugDisplayInterface* dd, void*, FILE*
         int i = 0;
         for (it = m_playingSounds.begin(); it != m_playingSounds.end(); ++it) {
             PlayingAudio* playing = *it;
-            if (!playing || !playing->m_audioEventRTS)
+            if (!playing || !playing->m_audioEventRTS) {
                 continue;
+            }
             AsciiString fn = playing->m_audioEventRTS->getFilename();
             fn = fn.reverseFind('\\') + 1;
             Real volume = 100.0f * getEffectiveVolume(playing->m_audioEventRTS);
@@ -256,8 +257,9 @@ void MiniAudioManager::update() {
 // GeneralsX @bugfix elmeriniemela 17/10/2026 Match playing sounds and pending play requests to the audio
 // types in 'which', so that pauseAudio(), resumeAudio() and stopAudio() only affect those types.
 static Bool isEventAffectedBy(AudioEventRTS* event, Bool positional, AudioAffect which) {
-    if (!event || !event->getAudioEventInfo())
+    if (!event || !event->getAudioEventInfo()) {
         return FALSE;
+    }
 
     switch (event->getAudioEventInfo()->m_soundType) {
         case AT_Music:
@@ -265,15 +267,17 @@ static Bool isEventAffectedBy(AudioEventRTS* event, Bool positional, AudioAffect
         case AT_Streaming:
             return BitIsSet(which, AudioAffect_Speech);
         default:
-            if (positional)
+            if (positional) {
                 return BitIsSet(which, AudioAffect_Sound3D);
+            }
             return BitIsSet(which, AudioAffect_Sound);
     }
 }
 
 static Bool isAffectedBy(PlayingAudio* playing, AudioAffect which) {
-    if (!playing || !playing->m_audioEventRTS)
+    if (!playing || !playing->m_audioEventRTS) {
         return FALSE;
+    }
     return isEventAffectedBy(playing->m_audioEventRTS.Peek(), playing->m_type == PAT_3DSample, which);
 }
 
@@ -284,8 +288,9 @@ void MiniAudioManager::stopAudio(AudioAffect which) {
     // GeneralsX @bugfix elmeriniemela 17/10/2026 Like the Miles backend, stop the sounds that are playing now.
     // Stopping the whole sound group would also silence every sound started later.
     for (auto it = m_playingSounds.begin(); it != m_playingSounds.end(); ++it) {
-        if (isAffectedBy(*it, which))
+        if (isAffectedBy(*it, which)) {
             (*it)->m_requestStop = true;
+        }
     }
 }
 
@@ -297,8 +302,9 @@ void MiniAudioManager::pauseAudio(AudioAffect which) {
     // now. Sounds started while the game is paused (for example the buttons of the pause menu) still play.
     for (auto it = m_playingSounds.begin(); it != m_playingSounds.end(); ++it) {
         PlayingAudio* playing = *it;
-        if (!isAffectedBy(playing, which) || !playing->m_sound || playing->m_paused)
+        if (!isAffectedBy(playing, which) || !playing->m_sound || playing->m_paused) {
             continue;
+        }
         if (ma_sound_is_playing(playing->m_sound)) {
             ma_sound_stop(playing->m_sound);
             playing->m_paused = true;
@@ -327,20 +333,25 @@ void MiniAudioManager::resumeAudio(AudioAffect which) {
     // GeneralsX @bugfix elmeriniemela 17/10/2026 Restart the sounds that pauseAudio() paused.
     for (auto it = m_playingSounds.begin(); it != m_playingSounds.end(); ++it) {
         PlayingAudio* playing = *it;
-        if (!isAffectedBy(playing, which) || !playing->m_sound || !playing->m_paused)
+        if (!isAffectedBy(playing, which) || !playing->m_sound || !playing->m_paused) {
             continue;
+        }
         ma_sound_start(playing->m_sound);
         playing->m_paused = false;
     }
 
-    if (BitIsSet(which, AudioAffect_Sound))
+    if (BitIsSet(which, AudioAffect_Sound)) {
         ma_sound_group_start(&m_soundGroup);
-    if (BitIsSet(which, AudioAffect_Sound3D))
+    }
+    if (BitIsSet(which, AudioAffect_Sound3D)) {
         ma_sound_group_start(&m_sound3DGroup);
-    if (BitIsSet(which, AudioAffect_Speech))
+    }
+    if (BitIsSet(which, AudioAffect_Speech)) {
         ma_sound_group_start(&m_speechGroup);
-    if (BitIsSet(which, AudioAffect_Music))
+    }
+    if (BitIsSet(which, AudioAffect_Music)) {
         ma_sound_group_start(&m_musicGroup);
+    }
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -380,8 +391,9 @@ void MiniAudioManager::playAudioEvent(AudioRequest* req) {
     if (handleToKill) {
         for (it = m_playingSounds.begin(); it != m_playingSounds.end(); ++it) {
             PlayingAudio* playing = (*it);
-            if (!playing)
+            if (!playing) {
                 continue;
+            }
             if (playing->m_audioEventRTS && playing->m_audioEventRTS->getPlayingHandle() == handleToKill) {
                 releasePlayingAudio(playing);
                 m_playingSounds.erase(it);
@@ -440,8 +452,9 @@ void MiniAudioManager::playAudioEvent(AudioRequest* req) {
     int bytesPerSample = 0;
 
     auto onFrame = [&](AVFrame* frame, int stream_idx, int stream_type, void* user_data) {
-        if (stream_type != AVMEDIA_TYPE_AUDIO)
+        if (stream_type != AVMEDIA_TYPE_AUDIO) {
             return;
+        }
 
         sampleRate = frame->sample_rate;
         channels = frame->ch_layout.nb_channels;
@@ -452,8 +465,9 @@ void MiniAudioManager::playAudioEvent(AudioRequest* req) {
                                                          frame->nb_samples,
                                                          static_cast<AVSampleFormat>(frame->format),
                                                          1);
-        if (frameSize <= 0)
+        if (frameSize <= 0) {
             return;
+        }
 
         if (av_sample_fmt_is_planar(static_cast<AVSampleFormat>(frame->format))) {
             // Interleave planar audio
@@ -486,12 +500,13 @@ void MiniAudioManager::playAudioEvent(AudioRequest* req) {
 
     // Map FFmpeg bytes-per-sample to miniaudio format
     ma_format maFmt = ma_format_unknown;
-    if (bytesPerSample == 1)
+    if (bytesPerSample == 1) {
         maFmt = ma_format_u8;
-    else if (bytesPerSample == 2)
+    } else if (bytesPerSample == 2) {
         maFmt = ma_format_s16;
-    else if (bytesPerSample == 4)
+    } else if (bytesPerSample == 4) {
         maFmt = ma_format_f32;
+    }
 
     if (maFmt == ma_format_unknown) {
         DEBUG_LOG(("MiniAudio: Unsupported format (%d bps) for: %s\n", bytesPerSample, fileToPlay.str()));
@@ -609,15 +624,17 @@ void MiniAudioManager::stopAudioEvent(AudioHandle handle) {
     if (handle == AHSV_StopTheMusic || handle == AHSV_StopTheMusicFade) {
         for (it = m_playingSounds.begin(); it != m_playingSounds.end(); ++it) {
             PlayingAudio* audio = (*it);
-            if (!audio || !audio->m_audioEventRTS)
+            if (!audio || !audio->m_audioEventRTS) {
                 continue;
+            }
 
             const AudioEventInfo* stopInfo = audio->m_audioEventRTS->getAudioEventInfo();
             if (stopInfo && stopInfo->m_soundType == AT_Music) {
-                if (handle == AHSV_StopTheMusicFade)
+                if (handle == AHSV_StopTheMusicFade) {
                     m_fadingAudio.push_back(audio);
-                else
+                } else {
                     releasePlayingAudio(audio);
+                }
                 m_playingSounds.erase(it);
                 break;
             }
@@ -627,8 +644,9 @@ void MiniAudioManager::stopAudioEvent(AudioHandle handle) {
     // Find and mark the audio event for stopping
     for (it = m_playingSounds.begin(); it != m_playingSounds.end(); ++it) {
         PlayingAudio* audio = (*it);
-        if (!audio || !audio->m_audioEventRTS)
+        if (!audio || !audio->m_audioEventRTS) {
             continue;
+        }
         if (audio->m_audioEventRTS->getPlayingHandle() == handle) {
             audio->m_requestStop = true;
             break;
@@ -654,8 +672,9 @@ void MiniAudioManager::killAudioEventImmediately(AudioHandle audioEvent) {
     std::list<PlayingAudio*>::iterator it;
     for (it = m_playingSounds.begin(); it != m_playingSounds.end(); it++) {
         PlayingAudio* audio = (*it);
-        if (!audio)
+        if (!audio) {
             continue;
+        }
         if (audio->m_audioEventRTS && audio->m_audioEventRTS->getPlayingHandle() == audioEvent) {
             releasePlayingAudio(audio);
             m_playingSounds.erase(it);
@@ -695,8 +714,9 @@ void MiniAudioManager::releaseMiniAudioHandles(PlayingAudio* release) {
 
 //-------------------------------------------------------------------------------------------------
 void MiniAudioManager::releasePlayingAudio(PlayingAudio* release) {
-    if (!release)
+    if (!release) {
         return;
+    }
 
     const AudioEventInfo* releaseInfo =
         release->m_audioEventRTS ? release->m_audioEventRTS->getAudioEventInfo() : nullptr;
@@ -704,8 +724,9 @@ void MiniAudioManager::releasePlayingAudio(PlayingAudio* release) {
     // GeneralsX @bugfix elmeriniemela 17/10/2026 Allow speech again once the uninterruptible speech that
     // disallowed it is released. notifyOfAudioCompletion() is never called for finished sounds in this backend.
     if (releaseInfo && releaseInfo->m_soundType == AT_Streaming && getDisallowSpeech() &&
-        release->m_audioEventRTS->getUninterruptible())
+        release->m_audioEventRTS->getUninterruptible()) {
         setDisallowSpeech(FALSE);
+    }
 
     if (releaseInfo && releaseInfo->m_soundType == AT_SoundEffect && release->m_sound) {
         if (release->m_type == PAT_Sample) {
@@ -729,22 +750,25 @@ void MiniAudioManager::stopAllAudioImmediately(void) {
     for (it = m_playingSounds.begin(); it != m_playingSounds.end();) {
         playing = *it;
         it = m_playingSounds.erase(it);  // advance before release
-        if (playing)
+        if (playing) {
             releasePlayingAudio(playing);
+        }
     }
 
     for (it = m_fadingAudio.begin(); it != m_fadingAudio.end();) {
         playing = *it;
         it = m_fadingAudio.erase(it);
-        if (playing)
+        if (playing) {
             releasePlayingAudio(playing);
+        }
     }
 
     for (it = m_stoppedAudio.begin(); it != m_stoppedAudio.end();) {
         playing = *it;
         it = m_stoppedAudio.erase(it);
-        if (playing)
+        if (playing) {
             releasePlayingAudio(playing);
+        }
     }
 }
 
@@ -757,8 +781,9 @@ void MiniAudioManager::freeAllMiniAudioHandles(void) {
 
 //-------------------------------------------------------------------------------------------------
 void MiniAudioManager::adjustPlayingVolume(PlayingAudio* audio) {
-    if (!audio || !audio->m_audioEventRTS || !audio->m_sound)
+    if (!audio || !audio->m_audioEventRTS || !audio->m_sound) {
         return;
+    }
 
     Real desiredVolume = audio->m_audioEventRTS->getVolume() * audio->m_audioEventRTS->getVolumeShift();
     if (audio->m_type == PAT_Sample) {
@@ -767,10 +792,11 @@ void MiniAudioManager::adjustPlayingVolume(PlayingAudio* audio) {
         ma_sound_set_volume(audio->m_sound, m_sound3DVolume * desiredVolume);
     } else if (audio->m_type == PAT_Stream) {
         const AudioEventInfo* info = audio->m_audioEventRTS->getAudioEventInfo();
-        if (info && info->m_soundType == AT_Music)
+        if (info && info->m_soundType == AT_Music) {
             ma_sound_set_volume(audio->m_sound, m_musicVolume * desiredVolume);
-        else
+        } else {
             ma_sound_set_volume(audio->m_sound, m_speechVolume * desiredVolume);
+        }
     }
 }
 
@@ -836,11 +862,13 @@ Bool MiniAudioManager::isMusicPlaying(void) const {
     // stopped, so check for a music track that is actually playing.
     for (auto it = m_playingSounds.begin(); it != m_playingSounds.end(); ++it) {
         PlayingAudio* playing = *it;
-        if (!playing || !playing->m_sound || playing->m_paused || playing->m_requestStop)
+        if (!playing || !playing->m_sound || playing->m_paused || playing->m_requestStop) {
             continue;
+        }
         const AudioEventInfo* info = playing->m_audioEventRTS ? playing->m_audioEventRTS->getAudioEventInfo() : nullptr;
-        if (info && info->m_soundType == AT_Music && ma_sound_is_playing(playing->m_sound))
+        if (info && info->m_soundType == AT_Music && ma_sound_is_playing(playing->m_sound)) {
             return TRUE;
+        }
     }
     return FALSE;
 }
@@ -853,14 +881,17 @@ Bool MiniAudioManager::isMusicPlaying(void) const {
 Bool MiniAudioManager::hasMusicTrackCompleted(const AsciiString& trackName, Int numberOfTimes) const {
     for (auto it = m_playingSounds.begin(); it != m_playingSounds.end(); ++it) {
         const PlayingAudio* playing = *it;
-        if (!playing || !playing->m_sound || playing->m_requestStop || !playing->m_audioEventRTS)
+        if (!playing || !playing->m_sound || playing->m_requestStop || !playing->m_audioEventRTS) {
             continue;
+        }
         const AudioEventInfo* info = playing->m_audioEventRTS->getAudioEventInfo();
-        if (!info || info->m_soundType != AT_Music || playing->m_audioEventRTS->getEventName() != trackName)
+        if (!info || info->m_soundType != AT_Music || playing->m_audioEventRTS->getEventName() != trackName) {
             continue;
+        }
         float lengthSeconds = 0.0f;
-        if (ma_sound_get_length_in_seconds(playing->m_sound, &lengthSeconds) != MA_SUCCESS || lengthSeconds <= 0.0f)
+        if (ma_sound_get_length_in_seconds(playing->m_sound, &lengthSeconds) != MA_SUCCESS || lengthSeconds <= 0.0f) {
             return FALSE;
+        }
         const double playedSeconds = ma_sound_get_time_in_milliseconds(playing->m_sound) / 1000.0;
         return playedSeconds >= double(lengthSeconds) * numberOfTimes;
     }
@@ -870,10 +901,12 @@ Bool MiniAudioManager::hasMusicTrackCompleted(const AsciiString& trackName, Int 
 //-------------------------------------------------------------------------------------------------
 AsciiString MiniAudioManager::getMusicTrackName(void) const {
     for (auto ait = m_audioRequests.begin(); ait != m_audioRequests.end(); ++ait) {
-        if ((*ait)->m_request != AR_Play || !(*ait)->m_pendingEvent)
+        if ((*ait)->m_request != AR_Play || !(*ait)->m_pendingEvent) {
             continue;
-        if ((*ait)->m_pendingEvent->getAudioEventInfo()->m_soundType == AT_Music)
+        }
+        if ((*ait)->m_pendingEvent->getAudioEventInfo()->m_soundType == AT_Music) {
             return (*ait)->m_pendingEvent->getEventName();
+        }
     }
     for (auto it = m_playingSounds.begin(); it != m_playingSounds.end(); ++it) {
         PlayingAudio* playing = *it;
@@ -991,13 +1024,15 @@ void MiniAudioManager::closeDevice(void) {
 Bool MiniAudioManager::isCurrentlyPlaying(AudioHandle handle) {
     for (auto it = m_playingSounds.begin(); it != m_playingSounds.end(); ++it) {
         PlayingAudio* playing = *it;
-        if (playing && playing->m_audioEventRTS && playing->m_audioEventRTS->getPlayingHandle() == handle)
+        if (playing && playing->m_audioEventRTS && playing->m_audioEventRTS->getPlayingHandle() == handle) {
             return true;
+        }
     }
     for (auto ait = m_audioRequests.begin(); ait != m_audioRequests.end(); ++ait) {
         AudioRequest* req = *ait;
-        if (req && req->m_pendingEvent && req->m_pendingEvent->getPlayingHandle() == handle)
+        if (req && req->m_pendingEvent && req->m_pendingEvent->getPlayingHandle() == handle) {
             return true;
+        }
     }
     return false;
 }
@@ -1007,21 +1042,26 @@ void MiniAudioManager::notifyOfAudioCompletion(UnsignedInt audioCompleted, Unsig
     // GeneralsX @bugfix meerzulee 19/07/2026 FP env guard for audio entry point (see #215)
     ScopedFPUGuard fpuGuard;
     PlayingAudio* playing = findPlayingAudioFrom(audioCompleted, flags);
-    if (!playing)
+    if (!playing) {
         return;
-    if (!playing->m_audioEventRTS || !playing->m_audioEventRTS->getAudioEventInfo())
+    }
+    if (!playing->m_audioEventRTS || !playing->m_audioEventRTS->getAudioEventInfo()) {
         return;
+    }
 
-    if (getDisallowSpeech() && playing->m_audioEventRTS->getAudioEventInfo()->m_soundType == AT_Streaming)
+    if (getDisallowSpeech() && playing->m_audioEventRTS->getAudioEventInfo()->m_soundType == AT_Streaming) {
         setDisallowSpeech(FALSE);
+    }
 
     if (playing->m_audioEventRTS->getAudioEventInfo()->m_control & AC_LOOP) {
-        if (playing->m_audioEventRTS->getNextPlayPortion() == PP_Attack)
+        if (playing->m_audioEventRTS->getNextPlayPortion() == PP_Attack) {
             playing->m_audioEventRTS->setNextPlayPortion(PP_Sound);
+        }
         if (playing->m_audioEventRTS->getNextPlayPortion() == PP_Sound) {
             playing->m_audioEventRTS->decreaseLoopCount();
-            if (startNextLoop(playing))
+            if (startNextLoop(playing)) {
                 return;
+            }
         }
     }
 }
@@ -1031,8 +1071,9 @@ PlayingAudio* MiniAudioManager::findPlayingAudioFrom(UnsignedInt audioCompleted,
     ma_sound* sound = (ma_sound*)audioCompleted;
     for (auto it = m_playingSounds.begin(); it != m_playingSounds.end(); ++it) {
         PlayingAudio* playing = *it;
-        if (playing && playing->m_sound == sound)
+        if (playing && playing->m_sound == sound) {
             return playing;
+        }
     }
     return NULL;
 }
@@ -1044,16 +1085,18 @@ UnsignedInt MiniAudioManager::getProviderCount(void) const {
 
 //-------------------------------------------------------------------------------------------------
 AsciiString MiniAudioManager::getProviderName(UnsignedInt providerNum) const {
-    if (isOn(AudioAffect_Sound3D) && providerNum < m_playbackDeviceCount)
+    if (isOn(AudioAffect_Sound3D) && providerNum < m_playbackDeviceCount) {
         return m_playbackDevices[providerNum].name;
+    }
     return AsciiString::TheEmptyString;
 }
 
 //-------------------------------------------------------------------------------------------------
 UnsignedInt MiniAudioManager::getProviderIndex(AsciiString providerName) const {
     for (UnsignedInt i = 0; i < m_playbackDeviceCount; ++i) {
-        if (providerName == m_playbackDevices[i].name)
+        if (providerName == m_playbackDevices[i].name) {
             return i;
+        }
     }
     return PROVIDER_ERROR;
 }
@@ -1107,18 +1150,21 @@ UnsignedInt MiniAudioManager::getNumStreams(void) const {
 //-------------------------------------------------------------------------------------------------
 Bool MiniAudioManager::doesViolateLimit(AudioEventRTS* event) const {
     Int limit = event->getAudioEventInfo()->m_limit;
-    if (limit == 0)
+    if (limit == 0) {
         return false;
+    }
 
     Int totalCount = 0;
     Int totalRequestCount = 0;
 
     for (auto it = m_playingSounds.begin(); it != m_playingSounds.end(); ++it) {
-        if (!(*it)->m_audioEventRTS)
+        if (!(*it)->m_audioEventRTS) {
             continue;
+        }
         if ((*it)->m_audioEventRTS->getEventName() == event->getEventName()) {
-            if (totalCount == 0)
+            if (totalCount == 0) {
                 event->setHandleToKill((*it)->m_audioEventRTS->getPlayingHandle());
+            }
             ++totalCount;
         }
     }
@@ -1151,24 +1197,29 @@ Bool MiniAudioManager::doesViolateLimit(AudioEventRTS* event) const {
 //-------------------------------------------------------------------------------------------------
 Bool MiniAudioManager::isPlayingAlready(AudioEventRTS* event) const {
     for (auto it = m_playingSounds.begin(); it != m_playingSounds.end(); ++it) {
-        if (!(*it)->m_audioEventRTS)
+        if (!(*it)->m_audioEventRTS) {
             continue;
-        if ((*it)->m_audioEventRTS->getEventName() == event->getEventName())
+        }
+        if ((*it)->m_audioEventRTS->getEventName() == event->getEventName()) {
             return true;
+        }
     }
     return false;
 }
 
 //-------------------------------------------------------------------------------------------------
 Bool MiniAudioManager::isObjectPlayingVoice(UnsignedInt objID) const {
-    if (objID == 0)
+    if (objID == 0) {
         return false;
+    }
     for (auto it = m_playingSounds.begin(); it != m_playingSounds.end(); ++it) {
-        if (!(*it)->m_audioEventRTS)
+        if (!(*it)->m_audioEventRTS) {
             continue;
+        }
         const AudioEventInfo* info = (*it)->m_audioEventRTS->getAudioEventInfo();
-        if (info && (*it)->m_audioEventRTS->getObjectID() == objID && (info->m_type & ST_VOICE))
+        if (info && (*it)->m_audioEventRTS->getObjectID() == objID && (info->m_type & ST_VOICE)) {
             return true;
+        }
     }
     return false;
 }
@@ -1176,8 +1227,9 @@ Bool MiniAudioManager::isObjectPlayingVoice(UnsignedInt objID) const {
 //-------------------------------------------------------------------------------------------------
 AudioEventRTS* MiniAudioManager::findLowestPrioritySound(AudioEventRTS* event) {
     AudioPriority priority = event->getAudioEventInfo()->m_priority;
-    if (priority == AP_LOWEST)
+    if (priority == AP_LOWEST) {
         return NULL;
+    }
 
     AudioEventRTS* lowestPriorityEvent = NULL;
     AudioPriority lowestPriority = AP_LOWEST;
@@ -1187,21 +1239,25 @@ AudioEventRTS* MiniAudioManager::findLowestPrioritySound(AudioEventRTS* event) {
     const PlayingAudioType wantedType = event->isPositionalAudio() ? PAT_3DSample : PAT_Sample;
 
     for (auto it = m_playingSounds.begin(); it != m_playingSounds.end(); ++it) {
-        if ((*it)->m_type != wantedType)
+        if ((*it)->m_type != wantedType) {
             continue;
+        }
         AudioEventRTS* itEvent = (*it)->m_audioEventRTS.Peek();
-        if (!itEvent)
+        if (!itEvent) {
             continue;
+        }
         const AudioEventInfo* itInfo = itEvent->getAudioEventInfo();
-        if (!itInfo)
+        if (!itInfo) {
             continue;
+        }
         AudioPriority itPriority = itInfo->m_priority;
         if (itPriority < priority) {
             if (!lowestPriorityEvent || lowestPriority > itPriority) {
                 lowestPriorityEvent = itEvent;
                 lowestPriority = itPriority;
-                if (lowestPriority == AP_LOWEST)
+                if (lowestPriority == AP_LOWEST) {
                     return lowestPriorityEvent;
+                }
             }
         }
     }
@@ -1211,18 +1267,21 @@ AudioEventRTS* MiniAudioManager::findLowestPrioritySound(AudioEventRTS* event) {
 //-------------------------------------------------------------------------------------------------
 Bool MiniAudioManager::isPlayingLowerPriority(AudioEventRTS* event) const {
     AudioPriority priority = event->getAudioEventInfo()->m_priority;
-    if (priority == AP_LOWEST)
+    if (priority == AP_LOWEST) {
         return false;
+    }
 
     // GeneralsX @bugfix elmeriniemela 17/10/2026 m_playingSounds also holds music and speech. Like the
     // Miles backend, only replace sound effects of the same kind (2D or 3D) as the new sound.
     const PlayingAudioType wantedType = event->isPositionalAudio() ? PAT_3DSample : PAT_Sample;
 
     for (auto it = m_playingSounds.begin(); it != m_playingSounds.end(); ++it) {
-        if ((*it)->m_type != wantedType)
+        if ((*it)->m_type != wantedType) {
             continue;
-        if (!(*it)->m_audioEventRTS)
+        }
+        if (!(*it)->m_audioEventRTS) {
             continue;
+        }
         const AudioEventInfo* info = (*it)->m_audioEventRTS->getAudioEventInfo();
         if (info && info->m_priority < priority) {
             event->setHandleToKill((*it)->m_audioEventRTS->getPlayingHandle());
@@ -1237,13 +1296,15 @@ Bool MiniAudioManager::killLowestPrioritySoundImmediately(AudioEventRTS* event) 
     // GeneralsX @bugfix meerzulee 19/07/2026 FP env guard for audio entry point (see #215)
     ScopedFPUGuard fpuGuard;
     AudioEventRTS* lowestPriorityEvent = findLowestPrioritySound(event);
-    if (!lowestPriorityEvent)
+    if (!lowestPriorityEvent) {
         return FALSE;
+    }
 
     for (auto it = m_playingSounds.begin(); it != m_playingSounds.end(); ++it) {
         PlayingAudio* playing = (*it);
-        if (!playing)
+        if (!playing) {
             continue;
+        }
         if (playing->m_audioEventRTS && playing->m_audioEventRTS.Peek() == lowestPriorityEvent) {
             releasePlayingAudio(playing);
             m_playingSounds.erase(it);
@@ -1310,8 +1371,9 @@ void MiniAudioManager::processRequestList(void) {
             continue;
         }
 
-        if (!req->m_requiresCheckForSample || checkForSample(req))
+        if (!req->m_requiresCheckForSample || checkForSample(req)) {
             processRequest(req);
+        }
 
         deleteInstance(req);
         it = m_audioRequests.erase(it);
@@ -1329,8 +1391,9 @@ void MiniAudioManager::processPlayingList(void) {
 
         // Check if sound was explicitly marked to stop
         if (playing->m_requestStop) {
-            if (playing->m_sound)
+            if (playing->m_sound) {
                 ma_sound_stop(playing->m_sound);
+            }
             it = m_playingSounds.erase(it);
             releasePlayingAudio(playing);
             continue;
@@ -1388,8 +1451,9 @@ void MiniAudioManager::processFadingList(void) {
         Real volume = getEffectiveVolume(playing->m_audioEventRTS.Peek());
         volume *= (1.0f - 1.0f * playing->m_framesFaded / getAudioSettings()->m_fadeAudioFrames);
 
-        if (playing->m_sound)
+        if (playing->m_sound) {
             ma_sound_set_volume(playing->m_sound, volume);
+        }
 
         ++it;
     }
@@ -1400,36 +1464,43 @@ void MiniAudioManager::processStoppedList(void) {
     for (auto it = m_stoppedAudio.begin(); it != m_stoppedAudio.end();) {
         PlayingAudio* playing = *it;
         it = m_stoppedAudio.erase(it);
-        if (playing)
+        if (playing) {
             releasePlayingAudio(playing);
+        }
     }
 }
 
 //-------------------------------------------------------------------------------------------------
 Bool MiniAudioManager::shouldProcessRequestThisFrame(AudioRequest* req) const {
-    if (!req->m_pendingEvent)
+    if (!req->m_pendingEvent) {
         return true;
-    if (req->m_pendingEvent->getDelay() < MSEC_PER_LOGICFRAME_REAL)
+    }
+    if (req->m_pendingEvent->getDelay() < MSEC_PER_LOGICFRAME_REAL) {
         return true;
+    }
     return false;
 }
 
 //-------------------------------------------------------------------------------------------------
 void MiniAudioManager::adjustRequest(AudioRequest* req) {
-    if (!req->m_pendingEvent)
+    if (!req->m_pendingEvent) {
         return;
+    }
     req->m_pendingEvent->decrementDelay(MSEC_PER_LOGICFRAME_REAL);
     req->m_requiresCheckForSample = true;
 }
 
 //-------------------------------------------------------------------------------------------------
 Bool MiniAudioManager::checkForSample(AudioRequest* req) {
-    if (!req->m_pendingEvent)
+    if (!req->m_pendingEvent) {
         return true;
-    if (req->m_pendingEvent->getAudioEventInfo() == NULL)
+    }
+    if (req->m_pendingEvent->getAudioEventInfo() == NULL) {
         getInfoForAudioEvent(req->m_pendingEvent.Peek());
-    if (req->m_pendingEvent->getAudioEventInfo()->m_type != AT_SoundEffect)
+    }
+    if (req->m_pendingEvent->getAudioEventInfo()->m_type != AT_SoundEffect) {
         return true;
+    }
     return m_sound->canPlayNow(req->m_pendingEvent.Peek());
 }
 
@@ -1447,8 +1518,9 @@ void MiniAudioManager::setSpeakerSurround(Bool surround) {
 Real MiniAudioManager::getFileLengthMS(AsciiString strToLoad) const {
     // GeneralsX @bugfix meerzulee 19/07/2026 FP env guard for audio entry point (see #215)
     ScopedFPUGuard fpuGuard;
-    if (strToLoad.isEmpty())
+    if (strToLoad.isEmpty()) {
         return 0.0f;
+    }
 
     static ma_vfs_callbacks vfs = {};
     vfs.onOpen = vfsFileOpen;
@@ -1461,8 +1533,9 @@ Real MiniAudioManager::getFileLengthMS(AsciiString strToLoad) const {
     ma_decoder decoder;
     ma_decoder_config config = ma_decoder_config_init_default();
     ma_result result = ma_decoder_init_vfs((ma_vfs*)&vfs, strToLoad.str(), &config, &decoder);
-    if (result != MA_SUCCESS)
+    if (result != MA_SUCCESS) {
         return 0.0f;
+    }
 
     ma_uint64 lengthInFrames;
     result = ma_decoder_get_length_in_pcm_frames(&decoder, &lengthInFrames);
@@ -1472,8 +1545,9 @@ Real MiniAudioManager::getFileLengthMS(AsciiString strToLoad) const {
     }
 
     ma_uint32 sampleRate = decoder.outputSampleRate;
-    if (sampleRate == 0)
+    if (sampleRate == 0) {
         sampleRate = 44100;
+    }
     float lengthMS = (float)lengthInFrames / (float)sampleRate * 1000.0f;
 
     ma_decoder_uninit(&decoder);
@@ -1489,10 +1563,12 @@ void MiniAudioManager::closeAnySamplesUsingFile(const void* fileToClose) {
 
 //-------------------------------------------------------------------------------------------------
 Bool MiniAudioManager::startNextLoop(PlayingAudio* looping) {
-    if (looping->m_requestStop)
+    if (looping->m_requestStop) {
         return false;
-    if (!looping->m_audioEventRTS->hasMoreLoops())
+    }
+    if (!looping->m_audioEventRTS->hasMoreLoops()) {
         return false;
+    }
 
     looping->m_audioEventRTS->generateFilename();
 
@@ -1513,8 +1589,9 @@ Bool MiniAudioManager::startNextLoop(PlayingAudio* looping) {
 
     AsciiString fileToPlay = looping->m_audioEventRTS->getFilename();
     ma_uint32 flags = MA_SOUND_FLAG_NO_SPATIALIZATION | MA_SOUND_FLAG_NO_PITCH;
-    if (looping->m_type == PAT_3DSample)
+    if (looping->m_type == PAT_3DSample) {
         flags = 0;
+    }
 
     ma_result result = ma_sound_init_from_file(&m_engine,
                                                fileToPlay.str(),
@@ -1549,8 +1626,9 @@ void MiniAudioManager::setDeviceListenerPosition(void) {
 
 //-------------------------------------------------------------------------------------------------
 const Coord3D* MiniAudioManager::getCurrentPositionFromEvent(AudioEventRTS* event) {
-    if (!event->isPositionalAudio())
+    if (!event->isPositionalAudio()) {
         return NULL;
+    }
     return event->getCurrentPosition();
 }
 
@@ -1562,18 +1640,20 @@ Bool MiniAudioManager::isOnScreen(const Coord3D* pos) const {
 
 //-------------------------------------------------------------------------------------------------
 Real MiniAudioManager::getEffectiveVolume(AudioEventRTS* event) const {
-    if (!event)
+    if (!event) {
         return 0.0f;
+    }
     Real volume = event->getVolume() * event->getVolumeShift();
     const AudioEventInfo* evInfo = event->getAudioEventInfo();
-    if (evInfo && evInfo->m_soundType == AT_Music)
+    if (evInfo && evInfo->m_soundType == AT_Music) {
         volume *= m_musicVolume;
-    else if (evInfo && evInfo->m_soundType == AT_Streaming)
+    } else if (evInfo && evInfo->m_soundType == AT_Streaming) {
         volume *= m_speechVolume;
-    else if (event->isPositionalAudio())
+    } else if (event->isPositionalAudio()) {
         volume *= m_sound3DVolume;
-    else
+    } else {
         volume *= m_soundVolume;
+    }
     return volume;
 }
 
@@ -1617,16 +1697,19 @@ void MiniAudioManager::friend_forcePlayAudioEventRTS(const AudioEventRTS* eventT
 
     switch (eventToPlay->getAudioEventInfo()->m_soundType) {
         case AT_Music:
-            if (!isOn(AudioAffect_Music))
+            if (!isOn(AudioAffect_Music)) {
                 return;
+            }
             break;
         case AT_SoundEffect:
-            if (!isOn(AudioAffect_Sound) || !isOn(AudioAffect_Sound3D))
+            if (!isOn(AudioAffect_Sound) || !isOn(AudioAffect_Sound3D)) {
                 return;
+            }
             break;
         case AT_Streaming:
-            if (!isOn(AudioAffect_Speech))
+            if (!isOn(AudioAffect_Speech)) {
                 return;
+            }
             break;
     }
 
@@ -1649,12 +1732,14 @@ void MiniAudioManager::friend_forcePlayAudioEventRTS(const AudioEventRTS* eventT
 #if defined(_DEBUG) || defined(_INTERNAL)
 //-------------------------------------------------------------------------------------------------
 void MiniAudioManager::dumpAllAssetsUsed() {
-    if (!TheGlobalData->m_preloadReport)
+    if (!TheGlobalData->m_preloadReport) {
         return;
+    }
 
     FILE* logfile = fopen("PreloadedAssets.txt", "a+");
-    if (!logfile)
+    if (!logfile) {
         return;
+    }
 
     fprintf(logfile, "\nAudio Asset Report - BEGIN\n");
     {
@@ -1669,24 +1754,30 @@ void MiniAudioManager::dumpAllAssetsUsed() {
                 continue;
             }
 
-            for (auto asIt = aei->m_attackSounds.begin(); asIt != aei->m_attackSounds.end(); ++asIt)
+            for (auto asIt = aei->m_attackSounds.begin(); asIt != aei->m_attackSounds.end(); ++asIt) {
                 usedFiles.push_back(*asIt);
-            for (auto asIt = aei->m_sounds.begin(); asIt != aei->m_sounds.end(); ++asIt)
+            }
+            for (auto asIt = aei->m_sounds.begin(); asIt != aei->m_sounds.end(); ++asIt) {
                 usedFiles.push_back(*asIt);
-            for (auto asIt = aei->m_decaySounds.begin(); asIt != aei->m_decaySounds.end(); ++asIt)
+            }
+            for (auto asIt = aei->m_decaySounds.begin(); asIt != aei->m_decaySounds.end(); ++asIt) {
                 usedFiles.push_back(*asIt);
-            if (!aei->m_filename.isEmpty())
+            }
+            if (!aei->m_filename.isEmpty()) {
                 usedFiles.push_back(aei->m_filename);
+            }
         }
 
         fprintf(logfile, "\nMissing events - BEGIN\n");
-        for (auto& s: missingEvents)
+        for (auto& s: missingEvents) {
             fprintf(logfile, "%s\n", s.str());
+        }
         fprintf(logfile, "\nMissing events - END\n");
 
         fprintf(logfile, "\nFiles Used - BEGIN\n");
-        for (auto& s: usedFiles)
+        for (auto& s: usedFiles) {
             fprintf(logfile, "%s\n", s.str());
+        }
         fprintf(logfile, "\nFiles Used - END\n");
     }
     fprintf(logfile, "\nAudio Asset Report - END\n");
@@ -1716,8 +1807,9 @@ static ma_result vfsFileOpen(ma_vfs* pVFS, const char* filename, ma_uint32 mode,
 static ma_result vfsFileClose(ma_vfs* pVFS, ma_vfs_file file) {
     VFSFileHandle* handle = (VFSFileHandle*)file;
     if (handle) {
-        if (handle->file)
+        if (handle->file) {
             handle->file->close();
+        }
         delete handle;
     }
     return MA_SUCCESS;
@@ -1725,34 +1817,39 @@ static ma_result vfsFileClose(ma_vfs* pVFS, ma_vfs_file file) {
 
 static ma_result vfsFileInfo(ma_vfs* pVFS, ma_vfs_file file, ma_file_info* pInfo) {
     VFSFileHandle* handle = (VFSFileHandle*)file;
-    if (!handle || !handle->file)
+    if (!handle || !handle->file) {
         return MA_ERROR;
+    }
     pInfo->sizeInBytes = handle->file->size();
     return MA_SUCCESS;
 }
 
 static ma_result vfsFileRead(ma_vfs* pVFS, ma_vfs_file file, void* pBuffer, size_t bytesToRead, size_t* pBytesRead) {
     VFSFileHandle* handle = (VFSFileHandle*)file;
-    if (!handle || !handle->file)
+    if (!handle || !handle->file) {
         return MA_ERROR;
+    }
     Int bytesRead = handle->file->read(pBuffer, (Int)bytesToRead);
-    if (pBytesRead)
+    if (pBytesRead) {
         *pBytesRead = (size_t)(bytesRead < 0 ? 0 : bytesRead);
+    }
     return MA_SUCCESS;
 }
 
 static ma_result vfsFileTell(ma_vfs* pVFS, ma_vfs_file file, ma_int64* pCursor) {
     VFSFileHandle* handle = (VFSFileHandle*)file;
-    if (!handle || !handle->file)
+    if (!handle || !handle->file) {
         return MA_ERROR;
+    }
     *pCursor = (ma_int64)handle->file->position();
     return MA_SUCCESS;
 }
 
 static ma_result vfsFileSeek(ma_vfs* pVFS, ma_vfs_file file, ma_int64 offset, ma_seek_origin origin) {
     VFSFileHandle* handle = (VFSFileHandle*)file;
-    if (!handle || !handle->file)
+    if (!handle || !handle->file) {
         return MA_ERROR;
+    }
 
     File::seekMode seekType;
     switch (origin) {

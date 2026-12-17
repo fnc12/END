@@ -28,7 +28,7 @@
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
-#include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
+#include "PreRTS.h"  // This must go first in EVERY cpp file in the GameEngine
 
 #include "Common/GameEngine.h"
 #include "Common/MessageStream.h"
@@ -50,479 +50,430 @@
 // PUBLIC FUNCTIONS ///////////////////////////////////////////////////////////////////////////////
 static NameKeyType radioButtonSystemMapsID = NAMEKEY_INVALID;
 static NameKeyType radioButtonUserMapsID = NAMEKEY_INVALID;
-static GameWindow *mapList = nullptr;
+static GameWindow* mapList = nullptr;
 
 static Bool showSoloMaps = true;
 static Bool isShuttingDown = false;
 static Bool startGame = false;
 static Bool buttonPushed = false;
 static GameDifficulty s_AIDiff = DIFFICULTY_NORMAL;
-static void setupGameStart(AsciiString mapName)
-{
-	startGame = true;
-	TheWritableGlobalData->m_pendingFile = mapName;
-	TheShell->reverseAnimatewindow();
+static void setupGameStart(AsciiString mapName) {
+    startGame = true;
+    TheWritableGlobalData->m_pendingFile = mapName;
+    TheShell->reverseAnimatewindow();
 }
 
-static void doGameStart()
-{
-	startGame = false;
+static void doGameStart() {
+    startGame = false;
 
-	if (TheGameLogic->isInGame())
-		TheGameLogic->clearGameData();
-	//TheScriptEngine->setGlobalDifficulty(s_AIDiff); // CANNOT DO THIS! REPLAYS WILL BREAK!!!
-	// send a message to the logic for a new game
-	GameMessage *msg = TheMessageStream->appendMessage( GameMessage::MSG_NEW_GAME );
-	msg->appendIntegerArgument(GAME_SINGLE_PLAYER);
-	msg->appendIntegerArgument(s_AIDiff);
-	msg->appendIntegerArgument(0);
+    if (TheGameLogic->isInGame()) {
+        TheGameLogic->clearGameData();
+    }
+    //TheScriptEngine->setGlobalDifficulty(s_AIDiff); // CANNOT DO THIS! REPLAYS WILL BREAK!!!
+    // send a message to the logic for a new game
+    GameMessage* msg = TheMessageStream->appendMessage(GameMessage::MSG_NEW_GAME);
+    msg->appendIntegerArgument(GAME_SINGLE_PLAYER);
+    msg->appendIntegerArgument(s_AIDiff);
+    msg->appendIntegerArgument(0);
 
-	InitRandom(0);
+    InitRandom(0);
 
-	isShuttingDown = true;
+    isShuttingDown = true;
 }
-
 
 //-------------------------------------------------------------------------------------------------
 /** This is called when a shutdown is complete for this menu */
 //-------------------------------------------------------------------------------------------------
-static void shutdownComplete( WindowLayout *layout )
-{
+static void shutdownComplete(WindowLayout* layout) {
 
-	isShuttingDown = false;
+    isShuttingDown = false;
 
-	// hide the layout
-	layout->hide( TRUE );
+    // hide the layout
+    layout->hide(TRUE);
 
-	// our shutdown is complete
-	TheShell->shutdownComplete( layout );
-
+    // our shutdown is complete
+    TheShell->shutdownComplete(layout);
 }
 
-void SetDifficultyRadioButton()
-{
-	NameKeyType parentID = TheNameKeyGenerator->nameToKey( "MapSelectMenu.wnd:MapSelectMenuParent" );
-	GameWindow *parent = TheWindowManager->winGetWindowFromId( nullptr, parentID );
+void SetDifficultyRadioButton() {
+    NameKeyType parentID = TheNameKeyGenerator->nameToKey("MapSelectMenu.wnd:MapSelectMenuParent");
+    GameWindow* parent = TheWindowManager->winGetWindowFromId(nullptr, parentID);
 
-	if (!TheScriptEngine)
-	{
-		s_AIDiff = DIFFICULTY_EASY;
-	}
-	else
-	{
-		switch (TheScriptEngine->getGlobalDifficulty())
-		{
-			case DIFFICULTY_EASY:
-			{
-				NameKeyType radioButtonEasyAIID = TheNameKeyGenerator->nameToKey( "MapSelectMenu.wnd:RadioButtonEasyAI" );
-				GameWindow *radioButtonEasyAI = TheWindowManager->winGetWindowFromId( parent, radioButtonEasyAIID );
-				GadgetRadioSetSelection(radioButtonEasyAI, FALSE);
-				s_AIDiff = DIFFICULTY_EASY;
-				break;
-			}
-			case DIFFICULTY_NORMAL:
-			{
-				NameKeyType radioButtonMediumAIID = TheNameKeyGenerator->nameToKey( "MapSelectMenu.wnd:RadioButtonMediumAI" );
-				GameWindow *radioButtonMediumAI = TheWindowManager->winGetWindowFromId( parent, radioButtonMediumAIID );
-				GadgetRadioSetSelection(radioButtonMediumAI, FALSE);
-				s_AIDiff = DIFFICULTY_NORMAL;
-				break;
-			}
-			case DIFFICULTY_HARD:
-			{
-				NameKeyType radioButtonHardAIID = TheNameKeyGenerator->nameToKey( "MapSelectMenu.wnd:RadioButtonHardAI" );
-				GameWindow *radioButtonHardAI = TheWindowManager->winGetWindowFromId( parent, radioButtonHardAIID );
-				GadgetRadioSetSelection(radioButtonHardAI, FALSE);
-				s_AIDiff = DIFFICULTY_HARD;
-				break;
-			}
+    if (!TheScriptEngine) {
+        s_AIDiff = DIFFICULTY_EASY;
+    } else {
+        switch (TheScriptEngine->getGlobalDifficulty()) {
+            case DIFFICULTY_EASY: {
+                NameKeyType radioButtonEasyAIID = TheNameKeyGenerator->nameToKey("MapSelectMenu.wnd:RadioButtonEasyAI");
+                GameWindow* radioButtonEasyAI = TheWindowManager->winGetWindowFromId(parent, radioButtonEasyAIID);
+                GadgetRadioSetSelection(radioButtonEasyAI, FALSE);
+                s_AIDiff = DIFFICULTY_EASY;
+                break;
+            }
+            case DIFFICULTY_NORMAL: {
+                NameKeyType radioButtonMediumAIID =
+                    TheNameKeyGenerator->nameToKey("MapSelectMenu.wnd:RadioButtonMediumAI");
+                GameWindow* radioButtonMediumAI = TheWindowManager->winGetWindowFromId(parent, radioButtonMediumAIID);
+                GadgetRadioSetSelection(radioButtonMediumAI, FALSE);
+                s_AIDiff = DIFFICULTY_NORMAL;
+                break;
+            }
+            case DIFFICULTY_HARD: {
+                NameKeyType radioButtonHardAIID = TheNameKeyGenerator->nameToKey("MapSelectMenu.wnd:RadioButtonHardAI");
+                GameWindow* radioButtonHardAI = TheWindowManager->winGetWindowFromId(parent, radioButtonHardAIID);
+                GadgetRadioSetSelection(radioButtonHardAI, FALSE);
+                s_AIDiff = DIFFICULTY_HARD;
+                break;
+            }
 
-		default:
-			{
-				DEBUG_CRASH(("unrecognized difficulty level in the script engine"));
-			}
-
-		}
-	}
+            default: {
+                DEBUG_CRASH(("unrecognized difficulty level in the script engine"));
+            }
+        }
+    }
 }
 
 // GeneralsX @feature fnc12 21/11/2026 "Back" button: return to the Single Player menu.
 // The layout (MapSelectMenu.wnd) is game data, so the button is created here. It copies the look
 // of the existing "Main Menu" button and sits centered between "Start" and "Main Menu".
 void MainMenuReturnToSinglePlayerMenu();
-static const char *const kButtonBackToSinglePlayerName = "MapSelectMenu.wnd:GeneralsXButtonBackToSinglePlayer";
+static const char* const kButtonBackToSinglePlayerName = "MapSelectMenu.wnd:GeneralsXButtonBackToSinglePlayer";
 
-static GameWindow *createBackToSinglePlayerButton( GameWindow *buttonOK, GameWindow *buttonMainMenu )
-{
-	if (buttonOK == nullptr || buttonMainMenu == nullptr)
-		return nullptr;
+static GameWindow* createBackToSinglePlayerButton(GameWindow* buttonOK, GameWindow* buttonMainMenu) {
+    if (buttonOK == nullptr || buttonMainMenu == nullptr) {
+        return nullptr;
+    }
 
-	GameWindow *parent = buttonMainMenu->winGetParent();
-	const NameKeyType id = TheNameKeyGenerator->nameToKey( kButtonBackToSinglePlayerName );
-	GameWindow *existing = TheWindowManager->winGetWindowFromId( parent, id );
-	if (existing)
-		return existing;
+    GameWindow* parent = buttonMainMenu->winGetParent();
+    const NameKeyType id = TheNameKeyGenerator->nameToKey(kButtonBackToSinglePlayerName);
+    GameWindow* existing = TheWindowManager->winGetWindowFromId(parent, id);
+    if (existing) {
+        return existing;
+    }
 
-	Int okX, okY, okW, okH, mainX, mainY, mainW, mainH;
-	buttonOK->winGetPosition( &okX, &okY );
-	buttonOK->winGetSize( &okW, &okH );
-	buttonMainMenu->winGetPosition( &mainX, &mainY );
-	buttonMainMenu->winGetSize( &mainW, &mainH );
-	const Int x = ( okX + okW + mainX - mainW ) / 2;
+    Int okX, okY, okW, okH, mainX, mainY, mainW, mainH;
+    buttonOK->winGetPosition(&okX, &okY);
+    buttonOK->winGetSize(&okW, &okH);
+    buttonMainMenu->winGetPosition(&mainX, &mainY);
+    buttonMainMenu->winGetSize(&mainW, &mainH);
+    const Int x = (okX + okW + mainX - mainW) / 2;
 
-	const WinInstanceData *look = buttonMainMenu->winGetInstanceData();
-	WinInstanceData instData;
-	instData.init();
-	instData.m_style = look->m_style;
-	for (Int i = 0; i < MAX_DRAW_DATA; ++i)
-	{
-		instData.m_enabledDrawData[i] = look->m_enabledDrawData[i];
-		instData.m_disabledDrawData[i] = look->m_disabledDrawData[i];
-		instData.m_hiliteDrawData[i] = look->m_hiliteDrawData[i];
-	}
-	instData.m_enabledText = look->m_enabledText;
-	instData.m_disabledText = look->m_disabledText;
-	instData.m_hiliteText = look->m_hiliteText;
-	instData.m_textLabelString = "GUI:Back";
+    const WinInstanceData* look = buttonMainMenu->winGetInstanceData();
+    WinInstanceData instData;
+    instData.init();
+    instData.m_style = look->m_style;
+    for (Int i = 0; i < MAX_DRAW_DATA; ++i) {
+        instData.m_enabledDrawData[i] = look->m_enabledDrawData[i];
+        instData.m_disabledDrawData[i] = look->m_disabledDrawData[i];
+        instData.m_hiliteDrawData[i] = look->m_hiliteDrawData[i];
+    }
+    instData.m_enabledText = look->m_enabledText;
+    instData.m_disabledText = look->m_disabledText;
+    instData.m_hiliteText = look->m_hiliteText;
+    instData.m_textLabelString = "GUI:Back";
 
-	GameWindow *button = TheWindowManager->gogoGadgetPushButton( parent, buttonMainMenu->winGetStatus(),
-		x, mainY, mainW, mainH, &instData, buttonMainMenu->winGetFont(), FALSE );
-	if (button)
-		button->winSetWindowId( id );
-	return button;
+    GameWindow* button = TheWindowManager->gogoGadgetPushButton(parent,
+                                                                buttonMainMenu->winGetStatus(),
+                                                                x,
+                                                                mainY,
+                                                                mainW,
+                                                                mainH,
+                                                                &instData,
+                                                                buttonMainMenu->winGetFont(),
+                                                                FALSE);
+    if (button) {
+        button->winSetWindowId(id);
+    }
+    return button;
 }
 
 //-------------------------------------------------------------------------------------------------
 /** Initialize the MapSelect menu */
 //-------------------------------------------------------------------------------------------------
-void MapSelectMenuInit( WindowLayout *layout, void *userData )
-{
-	showSoloMaps = true;
-	buttonPushed = false;
-	isShuttingDown = false;
-	startGame = false;
-	TheShell->showShellMap(TRUE);
-	// show menu
-	layout->hide( FALSE );
+void MapSelectMenuInit(WindowLayout* layout, void* userData) {
+    showSoloMaps = true;
+    buttonPushed = false;
+    isShuttingDown = false;
+    startGame = false;
+    TheShell->showShellMap(TRUE);
+    // show menu
+    layout->hide(FALSE);
 
-	OptionPreferences pref;
-	// GeneralsX @tweak fbraz3 18/09/2026 Steam parity: Custom Mission menu only lists user-created custom missions, never internal campaign maps
-	Bool usesSystemMapDir = FALSE;
+    OptionPreferences pref;
+    // GeneralsX @tweak fbraz3 18/09/2026 Steam parity: Custom Mission menu only lists user-created custom missions, never internal campaign maps
+    Bool usesSystemMapDir = FALSE;
 
-	// get the listbox window
-	NameKeyType mapListID = TheNameKeyGenerator->nameToKey( "MapSelectMenu.wnd:ListboxMap" );
-	mapList = TheWindowManager->winGetWindowFromId( nullptr, mapListID );
-	if( mapList )
-	{
-		if (TheMapCache)
-			TheMapCache->updateCache();
-		populateMapListbox( mapList, usesSystemMapDir, !showSoloMaps );
-	}
+    // get the listbox window
+    NameKeyType mapListID = TheNameKeyGenerator->nameToKey("MapSelectMenu.wnd:ListboxMap");
+    mapList = TheWindowManager->winGetWindowFromId(nullptr, mapListID);
+    if (mapList) {
+        if (TheMapCache) {
+            TheMapCache->updateCache();
+        }
+        populateMapListbox(mapList, usesSystemMapDir, !showSoloMaps);
+    }
 
+    // set keyboard focus to main parent
+    NameKeyType parentID = TheNameKeyGenerator->nameToKey("MapSelectMenu.wnd:MapSelectMenuParent");
+    GameWindow* parent = TheWindowManager->winGetWindowFromId(nullptr, parentID);
+    TheWindowManager->winSetFocus(parent);
 
-	// set keyboard focus to main parent
-	NameKeyType parentID = TheNameKeyGenerator->nameToKey( "MapSelectMenu.wnd:MapSelectMenuParent" );
-	GameWindow *parent = TheWindowManager->winGetWindowFromId( nullptr, parentID );
-	TheWindowManager->winSetFocus( parent );
+    NameKeyType buttonBackID = TheNameKeyGenerator->nameToKey("MapSelectMenu.wnd:ButtonBack");
+    GameWindow* buttonBack = TheWindowManager->winGetWindowFromId(nullptr, buttonBackID);
 
-	NameKeyType buttonBackID = TheNameKeyGenerator->nameToKey( "MapSelectMenu.wnd:ButtonBack" );
-	GameWindow *buttonBack = TheWindowManager->winGetWindowFromId( nullptr, buttonBackID );
+    NameKeyType buttonOKID = TheNameKeyGenerator->nameToKey("MapSelectMenu.wnd:ButtonOK");
+    GameWindow* buttonOK = TheWindowManager->winGetWindowFromId(nullptr, buttonOKID);
 
-	NameKeyType buttonOKID = TheNameKeyGenerator->nameToKey( "MapSelectMenu.wnd:ButtonOK" );
-	GameWindow *buttonOK = TheWindowManager->winGetWindowFromId( nullptr, buttonOKID );
+    TheShell->registerWithAnimateManager(buttonBack, WIN_ANIMATION_SLIDE_RIGHT, TRUE, 0);
+    TheShell->registerWithAnimateManager(buttonOK, WIN_ANIMATION_SLIDE_LEFT, TRUE, 0);
 
+    // GeneralsX @feature fnc12 21/11/2026 "Back" to the Single Player menu next to "Main Menu"
+    GameWindow* buttonBackToSinglePlayer = createBackToSinglePlayerButton(buttonOK, buttonBack);
+    if (buttonBackToSinglePlayer) {
+        TheShell->registerWithAnimateManager(buttonBackToSinglePlayer, WIN_ANIMATION_SLIDE_BOTTOM, TRUE, 0);
+    }
 
-	TheShell->registerWithAnimateManager(buttonBack, WIN_ANIMATION_SLIDE_RIGHT, TRUE,0);
-	TheShell->registerWithAnimateManager(buttonOK, WIN_ANIMATION_SLIDE_LEFT, TRUE, 0);
+    SetDifficultyRadioButton();
 
-	// GeneralsX @feature fnc12 21/11/2026 "Back" to the Single Player menu next to "Main Menu"
-	GameWindow *buttonBackToSinglePlayer = createBackToSinglePlayerButton( buttonOK, buttonBack );
-	if (buttonBackToSinglePlayer)
-		TheShell->registerWithAnimateManager(buttonBackToSinglePlayer, WIN_ANIMATION_SLIDE_BOTTOM, TRUE, 0);
-
-	SetDifficultyRadioButton();
-
-	radioButtonSystemMapsID = TheNameKeyGenerator->nameToKey( "MapSelectMenu.wnd:RadioButtonSystemMaps" );
-	radioButtonUserMapsID = TheNameKeyGenerator->nameToKey( "MapSelectMenu.wnd:RadioButtonUserMaps" );
-	GameWindow *radioButtonSystemMaps = TheWindowManager->winGetWindowFromId( parent, radioButtonSystemMapsID );
-	GameWindow *radioButtonUserMaps = TheWindowManager->winGetWindowFromId( parent, radioButtonUserMapsID );
-	if (usesSystemMapDir)
-		GadgetRadioSetSelection( radioButtonSystemMaps, FALSE );
-	else
-		GadgetRadioSetSelection( radioButtonUserMaps, FALSE );
+    radioButtonSystemMapsID = TheNameKeyGenerator->nameToKey("MapSelectMenu.wnd:RadioButtonSystemMaps");
+    radioButtonUserMapsID = TheNameKeyGenerator->nameToKey("MapSelectMenu.wnd:RadioButtonUserMaps");
+    GameWindow* radioButtonSystemMaps = TheWindowManager->winGetWindowFromId(parent, radioButtonSystemMapsID);
+    GameWindow* radioButtonUserMaps = TheWindowManager->winGetWindowFromId(parent, radioButtonUserMapsID);
+    if (usesSystemMapDir) {
+        GadgetRadioSetSelection(radioButtonSystemMaps, FALSE);
+    } else {
+        GadgetRadioSetSelection(radioButtonUserMaps, FALSE);
+    }
 }
 
 //-------------------------------------------------------------------------------------------------
 /** MapSelect menu shutdown method */
 //-------------------------------------------------------------------------------------------------
-void MapSelectMenuShutdown( WindowLayout *layout, void *userData )
-{
-	if (!startGame)
-		isShuttingDown = true;
+void MapSelectMenuShutdown(WindowLayout* layout, void* userData) {
+    if (!startGame) {
+        isShuttingDown = true;
+    }
 
-	// if we are shutting down for an immediate pop, skip the animations
-	Bool popImmediate = *(Bool *)userData;
-	if( popImmediate )
-	{
+    // if we are shutting down for an immediate pop, skip the animations
+    Bool popImmediate = *(Bool*)userData;
+    if (popImmediate) {
 
-		shutdownComplete( layout );
-		return;
+        shutdownComplete(layout);
+        return;
+    }
 
-	}
-
-	if (!startGame)
-		TheShell->reverseAnimatewindow();
-
+    if (!startGame) {
+        TheShell->reverseAnimatewindow();
+    }
 }
 
 //-------------------------------------------------------------------------------------------------
 /** MapSelect menu update method */
 //-------------------------------------------------------------------------------------------------
-void MapSelectMenuUpdate( WindowLayout *layout, void *userData )
-{
+void MapSelectMenuUpdate(WindowLayout* layout, void* userData) {
 
-	if (startGame && TheShell->isAnimFinished())
-		doGameStart();
+    if (startGame && TheShell->isAnimFinished()) {
+        doGameStart();
+    }
 
-	// We'll only be successful if we've requested to
-	if(isShuttingDown && TheShell->isAnimFinished())
-		shutdownComplete(layout);
-
-
+    // We'll only be successful if we've requested to
+    if (isShuttingDown && TheShell->isAnimFinished()) {
+        shutdownComplete(layout);
+    }
 }
 
 //-------------------------------------------------------------------------------------------------
 /** Map select menu input callback */
 //-------------------------------------------------------------------------------------------------
-WindowMsgHandledType MapSelectMenuInput( GameWindow *window, UnsignedInt msg,
-																				 WindowMsgData mData1, WindowMsgData mData2 )
-{
+WindowMsgHandledType
+MapSelectMenuInput(GameWindow* window, UnsignedInt msg, WindowMsgData mData1, WindowMsgData mData2) {
 
-	switch( msg )
-	{
+    switch (msg) {
 
-		// --------------------------------------------------------------------------------------------
-		case GWM_CHAR:
-		{
-			UnsignedByte key = mData1;
-			UnsignedByte state = mData2;
-			if (buttonPushed)
-				break;
+        // --------------------------------------------------------------------------------------------
+        case GWM_CHAR: {
+            UnsignedByte key = mData1;
+            UnsignedByte state = mData2;
+            if (buttonPushed) {
+                break;
+            }
 
-			switch( key )
-			{
+            switch (key) {
 
-				// ----------------------------------------------------------------------------------------
-				case KEY_ESC:
-				{
+                // ----------------------------------------------------------------------------------------
+                case KEY_ESC: {
 
-					//
-					// send a simulated selected event to the parent window of the
-					// back/exit button
-					//
-					if( BitIsSet( state, KEY_STATE_UP ) )
-					{
-						NameKeyType buttonID = TheNameKeyGenerator->nameToKey( "MapSelectMenu.wnd:ButtonBack" );
-						GameWindow *button = TheWindowManager->winGetWindowFromId( window, buttonID );
+                    //
+                    // send a simulated selected event to the parent window of the
+                    // back/exit button
+                    //
+                    if (BitIsSet(state, KEY_STATE_UP)) {
+                        NameKeyType buttonID = TheNameKeyGenerator->nameToKey("MapSelectMenu.wnd:ButtonBack");
+                        GameWindow* button = TheWindowManager->winGetWindowFromId(window, buttonID);
 
-						TheWindowManager->winSendSystemMsg( window, GBM_SELECTED,
-																								(WindowMsgData)button, buttonID );
+                        TheWindowManager->winSendSystemMsg(window, GBM_SELECTED, (WindowMsgData)button, buttonID);
+                    }
 
-					}
+                    // don't let key fall through anywhere else
+                    return MSG_HANDLED;
+                }
+            }
+        }
+    }
 
-					// don't let key fall through anywhere else
-					return MSG_HANDLED;
-
-				}
-
-			}
-
-		}
-
-	}
-
-	return MSG_IGNORED;
-
+    return MSG_IGNORED;
 }
 
 //-------------------------------------------------------------------------------------------------
 /** MapSelect menu window system callback */
 //-------------------------------------------------------------------------------------------------
-WindowMsgHandledType MapSelectMenuSystem( GameWindow *window, UnsignedInt msg,
-																				  WindowMsgData mData1, WindowMsgData mData2 )
-{
-	static NameKeyType buttonBack = NAMEKEY_INVALID;
-	// GeneralsX @feature fnc12 21/11/2026 "Back" to the Single Player menu
-	static NameKeyType buttonBackToSinglePlayer = NAMEKEY_INVALID;
-	static NameKeyType buttonOK = NAMEKEY_INVALID;
-	static NameKeyType listboxMap = NAMEKEY_INVALID;
-	static NameKeyType radioButtonEasyAI = NAMEKEY_INVALID;
-	static NameKeyType radioButtonMediumAI = NAMEKEY_INVALID;
-	static NameKeyType radioButtonHardAI = NAMEKEY_INVALID;
-	switch( msg )
-	{
+WindowMsgHandledType
+MapSelectMenuSystem(GameWindow* window, UnsignedInt msg, WindowMsgData mData1, WindowMsgData mData2) {
+    static NameKeyType buttonBack = NAMEKEY_INVALID;
+    // GeneralsX @feature fnc12 21/11/2026 "Back" to the Single Player menu
+    static NameKeyType buttonBackToSinglePlayer = NAMEKEY_INVALID;
+    static NameKeyType buttonOK = NAMEKEY_INVALID;
+    static NameKeyType listboxMap = NAMEKEY_INVALID;
+    static NameKeyType radioButtonEasyAI = NAMEKEY_INVALID;
+    static NameKeyType radioButtonMediumAI = NAMEKEY_INVALID;
+    static NameKeyType radioButtonHardAI = NAMEKEY_INVALID;
+    switch (msg) {
 
-		// --------------------------------------------------------------------------------------------
-		case GWM_CREATE:
-		{
+        // --------------------------------------------------------------------------------------------
+        case GWM_CREATE: {
 
-			// get ids for our children controls
-			buttonBack = TheNameKeyGenerator->nameToKey( "MapSelectMenu.wnd:ButtonBack" );
-			buttonBackToSinglePlayer = TheNameKeyGenerator->nameToKey( kButtonBackToSinglePlayerName );
-			buttonOK = TheNameKeyGenerator->nameToKey( "MapSelectMenu.wnd:ButtonOK" );
-			listboxMap = TheNameKeyGenerator->nameToKey( "MapSelectMenu.wnd:ListboxMap" );
-			radioButtonEasyAI = TheNameKeyGenerator->nameToKey( "MapSelectMenu.wnd:RadioButtonEasyAI" );
-			radioButtonMediumAI = TheNameKeyGenerator->nameToKey( "MapSelectMenu.wnd:RadioButtonMediumAI" );
-			radioButtonHardAI = TheNameKeyGenerator->nameToKey( "MapSelectMenu.wnd:RadioButtonHardAI" );
-			break;
+            // get ids for our children controls
+            buttonBack = TheNameKeyGenerator->nameToKey("MapSelectMenu.wnd:ButtonBack");
+            buttonBackToSinglePlayer = TheNameKeyGenerator->nameToKey(kButtonBackToSinglePlayerName);
+            buttonOK = TheNameKeyGenerator->nameToKey("MapSelectMenu.wnd:ButtonOK");
+            listboxMap = TheNameKeyGenerator->nameToKey("MapSelectMenu.wnd:ListboxMap");
+            radioButtonEasyAI = TheNameKeyGenerator->nameToKey("MapSelectMenu.wnd:RadioButtonEasyAI");
+            radioButtonMediumAI = TheNameKeyGenerator->nameToKey("MapSelectMenu.wnd:RadioButtonMediumAI");
+            radioButtonHardAI = TheNameKeyGenerator->nameToKey("MapSelectMenu.wnd:RadioButtonHardAI");
+            break;
+        }
 
-		}
+        //---------------------------------------------------------------------------------------------
+        case GWM_DESTROY: {
 
-		//---------------------------------------------------------------------------------------------
-		case GWM_DESTROY:
-		{
+            break;
+        }
 
-			break;
+        // --------------------------------------------------------------------------------------------
+        case GWM_INPUT_FOCUS: {
 
-		}
+            // if we're givin the opportunity to take the keyboard focus we must say we want it
+            if (mData1 == TRUE) {
+                *(Bool*)mData2 = TRUE;
+            }
 
-		// --------------------------------------------------------------------------------------------
-		case GWM_INPUT_FOCUS:
-		{
+            return MSG_HANDLED;
+        }
 
-			// if we're givin the opportunity to take the keyboard focus we must say we want it
-			if( mData1 == TRUE )
-				*(Bool *)mData2 = TRUE;
+        //---------------------------------------------------------------------------------------------
+        case GBM_SELECTED: {
+            if (buttonPushed) {
+                break;
+            }
 
-			return MSG_HANDLED;
+            GameWindow* control = (GameWindow*)mData1;
+            Int controlID = control->winGetWindowId();
 
-		}
+            static NameKeyType singlePlayerID = NAMEKEY("MapSelectMenu.wnd:ButtonSinglePlayer");
+            static NameKeyType multiplayerID = NAMEKEY("MapSelectMenu.wnd:ButtonMultiplayer");
+            if (controlID == singlePlayerID) {
+                showSoloMaps = true;
+                OptionPreferences pref;
+                populateMapListbox(mapList, pref.usesSystemMapDir(), !showSoloMaps);
+            } else if (controlID == multiplayerID) {
+                showSoloMaps = false;
+                OptionPreferences pref;
+                populateMapListbox(mapList, pref.usesSystemMapDir(), !showSoloMaps);
+            } else if (controlID == radioButtonSystemMapsID) {
+                if (TheMapCache) {
+                    TheMapCache->updateCache();
+                }
+                populateMapListbox(mapList, TRUE, !showSoloMaps);
+                OptionPreferences pref;
+                pref["UseSystemMapDir"] = "yes";
+                pref.write();
+            } else if (controlID == radioButtonUserMapsID) {
+                if (TheMapCache) {
+                    TheMapCache->updateCache();
+                }
+                populateMapListbox(mapList, FALSE, !showSoloMaps);
+                OptionPreferences pref;
+                pref["UseSystemMapDir"] = "no";
+                pref.write();
+            } else if (controlID == buttonBack) {
 
-		//---------------------------------------------------------------------------------------------
-		case GBM_SELECTED:
-		{
-			if (buttonPushed)
-				break;
+                // go back one screen
+                TheShell->pop();
+                buttonPushed = true;
 
-			GameWindow *control = (GameWindow *)mData1;
-			Int controlID = control->winGetWindowId();
+            }
+            // GeneralsX @feature fnc12 21/11/2026 Same as "Main Menu", but the main menu comes back
+            // with the Single Player menu open
+            else if (controlID == buttonBackToSinglePlayer) {
+                MainMenuReturnToSinglePlayerMenu();
+                TheShell->pop();
+                buttonPushed = true;
+            } else if (controlID == buttonOK) {
 
-			static NameKeyType singlePlayerID = NAMEKEY("MapSelectMenu.wnd:ButtonSinglePlayer");
-			static NameKeyType multiplayerID = NAMEKEY("MapSelectMenu.wnd:ButtonMultiplayer");
-			if ( controlID == singlePlayerID )
-			{
-				showSoloMaps = true;
-				OptionPreferences pref;
-				populateMapListbox( mapList, pref.usesSystemMapDir(), !showSoloMaps );
-			}
-			else if ( controlID == multiplayerID )
-			{
-				showSoloMaps = false;
-				OptionPreferences pref;
-				populateMapListbox( mapList, pref.usesSystemMapDir(), !showSoloMaps );
-			}
-			else if ( controlID == radioButtonSystemMapsID )
-			{
-				if (TheMapCache)
-					TheMapCache->updateCache();
-				populateMapListbox( mapList, TRUE, !showSoloMaps );
-				OptionPreferences pref;
-				pref["UseSystemMapDir"] = "yes";
-				pref.write();
-			}
-			else if ( controlID == radioButtonUserMapsID )
-			{
-				if (TheMapCache)
-					TheMapCache->updateCache();
-				populateMapListbox( mapList, FALSE, !showSoloMaps );
-				OptionPreferences pref;
-				pref["UseSystemMapDir"] = "no";
-				pref.write();
-			}
-			else if( controlID == buttonBack )
-			{
+                Int selected;
+                UnicodeString map;
+                GameWindow* mapWindow = TheWindowManager->winGetWindowFromId(nullptr, listboxMap);
 
-				// go back one screen
-				TheShell->pop();
-				buttonPushed = true;
+                // get the selected index
+                GadgetListBoxGetSelected(mapWindow, &selected);
 
-			}
-			// GeneralsX @feature fnc12 21/11/2026 Same as "Main Menu", but the main menu comes back
-			// with the Single Player menu open
-			else if( controlID == buttonBackToSinglePlayer )
-			{
-				MainMenuReturnToSinglePlayerMenu();
-				TheShell->pop();
-				buttonPushed = true;
-			}
-			else if( controlID == buttonOK )
-			{
+                if (selected != -1) {
+                    buttonPushed = true;
+                    // reset the campaign manager to empty
+                    if (TheCampaignManager) {
+                        TheCampaignManager->setCampaign("");
+                    }
+                    // get text of the map to load
+                    const char* mapFname = (const char*)GadgetListBoxGetItemData(mapWindow, selected);
+                    DEBUG_ASSERTCRASH(mapFname, ("No map item data"));
+                    if (mapFname) {
+                        setupGameStart(mapFname);
+                    }
+                }
 
-				Int selected;
-				UnicodeString map;
-				GameWindow *mapWindow = TheWindowManager->winGetWindowFromId( nullptr, listboxMap );
+            } else if (controlID == radioButtonEasyAI) {
+                s_AIDiff = DIFFICULTY_EASY;
+            } else if (controlID == radioButtonMediumAI) {
+                s_AIDiff = DIFFICULTY_NORMAL;
+            } else if (controlID == radioButtonHardAI) {
+                s_AIDiff = DIFFICULTY_HARD;
+            }
+            break;
+        }
+        case GLM_DOUBLE_CLICKED: {
+            if (buttonPushed) {
+                break;
+            }
 
-				// get the selected index
-				GadgetListBoxGetSelected( mapWindow, &selected );
+            GameWindow* control = (GameWindow*)mData1;
+            Int controlID = control->winGetWindowId();
+            if (controlID == listboxMap) {
+                int rowSelected = mData2;
 
-				if( selected != -1 )
-				{
-					buttonPushed = true;
-					// reset the campaign manager to empty
-					if( TheCampaignManager )
-					  TheCampaignManager->setCampaign( "" );
-					// get text of the map to load
-					const char *mapFname = (const char *)GadgetListBoxGetItemData( mapWindow, selected );
-					DEBUG_ASSERTCRASH(mapFname, ("No map item data"));
-					if (mapFname)
-						setupGameStart(mapFname);
-				}
+                if (rowSelected >= 0) {
+                    //buttonPushed = true;
+                    GadgetListBoxSetSelected(control, rowSelected);
+                    NameKeyType buttonOKID = TheNameKeyGenerator->nameToKey("MapSelectMenu.wnd:ButtonOK");
+                    GameWindow* buttonOK = TheWindowManager->winGetWindowFromId(nullptr, buttonOKID);
 
-			}
-			else if( controlID == radioButtonEasyAI)
-			{
-				s_AIDiff = DIFFICULTY_EASY;
-			}
-			else if( controlID == radioButtonMediumAI)
-			{
-				s_AIDiff = DIFFICULTY_NORMAL;
-			}
-			else if( controlID == radioButtonHardAI)
-			{
-				s_AIDiff = DIFFICULTY_HARD;
-			}
-			break;
+                    TheWindowManager->winSendSystemMsg(window, GBM_SELECTED, (WindowMsgData)buttonOK, buttonOKID);
+                }
+            }
+            break;
+        }
+        default:
+            return MSG_IGNORED;
+    }
 
-		}
-		case GLM_DOUBLE_CLICKED:
-			{
-				if (buttonPushed)
-					break;
-
-				GameWindow *control = (GameWindow *)mData1;
-				Int controlID = control->winGetWindowId();
-				if( controlID == listboxMap )
-				{
-					int rowSelected = mData2;
-
-					if (rowSelected >= 0)
-					{
-						//buttonPushed = true;
-						GadgetListBoxSetSelected( control, rowSelected );
-						NameKeyType buttonOKID = TheNameKeyGenerator->nameToKey( "MapSelectMenu.wnd:ButtonOK" );
-						GameWindow *buttonOK = TheWindowManager->winGetWindowFromId( nullptr, buttonOKID );
-
-						TheWindowManager->winSendSystemMsg( window, GBM_SELECTED,
-																								(WindowMsgData)buttonOK, buttonOKID );
-					}
-				}
-				break;
-			}
-		default:
-			return MSG_IGNORED;
-
-	}
-
-	return MSG_HANDLED;
-
+    return MSG_HANDLED;
 }

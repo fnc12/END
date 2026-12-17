@@ -19,7 +19,9 @@ namespace end_online {
 
         std::string portUnbinding(std::uint16_t port) const;
 
-        std::string datagram(std::uint16_t sourcePort, std::uint32_t destinationAddress, std::uint16_t destinationPort,
+        std::string datagram(std::uint16_t sourcePort,
+                             std::uint32_t destinationAddress,
+                             std::uint16_t destinationPort,
                              std::string_view payload) const;
 
         std::string ping(std::string_view token) const;

@@ -786,8 +786,9 @@ void GameTextManager::translateCopy(WideChar* outbuf, Char* inbuf) {
             }
         } else if (*inbuf != '\\') {
             *outbuf++ = *inbuf & 0x00FF;
-        } else
+        } else {
             slash = TRUE;
+        }
 
         inbuf++;
     }
@@ -812,8 +813,9 @@ Bool GameTextManager::getStringCount(const char* filename, Int& textCount) {
     }
 
     while (ok) {
-        if (!readLine(m_buffer, sizeof(m_buffer) - 1, file))
+        if (!readLine(m_buffer, sizeof(m_buffer) - 1, file)) {
             break;
+        }
         removeLeadingAndTrailing(m_buffer);
 
         if (m_buffer[0] == '"') {
@@ -1069,8 +1071,9 @@ Bool GameTextManager::parseStringFile(const char* filename, StringInfo* outStrin
 
         removeLeadingAndTrailing(m_buffer);
 
-        if ((*(unsigned short*)m_buffer == 0x2F2F) || !m_buffer[0])  //	0x2F2F is Hex for //
+        if ((*(unsigned short*)m_buffer == 0x2F2F) || !m_buffer[0]) {  //	0x2F2F is Hex for //
             continue;
+        }
 
         // make sure label is unique
 
@@ -1198,10 +1201,11 @@ void GameTextManager::initMapStrings(const std::vector<end_map::MapStringRow>& m
         AsciiString label;
         for (std::size_t offset = 0; offset < mapStringRow.label.size();) {
             const char32_t character = end_map::nextUtf8CodePoint(mapStringRow.label, offset);
-            if (character <= largestLabelCharacter)
+            if (character <= largestLabelCharacter) {
                 label.concat(Char(character));
-            else
+            } else {
                 label.concat('?');
+            }
         }
         const Int length = label.getLength();
         if (length > m_maxLabelLen) {
@@ -1211,13 +1215,15 @@ void GameTextManager::initMapStrings(const std::vector<end_map::MapStringRow>& m
         UnicodeString text;
         for (std::size_t offset = 0; offset < mapStringRow.text.size();) {
             const char32_t character = end_map::nextUtf8CodePoint(mapStringRow.text, offset);
-            if (character <= largestTextCharacter)
+            if (character <= largestTextCharacter) {
                 text.concat(WideChar(character));
-            else
+            } else {
                 text.concat(WideChar(replacementCharacter));
+            }
         }
-        if (TheLanguageFilter)
+        if (TheLanguageFilter) {
             TheLanguageFilter->filterLine(text);
+        }
 
         m_mapStringInfo.at(listCount).label = label;
         m_mapStringInfo.at(listCount).text = text;
@@ -1235,8 +1241,9 @@ UnicodeString GameTextManager::fetch(const Char* label, Bool* exists) {
     DEBUG_ASSERTCRASH(m_initialized, ("String Manager has not been m_initialized"));
 
     if (m_stringInfo == nullptr) {
-        if (exists)
+        if (exists) {
             *exists = FALSE;
+        }
         return m_failed;
     }
 
@@ -1274,8 +1281,9 @@ UnicodeString GameTextManager::fetch(const Char* label, Bool* exists) {
         // GeneralsX @feature fbraz3 14/10/2026 Fallback strings for GeneralsX GUI
         if (stricmp(label, "GUI:GeneralsXOptions") == 0 || stricmp(label, "GUI:GeneralsX") == 0 ||
             stricmp(label, "GeneralsX Options") == 0) {
-            if (exists)
+            if (exists) {
                 *exists = TRUE;
+            }
             static UnicodeString s_gxOptions(L"GENERALSX");
             return s_gxOptions;
         }
@@ -1283,32 +1291,37 @@ UnicodeString GameTextManager::fetch(const Char* label, Bool* exists) {
         // GeneralsX @feature fnc12 10/12/2026 Also the Options menu's button to this window, and in Russian when EA's
         // own menu text is (GameClient/EndMenuText.h); the credit line at the bottom of the window.
         if (stricmp(label, "GUI:GeneralsXTitle") == 0 || stricmp(label, "GeneralsX Title") == 0) {
-            if (exists)
+            if (exists) {
                 *exists = TRUE;
+            }
             const EndMenuText endMenuText;
             static UnicodeString generalsXTitleRussian(std::wstring(endMenuText.generalsXOptions(true)).c_str());
             static UnicodeString generalsXTitle(std::wstring(endMenuText.generalsXOptions(false)).c_str());
-            if (isEndMenuTextRussian())
+            if (isEndMenuTextRussian()) {
                 return generalsXTitleRussian;
+            }
             return generalsXTitle;
         }
 
         if (stricmp(label, "GUI:GeneralsXCredit") == 0) {
-            if (exists)
+            if (exists) {
                 *exists = TRUE;
+            }
             const EndMenuText endMenuText;
             static UnicodeString generalsXCreditRussian(std::wstring(endMenuText.generalsXCredit(true)).c_str());
             static UnicodeString generalsXCredit(std::wstring(endMenuText.generalsXCredit(false)).c_str());
-            if (isEndMenuTextRussian())
+            if (isEndMenuTextRussian()) {
                 return generalsXCreditRussian;
+            }
             return generalsXCredit;
         }
 
         // GeneralsX @feature fnc12 07/12/2026 END online: the main menu's button and its dialogs (owner's wording).
         // GeneralsX @bugfix fnc12 09/12/2026 In capitals like EA's menu buttons next to it (GameClient/EndMenuText.h).
         if (stricmp(label, "GUI:EndOnlineLobby") == 0) {
-            if (exists)
+            if (exists) {
                 *exists = TRUE;
+            }
             const EndMenuText endMenuText;
             static UnicodeString endOnlineLobbyRussian(std::wstring(endMenuText.onlineLobby(true)).c_str());
             static UnicodeString endOnlineLobby(std::wstring(endMenuText.onlineLobby(false)).c_str());
@@ -1317,8 +1330,9 @@ UnicodeString GameTextManager::fetch(const Char* label, Bool* exists) {
 
         // GeneralsX @feature fnc12 14/12/2026 The map dialog's tab of END's own maps (GameClient/MapListTabs.h).
         if (stricmp(label, "GUI:EndMaps") == 0) {
-            if (exists)
+            if (exists) {
                 *exists = TRUE;
+            }
             const EndMenuText endMenuText;
             static UnicodeString endMapsRussian(std::wstring(endMenuText.endMaps(true)).c_str());
             static UnicodeString endMaps(std::wstring(endMenuText.endMaps(false)).c_str());
@@ -1327,106 +1341,121 @@ UnicodeString GameTextManager::fetch(const Char* label, Bool* exists) {
 
         // GeneralsX @feature fnc12 16/12/2026 "Author:" under the map dialog's preview (GameClient/MapInfoText.h).
         if (stricmp(label, "GUI:EndMapAuthor") == 0) {
-            if (exists)
+            if (exists) {
                 *exists = TRUE;
+            }
             const EndMenuText endMenuText;
             static UnicodeString mapAuthorRussian(std::wstring(endMenuText.mapAuthor(true)).c_str());
             static UnicodeString mapAuthor(std::wstring(endMenuText.mapAuthor(false)).c_str());
-            if (isEndMenuTextRussian())
+            if (isEndMenuTextRussian()) {
                 return mapAuthorRussian;
+            }
             return mapAuthor;
         }
 
         if (stricmp(label, "GUI:SagePatchOptions") == 0) {
-            if (exists)
+            if (exists) {
                 *exists = TRUE;
+            }
             static UnicodeString s_spTitle(L"CAMERA & VISION OPTIONS (SAGEPATCH)");
             return s_spTitle;
         }
 
         if (stricmp(label, "GUI:DrawDistance") == 0) {
-            if (exists)
+            if (exists) {
                 *exists = TRUE;
+            }
             static UnicodeString s_drawDist(L"TERRAIN DRAW DISTANCE");
             return s_drawDist;
         }
 
         if (stricmp(label, "GUI:MaxCameraHeight") == 0) {
-            if (exists)
+            if (exists) {
                 *exists = TRUE;
+            }
             static UnicodeString s_zoomOut(L"MAXIMUM CAMERA HEIGHT (ZOOM OUT)");
             return s_zoomOut;
         }
 
         if (stricmp(label, "GUI:EnhancedGraphics") == 0) {
-            if (exists)
+            if (exists) {
                 *exists = TRUE;
+            }
             static UnicodeString s_gfxTitle(L"LIGHTING & GRAPHICS OPTIONS");
             return s_gfxTitle;
         }
 
         if (stricmp(label, "GUI:AdvancedShadows") == 0) {
-            if (exists)
+            if (exists) {
                 *exists = TRUE;
+            }
             static UnicodeString s_advShadows(L"Advanced Shadows (Skins, Projectiles, Props, Bridges)");
             return s_advShadows;
         }
 
         if (stricmp(label, "GUI:AdvancedLighting") == 0) {
-            if (exists)
+            if (exists) {
                 *exists = TRUE;
+            }
             static UnicodeString s_advLighting(L"Dynamic Lighting (Explosions, Vehicle Headlights)");
             return s_advLighting;
         }
 
         if (stricmp(label, "GUI:EnablePostProcessing") == 0) {
-            if (exists)
+            if (exists) {
                 *exists = TRUE;
+            }
             static UnicodeString s_postProc(L"Post-Processing (Bloom & HDR Effects)");
             return s_postProc;
         }
 
         // GeneralsX @feature fbraz3 20/11/2026 Label for Command+Left-Click-Drag map panning option
         if (stricmp(label, "GUI:CommandDragScroll") == 0) {
-            if (exists)
+            if (exists) {
                 *exists = TRUE;
+            }
             static UnicodeString s_cmdDragScroll(L"Command + Left-Click Drag to Pan Map (macOS)");
             return s_cmdDragScroll;
         }
 
         // GeneralsX @feature ClaudeCode 22/11/2026 Labels for the ultrawide options in the GeneralsX menu
         if (stricmp(label, "GUI:UltrawideHorPlus") == 0) {
-            if (exists)
+            if (exists) {
                 *exists = TRUE;
+            }
             static UnicodeString s_ultrawideHorPlus(L"Ultrawide Hor+ Camera");
             return s_ultrawideHorPlus;
         }
 
         if (stricmp(label, "GUI:UltrawideMaxFOV") == 0) {
-            if (exists)
+            if (exists) {
                 *exists = TRUE;
+            }
             static UnicodeString s_ultrawideMaxFOV(L"HOR+ MAX HORIZONTAL FOV");
             return s_ultrawideMaxFOV;
         }
 
         if (stricmp(label, "GUI:UltrawideUI") == 0) {
-            if (exists)
+            if (exists) {
                 *exists = TRUE;
+            }
             static UnicodeString s_ultrawideUI(L"Centered 16:9 Menus and HUD on Ultrawide (Requires Restart)");
             return s_ultrawideUI;
         }
 
         // GeneralsX @feature fnc12 03/12/2026 Label for the replay archive option in the GeneralsX menu
         if (stricmp(label, "GUI:ArchiveReplays") == 0) {
-            if (exists)
+            if (exists) {
                 *exists = TRUE;
+            }
             static UnicodeString s_archiveReplays(L"Archive Every Replay (Keep a Copy in ArchivedReplays)");
             return s_archiveReplays;
         }
 
         // string not found
-        if (exists)
+        if (exists) {
             *exists = FALSE;
+        }
 
         // See if we already have the missing string
         AsciiString missingLabel;
@@ -1437,8 +1466,9 @@ UnicodeString GameTextManager::fetch(const Char* label, Bool* exists) {
         NoString* noString = m_noStringList;
 
         while (noString) {
-            if (noString->text == missingString)
+            if (noString->text == missingString) {
                 return missingString;
+            }
 
             noString = noString->next;
         }
@@ -1451,8 +1481,9 @@ UnicodeString GameTextManager::fetch(const Char* label, Bool* exists) {
         m_noStringList = noString;
         return noString->text;
     }
-    if (exists)
+    if (exists) {
         *exists = TRUE;
+    }
     return lookUp->info->text;
 }
 
@@ -1500,8 +1531,9 @@ UnicodeString GameTextManager::fetchFormat(const Char* label, ...) {
 UnicodeString GameTextManager::fetchOrSubstitute(const Char* label, const WideChar* substituteText) {
     Bool exists;
     UnicodeString str = fetch(label, &exists);
-    if (!exists)
+    if (!exists) {
         str = substituteText;
+    }
     return str;
 }
 

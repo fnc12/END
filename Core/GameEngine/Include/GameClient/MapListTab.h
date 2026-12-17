@@ -22,9 +22,8 @@
 
 #pragma once
 
-enum class MapListTab
-{
-	EndMaps,
-	OfficialMaps,
-	UnofficialMaps,
+enum class MapListTab {
+    EndMaps,
+    OfficialMaps,
+    UnofficialMaps,
 };

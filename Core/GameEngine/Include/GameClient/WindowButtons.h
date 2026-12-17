@@ -28,16 +28,15 @@
 
 class GameWindow;
 
-class WindowButtons
-{
-public:
-	// The push buttons of window and its children, depth first: the windows, and what EscapeRouting sees of them.
-	void collect(GameWindow *window, std::vector<GameWindow *> &buttons, std::vector<ShellButton> &shellButtons) const;
+class WindowButtons {
+  public:
+    // The push buttons of window and its children, depth first: the windows, and what EscapeRouting sees of them.
+    void collect(GameWindow* window, std::vector<GameWindow*>& buttons, std::vector<ShellButton>& shellButtons) const;
 
-	// What GadgetPushButtonInput sends for a click.
-	void press(GameWindow *button) const;
+    // What GadgetPushButtonInput sends for a click.
+    void press(GameWindow* button) const;
 
-private:
-	// The window and all its parents are shown.
-	Bool isShown(GameWindow *window) const;
+  private:
+    // The window and all its parents are shown.
+    Bool isShown(GameWindow* window) const;
 };

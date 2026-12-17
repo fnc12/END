@@ -136,8 +136,9 @@ void updateSkirmishGameOptions();
 // GeneralsX @feature fnc12 14/12/2026 One tab's maps in the list (GameClient/MapListTabs.h). Unofficial Maps lists the
 // user's solo maps too, then the multiplayer ones, as EA's User Maps did.
 static void populateSkirmishMapList(MapListTab tab) {
-    if (TheMapCache)
+    if (TheMapCache) {
         TheMapCache->updateCache();
+    }
     // GeneralsX @refactor fnc12 15/12/2026 The list MapCatalog::skirmishList builds, which -listMaps prints.
     populateSkirmishMapListbox(mapList, tab, TheSkirmishGameInfo->getMap());
 }
@@ -151,8 +152,9 @@ void SkirmishMapSelectMenuInit(WindowLayout* layout, void* userData) {
     // gave the dialog no keyboard focus, so Esc only reached it after a click in its list.
     NameKeyType parentID = TheNameKeyGenerator->nameToKey("SkirmishMapSelectMenu.wnd:SkirmishMapSelectMenuParent");
     parent = TheWindowManager->winGetWindowFromId(nullptr, parentID);
-    if (parent == nullptr)
+    if (parent == nullptr) {
         return;
+    }
 
     winMapPreviewID = TheNameKeyGenerator->nameToKey("SkirmishMapSelectMenu.wnd:WinMapPreview");
     winMapPreview = TheWindowManager->winGetWindowFromId(parent, winMapPreviewID);
@@ -274,8 +276,9 @@ SkirmishMapSelectMenuSystem(GameWindow* window, UnsignedInt msg, WindowMsgData m
         case GWM_INPUT_FOCUS: {
 
             // if we're givin the opportunity to take the keyboard focus we must say we want it
-            if (mData1 == TRUE)
+            if (mData1 == TRUE) {
                 *(Bool*)mData2 = TRUE;
+            }
 
             return MSG_HANDLED;
         }
@@ -319,10 +322,11 @@ SkirmishMapSelectMenuSystem(GameWindow* window, UnsignedInt msg, WindowMsgData m
                 AsciiString asciiMap;
                 const char* mapFname = (const char*)GadgetListBoxGetItemData(mapWindow, rowSelected);
                 DEBUG_ASSERTCRASH(mapFname, ("No map item data"));
-                if (mapFname)
+                if (mapFname) {
                     asciiMap = mapFname;
-                else
+                } else {
                     asciiMap.translate(map);
+                }
                 asciiMap.toLower();
                 Image* image = getMapPreviewImage(asciiMap);
                 const MapMetaData* mapMetaData = TheMapCache->findMap(asciiMap);
@@ -375,10 +379,11 @@ SkirmishMapSelectMenuSystem(GameWindow* window, UnsignedInt msg, WindowMsgData m
                     AsciiString asciiMap;
                     const char* mapFname = (const char*)GadgetListBoxGetItemData(mapWindow, selected);
                     DEBUG_ASSERTCRASH(mapFname, ("No map item data"));
-                    if (mapFname)
+                    if (mapFname) {
                         asciiMap = mapFname;
-                    else
+                    } else {
                         asciiMap.translate(map);
+                    }
                     TheSkirmishGameInfo->setMap(asciiMap);
 
                     const MapMetaData* md = TheMapCache->findMap(asciiMap);
@@ -391,8 +396,9 @@ SkirmishMapSelectMenuSystem(GameWindow* window, UnsignedInt msg, WindowMsgData m
                     }
 
                     // reset the start positions
-                    for (Int i = 0; i < MAX_SLOTS; ++i)
+                    for (Int i = 0; i < MAX_SLOTS; ++i) {
                         TheSkirmishGameInfo->getSlot(i)->setStartPos(-1);
+                    }
                     GameWindow* win;
                     win = TheWindowManager->winGetWindowFromId(
                         parent,

@@ -20,11 +20,10 @@
 
 #pragma once
 
-struct DisplayResolution
-{
-	int width = 0;
+struct DisplayResolution {
+    int width = 0;
 
-	int height = 0;
+    int height = 0;
 
-	bool operator==(const DisplayResolution &) const = default;
+    bool operator==(const DisplayResolution&) const = default;
 };

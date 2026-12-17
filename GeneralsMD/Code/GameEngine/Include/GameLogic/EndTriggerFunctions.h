@@ -54,111 +54,115 @@ class UnicodeString;
 // one, the way the engine does nothing more to it (GameLogic::destroyObject returns at once for one). Engine values of floats are
 // truncated toward zero (a position becomes the integer coordinates PolygonTrigger works in). Names
 // are looked up by walking the lists, never through NAMEKEY, so linking makes no name key.
-class EndTriggerFunctions : public etg::EngineFunctions
-{
-public:
-	EndTriggerFunctions();
+class EndTriggerFunctions : public etg::EngineFunctions {
+  public:
+    EndTriggerFunctions();
 
-	// Forgets what was linked (a new map).
-	void clear();
+    // Forgets what was linked (a new map).
+    void clear();
 
-	std::int32_t link(const etg::LinkRequest &linkRequest) override;
+    std::int32_t link(const etg::LinkRequest& linkRequest) override;
 
-	std::int32_t call(const etg::Program &program, etg::FunctionId functionId, std::span<const std::int32_t> arguments) override;
+    std::int32_t
+    call(const etg::Program& program, etg::FunctionId functionId, std::span<const std::int32_t> arguments) override;
 
-	std::optional<std::int32_t> readPredefinedVariable(std::size_t predefinedVariableIndex, std::span<const std::int32_t> keys) override;
+    std::optional<std::int32_t> readPredefinedVariable(std::size_t predefinedVariableIndex,
+                                                       std::span<const std::int32_t> keys) override;
 
-	bool writePredefinedVariable(std::size_t predefinedVariableIndex, std::span<const std::int32_t> keys, std::int32_t value) override;
+    bool writePredefinedVariable(std::size_t predefinedVariableIndex,
+                                 std::span<const std::int32_t> keys,
+                                 std::int32_t value) override;
 
-	// The ids of the table's entries the engine must implement and does not ("" when there are none).
-	const std::string &missingImplementations() const;
+    // The ids of the table's entries the engine must implement and does not ("" when there are none).
+    const std::string& missingImplementations() const;
 
-	// The polygon trigger of that name on the map being played, null when there is none.
-	const PolygonTrigger *findArea(std::string_view name) const;
+    // The polygon trigger of that name on the map being played, null when there is none.
+    const PolygonTrigger* findArea(std::string_view name) const;
 
-	// The object template of that name, null when there is none.
-	const ThingTemplate *findObjectType(std::string_view name) const;
+    // The object template of that name, null when there is none.
+    const ThingTemplate* findObjectType(std::string_view name) const;
 
-	// The names of the engine's KindOf, ObjectStatus and DeathType that differ from the trigger
-	// library's lists (kind_of_names.h, ...), as "KindOf,DeathType"; "" when all are the same.
-	std::string checkEngineNames() const;
+    // The names of the engine's KindOf, ObjectStatus and DeathType that differ from the trigger
+    // library's lists (kind_of_names.h, ...), as "KindOf,DeathType"; "" when all are the same.
+    std::string checkEngineNames() const;
 
-private:
-	using Implementation = std::int32_t (EndTriggerFunctions::*)(const etg::Program &program, std::span<const std::int32_t> arguments);
+  private:
+    using Implementation = std::int32_t (EndTriggerFunctions::*)(const etg::Program& program,
+                                                                 std::span<const std::int32_t> arguments);
 
-	using LinkImplementation = std::int32_t (EndTriggerFunctions::*)(const etg::LinkRequest &linkRequest);
+    using LinkImplementation = std::int32_t (EndTriggerFunctions::*)(const etg::LinkRequest& linkRequest);
 
-	std::int32_t linkArea(const etg::LinkRequest &linkRequest);
+    std::int32_t linkArea(const etg::LinkRequest& linkRequest);
 
-	std::int32_t linkObjectType(const etg::LinkRequest &linkRequest);
+    std::int32_t linkObjectType(const etg::LinkRequest& linkRequest);
 
-	std::int32_t linkStartPlayer(const etg::LinkRequest &linkRequest);
+    std::int32_t linkStartPlayer(const etg::LinkRequest& linkRequest);
 
-	std::int32_t linkPlayer(const etg::LinkRequest &linkRequest);
+    std::int32_t linkPlayer(const etg::LinkRequest& linkRequest);
 
-	std::int32_t linkKindOf(const etg::LinkRequest &linkRequest);
+    std::int32_t linkKindOf(const etg::LinkRequest& linkRequest);
 
-	std::int32_t linkObjectStatus(const etg::LinkRequest &linkRequest);
+    std::int32_t linkObjectStatus(const etg::LinkRequest& linkRequest);
 
-	std::int32_t linkDeathType(const etg::LinkRequest &linkRequest);
+    std::int32_t linkDeathType(const etg::LinkRequest& linkRequest);
 
-	std::int32_t linkRadarEventType(const etg::LinkRequest &linkRequest);
+    std::int32_t linkRadarEventType(const etg::LinkRequest& linkRequest);
 
-	std::int32_t areaContains(const etg::Program &program, std::span<const std::int32_t> arguments);
+    std::int32_t areaContains(const etg::Program& program, std::span<const std::int32_t> arguments);
 
-	std::int32_t objectIsStructure(const etg::Program &program, std::span<const std::int32_t> arguments);
+    std::int32_t objectIsStructure(const etg::Program& program, std::span<const std::int32_t> arguments);
 
-	std::int32_t objectIsKindOf(const etg::Program &program, std::span<const std::int32_t> arguments);
+    std::int32_t objectIsKindOf(const etg::Program& program, std::span<const std::int32_t> arguments);
 
-	std::int32_t objectTestStatus(const etg::Program &program, std::span<const std::int32_t> arguments);
+    std::int32_t objectTestStatus(const etg::Program& program, std::span<const std::int32_t> arguments);
 
-	std::int32_t startPlayer(const etg::Program &program, std::span<const std::int32_t> arguments);
+    std::int32_t startPlayer(const etg::Program& program, std::span<const std::int32_t> arguments);
 
-	std::int32_t player(const etg::Program &program, std::span<const std::int32_t> arguments);
+    std::int32_t player(const etg::Program& program, std::span<const std::int32_t> arguments);
 
-	std::int32_t setOilIncome(const etg::Program &program, std::span<const std::int32_t> arguments);
+    std::int32_t setOilIncome(const etg::Program& program, std::span<const std::int32_t> arguments);
 
-	std::int32_t showOilIncome(const etg::Program &program, std::span<const std::int32_t> arguments);
+    std::int32_t showOilIncome(const etg::Program& program, std::span<const std::int32_t> arguments);
 
-	std::int32_t hideOilIncome(const etg::Program &program, std::span<const std::int32_t> arguments);
+    std::int32_t hideOilIncome(const etg::Program& program, std::span<const std::int32_t> arguments);
 
-	std::int32_t messageToAll(const etg::Program &program, std::span<const std::int32_t> arguments);
+    std::int32_t messageToAll(const etg::Program& program, std::span<const std::int32_t> arguments);
 
-	// GeneralsX @feature fnc12 03/12/2026 radar.create_event: Radar::createEvent at the object's position.
-	std::int32_t createRadarEvent(const etg::Program &program, std::span<const std::int32_t> arguments);
+    // GeneralsX @feature fnc12 03/12/2026 radar.create_event: Radar::createEvent at the object's position.
+    std::int32_t createRadarEvent(const etg::Program& program, std::span<const std::int32_t> arguments);
 
-	// GeneralsX @feature fnc12 03/12/2026 object.controlling_player: Object::getControllingPlayer's index.
-	std::int32_t objectControllingPlayer(const etg::Program &program, std::span<const std::int32_t> arguments);
+    // GeneralsX @feature fnc12 03/12/2026 object.controlling_player: Object::getControllingPlayer's index.
+    std::int32_t objectControllingPlayer(const etg::Program& program, std::span<const std::int32_t> arguments);
 
-	// GeneralsX @feature fnc12 03/12/2026 player.is_playable_side: Player::isPlayableSide.
-	std::int32_t playerIsPlayableSide(const etg::Program &program, std::span<const std::int32_t> arguments);
+    // GeneralsX @feature fnc12 03/12/2026 player.is_playable_side: Player::isPlayableSide.
+    std::int32_t playerIsPlayableSide(const etg::Program& program, std::span<const std::int32_t> arguments);
 
-	// The object of an object value (an object ID), DESTROYED ones included; null when it no longer
-	// resolves.
-	const Object *objectOf(std::int32_t objectID) const;
+    // The object of an object value (an object ID), DESTROYED ones included; null when it no longer
+    // resolves.
+    const Object* objectOf(std::int32_t objectID) const;
 
-	// The player index of the player of a slot (0-based), -1 when there is none.
-	std::int32_t playerOfSlot(std::int32_t slot) const;
+    // The player index of the player of a slot (0-based), -1 when there is none.
+    std::int32_t playerOfSlot(std::int32_t slot) const;
 
-	// The template of an object type value; null for every type (0).
-	const ThingTemplate *objectTypeOf(std::int32_t objectType) const;
+    // The template of an object type value; null for every type (0).
+    const ThingTemplate* objectTypeOf(std::int32_t objectType) const;
 
-	// The name an income display is kept by: the type's name, "" for every type.
-	std::string objectTypeName(std::int32_t objectType) const;
+    // The name an income display is kept by: the type's name, "" for every type.
+    std::string objectTypeName(std::int32_t objectType) const;
 
-	// A text value: a plain text as it is, a label looked up in the map's and the game's strings
-	// (the label itself when there is none).
-	UnicodeString text(const etg::Program &program, std::int32_t textIndex) const;
+    // A text value: a plain text as it is, a label looked up in the map's and the game's strings
+    // (the label itself when there is none).
+    UnicodeString text(const etg::Program& program, std::int32_t textIndex) const;
 
-	std::vector<Implementation> implementations;
+    std::vector<Implementation> implementations;
 
-	std::vector<LinkImplementation> linkImplementations;
+    std::vector<LinkImplementation> linkImplementations;
 
-	std::string missingIds;
+    std::string missingIds;
 
-	std::optional<std::size_t> depositAmountIndex;
+    std::optional<std::size_t> depositAmountIndex;
 
-	std::vector<std::reference_wrapper<const PolygonTrigger>> linkedAreas;
+    std::vector<std::reference_wrapper<const PolygonTrigger>> linkedAreas;
 
-	std::vector<std::reference_wrapper<const ThingTemplate>> linkedObjectTypes;
+    std::vector<std::reference_wrapper<const ThingTemplate>> linkedObjectTypes;
 };

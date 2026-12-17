@@ -21,9 +21,4 @@
 
 #pragma once
 
-enum class GameDataPlatform
-{
-	windowsSystem,
-	macOSSystem,
-	linuxSystem
-};
+enum class GameDataPlatform { windowsSystem, macOSSystem, linuxSystem };

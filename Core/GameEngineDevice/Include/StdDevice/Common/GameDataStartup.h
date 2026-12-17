@@ -29,11 +29,10 @@
 
 class GameDataPrompt;
 
-class GameDataStartup
-{
-public:
-	// FALSE when the game has no Zero Hour data to start with: the player chose Quit in the dialog, or (without a
-	// prompt, a headless run) none was found. assetPathArgument: the -assetPath argument, empty when none.
-	// gameDataPrompt: the system's dialog, nullptr when nobody can be asked.
-	bool prepare(std::string_view assetPathArgument, GameDataPrompt *gameDataPrompt) const;
+class GameDataStartup {
+  public:
+    // FALSE when the game has no Zero Hour data to start with: the player chose Quit in the dialog, or (without a
+    // prompt, a headless run) none was found. assetPathArgument: the -assetPath argument, empty when none.
+    // gameDataPrompt: the system's dialog, nullptr when nobody can be asked.
+    bool prepare(std::string_view assetPathArgument, GameDataPrompt* gameDataPrompt) const;
 };

@@ -203,8 +203,9 @@ UpdateSleepTime SpecialAbilityUpdate::update() {
         return calcSleepTime();
     }
 
-    if (!m_active)  // Not active.
+    if (!m_active) {  // Not active.
         return calcSleepTime();
+    }
 
     AIUpdateInterface* ai = getObject()->getAIUpdateInterface();
     if (!ai) {
@@ -244,9 +245,9 @@ UpdateSleepTime SpecialAbilityUpdate::update() {
         Object* target = TheGameLogic->findObjectByID(m_targetID);
 
         if (target != nullptr) {
-            if (target->isEffectivelyDead())
+            if (target->isEffectivelyDead()) {
                 shouldAbort = TRUE;
-            else
+            } else {
                 switch (data->m_specialPowerTemplate->getSpecialPowerType()) {
                     case SPECIAL_INFANTRY_CAPTURE_BUILDING:
                     case SPECIAL_BLACKLOTUS_CAPTURE_BUILDING:
@@ -266,8 +267,9 @@ UpdateSleepTime SpecialAbilityUpdate::update() {
                     case SPECIAL_BOOBY_TRAP: {
                         if (target->testStatus(OBJECT_STATUS_STEALTHED) &&
                             (target->testStatus(OBJECT_STATUS_DETECTED) == FALSE)) {
-                            if (!isPreparationComplete())
+                            if (!isPreparationComplete()) {
                                 shouldAbort = TRUE;
+                            }
                         }
                         break;
                     }
@@ -276,15 +278,17 @@ UpdateSleepTime SpecialAbilityUpdate::update() {
                         if (!needToUnpack()) {
                             if (target->testStatus(OBJECT_STATUS_STEALTHED) &&
                                 (target->testStatus(OBJECT_STATUS_DETECTED) == FALSE)) {
-                                if (!isPreparationComplete())
+                                if (!isPreparationComplete()) {
                                     shouldAbort = TRUE;
+                                }
                             }
                         }
                         break;
                     }
                     case SPECIAL_MISSILE_DEFENDER_LASER_GUIDED_MISSILES: {
-                        if (target->isKindOf(KINDOF_STRUCTURE))
+                        if (target->isKindOf(KINDOF_STRUCTURE)) {
                             shouldAbort = TRUE;
+                        }
                         FALLTHROUGH;  //deliberately falling through
                     }
                     case SPECIAL_BLACKLOTUS_DISABLE_VEHICLE_HACK: {
@@ -296,6 +300,7 @@ UpdateSleepTime SpecialAbilityUpdate::update() {
                         break;
                     }
                 }
+            }
         }
     }
 
@@ -317,11 +322,13 @@ UpdateSleepTime SpecialAbilityUpdate::update() {
         // Lorenzen added this additional flag to support the NapalmBombDrop
         // It causes this update to force a recharge of the SPM between drops
         if (isPersistentAbility() &&
-            getDoesPersistenceRequireRecharge())  //unless I intend to persist in this ability's effect, whereupon I must verify that power is recharged
+            getDoesPersistenceRequireRecharge()) {  //unless I intend to persist in this ability's effect, whereupon I must verify that power is recharged
             SPMReady = (spm->isReady() && spm->getReadyFrame() < TheGameLogic->getFrame());
+        }
 
-        if (SPMReady)  // if power requires recharging, lets freeze prep countdown until power is ready
+        if (SPMReady) {  // if power requires recharging, lets freeze prep countdown until power is ready
             m_prepFrames--;
+        }
 
         if (isPreparationComplete()) {
             //STEP 4 -- TRIGGER (with preparation)
@@ -331,8 +338,9 @@ UpdateSleepTime SpecialAbilityUpdate::update() {
                 resetPreparation();
 
                 //tell the special power module to restart the recharge timer
-                if (getDoesPersistenceRequireRecharge())
+                if (getDoesPersistenceRequireRecharge()) {
                     spm->startPowerRecharge();
+                }
 
             } else {
                 endPreparation();
@@ -395,8 +403,9 @@ UpdateSleepTime SpecialAbilityUpdate::update() {
 
                     return calcSleepTime();
 
-                } else
+                } else {
                     endPreparation();
+                }
 
                 if (needToPack()) {
                     //STEP 5 -- PACK
@@ -475,26 +484,33 @@ Bool SpecialAbilityUpdate::initiateIntentToDoSpecialPower(const SpecialPowerTemp
     //Prevent other mutually exclusive specials from running (kill them now if we're starting something else)
     SpecialAbilityUpdate* disableSA;
     disableSA = getObject()->findSpecialAbilityUpdate(SPECIAL_BLACKLOTUS_DISABLE_VEHICLE_HACK);
-    if (disableSA && disableSA != this)
+    if (disableSA && disableSA != this) {
         disableSA->onExit(FALSE);
+    }
     disableSA = getObject()->findSpecialAbilityUpdate(SPECIAL_BLACKLOTUS_STEAL_CASH_HACK);
-    if (disableSA && disableSA != this)
+    if (disableSA && disableSA != this) {
         disableSA->onExit(FALSE);
+    }
     disableSA = getObject()->findSpecialAbilityUpdate(SPECIAL_BLACKLOTUS_CAPTURE_BUILDING);
-    if (disableSA && disableSA != this)
+    if (disableSA && disableSA != this) {
         disableSA->onExit(FALSE);
+    }
     disableSA = getObject()->findSpecialAbilityUpdate(SPECIAL_REMOTE_CHARGES);
-    if (disableSA && disableSA != this)
+    if (disableSA && disableSA != this) {
         disableSA->onExit(FALSE);
+    }
     disableSA = getObject()->findSpecialAbilityUpdate(SPECIAL_TIMED_CHARGES);
-    if (disableSA && disableSA != this)
+    if (disableSA && disableSA != this) {
         disableSA->onExit(FALSE);
+    }
     disableSA = getObject()->findSpecialAbilityUpdate(SPECIAL_INFANTRY_CAPTURE_BUILDING);
-    if (disableSA && disableSA != this)
+    if (disableSA && disableSA != this) {
         disableSA->onExit(FALSE);
+    }
     disableSA = getObject()->findSpecialAbilityUpdate(SPECIAL_BOOBY_TRAP);
-    if (disableSA && disableSA != this)
+    if (disableSA && disableSA != this) {
         disableSA->onExit(FALSE);
+    }
 
     setWakeFrame(getObject(), UPDATE_SLEEP_NONE);
 
@@ -517,8 +533,9 @@ Bool SpecialAbilityUpdate::isPowerCurrentlyInUse(const CommandButton* command) c
     if (m_packingState != STATE_NONE) {
         //exception for powers with zero reload time... they are ready to use immediately!
         if ((m_packingState == STATE_PACKING || m_packingState == STATE_PACKED) && command &&
-            command->getSpecialPowerTemplate()->getReloadTime() == 0)
+            command->getSpecialPowerTemplate()->getReloadTime() == 0) {
             return false;
+        }
 
         if (m_withinStartAbilityRange) {
             return true;
@@ -663,11 +680,13 @@ void SpecialAbilityUpdate::startPacking(Bool success) {
 
     //Sync the animation length to the time it'll take to pack.
     Drawable* draw = getObject()->getDrawable();
-    if (draw)
+    if (draw) {
         draw->setAnimationCompletionTime(m_animFrames);
+    }
     AIUpdateInterface* ai = getObject()->getAIUpdateInterface();
-    if (ai)
+    if (ai) {
         ai->aiBusy(CMD_FROM_AI);
+    }
 
     if (success) {
         AudioEventRTS event;
@@ -712,11 +731,13 @@ void SpecialAbilityUpdate::startUnpacking() {
 
     //Sync the animation length to the time it'll take to unpack.
     Drawable* draw = getObject()->getDrawable();
-    if (draw)
+    if (draw) {
         draw->setAnimationCompletionTime(m_animFrames);
+    }
     AIUpdateInterface* ai = getObject()->getAIUpdateInterface();
-    if (ai)
+    if (ai) {
         ai->aiBusy(CMD_FROM_AI);
+    }
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -875,8 +896,9 @@ void SpecialAbilityUpdate::startPreparation() {
                 //Specialized code that specifically creates and looks up a laser update.
                 Object* specialObject = createSpecialObject();
                 if (specialObject) {
-                    if (!initLaser(specialObject, target))
+                    if (!initLaser(specialObject, target)) {
                         return;
+                    }
                 }
             }
             break;
@@ -899,8 +921,9 @@ void SpecialAbilityUpdate::startPreparation() {
             getObject()->clearAndSetModelConditionFlags(MAKE_MODELCONDITION_MASK(MODELCONDITION_UNPACKING),
                                                         MAKE_MODELCONDITION_MASK(MODELCONDITION_RAISING_FLAG));
             Drawable* draw = getObject()->getDrawable();
-            if (draw)
+            if (draw) {
                 draw->setAnimationCompletionTime(data->m_preparationFrames);
+            }
 
             //Warn the victim so he might have a chance to react!
             if (target && target->isLocallyViewed()) {
@@ -919,14 +942,16 @@ void SpecialAbilityUpdate::startPreparation() {
             if (target) {
 
                 Relationship relationship = getObject()->getRelationship(target);
-                if (relationship == ALLIES)
+                if (relationship == ALLIES) {
                     return;
+                }
 
                 //Specialized code that specifically creates and looks up a laser update.
                 Object* specialObject = createSpecialObject();
                 if (specialObject) {
-                    if (!initLaser(specialObject, target))
+                    if (!initLaser(specialObject, target)) {
                         return;
+                    }
 
                     //For the hacker this sets up the looping typing animation.
                     getObject()->clearAndSetModelConditionFlags(MAKE_MODELCONDITION_MASK(MODELCONDITION_UNPACKING),
@@ -1200,8 +1225,9 @@ void SpecialAbilityUpdate::triggerAbilityEffect() {
             }
 
             Relationship relationship = object->getRelationship(target);
-            if (relationship == ALLIES)
+            if (relationship == ALLIES) {
                 return;
+            }
 
             //Disable the target for a specified amount of time.
             target->setDisabledUntil(DISABLED_HACKED, TheGameLogic->getFrame() + data->m_effectDuration);
@@ -1310,8 +1336,9 @@ void SpecialAbilityUpdate::triggerAbilityEffect() {
                     targetMoney->withdraw(cash);
                     objectMoney->deposit(cash);
                     Player* controller = object->getControllingPlayer();
-                    if (controller)
+                    if (controller) {
                         controller->getScoreKeeper()->addMoneyEarned(cash);
+                    }
 
                     //Play the "cash stolen" EVA event if the local player is the victim!
                     if (target && target->isLocallyViewed()) {
@@ -1591,8 +1618,9 @@ void SpecialAbilityUpdate::finishAbility() {
     } else {
         //Clear any old AI before ending this special ability.
         AIUpdateInterface* ai = getObject()->getAIUpdateInterface();
-        if (ai)
+        if (ai) {
             ai->aiIdle(CMD_FROM_AI);
+        }
     }
 
     //// Emit finished sound //Moved to StartPacking(), thank you, ML
@@ -1635,8 +1663,9 @@ Bool SpecialAbilityUpdate::needToFace() const {
 
     const SpecialAbilityUpdateModuleData* data = getSpecialAbilityUpdateModuleData();
 
-    if (!data->m_needToFaceTarget)
+    if (!data->m_needToFaceTarget) {
         return false;
+    }
 
     //Return true if we haven't initiated facing or if we haven't completed it.
     return !m_facingInitiated || !m_facingComplete;
@@ -1653,8 +1682,9 @@ void SpecialAbilityUpdate::startFacing() {
 
     // First kill it's physics.
     ai->aiIdle(CMD_FROM_AI);
-    if (getObject()->getPhysics())
+    if (getObject()->getPhysics()) {
         getObject()->getPhysics()->resetDynamicPhysics();
+    }
 
     // NO, do not do this; we promise Update modules that they will be
     // called *exactly* once per frame... no more, no less! (srj)

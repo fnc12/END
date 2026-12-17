@@ -102,117 +102,121 @@ class AnimateWindowManager;
 class GameWindow;
 class ShellMenuSchemeManager;
 
-enum AnimTypes CPP_11(: Int);
+enum AnimTypes CPP_11( : Int);
 
 //-------------------------------------------------------------------------------------------------
 /** This is the interface to the shell system to load, display, and
 	* manage screen menu shell system layouts */
 //-------------------------------------------------------------------------------------------------
-class Shell : public SubsystemInterface
-{
+class Shell : public SubsystemInterface {
 
-public:
+  public:
+    Shell();
+    virtual ~Shell() override;
 
-	Shell();
-	virtual ~Shell() override;
+    // Inhertited from subsystem ====================================================================
+    virtual void init() override;
+    virtual void reset() override;
+    virtual void update() override;
+    //===============================================================================================
 
-	// Inhertited from subsystem ====================================================================
-	virtual void init() override;
-	virtual void reset() override;
-	virtual void update() override;
-	//===============================================================================================
+    void recreateWindowLayouts();
 
-	void recreateWindowLayouts();
+    void showShellMap(Bool useShellMap);  ///< access function to turn on and off the shell map
 
-	void showShellMap(Bool useShellMap );										///< access function to turn on and off the shell map
+    void hide(Bool hide);  ///< show/hide all shell layouts
 
-	void hide( Bool hide );																	///< show/hide all shell layouts
+    // pseudo-stack operations for manipulating layouts
+    Bool push(AsciiString filename,
+              Bool shutdownImmediate = FALSE);  ///< load new screen on top, optionally doing an immediate shutdown
+    void pop();  ///< pop top layout
+    // GeneralsX @bugfix fbraz3 02/11/2026 Support popping layout without initializing uncovered screen (#328, #390)
+    void popImmediate(Bool runNewTopInit = TRUE);  ///< pop now
+    void showShell(Bool runInit = TRUE);  ///< init the top of stack
+    void hideShell();  ///< shutdown the top of stack
+    WindowLayout* top();  ///< return top layout
 
-	// pseudo-stack operations for manipulating layouts
-	Bool push( AsciiString filename, Bool shutdownImmediate = FALSE );	///< load new screen on top, optionally doing an immediate shutdown
-	void pop();																				///< pop top layout
-	// GeneralsX @bugfix fbraz3 02/11/2026 Support popping layout without initializing uncovered screen (#328, #390)
-	void popImmediate( Bool runNewTopInit = TRUE );					///< pop now
-	void showShell( Bool runInit = TRUE );									///< init the top of stack
-	void hideShell();																	///< shutdown the top of stack
-	WindowLayout *top();															///< return top layout
+    void shutdownComplete(WindowLayout* layout, Bool impendingPush = FALSE);  ///< layout has completed shutdown
 
-	void shutdownComplete( WindowLayout *layout, Bool impendingPush = FALSE );	///< layout has completed shutdown
+    WindowLayout* findScreenByFilename(AsciiString filename);  ///< find screen
+    Bool isShellActive() {
+        return m_isShellActive;
+    }  ///<	Returns true if the shell is active
 
-	WindowLayout *findScreenByFilename( AsciiString filename );		///< find screen
-	Bool isShellActive() { return m_isShellActive; }  ///<	Returns true if the shell is active
+    void registerWithAnimateManager(GameWindow* win, AnimTypes animType, Bool needsToFinish, UnsignedInt delayMS = 0);
+    Bool isAnimFinished();
+    void reverseAnimatewindow();
+    Bool isAnimReversed();
 
-	void registerWithAnimateManager( GameWindow *win, AnimTypes animType, Bool needsToFinish, UnsignedInt delayMS = 0);
-	Bool isAnimFinished();
-	void reverseAnimatewindow();
-	Bool isAnimReversed();
+    void loadScheme(AsciiString name);
+    ShellMenuSchemeManager* getShellMenuSchemeManager() {
+        return m_schemeManager;
+    }
 
-	void loadScheme( AsciiString name );
-	ShellMenuSchemeManager *getShellMenuSchemeManager() { return m_schemeManager;	}
+    Int getScreenCount() const {
+        return m_screenCount;
+    }  ///< Return the current number of screens
+    WindowLayout* getScreenLayout(Int index) const;
 
-	Int getScreenCount() const { return m_screenCount; } ///< Return the current number of screens
-	WindowLayout *getScreenLayout( Int index ) const;
+    WindowLayout* getSaveLoadMenuLayout();  ///< create if necessary and return layout for save load menu
+    WindowLayout* getPopupReplayLayout();  ///< create if necessary and return layout for replay save menu
+    WindowLayout*
+    getOptionsLayout(Bool create);  ///< return layout for options menu, create if necessary and we are allowed to.
+    void destroyOptionsLayout();  ///< destroy the shell's options layout.
 
-	WindowLayout *getSaveLoadMenuLayout();		///< create if necessary and return layout for save load menu
-	WindowLayout *getPopupReplayLayout();			///< create if necessary and return layout for replay save menu
-	WindowLayout *getOptionsLayout( Bool create );	///< return layout for options menu, create if necessary and we are allowed to.
-	void destroyOptionsLayout();							///< destroy the shell's options layout.
+    // GeneralsX @bugfix fnc12 11/12/2026 Work that may rebuild the shell's layouts (recreateWindowLayouts) and so must not
+    // run inside a layout's own update: called once per update, after the layouts' updates. The "keep this resolution?"
+    // dialog's countdown (MainMenu.cpp) reverts the resolution this way. Kept when the layouts are rebuilt.
+    using AfterLayoutsUpdate = void (*)();
+    void setAfterLayoutsUpdate(AfterLayoutsUpdate afterLayoutsUpdate);
 
-	// GeneralsX @bugfix fnc12 11/12/2026 Work that may rebuild the shell's layouts (recreateWindowLayouts) and so must not
-	// run inside a layout's own update: called once per update, after the layouts' updates. The "keep this resolution?"
-	// dialog's countdown (MainMenu.cpp) reverts the resolution this way. Kept when the layouts are rebuilt.
-	using AfterLayoutsUpdate = void (*)();
-	void setAfterLayoutsUpdate( AfterLayoutsUpdate afterLayoutsUpdate );
+  protected:
+    void construct();
+    void deconstruct();
+    // GeneralsX @bugfix CryoTheRenegade 28/08/2026 Import teardown-safe shell stack destruction.
+    // Upstream PR: https://github.com/TheSuperHackers/GeneralsGameCode/pull/3158
+    void destroyScreenStack();  ///< tear down all screens without initializing uncovered layouts
 
-protected:
+    void linkScreen(WindowLayout* screen);  ///< link screen to list
+    void unlinkScreen(WindowLayout* screen);  ///< remove screen from list
 
-	void construct();
-	void deconstruct();
-	// GeneralsX @bugfix CryoTheRenegade 28/08/2026 Import teardown-safe shell stack destruction.
-	// Upstream PR: https://github.com/TheSuperHackers/GeneralsGameCode/pull/3158
-	void destroyScreenStack();													///< tear down all screens without initializing uncovered layouts
+    Bool doPush(AsciiString layoutFile, Bool restoreTopOnFail = FALSE);  ///< workhorse for push action
+    // GeneralsX @bugfix fbraz3 02/11/2026 Allow suppressing runInit on uncovered layout (#328, #390)
+    void doPop(Bool impendingPush, Bool runNewTopInit = TRUE);  ///< workhorse for pop action
 
-	void linkScreen( WindowLayout *screen );								///< link screen to list
-	void unlinkScreen( WindowLayout *screen );							///< remove screen from list
+    // GeneralsX @refactor fnc12 11/12/2026 A constant, not an anonymous enum (style fix, no behaviour change).
+    static constexpr Int MAX_SHELL_STACK = 16;  ///< max simultaneous shell screens
+    WindowLayout* m_screenStack[MAX_SHELL_STACK];  ///< the screen layout stack
+    Int m_screenCount;  ///< # of screens in screen stack
 
-	Bool doPush( AsciiString layoutFile, Bool restoreTopOnFail = FALSE );	///< workhorse for push action
-	// GeneralsX @bugfix fbraz3 02/11/2026 Allow suppressing runInit on uncovered layout (#328, #390)
-	void doPop( Bool impendingPush, Bool runNewTopInit = TRUE );	///< workhorse for pop action
+    WindowLayout* m_background;  ///< The Background layout if the 3d shell isn't running
+    Bool m_clearBackground;  ///< Flag if we're going to clear the background or not
 
-	// GeneralsX @refactor fnc12 11/12/2026 A constant, not an anonymous enum (style fix, no behaviour change).
-	static constexpr Int MAX_SHELL_STACK = 16;											///< max simultaneous shell screens
-	WindowLayout *m_screenStack[ MAX_SHELL_STACK ];					///< the screen layout stack
-	Int m_screenCount;																			///< # of screens in screen stack
+    Bool m_pendingPush;  ///< TRUE when a push is pending
+    Bool m_pendingPop;  ///< TRUE when a pop is pending
+    AsciiString m_pendingPushName;  ///< layout name to be pushed
+    Bool m_isShellActive;  ///< TRUE when the shell is active
+    Bool m_shellMapOn;  ///< TRUE when the shell map is on
+    AnimateWindowManager* m_animateWindowManager;  ///< The animate Window Manager
+    ShellMenuSchemeManager* m_schemeManager;  ///< The Shell Scheme Manager
+    AfterLayoutsUpdate afterLayoutsUpdate = nullptr;
 
-	WindowLayout *m_background;															///< The Background layout if the 3d shell isn't running
-	Bool m_clearBackground;																	///< Flag if we're going to clear the background or not
-
-	Bool m_pendingPush;																			///< TRUE when a push is pending
-	Bool m_pendingPop;																			///< TRUE when a pop is pending
-	AsciiString m_pendingPushName;													///< layout name to be pushed
-	Bool m_isShellActive;																		///< TRUE when the shell is active
-	Bool m_shellMapOn;																			///< TRUE when the shell map is on
-	AnimateWindowManager *m_animateWindowManager;						///< The animate Window Manager
-	ShellMenuSchemeManager *m_schemeManager;								///< The Shell Scheme Manager
-	AfterLayoutsUpdate afterLayoutsUpdate = nullptr;
-
-	//
-	// we keep a pointer to this layout so that we can simply just hide/unhide this
-	// window layout.  Why you ask?  Well, as the result of pressing a button to start
-	// a save game load a super large set of operations will happen as the game
-	// loads.  One of those operations is the destruction of the menu, which although
-	// it just destroys the windows and puts them on a destroyed list, that destroyed
-	// list is also processed before we are out of our own window procedure.
-	// This is a prime example why it's easier to just deal with windows by hiding and
-	// un-hiding them rather than actually creating and destroying them.
-	//
-	WindowLayout *m_saveLoadMenuLayout;											///< save/load menu layout
-	WindowLayout *m_popupReplayLayout;											///< replay save menu layout
-	WindowLayout *m_optionsLayout;													///< options menu layout
-
+    //
+    // we keep a pointer to this layout so that we can simply just hide/unhide this
+    // window layout.  Why you ask?  Well, as the result of pressing a button to start
+    // a save game load a super large set of operations will happen as the game
+    // loads.  One of those operations is the destruction of the menu, which although
+    // it just destroys the windows and puts them on a destroyed list, that destroyed
+    // list is also processed before we are out of our own window procedure.
+    // This is a prime example why it's easier to just deal with windows by hiding and
+    // un-hiding them rather than actually creating and destroying them.
+    //
+    WindowLayout* m_saveLoadMenuLayout;  ///< save/load menu layout
+    WindowLayout* m_popupReplayLayout;  ///< replay save menu layout
+    WindowLayout* m_optionsLayout;  ///< options menu layout
 };
 
 // INLINING ///////////////////////////////////////////////////////////////////////////////////////
 
 // EXTERNALS //////////////////////////////////////////////////////////////////////////////////////
-extern Shell *TheShell;  ///< the shell external interface
+extern Shell* TheShell;  ///< the shell external interface

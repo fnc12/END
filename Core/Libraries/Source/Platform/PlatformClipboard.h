@@ -31,44 +31,43 @@
 
 namespace Platform {
 
-// `utf8` onto the clipboard; false when it could not be put there.
-inline bool SetClipboardText(const char *utf8)
-{
-	if (!utf8) {
-		return false;
-	}
+    // `utf8` onto the clipboard; false when it could not be put there.
+    inline bool SetClipboardText(const char* utf8) {
+        if (!utf8) {
+            return false;
+        }
 #if defined(SAGE_USE_SDL3)
-	return SDL_SetClipboardText(utf8);
+        return SDL_SetClipboardText(utf8);
 #elif defined(_WIN32)
-	const int wideLength = MultiByteToWideChar(CP_UTF8, 0, utf8, -1, nullptr, 0);
-	if (wideLength <= 0) {
-		return false;
-	}
-	HGLOBAL memory = GlobalAlloc(GMEM_MOVEABLE, static_cast<SIZE_T>(wideLength) * sizeof(wchar_t));
-	if (memory == nullptr) {
-		return false;
-	}
-	wchar_t *wide = static_cast<wchar_t *>(GlobalLock(memory));
-	if (wide == nullptr) {
-		GlobalFree(memory);
-		return false;
-	}
-	MultiByteToWideChar(CP_UTF8, 0, utf8, -1, wide, wideLength);
-	GlobalUnlock(memory);
-	if (!OpenClipboard(nullptr)) {
-		GlobalFree(memory);
-		return false;
-	}
-	EmptyClipboard();
-	const bool placed = SetClipboardData(CF_UNICODETEXT, memory) != nullptr;
-	CloseClipboard();
-	if (!placed) {
-		GlobalFree(memory);  // the clipboard owns it only when SetClipboardData succeeded
-	}
-	return placed;
+        const int wideLength = MultiByteToWideChar(CP_UTF8, 0, utf8, -1, nullptr, 0);
+        if (wideLength <= 0) {
+            return false;
+        }
+        HGLOBAL memory = GlobalAlloc(GMEM_MOVEABLE, static_cast<SIZE_T>(wideLength) * sizeof(wchar_t));
+        if (memory == nullptr) {
+            return false;
+        }
+        wchar_t* wide = static_cast<wchar_t*>(GlobalLock(memory));
+        if (wide == nullptr) {
+            GlobalFree(memory);
+            return false;
+        }
+        MultiByteToWideChar(CP_UTF8, 0, utf8, -1, wide, wideLength);
+        GlobalUnlock(memory);
+        if (!OpenClipboard(nullptr)) {
+            GlobalFree(memory);
+            return false;
+        }
+        EmptyClipboard();
+        const bool placed = SetClipboardData(CF_UNICODETEXT, memory) != nullptr;
+        CloseClipboard();
+        if (!placed) {
+            GlobalFree(memory);  // the clipboard owns it only when SetClipboardData succeeded
+        }
+        return placed;
 #else
-	return false;
+        return false;
 #endif
-}
+    }
 
-} // namespace Platform
+}  // namespace Platform

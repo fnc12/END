@@ -30,13 +30,12 @@
 
 #include "GameClient/WindowRectangle.h"
 
-class OptionsMenuGeneralsXButton
-{
-public:
-	// The button's window name; not a Back button for Esc (GameClient/EscapeRouting.h).
-	std::string_view windowName() const;
+class OptionsMenuGeneralsXButton {
+  public:
+    // The button's window name; not a Back button for Esc (GameClient/EscapeRouting.h).
+    std::string_view windowName() const;
 
-	// The button's place in BACK's parent, from the parent's size (OptionsMenu.wnd:OptionsMenuParentOld) and BACK's
-	// place in it (OptionsMenu.wnd:ButtonBack).
-	WindowRectangle rectangle(const WindowRectangle &parent, const WindowRectangle &backButton) const;
+    // The button's place in BACK's parent, from the parent's size (OptionsMenu.wnd:OptionsMenuParentOld) and BACK's
+    // place in it (OptionsMenu.wnd:ButtonBack).
+    WindowRectangle rectangle(const WindowRectangle& parent, const WindowRectangle& backButton) const;
 };

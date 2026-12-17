@@ -30,8 +30,9 @@ std::vector<MapInfoLine> MapInfoText::lines(std::wstring_view title,
                                             std::wstring_view authorLabel) const {
     std::vector<MapInfoLine> result;
     const std::wstring_view titleText = this->trimmed(title);
-    if (!titleText.empty())
+    if (!titleText.empty()) {
         result.push_back(MapInfoLine{MapInfoLineKind::Title, std::wstring(titleText)});
+    }
     if (players > 0) {
         std::wstring text(playersLabel);
         text += L" ";
@@ -46,21 +47,25 @@ std::vector<MapInfoLine> MapInfoText::lines(std::wstring_view title,
         result.push_back(MapInfoLine{MapInfoLineKind::Detail, std::move(text)});
     }
     const std::wstring_view descriptionText = this->trimmed(description);
-    if (descriptionText.empty())
+    if (descriptionText.empty()) {
         return result;
+    }
     // An empty line between the details and the description.
-    if (!result.empty())
+    if (!result.empty()) {
         result.push_back(MapInfoLine{MapInfoLineKind::Description, std::wstring()});
+    }
     std::size_t start = 0;
     while (start <= descriptionText.size()) {
         const std::size_t end = descriptionText.find(L'\n', start);
         std::wstring_view line =
             descriptionText.substr(start, end == std::wstring_view::npos ? std::wstring_view::npos : end - start);
-        if (!line.empty() && line.back() == L'\r')
+        if (!line.empty() && line.back() == L'\r') {
             line.remove_suffix(1);
+        }
         result.push_back(MapInfoLine{MapInfoLineKind::Description, std::wstring(line)});
-        if (end == std::wstring_view::npos)
+        if (end == std::wstring_view::npos) {
             break;
+        }
         start = end + 1;
     }
     return result;
@@ -69,8 +74,9 @@ std::vector<MapInfoLine> MapInfoText::lines(std::wstring_view title,
 std::wstring_view MapInfoText::trimmed(std::wstring_view text) const {
     constexpr std::wstring_view blanks = L" \t\r\n";
     const std::size_t first = text.find_first_not_of(blanks);
-    if (first == std::wstring_view::npos)
+    if (first == std::wstring_view::npos) {
         return std::wstring_view();
+    }
     const std::size_t last = text.find_last_not_of(blanks);
     return text.substr(first, last - first + 1);
 }

@@ -23,28 +23,27 @@
 
 #include <vector>
 
-struct MessageBoxFitInput
-{
-	int screenWidth = 0;
-	int screenHeight = 0;
-	// EA's box and its parts.
-	int boxWidth = 0;
-	int titleLeft = 0;
-	// The bar the title sits in, with the line under it.
-	int titleBarHeight = 0;
-	// The message's distance from the box's sides; also the space above and under it.
-	int margin = 0;
-	// Under the buttons.
-	int bottomMargin = 0;
-	int buttonWidth = 0;
-	int buttonHeight = 0;
-	// The words, each on one line.
-	int titleTextWidth = 0;
-	// The widest part of the message that cannot wrap: its longest word (the browser link).
-	int messageTextWidth = 0;
-	// The shown buttons, left to right (top to bottom when stacked).
-	std::vector<int> buttonTextWidths;
-	// GeneralsX @feature fnc12 12/12/2026 One button under another, all as wide as the widest (the sign-in's providers:
-	// SIGN IN WITH TELEGRAM, APPLE, GOOGLE and CANCEL do not fit in one row).
-	bool stackButtons = false;
+struct MessageBoxFitInput {
+    int screenWidth = 0;
+    int screenHeight = 0;
+    // EA's box and its parts.
+    int boxWidth = 0;
+    int titleLeft = 0;
+    // The bar the title sits in, with the line under it.
+    int titleBarHeight = 0;
+    // The message's distance from the box's sides; also the space above and under it.
+    int margin = 0;
+    // Under the buttons.
+    int bottomMargin = 0;
+    int buttonWidth = 0;
+    int buttonHeight = 0;
+    // The words, each on one line.
+    int titleTextWidth = 0;
+    // The widest part of the message that cannot wrap: its longest word (the browser link).
+    int messageTextWidth = 0;
+    // The shown buttons, left to right (top to bottom when stacked).
+    std::vector<int> buttonTextWidths;
+    // GeneralsX @feature fnc12 12/12/2026 One button under another, all as wide as the widest (the sign-in's providers:
+    // SIGN IN WITH TELEGRAM, APPLE, GOOGLE and CANCEL do not fit in one row).
+    bool stackButtons = false;
 };

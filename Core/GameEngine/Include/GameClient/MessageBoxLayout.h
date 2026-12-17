@@ -24,13 +24,12 @@
 
 #include <vector>
 
-struct MessageBoxLayout
-{
-	// On the screen.
-	MessageBoxRectangle box;
-	// In the box: the title keeps its height and EA's distance from the sides.
-	int titleWidth = 0;
-	MessageBoxRectangle message;
-	// The shown buttons, left to right.
-	std::vector<MessageBoxRectangle> buttons;
+struct MessageBoxLayout {
+    // On the screen.
+    MessageBoxRectangle box;
+    // In the box: the title keeps its height and EA's distance from the sides.
+    int titleWidth = 0;
+    MessageBoxRectangle message;
+    // The shown buttons, left to right.
+    std::vector<MessageBoxRectangle> buttons;
 };

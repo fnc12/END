@@ -22,6 +22,4 @@
 
 #pragma once
 
-struct ShellDisplayReport
-{
-};
+struct ShellDisplayReport {};

@@ -12,7 +12,9 @@ namespace end_online {
 
         std::uint32_t bits = 0;
 
-        bool takesGameReports() const { return (this->bits & gameReportsBit) != 0; }
+        bool takesGameReports() const {
+            return (this->bits & gameReportsBit) != 0;
+        }
 
         bool operator==(const RelayFeatures&) const = default;
     };

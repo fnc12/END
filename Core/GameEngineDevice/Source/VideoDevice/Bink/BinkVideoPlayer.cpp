@@ -63,423 +63,371 @@
 //         Externals
 //----------------------------------------------------------------------------
 
-
-
 //----------------------------------------------------------------------------
 //         Defines
 //----------------------------------------------------------------------------
 #define VIDEO_LANG_PATH_FORMAT "Data/%s/Movies/%s.%s"
-#define VIDEO_PATH	"Data\\Movies"
-#define VIDEO_EXT		"bik"
-
-
+#define VIDEO_PATH "Data\\Movies"
+#define VIDEO_EXT "bik"
 
 //----------------------------------------------------------------------------
 //         Private Types
 //----------------------------------------------------------------------------
 
-
-
 //----------------------------------------------------------------------------
 //         Private Data
 //----------------------------------------------------------------------------
-
-
 
 //----------------------------------------------------------------------------
 //         Public Data
 //----------------------------------------------------------------------------
 
-
-
 //----------------------------------------------------------------------------
 //         Private Prototypes
 //----------------------------------------------------------------------------
-
-
 
 //----------------------------------------------------------------------------
 //         Private Functions
 //----------------------------------------------------------------------------
 
-
-
 //----------------------------------------------------------------------------
 //         Public Functions
 //----------------------------------------------------------------------------
-
 
 //============================================================================
 // BinkVideoPlayer::BinkVideoPlayer
 //============================================================================
 
-BinkVideoPlayer::BinkVideoPlayer()
-{
-
-}
+BinkVideoPlayer::BinkVideoPlayer() {}
 
 //============================================================================
 // BinkVideoPlayer::~BinkVideoPlayer
 //============================================================================
 
-BinkVideoPlayer::~BinkVideoPlayer()
-{
-	deinit();
+BinkVideoPlayer::~BinkVideoPlayer() {
+    deinit();
 }
 
 //============================================================================
 // BinkVideoPlayer::init
 //============================================================================
 
-void	BinkVideoPlayer::init()
-{
-	// Need to load the stuff from the ini file.
-	VideoPlayer::init();
+void BinkVideoPlayer::init() {
+    // Need to load the stuff from the ini file.
+    VideoPlayer::init();
 
-	// Load Bink on runtime instead of importing it into the executable.
-	if (!BinkLoader::load())
-	{
-		DEBUG_LOG(("Failed to load binkw32.dll (error %d). Videos will not play.", BinkLoader::getLastError()));
-	}
+    // Load Bink on runtime instead of importing it into the executable.
+    if (!BinkLoader::load()) {
+        DEBUG_LOG(("Failed to load binkw32.dll (error %d). Videos will not play.", BinkLoader::getLastError()));
+    }
 
-	initializeBinkWithMiles();
+    initializeBinkWithMiles();
 }
 
 //============================================================================
 // BinkVideoPlayer::deinit
 //============================================================================
 
-void BinkVideoPlayer::deinit()
-{
-	TheAudio->releaseHandleForBink();
-	VideoPlayer::deinit();
-	BinkLoader::unload();
+void BinkVideoPlayer::deinit() {
+    TheAudio->releaseHandleForBink();
+    VideoPlayer::deinit();
+    BinkLoader::unload();
 }
 
 //============================================================================
 // BinkVideoPlayer::reset
 //============================================================================
 
-void	BinkVideoPlayer::reset()
-{
-	VideoPlayer::reset();
+void BinkVideoPlayer::reset() {
+    VideoPlayer::reset();
 }
 
 //============================================================================
 // BinkVideoPlayer::update
 //============================================================================
 
-void	BinkVideoPlayer::update()
-{
-	VideoPlayer::update();
-
+void BinkVideoPlayer::update() {
+    VideoPlayer::update();
 }
 
 //============================================================================
 // BinkVideoPlayer::loseFocus
 //============================================================================
 
-void	BinkVideoPlayer::loseFocus()
-{
-	VideoPlayer::loseFocus();
+void BinkVideoPlayer::loseFocus() {
+    VideoPlayer::loseFocus();
 }
 
 //============================================================================
 // BinkVideoPlayer::regainFocus
 //============================================================================
 
-void	BinkVideoPlayer::regainFocus()
-{
-	VideoPlayer::regainFocus();
+void BinkVideoPlayer::regainFocus() {
+    VideoPlayer::regainFocus();
 }
 
 //============================================================================
 // BinkVideoPlayer::createStream
 //============================================================================
 
-VideoStreamInterface* BinkVideoPlayer::createStream( HBINK handle )
-{
+VideoStreamInterface* BinkVideoPlayer::createStream(HBINK handle) {
 
-	if ( handle == nullptr )
-	{
-		return nullptr;
-	}
+    if (handle == nullptr) {
+        return nullptr;
+    }
 
-	BinkVideoStream *stream = NEW BinkVideoStream;
+    BinkVideoStream* stream = NEW BinkVideoStream;
 
-	if ( stream )
-	{
+    if (stream) {
 
-		stream->m_handle = handle;
-		stream->m_next = m_firstStream;
-		stream->m_player = this;
-		m_firstStream = stream;
+        stream->m_handle = handle;
+        stream->m_next = m_firstStream;
+        stream->m_player = this;
+        m_firstStream = stream;
 
-		// TheSuperHackers @bugfix BinkWait must run first or Bink ignores the initial volume.
-		BinkWait( stream->m_handle );
-		Int volume = calculateMovieAudioVolume( TheAudio->getVolume(AudioAffect_Speech) );
-		BinkSetVolume( stream->m_handle, 0, volume );
-	}
+        // TheSuperHackers @bugfix BinkWait must run first or Bink ignores the initial volume.
+        BinkWait(stream->m_handle);
+        Int volume = calculateMovieAudioVolume(TheAudio->getVolume(AudioAffect_Speech));
+        BinkSetVolume(stream->m_handle, 0, volume);
+    }
 
-	return stream;
+    return stream;
 }
 
 //============================================================================
 // BinkVideoPlayer::calculateMovieAudioVolume
 //============================================================================
 
-Int BinkVideoPlayer::calculateMovieAudioVolume( Real volume )
-{
-	// Never let volume go to 0, as Bink will interpret that as "play at full volume".
-	Int mod = (Int) ((volume * 0.8f) * 100) + 1;
-	return (32768*mod)/100;
+Int BinkVideoPlayer::calculateMovieAudioVolume(Real volume) {
+    // Never let volume go to 0, as Bink will interpret that as "play at full volume".
+    Int mod = (Int)((volume * 0.8f) * 100) + 1;
+    return (32768 * mod) / 100;
 }
 
 //============================================================================
 // BinkVideoPlayer::setVolume
 //============================================================================
 
-void BinkVideoPlayer::setVolume( Real volume )
-{
-	// Push the new volume to every open stream's audio output.
-	Int binkVolume = calculateMovieAudioVolume( volume );
-	for ( VideoStreamInterface* stream = firstStream(); stream != nullptr; stream = stream->next() )
-	{
-		BinkSetVolume( static_cast<BinkVideoStream*>( stream )->m_handle, 0, binkVolume );
-	}
+void BinkVideoPlayer::setVolume(Real volume) {
+    // Push the new volume to every open stream's audio output.
+    Int binkVolume = calculateMovieAudioVolume(volume);
+    for (VideoStreamInterface* stream = firstStream(); stream != nullptr; stream = stream->next()) {
+        BinkSetVolume(static_cast<BinkVideoStream*>(stream)->m_handle, 0, binkVolume);
+    }
 }
 
 //============================================================================
 // BinkVideoPlayer::open
 //============================================================================
 
-VideoStreamInterface*	BinkVideoPlayer::open( AsciiString movieTitle )
-{
-	VideoStreamInterface*	stream = nullptr;
+VideoStreamInterface* BinkVideoPlayer::open(AsciiString movieTitle) {
+    VideoStreamInterface* stream = nullptr;
 
-	const Video* pVideo = getVideo(movieTitle);
-	if (pVideo) {
-		DEBUG_LOG(("BinkVideoPlayer::createStream() - About to open bink file"));
+    const Video* pVideo = getVideo(movieTitle);
+    if (pVideo) {
+        DEBUG_LOG(("BinkVideoPlayer::createStream() - About to open bink file"));
 
-		if (TheGlobalData->m_modDir.isNotEmpty())
-		{
-			char filePath[ _MAX_PATH ];
-			snprintf( filePath, ARRAY_SIZE(filePath), "%s%s\\%s.%s", TheGlobalData->m_modDir.str(), VIDEO_PATH, pVideo->m_filename.str(), VIDEO_EXT );
-			HBINK handle = BinkOpen(TheLocalFileSystem->resolveReadPath(filePath).str(), BINKPRELOADALL );
-			DEBUG_ASSERTLOG(!handle, ("opened bink file %s", filePath));
-			if (handle)
-			{
-				return createStream( handle );
-			}
-		}
+        if (TheGlobalData->m_modDir.isNotEmpty()) {
+            char filePath[_MAX_PATH];
+            snprintf(filePath,
+                     ARRAY_SIZE(filePath),
+                     "%s%s\\%s.%s",
+                     TheGlobalData->m_modDir.str(),
+                     VIDEO_PATH,
+                     pVideo->m_filename.str(),
+                     VIDEO_EXT);
+            HBINK handle = BinkOpen(TheLocalFileSystem->resolveReadPath(filePath).str(), BINKPRELOADALL);
+            DEBUG_ASSERTLOG(!handle, ("opened bink file %s", filePath));
+            if (handle) {
+                return createStream(handle);
+            }
+        }
 
-		char localizedFilePath[ _MAX_PATH ];
-		snprintf( localizedFilePath, ARRAY_SIZE(localizedFilePath), VIDEO_LANG_PATH_FORMAT, GetRegistryLanguage().str(), pVideo->m_filename.str(), VIDEO_EXT );
-		// GeneralsX @bugfix fnc12 28/11/2026 Bink opens the file itself, from the working directory only: the movies
-		// (loose files of the game data) are resolved like the other loose files, or an exe outside the game folder
-		// played no videos.
-		HBINK handle = BinkOpen(TheLocalFileSystem->resolveReadPath(localizedFilePath).str(), BINKPRELOADALL );
-		DEBUG_ASSERTLOG(!handle, ("opened localized bink file %s", localizedFilePath));
-		if (!handle)
-		{
-			char filePath[ _MAX_PATH ];
-			snprintf( filePath, ARRAY_SIZE(filePath), "%s\\%s.%s", VIDEO_PATH, pVideo->m_filename.str(), VIDEO_EXT );
-			handle = BinkOpen(TheLocalFileSystem->resolveReadPath(filePath).str(), BINKPRELOADALL );
-			DEBUG_ASSERTLOG(!handle, ("opened bink file %s", localizedFilePath));
-		}
+        char localizedFilePath[_MAX_PATH];
+        snprintf(localizedFilePath,
+                 ARRAY_SIZE(localizedFilePath),
+                 VIDEO_LANG_PATH_FORMAT,
+                 GetRegistryLanguage().str(),
+                 pVideo->m_filename.str(),
+                 VIDEO_EXT);
+        // GeneralsX @bugfix fnc12 28/11/2026 Bink opens the file itself, from the working directory only: the movies
+        // (loose files of the game data) are resolved like the other loose files, or an exe outside the game folder
+        // played no videos.
+        HBINK handle = BinkOpen(TheLocalFileSystem->resolveReadPath(localizedFilePath).str(), BINKPRELOADALL);
+        DEBUG_ASSERTLOG(!handle, ("opened localized bink file %s", localizedFilePath));
+        if (!handle) {
+            char filePath[_MAX_PATH];
+            snprintf(filePath, ARRAY_SIZE(filePath), "%s\\%s.%s", VIDEO_PATH, pVideo->m_filename.str(), VIDEO_EXT);
+            handle = BinkOpen(TheLocalFileSystem->resolveReadPath(filePath).str(), BINKPRELOADALL);
+            DEBUG_ASSERTLOG(!handle, ("opened bink file %s", localizedFilePath));
+        }
 
-		DEBUG_LOG(("BinkVideoPlayer::createStream() - About to create stream"));
-		stream = createStream( handle );
-	}
+        DEBUG_LOG(("BinkVideoPlayer::createStream() - About to create stream"));
+        stream = createStream(handle);
+    }
 
-	return stream;
+    return stream;
 }
 
 //============================================================================
 // BinkVideoPlayer::load
 //============================================================================
 
-VideoStreamInterface*	BinkVideoPlayer::load( AsciiString movieTitle )
-{
-	return open(movieTitle); // load() used to have the same body as open(), so I'm combining them.  Munkee.
+VideoStreamInterface* BinkVideoPlayer::load(AsciiString movieTitle) {
+    return open(movieTitle);  // load() used to have the same body as open(), so I'm combining them.  Munkee.
 }
 
 //============================================================================
 //============================================================================
-void BinkVideoPlayer::notifyVideoPlayerOfNewProvider( Bool nowHasValid )
-{
-	if (!nowHasValid) {
-		TheAudio->releaseHandleForBink();
-		BinkSetSoundTrack(0, nullptr);
-	} else {
-		initializeBinkWithMiles();
-	}
+void BinkVideoPlayer::notifyVideoPlayerOfNewProvider(Bool nowHasValid) {
+    if (!nowHasValid) {
+        TheAudio->releaseHandleForBink();
+        BinkSetSoundTrack(0, nullptr);
+    } else {
+        initializeBinkWithMiles();
+    }
 }
 
 //============================================================================
 //============================================================================
-void BinkVideoPlayer::initializeBinkWithMiles()
-{
-	Int retVal = 0;
-	void *driver = TheAudio->getHandleForBink();
+void BinkVideoPlayer::initializeBinkWithMiles() {
+    Int retVal = 0;
+    void* driver = TheAudio->getHandleForBink();
 
-	if ( driver )
-	{
-		retVal = BinkSoundUseDirectSound(driver);
-	}
-	if( !driver || retVal == 0)
-	{
-		BinkSetSoundTrack ( 0,nullptr );
-	}
+    if (driver) {
+        retVal = BinkSoundUseDirectSound(driver);
+    }
+    if (!driver || retVal == 0) {
+        BinkSetSoundTrack(0, nullptr);
+    }
 }
 
 //============================================================================
 // BinkVideoStream::BinkVideoStream
 //============================================================================
 
-BinkVideoStream::BinkVideoStream()
-: m_handle(nullptr)
-{
-
-}
+BinkVideoStream::BinkVideoStream() : m_handle(nullptr) {}
 
 //============================================================================
 // BinkVideoStream::~BinkVideoStream
 //============================================================================
 
-BinkVideoStream::~BinkVideoStream()
-{
-	if ( m_handle != nullptr )
-	{
-		BinkClose( m_handle );
-		m_handle = nullptr;
-	}
+BinkVideoStream::~BinkVideoStream() {
+    if (m_handle != nullptr) {
+        BinkClose(m_handle);
+        m_handle = nullptr;
+    }
 }
 
 //============================================================================
 // BinkVideoStream::update
 //============================================================================
 
-void BinkVideoStream::update()
-{
-	BinkWait( m_handle );
+void BinkVideoStream::update() {
+    BinkWait(m_handle);
 }
 
 //============================================================================
 // BinkVideoStream::isFrameReady
 //============================================================================
 
-Bool BinkVideoStream::isFrameReady()
-{
-	return !BinkWait( m_handle );
+Bool BinkVideoStream::isFrameReady() {
+    return !BinkWait(m_handle);
 }
 
 //============================================================================
 // BinkVideoStream::frameDecompress
 //============================================================================
 
-void BinkVideoStream::frameDecompress()
-{
-		BinkDoFrame( m_handle );
+void BinkVideoStream::frameDecompress() {
+    BinkDoFrame(m_handle);
 }
 
 //============================================================================
 // BinkVideoStream::frameRender
 //============================================================================
 
-void BinkVideoStream::frameRender( VideoBuffer *buffer )
-{
-	if ( buffer )
-	{
-		void *mem = buffer->lock();
+void BinkVideoStream::frameRender(VideoBuffer* buffer) {
+    if (buffer) {
+        void* mem = buffer->lock();
 
-		u32 flags;
+        u32 flags;
 
-		switch ( buffer->format())
-		{
-			case VideoBuffer::TYPE_X8R8G8B8:
-				flags = BINKSURFACE32;
-				break;
+        switch (buffer->format()) {
+            case VideoBuffer::TYPE_X8R8G8B8:
+                flags = BINKSURFACE32;
+                break;
 
-			case VideoBuffer::TYPE_R8G8B8:
-				flags = BINKSURFACE24;
-				break;
+            case VideoBuffer::TYPE_R8G8B8:
+                flags = BINKSURFACE24;
+                break;
 
-			case VideoBuffer::TYPE_R5G6B5:
-				flags = BINKSURFACE565;
-				break;
+            case VideoBuffer::TYPE_R5G6B5:
+                flags = BINKSURFACE565;
+                break;
 
-			case VideoBuffer::TYPE_X1R5G5B5:
-				flags = BINKSURFACE555;
-				break;
+            case VideoBuffer::TYPE_X1R5G5B5:
+                flags = BINKSURFACE555;
+                break;
 
-			default:
-				return;
-		}
+            default:
+                return;
+        }
 
-		if ( mem != nullptr )
-		{
+        if (mem != nullptr) {
 
-			BinkCopyToBuffer ( m_handle, mem, buffer->pitch(), buffer->height(),
-													buffer->xPos(), buffer->yPos(), flags );
-			buffer->unlock();
-		}
-	}
-
+            BinkCopyToBuffer(m_handle, mem, buffer->pitch(), buffer->height(), buffer->xPos(), buffer->yPos(), flags);
+            buffer->unlock();
+        }
+    }
 }
 
 //============================================================================
 // BinkVideoStream::frameNext
 //============================================================================
 
-void BinkVideoStream::frameNext()
-{
-	BinkNextFrame( m_handle );
+void BinkVideoStream::frameNext() {
+    BinkNextFrame(m_handle);
 }
 
 //============================================================================
 // BinkVideoStream::frameIndex
 //============================================================================
 
-Int BinkVideoStream::frameIndex()
-{
-	return m_handle->FrameNum - 1;
+Int BinkVideoStream::frameIndex() {
+    return m_handle->FrameNum - 1;
 }
 
 //============================================================================
 // BinkVideoStream::totalFrames
 //============================================================================
 
-Int	BinkVideoStream::frameCount()
-{
-	return m_handle->Frames;
+Int BinkVideoStream::frameCount() {
+    return m_handle->Frames;
 }
 
 //============================================================================
 // BinkVideoStream::frameGoto
 //============================================================================
 
-void BinkVideoStream::frameGoto( Int index )
-{
-	BinkGoto(m_handle, index, 0 );
+void BinkVideoStream::frameGoto(Int index) {
+    BinkGoto(m_handle, index, 0);
 }
 
 //============================================================================
 // VideoStream::height
 //============================================================================
 
-Int		BinkVideoStream::height()
-{
-	return m_handle->Height;
+Int BinkVideoStream::height() {
+    return m_handle->Height;
 }
 
 //============================================================================
 // VideoStream::width
 //============================================================================
 
-Int		BinkVideoStream::width()
-{
-	return m_handle->Width;
+Int BinkVideoStream::width() {
+    return m_handle->Width;
 }
 
 #else
@@ -488,73 +436,61 @@ Int		BinkVideoStream::width()
 // TheSuperHackers @build felipebraz 13/02/2026 - Phase 3 (video codec)
 // ============================================================================
 
-BinkVideoPlayer::BinkVideoPlayer()
-{
-	fprintf(stderr, "INFO: BinkVideoPlayer() constructor - Linux stub\n");
+BinkVideoPlayer::BinkVideoPlayer() {
+    fprintf(stderr, "INFO: BinkVideoPlayer() constructor - Linux stub\n");
 }
 
-BinkVideoPlayer::~BinkVideoPlayer()
-{
-	fprintf(stderr, "INFO: BinkVideoPlayer() destructor - Linux stub\n");
+BinkVideoPlayer::~BinkVideoPlayer() {
+    fprintf(stderr, "INFO: BinkVideoPlayer() destructor - Linux stub\n");
 }
 
-void BinkVideoPlayer::init(void)
-{
-	fprintf(stderr, "INFO: BinkVideoPlayer::init() - Linux stub\n");
+void BinkVideoPlayer::init(void) {
+    fprintf(stderr, "INFO: BinkVideoPlayer::init() - Linux stub\n");
 }
 
-void BinkVideoPlayer::deinit(void)
-{
-	fprintf(stderr, "INFO: BinkVideoPlayer::deinit() - Linux stub\n");
+void BinkVideoPlayer::deinit(void) {
+    fprintf(stderr, "INFO: BinkVideoPlayer::deinit() - Linux stub\n");
 }
 
-void BinkVideoPlayer::reset(void)
-{
-	fprintf(stderr, "INFO: BinkVideoPlayer::reset() - Linux stub\n");
+void BinkVideoPlayer::reset(void) {
+    fprintf(stderr, "INFO: BinkVideoPlayer::reset() - Linux stub\n");
 }
 
-void BinkVideoPlayer::update(void)
-{
-	// No-op: video playback disabled
+void BinkVideoPlayer::update(void) {
+    // No-op: video playback disabled
 }
 
-void BinkVideoPlayer::loseFocus(void)
-{
-	fprintf(stderr, "INFO: BinkVideoPlayer::loseFocus() - Linux stub\n");
+void BinkVideoPlayer::loseFocus(void) {
+    fprintf(stderr, "INFO: BinkVideoPlayer::loseFocus() - Linux stub\n");
 }
 
-void BinkVideoPlayer::regainFocus(void)
-{
-	fprintf(stderr, "INFO: BinkVideoPlayer::regainFocus() - Linux stub\n");
+void BinkVideoPlayer::regainFocus(void) {
+    fprintf(stderr, "INFO: BinkVideoPlayer::regainFocus() - Linux stub\n");
 }
 
-VideoStreamInterface* BinkVideoPlayer::createStream(HBINK handle)
-{
-	fprintf(stderr, "WARNING: BinkVideoPlayer::createStream() - Bink codec not available on Linux\n");
-	return nullptr;
+VideoStreamInterface* BinkVideoPlayer::createStream(HBINK handle) {
+    fprintf(stderr, "WARNING: BinkVideoPlayer::createStream() - Bink codec not available on Linux\n");
+    return nullptr;
 }
 
-VideoStreamInterface* BinkVideoPlayer::open(AsciiString movieTitle)
-{
-	fprintf(stderr, "WARNING: BinkVideoPlayer::open('%s') - Bink codec not available on Linux\n", movieTitle.str());
-	return nullptr;
+VideoStreamInterface* BinkVideoPlayer::open(AsciiString movieTitle) {
+    fprintf(stderr, "WARNING: BinkVideoPlayer::open('%s') - Bink codec not available on Linux\n", movieTitle.str());
+    return nullptr;
 }
 
-VideoStreamInterface* BinkVideoPlayer::load(AsciiString movieTitle)
-{
-	fprintf(stderr, "WARNING: BinkVideoPlayer::load('%s') - Bink codec not available on Linux\n", movieTitle.str());
-	return nullptr;
+VideoStreamInterface* BinkVideoPlayer::load(AsciiString movieTitle) {
+    fprintf(stderr, "WARNING: BinkVideoPlayer::load('%s') - Bink codec not available on Linux\n", movieTitle.str());
+    return nullptr;
 }
 
-void BinkVideoPlayer::notifyVideoPlayerOfNewProvider(Bool nowHasValid)
-{
-	fprintf(stderr, "INFO: BinkVideoPlayer::notifyVideoPlayerOfNewProvider(%s) - stub\n", nowHasValid ? "true" : "false");
+void BinkVideoPlayer::notifyVideoPlayerOfNewProvider(Bool nowHasValid) {
+    fprintf(stderr,
+            "INFO: BinkVideoPlayer::notifyVideoPlayerOfNewProvider(%s) - stub\n",
+            nowHasValid ? "true" : "false");
 }
 
-void BinkVideoPlayer::initializeBinkWithMiles(void)
-{
-	fprintf(stderr, "INFO: BinkVideoPlayer::initializeBinkWithMiles() - Linux stub\n");
+void BinkVideoPlayer::initializeBinkWithMiles(void) {
+    fprintf(stderr, "INFO: BinkVideoPlayer::initializeBinkWithMiles() - Linux stub\n");
 }
 
-#endif // _WIN32
-
+#endif  // _WIN32

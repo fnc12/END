@@ -29,7 +29,9 @@ TEST_CASE("The launcher's folders reach a start by a link as arguments", "[end_l
     const MapLinkStartCommand mapLinkStartCommand;
     const std::optional<Arguments> arguments = mapLinkStartCommand.arguments(gameStart);
     REQUIRE(arguments.has_value());
-    CHECK(*arguments == Arguments{"-userDataDir", "D:\\END\\UserData", "-assetPath",
+    CHECK(*arguments == Arguments{"-userDataDir",
+                                  "D:\\END\\UserData",
+                                  "-assetPath",
                                   "D:\\Games\\Command and Conquer Generals Zero Hour"});
     CHECK(mapLinkStartCommand.windowsCommand("D:\\END\\Game\\END.exe", *arguments) ==
           "\"D:\\END\\Game\\END.exe\" -userDataDir D:\\END\\UserData -assetPath "
@@ -51,13 +53,35 @@ TEST_CASE("The Generals folder and the older variables count too", "[end_links]"
 
 TEST_CASE("The start's own folder and settings are kept, the link is not", "[end_links]") {
     GameStart gameStart;
-    gameStart.arguments = {"-win", "--XRES", "1920", "-yres", "1080", "-onlineServer", "ws://127.0.0.1:8080/relay",
-                           "-userDataDir", "E:\\Profile", "-mod", "Shockwave", "-QuickStart", "endrts://map/fnc12/hormuz"};
+    gameStart.arguments = {"-win",
+                           "--XRES",
+                           "1920",
+                           "-yres",
+                           "1080",
+                           "-onlineServer",
+                           "ws://127.0.0.1:8080/relay",
+                           "-userDataDir",
+                           "E:\\Profile",
+                           "-mod",
+                           "Shockwave",
+                           "-QuickStart",
+                           "endrts://map/fnc12/hormuz"};
     gameStart.environment = {{"GENERALSX_USER_DATA_DIR", "D:\\END\\UserData"}, {"CNC_GENERALS_ZH_PATH", "D:\\ZH"}};
     // -userDataDir of the start wins over the variable (the game applies arguments over variables).
-    CHECK(MapLinkStartCommand().arguments(gameStart) ==
-          Arguments{"-assetPath", "D:\\ZH", "-win", "-xres", "1920", "-yres", "1080", "-onlineServer",
-                    "ws://127.0.0.1:8080/relay", "-userDataDir", "E:\\Profile", "-mod", "Shockwave", "-quickstart"});
+    CHECK(MapLinkStartCommand().arguments(gameStart) == Arguments{"-assetPath",
+                                                                  "D:\\ZH",
+                                                                  "-win",
+                                                                  "-xres",
+                                                                  "1920",
+                                                                  "-yres",
+                                                                  "1080",
+                                                                  "-onlineServer",
+                                                                  "ws://127.0.0.1:8080/relay",
+                                                                  "-userDataDir",
+                                                                  "E:\\Profile",
+                                                                  "-mod",
+                                                                  "Shockwave",
+                                                                  "-quickstart"});
     // A start by such a link writes the same command again.
     const Arguments linkArguments = *MapLinkStartCommand().arguments(gameStart);
     GameStart linkStart;
@@ -73,8 +97,11 @@ TEST_CASE("A tool's or a test's start leaves the link command alone", "[end_link
     gameStart.environment = {{"GENERALSX_USER_DATA_DIR", "C:\\Users\\a\\AppData\\Local\\Temp\\play"}};
     gameStart.arguments = {"-testMap", "C:\\maps\\hormuz.endmap", "-testMapFaction", "USA"};
     CHECK_FALSE(mapLinkStartCommand.arguments(gameStart).has_value());
-    for (const Arguments& arguments: {Arguments{"-headless", "-replay", "a.rep"}, Arguments{"-noaudio"},
-                                      Arguments{"-win", "-campaignTest"}, Arguments{"-xres"}, Arguments{"something"}}) {
+    for (const Arguments& arguments: {Arguments{"-headless", "-replay", "a.rep"},
+                                      Arguments{"-noaudio"},
+                                      Arguments{"-win", "-campaignTest"},
+                                      Arguments{"-xres"},
+                                      Arguments{"something"}}) {
         CHECK_FALSE(mapLinkStartCommand.arguments(GameStart{arguments, {}}).has_value());
     }
 }
@@ -96,7 +123,11 @@ TEST_CASE("Arguments are quoted as the C runtime reads them back", "[end_links]"
 
 TEST_CASE("The variables the command reads", "[end_links]") {
     const std::vector<std::string_view> variables = MapLinkStartCommand().environmentVariables();
-    CHECK(variables == std::vector<std::string_view>{"GENERALSX_USER_DATA_DIR", "CNC_GENERALS_ZH_PATH", "GENERALSX_ASSET_PATH",
-                                                     "CNC_ZH_INSTALLPATH", "CNC_GENERALS_PATH",
-                                                     "GENERALSX_GENERALS_ASSET_PATH", "CNC_GENERALS_INSTALLPATH"});
+    CHECK(variables == std::vector<std::string_view>{"GENERALSX_USER_DATA_DIR",
+                                                     "CNC_GENERALS_ZH_PATH",
+                                                     "GENERALSX_ASSET_PATH",
+                                                     "CNC_ZH_INSTALLPATH",
+                                                     "CNC_GENERALS_PATH",
+                                                     "GENERALSX_GENERALS_ASSET_PATH",
+                                                     "CNC_GENERALS_INSTALLPATH"});
 }

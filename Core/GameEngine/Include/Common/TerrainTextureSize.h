@@ -45,29 +45,28 @@
 #include "Common/TerrainTextureDevice.h"
 #include "Common/TerrainTextureProcess.h"
 
-class TerrainTextureSize
-{
-public:
-	// fullWidth: the atlas width the terrain tiles are laid out in (TEXTURE_WIDTH).
-	explicit TerrainTextureSize(int fullWidth);
+class TerrainTextureSize {
+  public:
+    // fullWidth: the atlas width the terrain tiles are laid out in (TEXTURE_WIDTH).
+    explicit TerrainTextureSize(int fullWidth);
 
-	// The atlas width to make the textures with. requestedWidth: Options.ini TerrainTextureMaxSize, 0 when not
-	// set.
-	int choose(const TerrainTextureDevice &terrainTextureDevice, int requestedWidth) const;
+    // The atlas width to make the textures with. requestedWidth: Options.ini TerrainTextureMaxSize, 0 when not
+    // set.
+    int choose(const TerrainTextureDevice& terrainTextureDevice, int requestedWidth) const;
 
-	// The narrowest width a choice gives: EA's atlas, a quarter of the full width.
-	int smallestWidth() const;
+    // The narrowest width a choice gives: EA's atlas, a quarter of the full width.
+    int smallestWidth() const;
 
-	// The bytes the terrain textures of a width take at most: a square 16 bit base atlas and 32 bit edge atlas,
-	// a third more for their mip levels.
-	std::uint64_t worstCaseBytes(int width) const;
+    // The bytes the terrain textures of a width take at most: a square 16 bit base atlas and 32 bit edge atlas,
+    // a third more for their mip levels.
+    std::uint64_t worstCaseBytes(int width) const;
 
-	// The bytes a process may give the terrain textures; 0 for no limit of its own.
-	std::uint64_t processBudget(TerrainTextureProcess terrainTextureProcess) const;
+    // The bytes a process may give the terrain textures; 0 for no limit of its own.
+    std::uint64_t processBudget(TerrainTextureProcess terrainTextureProcess) const;
 
-private:
-	// The widest step (fullWidth, fullWidth/2, ... down to smallestWidth) not wider than limit.
-	int widestStepNotAbove(int limit) const;
+  private:
+    // The widest step (fullWidth, fullWidth/2, ... down to smallestWidth) not wider than limit.
+    int widestStepNotAbove(int limit) const;
 
-	int fullWidth;
+    int fullWidth;
 };

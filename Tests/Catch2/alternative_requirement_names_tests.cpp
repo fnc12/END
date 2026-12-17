@@ -12,8 +12,9 @@
 namespace {
     std::wstring requiresText(std::initializer_list<std::wstring_view> displayNames) {
         AlternativeRequirementNames alternativeRequirementNames;
-        for (std::wstring_view displayName: displayNames)
+        for (std::wstring_view displayName: displayNames) {
             alternativeRequirementNames.add(displayName);
+        }
         return alternativeRequirementNames.text(L"or");
     }
 }

@@ -24,16 +24,14 @@
 
 #include <string>
 
-struct BotRoomSeat
-{
-	enum class Kind
-	{
-		person,
-		computer,
-		openSlot, // a person's seat nobody took yet: no team of its own (the host sets the joiner's team)
-	};
+struct BotRoomSeat {
+    enum class Kind {
+        person,
+        computer,
+        openSlot,  // a person's seat nobody took yet: no team of its own (the host sets the joiner's team)
+    };
 
-	Kind kind = Kind::person;
-	std::string difficulty; // a computer's: "easy", "medium" or "hard"
-	int team = -1;          // 0-based; -1: no team (the seat plays for itself)
+    Kind kind = Kind::person;
+    std::string difficulty;  // a computer's: "easy", "medium" or "hard"
+    int team = -1;  // 0-based; -1: no team (the seat plays for itself)
 };

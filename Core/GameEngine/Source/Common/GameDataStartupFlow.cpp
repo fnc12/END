@@ -28,72 +28,61 @@
 #include "Common/GameDataPromptTexts.h"
 #include "Common/GameDataSettings.h"
 
-GameDataStartupFlow::GameDataStartupFlow(const GameDataSystem &gameDataSystem, GameDataPlatform gameDataPlatform,
-	GameDataPrompt *gameDataPrompt)
-	: gameDataSystem(gameDataSystem)
-	, gameDataPlatform(gameDataPlatform)
-	, gameDataPrompt(gameDataPrompt)
-{
+GameDataStartupFlow::GameDataStartupFlow(const GameDataSystem& gameDataSystem,
+                                         GameDataPlatform gameDataPlatform,
+                                         GameDataPrompt* gameDataPrompt) :
+    gameDataSystem(gameDataSystem), gameDataPlatform(gameDataPlatform), gameDataPrompt(gameDataPrompt) {}
+
+std::optional<GameDataLocation> GameDataStartupFlow::run() const {
+    const GameDataSettings gameDataSettings(this->gameDataSystem, this->gameDataPlatform);
+    const GameDataFolderCheck gameDataFolderCheck(this->gameDataSystem);
+    const std::optional<std::string> rememberedPath = gameDataSettings.rememberedZeroHourPath();
+    if (rememberedPath && gameDataFolderCheck.missingFiles(*rememberedPath).empty()) {
+        return GameDataLocation{*rememberedPath, rememberedSource};
+    }
+
+    const GameDataLocator gameDataLocator(this->gameDataSystem, this->gameDataPlatform);
+    if (std::optional<GameDataLocation> detected = gameDataLocator.locate()) {
+        this->remember(detected->zeroHourPath);
+        return detected;
+    }
+    return this->ask(rememberedPath);
 }
 
-std::optional<GameDataLocation> GameDataStartupFlow::run() const
-{
-	const GameDataSettings gameDataSettings(this->gameDataSystem, this->gameDataPlatform);
-	const GameDataFolderCheck gameDataFolderCheck(this->gameDataSystem);
-	const std::optional<std::string> rememberedPath = gameDataSettings.rememberedZeroHourPath();
-	if (rememberedPath && gameDataFolderCheck.missingFiles(*rememberedPath).empty())
-	{
-		return GameDataLocation{ *rememberedPath, rememberedSource };
-	}
-
-	const GameDataLocator gameDataLocator(this->gameDataSystem, this->gameDataPlatform);
-	if (std::optional<GameDataLocation> detected = gameDataLocator.locate())
-	{
-		this->remember(detected->zeroHourPath);
-		return detected;
-	}
-	return this->ask(rememberedPath);
+std::optional<GameDataLocation> GameDataStartupFlow::ask(const std::optional<std::string>& rememberedPath) const {
+    if (this->gameDataPrompt == nullptr) {
+        return std::nullopt;
+    }
+    const GameDataPromptTexts texts(GameDataPromptTexts::isRussianLanguage(this->gameDataPrompt->systemLanguage()));
+    const GameDataFolderCheck gameDataFolderCheck(this->gameDataSystem);
+    const GameDataPathText pathText;
+    // The picker opens where the remembered folder was, so a renamed or moved folder is near.
+    std::string startFolder = rememberedPath ? pathText.parent(*rememberedPath) : std::string();
+    GameDataQuestion question =
+        rememberedPath ? texts.missingQuestion(*rememberedPath, startFolder) : texts.whereQuestion(startFolder);
+    for (;;) {
+        const std::optional<std::string> picked = this->gameDataPrompt->askForFolder(question);
+        if (!picked) {
+            return std::nullopt;
+        }
+        if (picked->empty()) {
+            continue;
+        }
+        const GameDataFolderChoice choice = gameDataFolderCheck.resolve(*picked);
+        if (choice.holdsZeroHourData()) {
+            this->remember(choice.zeroHourPath);
+            return GameDataLocation{choice.zeroHourPath, pickedSource};
+        }
+        startFolder = *picked;
+        question = texts.invalidFolderQuestion(choice.zeroHourPath, choice.missingFiles, startFolder);
+    }
 }
 
-std::optional<GameDataLocation> GameDataStartupFlow::ask(const std::optional<std::string> &rememberedPath) const
-{
-	if (this->gameDataPrompt == nullptr)
-	{
-		return std::nullopt;
-	}
-	const GameDataPromptTexts texts(GameDataPromptTexts::isRussianLanguage(this->gameDataPrompt->systemLanguage()));
-	const GameDataFolderCheck gameDataFolderCheck(this->gameDataSystem);
-	const GameDataPathText pathText;
-	// The picker opens where the remembered folder was, so a renamed or moved folder is near.
-	std::string startFolder = rememberedPath ? pathText.parent(*rememberedPath) : std::string();
-	GameDataQuestion question = rememberedPath ? texts.missingQuestion(*rememberedPath, startFolder) : texts.whereQuestion(startFolder);
-	for (;;)
-	{
-		const std::optional<std::string> picked = this->gameDataPrompt->askForFolder(question);
-		if (!picked)
-		{
-			return std::nullopt;
-		}
-		if (picked->empty())
-		{
-			continue;
-		}
-		const GameDataFolderChoice choice = gameDataFolderCheck.resolve(*picked);
-		if (choice.holdsZeroHourData())
-		{
-			this->remember(choice.zeroHourPath);
-			return GameDataLocation{ choice.zeroHourPath, pickedSource };
-		}
-		startFolder = *picked;
-		question = texts.invalidFolderQuestion(choice.zeroHourPath, choice.missingFiles, startFolder);
-	}
-}
-
-void GameDataStartupFlow::remember(std::string_view zeroHourPath) const
-{
-	const GameDataSettings gameDataSettings(this->gameDataSystem, this->gameDataPlatform);
-	if (!gameDataSettings.rememberZeroHourPath(zeroHourPath))
-	{
-		std::fprintf(stderr, "[END] Could not remember the Zero Hour folder in %s\n", gameDataSettings.filePath().c_str());
-	}
+void GameDataStartupFlow::remember(std::string_view zeroHourPath) const {
+    const GameDataSettings gameDataSettings(this->gameDataSystem, this->gameDataPlatform);
+    if (!gameDataSettings.rememberZeroHourPath(zeroHourPath)) {
+        std::fprintf(stderr,
+                     "[END] Could not remember the Zero Hour folder in %s\n",
+                     gameDataSettings.filePath().c_str());
+    }
 }

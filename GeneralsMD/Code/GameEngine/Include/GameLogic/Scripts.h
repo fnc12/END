@@ -621,8 +621,9 @@ class ScriptAction : public MemoryPoolObject  // This is the action class.
     }
     AsciiString getUiText();
     Parameter* getParameter(Int ndx) {
-        if (ndx >= 0 && ndx < m_numParms)
+        if (ndx >= 0 && ndx < m_numParms) {
             return m_parms[ndx];
+        }
 
         return nullptr;
     }
@@ -1167,8 +1168,9 @@ class Condition : public MemoryPoolObject  // This is the conditional class.
     }
     AsciiString getUiText();
     Parameter* getParameter(Int ndx) {
-        if (ndx >= 0 && ndx < m_numParms)
+        if (ndx >= 0 && ndx < m_numParms) {
             return m_parms[ndx];
+        }
 
         return nullptr;
     }

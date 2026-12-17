@@ -23,10 +23,9 @@
 // GeneralsX @feature fnc12 01/12/2026 Bits of the map contents mask of the game options (M=<mask><path>,
 // GameInfo::getMapContentsMask) that are ours. The engine's own bits stay where they were written
 // (1 map, 2 preview, 4 map.ini, 8 map.str, 16 solo.ini, 32 assetusage.txt, 64 readme.txt).
-struct MapContentsMask
-{
-	// The map is an END map file (<name>.endmap, docs/WORKDIR/planning/END-TRIGGERS-DESIGN.md 7.7):
-	// the options' map path names the map's folder, this bit says which file it holds, and the file
-	// is the only one transferred. Builds without it see a map they do not have.
-	static constexpr Int endMap = 0x80;
+struct MapContentsMask {
+    // The map is an END map file (<name>.endmap, docs/WORKDIR/planning/END-TRIGGERS-DESIGN.md 7.7):
+    // the options' map path names the map's folder, this bit says which file it holds, and the file
+    // is the only one transferred. Builds without it see a map they do not have.
+    static constexpr Int endMap = 0x80;
 };

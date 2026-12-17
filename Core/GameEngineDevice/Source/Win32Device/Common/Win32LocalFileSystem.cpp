@@ -35,225 +35,217 @@
 #include <io.h>
 #include <stdlib.h>
 
-Win32LocalFileSystem::Win32LocalFileSystem() : LocalFileSystem()
-{
-}
+Win32LocalFileSystem::Win32LocalFileSystem() : LocalFileSystem() {}
 
-Win32LocalFileSystem::~Win32LocalFileSystem() {
-}
+Win32LocalFileSystem::~Win32LocalFileSystem() {}
 
 //DECLARE_PERF_TIMER(Win32LocalFileSystem_openFile)
-File * Win32LocalFileSystem::openFile(const Char *filename, Int access, size_t bufferSize)
-{
-	//USE_PERF_TIMER(Win32LocalFileSystem_openFile)
+File* Win32LocalFileSystem::openFile(const Char* filename, Int access, size_t bufferSize) {
+    //USE_PERF_TIMER(Win32LocalFileSystem_openFile)
 
-	// sanity check
-	if (*filename == '\0') {
-		return nullptr;
-	}
+    // sanity check
+    if (*filename == '\0') {
+        return nullptr;
+    }
 
-	if (access & File::WRITE) {
-		// if opening the file for writing, we need to make sure the directory is there
-		// before we try to create the file.
-		AsciiString string;
-		string = filename;
-		AsciiString token;
-		AsciiString dirName;
-		string.nextToken(&token, "\\/");
-		dirName = token;
-		while (!string.isEmpty()) {
-			createDirectory(dirName);
-			string.nextToken(&token, "\\/");
-			dirName.concat('\\');
-			dirName.concat(token);
-		}
-	}
+    if (access & File::WRITE) {
+        // if opening the file for writing, we need to make sure the directory is there
+        // before we try to create the file.
+        AsciiString string;
+        string = filename;
+        AsciiString token;
+        AsciiString dirName;
+        string.nextToken(&token, "\\/");
+        dirName = token;
+        while (!string.isEmpty()) {
+            createDirectory(dirName);
+            string.nextToken(&token, "\\/");
+            dirName.concat('\\');
+            dirName.concat(token);
+        }
+    }
 
-	// GeneralsX @bugfix fnc12 26/11/2026 A loose file missing from the working directory is read from the asset root.
-	AsciiString readPath;
-	if (!(access & File::WRITE)) {
-		readPath = resolveReadPath(filename);
-		filename = readPath.str();
-	}
+    // GeneralsX @bugfix fnc12 26/11/2026 A loose file missing from the working directory is read from the asset root.
+    AsciiString readPath;
+    if (!(access & File::WRITE)) {
+        readPath = resolveReadPath(filename);
+        filename = readPath.str();
+    }
 
-	// TheSuperHackers @fix Mauller 21/04/2025 Create new file handle when necessary to prevent memory leak
-	Win32LocalFile *file = newInstance( Win32LocalFile );
+    // TheSuperHackers @fix Mauller 21/04/2025 Create new file handle when necessary to prevent memory leak
+    Win32LocalFile* file = newInstance(Win32LocalFile);
 
-	if (file->open(filename, access, bufferSize) == FALSE) {
-		deleteInstance(file);
-		file = nullptr;
-	} else {
-		file->deleteOnClose();
-	}
+    if (file->open(filename, access, bufferSize) == FALSE) {
+        deleteInstance(file);
+        file = nullptr;
+    } else {
+        file->deleteOnClose();
+    }
 
-// this will also need to play nice with the STREAMING type that I added, if we ever enable this
+    // this will also need to play nice with the STREAMING type that I added, if we ever enable this
 
-// srj sez: this speeds up INI loading, but makes BIG files unusable.
-// don't enable it without further tweaking.
-//
-// unless you like running really slowly.
-//	if (!(access&File::WRITE)) {
-//		// Return a ramfile.
-//		RAMFile *ramFile = newInstance( RAMFile );
-//		if (ramFile->open(file)) {
-//			file->close(); // is deleteonclose, so should delete.
-//			ramFile->deleteOnClose();
-//			return ramFile;
-//		}	else {
-//			ramFile->close();
-//			deleteInstance(ramFile);
-//		}
-//	}
+    // srj sez: this speeds up INI loading, but makes BIG files unusable.
+    // don't enable it without further tweaking.
+    //
+    // unless you like running really slowly.
+    //	if (!(access&File::WRITE)) {
+    //		// Return a ramfile.
+    //		RAMFile *ramFile = newInstance( RAMFile );
+    //		if (ramFile->open(file)) {
+    //			file->close(); // is deleteonclose, so should delete.
+    //			ramFile->deleteOnClose();
+    //			return ramFile;
+    //		}	else {
+    //			ramFile->close();
+    //			deleteInstance(ramFile);
+    //		}
+    //	}
 
-	return file;
+    return file;
 }
 
-void Win32LocalFileSystem::update()
-{
-}
+void Win32LocalFileSystem::update() {}
 
-void Win32LocalFileSystem::init()
-{
-	// GeneralsX @bugfix fnc12 26/11/2026 Default asset root from the environment, as StdLocalFileSystem::init does.
-	// BIGFileSystem::init replaces it with the directory it actually loaded the archives from.
-	if (m_assetRootPath.isEmpty())
-	{
+void Win32LocalFileSystem::init() {
+    // GeneralsX @bugfix fnc12 26/11/2026 Default asset root from the environment, as StdLocalFileSystem::init does.
+    // BIGFileSystem::init replaces it with the directory it actually loaded the archives from.
+    if (m_assetRootPath.isEmpty()) {
 #if RTS_ZEROHOUR
-		const char *env = getenv("CNC_GENERALS_ZH_PATH");
-		if (!env || !env[0]) env = getenv("CNC_GENERALS_PATH");
+        const char* env = getenv("CNC_GENERALS_ZH_PATH");
+        if (!env || !env[0]) {
+            env = getenv("CNC_GENERALS_PATH");
+        }
 #else
-		const char *env = getenv("CNC_GENERALS_PATH");
+        const char* env = getenv("CNC_GENERALS_PATH");
 #endif
-		if (env && env[0])
-		{
-			setAssetRootPath(AsciiString(env));
-		}
-	}
+        if (env && env[0]) {
+            setAssetRootPath(AsciiString(env));
+        }
+    }
 }
 
-void Win32LocalFileSystem::reset()
-{
-}
+void Win32LocalFileSystem::reset() {}
 
 //DECLARE_PERF_TIMER(Win32LocalFileSystem_doesFileExist)
-Bool Win32LocalFileSystem::doesFileExist(const Char *filename) const
-{
-	//USE_PERF_TIMER(Win32LocalFileSystem_doesFileExist)
-	if (_access(resolveReadPath(filename).str(), 0) == 0) {
-		return TRUE;
-	}
+Bool Win32LocalFileSystem::doesFileExist(const Char* filename) const {
+    //USE_PERF_TIMER(Win32LocalFileSystem_doesFileExist)
+    if (_access(resolveReadPath(filename).str(), 0) == 0) {
+        return TRUE;
+    }
 
-	return FALSE;
+    return FALSE;
 }
 
-void Win32LocalFileSystem::getFileListInDirectory(const AsciiString& currentDirectory, const AsciiString& originalDirectory, const AsciiString& searchName, FilenameList & filenameList, Bool searchSubdirectories) const
-{
-	// GeneralsX @bugfix felipebraz 13/11/2026 Ensure directory separator between original and current path
-	// and ensure directory ends with a separator so wildcard search (e.g. *.big) searches inside the directory.
-	AsciiString directory = originalDirectory;
-	if (directory.isNotEmpty() && currentDirectory.isNotEmpty() && !directory.endsWith("/") && !directory.endsWith("\\")) {
-		directory.concat('\\');
-	}
-	directory.concat(currentDirectory);
-	if (directory.isNotEmpty() && !directory.endsWith("/") && !directory.endsWith("\\")) {
-		directory.concat('\\');
-	}
+void Win32LocalFileSystem::getFileListInDirectory(const AsciiString& currentDirectory,
+                                                  const AsciiString& originalDirectory,
+                                                  const AsciiString& searchName,
+                                                  FilenameList& filenameList,
+                                                  Bool searchSubdirectories) const {
+    // GeneralsX @bugfix felipebraz 13/11/2026 Ensure directory separator between original and current path
+    // and ensure directory ends with a separator so wildcard search (e.g. *.big) searches inside the directory.
+    AsciiString directory = originalDirectory;
+    if (directory.isNotEmpty() && currentDirectory.isNotEmpty() && !directory.endsWith("/") &&
+        !directory.endsWith("\\")) {
+        directory.concat('\\');
+    }
+    directory.concat(currentDirectory);
+    if (directory.isNotEmpty() && !directory.endsWith("/") && !directory.endsWith("\\")) {
+        directory.concat('\\');
+    }
 
-	AsciiString asciisearch = directory;
-	asciisearch.concat(searchName);
+    AsciiString asciisearch = directory;
+    asciisearch.concat(searchName);
 
-	WIN32_FIND_DATA findData;
-	HANDLE fileHandle = FindFirstFile(asciisearch.str(), &findData);
-	Bool done = (fileHandle == INVALID_HANDLE_VALUE);
+    WIN32_FIND_DATA findData;
+    HANDLE fileHandle = FindFirstFile(asciisearch.str(), &findData);
+    Bool done = (fileHandle == INVALID_HANDLE_VALUE);
 
-	for (; !done; done = (FindNextFile(fileHandle, &findData) == 0))	{
-		if (!(findData.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) &&
-				(strcmp(findData.cFileName, ".") != 0 && strcmp(findData.cFileName, "..") != 0)) {
-				// if we haven't already, add this filename to the list.
-				// a stl set should only allow one copy of each filename
-				AsciiString newFilename = directory;
-				newFilename.concat(findData.cFileName);
-				if (filenameList.find(newFilename) == filenameList.end()) {
-					filenameList.insert(newFilename);
-				}
-		}
-	}
-	FindClose(fileHandle);
+    for (; !done; done = (FindNextFile(fileHandle, &findData) == 0)) {
+        if (!(findData.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) &&
+            (strcmp(findData.cFileName, ".") != 0 && strcmp(findData.cFileName, "..") != 0)) {
+            // if we haven't already, add this filename to the list.
+            // a stl set should only allow one copy of each filename
+            AsciiString newFilename = directory;
+            newFilename.concat(findData.cFileName);
+            if (filenameList.find(newFilename) == filenameList.end()) {
+                filenameList.insert(newFilename);
+            }
+        }
+    }
+    FindClose(fileHandle);
 
-	if (searchSubdirectories) {
-		AsciiString subdirsearch = directory;
-		subdirsearch.concat("*.");
-		fileHandle = FindFirstFile(subdirsearch.str(), &findData);
-		done = (fileHandle == INVALID_HANDLE_VALUE);
+    if (searchSubdirectories) {
+        AsciiString subdirsearch = directory;
+        subdirsearch.concat("*.");
+        fileHandle = FindFirstFile(subdirsearch.str(), &findData);
+        done = (fileHandle == INVALID_HANDLE_VALUE);
 
-		for (; !done; done = (FindNextFile(fileHandle, &findData) == 0)) {
-			if ((findData.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) &&
-					(strcmp(findData.cFileName, ".") != 0 && strcmp(findData.cFileName, "..") != 0)) {
+        for (; !done; done = (FindNextFile(fileHandle, &findData) == 0)) {
+            if ((findData.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) &&
+                (strcmp(findData.cFileName, ".") != 0 && strcmp(findData.cFileName, "..") != 0)) {
 
-					// GeneralsX @bugfix felipebraz 13/11/2026 Maintain cumulative relative path for subdirectory traversal
-					AsciiString tempsearchstr = currentDirectory;
-					if (tempsearchstr.isNotEmpty() && !tempsearchstr.endsWith("/") && !tempsearchstr.endsWith("\\")) {
-						tempsearchstr.concat('\\');
-					}
-					tempsearchstr.concat(findData.cFileName);
-					tempsearchstr.concat('\\');
+                // GeneralsX @bugfix felipebraz 13/11/2026 Maintain cumulative relative path for subdirectory traversal
+                AsciiString tempsearchstr = currentDirectory;
+                if (tempsearchstr.isNotEmpty() && !tempsearchstr.endsWith("/") && !tempsearchstr.endsWith("\\")) {
+                    tempsearchstr.concat('\\');
+                }
+                tempsearchstr.concat(findData.cFileName);
+                tempsearchstr.concat('\\');
 
-					// recursively add files in subdirectories if required.
-					getFileListInDirectory(tempsearchstr, originalDirectory, searchName, filenameList, searchSubdirectories);
-			}
-		}
+                // recursively add files in subdirectories if required.
+                getFileListInDirectory(tempsearchstr,
+                                       originalDirectory,
+                                       searchName,
+                                       filenameList,
+                                       searchSubdirectories);
+            }
+        }
 
-		FindClose(fileHandle);
-	}
-
+        FindClose(fileHandle);
+    }
 }
 
-Bool Win32LocalFileSystem::getFileInfo(const AsciiString& filename, FileInfo *fileInfo) const
-{
-	WIN32_FIND_DATA findData;
-	HANDLE findHandle = nullptr;
-	findHandle = FindFirstFile(resolveReadPath(filename.str()).str(), &findData);
+Bool Win32LocalFileSystem::getFileInfo(const AsciiString& filename, FileInfo* fileInfo) const {
+    WIN32_FIND_DATA findData;
+    HANDLE findHandle = nullptr;
+    findHandle = FindFirstFile(resolveReadPath(filename.str()).str(), &findData);
 
-	if (findHandle == INVALID_HANDLE_VALUE) {
-		return FALSE;
-	}
+    if (findHandle == INVALID_HANDLE_VALUE) {
+        return FALSE;
+    }
 
-	fileInfo->sizeHigh = findData.nFileSizeHigh;
-	fileInfo->sizeLow = findData.nFileSizeLow;
-	fileInfo->timestampHigh = findData.ftLastWriteTime.dwHighDateTime;
-	fileInfo->timestampLow = findData.ftLastWriteTime.dwLowDateTime;
+    fileInfo->sizeHigh = findData.nFileSizeHigh;
+    fileInfo->sizeLow = findData.nFileSizeLow;
+    fileInfo->timestampHigh = findData.ftLastWriteTime.dwHighDateTime;
+    fileInfo->timestampLow = findData.ftLastWriteTime.dwLowDateTime;
 
-	FindClose(findHandle);
+    FindClose(findHandle);
 
-	return TRUE;
+    return TRUE;
 }
 
-Bool Win32LocalFileSystem::createDirectory(AsciiString directory)
-{
-	if ((!directory.isEmpty()) && (directory.getLength() < _MAX_DIR)) {
-		return (CreateDirectory(directory.str(), nullptr) != 0);
-	}
-	return FALSE;
+Bool Win32LocalFileSystem::createDirectory(AsciiString directory) {
+    if ((!directory.isEmpty()) && (directory.getLength() < _MAX_DIR)) {
+        return (CreateDirectory(directory.str(), nullptr) != 0);
+    }
+    return FALSE;
 }
 
-AsciiString Win32LocalFileSystem::normalizePath(const AsciiString& filePath) const
-{
-	DWORD retval = GetFullPathNameA(filePath.str(), 0, nullptr, nullptr);
-	if (retval == 0)
-	{
-		DEBUG_LOG(("Unable to determine buffer size for normalized file path. Error=(%u).", GetLastError()));
-		return AsciiString::TheEmptyString;
-	}
+AsciiString Win32LocalFileSystem::normalizePath(const AsciiString& filePath) const {
+    DWORD retval = GetFullPathNameA(filePath.str(), 0, nullptr, nullptr);
+    if (retval == 0) {
+        DEBUG_LOG(("Unable to determine buffer size for normalized file path. Error=(%u).", GetLastError()));
+        return AsciiString::TheEmptyString;
+    }
 
-	AsciiString normalizedFilePath;
-	retval = GetFullPathNameA(filePath.str(), retval, normalizedFilePath.getBufferForRead(retval - 1), nullptr);
-	if (retval == 0)
-	{
-		DEBUG_LOG(("Unable to normalize file path '%s'. Error=(%u).", filePath.str(), GetLastError()));
-		return AsciiString::TheEmptyString;
-	}
+    AsciiString normalizedFilePath;
+    retval = GetFullPathNameA(filePath.str(), retval, normalizedFilePath.getBufferForRead(retval - 1), nullptr);
+    if (retval == 0) {
+        DEBUG_LOG(("Unable to normalize file path '%s'. Error=(%u).", filePath.str(), GetLastError()));
+        return AsciiString::TheEmptyString;
+    }
 
-	return normalizedFilePath;
+    return normalizedFilePath;
 }
 
 // GeneralsX @bugfix fnc12 26/11/2026 On Windows the game makes the exe folder its working directory (unless
@@ -261,36 +253,34 @@ AsciiString Win32LocalFileSystem::normalizePath(const AsciiString& filePath) con
 // such as Data\Scripts\SkirmishScripts.scb were then only searched next to the exe, so an exe outside the
 // game folder ran the skirmish AI without teams or scripts. BIGFileSystem::init passes the directory it loaded
 // the archives from; an empty path (archives from the working directory) disables the fallback.
-void Win32LocalFileSystem::setAssetRootPath(const AsciiString& path)
-{
-	m_assetRootPath = path;
-	if (m_assetRootPath.isNotEmpty() && !m_assetRootPath.endsWith("\\") && !m_assetRootPath.endsWith("/")) {
-		m_assetRootPath.concat('\\');
-	}
-	DEBUG_LOG(("Win32LocalFileSystem::setAssetRootPath - asset fallback path set to '%s'", m_assetRootPath.str()));
-	// GeneralsX @bugfix fnc12 28/11/2026 The game's own DLLs (mss32.dll, binkw32.dll) come with the game data: let
-	// LoadLibrary find them in the asset root too (after the exe's folder), or an exe outside the game folder ran
-	// without sound and videos.
-	if (m_assetRootPath.isNotEmpty()) {
-		::SetDllDirectoryA(m_assetRootPath.str());
-	}
+void Win32LocalFileSystem::setAssetRootPath(const AsciiString& path) {
+    m_assetRootPath = path;
+    if (m_assetRootPath.isNotEmpty() && !m_assetRootPath.endsWith("\\") && !m_assetRootPath.endsWith("/")) {
+        m_assetRootPath.concat('\\');
+    }
+    DEBUG_LOG(("Win32LocalFileSystem::setAssetRootPath - asset fallback path set to '%s'", m_assetRootPath.str()));
+    // GeneralsX @bugfix fnc12 28/11/2026 The game's own DLLs (mss32.dll, binkw32.dll) come with the game data: let
+    // LoadLibrary find them in the asset root too (after the exe's folder), or an exe outside the game folder ran
+    // without sound and videos.
+    if (m_assetRootPath.isNotEmpty()) {
+        ::SetDllDirectoryA(m_assetRootPath.str());
+    }
 }
 
 // The working directory wins; a relative path that does not exist there is looked up in the asset root.
-AsciiString Win32LocalFileSystem::resolveReadPath(const Char *filename) const
-{
-	AsciiString path(filename);
-	if (m_assetRootPath.isEmpty() || path.isEmpty() || _access(filename, 0) == 0) {
-		return path;
-	}
-	const Bool isAbsolute = filename[0] == '\\' || filename[0] == '/' || (filename[0] != '\0' && filename[1] == ':');
-	if (isAbsolute) {
-		return path;
-	}
-	AsciiString assetPath = m_assetRootPath;
-	assetPath.concat(filename);
-	if (_access(assetPath.str(), 0) == 0) {
-		return assetPath;
-	}
-	return path;
+AsciiString Win32LocalFileSystem::resolveReadPath(const Char* filename) const {
+    AsciiString path(filename);
+    if (m_assetRootPath.isEmpty() || path.isEmpty() || _access(filename, 0) == 0) {
+        return path;
+    }
+    const Bool isAbsolute = filename[0] == '\\' || filename[0] == '/' || (filename[0] != '\0' && filename[1] == ':');
+    if (isAbsolute) {
+        return path;
+    }
+    AsciiString assetPath = m_assetRootPath;
+    assetPath.concat(filename);
+    if (_access(assetPath.str(), 0) == 0) {
+        return assetPath;
+    }
+    return path;
 }

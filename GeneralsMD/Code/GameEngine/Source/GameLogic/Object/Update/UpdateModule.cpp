@@ -33,65 +33,58 @@
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/Module/UpdateModule.h"
 
-
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
-UpdateSleepTime UpdateModule::frameToSleepTime(
-	UnsignedInt frame1,
-	UnsignedInt frame2,
-	UnsignedInt frame3,
-	UnsignedInt frame4
-)
-{
-	DEBUG_ASSERTCRASH(frame1 != 0 && frame2 != 0 && frame3 != 0 && frame4 != 0, ("probably should not pass zero to frameToSleepTime."));
-	if (frame1 > frame2) frame1 = frame2;
-	if (frame1 > frame3) frame1 = frame3;
-	if (frame1 > frame4) frame1 = frame4;
-	UnsignedInt now = TheGameLogic->getFrame();
-	if (frame1 > now)
-	{
-		return UPDATE_SLEEP(frame1 - now);
-	}
-	else if (frame1 == now)
-	{
-		return UPDATE_SLEEP_NONE;
-	}
-	else
-	{
-		DEBUG_CRASH(("frameToSleepTime: frame is in the past. oops."));
-		return UPDATE_SLEEP_NONE;
-	}
+UpdateSleepTime
+UpdateModule::frameToSleepTime(UnsignedInt frame1, UnsignedInt frame2, UnsignedInt frame3, UnsignedInt frame4) {
+    DEBUG_ASSERTCRASH(frame1 != 0 && frame2 != 0 && frame3 != 0 && frame4 != 0,
+                      ("probably should not pass zero to frameToSleepTime."));
+    if (frame1 > frame2) {
+        frame1 = frame2;
+    }
+    if (frame1 > frame3) {
+        frame1 = frame3;
+    }
+    if (frame1 > frame4) {
+        frame1 = frame4;
+    }
+    UnsignedInt now = TheGameLogic->getFrame();
+    if (frame1 > now) {
+        return UPDATE_SLEEP(frame1 - now);
+    } else if (frame1 == now) {
+        return UPDATE_SLEEP_NONE;
+    } else {
+        DEBUG_CRASH(("frameToSleepTime: frame is in the past. oops."));
+        return UPDATE_SLEEP_NONE;
+    }
 }
 
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
-UpdateSleepTime UpdateModule::getWakeFrame() const
-{
-	UnsignedInt now = TheGameLogic->getFrame();
-	UnsignedInt nextCallFrame = m_nextCallFrameAndPhase >> 2;
-	if (nextCallFrame > now)
-		return UPDATE_SLEEP(nextCallFrame - now);
-	else
-		return UPDATE_SLEEP_NONE;
+UpdateSleepTime UpdateModule::getWakeFrame() const {
+    UnsignedInt now = TheGameLogic->getFrame();
+    UnsignedInt nextCallFrame = m_nextCallFrameAndPhase >> 2;
+    if (nextCallFrame > now) {
+        return UPDATE_SLEEP(nextCallFrame - now);
+    } else {
+        return UPDATE_SLEEP_NONE;
+    }
 }
 
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
-void UpdateModule::setWakeFrame(Object* obj, UpdateSleepTime wakeDelay)
-{
-	UnsignedInt now = TheGameLogic->getFrame();
-	TheGameLogic->friend_awakenUpdateModule(obj, this, now + (UnsignedInt)wakeDelay);
+void UpdateModule::setWakeFrame(Object* obj, UpdateSleepTime wakeDelay) {
+    UnsignedInt now = TheGameLogic->getFrame();
+    TheGameLogic->friend_awakenUpdateModule(obj, this, now + (UnsignedInt)wakeDelay);
 }
 
 // ------------------------------------------------------------------------------------------------
 /** CRC */
 // ------------------------------------------------------------------------------------------------
-void UpdateModule::crc( Xfer *xfer )
-{
+void UpdateModule::crc(Xfer* xfer) {
 
-	// extend base class
-	BehaviorModule::crc( xfer );
-
+    // extend base class
+    BehaviorModule::crc(xfer);
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -100,19 +93,18 @@ void UpdateModule::crc( Xfer *xfer )
 	* 1: Initial version
 	*/
 // ------------------------------------------------------------------------------------------------
-void UpdateModule::xfer( Xfer *xfer )
-{
+void UpdateModule::xfer(Xfer* xfer) {
 
-	// version
-	const XferVersion currentVersion = 1;
-	XferVersion version = currentVersion;
-	xfer->xferVersion( &version, currentVersion );
+    // version
+    const XferVersion currentVersion = 1;
+    XferVersion version = currentVersion;
+    xfer->xferVersion(&version, currentVersion);
 
-	// extend base class
-	BehaviorModule::xfer( xfer );
+    // extend base class
+    BehaviorModule::xfer(xfer);
 
 #if defined(RTS_DEBUG)
-	/*
+/*
 		this is a fix for the following scenario:
 
 		save a game that has an object that uses module "FOO"
@@ -124,23 +116,22 @@ void UpdateModule::xfer( Xfer *xfer )
 		but was saved in sleepy form, and if so, quietly nudges a reasonable
 		value into m_nextCallFrameAndPhase.
 	*/
-	#define FIX_OLD_SAVES
+#define FIX_OLD_SAVES
 #endif
 
 #ifdef FIX_OLD_SAVES
-	#ifdef ALLOW_NONSLEEPY_UPDATES
-		Bool thisModuleIsNowSleepy = (m_nextCallFrameAndPhase != 0);
-	#else
-		const Bool thisModuleIsNowSleepy = true;
-	#endif
+#ifdef ALLOW_NONSLEEPY_UPDATES
+    Bool thisModuleIsNowSleepy = (m_nextCallFrameAndPhase != 0);
+#else
+    const Bool thisModuleIsNowSleepy = true;
+#endif
 #endif
 
-	// next call frame and phase
-	xfer->xferUnsignedInt( &m_nextCallFrameAndPhase );
+    // next call frame and phase
+    xfer->xferUnsignedInt(&m_nextCallFrameAndPhase);
 
-	if (xfer->getXferMode() == XFER_LOAD)
-	{
-		/*
+    if (xfer->getXferMode() == XFER_LOAD) {
+        /*
 			ensure the phase matches.
 
 			pre-Jan 2, 2003:
@@ -154,46 +145,35 @@ void UpdateModule::xfer( Xfer *xfer )
 				PHASE_NORMAL				= 2,
 				PHASE_FINAL					= 3
 		*/
-		m_nextCallFrameAndPhase &= ~3;
-		m_nextCallFrameAndPhase |= getUpdatePhase();
-	}
+        m_nextCallFrameAndPhase &= ~3;
+        m_nextCallFrameAndPhase |= getUpdatePhase();
+    }
 
 #ifdef FIX_OLD_SAVES
-	if (xfer->getXferMode() == XFER_LOAD &&
-			thisModuleIsNowSleepy &&
-			m_nextCallFrameAndPhase == 0)
-	{
-	#ifdef ALLOW_NONSLEEPY_UPDATES
-		// when the file was saved, this module was nonsleepy, but now it is sleepy.
-	#else
-		// note that 'm_nextCallFrameAndPhase' should only be zero for legacy save files.
-	#endif
-		friend_setNextCallFrame(TheGameLogic->getFrame());
-	}
+    if (xfer->getXferMode() == XFER_LOAD && thisModuleIsNowSleepy && m_nextCallFrameAndPhase == 0) {
+#ifdef ALLOW_NONSLEEPY_UPDATES
+        // when the file was saved, this module was nonsleepy, but now it is sleepy.
+#else
+        // note that 'm_nextCallFrameAndPhase' should only be zero for legacy save files.
+#endif
+        friend_setNextCallFrame(TheGameLogic->getFrame());
+    }
 #endif
 
-	// m_indexInLogic is not saved -- it's restored in gamelogic::postprocess.
-	// GeneralsX @bugfix fnc12 04/12/2026 A load no longer sets m_indexInLogic to -1 here. The module was put on
-	// GameLogic's sleepy update heap when its object was created and is still there, so -1 broke the heap's index
-	// until GameLogic::loadPostProcess rebuilt it. When a load failed in between (a damaged save, an exception in a
-	// later block), GameState::loadGame cleared the half loaded game, and destroying its objects erased index -1 from
-	// the heap: a crash instead of the load error. GameLogic::loadPostProcess sets every index itself, so a load that
-	// works ends the same.
-
+    // m_indexInLogic is not saved -- it's restored in gamelogic::postprocess.
+    // GeneralsX @bugfix fnc12 04/12/2026 A load no longer sets m_indexInLogic to -1 here. The module was put on
+    // GameLogic's sleepy update heap when its object was created and is still there, so -1 broke the heap's index
+    // until GameLogic::loadPostProcess rebuilt it. When a load failed in between (a damaged save, an exception in a
+    // later block), GameState::loadGame cleared the half loaded game, and destroying its objects erased index -1 from
+    // the heap: a crash instead of the load error. GameLogic::loadPostProcess sets every index itself, so a load that
+    // works ends the same.
 }
 
 // ------------------------------------------------------------------------------------------------
 /** Load post process */
 // ------------------------------------------------------------------------------------------------
-void UpdateModule::loadPostProcess()
-{
+void UpdateModule::loadPostProcess() {
 
-	// extned base class
-	BehaviorModule::loadPostProcess();
-
+    // extned base class
+    BehaviorModule::loadPostProcess();
 }
-
-
-
-
-

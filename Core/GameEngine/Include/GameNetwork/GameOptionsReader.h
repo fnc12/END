@@ -27,14 +27,13 @@
 
 #include <string_view>
 
-class GameOptionsReader
-{
-public:
-	// Splits at ';' (empty items ignored) and each item at its first '=' (the value ends at a newline), as
-	// ParseAsciiStringToGameInfo always did. Unknown keys go to skippedKeys, whatever their value; a known key
-	// without a value makes the whole string bad (ok FALSE).
-	GameOptionsReading read(std::string_view options) const;
+class GameOptionsReader {
+  public:
+    // Splits at ';' (empty items ignored) and each item at its first '=' (the value ends at a newline), as
+    // ParseAsciiStringToGameInfo always did. Unknown keys go to skippedKeys, whatever their value; a known key
+    // without a value makes the whole string bad (ok FALSE).
+    GameOptionsReading read(std::string_view options) const;
 
-	// The keys ParseAsciiStringToGameInfo reads: US, M, MC, MS, SD, C, SR, SC, O, DH and the slot list S.
-	bool isKnownKey(std::string_view key) const;
+    // The keys ParseAsciiStringToGameInfo reads: US, M, MC, MS, SD, C, SR, SC, O, DH and the slot list S.
+    bool isKnownKey(std::string_view key) const;
 };

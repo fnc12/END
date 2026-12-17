@@ -46,7 +46,7 @@
 ///////////////////////////////////////////////////////////////////////////////
 
 // SYSTEM INCLUDES ////////////////////////////////////////////////////////////
-#include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
+#include "PreRTS.h"  // This must go first in EVERY cpp file in the GameEngine
 
 // USER INCLUDES //////////////////////////////////////////////////////////////
 #include "Common/MessageStream.h"
@@ -60,7 +60,6 @@
 #include "GameClient/Gadget.h"
 #include "GameClient/InGameUI.h"
 #include "GameClient/TrackpadGesture.h"
-
 
 // DEFINES ////////////////////////////////////////////////////////////////////
 
@@ -76,7 +75,7 @@
 // PRIVATE FUNCTIONS //////////////////////////////////////////////////////////
 ///////////////////////////////////////////////////////////////////////////////
 
-#if defined(RTS_DEBUG)	//debug hack to view object under mouse stats
+#if defined(RTS_DEBUG)  //debug hack to view object under mouse stats
 extern ICoord2D TheMousePos;
 #endif
 
@@ -84,73 +83,70 @@ extern ICoord2D TheMousePos;
 /** Translate a raw mouse input event to a game window specific message
 	* for the window system */
 //=============================================================================
-static GameWindowMessage rawMouseToWindowMessage( const GameMessage *msg )
-{
-	GameWindowMessage gwm = GWM_NONE;
+static GameWindowMessage rawMouseToWindowMessage(const GameMessage* msg) {
+    GameWindowMessage gwm = GWM_NONE;
 
-	switch( msg->getType() )
-	{
-		// ------------------------------------------------------------------------
-		case GameMessage::MSG_RAW_MOUSE_POSITION:
-			gwm = GWM_MOUSE_POS;
-			break;
+    switch (msg->getType()) {
+        // ------------------------------------------------------------------------
+        case GameMessage::MSG_RAW_MOUSE_POSITION:
+            gwm = GWM_MOUSE_POS;
+            break;
 
-		// ------------------------------------------------------------------------
-		// Strange, but true. The window stuff really doesn't care about double clicks, so just
-		// treat it as a down click.. Kinda like a second click.
-		case GameMessage::MSG_RAW_MOUSE_LEFT_DOUBLE_CLICK:
-		case GameMessage::MSG_RAW_MOUSE_LEFT_BUTTON_DOWN:
-			gwm = GWM_LEFT_DOWN;
-			break;
+        // ------------------------------------------------------------------------
+        // Strange, but true. The window stuff really doesn't care about double clicks, so just
+        // treat it as a down click.. Kinda like a second click.
+        case GameMessage::MSG_RAW_MOUSE_LEFT_DOUBLE_CLICK:
+        case GameMessage::MSG_RAW_MOUSE_LEFT_BUTTON_DOWN:
+            gwm = GWM_LEFT_DOWN;
+            break;
 
-		case GameMessage::MSG_RAW_MOUSE_LEFT_BUTTON_UP:
-			gwm = GWM_LEFT_UP;
-			break;
+        case GameMessage::MSG_RAW_MOUSE_LEFT_BUTTON_UP:
+            gwm = GWM_LEFT_UP;
+            break;
 
-		case GameMessage::MSG_RAW_MOUSE_LEFT_DRAG:
-			gwm = GWM_LEFT_DRAG;
-			break;
+        case GameMessage::MSG_RAW_MOUSE_LEFT_DRAG:
+            gwm = GWM_LEFT_DRAG;
+            break;
 
-		// ------------------------------------------------------------------------
-		case GameMessage::MSG_RAW_MOUSE_MIDDLE_DOUBLE_CLICK:
-		case GameMessage::MSG_RAW_MOUSE_MIDDLE_BUTTON_DOWN:
-			gwm = GWM_MIDDLE_DOWN;
-			break;
+        // ------------------------------------------------------------------------
+        case GameMessage::MSG_RAW_MOUSE_MIDDLE_DOUBLE_CLICK:
+        case GameMessage::MSG_RAW_MOUSE_MIDDLE_BUTTON_DOWN:
+            gwm = GWM_MIDDLE_DOWN;
+            break;
 
-		case GameMessage::MSG_RAW_MOUSE_MIDDLE_BUTTON_UP:
-			gwm = GWM_MIDDLE_UP;
-			break;
+        case GameMessage::MSG_RAW_MOUSE_MIDDLE_BUTTON_UP:
+            gwm = GWM_MIDDLE_UP;
+            break;
 
-		case GameMessage::MSG_RAW_MOUSE_MIDDLE_DRAG:
-			gwm = GWM_MIDDLE_DRAG;
-			break;
+        case GameMessage::MSG_RAW_MOUSE_MIDDLE_DRAG:
+            gwm = GWM_MIDDLE_DRAG;
+            break;
 
-		// ------------------------------------------------------------------------
-		case GameMessage::MSG_RAW_MOUSE_RIGHT_DOUBLE_CLICK:
-		case GameMessage::MSG_RAW_MOUSE_RIGHT_BUTTON_DOWN:
-			gwm = GWM_RIGHT_DOWN;
-			break;
+        // ------------------------------------------------------------------------
+        case GameMessage::MSG_RAW_MOUSE_RIGHT_DOUBLE_CLICK:
+        case GameMessage::MSG_RAW_MOUSE_RIGHT_BUTTON_DOWN:
+            gwm = GWM_RIGHT_DOWN;
+            break;
 
-		case GameMessage::MSG_RAW_MOUSE_RIGHT_BUTTON_UP:
-			gwm = GWM_RIGHT_UP;
-			break;
+        case GameMessage::MSG_RAW_MOUSE_RIGHT_BUTTON_UP:
+            gwm = GWM_RIGHT_UP;
+            break;
 
-		case GameMessage::MSG_RAW_MOUSE_RIGHT_DRAG:
-			gwm = GWM_RIGHT_DRAG;
-			break;
+        case GameMessage::MSG_RAW_MOUSE_RIGHT_DRAG:
+            gwm = GWM_RIGHT_DRAG;
+            break;
 
-		// ------------------------------------------------------------------------
-		case GameMessage::MSG_RAW_MOUSE_WHEEL:
-			if( msg->getArgument( 1 )->real > 0 )
-				gwm = GWM_WHEEL_UP;
-			else
-				gwm = GWM_WHEEL_DOWN;
-			break;
+        // ------------------------------------------------------------------------
+        case GameMessage::MSG_RAW_MOUSE_WHEEL:
+            if (msg->getArgument(1)->real > 0) {
+                gwm = GWM_WHEEL_UP;
+            } else {
+                gwm = GWM_WHEEL_DOWN;
+            }
+            break;
+    }
 
-	}
-
-	return gwm;
-
+    return gwm;
 }
 
 ///////////////////////////////////////////////////////////////////////////////
@@ -158,295 +154,278 @@ static GameWindowMessage rawMouseToWindowMessage( const GameMessage *msg )
 ///////////////////////////////////////////////////////////////////////////////
 
 //=============================================================================
-WindowTranslator::WindowTranslator()
-{
-}
+WindowTranslator::WindowTranslator() {}
 
 //=============================================================================
-WindowTranslator::~WindowTranslator()
-{
-}
+WindowTranslator::~WindowTranslator() {}
 
 // GeneralsX @feature fnc12 27/11/2026 Trackpad gestures (MSG_RAW_MOUSE_WHEEL with a kind in argument 3)
 //=============================================================================
 /** Is the window, or a window it sits in, a list box (chat, lobby and menu lists, combo box drop
 	* downs)? Those scroll with the wheel, so a trackpad swipe over them scrolls them. */
-static Bool isInsideScrollableWindow( GameWindow *window )
-{
-	for( ; window != nullptr; window = window->winGetParent() )
-	{
-		if( BitIsSet( window->winGetStyle(), GWS_SCROLL_LISTBOX ) )
-			return TRUE;
-	}
-	return FALSE;
+static Bool isInsideScrollableWindow(GameWindow* window) {
+    for (; window != nullptr; window = window->winGetParent()) {
+        if (BitIsSet(window->winGetStyle(), GWS_SCROLL_LISTBOX)) {
+            return TRUE;
+        }
+    }
+    return FALSE;
 }
 
 //=============================================================================
 /** Decide who gets a trackpad gesture. A pan over a list box scrolls the list (in whole rows, in
 	* the direction the fingers move, as macOS does); anything else is left for the LookAtTranslator
 	* (camera) when the game accepts camera input, or destroyed. */
-static WinInputReturnCode processTrackpadGesture( const GameMessage *msg )
-{
-	static Real guiAccum = 0.0f;
-	// Game pixels of finger travel per list row.
-	const Real GUI_PIXELS_PER_STEP = 20.0f;
+static WinInputReturnCode processTrackpadGesture(const GameMessage* msg) {
+    static Real guiAccum = 0.0f;
+    // Game pixels of finger travel per list row.
+    const Real GUI_PIXELS_PER_STEP = 20.0f;
 
-	ICoord2D mousePos = msg->getArgument( 0 )->pixel;
-	const TrackpadGesture::Kind kind = (TrackpadGesture::Kind)msg->getArgument( 3 )->integer;
-	const Real contentDy = msg->getArgument( 5 )->real;
+    ICoord2D mousePos = msg->getArgument(0)->pixel;
+    const TrackpadGesture::Kind kind = (TrackpadGesture::Kind)msg->getArgument(3)->integer;
+    const Real contentDy = msg->getArgument(5)->real;
 
-	TrackpadGesture::Context context;
-	context.shellActive = TheShell && TheShell->isShellActive();
-	context.inputEnabled = !TheInGameUI || TheInGameUI->getInputEnabled();
-	context.modalWindowActive = TheWindowManager && TheWindowManager->winIsModalActive();
-	context.overScrollableGui = TheWindowManager &&
-		isInsideScrollableWindow( TheWindowManager->getWindowUnderCursor( mousePos.x, mousePos.y ) );
+    TrackpadGesture::Context context;
+    context.shellActive = TheShell && TheShell->isShellActive();
+    context.inputEnabled = !TheInGameUI || TheInGameUI->getInputEnabled();
+    context.modalWindowActive = TheWindowManager && TheWindowManager->winIsModalActive();
+    context.overScrollableGui =
+        TheWindowManager && isInsideScrollableWindow(TheWindowManager->getWindowUnderCursor(mousePos.x, mousePos.y));
 
-	const TrackpadGesture::Route route = TrackpadGesture::route( kind, context );
+    const TrackpadGesture::Route route = TrackpadGesture::route(kind, context);
 
-	if( TrackpadGesture::logEnabled() )
-		fprintf( stderr, "[trackpad] gesture kind=%d pos=(%d,%d) x=%.2f y=%.2f shell=%d input=%d modal=%d list=%d -> %s\n",
-			(Int)kind, mousePos.x, mousePos.y, msg->getArgument( 4 )->real, contentDy,
-			(Int)context.shellActive, (Int)context.inputEnabled, (Int)context.modalWindowActive, (Int)context.overScrollableGui,
-			route == TrackpadGesture::ROUTE_GUI ? "gui" : route == TrackpadGesture::ROUTE_CAMERA ? "camera" : "ignore" );
+    if (TrackpadGesture::logEnabled()) {
+        fprintf(stderr,
+                "[trackpad] gesture kind=%d pos=(%d,%d) x=%.2f y=%.2f shell=%d input=%d modal=%d list=%d -> %s\n",
+                (Int)kind,
+                mousePos.x,
+                mousePos.y,
+                msg->getArgument(4)->real,
+                contentDy,
+                (Int)context.shellActive,
+                (Int)context.inputEnabled,
+                (Int)context.modalWindowActive,
+                (Int)context.overScrollableGui,
+                route == TrackpadGesture::ROUTE_GUI      ? "gui"
+                : route == TrackpadGesture::ROUTE_CAMERA ? "camera"
+                                                         : "ignore");
+    }
 
-	if( route != TrackpadGesture::ROUTE_GUI )
-	{
-		guiAccum = 0.0f;
-		return route == TrackpadGesture::ROUTE_CAMERA ? WIN_INPUT_NOT_USED : WIN_INPUT_USED;
-	}
+    if (route != TrackpadGesture::ROUTE_GUI) {
+        guiAccum = 0.0f;
+        return route == TrackpadGesture::ROUTE_CAMERA ? WIN_INPUT_NOT_USED : WIN_INPUT_USED;
+    }
 
-	Int steps = TrackpadGesture::guiWheelSteps( guiAccum, contentDy, GUI_PIXELS_PER_STEP );
-	const GameWindowMessage gwm = steps > 0 ? GWM_WHEEL_UP : GWM_WHEEL_DOWN;
-	Real wheelPos = steps > 0 ? 1.0f : -1.0f;
-	for( ; steps != 0; steps += (steps > 0 ? -1 : 1) )
-		TheWindowManager->winProcessMouseEvent( gwm, &mousePos, &wheelPos );
+    Int steps = TrackpadGesture::guiWheelSteps(guiAccum, contentDy, GUI_PIXELS_PER_STEP);
+    const GameWindowMessage gwm = steps > 0 ? GWM_WHEEL_UP : GWM_WHEEL_DOWN;
+    Real wheelPos = steps > 0 ? 1.0f : -1.0f;
+    for (; steps != 0; steps += (steps > 0 ? -1 : 1)) {
+        TheWindowManager->winProcessMouseEvent(gwm, &mousePos, &wheelPos);
+    }
 
-	return WIN_INPUT_USED;
+    return WIN_INPUT_USED;
 }
 
 // WindowTranslator ===========================================================
 /** Window translator that monitors raw input messages on the stream and
 	* acts on anything relevant to the windowing system */
 //=============================================================================
-GameMessageDisposition WindowTranslator::translateGameMessage(const GameMessage *msg)
-{
-	GameMessageDisposition disp = KEEP_MESSAGE;
-	Bool forceKeepMessage = FALSE;
-	WinInputReturnCode returnCode = WIN_INPUT_NOT_USED;
+GameMessageDisposition WindowTranslator::translateGameMessage(const GameMessage* msg) {
+    GameMessageDisposition disp = KEEP_MESSAGE;
+    Bool forceKeepMessage = FALSE;
+    WinInputReturnCode returnCode = WIN_INPUT_NOT_USED;
 
-	if (TheTacticalView && TheTacticalView->isMouseLocked())
-	{
-		//Kris: Aug 15, 2003
-		//Added the scrolling check that will not return KEEP_MESSAGE if we happen
-		//to in scrolling mode (via keyboard or mouse) and left click in the controlbar.
-		//Without this code, the left click goes through the interface ignoring buttons and blockage
-		//and ends up issuing orders right through the controlbar!
-		if( TheInGameUI->isScrolling() )
-		{
-			if( msg->getType() != GameMessage::MSG_RAW_MOUSE_LEFT_BUTTON_UP &&
-					msg->getType() != GameMessage::MSG_RAW_MOUSE_LEFT_BUTTON_DOWN )
-			{
-				//We're scrolling, but unless we're clicking the left button, get out.
-				return KEEP_MESSAGE;
-			}
-			//Pass through and handle button clicks or getting input blocked!
-		}
-		else
-		{
-			return KEEP_MESSAGE;
-		}
-	}
+    if (TheTacticalView && TheTacticalView->isMouseLocked()) {
+        //Kris: Aug 15, 2003
+        //Added the scrolling check that will not return KEEP_MESSAGE if we happen
+        //to in scrolling mode (via keyboard or mouse) and left click in the controlbar.
+        //Without this code, the left click goes through the interface ignoring buttons and blockage
+        //and ends up issuing orders right through the controlbar!
+        if (TheInGameUI->isScrolling()) {
+            if (msg->getType() != GameMessage::MSG_RAW_MOUSE_LEFT_BUTTON_UP &&
+                msg->getType() != GameMessage::MSG_RAW_MOUSE_LEFT_BUTTON_DOWN) {
+                //We're scrolling, but unless we're clicking the left button, get out.
+                return KEEP_MESSAGE;
+            }
+            //Pass through and handle button clicks or getting input blocked!
+        } else {
+            return KEEP_MESSAGE;
+        }
+    }
 
-	switch( msg->getType() )
-	{
-		// ------------------------------------------------------------------------
-		case GameMessage::MSG_META_TOGGLE_ATTACKMOVE:
-		{
-			// Basically, we're cheating here. The mouse no longer sends us useless spam.
-			ICoord2D mousePos = TheMouse->getMouseStatus()->pos;
+    switch (msg->getType()) {
+        // ------------------------------------------------------------------------
+        case GameMessage::MSG_META_TOGGLE_ATTACKMOVE: {
+            // Basically, we're cheating here. The mouse no longer sends us useless spam.
+            ICoord2D mousePos = TheMouse->getMouseStatus()->pos;
 
-			if( TheWindowManager )
-				TheWindowManager->winProcessMouseEvent( GWM_NONE, &mousePos, nullptr );
+            if (TheWindowManager) {
+                TheWindowManager->winProcessMouseEvent(GWM_NONE, &mousePos, nullptr);
+            }
 
-			// Force it to keep the message, regardless of what the window thinks it did with the input.
-			return KEEP_MESSAGE;
-		}
+            // Force it to keep the message, regardless of what the window thinks it did with the input.
+            return KEEP_MESSAGE;
+        }
 
-		// ------------------------------------------------------------------------
-		case GameMessage::MSG_RAW_MOUSE_LEFT_BUTTON_UP:
-		{
-			if( TheInGameUI && TheInGameUI->isPlacementAnchored() )
-			{
-				//If we release the button outside
-				forceKeepMessage = TRUE;
-			}
-			FALLTHROUGH; //FALL THROUGH INTENTIONALLY!
-		}
-		case GameMessage::MSG_RAW_MOUSE_POSITION:
-		case GameMessage::MSG_RAW_MOUSE_LEFT_BUTTON_DOWN:
-		case GameMessage::MSG_RAW_MOUSE_LEFT_DOUBLE_CLICK:
-		case GameMessage::MSG_RAW_MOUSE_MIDDLE_BUTTON_DOWN:
-		case GameMessage::MSG_RAW_MOUSE_MIDDLE_DOUBLE_CLICK:
-		case GameMessage::MSG_RAW_MOUSE_MIDDLE_BUTTON_UP:
-		case GameMessage::MSG_RAW_MOUSE_RIGHT_BUTTON_DOWN:
-		case GameMessage::MSG_RAW_MOUSE_RIGHT_DOUBLE_CLICK:
-		case GameMessage::MSG_RAW_MOUSE_RIGHT_BUTTON_UP:
-		{
-			// all window events have the position of the mouse as arg 0
-			ICoord2D mousePos = msg->getArgument( 0 )->pixel;
-#if defined(RTS_DEBUG)	//debug hack to view object under mouse stats
-			TheMousePos.x = mousePos.x;
-			TheMousePos.y = mousePos.y;
+        // ------------------------------------------------------------------------
+        case GameMessage::MSG_RAW_MOUSE_LEFT_BUTTON_UP: {
+            if (TheInGameUI && TheInGameUI->isPlacementAnchored()) {
+                //If we release the button outside
+                forceKeepMessage = TRUE;
+            }
+            FALLTHROUGH;  //FALL THROUGH INTENTIONALLY!
+        }
+        case GameMessage::MSG_RAW_MOUSE_POSITION:
+        case GameMessage::MSG_RAW_MOUSE_LEFT_BUTTON_DOWN:
+        case GameMessage::MSG_RAW_MOUSE_LEFT_DOUBLE_CLICK:
+        case GameMessage::MSG_RAW_MOUSE_MIDDLE_BUTTON_DOWN:
+        case GameMessage::MSG_RAW_MOUSE_MIDDLE_DOUBLE_CLICK:
+        case GameMessage::MSG_RAW_MOUSE_MIDDLE_BUTTON_UP:
+        case GameMessage::MSG_RAW_MOUSE_RIGHT_BUTTON_DOWN:
+        case GameMessage::MSG_RAW_MOUSE_RIGHT_DOUBLE_CLICK:
+        case GameMessage::MSG_RAW_MOUSE_RIGHT_BUTTON_UP: {
+            // all window events have the position of the mouse as arg 0
+            ICoord2D mousePos = msg->getArgument(0)->pixel;
+#if defined(RTS_DEBUG)  //debug hack to view object under mouse stats
+            TheMousePos.x = mousePos.x;
+            TheMousePos.y = mousePos.y;
 #endif
 
-			// process the mouse event position
-			GameWindowMessage gwm = rawMouseToWindowMessage( msg );
-			if( TheWindowManager )
-				returnCode = TheWindowManager->winProcessMouseEvent( gwm, &mousePos, nullptr );
+            // process the mouse event position
+            GameWindowMessage gwm = rawMouseToWindowMessage(msg);
+            if (TheWindowManager) {
+                returnCode = TheWindowManager->winProcessMouseEvent(gwm, &mousePos, nullptr);
+            }
 
-			if( TheShell && TheShell->isShellActive() )
-				returnCode = WIN_INPUT_USED;
+            if (TheShell && TheShell->isShellActive()) {
+                returnCode = WIN_INPUT_USED;
+            }
 
-			if ( TheInGameUI && TheInGameUI->getInputEnabled() == FALSE )
-				returnCode = WIN_INPUT_USED;
+            if (TheInGameUI && TheInGameUI->getInputEnabled() == FALSE) {
+                returnCode = WIN_INPUT_USED;
+            }
 
-			break;
+            break;
+        }
 
-		}
+        // ------------------------------------------------------------------------
+        case GameMessage::MSG_RAW_MOUSE_LEFT_DRAG:
+        case GameMessage::MSG_RAW_MOUSE_MIDDLE_DRAG:
+        case GameMessage::MSG_RAW_MOUSE_RIGHT_DRAG: {
+            // all window events have the position of the mouse as arg 0
+            ICoord2D mousePos = msg->getArgument(0)->pixel;
 
-		// ------------------------------------------------------------------------
-		case GameMessage::MSG_RAW_MOUSE_LEFT_DRAG:
-		case GameMessage::MSG_RAW_MOUSE_MIDDLE_DRAG:
-		case GameMessage::MSG_RAW_MOUSE_RIGHT_DRAG:
-		{
-			// all window events have the position of the mouse as arg 0
-			ICoord2D mousePos = msg->getArgument( 0 )->pixel;
+            // get delta for drag
+            ICoord2D delta = msg->getArgument(1)->pixel;
 
-			// get delta for drag
-			ICoord2D delta = msg->getArgument( 1 )->pixel;
+            // process drag event
+            GameWindowMessage gwm = rawMouseToWindowMessage(msg);
+            if (TheWindowManager) {
+                returnCode = TheWindowManager->winProcessMouseEvent(gwm, &mousePos, &delta);
+            }
 
-			// process drag event
-			GameWindowMessage gwm = rawMouseToWindowMessage( msg );
-			if( TheWindowManager )
-				returnCode = TheWindowManager->winProcessMouseEvent( gwm, &mousePos, &delta );
+            if (TheShell && TheShell->isShellActive()) {
+                returnCode = WIN_INPUT_USED;
+            }
 
-			if( TheShell && TheShell->isShellActive() )
-				returnCode = WIN_INPUT_USED;
+            if (TheInGameUI && TheInGameUI->getInputEnabled() == FALSE) {
+                returnCode = WIN_INPUT_USED;
+            }
 
-			if ( TheInGameUI && TheInGameUI->getInputEnabled() == FALSE )
-				returnCode = WIN_INPUT_USED;
+            break;
+        }
 
-			break;
+        // ------------------------------------------------------------------------
+        case GameMessage::MSG_RAW_MOUSE_WHEEL: {
+            // GeneralsX @feature fnc12 27/11/2026 Trackpad pan/pinch carry a kind in argument 3.
+            if (msg->getArgumentCount() > 3) {
+                returnCode = processTrackpadGesture(msg);
+                break;
+            }
 
-		}
+            // all window events have the position of the mouse as arg 0
+            ICoord2D mousePos = msg->getArgument(0)->pixel;
 
-		// ------------------------------------------------------------------------
-		case GameMessage::MSG_RAW_MOUSE_WHEEL:
-		{
-			// GeneralsX @feature fnc12 27/11/2026 Trackpad pan/pinch carry a kind in argument 3.
-			if( msg->getArgumentCount() > 3 )
-			{
-				returnCode = processTrackpadGesture( msg );
-				break;
-			}
+            // get wheel position
+            Real wheelPos = msg->getArgument(1)->real;
 
-			// all window events have the position of the mouse as arg 0
-			ICoord2D mousePos = msg->getArgument( 0 )->pixel;
+            // process wheel event
+            GameWindowMessage gwm = rawMouseToWindowMessage(msg);
+            if (TheWindowManager) {
+                returnCode = TheWindowManager->winProcessMouseEvent(gwm, &mousePos, &wheelPos);
+            }
 
-			// get wheel position
-			Real wheelPos = msg->getArgument( 1 )->real;
+            if (TheShell && TheShell->isShellActive()) {
+                returnCode = WIN_INPUT_USED;
+            }
 
-			// process wheel event
-			GameWindowMessage gwm = rawMouseToWindowMessage( msg );
-			if( TheWindowManager )
-				returnCode = TheWindowManager->winProcessMouseEvent( gwm, &mousePos,
-																														 &wheelPos );
+            if (TheInGameUI && TheInGameUI->getInputEnabled() == FALSE) {
+                returnCode = WIN_INPUT_USED;
+            }
 
-			if( TheShell && TheShell->isShellActive() )
-				returnCode = WIN_INPUT_USED;
+            break;
+        }
 
-			if ( TheInGameUI && TheInGameUI->getInputEnabled() == FALSE )
-				returnCode = WIN_INPUT_USED;
+        // ------------------------------------------------------------------------
+        case GameMessage::MSG_RAW_KEY_DOWN:
+        case GameMessage::MSG_RAW_KEY_UP: {
+            // get key and state from args
+            UnsignedByte key = msg->getArgument(0)->integer;
+            UnsignedByte state = msg->getArgument(1)->integer;
 
-			break;
+            // process event through window system
+            if (TheWindowManager) {
+                returnCode = TheWindowManager->winProcessKey(key, state);
+            }
 
-		}
+            // GeneralsX @bugfix fnc12 10/12/2026 A message box on top answers Esc and Enter: its OK (the MAP LINK
+            // box), CANCEL or NO is pressed (GameClient/MessageBoxKeys.h). EA's boxes never handled a key.
+            if (returnCode != WIN_INPUT_USED && (key == KEY_ESC || key == KEY_ENTER || key == KEY_KPENTER)) {
+                const MessageBoxKeys messageBoxKeys;
+                const MessageBoxKey messageBoxKey = key == KEY_ESC ? MessageBoxKey::Escape : MessageBoxKey::Enter;
+                if (messageBoxKeys.handleKey(messageBoxKey, BitIsSet(state, KEY_STATE_UP))) {
+                    returnCode = WIN_INPUT_USED;
+                }
+            }
 
-		// ------------------------------------------------------------------------
-		case GameMessage::MSG_RAW_KEY_DOWN:
-		case GameMessage::MSG_RAW_KEY_UP:
-		{
-			// get key and state from args
-			UnsignedByte key		= msg->getArgument( 0 )->integer;
-			UnsignedByte state	= msg->getArgument( 1 )->integer;
+            // If we're in a movie, we want to be able to escape out of it
+            if (returnCode != WIN_INPUT_USED && (key == KEY_ESC) && (BitIsSet(state, KEY_STATE_UP))) {
+                if (TheGameClient->skipCurrentIntroStage()) {
+                    returnCode = WIN_INPUT_USED;
+                } else if (TheDisplay->isMoviePlaying()) {
+                    TheDisplay->stopMovie();
+                    returnCode = WIN_INPUT_USED;
+                }
+                // GeneralsX @feature fnc12 09/12/2026 A shell screen that does not handle Esc itself (the main
+                // menu's submenus, the Options menu over it): Esc presses its Back button (GameClient/ShellEscape.h).
+                else {
+                    const ShellEscape shellEscape;
+                    if (shellEscape.pressBackButton()) {
+                        returnCode = WIN_INPUT_USED;
+                    }
+                }
+            }
 
-			// process event through window system
-			if( TheWindowManager )
-				returnCode = TheWindowManager->winProcessKey( key, state );
+            // TheSuperHackers @bugfix If the input is disabled, then only allow the ESC button to get through.
+            // Otherwise it would be possible to call user camera actions during scripted camera scenes.
+            if (returnCode != WIN_INPUT_USED && (key != KEY_ESC) &&
+                (TheInGameUI && (TheInGameUI->getInputEnabled() == FALSE))) {
+                returnCode = WIN_INPUT_USED;
+            }
 
+            break;
+        }
 
-			// GeneralsX @bugfix fnc12 10/12/2026 A message box on top answers Esc and Enter: its OK (the MAP LINK
-			// box), CANCEL or NO is pressed (GameClient/MessageBoxKeys.h). EA's boxes never handled a key.
-			if(returnCode != WIN_INPUT_USED &&
-				(key == KEY_ESC || key == KEY_ENTER || key == KEY_KPENTER) )
-			{
-				const MessageBoxKeys messageBoxKeys;
-				const MessageBoxKey messageBoxKey = key == KEY_ESC ? MessageBoxKey::Escape : MessageBoxKey::Enter;
-				if (messageBoxKeys.handleKey(messageBoxKey, BitIsSet( state, KEY_STATE_UP )))
-					returnCode = WIN_INPUT_USED;
-			}
+        // ------------------------------------------------------------------------
+        default:
+            break;
+    }
 
-			// If we're in a movie, we want to be able to escape out of it
-			if(returnCode != WIN_INPUT_USED &&
-				(key == KEY_ESC) &&
-				(BitIsSet( state, KEY_STATE_UP )) )
-			{
-				if (TheGameClient->skipCurrentIntroStage())
-				{
-					returnCode = WIN_INPUT_USED;
-				}
-				else if (TheDisplay->isMoviePlaying())
-				{
-					TheDisplay->stopMovie();
-					returnCode = WIN_INPUT_USED;
-				}
-				// GeneralsX @feature fnc12 09/12/2026 A shell screen that does not handle Esc itself (the main
-				// menu's submenus, the Options menu over it): Esc presses its Back button (GameClient/ShellEscape.h).
-				else
-				{
-					const ShellEscape shellEscape;
-					if (shellEscape.pressBackButton())
-						returnCode = WIN_INPUT_USED;
-				}
-			}
+    // remove event from the stream if the return code specifies to do so
+    // If TheShell doesn't exist, then well, we're not in RTS, we're in GUIEdit
+    if (returnCode == WIN_INPUT_USED && !forceKeepMessage) {
+        disp = DESTROY_MESSAGE;
+    }
 
-			// TheSuperHackers @bugfix If the input is disabled, then only allow the ESC button to get through.
-			// Otherwise it would be possible to call user camera actions during scripted camera scenes.
-			if(returnCode != WIN_INPUT_USED &&
-				(key != KEY_ESC) &&
-				(TheInGameUI && (TheInGameUI->getInputEnabled() == FALSE)) )
-			{
-				returnCode = WIN_INPUT_USED;
-			}
-
-			break;
-
-		}
-
-		// ------------------------------------------------------------------------
-		default:
-			break;
-
-	}
-
-	// remove event from the stream if the return code specifies to do so
-	// If TheShell doesn't exist, then well, we're not in RTS, we're in GUIEdit
-	if( returnCode == WIN_INPUT_USED && !forceKeepMessage )
-	{
-		disp = DESTROY_MESSAGE;
-	}
-
-	return disp;
-
+    return disp;
 }

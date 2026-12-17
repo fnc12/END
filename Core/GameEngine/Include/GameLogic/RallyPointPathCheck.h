@@ -29,16 +29,15 @@ class ThingTemplate;
 // passed. When the soldier has no path, each unit the building's command set builds is tried with its own normal
 // locomotors from the building's exit (where new units appear), so a shipyard's rally point can be set on the water
 // its ships reach. Logic code (the message runs in every player's game): deterministic.
-class RallyPointPathCheck
-{
-public:
-	explicit RallyPointPathCheck(Object &producer);
+class RallyPointPathCheck {
+  public:
+    explicit RallyPointPathCheck(Object& producer);
 
-	Bool pathExists(const Coord3D &destination) const;
+    Bool pathExists(const Coord3D& destination) const;
 
-private:
-	Bool soldierPathExists(const Coord3D &destination) const;
-	Bool producedUnitPathExists(const ThingTemplate &unit, const Coord3D &start, const Coord3D &destination) const;
+  private:
+    Bool soldierPathExists(const Coord3D& destination) const;
+    Bool producedUnitPathExists(const ThingTemplate& unit, const Coord3D& start, const Coord3D& destination) const;
 
-	Object &producer; // not const: its exit interface is asked for the exit position
+    Object& producer;  // not const: its exit interface is asked for the exit position
 };

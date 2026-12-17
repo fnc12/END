@@ -35,16 +35,16 @@
 // GeneralsX @bugfix fnc12 07/12/2026 The Real ones FLOAT_RETURN_IN_SSE: a 32-bit MSVC build computes with a random Real
 // in SSE, not on the x87 stack, so it rounds as the other platforms do (Lib/FloatReturnConvention.h, the Training01 desync).
 // GeneralsX @refactor fnc12 07/12/2026 Without the redundant extern.
-Int GetGameLogicRandomValue( int lo, int hi, const char *file, int line );
+Int GetGameLogicRandomValue(int lo, int hi, const char* file, int line);
 Int GetGameLogicRandomValueUnchanged(int lo, int hi, const char* file, int line);
-Real FLOAT_RETURN_IN_SSE GetGameLogicRandomValueReal( Real lo, Real hi, const char *file, int line );
+Real FLOAT_RETURN_IN_SSE GetGameLogicRandomValueReal(Real lo, Real hi, const char* file, int line);
 Real FLOAT_RETURN_IN_SSE GetGameLogicRandomValueRealUnchanged(Real lo, Real hi, const char* file, int line);
 
 // use these macros to access the random value functions
-#define GameLogicRandomValue( lo, hi ) GetGameLogicRandomValue( lo, hi, __FILE__, __LINE__ )
-#define GameLogicRandomValueUnchanged( lo, hi ) GetGameLogicRandomValueUnchanged( lo, hi, __FILE__, __LINE__ )
-#define GameLogicRandomValueReal( lo, hi ) GetGameLogicRandomValueReal( lo, hi, __FILE__, __LINE__ )
-#define GameLogicRandomValueRealUnchanged( lo, hi ) GetGameLogicRandomValueRealUnchanged( lo, hi, __FILE__, __LINE__ )
+#define GameLogicRandomValue(lo, hi) GetGameLogicRandomValue(lo, hi, __FILE__, __LINE__)
+#define GameLogicRandomValueUnchanged(lo, hi) GetGameLogicRandomValueUnchanged(lo, hi, __FILE__, __LINE__)
+#define GameLogicRandomValueReal(lo, hi) GetGameLogicRandomValueReal(lo, hi, __FILE__, __LINE__)
+#define GameLogicRandomValueRealUnchanged(lo, hi) GetGameLogicRandomValueRealUnchanged(lo, hi, __FILE__, __LINE__)
 
 //--------------------------------------------------------------------------------------------------------------
 class CColorAlphaDialog;
@@ -54,12 +54,11 @@ class DebugWindowDialog;
  * A GameLogicRandomVariable represents a distribution of random values
  * from which discrete values can be retrieved.
  */
-class GameLogicRandomVariable
-{
-public:
-	// NOTE: This class cannot have a constructor or destructor due to its use within unions
+class GameLogicRandomVariable {
+  public:
+    // NOTE: This class cannot have a constructor or destructor due to its use within unions
 
-	/**
+    /**
 	 * CONSTANT represents a single, constant, value.
 	 * UNIFORM represents a uniform distribution of random values.
 	 * GAUSSIAN represents a normally distributed set of random values.
@@ -70,29 +69,31 @@ public:
 	 * HIGH_BIAS represents a distribution of random values with
 	 *		zero probability at low, and maximum probability at high.
 	 */
-	enum DistributionType
-	{
-		CONSTANT, UNIFORM, GAUSSIAN, TRIANGULAR, LOW_BIAS, HIGH_BIAS,
-		DISTRIBUTION_COUNT
-	};
+    enum DistributionType { CONSTANT, UNIFORM, GAUSSIAN, TRIANGULAR, LOW_BIAS, HIGH_BIAS, DISTRIBUTION_COUNT };
 
-	static const char *const DistributionTypeNames[];
+    static const char* const DistributionTypeNames[];
 
-	/// define the range of random values, and the distribution of values
-	void setRange( Real low, Real high, DistributionType type = UNIFORM );
+    /// define the range of random values, and the distribution of values
+    void setRange(Real low, Real high, DistributionType type = UNIFORM);
 
-	Real getValue() const;														///< return a value from the random distribution
-	Real getMinimumValue() const { return m_low; }
-	Real getMaximumValue() const { return m_high; }
-	DistributionType getDistributionType() const { return m_type; }
-protected:
-	DistributionType m_type;																		///< the kind of random distribution
-	Real m_low, m_high;																					///< the range of random values
+    Real getValue() const;  ///< return a value from the random distribution
+    Real getMinimumValue() const {
+        return m_low;
+    }
+    Real getMaximumValue() const {
+        return m_high;
+    }
+    DistributionType getDistributionType() const {
+        return m_type;
+    }
 
-	// These two friends are for particle editing.
-	friend CColorAlphaDialog;
-	friend DebugWindowDialog;
+  protected:
+    DistributionType m_type;  ///< the kind of random distribution
+    Real m_low, m_high;  ///< the range of random values
 
+    // These two friends are for particle editing.
+    friend CColorAlphaDialog;
+    friend DebugWindowDialog;
 };
 
 //--------------------------------------------------------------------------------------------------------------

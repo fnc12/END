@@ -21,16 +21,15 @@
 
 #pragma once
 
-enum class MapLinkFailure
-{
-	// endrts.com has no map.json for the link, or one that is not sound.
-	notFound,
-	// No answer.
-	network,
-	// The downloaded file has another size or SHA-256 than map.json says.
-	damaged,
-	// The player's Maps folder refused the file.
-	notSaved,
-	// Installed, but the map list does not have it.
-	notListed,
+enum class MapLinkFailure {
+    // endrts.com has no map.json for the link, or one that is not sound.
+    notFound,
+    // No answer.
+    network,
+    // The downloaded file has another size or SHA-256 than map.json says.
+    damaged,
+    // The player's Maps folder refused the file.
+    notSaved,
+    // Installed, but the map list does not have it.
+    notListed,
 };

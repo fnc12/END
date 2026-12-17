@@ -37,21 +37,23 @@
 
 #include <vector>
 
-class DefaultResolutionChoice
-{
-public:
-	DisplayResolution choose(const DisplayResolution &desktopResolution, const std::vector<DisplayResolution> &supportedResolutions,
-		const DisplayResolution &fallbackResolution) const;
+class DefaultResolutionChoice {
+  public:
+    DisplayResolution choose(const DisplayResolution& desktopResolution,
+                             const std::vector<DisplayResolution>& supportedResolutions,
+                             const DisplayResolution& fallbackResolution) const;
 
-	// The resolution a fullscreen game starts at: gameResolution (GlobalData's, from resolutionSource) when the player
-	// chose it and the device lists it (or lists nothing), else choose() with gameResolution as the fallback.
-	DisplayResolution chooseAtStart(ResolutionSource resolutionSource, const DisplayResolution &gameResolution,
-		const DisplayResolution &desktopResolution, const std::vector<DisplayResolution> &supportedResolutions) const;
+    // The resolution a fullscreen game starts at: gameResolution (GlobalData's, from resolutionSource) when the player
+    // chose it and the device lists it (or lists nothing), else choose() with gameResolution as the fallback.
+    DisplayResolution chooseAtStart(ResolutionSource resolutionSource,
+                                    const DisplayResolution& gameResolution,
+                                    const DisplayResolution& desktopResolution,
+                                    const std::vector<DisplayResolution>& supportedResolutions) const;
 
-private:
-	bool fits(const DisplayResolution &displayResolution, const DisplayResolution &desktopResolution) const;
+  private:
+    bool fits(const DisplayResolution& displayResolution, const DisplayResolution& desktopResolution) const;
 
-	bool sameShape(const DisplayResolution &displayResolution, const DisplayResolution &desktopResolution) const;
+    bool sameShape(const DisplayResolution& displayResolution, const DisplayResolution& desktopResolution) const;
 
-	long long area(const DisplayResolution &displayResolution) const;
+    long long area(const DisplayResolution& displayResolution) const;
 };

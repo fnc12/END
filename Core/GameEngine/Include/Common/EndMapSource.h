@@ -35,25 +35,24 @@
 //   GeneralsX @feature fnc12 01/12/2026 through the converter cache (EndMapCache, 7.14).
 // Every file is read as bytes (binary), so the content and its identity are the same on every
 // platform.
-class EndMapSource
-{
-public:
-	// The bytes of a file through TheFileSystem; nothing when it cannot be opened.
-	std::optional<std::string> readFile(std::string_view path) const;
+class EndMapSource {
+  public:
+    // The bytes of a file through TheFileSystem; nothing when it cannot be opened.
+    std::optional<std::string> readFile(std::string_view path) const;
 
-	// True when the bytes are an SQLite database, so an END map file (or a damaged one).
-	bool isEndMapFile(std::string_view bytes) const;
+    // True when the bytes are an SQLite database, so an END map file (or a damaged one).
+    bool isEndMapFile(std::string_view bytes) const;
 
-	// The content of the map at mapPath. sourceMapPath says where an EA map's side files are: the
-	// map's own path, or for a map extracted from a save game the path of the map it was saved from
-	// (the pristine map). Returns the reason when the map cannot be read.
-	std::variant<end_map::MapContent, std::string> read(std::string_view mapPath, std::string_view sourceMapPath) const;
+    // The content of the map at mapPath. sourceMapPath says where an EA map's side files are: the
+    // map's own path, or for a map extracted from a save game the path of the map it was saved from
+    // (the pristine map). Returns the reason when the map cannot be read.
+    std::variant<end_map::MapContent, std::string> read(std::string_view mapPath, std::string_view sourceMapPath) const;
 
-	// The same for a map whose bytes are already read.
-	std::variant<end_map::MapContent, std::string> readBytes(std::string bytes, std::string_view sourceMapPath) const;
+    // The same for a map whose bytes are already read.
+    std::variant<end_map::MapContent, std::string> readBytes(std::string bytes, std::string_view sourceMapPath) const;
 
-	// The folder of an EA map's side files, as GameLogic::loadMapINI has always cut it from the map
-	// path: everything before the last path separator ("" when there is none); nothing for a path
-	// shorter than four characters (loadMapINI loaded no side files then).
-	std::optional<std::string> sideFileFolder(std::string_view sourceMapPath) const;
+    // The folder of an EA map's side files, as GameLogic::loadMapINI has always cut it from the map
+    // path: everything before the last path separator ("" when there is none); nothing for a path
+    // shorter than four characters (loadMapINI loaded no side files then).
+    std::optional<std::string> sideFileFolder(std::string_view sourceMapPath) const;
 };

@@ -24,8 +24,9 @@
 #include <algorithm>
 
 void AlternativeRequirementNames::add(std::wstring_view displayName) {
-    if (std::find(this->displayNames.begin(), this->displayNames.end(), displayName) != this->displayNames.end())
+    if (std::find(this->displayNames.begin(), this->displayNames.end(), displayName) != this->displayNames.end()) {
         return;
+    }
     this->displayNames.emplace_back(displayName);
 }
 

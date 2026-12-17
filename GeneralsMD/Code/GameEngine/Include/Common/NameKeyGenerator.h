@@ -40,33 +40,30 @@
 // with integers. NAMEKEY_INVALID is always a legal value, but all other values are dynamically
 // determined at runtime. (The generated code is basically identical, of course.)
 //-------------------------------------------------------------------------------------------------
-enum NameKeyType CPP_11(: Int)
-{
-	NAMEKEY_INVALID					= 0,
-	NAMEKEY_MAX							= 1<<23, // max ordinal value of a NameKey (some code relies on these fitting into 24 bits safely)
-	FORCE_NAMEKEYTYPE_LONG	= 0x7fffffff, // a trick to ensure the NameKeyType is a 32-bit int
+enum NameKeyType CPP_11( : Int){
+    NAMEKEY_INVALID = 0,
+    NAMEKEY_MAX = 1 << 23,  // max ordinal value of a NameKey (some code relies on these fitting into 24 bits safely)
+    FORCE_NAMEKEYTYPE_LONG = 0x7fffffff,  // a trick to ensure the NameKeyType is a 32-bit int
 };
 
 //-------------------------------------------------------------------------------------------------
 // A bucket entry for the name key generator
 //-------------------------------------------------------------------------------------------------
-class Bucket : public MemoryPoolObject
-{
+class Bucket : public MemoryPoolObject {
 
-	MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE( Bucket, "NameKeyBucketPool" );
+    MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(Bucket, "NameKeyBucketPool");
 
-public:
+  public:
+    Bucket();
+    //~Bucket();
 
-	Bucket();
-//~Bucket();
-
-	Bucket				*m_nextInSocket;
-	NameKeyType		m_key;
-	AsciiString		m_nameString;
+    Bucket* m_nextInSocket;
+    NameKeyType m_key;
+    AsciiString m_nameString;
 };
 
-inline Bucket::Bucket() : m_nextInSocket(nullptr), m_key(NAMEKEY_INVALID) { }
-inline Bucket::~Bucket() { }
+inline Bucket::Bucket() : m_nextInSocket(nullptr), m_key(NAMEKEY_INVALID) {}
+inline Bucket::~Bucket() {}
 
 //-------------------------------------------------------------------------------------------------
 // This class implements the conversion of an arbitrary string into a unique
@@ -76,84 +73,87 @@ inline Bucket::~Bucket() { }
 // instance's catalog of names. Multiple instances of this class can be
 // created to service multiple namespaces.
 //-------------------------------------------------------------------------------------------------
-class NameKeyGenerator : public SubsystemInterface
-{
+class NameKeyGenerator : public SubsystemInterface {
 
-public:
+  public:
+    NameKeyGenerator();
+    virtual ~NameKeyGenerator() override;
 
-	NameKeyGenerator();
-	virtual ~NameKeyGenerator() override;
+    virtual void init() override;
+    virtual void reset() override;
+    virtual void update() override {}
 
-	virtual void init() override;
-	virtual void reset() override;
-	virtual void update() override { }
+    /// Given a string, convert into a unique integer key.
+    NameKeyType nameToKey(const AsciiString& name);
+    NameKeyType nameToLowercaseKey(const AsciiString& name);
 
-	/// Given a string, convert into a unique integer key.
-	NameKeyType nameToKey(const AsciiString& name);
-	NameKeyType nameToLowercaseKey(const AsciiString& name);
+    /// Given a string, convert into a unique integer key.
+    NameKeyType nameToKey(const char* name);
+    NameKeyType nameToLowercaseKey(const char* name);
 
-	/// Given a string, convert into a unique integer key.
-	NameKeyType nameToKey(const char* name);
-	NameKeyType nameToLowercaseKey(const char *name);
+    // given a key, return the name. this is almost never needed,
+    // except for a few rare cases like object serialization. also
+    // note that it's not particularly fast; it does a dumb linear
+    // search for the key.
+    AsciiString keyToName(NameKeyType key);
 
-	// given a key, return the name. this is almost never needed,
-	// except for a few rare cases like object serialization. also
-	// note that it's not particularly fast; it does a dumb linear
-	// search for the key.
-	AsciiString keyToName(NameKeyType key);
+    // Get a string out of the INI. Store it into a NameKeyType
+    static void parseStringAsNameKeyType(INI* ini, void* instance, void* store, const void* userData);
 
-	// Get a string out of the INI. Store it into a NameKeyType
-	static void parseStringAsNameKeyType( INI *ini, void *instance, void *store, const void* userData );
-
-	// GeneralsX @feature fnc12 26/11/2026 With GENERALSX_NAMEKEY_DUMP set, print one line with the number of keys,
-	// a hash of the whole key table and the key of player0, so the key assignment of two builds or platforms can
-	// be compared. If the variable names a directory, the table is also written there as namekeys-<stage>.txt.
-	void reportNameKeys(const char* stage) const;
+    // GeneralsX @feature fnc12 26/11/2026 With GENERALSX_NAMEKEY_DUMP set, print one line with the number of keys,
+    // a hash of the whole key table and the key of player0, so the key assignment of two builds or platforms can
+    // be compared. If the variable names a directory, the table is also written there as namekeys-<stage>.txt.
+    void reportNameKeys(const char* stage) const;
 
 #if RETAIL_COMPATIBLE_CRC
 #if RTS_ZEROHOUR
-	void syncNameKeyID();
+    void syncNameKeyID();
 #endif
-	void verifyNameKeyID(UnsignedInt expectedNextID) const;
+    void verifyNameKeyID(UnsignedInt expectedNextID) const;
 #endif
 
-private:
+  private:
+    enum {
+        // socketcount should be prime, and not "close" to a power of 2, for best results.
+        SOCKET_COUNT = 45007
+    };
 
-	enum
-	{
-		// socketcount should be prime, and not "close" to a power of 2, for best results.
-		SOCKET_COUNT = 45007
-	};
+    NameKeyType createNameKey(UnsignedInt hash, const AsciiString& name);
 
-	NameKeyType createNameKey(UnsignedInt hash, const AsciiString& name);
+    void freeSockets();
 
-	void freeSockets();
-
-	Bucket*				m_sockets[SOCKET_COUNT];			///< Catalog of all Buckets already generated
-	UnsignedInt		m_nextID;											///< Next available ID
-
+    Bucket* m_sockets[SOCKET_COUNT];  ///< Catalog of all Buckets already generated
+    UnsignedInt m_nextID;  ///< Next available ID
 };
 
 //-------------------------------------------------------------------------------------------------
 //           Externals
 //-------------------------------------------------------------------------------------------------
-extern NameKeyGenerator *TheNameKeyGenerator;  ///< just one namespace for now
+extern NameKeyGenerator* TheNameKeyGenerator;  ///< just one namespace for now
 
 // typing "TheNameKeyGenerator->nameToKey()" is awfully wordy. Here are shorter synonyms:
-inline NameKeyType NAMEKEY(const AsciiString& name) { return TheNameKeyGenerator->nameToKey(name); }
-inline NameKeyType NAMEKEY(const char* name) { return TheNameKeyGenerator->nameToKey(name); }
+inline NameKeyType NAMEKEY(const AsciiString& name) {
+    return TheNameKeyGenerator->nameToKey(name);
+}
+inline NameKeyType NAMEKEY(const char* name) {
+    return TheNameKeyGenerator->nameToKey(name);
+}
 
-inline AsciiString KEYNAME(NameKeyType nk) { return TheNameKeyGenerator->keyToName(nk); }
+inline AsciiString KEYNAME(NameKeyType nk) {
+    return TheNameKeyGenerator->keyToName(nk);
+}
 
 //-------------------------------------------------------------------------------------------------
-class StaticNameKey
-{
-private:
-	mutable NameKeyType m_key;
-	const char* m_name;
-public:
-	StaticNameKey(const char* p) : m_key(NAMEKEY_INVALID), m_name(p) {}
-	NameKeyType key() const;
-	// ugh, this is a little hokey, but lets us pretend that a StaticNameKey == NameKeyType
-	operator NameKeyType() const { return key(); }
+class StaticNameKey {
+  private:
+    mutable NameKeyType m_key;
+    const char* m_name;
+
+  public:
+    StaticNameKey(const char* p) : m_key(NAMEKEY_INVALID), m_name(p) {}
+    NameKeyType key() const;
+    // ugh, this is a little hokey, but lets us pretend that a StaticNameKey == NameKeyType
+    operator NameKeyType() const {
+        return key();
+    }
 };

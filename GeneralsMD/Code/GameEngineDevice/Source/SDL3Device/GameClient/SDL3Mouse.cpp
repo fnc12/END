@@ -262,14 +262,18 @@ AnimatedCursor* SDL3Mouse::loadCursorFromFile(const char* filepath) {
                 }
 
                 if (first_surface) {
-                    if (hot_spot_x < 0)
+                    if (hot_spot_x < 0) {
                         hot_spot_x = 0;
-                    if (hot_spot_y < 0)
+                    }
+                    if (hot_spot_y < 0) {
                         hot_spot_y = 0;
-                    if (hot_spot_x >= first_surface->w)
+                    }
+                    if (hot_spot_x >= first_surface->w) {
                         hot_spot_x = first_surface->w - 1;
-                    if (hot_spot_y >= first_surface->h)
+                    }
+                    if (hot_spot_y >= first_surface->h) {
                         hot_spot_y = first_surface->h - 1;
+                    }
                 }
 
                 // GeneralsX @bugfix felipebraz 28/04/2026 Use SDL native animated cursor to ensure frame playback.
@@ -302,8 +306,9 @@ AnimatedCursor* SDL3Mouse::loadCursorFromFile(const char* filepath) {
 #ifdef _DEBUG
     size_t loaded_frames = 0;
     for (int i = 0; i < MAX_2D_CURSOR_ANIM_FRAMES; i++) {
-        if (cursor->m_frameSurfaces[i])
+        if (cursor->m_frameSurfaces[i]) {
             loaded_frames++;
+        }
     }
 
     // DEBUG_ASSERTCRASH(loaded_frames == cursor->m_frameCount, ("Loaded frames do not match header"));
@@ -387,10 +392,11 @@ void SDL3Mouse::initCursorResources(void) {
                 !m_cursorInfo[cursor].textureName.isEmpty()) {  //this cursor has never been loaded before.
                 char resourcePath[256];
                 //Check if this is a directional cursor
-                if (m_cursorInfo[cursor].numDirections > 1)
+                if (m_cursorInfo[cursor].numDirections > 1) {
                     sprintf(resourcePath, "Data/Cursors/%s%d.ani", m_cursorInfo[cursor].textureName.str(), direction);
-                else
+                } else {
                     sprintf(resourcePath, "Data/Cursors/%s.ani", m_cursorInfo[cursor].textureName.str());
+                }
 
                 cursorResources[cursor][direction] = loadCursorFromFile(resourcePath);
                 DEBUG_ASSERTCRASH(cursorResources[cursor][direction], ("MissingCursor %s\n", resourcePath));
@@ -416,8 +422,9 @@ void SDL3Mouse::setCursor(MouseCursor cursor) {
     // extend
     Mouse::setCursor(cursor);
 
-    if (m_LostFocus)  // GeneralsX @bugfix BenderAI 22/02/2026 Fix case: m_LostFocus not m_lostFocus
+    if (m_LostFocus) {  // GeneralsX @bugfix BenderAI 22/02/2026 Fix case: m_LostFocus not m_lostFocus
         return;  //stop messing with mouse cursor if we don't have focus.
+    }
 
     setCursorDirection(cursor);
 
@@ -466,8 +473,9 @@ void SDL3Mouse::setCursor(MouseCursor cursor) {
 // but never drew it, so no object showed its name under the cursor there.
 void SDL3Mouse::draw() {
     setCursor(m_currentCursor);
-    if (m_IsVisible)
+    if (m_IsVisible) {
         drawTooltip();
+    }
 }
 
 #ifndef M_PI
@@ -488,13 +496,15 @@ void SDL3Mouse::setCursorDirection(MouseCursor cursor) {
             //actual cursor direction.  Frame 0 is assumed to point right and continue
             //clockwise.
             m_directionFrame = (Int)(theta / (2.0f * M_PI / (Real)numDirections) + 0.5f);
-            if (m_directionFrame >= numDirections)
+            if (m_directionFrame >= numDirections) {
                 m_directionFrame = 0;
+            }
         } else {
             m_directionFrame = 0;
         }
-    } else
+    } else {
         m_directionFrame = 0;
+    }
 }
 
 /**
@@ -797,8 +807,9 @@ void SDL3Mouse::translateWheelEvent(const SDL_MouseWheelEvent& event, MouseIO* r
     // flag the wheel values as SDL_MOUSEWHEEL_FLIPPED; invert them so the in-game
     // scroll direction matches the Windows convention regardless of the OS setting.
     float wheelY = event.y;
-    if (event.direction == SDL_MOUSEWHEEL_FLIPPED)
+    if (event.direction == SDL_MOUSEWHEEL_FLIPPED) {
         wheelY = -wheelY;
+    }
     result->wheelPos = (Int)(wheelY * MOUSE_WHEEL_DELTA);
 
     result->leftState = MBS_None;
@@ -864,14 +875,18 @@ void SDL3Mouse::scaleMouseCoordinates(float rawX, float rawY, Uint32 windowID, i
 
     float localX = rawX - viewportX;
     float localY = rawY - viewportY;
-    if (localX < 0.0f)
+    if (localX < 0.0f) {
         localX = 0.0f;
-    if (localX > viewportWidth)
+    }
+    if (localX > viewportWidth) {
         localX = viewportWidth;
-    if (localY < 0.0f)
+    }
+    if (localY < 0.0f) {
         localY = 0.0f;
-    if (localY > viewportHeight)
+    }
+    if (localY > viewportHeight) {
         localY = viewportHeight;
+    }
 
     scaledX = static_cast<int>(localX * static_cast<float>(internalWidth) / viewportWidth);
     scaledY = static_cast<int>(localY * static_cast<float>(internalHeight) / viewportHeight);
@@ -1066,8 +1081,9 @@ void SDL3Mouse::translateEvent(UnsignedInt eventIndex, MouseIO* result) {
             break;
         default:
             // GeneralsX @feature fnc12 27/11/2026 macOS trackpad pan / pinch
-            if (translateTrackpadEvent(event, result, rawX, rawY, windowID))
+            if (translateTrackpadEvent(event, result, rawX, rawY, windowID)) {
                 break;
+            }
             // Should not happen (sentinel value)
             memset(result, 0, sizeof(*result));
             return;

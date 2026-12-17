@@ -32,17 +32,16 @@
 #include <cstdint>
 #include <vector>
 
-namespace LanAdapterOrder
-{
-	// The addresses in ascending order without duplicates, except that defaultRouteAddress (0: unknown) comes first
-	// when it is one of them.
-	inline std::vector<std::uint32_t> order(std::vector<std::uint32_t> addresses, std::uint32_t defaultRouteAddress)
-	{
-		std::sort(addresses.begin(), addresses.end());
-		addresses.erase(std::unique(addresses.begin(), addresses.end()), addresses.end());
-		const auto found = std::find(addresses.begin(), addresses.end(), defaultRouteAddress);
-		if (defaultRouteAddress != 0 && found != addresses.end())
-			std::rotate(addresses.begin(), found, found + 1);
-		return addresses;
-	}
+namespace LanAdapterOrder {
+    // The addresses in ascending order without duplicates, except that defaultRouteAddress (0: unknown) comes first
+    // when it is one of them.
+    inline std::vector<std::uint32_t> order(std::vector<std::uint32_t> addresses, std::uint32_t defaultRouteAddress) {
+        std::sort(addresses.begin(), addresses.end());
+        addresses.erase(std::unique(addresses.begin(), addresses.end()), addresses.end());
+        const auto found = std::find(addresses.begin(), addresses.end(), defaultRouteAddress);
+        if (defaultRouteAddress != 0 && found != addresses.end()) {
+            std::rotate(addresses.begin(), found, found + 1);
+        }
+        return addresses;
+    }
 }

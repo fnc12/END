@@ -23,9 +23,8 @@
 
 #pragma once
 
-enum class ResolutionSource
-{
-	GameData,
-	OptionsFile,
-	CommandLine,
+enum class ResolutionSource {
+    GameData,
+    OptionsFile,
+    CommandLine,
 };

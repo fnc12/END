@@ -21,9 +21,8 @@
 
 #pragma once
 
-enum class OnlineSignInProvider
-{
-	Telegram,
-	Apple,
-	Google,
+enum class OnlineSignInProvider {
+    Telegram,
+    Apple,
+    Google,
 };

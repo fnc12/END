@@ -15,7 +15,7 @@ namespace {
         // Repetitive enough to compress, varied enough to exercise the encoders.
         std::vector<std::uint8_t> data(size);
         std::uint32_t x = 12345;
-        for(std::size_t i = 0; i < size; ++i) {
+        for (std::size_t i = 0; i < size; ++i) {
             x = x * 1103515245u + 12345u;
             data[i] = (i % 64 < 48) ? std::uint8_t('A' + (i % 7)) : std::uint8_t(x >> 24);
         }
@@ -35,13 +35,14 @@ TEST_CASE("CompressionManager round trip") {
     auto size = GENERATE(std::size_t(1), std::size_t(100), std::size_t(64 * 1024));
     CAPTURE(CompressionManager::getCompressionNameByType(type), size);
 
-    if(type == COMPRESSION_NOXLZH && size < 2) {
+    if (type == COMPRESSION_NOXLZH && size < 2) {
         SKIP("LZHL refuses 1-byte input (compressData returns 0), a refusal, not corrupt data");
     }
 
     auto original = makeSample(size);
     std::vector<std::uint8_t> packed(CompressionManager::getMaxCompressedSize(Int(size), type));
-    const Int packedLen = CompressionManager::compressData(type, original.data(), Int(size), packed.data(), Int(packed.size()));
+    const Int packedLen =
+        CompressionManager::compressData(type, original.data(), Int(size), packed.data(), Int(packed.size()));
     REQUIRE(packedLen > 0);
 
     REQUIRE(CompressionManager::isDataCompressed(packed.data(), packedLen));
@@ -61,7 +62,11 @@ TEST_CASE("RefPack header uses the retail (big-endian) layout") {
     const std::size_t size = 0x012345;
     auto original = makeSample(size);
     std::vector<std::uint8_t> packed(CompressionManager::getMaxCompressedSize(Int(size), COMPRESSION_REFPACK));
-    const Int packedLen = CompressionManager::compressData(COMPRESSION_REFPACK, original.data(), Int(size), packed.data(), Int(packed.size()));
+    const Int packedLen = CompressionManager::compressData(COMPRESSION_REFPACK,
+                                                           original.data(),
+                                                           Int(size),
+                                                           packed.data(),
+                                                           Int(packed.size()));
     REQUIRE(packedLen > 13);
     REQUIRE(std::string(reinterpret_cast<const char*>(packed.data()), 3) == "EAR");
     CHECK(packed[8] == 0x10);
@@ -89,21 +94,26 @@ TEST_CASE("Data that does not compress fits getMaxCompressedSize") {
     auto size = GENERATE(std::size_t(1), std::size_t(7), std::size_t(113), std::size_t(4096), std::size_t(300 * 1000));
     CAPTURE(CompressionManager::getCompressionNameByType(type), size);
 
-    if(type == COMPRESSION_NOXLZH && size < 2) {
+    if (type == COMPRESSION_NOXLZH && size < 2) {
         SKIP("LZHL refuses 1-byte input");
     }
 
     std::mt19937 engine{std::uint32_t(size)};
     std::vector<std::uint8_t> original(size);
-    std::generate(original.begin(), original.end(), [&engine] { return std::uint8_t(engine()); });
+    std::generate(original.begin(), original.end(), [&engine] {
+        return std::uint8_t(engine());
+    });
 
     const std::size_t maxLen = std::size_t(CompressionManager::getMaxCompressedSize(Int(size), type));
     const std::size_t guard = 64 * 1024;
     std::vector<std::uint8_t> packed(maxLen + guard, 0xCD);
-    const Int packedLen = CompressionManager::compressData(type, original.data(), Int(size), packed.data(), Int(maxLen));
+    const Int packedLen =
+        CompressionManager::compressData(type, original.data(), Int(size), packed.data(), Int(maxLen));
     REQUIRE(packedLen > 0);
     REQUIRE(std::size_t(packedLen) <= maxLen);
-    REQUIRE(std::all_of(packed.begin() + maxLen, packed.end(), [](std::uint8_t b) { return b == 0xCD; }));
+    REQUIRE(std::all_of(packed.begin() + maxLen, packed.end(), [](std::uint8_t b) {
+        return b == 0xCD;
+    }));
 
     std::vector<std::uint8_t> unpacked(size);
     REQUIRE(CompressionManager::decompressData(packed.data(), packedLen, unpacked.data(), Int(size)) == Int(size));

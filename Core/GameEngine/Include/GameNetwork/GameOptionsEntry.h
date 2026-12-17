@@ -23,8 +23,7 @@
 
 #include <string>
 
-struct GameOptionsEntry
-{
-	std::string key;
-	std::string value;
+struct GameOptionsEntry {
+    std::string key;
+    std::string value;
 };

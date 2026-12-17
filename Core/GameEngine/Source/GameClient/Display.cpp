@@ -26,7 +26,7 @@
 // The implementation of the Display class
 // Author: Michael S. Booth, March 2001
 
-#include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
+#include "PreRTS.h"  // This must go first in EVERY cpp file in the GameEngine
 
 #include "GameClient/Display.h"
 #include "GameClient/Mouse.h"
@@ -38,156 +38,138 @@
 //#include "GameLogic/GameLogic.h"
 
 /// The Display singleton instance.
-Display *TheDisplay = nullptr;
+Display* TheDisplay = nullptr;
 
+Display::Display() {
+    m_viewList = nullptr;
+    m_width = 0;
+    m_height = 0;
+    m_bitDepth = 0;
+    m_windowed = FALSE;
+    m_videoBuffer = nullptr;
+    m_videoStream = nullptr;
+    m_debugDisplayCallback = nullptr;
+    m_debugDisplayUserData = nullptr;
+    m_debugDisplay = nullptr;
+    m_letterBoxFadeLevel = 0;
+    m_letterBoxEnabled = FALSE;
+    m_cinematicText = AsciiString::TheEmptyString;
+    m_cinematicFont = nullptr;
+    m_cinematicTextFrames = 0;
 
-Display::Display()
-{
-	m_viewList = nullptr;
-	m_width = 0;
-	m_height = 0;
-	m_bitDepth = 0;
-	m_windowed = FALSE;
-	m_videoBuffer = nullptr;
-	m_videoStream = nullptr;
-	m_debugDisplayCallback = nullptr;
-	m_debugDisplayUserData = nullptr;
-	m_debugDisplay = nullptr;
-	m_letterBoxFadeLevel = 0;
-	m_letterBoxEnabled = FALSE;
-	m_cinematicText = AsciiString::TheEmptyString;
-	m_cinematicFont = nullptr;
-	m_cinematicTextFrames = 0;
-
-	m_currentlyPlayingMovie.clear();
-	m_letterBoxFadeStartTime = 0;
-	m_isBatching = FALSE;
+    m_currentlyPlayingMovie.clear();
+    m_letterBoxFadeStartTime = 0;
+    m_isBatching = FALSE;
 }
 
 /**
  * Destructor for the Display.  Destroy all views attached to it.
  */
-Display::~Display()
-{
+Display::~Display() {
 
-	stopMovie();
-	// delete all our views if present
-	deleteViews();
-
+    stopMovie();
+    // delete all our views if present
+    deleteViews();
 }
 
 /**
 	* Delete all views in the Display
 	*/
-void Display::deleteViews()
-{
-	View *v, *next;
+void Display::deleteViews() {
+    View *v, *next;
 
-	for( v = m_viewList; v; v = next )
-	{
-		next = v->getNextView();
-		delete v;
-	}
-	m_viewList = nullptr;
+    for (v = m_viewList; v; v = next) {
+        next = v->getNextView();
+        delete v;
+    }
+    m_viewList = nullptr;
 }
 
 /**
  * Attach the given view to the world
  * @todo Rethink the "attachView" notion...
  */
-void Display::attachView( View *view )
-{
-	// prepend to head of list
-	m_viewList = view->prependViewToList( m_viewList );
+void Display::attachView(View* view) {
+    // prepend to head of list
+    m_viewList = view->prependViewToList(m_viewList);
 }
 
 /**
  * Render all views of the world
  */
-void Display::drawViews()
-{
+void Display::drawViews() {
 
-	for( View *v = m_viewList; v; v = v->getNextView() )
-		v->drawView();
-
+    for (View* v = m_viewList; v; v = v->getNextView()) {
+        v->drawView();
+    }
 }
 
 /**
  * Updates all views of the world.  This forces state variables
    to refresh without actually drawing anything.
  */
-void Display::updateViews()
-{
+void Display::updateViews() {
 
-	for( View *v = m_viewList; v; v = v->getNextView() )
-		v->updateView();
-
+    for (View* v = m_viewList; v; v = v->getNextView()) {
+        v->updateView();
+    }
 }
 
-void Display::stepViews()
-{
+void Display::stepViews() {
 
-	for( View *v = m_viewList; v; v = v->getNextView() )
-		v->stepView();
-
+    for (View* v = m_viewList; v; v = v->getNextView()) {
+        v->stepView();
+    }
 }
 
 /// Redraw the entire display
-void Display::draw()
-{
-	// redraw all views
-	drawViews();
+void Display::draw() {
+    // redraw all views
+    drawViews();
 
-	// redraw the in-game user interface
-	/// @todo Switch between in-game and shell interfaces
-
+    // redraw the in-game user interface
+    /// @todo Switch between in-game and shell interfaces
 }
 
 // GeneralsX @bugfix fnc12 11/12/2026 A display that presents nothing itself (W3DDisplay counts its device's presents).
-UnsignedInt Display::getPresentedFrameCount() const
-{
-	return 0;
+UnsignedInt Display::getPresentedFrameCount() const {
+    return 0;
 }
 
-UnsignedInt Display::getFailedPresentCount() const
-{
-	return 0;
+UnsignedInt Display::getFailedPresentCount() const {
+    return 0;
 }
 
 /** Sets screen resolution/mode*/
-Bool Display::setDisplayMode( UnsignedInt xres, UnsignedInt yres, UnsignedInt bitdepth, Bool windowed )
-{
-	//Get old values
-	UnsignedInt oldDisplayHeight=getHeight();
-	UnsignedInt oldDisplayWidth=getWidth();
-	Int oldViewWidth=TheTacticalView->getWidth();
-	// GeneralsX @feature ClaudeCode 22/11/2026 The framed height is what was scaled for the control bar.
-	Int oldFramingHeight=TheTacticalView->getFramingHeight();
-	Int oldViewOriginX,oldViewOriginY;
-	TheTacticalView->getOrigin(&oldViewOriginX,&oldViewOriginY);
+Bool Display::setDisplayMode(UnsignedInt xres, UnsignedInt yres, UnsignedInt bitdepth, Bool windowed) {
+    //Get old values
+    UnsignedInt oldDisplayHeight = getHeight();
+    UnsignedInt oldDisplayWidth = getWidth();
+    Int oldViewWidth = TheTacticalView->getWidth();
+    // GeneralsX @feature ClaudeCode 22/11/2026 The framed height is what was scaled for the control bar.
+    Int oldFramingHeight = TheTacticalView->getFramingHeight();
+    Int oldViewOriginX, oldViewOriginY;
+    TheTacticalView->getOrigin(&oldViewOriginX, &oldViewOriginY);
 
-	setWidth(xres);
-	setHeight(yres);
+    setWidth(xres);
+    setHeight(yres);
 
-	//Adjust view to match previous proportions
-	TheTacticalView->setWidth((Real)oldViewWidth/(Real)oldDisplayWidth*(Real)xres);
-	// GeneralsX @feature ClaudeCode 22/11/2026 Keep the framed proportion. If the view was shortened for the
-	// control bar and the new display lays the UI out in a centred rect, draw the view at full height and only
-	// frame the camera for the shortened height (see ControlBar::setScaledViewportHeight).
-	const Int newFramingHeight = (Int)((Real)oldFramingHeight/(Real)oldDisplayHeight*(Real)yres);
-	if (oldFramingHeight < (Int)oldDisplayHeight && getUILayoutOriginX() > 0)
-	{
-		TheTacticalView->setFramingHeight(newFramingHeight);
-		TheTacticalView->setHeight(yres);
-	}
-	else
-	{
-		TheTacticalView->setFramingHeight(0);
-		TheTacticalView->setHeight(newFramingHeight);
-	}
-	TheTacticalView->setOrigin((Real)oldViewOriginX/(Real)oldDisplayWidth*(Real)xres,
-	(Real)oldViewOriginY/(Real)oldDisplayHeight*(Real)yres);
-	return TRUE;
+    //Adjust view to match previous proportions
+    TheTacticalView->setWidth((Real)oldViewWidth / (Real)oldDisplayWidth * (Real)xres);
+    // GeneralsX @feature ClaudeCode 22/11/2026 Keep the framed proportion. If the view was shortened for the
+    // control bar and the new display lays the UI out in a centred rect, draw the view at full height and only
+    // frame the camera for the shortened height (see ControlBar::setScaledViewportHeight).
+    const Int newFramingHeight = (Int)((Real)oldFramingHeight / (Real)oldDisplayHeight * (Real)yres);
+    if (oldFramingHeight < (Int)oldDisplayHeight && getUILayoutOriginX() > 0) {
+        TheTacticalView->setFramingHeight(newFramingHeight);
+        TheTacticalView->setHeight(yres);
+    } else {
+        TheTacticalView->setFramingHeight(0);
+        TheTacticalView->setHeight(newFramingHeight);
+    }
+    TheTacticalView->setOrigin((Real)oldViewOriginX / (Real)oldDisplayWidth * (Real)xres,
+                               (Real)oldViewOriginY / (Real)oldDisplayHeight * (Real)yres);
+    return TRUE;
 }
 
 // Display::setWidth ==========================================================
@@ -196,201 +178,173 @@ Bool Display::setDisplayMode( UnsignedInt xres, UnsignedInt yres, UnsignedInt bi
 //-------------------------------------------------------------------------------------------------
 // GeneralsX @feature ClaudeCode 22/11/2026 Width of the centred rect the UI is laid out in. See Display.h.
 //-------------------------------------------------------------------------------------------------
-Int Display::getUILayoutWidth()
-{
-	const Int width = (Int)getWidth();
-	const Int height = (Int)getHeight();
+Int Display::getUILayoutWidth() {
+    const Int width = (Int)getWidth();
+    const Int height = (Int)getHeight();
 
-	if (TheGlobalData == nullptr || !TheGlobalData->m_ultrawideUI || height <= 0)
-		return width;
+    if (TheGlobalData == nullptr || !TheGlobalData->m_ultrawideUI || height <= 0) {
+        return width;
+    }
 
-	const Int maxWidth = (Int)((Real)height * UILayoutMaxAspectRatio + 0.5f);
-	return width > maxWidth ? maxWidth : width;
+    const Int maxWidth = (Int)((Real)height * UILayoutMaxAspectRatio + 0.5f);
+    return width > maxWidth ? maxWidth : width;
 }
 
 //-------------------------------------------------------------------------------------------------
 // GeneralsX @feature ClaudeCode 22/11/2026 Left edge of the centred rect the UI is laid out in. See Display.h.
 //-------------------------------------------------------------------------------------------------
-Int Display::getUILayoutOriginX()
-{
-	return ((Int)getWidth() - getUILayoutWidth()) / 2;
+Int Display::getUILayoutOriginX() {
+    return ((Int)getWidth() - getUILayoutWidth()) / 2;
 }
 
-void Display::setWidth( UnsignedInt width )
-{
+void Display::setWidth(UnsignedInt width) {
 
-	// set the new width
-	m_width = width;
+    // set the new width
+    m_width = width;
 
-	// set the new mouse limits
-	if( TheMouse )
-		TheMouse->setMouseLimits();
-
+    // set the new mouse limits
+    if (TheMouse) {
+        TheMouse->setMouseLimits();
+    }
 }
 
 // Display::setHeight =========================================================
 /** Set the height of the display */
 //=============================================================================
-void Display::setHeight( UnsignedInt height )
-{
+void Display::setHeight(UnsignedInt height) {
 
-	// se the new height
-	m_height = height;
+    // se the new height
+    m_height = height;
 
-	// set the new mouse limits
-	if( TheMouse )
-		TheMouse->setMouseLimits();
-
+    // set the new mouse limits
+    if (TheMouse) {
+        TheMouse->setMouseLimits();
+    }
 }
 
 //============================================================================
 // Display::playMovie
 //============================================================================
 
-void Display::playMovie( AsciiString movieName)
-{
-	if (TheGlobalData->m_headless)
-		return;
+void Display::playMovie(AsciiString movieName) {
+    if (TheGlobalData->m_headless) {
+        return;
+    }
 
-	stopMovie();
+    stopMovie();
 
+    m_videoStream = TheVideoPlayer->open(movieName);
 
+    if (m_videoStream == nullptr) {
+        return;
+    }
 
-	m_videoStream = TheVideoPlayer->open( movieName );
+    m_currentlyPlayingMovie = movieName;
 
-	if ( m_videoStream == nullptr )
-	{
-		return;
-	}
-
-	m_currentlyPlayingMovie = movieName;
-
-	m_videoBuffer = createVideoBuffer();
-	if (	m_videoBuffer == nullptr ||
-				!m_videoBuffer->allocate(	m_videoStream->width(),
-													m_videoStream->height())
-		)
-	{
-		stopMovie();
-		return;
-	}
-
+    m_videoBuffer = createVideoBuffer();
+    if (m_videoBuffer == nullptr || !m_videoBuffer->allocate(m_videoStream->width(), m_videoStream->height())) {
+        stopMovie();
+        return;
+    }
 }
 
 //============================================================================
 // Display::stopMovie
 //============================================================================
 
-void Display::stopMovie()
-{
-	delete m_videoBuffer;
-	m_videoBuffer = nullptr;
+void Display::stopMovie() {
+    delete m_videoBuffer;
+    m_videoBuffer = nullptr;
 
-	if ( m_videoStream )
-	{
-		m_videoStream->close();
-		m_videoStream = nullptr;
-	}
+    if (m_videoStream) {
+        m_videoStream->close();
+        m_videoStream = nullptr;
+    }
 
-	if (!m_currentlyPlayingMovie.isEmpty()) {
-		//TheScriptEngine->notifyOfCompletedVideo(m_currentlyPlayingMovie); // Removing this sync-error cause MDC
-		m_currentlyPlayingMovie = AsciiString::TheEmptyString;
-	}
+    if (!m_currentlyPlayingMovie.isEmpty()) {
+        //TheScriptEngine->notifyOfCompletedVideo(m_currentlyPlayingMovie); // Removing this sync-error cause MDC
+        m_currentlyPlayingMovie = AsciiString::TheEmptyString;
+    }
 }
 
 //============================================================================
 // Display::update
 //============================================================================
 
-void Display::update()
-{
-	if ( m_videoStream && m_videoBuffer )
-	{
-		if ( m_videoStream->isFrameReady())
-		{
-			m_videoStream->frameDecompress();
-			m_videoStream->frameRender( m_videoBuffer );
-			if( m_videoStream->frameIndex() != m_videoStream->frameCount() - 1)
-			{
-				m_videoStream->frameNext();
-			}
-			else
-			{
-				stopMovie();
-			}
-		}
-	}
+void Display::update() {
+    if (m_videoStream && m_videoBuffer) {
+        if (m_videoStream->isFrameReady()) {
+            m_videoStream->frameDecompress();
+            m_videoStream->frameRender(m_videoBuffer);
+            if (m_videoStream->frameIndex() != m_videoStream->frameCount() - 1) {
+                m_videoStream->frameNext();
+            } else {
+                stopMovie();
+            }
+        }
+    }
 }
 
 //============================================================================
 // Display::reset
 //============================================================================
 
-void Display::reset()
-{
-	//Remove letterbox border that may have been enabled by a script
-	m_letterBoxFadeLevel = 0;
-	m_letterBoxEnabled = FALSE;
-	stopMovie();
+void Display::reset() {
+    //Remove letterbox border that may have been enabled by a script
+    m_letterBoxFadeLevel = 0;
+    m_letterBoxEnabled = FALSE;
+    stopMovie();
 
-	// Reset all views that need resetting
-	for( View *v = m_viewList; v; v = v->getNextView() )
-		v->reset();
+    // Reset all views that need resetting
+    for (View* v = m_viewList; v; v = v->getNextView()) {
+        v->reset();
+    }
 }
 
 //============================================================================
 // Display::isMoviePlaying
 //============================================================================
 
-Bool Display::isMoviePlaying()
-{
-	return m_videoStream != nullptr && m_videoBuffer != nullptr;
+Bool Display::isMoviePlaying() {
+    return m_videoStream != nullptr && m_videoBuffer != nullptr;
 }
 
 //============================================================================
 // Display::setDebugDisplayCallback
 //============================================================================
 
-void Display::setDebugDisplayCallback( DebugDisplayCallback *callback, void *userData )
-{
-	m_debugDisplayCallback = callback;
-	m_debugDisplayUserData = userData;
+void Display::setDebugDisplayCallback(DebugDisplayCallback* callback, void* userData) {
+    m_debugDisplayCallback = callback;
+    m_debugDisplayUserData = userData;
 }
 
 //============================================================================
 // Display::getDebugDisplayCallback
 //============================================================================
 
-Display::DebugDisplayCallback *Display::getDebugDisplayCallback()
-{
-	return m_debugDisplayCallback;
+Display::DebugDisplayCallback* Display::getDebugDisplayCallback() {
+    return m_debugDisplayCallback;
 }
 
-void Display::beginBatch()
-{
-	if (m_isBatching)
-	{
-		return;
-	}
-	m_isBatching = TRUE;
-	onBeginBatch();
+void Display::beginBatch() {
+    if (m_isBatching) {
+        return;
+    }
+    m_isBatching = TRUE;
+    onBeginBatch();
 }
 
-void Display::endBatch()
-{
-	if (!m_isBatching)
-	{
-		return;
-	}
-	onFlush();
-	m_isBatching = FALSE;
-	onEndBatch();
+void Display::endBatch() {
+    if (!m_isBatching) {
+        return;
+    }
+    onFlush();
+    m_isBatching = FALSE;
+    onEndBatch();
 }
 
-void Display::flush()
-{
-	if (m_isBatching)
-	{
-		onFlush();
-	}
+void Display::flush() {
+    if (m_isBatching) {
+        onFlush();
+    }
 }

@@ -27,12 +27,11 @@
 
 #include "Lib/BaseType.h"
 
-class LanNamesCheck
-{
-public:
-	Bool requested = FALSE;
+class LanNamesCheck {
+  public:
+    Bool requested = FALSE;
 
-	Int run() const;
+    Int run() const;
 };
 
 extern LanNamesCheck TheLanNamesCheck;

@@ -389,8 +389,9 @@ void AI::parseAiDataDefinition(INI* ini) {
         // if the type of loading we're doing creates override data, we need to
         // be loading into a new override item
         //
-        if (ini->getLoadType() == INI_LOAD_CREATE_OVERRIDES)
+        if (ini->getLoadType() == INI_LOAD_CREATE_OVERRIDES) {
             TheAI->newOverride();
+        }
 
         // parse the ini weapon definition
         ini->initFromINI(TheAI->m_aiData, TheAIFieldParseTable);
@@ -428,8 +429,9 @@ void AI::destroyGroup(AIGroup* group) {
     std::list<AIGroup*>::iterator i = std::find(m_groupList.begin(), m_groupList.end(), group);
 
     // make sure group is actually in the list
-    if (i == m_groupList.end())
+    if (i == m_groupList.end()) {
         return;
+    }
 
     DEBUG_ASSERTCRASH(group != nullptr, ("A null group made its way into the AIGroup list.. jkmcd"));
 
@@ -447,9 +449,11 @@ void AI::destroyGroup(AIGroup* group) {
 AIGroup* AI::findGroup(UnsignedInt id) {
     /// @todo Optimize this (MSB)
     std::list<AIGroup*>::iterator i;
-    for (i = m_groupList.begin(); i != m_groupList.end(); ++i)
-        if ((*i)->getID() == id)
+    for (i = m_groupList.begin(); i != m_groupList.end(); ++i) {
+        if ((*i)->getID() == id) {
             return (*i);
+        }
+    }
 
     return nullptr;
 }
@@ -474,16 +478,19 @@ class PartitionFilterLiveMapEnemies : public PartitionFilter {
 
     virtual Bool allow(Object* objOther) override {
         // this is way fast (bit test) so do it first.
-        if (objOther->isEffectivelyDead())
+        if (objOther->isEffectivelyDead()) {
             return false;
+        }
 
         // this is also way fast (bit test) so do it next.
-        if (objOther->isOffMap() != m_obj->isOffMap())
+        if (objOther->isOffMap() != m_obj->isOffMap()) {
             return false;
+        }
 
         Relationship r = m_obj->getRelationship(objOther);
-        if (r != ENEMIES)
+        if (r != ENEMIES) {
             return false;
+        }
 
         return true;
     }
@@ -507,8 +514,9 @@ class PartitionFilterWithinAttackRange : public PartitionFilter {
         for (Int i = 0; i < WEAPONSLOT_COUNT; i++) {
             // ignore empty slots.
             const Weapon* w = m_obj->getWeaponInWeaponSlot((WeaponSlotType)i);
-            if (w == nullptr)
+            if (w == nullptr) {
                 continue;
+            }
 
             if (w->isWithinAttackRange(m_obj, objOther)) {
                 return true;
@@ -604,23 +612,29 @@ Object* AI::findClosestEnemy(const Object* me,
 
     filters[numFilters++] = &filterObvious;
 
-    if (!(qualifiers & ATTACK_BUILDINGS))
+    if (!(qualifiers & ATTACK_BUILDINGS)) {
         filters[numFilters++] = &filterBldgs;
+    }
 
-    if (qualifiers & WITHIN_ATTACK_RANGE)
+    if (qualifiers & WITHIN_ATTACK_RANGE) {
         filters[numFilters++] = &filterWithinAttackRange;
+    }
 
-    if (qualifiers & CAN_SEE)
+    if (qualifiers & CAN_SEE) {
         filters[numFilters++] = &filterLOS;
+    }
 
-    if (qualifiers & CAN_ATTACK)
+    if (qualifiers & CAN_ATTACK) {
         filters[numFilters++] = &filterAttack;
+    }
 
-    if (qualifiers & UNFOGGED)
+    if (qualifiers & UNFOGGED) {
         filters[numFilters++] = &filterFogged;
+    }
 
-    if (qualifiers & IGNORE_INSIGNIFICANT_BUILDINGS)
+    if (qualifiers & IGNORE_INSIGNIFICANT_BUILDINGS) {
         filters[numFilters++] = &filterInsignificant;
+    }
 
     filters[numFilters++] = &filterStealth;
 
@@ -644,8 +658,9 @@ Object* AI::findClosestEnemy(const Object* me,
     MemoryPoolObjectHolder holder(iter);
     for (Object* theEnemy = iter->first(); theEnemy; theEnemy = iter->next()) {
         Int curPriority = info->getPriority(theEnemy->getTemplate());
-        if (curPriority == 0)
+        if (curPriority == 0) {
             continue;  // don't attack 0 priority targets.
+        }
 
         /* check for garrisoned buildings/vehicles & see if a higher priority unit is inside. */
         ContainModuleInterface* contain = theEnemy->getContain();
@@ -663,8 +678,9 @@ Object* AI::findClosestEnemy(const Object* me,
         Real dist = WWMath::Sqrtf(distSqr);
         Int modifier = (Int)WWMath::Div_Safe(dist, getAiData()->m_attackPriorityDistanceModifier);
         Int modPriority = curPriority - modifier;
-        if (modPriority < 1)
+        if (modPriority < 1) {
             modPriority = 1;
+        }
         if (modPriority > effectivePriority) {
             effectivePriority = modPriority;
             actualPriority = curPriority;
@@ -711,8 +727,9 @@ Object* AI::findClosestAlly(const Object* me, Real range, UnsignedInt qualifiers
     filters[numFilters++] = &filterAlive;
     filters[numFilters++] = &filterMapStatus;
 
-    if (qualifiers & CAN_SEE)
+    if (qualifiers & CAN_SEE) {
         filters[numFilters++] = &filterLOS;
+    }
 
     filters[numFilters] = nullptr;
 
@@ -767,15 +784,17 @@ Real AI::getAdjustedVisionRangeForObject(const Object* object, Int factorsToCons
         Bool playerIsHuman = (moodMatrixVal & MM_Controller_Player) != 0;
 
         if (playerIsHuman) {
-            if (factorsToConsider & AI_VISIONFACTOR_GUARDINNER)
+            if (factorsToConsider & AI_VISIONFACTOR_GUARDINNER) {
                 originalRange *= aiData->m_guardInnerModifierHuman;
-            else
+            } else {
                 originalRange *= aiData->m_guardOuterModifierHuman;
+            }
         } else {
-            if (factorsToConsider & AI_VISIONFACTOR_GUARDINNER)
+            if (factorsToConsider & AI_VISIONFACTOR_GUARDINNER) {
                 originalRange *= aiData->m_guardInnerModifierAI;
-            else
+            } else {
                 originalRange *= aiData->m_guardOuterModifierAI;
+            }
         }
     }
 
@@ -933,8 +952,9 @@ void AI::xfer(Xfer* xfer) {
     // got another ID than in the saved game) and the pathfinder's queue of path requests.
     if (version >= 2) {
         xfer->xferUnsignedInt(&m_nextGroupID);
-        if (xfer->getXferMode() == XFER_LOAD)
+        if (xfer->getXferMode() == XFER_LOAD) {
             nextGroupIDFromSave = m_nextGroupID;
+        }
         xfer->xferSnapshot(m_pathfinder);
     }
 }

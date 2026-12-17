@@ -24,14 +24,13 @@
 
 #include <string>
 
-struct GameDataQuestion
-{
-	std::string title;
-	std::string message;
-	std::string chooseButton;
-	std::string quitButton;
-	std::string pickerTitle;
-	std::string startFolder;
-	std::string storePageButton;
-	std::string storePageUrl;
+struct GameDataQuestion {
+    std::string title;
+    std::string message;
+    std::string chooseButton;
+    std::string quitButton;
+    std::string pickerTitle;
+    std::string startFolder;
+    std::string storePageButton;
+    std::string storePageUrl;
 };

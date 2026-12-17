@@ -16,7 +16,6 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-
 #pragma once
 
 // GeneralsX @refactor fnc12 14/12/2026 The set of surfaces a locomotor can move on, in its own header (one type per

@@ -21,10 +21,9 @@
 
 #pragma once
 
-struct MessageBoxRectangle
-{
-	int x = 0;
-	int y = 0;
-	int width = 0;
-	int height = 0;
+struct MessageBoxRectangle {
+    int x = 0;
+    int y = 0;
+    int width = 0;
+    int height = 0;
 };

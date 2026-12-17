@@ -26,12 +26,11 @@
 
 #include "GameClient/MapSelectDialogPlaces.h"
 
-class MapSelectDialogLayout
-{
-public:
-	MapSelectDialogPlaces placesFor(int screenWidth, int screenHeight) const;
+class MapSelectDialogLayout {
+  public:
+    MapSelectDialogPlaces placesFor(int screenWidth, int screenHeight) const;
 
-private:
-	// A length of EA's 800 x 600 layouts on a screen this high.
-	int scaled(int length, int screenHeight) const;
+  private:
+    // A length of EA's 800 x 600 layouts on a screen this high.
+    int scaled(int length, int screenHeight) const;
 };

@@ -18,39 +18,41 @@
 
 #pragma once
 
-class ReplaySimulation
-{
-public:
+class ReplaySimulation {
+  public:
+    // TheSuperHackers @feature helmutbuhler 13/04/2025
+    // Simulate a list of replays without graphics.
+    // Returns exit code 1 if mismatch or other error occurred
+    // Returns exit code 0 if all replays were successfully simulated without mismatches
+    static int simulateReplays(const std::vector<AsciiString>& filenames, int maxProcesses);
 
-	// TheSuperHackers @feature helmutbuhler 13/04/2025
-	// Simulate a list of replays without graphics.
-	// Returns exit code 1 if mismatch or other error occurred
-	// Returns exit code 0 if all replays were successfully simulated without mismatches
-	static int simulateReplays(const std::vector<AsciiString> &filenames, int maxProcesses);
+    // GeneralsX @refactor fnc12 03/12/2026 Defined in the .cpp.
+    static void stop();
 
-	// GeneralsX @refactor fnc12 03/12/2026 Defined in the .cpp.
-	static void stop();
+    static Bool isRunning() {
+        return s_isRunning;
+    }
+    static UnsignedInt getCurrentReplayIndex() {
+        return s_replayIndex;
+    }
+    static UnsignedInt getReplayCount() {
+        return s_replayCount;
+    }
 
-	static Bool isRunning() { return s_isRunning; }
-	static UnsignedInt getCurrentReplayIndex() { return s_replayIndex; }
-	static UnsignedInt getReplayCount() { return s_replayCount; }
+    // GeneralsX @feature fnc12 03/12/2026 -replaySaveFrame <frame>: a headless replay saves the game
+    // once at this logic frame (as a player's save from the menu) and plays on; a save must not change
+    // the simulation, so the replay has to stay in sync (0: no save).
+    static void setSaveFrame(UnsignedInt frame);
 
-	// GeneralsX @feature fnc12 03/12/2026 -replaySaveFrame <frame>: a headless replay saves the game
-	// once at this logic frame (as a player's save from the menu) and plays on; a save must not change
-	// the simulation, so the replay has to stay in sync (0: no save).
-	static void setSaveFrame(UnsignedInt frame);
+  private:
+    static int simulateReplaysInThisProcess(const std::vector<AsciiString>& filenames);
+    static void saveAtFrame();
+    static int simulateReplaysInWorkerProcesses(const std::vector<AsciiString>& filenames, int maxProcesses);
+    static std::vector<AsciiString> resolveFilenameWildcards(const std::vector<AsciiString>& filenames);
 
-private:
-
-	static int simulateReplaysInThisProcess(const std::vector<AsciiString> &filenames);
-	static void saveAtFrame();
-	static int simulateReplaysInWorkerProcesses(const std::vector<AsciiString> &filenames, int maxProcesses);
-	static std::vector<AsciiString> resolveFilenameWildcards(const std::vector<AsciiString> &filenames);
-
-private:
-
-	static Bool s_isRunning;
-	static UnsignedInt s_replayIndex;
-	static UnsignedInt s_replayCount;
-	static UnsignedInt s_saveFrame;
+  private:
+    static Bool s_isRunning;
+    static UnsignedInt s_replayIndex;
+    static UnsignedInt s_replayCount;
+    static UnsignedInt s_saveFrame;
 };

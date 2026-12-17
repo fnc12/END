@@ -26,7 +26,7 @@
 // LAN game setup state info
 // Author: Matthew D. Campbell, December 2001
 
-#include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
+#include "PreRTS.h"  // This must go first in EVERY cpp file in the GameEngine
 
 #include "GameClient/GameInfoWindow.h"
 #include "GameClient/GameText.h"
@@ -49,343 +49,322 @@
 
 // Singleton ------------------------------------------
 
-LANGameInfo *TheLANGameInfo = nullptr;
+LANGameInfo* TheLANGameInfo = nullptr;
 
 // LANGameSlot ----------------------------------------
 
-LANGameSlot::LANGameSlot()
-{
-	m_lastHeard = 0;
+LANGameSlot::LANGameSlot() {
+    m_lastHeard = 0;
 }
 
-
-LANPlayer * LANGameSlot::getUser()
-{
-	if (isHuman())
-	{
-		m_user.setIP(getIP());
-		m_user.setLastHeard(getLastHeard());
-		m_user.setName(getName());
-		m_user.setNext(nullptr);
-		return &m_user;
-	}
-	return nullptr;
+LANPlayer* LANGameSlot::getUser() {
+    if (isHuman()) {
+        m_user.setIP(getIP());
+        m_user.setLastHeard(getLastHeard());
+        m_user.setName(getName());
+        m_user.setNext(nullptr);
+        return &m_user;
+    }
+    return nullptr;
 }
 
 // Various tests
-Bool LANGameSlot::isUser( LANPlayer *user )
-{
-	return (user && m_state == SLOT_PLAYER && user->getIP() == getIP());
+Bool LANGameSlot::isUser(LANPlayer* user) {
+    return (user && m_state == SLOT_PLAYER && user->getIP() == getIP());
 }
 
-Bool LANGameSlot::isUser( UnicodeString userName )
-{
-	return (m_state == SLOT_PLAYER && !userName.compareNoCase(getName()));
+Bool LANGameSlot::isUser(UnicodeString userName) {
+    return (m_state == SLOT_PLAYER && !userName.compareNoCase(getName()));
 }
 
-Bool LANGameSlot::isLocalPlayer() const
-{
-	if (!isHuman() || !TheLAN)
-	{
-		return FALSE;
-	}
+Bool LANGameSlot::isLocalPlayer() const {
+    if (!isHuman() || !TheLAN) {
+        return FALSE;
+    }
 
-	if (TheLAN->GetLocalIP() == getIP())
-	{
-		return TRUE;
-	}
+    if (TheLAN->GetLocalIP() == getIP()) {
+        return TRUE;
+    }
 
-	// GeneralsX @bugfix Mr. Meesseeks 29/09/2026 If the host recorded our IP from another active local interface
-	// (e.g. Ethernet vs Wi-Fi), match by player name and verify that the slot IP is a local host address.
-	if (!TheLAN->GetMyName().isEmpty() && TheLAN->GetMyName().compare(getName()) == 0)
-	{
-		if (LANInterfaceDevice::isLocalHostAddress(getIP()))
-		{
-			return TRUE;
-		}
-	}
+    // GeneralsX @bugfix Mr. Meesseeks 29/09/2026 If the host recorded our IP from another active local interface
+    // (e.g. Ethernet vs Wi-Fi), match by player name and verify that the slot IP is a local host address.
+    if (!TheLAN->GetMyName().isEmpty() && TheLAN->GetMyName().compare(getName()) == 0) {
+        if (LANInterfaceDevice::isLocalHostAddress(getIP())) {
+            return TRUE;
+        }
+    }
 
-	return FALSE;
+    return FALSE;
 }
 
 // LANGameInfo ----------------------------------------
 
-LANGameInfo::LANGameInfo()
-{
-	m_lastHeard = 0;
-	m_next = nullptr;
-	m_isDirectConnect = false;
-	//
-	for (Int slotIndex = 0; slotIndex < MAX_SLOTS; ++slotIndex)
-		setSlotPointer(slotIndex, &m_LANSlot[slotIndex]);
+LANGameInfo::LANGameInfo() {
+    m_lastHeard = 0;
+    m_next = nullptr;
+    m_isDirectConnect = false;
+    //
+    for (Int slotIndex = 0; slotIndex < MAX_SLOTS; ++slotIndex) {
+        setSlotPointer(slotIndex, &m_LANSlot[slotIndex]);
+    }
 
-	setLocalIP(TheLAN->GetLocalIP());
+    setLocalIP(TheLAN->GetLocalIP());
 }
 
-void LANGameInfo::setSlot( Int slotNum, LANGameSlot slotInfo )
-{
-	DEBUG_ASSERTCRASH( slotNum >= 0 && slotNum < MAX_SLOTS, ("LANGameInfo::setSlot - Invalid slot number"));
-	if (slotNum < 0 || slotNum >= MAX_SLOTS)
-		return;
+void LANGameInfo::setSlot(Int slotNum, LANGameSlot slotInfo) {
+    DEBUG_ASSERTCRASH(slotNum >= 0 && slotNum < MAX_SLOTS, ("LANGameInfo::setSlot - Invalid slot number"));
+    if (slotNum < 0 || slotNum >= MAX_SLOTS) {
+        return;
+    }
 
-	m_LANSlot[slotNum] = slotInfo;
+    m_LANSlot[slotNum] = slotInfo;
 
-	if (slotNum == 0)
-	{
-		m_LANSlot[slotNum].setAccept();
-		m_LANSlot[slotNum].setMapAvailability(true);
-	}
+    if (slotNum == 0) {
+        m_LANSlot[slotNum].setAccept();
+        m_LANSlot[slotNum].setMapAvailability(true);
+    }
 }
 
-LANGameSlot* LANGameInfo::getLANSlot( Int slotNum )
-{
-	DEBUG_ASSERTCRASH( slotNum >= 0 && slotNum < MAX_SLOTS, ("LANGameInfo::getLANSlot - Invalid slot number"));
-	if (slotNum < 0 || slotNum >= MAX_SLOTS)
-		return nullptr;
+LANGameSlot* LANGameInfo::getLANSlot(Int slotNum) {
+    DEBUG_ASSERTCRASH(slotNum >= 0 && slotNum < MAX_SLOTS, ("LANGameInfo::getLANSlot - Invalid slot number"));
+    if (slotNum < 0 || slotNum >= MAX_SLOTS) {
+        return nullptr;
+    }
 
-	return &m_LANSlot[slotNum];
+    return &m_LANSlot[slotNum];
 }
 
-const LANGameSlot* LANGameInfo::getConstLANSlot( Int slotNum ) const
-{
-	DEBUG_ASSERTCRASH( slotNum >= 0 && slotNum < MAX_SLOTS, ("LANGameInfo::getConstLANSlot - Invalid slot number"));
-	if (slotNum < 0 || slotNum >= MAX_SLOTS)
-		return nullptr;
+const LANGameSlot* LANGameInfo::getConstLANSlot(Int slotNum) const {
+    DEBUG_ASSERTCRASH(slotNum >= 0 && slotNum < MAX_SLOTS, ("LANGameInfo::getConstLANSlot - Invalid slot number"));
+    if (slotNum < 0 || slotNum >= MAX_SLOTS) {
+        return nullptr;
+    }
 
-	return &m_LANSlot[slotNum];
+    return &m_LANSlot[slotNum];
 }
 
-Int LANGameInfo::getLocalSlotNum() const
-{
-	DEBUG_ASSERTCRASH(m_inGame, ("Looking for local game slot while not in game"));
-	if (!m_inGame)
-		return -1;
+Int LANGameInfo::getLocalSlotNum() const {
+    DEBUG_ASSERTCRASH(m_inGame, ("Looking for local game slot while not in game"));
+    if (!m_inGame) {
+        return -1;
+    }
 
-	for (Int i=0; i<MAX_SLOTS; ++i)
-	{
-		const LANGameSlot *slot = getConstLANSlot(i);
-		if (slot->isLocalPlayer())
-			return i;
-	}
-	return -1;
+    for (Int i = 0; i < MAX_SLOTS; ++i) {
+        const LANGameSlot* slot = getConstLANSlot(i);
+        if (slot->isLocalPlayer()) {
+            return i;
+        }
+    }
+    return -1;
 }
 
-Int LANGameInfo::getSlotNum( UnicodeString userName )
-{
-	DEBUG_ASSERTCRASH(m_inGame, ("Looking for game slot while not in game"));
-	if (!m_inGame)
-		return -1;
+Int LANGameInfo::getSlotNum(UnicodeString userName) {
+    DEBUG_ASSERTCRASH(m_inGame, ("Looking for game slot while not in game"));
+    if (!m_inGame) {
+        return -1;
+    }
 
-	for (Int i=0; i<MAX_SLOTS; ++i)
-	{
-		LANGameSlot *slot = getLANSlot(i);
-		if (slot->isUser( userName ))
-			return i;
-	}
-	return -1;
+    for (Int i = 0; i < MAX_SLOTS; ++i) {
+        LANGameSlot* slot = getLANSlot(i);
+        if (slot->isUser(userName)) {
+            return i;
+        }
+    }
+    return -1;
 }
 
-Bool LANGameInfo::amIHost() const
-{
-	DEBUG_ASSERTCRASH(m_inGame, ("Looking for game slot while not in game"));
-	if (!m_inGame)
-		return false;
+Bool LANGameInfo::amIHost() const {
+    DEBUG_ASSERTCRASH(m_inGame, ("Looking for game slot while not in game"));
+    if (!m_inGame) {
+        return false;
+    }
 
-	return getConstLANSlot(0)->isLocalPlayer();
+    return getConstLANSlot(0)->isLocalPlayer();
 }
 
-void LANGameInfo::setMap( AsciiString mapName )
-{
-	GameInfo::setMap(mapName);
+void LANGameInfo::setMap(AsciiString mapName) {
+    GameInfo::setMap(mapName);
 }
 
-void LANGameInfo::setSeed( Int seed )
-{
-	GameInfo::setSeed(seed);
+void LANGameInfo::setSeed(Int seed) {
+    GameInfo::setSeed(seed);
 }
 
-UnicodeString LANGameInfo::getListedName() const
-{
-	const LANGameSlot *hostSlot = getConstLANSlot(0);
-	if (!isDedicatedHostSlot(0))
-		return hostSlot != nullptr ? hostSlot->getName() : UnicodeString::TheEmptyString;
-	std::vector<BotRoomSeat> seats;
-	for (Int slotIndex = 1; slotIndex < MAX_SLOTS; ++slotIndex)
-	{
-		const GameSlot *slot = getConstSlot(slotIndex);
-		if (slot == nullptr || (!slot->isOpen() && !slot->isOccupied()) || slot->getPlayerTemplate() == PLAYERTEMPLATE_OBSERVER)
-			continue;
-		BotRoomSeat seat;
-		seat.team = slot->getTeamNumber();
-		if (slot->isOpen())
-			seat.kind = BotRoomSeat::Kind::openSlot;
-		else if (slot->isAI())
-		{
-			seat.kind = BotRoomSeat::Kind::computer;
-			seat.difficulty = slot->getState() == SLOT_EASY_AI ? "easy" : (slot->getState() == SLOT_MED_AI ? "medium" : "hard");
-		}
-		seats.push_back(seat);
-	}
-	const MapMetaData *mapMetaData = findMapMetaData();
-	const std::string mapName = mapMetaData != nullptr ? WideCharStringToMultiByte(mapMetaData->m_displayName.str()) : std::string();
-	UnicodeString name;
-	name.set(MultiByteToWideCharSingleLine(BotRoomName().title(seats, mapName).c_str()).c_str());
-	return name;
+UnicodeString LANGameInfo::getListedName() const {
+    const LANGameSlot* hostSlot = getConstLANSlot(0);
+    if (!isDedicatedHostSlot(0)) {
+        return hostSlot != nullptr ? hostSlot->getName() : UnicodeString::TheEmptyString;
+    }
+    std::vector<BotRoomSeat> seats;
+    for (Int slotIndex = 1; slotIndex < MAX_SLOTS; ++slotIndex) {
+        const GameSlot* slot = getConstSlot(slotIndex);
+        if (slot == nullptr || (!slot->isOpen() && !slot->isOccupied()) ||
+            slot->getPlayerTemplate() == PLAYERTEMPLATE_OBSERVER) {
+            continue;
+        }
+        BotRoomSeat seat;
+        seat.team = slot->getTeamNumber();
+        if (slot->isOpen()) {
+            seat.kind = BotRoomSeat::Kind::openSlot;
+        } else if (slot->isAI()) {
+            seat.kind = BotRoomSeat::Kind::computer;
+            seat.difficulty =
+                slot->getState() == SLOT_EASY_AI ? "easy" : (slot->getState() == SLOT_MED_AI ? "medium" : "hard");
+        }
+        seats.push_back(seat);
+    }
+    const MapMetaData* mapMetaData = findMapMetaData();
+    const std::string mapName =
+        mapMetaData != nullptr ? WideCharStringToMultiByte(mapMetaData->m_displayName.str()) : std::string();
+    UnicodeString name;
+    name.set(MultiByteToWideCharSingleLine(BotRoomName().title(seats, mapName).c_str()).c_str());
+    return name;
 }
 
-const MapMetaData *LANGameInfo::findMapMetaData() const
-{
-	if (TheMapCache == nullptr)
-		return nullptr;
-	const MapMetaData *byPath = TheMapCache->findMap(getMap());
-	return byPath != nullptr ? byPath : TheMapCache->findMapByIdentity(getMapCRC(), getMapSize());
+const MapMetaData* LANGameInfo::findMapMetaData() const {
+    if (TheMapCache == nullptr) {
+        return nullptr;
+    }
+    const MapMetaData* byPath = TheMapCache->findMap(getMap());
+    return byPath != nullptr ? byPath : TheMapCache->findMapByIdentity(getMapCRC(), getMapSize());
 }
 
-void LANGameInfo::resetAccepted()
-{
-	if (TheLAN)
-	{
-		TheLAN->ResetGameStartTimer();
-		if (TheLAN->GetMyGame() == this && TheLAN->AmIHost())
-			LANEnableStartButton(true);
-	}
-	for(int i = 0; i< MAX_SLOTS; i++)
-	{
-		m_LANSlot[i].unAccept();
-	}
+void LANGameInfo::resetAccepted() {
+    if (TheLAN) {
+        TheLAN->ResetGameStartTimer();
+        if (TheLAN->GetMyGame() == this && TheLAN->AmIHost()) {
+            LANEnableStartButton(true);
+        }
+    }
+    for (int i = 0; i < MAX_SLOTS; i++) {
+        m_LANSlot[i].unAccept();
+    }
 }
 // Misc game-related functionality --------------------
 
+void LANDisplayGameList(GameWindow* gameListbox, LANGameInfo* gameList) {
+    LANGameInfo* selectedPtr = nullptr;
+    Int selectedIndex = -1;
+    Int indexToSelect = -1;
+    Int gameCount = 0;
+    if (gameListbox) {
+        GadgetListBoxGetSelected(gameListbox, &selectedIndex);
 
-void LANDisplayGameList( GameWindow *gameListbox, LANGameInfo *gameList )
-{
-	LANGameInfo *selectedPtr = nullptr;
-	Int selectedIndex = -1;
-	Int indexToSelect = -1;
-	Int gameCount = 0;
-	if (gameListbox)
-	{
-		GadgetListBoxGetSelected(gameListbox, &selectedIndex);
+        if (selectedIndex != -1) {
+            selectedPtr = (LANGameInfo*)GadgetListBoxGetItemData(gameListbox, selectedIndex, 0);
+        }
 
-		if (selectedIndex != -1 )
-		{
-			selectedPtr = (LANGameInfo *)GadgetListBoxGetItemData(gameListbox, selectedIndex, 0);
-		}
+        GadgetListBoxReset(gameListbox);
 
-		GadgetListBoxReset(gameListbox);
-
-		while (gameList)
-		{
-			UnicodeString txtGName;
-			if( gameList->isGameInProgress() )
-			{
-				txtGName.concat(L"[");
-			}
-			// GeneralsX @feature fnc12 13/12/2026 A bot's room by its title (LANGameInfo::getListedName).
-			txtGName.concat(gameList->getListedName());
-			if( gameList->isGameInProgress() )
-			{
-				txtGName.concat(L"]");
-			}
-			Int addedIndex = GadgetListBoxAddEntryText(gameListbox, txtGName, (gameList->isGameInProgress())?gameInProgressColor:gameColor, -1, -1);
-			GadgetListBoxSetItemData(gameListbox, (void *)gameList, addedIndex, 0 );
-			++gameCount;
-			// GeneralsX @build GitHubCopilot 12/04/2026 Trace rendered LAN lobby rows to catch announce-vs-UI mismatches.
-			/* 			fprintf(stderr, "[LAN86] lobby render row=%d host=%d.%d.%d.%d hostName=%ls gameName=%ls inProgress=%d direct=%d\n",
+        while (gameList) {
+            UnicodeString txtGName;
+            if (gameList->isGameInProgress()) {
+                txtGName.concat(L"[");
+            }
+            // GeneralsX @feature fnc12 13/12/2026 A bot's room by its title (LANGameInfo::getListedName).
+            txtGName.concat(gameList->getListedName());
+            if (gameList->isGameInProgress()) {
+                txtGName.concat(L"]");
+            }
+            Int addedIndex = GadgetListBoxAddEntryText(gameListbox,
+                                                       txtGName,
+                                                       (gameList->isGameInProgress()) ? gameInProgressColor : gameColor,
+                                                       -1,
+                                                       -1);
+            GadgetListBoxSetItemData(gameListbox, (void*)gameList, addedIndex, 0);
+            ++gameCount;
+            // GeneralsX @build GitHubCopilot 12/04/2026 Trace rendered LAN lobby rows to catch announce-vs-UI mismatches.
+            /* 			fprintf(stderr, "[LAN86] lobby render row=%d host=%d.%d.%d.%d hostName=%ls gameName=%ls inProgress=%d direct=%d\n",
 				addedIndex, PRINTF_IP_AS_4_INTS(gameList->getHostIP()), gameList->getPlayerName(0).str(), gameList->getName().str(),
 				gameList->isGameInProgress(), gameList->getIsDirectConnect());
 			fflush(stderr); */
 
-			if (selectedPtr == gameList)
-				indexToSelect = addedIndex;
+            if (selectedPtr == gameList) {
+                indexToSelect = addedIndex;
+            }
 
-			gameList = gameList->getNext();
-		}
+            gameList = gameList->getNext();
+        }
 
-		if (indexToSelect >= 0)
-			GadgetListBoxSetSelected(gameListbox, indexToSelect);
-		else
-			HideGameInfoWindow(TRUE);
+        if (indexToSelect >= 0) {
+            GadgetListBoxSetSelected(gameListbox, indexToSelect);
+        } else {
+            HideGameInfoWindow(TRUE);
+        }
 
-		// GeneralsX @build GitHubCopilot 12/04/2026 Surface final LAN lobby row count after each refresh.
-		/* 		fprintf(stderr, "[LAN86] lobby render complete count=%d selectedIndex=%d restoredIndex=%d\n",
+        // GeneralsX @build GitHubCopilot 12/04/2026 Surface final LAN lobby row count after each refresh.
+        /* 		fprintf(stderr, "[LAN86] lobby render complete count=%d selectedIndex=%d restoredIndex=%d\n",
 			gameCount, selectedIndex, indexToSelect);
 		fflush(stderr); */
-	}
+    }
 }
 
-AsciiString GenerateGameOptionsString()
-{
-	if(!TheLAN->GetMyGame() || !TheLAN->GetMyGame()->amIHost())
-		return AsciiString::TheEmptyString;
+AsciiString GenerateGameOptionsString() {
+    if (!TheLAN->GetMyGame() || !TheLAN->GetMyGame()->amIHost()) {
+        return AsciiString::TheEmptyString;
+    }
 
-	return GameInfoToAsciiString(TheLAN->GetMyGame());
+    return GameInfoToAsciiString(TheLAN->GetMyGame());
 }
 
-Bool ParseGameOptionsString(LANGameInfo *game, AsciiString options)
-{
-	if (!TheLAN || !game)
-		return false;
+Bool ParseGameOptionsString(LANGameInfo* game, AsciiString options) {
+    if (!TheLAN || !game) {
+        return false;
+    }
 
-	Int oldLocalSlotNum = (game->isInGame()) ? game->getLocalSlotNum() : -1;
-	Bool wasInGame = oldLocalSlotNum >= 0;
-//	Int hadMap = wasInGame && game->getSlot(oldLocalSlotNum)->hasMap();
-	AsciiString oldMap = game->getMap();
-	UnsignedInt oldMapCRC, newMapCRC;
-	oldMapCRC = game->getMapCRC();
+    Int oldLocalSlotNum = (game->isInGame()) ? game->getLocalSlotNum() : -1;
+    Bool wasInGame = oldLocalSlotNum >= 0;
+    //	Int hadMap = wasInGame && game->getSlot(oldLocalSlotNum)->hasMap();
+    AsciiString oldMap = game->getMap();
+    UnsignedInt oldMapCRC, newMapCRC;
+    oldMapCRC = game->getMapCRC();
 
-	std::map<UnicodeString, UnicodeString> oldLogins, oldMachines;
-	std::map<UnicodeString, UnicodeString>::iterator mapIt;
-	Int i;
-	for (i=0; i<MAX_SLOTS; ++i)
-	{
-		LANGameSlot *slot = game->getLANSlot(i);
-		if (slot && slot->isHuman())
-		{
-			//DEBUG_LOG(("Saving off %ls@%ls for %ls", slot->getUser()->getLogin().str(), slot->getUser()->getHost().str(), slot->getName().str()));
-			oldLogins[slot->getName()] = slot->getUser()->getLogin();
-			oldMachines[slot->getName()] = slot->getUser()->getHost();
-		}
-	}
+    std::map<UnicodeString, UnicodeString> oldLogins, oldMachines;
+    std::map<UnicodeString, UnicodeString>::iterator mapIt;
+    Int i;
+    for (i = 0; i < MAX_SLOTS; ++i) {
+        LANGameSlot* slot = game->getLANSlot(i);
+        if (slot && slot->isHuman()) {
+            //DEBUG_LOG(("Saving off %ls@%ls for %ls", slot->getUser()->getLogin().str(), slot->getUser()->getHost().str(), slot->getName().str()));
+            oldLogins[slot->getName()] = slot->getUser()->getLogin();
+            oldMachines[slot->getName()] = slot->getUser()->getHost();
+        }
+    }
 
-	if (ParseAsciiStringToGameInfo(game, options))
-	{
-		Int newLocalSlotNum = (game->isInGame()) ? game->getLocalSlotNum() : -1;
-		Bool isInGame = newLocalSlotNum >= 0;
-		if (!TheLAN->AmIHost() && isInGame)
-		{
-//			Int hasMap = game->getSlot(newLocalSlotNum)->hasMap();
-			newMapCRC = game->getMapCRC();
-			if ( (oldMapCRC ^ newMapCRC)/*(hasMap ^ hadMap)*/ || (!wasInGame && isInGame) )
-			{
-				// it changed.  send it
-				TheLAN->RequestHasMap();
-				lanUpdateSlotList();
-				updateGameOptions();
-			}
-		}
-		// clean up LAN users, etc.
-		UnsignedInt now = timeGetTime();
-		for (i=0; i<MAX_SLOTS; ++i)
-		{
-			LANGameSlot *slot = game->getLANSlot(i);
+    if (ParseAsciiStringToGameInfo(game, options)) {
+        Int newLocalSlotNum = (game->isInGame()) ? game->getLocalSlotNum() : -1;
+        Bool isInGame = newLocalSlotNum >= 0;
+        if (!TheLAN->AmIHost() && isInGame) {
+            //			Int hasMap = game->getSlot(newLocalSlotNum)->hasMap();
+            newMapCRC = game->getMapCRC();
+            if ((oldMapCRC ^ newMapCRC) /*(hasMap ^ hadMap)*/ || (!wasInGame && isInGame)) {
+                // it changed.  send it
+                TheLAN->RequestHasMap();
+                lanUpdateSlotList();
+                updateGameOptions();
+            }
+        }
+        // clean up LAN users, etc.
+        UnsignedInt now = timeGetTime();
+        for (i = 0; i < MAX_SLOTS; ++i) {
+            LANGameSlot* slot = game->getLANSlot(i);
 
-			if (slot->isHuman())
-			{
-				slot->setLastHeard(now);
-				mapIt = oldLogins.find(slot->getName());
-				if (mapIt != oldLogins.end())
-					slot->setLogin(mapIt->second);
-				mapIt = oldMachines.find(slot->getName());
-				if (mapIt != oldMachines.end())
-					slot->setHost(mapIt->second);
-				//DEBUG_LOG(("Restored %ls@%ls for %ls", slot->getUser()->getLogin().str(), slot->getUser()->getHost().str(), slot->getName().str()));
-			}
-		}
+            if (slot->isHuman()) {
+                slot->setLastHeard(now);
+                mapIt = oldLogins.find(slot->getName());
+                if (mapIt != oldLogins.end()) {
+                    slot->setLogin(mapIt->second);
+                }
+                mapIt = oldMachines.find(slot->getName());
+                if (mapIt != oldMachines.end()) {
+                    slot->setHost(mapIt->second);
+                }
+                //DEBUG_LOG(("Restored %ls@%ls for %ls", slot->getUser()->getLogin().str(), slot->getUser()->getHost().str(), slot->getName().str()));
+            }
+        }
 
-		return true;
-	}
+        return true;
+    }
 
-	return false;
+    return false;
 }
-

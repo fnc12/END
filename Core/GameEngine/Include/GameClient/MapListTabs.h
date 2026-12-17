@@ -29,22 +29,21 @@
 
 #include "GameClient/MapListTab.h"
 
-class MapListTabs
-{
-public:
-	// The tabs in the order the dialog shows them, from the left.
-	std::array<MapListTab, 3> order() const;
+class MapListTabs {
+  public:
+    // The tabs in the order the dialog shows them, from the left.
+    std::array<MapListTab, 3> order() const;
 
-	// The tab of a map of the map cache: an official map (from the game's own archives) that is an END map file is one
-	// of END's maps, any other official map is EA's, every map of the user data folder is unofficial.
-	MapListTab tabOf(bool isOfficial, bool isEndMapFile) const;
+    // The tab of a map of the map cache: an official map (from the game's own archives) that is an END map file is one
+    // of END's maps, any other official map is EA's, every map of the user data folder is unofficial.
+    MapListTab tabOf(bool isOfficial, bool isEndMapFile) const;
 
-	// The tab the dialog opens on: the one the player chose last (Options.ini's MapDialogTab), also when the game's map
-	// is in another tab (it is then just not shown selected); with no choice yet, the tab of the game's map, so it is
-	// shown selected; END Maps when the cache does not know that map either.
-	MapListTab openingTab(std::optional<MapListTab> lastChosenTab, std::optional<MapListTab> currentMapTab) const;
-	// A tab's name in the user's settings file ("END", "Official", "Unofficial").
-	std::string_view nameOf(MapListTab tab) const;
-	// The tab of a name nameOf gives (in any case); nothing for any other text.
-	std::optional<MapListTab> tabNamed(std::string_view name) const;
+    // The tab the dialog opens on: the one the player chose last (Options.ini's MapDialogTab), also when the game's map
+    // is in another tab (it is then just not shown selected); with no choice yet, the tab of the game's map, so it is
+    // shown selected; END Maps when the cache does not know that map either.
+    MapListTab openingTab(std::optional<MapListTab> lastChosenTab, std::optional<MapListTab> currentMapTab) const;
+    // A tab's name in the user's settings file ("END", "Official", "Unofficial").
+    std::string_view nameOf(MapListTab tab) const;
+    // The tab of a name nameOf gives (in any case); nothing for any other text.
+    std::optional<MapListTab> tabNamed(std::string_view name) const;
 };

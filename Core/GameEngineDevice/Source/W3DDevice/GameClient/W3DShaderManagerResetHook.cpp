@@ -23,12 +23,10 @@
 
 #include "W3DDevice/GameClient/W3DShaderManager.h"
 
-void W3DShaderManagerResetHook::ReleaseResources()
-{
-	W3DShaderManager::shutdown();
+void W3DShaderManagerResetHook::ReleaseResources() {
+    W3DShaderManager::shutdown();
 }
 
-void W3DShaderManagerResetHook::ReAcquireResources()
-{
-	W3DShaderManager::init();
+void W3DShaderManagerResetHook::ReAcquireResources() {
+    W3DShaderManager::init();
 }

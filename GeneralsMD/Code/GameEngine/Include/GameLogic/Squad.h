@@ -50,7 +50,6 @@ class AIGroup;
 class Object;
 class Team;
 
-
 // TYPE DEFINES ///////////////////////////////////////////////////////////////
 // GeneralsX @refactor fnc12 06/12/2026 using, not typedef (the same types).
 using VecObjectID = std::vector<ObjectID>;
@@ -59,43 +58,42 @@ using VecObjectIDIt = VecObjectID::iterator;
 using VecObjectPtr = std::vector<Object*>;
 using VecObjectPtrIt = VecObjectPtr::iterator;
 
-class Squad : public MemoryPoolObject, public Snapshot
-{
-	MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(Squad, "Squad")
+class Squad : public MemoryPoolObject, public Snapshot {
+    MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(Squad, "Squad")
 
-protected:
-	// snapshot methods
-	virtual void crc( Xfer *xfer ) override;
-	virtual void xfer( Xfer *xfer ) override;
-	virtual void loadPostProcess() override;
+  protected:
+    // snapshot methods
+    virtual void crc(Xfer* xfer) override;
+    virtual void xfer(Xfer* xfer) override;
+    virtual void loadPostProcess() override;
 
-	VecObjectID m_objectIDs;
+    VecObjectID m_objectIDs;
 
-	// this one is the last requested object stuff. Its used so that we can return a
-	// const& rather than making a copy and placing it on the stack.
-	VecObjectPtr m_objectsCached;
+    // this one is the last requested object stuff. Its used so that we can return a
+    // const& rather than making a copy and placing it on the stack.
+    VecObjectPtr m_objectsCached;
 
-public:
-	void addObject(Object *objectToAdd);							// add an object
-	void addObjectID(ObjectID objectID);							// add an object ID
-	void removeObject(Object *objectToRemove);				// remove an object
-	void clearSquad();																// remove all objects from this squad.
-	const VecObjectPtr& getAllObjects();					// get all objects on the list that haven't been deleted
-	const VecObjectPtr& getLiveObjects();					// get all objects that pass "isEffectivelyDead" test
-	// GeneralsX @feature fnc12 06/12/2026 What selecting the squad (a control group) selects: its live objects, and for
-	// a member carried in a transport (or garrisoned) the outermost selectable container its player controls instead,
-	// each object once, in the squad's order. Like Red Alert: pressing the group's key selects the transport.
-	const VecObjectPtr& getSelectableObjects();
-	Int getSizeOfGroup() const;										// get the current number of objects, including dead objects
-	Bool isOnSquad(const Object *objToTest) const;		// returns true if the object is on this squad, otherwise false
+  public:
+    void addObject(Object* objectToAdd);  // add an object
+    void addObjectID(ObjectID objectID);  // add an object ID
+    void removeObject(Object* objectToRemove);  // remove an object
+    void clearSquad();  // remove all objects from this squad.
+    const VecObjectPtr& getAllObjects();  // get all objects on the list that haven't been deleted
+    const VecObjectPtr& getLiveObjects();  // get all objects that pass "isEffectivelyDead" test
+    // GeneralsX @feature fnc12 06/12/2026 What selecting the squad (a control group) selects: its live objects, and for
+    // a member carried in a transport (or garrisoned) the outermost selectable container its player controls instead,
+    // each object once, in the squad's order. Like Red Alert: pressing the group's key selects the transport.
+    const VecObjectPtr& getSelectableObjects();
+    Int getSizeOfGroup() const;  // get the current number of objects, including dead objects
+    Bool isOnSquad(const Object* objToTest) const;  // returns true if the object is on this squad, otherwise false
 
-	// convenience function to fill this squad with members of a team
-	// There SHOULD NOT be a TeamFromSquad Function. See comments in Squad.cpp for details
-	void squadFromTeam(const Team* fromTeam, Bool clearSquadFirst);
+    // convenience function to fill this squad with members of a team
+    // There SHOULD NOT be a TeamFromSquad Function. See comments in Squad.cpp for details
+    void squadFromTeam(const Team* fromTeam, Bool clearSquadFirst);
 
-	// convenience function to create a squad from an AIGroup, and an AIGroup from a team.
-	// When creating the AIGroup from the Squad, the old AIGroup affiliations are broken.
-	void squadFromAIGroup(const AIGroup* fromAIGroup, Bool clearSquadFirst);
-	void aiGroupFromSquad(AIGroup* aiGroupToFill);
+    // convenience function to create a squad from an AIGroup, and an AIGroup from a team.
+    // When creating the AIGroup from the Squad, the old AIGroup affiliations are broken.
+    void squadFromAIGroup(const AIGroup* fromAIGroup, Bool clearSquadFirst);
+    void aiGroupFromSquad(AIGroup* aiGroupToFill);
 };
 EMPTY_DTOR(Squad)

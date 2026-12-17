@@ -16,60 +16,62 @@ class GameWindow;
 // (GameNetwork/OnlineRelay.h) connects with the account's access token. The menu calls update() every frame: once the
 // server welcomes the game the window closes and the menu opens the LAN lobby (with the account's name); when it fails
 // a message says why and the relay is closed. CANCEL or Esc ends it from any window.
-class OnlineConnectDialog
-{
-public:
-	void open();
+class OnlineConnectDialog {
+  public:
+    void open();
 
-	OnlineConnectOutcome update();
+    OnlineConnectOutcome update();
 
-	Bool isOpen() const;
+    Bool isOpen() const;
 
-	// The online lobby's SIGN OUT: the stored sign-in is forgotten and the server ends that session.
-	static void signOut();
+    // The online lobby's SIGN OUT: the stored sign-in is forgotten and the server ends that session.
+    static void signOut();
 
-	// The sign-in's words in Russian (OnlineSignInTexts): the game's language, as for GUI:EndOnlineLobby.
-	static Bool russianTexts();
+    // The sign-in's words in Russian (OnlineSignInTexts): the game's language, as for GUI:EndOnlineLobby.
+    static Bool russianTexts();
 
-private:
-	enum class Stage
-	{
-		signingIn,
-		connecting,
-	};
+  private:
+    enum class Stage {
+        signingIn,
+        connecting,
+    };
 
-	// The sign-in's progress into the windows.
-	void followSignIn();
+    // The sign-in's progress into the windows.
+    void followSignIn();
 
-	// The player's button (or Esc) of the last frame.
-	void handleAction();
+    // The player's button (or Esc) of the last frame.
+    void handleAction();
 
-	// Redraws the window when what it shows changed.
-	void showWindow();
+    // Redraws the window when what it shows changed.
+    void showWindow();
 
-	void showProgress(const UnicodeString &text);
+    void showProgress(const UnicodeString& text);
 
-	// `buttonFlags`: MSG_BOX_YES, MSG_BOX_NO, MSG_BOX_CANCEL; labels for Yes and No (empty: not shown).
-	// GeneralsX @feature fnc12 12/12/2026 `okLabel`: a third choice on EA's OK button (empty: none); `stacked`: the
-	// buttons one under another (the providers).
-	void showBox(const UnicodeString &title, const UnicodeString &text, UnsignedShort buttonFlags,
-		const UnicodeString &yesLabel, const UnicodeString &noLabel, const UnicodeString &okLabel = UnicodeString(),
-		Bool stacked = FALSE);
+    // `buttonFlags`: MSG_BOX_YES, MSG_BOX_NO, MSG_BOX_CANCEL; labels for Yes and No (empty: not shown).
+    // GeneralsX @feature fnc12 12/12/2026 `okLabel`: a third choice on EA's OK button (empty: none); `stacked`: the
+    // buttons one under another (the providers).
+    void showBox(const UnicodeString& title,
+                 const UnicodeString& text,
+                 UnsignedShort buttonFlags,
+                 const UnicodeString& yesLabel,
+                 const UnicodeString& noLabel,
+                 const UnicodeString& okLabel = UnicodeString(),
+                 Bool stacked = FALSE);
 
-	// EA's message box sized to its words, the browser link and the longer buttons (GameClient/MessageBoxFit.h).
-	void fitBox();
+    // EA's message box sized to its words, the browser link and the longer buttons (GameClient/MessageBoxFit.h).
+    void fitBox();
 
-	void fail(const UnicodeString &heading, const UnicodeString &reason);
+    void fail(const UnicodeString& heading, const UnicodeString& reason);
 
-	void closeBox();
+    void closeBox();
 
-	void finishCancelled();
+    void finishCancelled();
 
-	GameWindow *box = nullptr;
-	Bool opened = FALSE;
-	Stage stage = Stage::signingIn;
-	OnlineSignInWindows signInWindows;
-	Int shownRevision = -1;
-	UnicodeString progressText;
-	Bool stackButtons = FALSE;
+    GameWindow* box = nullptr;
+    Bool opened = FALSE;
+    Stage stage = Stage::signingIn;
+    OnlineSignInWindows signInWindows;
+    Int shownRevision = -1;
+    UnicodeString progressText;
+    Bool stackButtons = FALSE;
 };

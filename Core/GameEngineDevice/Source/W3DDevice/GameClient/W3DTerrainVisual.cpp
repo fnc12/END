@@ -72,11 +72,13 @@ class TestSeismicFilter : public SeismicSimulationFilterBase {
 
         Int life = node->m_life;
 
-        if (heightMap == nullptr)
+        if (heightMap == nullptr) {
             return SEISMIC_STATUS_INVALID;
+        }
 
-        if (life == 0)
+        if (life == 0) {
             return SEISMIC_STATUS_ACTIVE;
+        }
         if (life < 15) {
             // ADD HEIGHT BECAUSE THE EXPLOSION IS PUSHING DIRT UP
 
@@ -92,8 +94,9 @@ class TestSeismicFilter : public SeismicSimulationFilterBase {
             Real* workspace = NEW Real[sqr(workspaceWidth)];
             Real* workspaceEnd = workspace + sqr(workspaceWidth);
 
-            for (Real* t = workspace; t < workspaceEnd; ++t)
+            for (Real* t = workspace; t < workspaceEnd; ++t) {
                 *t = 0.0f;  // clear the workspace
+            }
 
             Int x = 0;
             for (; x < radius; ++x) {
@@ -113,29 +116,34 @@ class TestSeismicFilter : public SeismicSimulationFilterBase {
                         {
                             workspace[(radius - x) + workspaceWidth * (radius + y)] =
                                 height + heightMap->getBilinearSampleSeismicZVelocity(centerX - x, centerY + y);
-                            if (y != 0)
+                            if (y != 0) {
                                 workspace[(radius - x) + workspaceWidth * (radius - y)] =
                                     height + heightMap->getBilinearSampleSeismicZVelocity(centerX - x, centerY - y);
+                            }
                         }
-                        if (y != 0)
+                        if (y != 0) {
                             workspace[(radius + x) + workspaceWidth * (radius - y)] =
                                 height + heightMap->getBilinearSampleSeismicZVelocity(centerX + x, centerY - y);
+                        }
                     }
                 }
             }
 
             // stuff the values from the workspace into the heightmap's velocities
-            for (x = 0; x < workspaceWidth; ++x)
-                for (Int y = 0; y < workspaceWidth; ++y)
+            for (x = 0; x < workspaceWidth; ++x) {
+                for (Int y = 0; y < workspaceWidth; ++y) {
                     heightMap->setSeismicZVelocity(centerX - radius + x,
                                                    centerY - radius + y,
                                                    workspace[x + workspaceWidth * y]);
+                }
+            }
 
             delete[] workspace;
 
             return SEISMIC_STATUS_ACTIVE;
-        } else
+        } else {
             return SEISMIC_STATUS_ZERO_ENERGY;
+        }
     }
 
     virtual Real applyGravityCallback(Real velocityIn) override {
@@ -242,10 +250,11 @@ void W3DTerrainVisual::init() {
             W3DDisplay::m_3DScene->Add_Render_Object(m_waterRenderObject);
         }
 #endif
-        if (TheGlobalData->m_useCloudPlane)
+        if (TheGlobalData->m_useCloudPlane) {
             m_waterRenderObject->toggleCloudLayer(true);
-        else
+        } else {
             m_waterRenderObject->toggleCloudLayer(false);
+        }
     }
 
     // set the vertex animated water properties
@@ -284,14 +293,17 @@ void W3DTerrainVisual::reset() {
 
     m_terrainRenderObject->reset();
 
-    if (TheW3DShadowManager)
+    if (TheW3DShadowManager) {
         TheW3DShadowManager->Reset();
+    }
 
-    if (TheSmudgeManager)
+    if (TheSmudgeManager) {
         TheSmudgeManager->reset();
+    }
 
-    if (TheTerrainTracksRenderObjClassSystem)
+    if (TheTerrainTracksRenderObjClassSystem) {
         TheTerrainTracksRenderObjClassSystem->Reset();
+    }
 
     // reset water render object if present
     if (m_waterRenderObject) {
@@ -329,8 +341,9 @@ void W3DTerrainVisual::update() {
     handleSeismicSimulations();
 #endif
     // if we have a water render object, it has an update method
-    if (m_waterRenderObject)
+    if (m_waterRenderObject) {
         m_waterRenderObject->update();
+    }
 }
 
 #ifdef DO_SEISMIC_SIMULATIONS
@@ -345,8 +358,9 @@ void W3DTerrainVisual::addSeismicSimulation(const SeismicSimulationNode& sim) {
 }
 
 void W3DTerrainVisual::handleSeismicSimulations() {
-    if (!m_clientHeightMap || !m_logicHeightMap || !m_terrainRenderObject)
+    if (!m_clientHeightMap || !m_logicHeightMap || !m_terrainRenderObject) {
         return;
+    }
 
     if (!m_seismicSimulationList.empty()) {
         SeismicSimulationListIt it = m_seismicSimulationList.begin();
@@ -396,8 +410,9 @@ void W3DTerrainVisual::handleSeismicSimulations() {
                             } else {
                                 ++fallCount;
 
-                                if (heightToUse > 255)
+                                if (heightToUse > 255) {
                                     heightToUse = 255;
+                                }
                             }
                             m_clientHeightMap->setRawHeight(x, y, heightToUse);
                             m_clientHeightMap->setSeismicUpdateFlag(x, y, TRUE);
@@ -405,8 +420,9 @@ void W3DTerrainVisual::handleSeismicSimulations() {
                     }
                 }
 
-                if (fallCount == 0)
+                if (fallCount == 0) {
                     ssn->m_clean = TRUE;
+                }
             }
 
             ++it;
@@ -420,14 +436,17 @@ void W3DTerrainVisual::handleSeismicSimulations() {
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 void W3DTerrainVisual::updateSeismicSimulations() {
 
-    if (m_logicHeightMap == nullptr)
+    if (m_logicHeightMap == nullptr) {
         return;
+    }
 
-    if (m_clientHeightMap == nullptr)
+    if (m_clientHeightMap == nullptr) {
         return;
+    }
 
-    if (m_terrainRenderObject == nullptr)
+    if (m_terrainRenderObject == nullptr) {
         return;
+    }
 
     if (!m_seismicSimulationList.empty()) {
         SeismicSimulationListIt it = m_seismicSimulationList.begin();
@@ -455,8 +474,9 @@ void W3DTerrainVisual::updateSeismicSimulations() {
             SeismicSimulationNode* hur = &*it;
             if (hur->m_clean) {
                 it = m_seismicSimulationList.erase(it);
-            } else
+            } else {
                 ++it;
+            }
         }
 
         if (TheTacticalView) {
@@ -499,8 +519,9 @@ Bool W3DTerrainVisual::load(AsciiString filename) {
 #endif
 
     // enhancing functionality specific for W3D terrain
-    if (TerrainVisual::load(filename) == FALSE)
+    if (TerrainVisual::load(filename) == FALSE) {
         return FALSE;  // failed
+    }
 
     // open the terrain file
     CachedFileInputStream fileStrm;
@@ -510,8 +531,9 @@ Bool W3DTerrainVisual::load(AsciiString filename) {
         return FALSE;
     }
 
-    if (m_terrainRenderObject == nullptr)
+    if (m_terrainRenderObject == nullptr) {
         return FALSE;
+    }
 
     ChunkInputStream* pStrm = &fileStrm;
 
@@ -580,8 +602,9 @@ Bool W3DTerrainVisual::load(AsciiString filename) {
         it = nullptr;
     }
     // add our terrain render object to the scene
-    if (W3DDisplay::m_3DScene != nullptr)
+    if (W3DDisplay::m_3DScene != nullptr) {
         W3DDisplay::m_3DScene->Add_Render_Object(m_terrainRenderObject);
+    }
 
 #if defined(RTS_DEBUG)
     // Icon drawing utility object for pathfinding.
@@ -631,8 +654,9 @@ void W3DTerrainVisual::enableWaterGrid(Bool enable) {
     m_isWaterGridRenderingEnabled = enable;
 
     // make the changes in the water render object
-    if (m_waterRenderObject)
+    if (m_waterRenderObject) {
         m_waterRenderObject->enableWaterGrid(enable);
+    }
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -643,8 +667,9 @@ Bool W3DTerrainVisual::intersectTerrain(Coord3D* rayStart, Coord3D* rayEnd, Coor
     Bool hit = FALSE;
 
     // sanity
-    if (rayStart == nullptr || rayEnd == nullptr)
+    if (rayStart == nullptr || rayEnd == nullptr) {
         return hit;
+    }
 
     if (m_terrainRenderObject) {
         CastResultStruct res;
@@ -670,11 +695,13 @@ Bool W3DTerrainVisual::intersectTerrain(Coord3D* rayStart, Coord3D* rayEnd, Coor
 void W3DTerrainVisual::getTerrainColorAt(Real x, Real y, RGBColor* pColor) {
 
 #ifdef DO_SEISMIC_SIMULATIONS
-    if (m_clientHeightMap)
+    if (m_clientHeightMap) {
         m_clientHeightMap->getTerrainColorAt(x, y, pColor);
+    }
 #else
-    if (m_logicHeightMap)
+    if (m_logicHeightMap) {
         m_logicHeightMap->getTerrainColorAt(x, y, pColor);
+    }
 #endif
 }
 
@@ -704,8 +731,9 @@ TerrainType* W3DTerrainVisual::getTerrainTile(Real x, Real y) {
 // ------------------------------------------------------------------------------------------------
 void W3DTerrainVisual::setWaterGridHeightClamps(const WaterHandle* waterTable, Real minZ, Real maxZ) {
 
-    if (m_waterRenderObject)
+    if (m_waterRenderObject) {
         m_waterRenderObject->setGridHeightClamps(minZ, maxZ);
+    }
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -713,8 +741,9 @@ void W3DTerrainVisual::setWaterGridHeightClamps(const WaterHandle* waterTable, R
 // ------------------------------------------------------------------------------------------------
 void W3DTerrainVisual::setWaterAttenuationFactors(const WaterHandle* waterTable, Real a, Real b, Real c, Real range) {
 
-    if (m_waterRenderObject)
+    if (m_waterRenderObject) {
         m_waterRenderObject->setGridChangeAttenuationFactors(a, b, c, range);
+    }
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -722,8 +751,9 @@ void W3DTerrainVisual::setWaterAttenuationFactors(const WaterHandle* waterTable,
 // ------------------------------------------------------------------------------------------------
 void W3DTerrainVisual::setWaterTransform(const WaterHandle* waterTable, Real angle, Real x, Real y, Real z) {
 
-    if (m_waterRenderObject)
+    if (m_waterRenderObject) {
         m_waterRenderObject->setGridTransform(angle, x, y, z);
+    }
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -731,8 +761,9 @@ void W3DTerrainVisual::setWaterTransform(const WaterHandle* waterTable, Real ang
 // ------------------------------------------------------------------------------------------------
 void W3DTerrainVisual::setWaterTransform(const Matrix3D* transform) {
 
-    if (m_waterRenderObject)
+    if (m_waterRenderObject) {
         m_waterRenderObject->setGridTransform(transform);
+    }
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -740,8 +771,9 @@ void W3DTerrainVisual::setWaterTransform(const Matrix3D* transform) {
 // ------------------------------------------------------------------------------------------------
 void W3DTerrainVisual::getWaterTransform(const WaterHandle* waterTable, Matrix3D* transform) {
 
-    if (m_waterRenderObject)
+    if (m_waterRenderObject) {
         m_waterRenderObject->getGridTransform(transform);
+    }
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -752,8 +784,9 @@ void W3DTerrainVisual::setWaterGridResolution(const WaterHandle* waterTable,
                                               Real gridCellsY,
                                               Real cellSize) {
 
-    if (m_waterRenderObject)
+    if (m_waterRenderObject) {
         m_waterRenderObject->setGridResolution(gridCellsX, gridCellsY, cellSize);
+    }
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -764,8 +797,9 @@ void W3DTerrainVisual::getWaterGridResolution(const WaterHandle* waterTable,
                                               Real* gridCellsY,
                                               Real* cellSize) {
 
-    if (m_waterRenderObject)
+    if (m_waterRenderObject) {
         m_waterRenderObject->getGridResolution(gridCellsX, gridCellsY, cellSize);
+    }
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -773,16 +807,18 @@ void W3DTerrainVisual::getWaterGridResolution(const WaterHandle* waterTable,
 // ------------------------------------------------------------------------------------------------
 void W3DTerrainVisual::changeWaterHeight(Real x, Real y, Real delta) {
 
-    if (m_waterRenderObject)
+    if (m_waterRenderObject) {
         m_waterRenderObject->changeGridHeight(x, y, delta);
+    }
 }
 
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
 void W3DTerrainVisual::addWaterVelocity(Real worldX, Real worldY, Real velocity, Real preferredHeight) {
 
-    if (m_waterRenderObject)
+    if (m_waterRenderObject) {
         m_waterRenderObject->addVelocity(worldX, worldY, velocity, preferredHeight);
+    }
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -817,11 +853,12 @@ void W3DTerrainVisual::setRawMapHeight(const ICoord2D* gridPos, Int height) {
 
 #ifdef DO_SEISMIC_SIMULATIONS
             if (m_clientHeightMap) {
-                if (height < m_clientHeightMap->getHeight(x, y))
+                if (height < m_clientHeightMap->getHeight(x, y)) {
                     m_clientHeightMap->setRawHeight(
                         x,
                         y,
                         height);  // if the client map is higher than this height, it will fall down to it anyway!
+                }
             }
 #endif
         }
@@ -991,15 +1028,17 @@ void W3DTerrainVisual::addProp(const ThingTemplate* tTemplate, const Coord3D* po
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
 void W3DTerrainVisual::setTerrainTracksDetail() {
-    if (TheTerrainTracksRenderObjClassSystem)
+    if (TheTerrainTracksRenderObjClassSystem) {
         TheTerrainTracksRenderObjClassSystem->setDetail();
+    }
 }
 
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
 void W3DTerrainVisual::setShoreLineDetail() {
-    if (m_terrainRenderObject)
+    if (m_terrainRenderObject) {
         m_terrainRenderObject->setShoreLineDetail();
+    }
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -1070,8 +1109,9 @@ void W3DTerrainVisual::xfer(Xfer* xfer) {
     }
 
     // xfer grid data if enabled
-    if (gridEnabled)
+    if (gridEnabled) {
         xfer->xferSnapshot(m_waterRenderObject);
+    }
 
     /*
 	{

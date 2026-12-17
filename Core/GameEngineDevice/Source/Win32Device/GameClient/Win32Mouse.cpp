@@ -53,8 +53,9 @@ HCURSOR cursorResources[Mouse::NUM_MOUSE_CURSORS][MAX_2D_CURSOR_DIRECTIONS];
 UnsignedByte Win32Mouse::getMouseEvent(MouseIO* result, Bool flush) {
 
     // if there is nothing here there is no event data to do
-    if (m_eventBuffer[m_nextGetIndex].msg == 0)
+    if (m_eventBuffer[m_nextGetIndex].msg == 0) {
         return MOUSE_NONE;
+    }
 
     // translate the win32 mouse message to our own system
     translateEvent(m_nextGetIndex, *result);
@@ -67,8 +68,9 @@ UnsignedByte Win32Mouse::getMouseEvent(MouseIO* result, Bool flush) {
     // the mad
     //
     m_nextGetIndex++;
-    if (m_nextGetIndex >= Mouse::NUM_MOUSE_EVENTS)
+    if (m_nextGetIndex >= Mouse::NUM_MOUSE_EVENTS) {
         m_nextGetIndex = 0;
+    }
 
     // got event OK and all done with this one
     return MOUSE_OK;
@@ -247,9 +249,11 @@ Win32Mouse::Win32Mouse() {
     m_nextFreeIndex = 0;
     m_nextGetIndex = 0;
     m_currentWin32Cursor = NONE;
-    for (Int i = 0; i < NUM_MOUSE_CURSORS; i++)
-        for (Int j = 0; j < MAX_2D_CURSOR_DIRECTIONS; j++)
+    for (Int i = 0; i < NUM_MOUSE_CURSORS; i++) {
+        for (Int j = 0; j < MAX_2D_CURSOR_DIRECTIONS; j++) {
             cursorResources[i][j] = nullptr;
+        }
+    }
     m_directionFrame = 0;  //points up.
     m_lostFocus = FALSE;
 }
@@ -307,8 +311,9 @@ void Win32Mouse::addWin32Event(UINT msg, WPARAM wParam, LPARAM lParam, DWORD tim
     // have an event in it, if it does ... our buffer is full and this input
     // event will be lost
     //
-    if (m_eventBuffer[m_nextFreeIndex].msg != 0)
+    if (m_eventBuffer[m_nextFreeIndex].msg != 0) {
         return;
+    }
 
     // add to this index
     m_eventBuffer[m_nextFreeIndex].msg = msg;
@@ -318,8 +323,9 @@ void Win32Mouse::addWin32Event(UINT msg, WPARAM wParam, LPARAM lParam, DWORD tim
 
     // wrap index at max
     m_nextFreeIndex++;
-    if (m_nextFreeIndex >= Mouse::NUM_MOUSE_EVENTS)
+    if (m_nextFreeIndex >= Mouse::NUM_MOUSE_EVENTS) {
         m_nextFreeIndex = 0;
+    }
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -366,31 +372,33 @@ void Win32Mouse::initCursorResources() {
                 //this cursor has never been loaded before.
                 char resourcePath[256];
                 //Check if this is a directional cursor
-                if (m_cursorInfo[cursor].numDirections > 1)
+                if (m_cursorInfo[cursor].numDirections > 1) {
                     snprintf(resourcePath,
                              ARRAY_SIZE(resourcePath),
                              "data\\cursors\\%s%d.ANI",
                              m_cursorInfo[cursor].textureName.str(),
                              direction);
-                else
+                } else {
                     snprintf(resourcePath,
                              ARRAY_SIZE(resourcePath),
                              "data\\cursors\\%s.ANI",
                              m_cursorInfo[cursor].textureName.str());
+                }
 
                 // check for a MOD cursor.
                 Bool loaded = FALSE;
                 if (TheGlobalData->m_modDir.isNotEmpty()) {
                     AsciiString fname;
-                    if (m_cursorInfo[cursor].numDirections > 1)
+                    if (m_cursorInfo[cursor].numDirections > 1) {
                         fname.format("%sdata\\cursors\\%s%d.ANI",
                                      TheGlobalData->m_modDir.str(),
                                      m_cursorInfo[cursor].textureName.str(),
                                      direction);
-                    else
+                    } else {
                         fname.format("%sdata\\cursors\\%s.ANI",
                                      TheGlobalData->m_modDir.str(),
                                      m_cursorInfo[cursor].textureName.str());
+                    }
 
                     if (TheLocalFileSystem->doesFileExist(fname.str())) {
                         cursorResources[cursor][direction] =
@@ -401,9 +409,10 @@ void Win32Mouse::initCursorResources() {
 
                 // GeneralsX @bugfix fnc12 28/11/2026 LoadCursorFromFile reads the working directory only: with the exe
                 // outside the game folder (the data from CNC_GENERALS_ZH_PATH) the game had no mouse cursor.
-                if (!loaded)
+                if (!loaded) {
                     cursorResources[cursor][direction] =
                         LoadCursorFromFile(TheLocalFileSystem->resolveReadPath(resourcePath).str());
+                }
                 DEBUG_ASSERTCRASH(cursorResources[cursor][direction], ("MissingCursor %s", resourcePath));
             }
         }
@@ -418,12 +427,13 @@ void Win32Mouse::setCursor(MouseCursor cursor) {
     // extend
     Mouse::setCursor(cursor);
 
-    if (m_lostFocus)
+    if (m_lostFocus) {
         return;  //stop messing with mouse cursor if we don't have focus.
+    }
 
-    if (cursor == NONE || !m_visible)
+    if (cursor == NONE || !m_visible) {
         SetCursor(nullptr);
-    else {
+    } else {
         SetCursor(cursorResources[cursor][m_directionFrame]);
     }
 

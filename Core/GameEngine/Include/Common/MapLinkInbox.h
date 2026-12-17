@@ -39,38 +39,37 @@
 #include <optional>
 #include <string_view>
 
-class MapLinkInbox
-{
-public:
-	// Before the engine starts: a link among the arguments goes to the game that already runs. TRUE: it took the
-	// link and this start quits. Otherwise the link (if any) waits here and this game listens for later starts.
-	Bool handOffArguments(Int argumentCount, char **arguments);
+class MapLinkInbox {
+  public:
+    // Before the engine starts: a link among the arguments goes to the game that already runs. TRUE: it took the
+    // link and this start quits. Otherwise the link (if any) waits here and this game listens for later starts.
+    Bool handOffArguments(Int argumentCount, char** arguments);
 
-	void receive(std::string_view link);
+    void receive(std::string_view link);
 
-	// Every frame: the links of later starts.
-	void update();
+    // Every frame: the links of later starts.
+    void update();
 
-	// The link waiting for the main menu, taken.
-	std::optional<end_links::MapLink> take();
+    // The link waiting for the main menu, taken.
+    std::optional<end_links::MapLink> take();
 
-	void stop();
+    void stop();
 
-	// Whether a link started the game (the intro and the main menu are skipped for it).
-	MapLinkStartFlow &startFlow();
+    // Whether a link started the game (the intro and the main menu are skipped for it).
+    MapLinkStartFlow& startFlow();
 
-private:
-	std::optional<std::filesystem::path> portFilePath() const;
+  private:
+    std::optional<std::filesystem::path> portFilePath() const;
 
-	Bool inBattle() const;
+    Bool inBattle() const;
 
-	void noteInBattle(const end_links::MapLink &mapLink) const;
+    void noteInBattle(const end_links::MapLink& mapLink) const;
 
-	std::optional<end_links::MapLink> waiting;
+    std::optional<end_links::MapLink> waiting;
 
-	MapLinkStartFlow mapLinkStartFlow;
+    MapLinkStartFlow mapLinkStartFlow;
 
-	end_links::InstanceHandoffServer instanceHandoffServer;
+    end_links::InstanceHandoffServer instanceHandoffServer;
 };
 
 extern MapLinkInbox TheMapLinkInbox;
