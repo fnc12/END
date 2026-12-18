@@ -1,20 +1,20 @@
 # The Windows half of deliver_maps.sh (runs on the gaming PC): put the maps the Mac built, uploaded into
 # -Staging, into the player's game and map folders, and check them by their SHA-256.
 #
-#   - EndMaps.big ("Straight to Hormuz" and "Pripyat V3", END's official maps) over the game's own EndMaps.big under -Game (the one
-#     already there, wherever it is in the game folder; next to END.exe when there is none).
-#   - "Bay of Pigs.endmap" into the two user map folders the game reads: [MyDocuments]\Command and Conquer Generals Zero
-#     Hour Data\Maps\Bay of Pigs\ and <-UserData>\Maps\Bay of Pigs\.
+#   - EndMaps.big ("Straight to Hormuz", "Bay of Pigs" and "Pripyat V3", END's official maps) over the game's own
+#     EndMaps.big under -Game (the one already there, wherever it is in the game folder; next to END.exe when there is none).
+#   - Bay of Pigs ships in EndMaps.big since END 0.1.6: the user map copies this script installed before
+#     ([MyDocuments]\Command and Conquer Generals Zero Hour Data\Maps\Bay of Pigs\Bay of Pigs.endmap and
+#     <-UserData>\Maps\Bay of Pigs\Bay of Pigs.endmap) are removed, or the map is listed twice.
 #
 # When the player's game (an END.exe under -Game) runs, nothing is replaced: the files stay in -Staging and the exit
 # code is 3 (run the script again when the game is closed). The CI's games (D:\ci\...) do not count.
 # -Check: each map is played headless for 300 frames by -Game's END.exe at low priority, with a throwaway user data
-# folder (Hormuz and Pripyat V3 as official maps from the new EndMaps.big, Bay of Pigs as a user map); each must print TEST_MAP ok.
+# folder (every map as an official map from the new EndMaps.big); each must print TEST_MAP ok.
 # On success -Staging is deleted. Exit code: 0 delivered (and checked), 3 staged only, 1 a failure.
 param(
     [Parameter(Mandatory = $true)][string]$Staging,
     [Parameter(Mandatory = $true)][string]$EndMapsHash,
-    [Parameter(Mandatory = $true)][string]$BayOfPigsHash,
     [string]$Game = 'D:\END\Game',
     [string]$UserData = 'D:\END\UserData',
     [switch]$Check,
@@ -24,13 +24,10 @@ $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 
 $stagedEndMaps = Join-Path $Staging 'EndMaps.big'
-$stagedBayOfPigs = Join-Path $Staging 'Bay of Pigs.endmap'
 function Get-Sha256([string]$Path) { (Get-FileHash -Algorithm SHA256 -LiteralPath $Path).Hash.ToLowerInvariant() }
 
-foreach ($pair in @(@($stagedEndMaps, $EndMapsHash), @($stagedBayOfPigs, $BayOfPigsHash))) {
-    $hash = Get-Sha256 $pair[0]
-    if ($hash -ne $pair[1].ToLowerInvariant()) { Write-Output "FAIL upload of $($pair[0]): $hash, expected $($pair[1])"; exit 1 }
-}
+$hash = Get-Sha256 $stagedEndMaps
+if ($hash -ne $EndMapsHash.ToLowerInvariant()) { Write-Output "FAIL upload of ${stagedEndMaps}: $hash, expected $EndMapsHash"; exit 1 }
 
 $gameFolder = (Resolve-Path -LiteralPath $Game).Path.TrimEnd('\') + '\'
 $running = @(Get-CimInstance Win32_Process | Where-Object {
@@ -63,19 +60,25 @@ function Install-File([string]$Source, [string]$Target, [string]$Hash) {
     }
 }
 foreach ($target in $endMapsTargets) { Install-File $stagedEndMaps $target $EndMapsHash }
-foreach ($folder in $bayOfPigsFolders) { Install-File $stagedBayOfPigs (Join-Path $folder 'Bay of Pigs.endmap') $BayOfPigsHash }
+foreach ($folder in $bayOfPigsFolders) {
+    $oldCopy = Join-Path $folder 'Bay of Pigs.endmap'
+    if (Test-Path -LiteralPath $oldCopy) {
+        Remove-Item -LiteralPath $oldCopy -Force
+        if (-not (Get-ChildItem -LiteralPath $folder -Force)) { Remove-Item -LiteralPath $folder -Force }
+        Write-Output "removed the user map copy $oldCopy (the map is in EndMaps.big)"
+    }
+}
 if ($failed -gt 0) { exit 1 }
 
 if ($Check) {
     . (Join-Path $Staging 'windows-low-priority.ps1')
     $exe = Join-Path $Game 'END.exe'
     $work = Join-Path $Staging 'check'
-    New-Item -ItemType Directory -Force -Path "$work\user\Maps\Bay of Pigs" | Out-Null
-    Copy-Item -LiteralPath $stagedBayOfPigs -Destination "$work\user\Maps\Bay of Pigs\" -Force
+    New-Item -ItemType Directory -Force -Path "$work\user" | Out-Null
     $runs = @(
         @('Straight to Hormuz', 'Maps\Straight to Hormuz\Straight to Hormuz.endmap'),
         @('Pripyat V3', 'Maps\Pripyat V3\Pripyat V3.endmap'),
-        @('Bay of Pigs', "$work\user\Maps\Bay of Pigs\Bay of Pigs.endmap"))
+        @('Bay of Pigs', 'Maps\Bay of Pigs\Bay of Pigs.endmap'))
     $previousUserData = $env:GENERALSX_USER_DATA_DIR
     $env:GENERALSX_USER_DATA_DIR = "$work\user"
     foreach ($run in $runs) {

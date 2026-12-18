@@ -168,7 +168,8 @@ CRCs or replays.
 with the END Editor's agent commands and this machine's game data, and packs them as `Maps\<name>\<name>.endmap`.
 The game lists END map files of its archives among the official maps (`MapCache::loadEndMapsFromArchives`). Today:
 "Straight to Hormuz" (`scripts/qa/maps/hormuz/build_hormuz_map.py`; on 08/12/2026 the build gave the owner's file of
-07/12/2026 byte for byte) and the community map "Pripyat V3" by belzebubukas (not made from nothing: the author's map,
+07/12/2026 byte for byte), "Bay of Pigs" (6 players, `scripts/qa/maps/bay_of_pigs/build_bay_of_pigs_map.py`, from
+nothing as Hormuz; a user map before 0.1.6; test: `scripts/qa/maps/run-bay-of-pigs-map-tests-macos.sh`) and the community map "Pripyat V3" by belzebubukas (not made from nothing: the author's map,
 kept in `scripts/qa/maps/pripyat/` and saved as an END map by `build_pripyat_map.py`; credit and permission in
 `CREDITS.md`; test: `scripts/qa/maps/run-pripyat-map-tests-macos.sh`).
 

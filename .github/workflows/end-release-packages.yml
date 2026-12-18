@@ -80,7 +80,9 @@ jobs:
     if: ${{ !cancelled() && needs.version.result == 'success' && !inputs.windows_unsigned_only && github.repository == 'fnc12/END' }}
     # The game data is on the gaming PC (its runner's .env: CNC_GENERALS_ZH_PATH, CNC_GENERALS_PATH).
     runs-on: [self-hosted, windows, gaming-pc]
-    timeout-minutes: 60
+    # 180 minutes since 17/12/2026: Bay of Pigs (6 players, eight shipyards) joined the archive, and at idle priority
+    # beside the owner's game the three maps took more than the hour two used to need (16 minutes for those two).
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v6
         with:
