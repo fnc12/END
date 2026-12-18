@@ -680,11 +680,11 @@ class ControlBar : public SubsystemInterface {
 
   public:
     ControlBar();
-    virtual ~ControlBar() override;
+    ~ControlBar() override;
 
-    virtual void init() override;  ///< from subsystem interface
-    virtual void reset() override;  ///< from subsystem interface
-    virtual void update() override;  ///< from subsystem interface
+    void init() override;  ///< from subsystem interface
+    void reset() override;  ///< from subsystem interface
+    void update() override;  ///< from subsystem interface
 
     /// mark the UI as dirty so the context of everything is re-evaluated
     void markUIDirty();
@@ -838,6 +838,11 @@ class ControlBar : public SubsystemInterface {
     void triggerRadarAttackGlow();
 
     void drawSpecialPowerShortcutMultiplierText();
+
+    // END @feature fnc12 17/12/2026 A command button's state for an object as the control bar would draw it (greyed
+    // out, pressed, ...), with no window to draw on (TestMap's -testMapCommand).
+    CommandAvailability getCommandAvailabilityOfObject(const CommandButton& commandButton,
+                                                       Object& commandedObject) const;
 
   protected:
     void updateRadarAttackGlow();

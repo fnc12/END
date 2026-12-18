@@ -100,112 +100,109 @@ class W3DDisplay : public Display {
     W3DDisplay();
     ~W3DDisplay() override;  // END @refactor fnc12 07/12/2026 override without virtual
 
-    virtual void init() override;  ///< initialize or re-initialize the system
-    virtual void reset() override;  ///< Reset system
+    void init() override;  ///< initialize or re-initialize the system
+    void reset() override;  ///< Reset system
 
-    virtual void setWidth(UnsignedInt width) override;
-    virtual void setHeight(UnsignedInt height) override;
-    virtual Bool getViewportRect(Int& x, Int& y, Int& width, Int& height) const override;
-    virtual Bool setDisplayMode(UnsignedInt xres, UnsignedInt yres, UnsignedInt bitdepth, Bool windowed) override;
-    virtual Int getDisplayModeCount() override;  ///<return number of display modes/resolutions supported by video card.
+    void setWidth(UnsignedInt width) override;
+    void setHeight(UnsignedInt height) override;
+    Bool getViewportRect(Int& x, Int& y, Int& width, Int& height) const override;
+    Bool setDisplayMode(UnsignedInt xres, UnsignedInt yres, UnsignedInt bitdepth, Bool windowed) override;
+    Int getDisplayModeCount() override;  ///<return number of display modes/resolutions supported by video card.
     UnsignedInt getPresentedFrameCount() const override;
     UnsignedInt getFailedPresentCount() const override;
-    virtual void getDisplayModeDescription(Int modeIndex,
-                                           Int* xres,
-                                           Int* yres,
-                                           Int* bitDepth) override;  ///<return description of mode
-    virtual void setGamma(Real gamma, Real bright, Real contrast, Bool calibrate) override;
-    virtual void doSmartAssetPurgeAndPreload(std::string_view usageText) override;
+    void getDisplayModeDescription(Int modeIndex,
+                                   Int* xres,
+                                   Int* yres,
+                                   Int* bitDepth) override;  ///<return description of mode
+    void setGamma(Real gamma, Real bright, Real contrast, Bool calibrate) override;
+    void doSmartAssetPurgeAndPreload(std::string_view usageText) override;
 #if defined(RTS_DEBUG)
-    virtual void dumpAssetUsage(const char* mapname) override;
+    void dumpAssetUsage(const char* mapname) override;
 #endif
 
     //---------------------------------------------------------------------------
     // Drawing management
-    virtual void setClipRegion(IRegion2D* region) override;  ///< Set clip rectangle for 2D draw operations.
-    virtual Bool isClippingEnabled() override {
+    void setClipRegion(IRegion2D* region) override;  ///< Set clip rectangle for 2D draw operations.
+    Bool isClippingEnabled() override {
         return m_isClippedEnabled;
     }
-    virtual void enableClipping(Bool onoff) override {
+    void enableClipping(Bool onoff) override {
         m_isClippedEnabled = onoff;
     }
 
-    virtual void update() override;  ///< Update the client state of the display
-    virtual void step() override;  ///< Do one fixed time step
-    virtual void draw() override;  ///< redraw the entire display
+    void update() override;  ///< Update the client state of the display
+    void step() override;  ///< Do one fixed time step
+    void draw() override;  ///< redraw the entire display
 
     /// @todo Replace these light management routines with a LightManager singleton
-    virtual void createLightPulse(const Coord3D* pos,
-                                  const RGBColor* color,
-                                  Real innerRadius,
-                                  Real outerRadius,
-                                  UnsignedInt increaseFrameTime,
-                                  UnsignedInt decayFrameTime  //, Bool donut = FALSE
-                                  ) override;
-    virtual void setTimeOfDay(TimeOfDay tod) override;
+    void createLightPulse(const Coord3D* pos,
+                          const RGBColor* color,
+                          Real innerRadius,
+                          Real outerRadius,
+                          UnsignedInt increaseFrameTime,
+                          UnsignedInt decayFrameTime  //, Bool donut = FALSE
+                          ) override;
+    void setTimeOfDay(TimeOfDay tod) override;
 
     /// draw a line on the display in screen coordinates
-    virtual void drawLine(Int startX, Int startY, Int endX, Int endY, Real lineWidth, UnsignedInt lineColor) override;
+    void drawLine(Int startX, Int startY, Int endX, Int endY, Real lineWidth, UnsignedInt lineColor) override;
 
     /// draw a line on the display in screen coordinates
-    virtual void drawLine(Int startX,
-                          Int startY,
-                          Int endX,
-                          Int endY,
-                          Real lineWidth,
-                          UnsignedInt lineColor1,
-                          UnsignedInt lineColor2) override;
+    void drawLine(Int startX,
+                  Int startY,
+                  Int endX,
+                  Int endY,
+                  Real lineWidth,
+                  UnsignedInt lineColor1,
+                  UnsignedInt lineColor2) override;
 
     /// draw a rect border on the display in pixel coordinates with the specified color
-    virtual void
-    drawOpenRect(Int startX, Int startY, Int width, Int height, Real lineWidth, UnsignedInt lineColor) override;
+    void drawOpenRect(Int startX, Int startY, Int width, Int height, Real lineWidth, UnsignedInt lineColor) override;
 
     /// draw a filled rect on the display in pixel coords with the specified color
-    virtual void drawFillRect(Int startX, Int startY, Int width, Int height, UnsignedInt color) override;
+    void drawFillRect(Int startX, Int startY, Int width, Int height, UnsignedInt color) override;
 
     /// Draw a percentage of a rectangle, much like a clock (0 to x%)
-    virtual void drawRectClock(Int startX, Int startY, Int width, Int height, Int percent, UnsignedInt color) override;
+    void drawRectClock(Int startX, Int startY, Int width, Int height, Int percent, UnsignedInt color) override;
 
     /// Draw's the remaining percentage of a rectangle (x% to 100)
-    virtual void
-    drawRemainingRectClock(Int startX, Int startY, Int width, Int height, Int percent, UnsignedInt color) override;
+    void drawRemainingRectClock(Int startX, Int startY, Int width, Int height, Int percent, UnsignedInt color) override;
 
     /// draw an image fit within the screen coordinates
-    virtual void drawImage(const Image* image,
-                           Int startX,
-                           Int startY,
-                           Int endX,
-                           Int endY,
-                           Color color = 0xFFFFFFFF,
-                           DrawImageMode mode = DRAW_IMAGE_ALPHA) override;
+    void drawImage(const Image* image,
+                   Int startX,
+                   Int startY,
+                   Int endX,
+                   Int endY,
+                   Color color = 0xFFFFFFFF,
+                   DrawImageMode mode = DRAW_IMAGE_ALPHA) override;
 
     /// draw a video buffer fit within the screen coordinates
-    virtual void drawScaledVideoBuffer(VideoBuffer* buffer, VideoStreamInterface* stream) override;
-    virtual void drawVideoBuffer(VideoBuffer* buffer, Int startX, Int startY, Int endX, Int endY) override;
+    void drawScaledVideoBuffer(VideoBuffer* buffer, VideoStreamInterface* stream) override;
+    void drawVideoBuffer(VideoBuffer* buffer, Int startX, Int startY, Int endX, Int endY) override;
 
-    virtual VideoBuffer* createVideoBuffer() override;  ///< Create a video buffer that can be used for this display
+    VideoBuffer* createVideoBuffer() override;  ///< Create a video buffer that can be used for this display
 
-    virtual void takeScreenShot(ScreenshotFormat format,
-                                Int jpegQuality) override;  //save screenshot in specified format
-    virtual void toggleMovieCapture() override;  //enable AVI or frame capture mode.
+    void takeScreenShot(ScreenshotFormat format,
+                        Int jpegQuality) override;  //save screenshot in specified format
+    void toggleMovieCapture() override;  //enable AVI or frame capture mode.
 
-    virtual void toggleLetterBox() override;  ///<enabled letter-boxed display
-    virtual void enableLetterBox(Bool enable) override;  ///<forces letter-boxed display on/off
+    void toggleLetterBox() override;  ///<enabled letter-boxed display
+    void enableLetterBox(Bool enable) override;  ///<forces letter-boxed display on/off
 
-    virtual Bool isLetterBoxFading() override;  ///<returns true while letterbox fades in/out
-    virtual Bool isLetterBoxed() override;
+    Bool isLetterBoxFading() override;  ///<returns true while letterbox fades in/out
+    Bool isLetterBoxed() override;
 
-    virtual void clearShroud() override;
-    virtual void setShroudLevel(Int x, Int y, CellShroudStatus setting) override;
-    virtual void
-    setBorderShroudLevel(UnsignedByte level) override;  ///<color that will appear in unused border terrain.
+    void clearShroud() override;
+    void setShroudLevel(Int x, Int y, CellShroudStatus setting) override;
+    void setBorderShroudLevel(UnsignedByte level) override;  ///<color that will appear in unused border terrain.
 #if defined(RTS_DEBUG)
-    virtual void dumpModelAssets(const char* path) override;  ///< dump all used models/textures to a file.
+    void dumpModelAssets(const char* path) override;  ///< dump all used models/textures to a file.
 #endif
-    virtual void preloadModelAssets(AsciiString model) override;  ///< preload model asset
+    void preloadModelAssets(AsciiString model) override;  ///< preload model asset
     // END @feature fnc12 17/12/2026 (Display.h)
     Int getAnimationFrameCount(const AsciiString& animationName) override;
-    virtual void preloadTextureAssets(AsciiString texture) override;  ///< preload texture asset
+    void preloadTextureAssets(AsciiString texture) override;  ///< preload texture asset
 
     /// @todo Need a scene abstraction
     static RTS3DScene* m_3DScene;  ///< our 3d scene representation
@@ -215,10 +212,10 @@ class W3DDisplay : public Display {
     static W3DAssetManager* m_assetManager;  ///< W3D asset manager
 
     void drawFPSStats();  ///< draw the fps on the screen
-    virtual Real getAverageFPS() override;  ///< return the average FPS.
-    virtual Real getLow1PercentFPS() override;  ///< return the 1% low FPS.
-    virtual Real getCurrentFPS() override;  ///< return the current FPS.
-    virtual Int getLastFrameDrawCalls() override;  ///< returns the number of draw calls issued in the previous frame
+    Real getAverageFPS() override;  ///< return the average FPS.
+    Real getLow1PercentFPS() override;  ///< return the 1% low FPS.
+    Real getCurrentFPS() override;  ///< return the current FPS.
+    Int getLastFrameDrawCalls() override;  ///< returns the number of draw calls issued in the previous frame
 
   protected:
     void initAssets();  ///< init assets for WW3D
@@ -234,9 +231,9 @@ class W3DDisplay : public Display {
     Real calculateAverageFPS(Real timeWindowSeconds);  ///< calculate average FPS over a time window.
     Real calculateLow1PercentFPS(Real timeWindowSeconds);  ///< calculate 1% low FPS over a time window.
     void setup2DRenderState(TextureClass* tex, DrawImageMode mode, Bool grayscale);
-    virtual void onBeginBatch() override;
-    virtual void onEndBatch() override;
-    virtual void onFlush() override;
+    void onBeginBatch() override;
+    void onEndBatch() override;
+    void onFlush() override;
 
     Byte m_initialized;  ///< TRUE when system is initialized
     LightClass* m_myLight[LightEnvironmentClass::MAX_LIGHTS];  ///< light hack for now

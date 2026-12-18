@@ -11,8 +11,10 @@ every map (Editor/README.md, "Save always writes an END map"). One thing is adde
 the game listed it by its file name ("pripyat v3.endmap (2)"); the WorldInfo gets mapName MAP:PripyatV3 and the map's
 strings (map.str, inside the END map) "Pripyat V3", so the list shows "Pripyat V3 (2)" (as WorldBuilder's Map Settings
 would). (16/12/2026) Its strings also get MAP:Author and MAP:Description (end_map::MapStringLabels), what the map
-dialog shows under the preview. The rest of the map's chunks are the author's, and the map.ini in the END map file is checked to be his, byte
-for byte. Exit code 0 when saved and checked.
+dialog shows under the preview. The rest of the map's chunks are the author's, and the map.ini in the END map file is checked to begin with his,
+byte for byte. (17/12/2026) After it comes END's crawl (crawl.py): the clips of the lying infantry in art/w3d, made from
+this machine's game data, the map.ini section that adds the "Crawl Drill" upgrade and the "Go Prone" button, and their
+strings. Exit code 0 when saved and checked.
 """
 import os
 import shutil
@@ -25,7 +27,9 @@ import urllib.error
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "hormuz"))
+sys.path.insert(0, HERE)
 import build_hormuz_map as hormuz  # noqa: E402  (the agent client)
+import crawl  # noqa: E402  (17/12/2026: the crawl, map content on the engine's ProneStanceUpdate)
 
 NAME = "Pripyat V3"
 NAME_LABEL = "MAP:PripyatV3"
@@ -41,11 +45,16 @@ Shipped with END (Empires Never Die) with the author's permission (16/12/2026: "
 """
 
 
-def build(agent, maps, work):
+def build(agent, maps, work, crawl_content):
     # The author's files and the credit in a folder of the map's own name: map.open reads the map.ini and readme.txt
     # next to the .map.
     folder = os.path.join(work, NAME)
     shutil.copytree(SOURCE, folder)
+    # END @feature fnc12 17/12/2026 The crawl: its clips in art/w3d (map.open reads them as the map's own) and its
+    # section after the author's map.ini.
+    crawl_content.write_clips(folder)
+    with open(os.path.join(folder, "map.ini"), "ab") as map_ini:
+        map_ini.write(crawl_content.map_ini().encode("latin-1"))
     with open(os.path.join(folder, "readme.txt"), "w", encoding="utf-8", newline="\r\n") as readme:
         readme.write(README)
     agent.command("map.open", os.path.join(folder, NAME + ".map"))
@@ -53,6 +62,8 @@ def build(agent, maps, work):
     agent.command("map.str.set", NAME_LABEL, NAME)
     agent.command("map.str.set", "MAP:Author", AUTHOR)
     agent.command("map.str.set", "MAP:Description", DESCRIPTION)
+    for label, text in crawl.STRINGS.items():
+        agent.command("map.str.set", label, text)
     path = os.path.join(maps, NAME, NAME + ".endmap")
     os.makedirs(os.path.dirname(path), exist_ok=True)
     agent.command("map.save", path)
@@ -67,8 +78,8 @@ def check(path):
     problems = []
     ini_rows = [bytes(row[-1]) if isinstance(row[-1], (bytes, memoryview)) else row[-1].encode("utf-8")
                 for row in database.execute("select * from map_ini")] if "map_ini" in tables else []
-    if map_ini not in ini_rows:
-        problems.append("the END map's map.ini is not the author's")
+    if not any(row.startswith(map_ini) and crawl.UPGRADE.encode("latin-1") in row[len(map_ini):] for row in ini_rows):
+        problems.append("the END map's map.ini is not the author's followed by the crawl")
     files = {row[0]: bytes(row[1]) for row in database.execute("select name, bytes from map_files")} \
         if "map_files" in tables else {}
     if b"belzebubukas" not in files.get("readme.txt", b""):
@@ -79,6 +90,12 @@ def check(path):
         problems.append("the END map's strings have no MAP:Author " + AUTHOR)
     if map_strings.get("MAP:Description") != DESCRIPTION:
         problems.append("the END map's strings have not the description")
+    for label, text in crawl.STRINGS.items():
+        if map_strings.get(label) != text:
+            problems.append("the END map's strings have not " + label)
+    clips = [name for name in files if name.lower().startswith("art/w3d/") and name.lower().endswith(".w3d")]
+    if len(clips) != 6 * crawl.SKELETON_COUNT:
+        problems.append("the END map has %d crawl clips, not %d" % (len(clips), 6 * crawl.SKELETON_COUNT))
     database.close()
     return problems
 
@@ -88,6 +105,7 @@ def main(argv):
         sys.stderr.write(__doc__)
         return 2
     cli, zh_data, generals_data, maps = argv[1], argv[2], argv[3], os.path.abspath(argv[4])
+    crawl_content = crawl.CrawlContent(zh_data, generals_data)
     work = tempfile.mkdtemp(prefix="pripyat-map-")
     port = hormuz.free_port()
     server = subprocess.Popen([cli, zh_data, "--base", generals_data, "--db", os.path.join(work, "store.sqlite"),
@@ -100,7 +118,7 @@ def main(argv):
                 break
             except (urllib.error.URLError, ConnectionError):
                 time.sleep(0.2)
-        path = build(agent, maps, work)
+        path = build(agent, maps, work, crawl_content)
     finally:
         server.terminate()
         server.wait()

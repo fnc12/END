@@ -4,8 +4,11 @@
 #include "end_map/content_checker.h"
 #include "end_map/end_map_writer.h"
 #include "end_map/format.h"
+#include "end_map/format_version_rule.h"
 #include "end_map/game.h"
+#include "end_map/map_file_names.h"
 #include "file_header_checker.h"
+#include "minimum_end_version_column.h"
 #include "schema_description.h"
 
 #include <algorithm>
@@ -38,11 +41,21 @@ namespace end_map {
         }
 
         // The schema EndMapWriter makes, read back from an empty map it wrote: the reference every
-        // file is compared with.
-        SchemaDescription writerSchema() {
+        // file is compared with. END @feature fnc12 18/12/2026 Of a version 1 file, or (withMinimumEndVersion) of a
+        // newer one, whose map_info has the column minimum_end_version too (MinimumEndVersionColumn): a map whose
+        // map.ini has ExtendModule, the smallest content of version 2.
+        SchemaDescription writerSchema(bool withMinimumEndVersion) {
             MapContent mapContent;
             mapContent.mapInfo.formatVersion = Format::firstVersion;
             mapContent.mapInfo.game = std::int64_t(Game::zeroHour);
+            if (withMinimumEndVersion) {
+                constexpr std::string_view extendModule = "ExtendModule";
+                mapContent.mapIni.push_back(MapIniRow{0,
+                                                      std::string(MapFileNames::mapIni),
+                                                      std::vector<char>(extendModule.begin(), extendModule.end())});
+                const FormatVersionRule formatVersionRule;
+                mapContent.mapInfo.formatVersion = formatVersionRule.requiredVersion(mapContent);
+            }
             const EndMapWriter endMapWriter;
             auto written = endMapWriter.write(mapContent);
             auto* bytes = std::get_if<std::string>(&written);
@@ -50,7 +63,7 @@ namespace end_map {
                 throw std::logic_error("the END map writer failed: " + std::get<WriteError>(written).message);
             }
             SchemaDescription schemaDescription;
-            const auto readError = openDeserializedDatabase(*bytes, ReadLimits{}, [&](auto& storage) {
+            const auto readError = openDeserializedDatabase(*bytes, ReadLimits{}, [&](auto& storage, sqlite3&) {
                 schemaDescription.objects = schemaObjects(storage);
                 for (const auto& object: schemaDescription.objects) {
                     if (object.type == "table") {
@@ -67,14 +80,24 @@ namespace end_map {
             return schemaDescription;
         }
 
-        const SchemaDescription& referenceSchema() {
-            static const SchemaDescription schemaDescription = writerSchema();
-            return schemaDescription;
+        const SchemaDescription& referenceSchema(bool withMinimumEndVersion) {
+            static const SchemaDescription firstVersionSchema = writerSchema(false);
+            static const SchemaDescription newerVersionSchema = writerSchema(true);
+            return withMinimumEndVersion ? newerVersionSchema : firstVersionSchema;
+        }
+
+        // END @feature fnc12 18/12/2026 The file's map_info has the column minimum_end_version.
+        template<class Storage>
+        bool hasMinimumEndVersionColumn(Storage& storage) {
+            const auto columns = storage.pragma.table_xinfo("map_info");
+            return std::any_of(columns.begin(), columns.end(), [](const sqlite_orm::table_xinfo& column) {
+                return column.name == MinimumEndVersionColumn::name;
+            });
         }
 
         template<class Storage>
-        std::optional<ReadError> checkSchema(Storage& storage) {
-            const auto& reference = referenceSchema();
+        std::optional<ReadError> checkSchema(Storage& storage, bool withMinimumEndVersion) {
+            const auto& reference = referenceSchema(withMinimumEndVersion);
             const auto objects = schemaObjects(storage);
             for (const auto& object: objects) {
                 const auto found = std::find_if(reference.objects.begin(),
@@ -193,8 +216,10 @@ namespace end_map {
         }
         MapContent mapContent;
         try {
-            auto readError =
-                openDeserializedDatabase(bytes, readLimits, [&](auto& storage) -> std::optional<ReadError> {
+            auto readError = openDeserializedDatabase(
+                bytes,
+                readLimits,
+                [&](auto& storage, sqlite3& connection) -> std::optional<ReadError> {
                     const auto quickCheck = storage.pragma.quick_check();
                     if (quickCheck.size() != 1 || quickCheck.at(0) != "ok") {
                         return ReadError{ReadErrorKind::corrupt,
@@ -206,7 +231,11 @@ namespace end_map {
                         userVersion < Format::firstVersion || userVersion > Format::version) {
                         return ReadError{ReadErrorKind::corrupt, "the header changed while it was read"};
                     }
-                    if (auto schemaError = checkSchema(storage)) {
+                    // END @feature fnc12 18/12/2026 A version 1 file has no minimum_end_version; a newer one has it,
+                    // or not when an END build of before 18/12/2026 wrote it (version 2 was not released then).
+                    const bool withMinimumEndVersion =
+                        userVersion > Format::firstVersion && hasMinimumEndVersionColumn(storage);
+                    if (auto schemaError = checkSchema(storage, withMinimumEndVersion)) {
                         return schemaError;
                     }
                     if (auto typeError = checkStorageTypes(storage)) {
@@ -219,6 +248,16 @@ namespace end_map {
                                          "map_info: format_version " +
                                              std::to_string(mapContent.mapInfo.formatVersion) +
                                              ", the file's header says " + std::to_string(userVersion)};
+                    }
+                    // END @feature fnc12 18/12/2026 The version's own release, no other: one content, one file.
+                    if (withMinimumEndVersion) {
+                        const MinimumEndVersionColumn minimumEndVersionColumn;
+                        const FormatVersionRule formatVersionRule;
+                        const std::optional<std::string> minimumEndVersion = minimumEndVersionColumn.read(connection);
+                        if (minimumEndVersion != formatVersionRule.minimumEndVersion(userVersion)) {
+                            return ReadError{ReadErrorKind::badValue,
+                                             "map_info: minimum_end_version is not the format version's"};
+                        }
                     }
                     return std::nullopt;
                 });

@@ -157,11 +157,11 @@ class FileSystem : public SubsystemInterface {
 
   public:
     FileSystem();
-    virtual ~FileSystem() override;
+    ~FileSystem() override;
 
-    virtual void init() override;
-    virtual void reset() override;
-    virtual void update() override;
+    void init() override;
+    void reset() override;
+    void update() override;
 
     File* openFile(const Char* filename,
                    Int access = File::NONE,

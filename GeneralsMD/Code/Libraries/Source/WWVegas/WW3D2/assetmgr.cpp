@@ -97,9 +97,9 @@ static NullPrototypeClass _NullPrototype;
 */
 class RObjIterator : public RenderObjIterator {
   public:
-    virtual bool Is_Done() override;
-    virtual const char* Current_Item_Name() override;
-    virtual int Current_Item_Class_ID() override;
+    bool Is_Done() override;
+    const char* Current_Item_Name() override;
+    int Current_Item_Class_ID() override;
 
   protected:
     friend class WW3DAssetManager;
@@ -113,16 +113,16 @@ class HAnimIterator : public AssetIterator {
   public:
     HAnimIterator() : Iterator(WW3DAssetManager::Get_Instance()->HAnimManager) {};
 
-    virtual void First() override {
+    void First() override {
         Iterator.First();
     }
-    virtual void Next() override {
+    void Next() override {
         Iterator.Next();
     }
-    virtual bool Is_Done() override {
+    bool Is_Done() override {
         return Iterator.Is_Done();
     }
-    virtual const char* Current_Item_Name() override {
+    const char* Current_Item_Name() override {
         return Iterator.Get_Current_Anim()->Get_Name();
     }
 
@@ -133,8 +133,8 @@ class HAnimIterator : public AssetIterator {
 
 class HTreeIterator : public AssetIterator {
   public:
-    virtual bool Is_Done() override;
-    virtual const char* Current_Item_Name() override;
+    bool Is_Done() override;
+    const char* Current_Item_Name() override;
 
   protected:
     friend class WW3DAssetManager;
@@ -142,16 +142,16 @@ class HTreeIterator : public AssetIterator {
 
 class Font3DDataIterator : public AssetIterator {
   public:
-    virtual void First() override {
+    void First() override {
         Node = WW3DAssetManager::Get_Instance()->Font3DDatas.Head();
     }
-    virtual void Next() override {
+    void Next() override {
         Node = Node->Next();
     }
-    virtual bool Is_Done() override {
+    bool Is_Done() override {
         return Node == nullptr;
     }
-    virtual const char* Current_Item_Name() override {
+    const char* Current_Item_Name() override {
         return Node->Data()->Name;
     }
 

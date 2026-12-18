@@ -154,6 +154,8 @@ add_executable(unit_tests
     # END @feature fnc12 14/12/2026 The map dialog: its tabs and its places (standalone: no engine types).
     map_list_tabs_tests.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/GameClient/MapListTabs.cpp
+    scratch_pad_map_files_tests.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/Common/ScratchPadMapFiles.cpp
     map_select_dialog_layout_tests.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/GameClient/MapSelectDialogLayout.cpp
     # END @feature fnc12 16/12/2026 The map dialog's text under the preview and its sharper preview (standalone).

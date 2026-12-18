@@ -7,11 +7,14 @@
 # Maps (from Tournament Desert, MapsZH.big; nothing of the game in the repository), made by end-editor-cli --end-map:
 #   - VersionPlain: no new feature, format version 1 (what every END reads, the maps of before byte for byte);
 #   - VersionClip: the map-animations test's clip and map.ini (ExtendModule), format version 2;
-#   - VersionFuture: VersionClip with its header saying version 99, a map of an END to come.
+#   - VersionFuture: VersionClip with its header saying version 99 and its map_info.minimum_end_version 9.9.9, a map of
+#     an END to come (END @feature fnc12 18/12/2026);
+#   - VersionUnsaid: the same without minimum_end_version, as a newer END's file that does not say which END it needs.
 # Checks of this build:
 #   1. the header's version (PRAGMA user_version) of each file: 1, 2;
 #   2. -listMaps: VersionPlain and VersionClip are in Unofficial Maps; VersionFuture is listed there by its folder's
-#      name with "needs a newer END" (LIST_MAPS needs_newer_end), not left out unseen;
+#      name with "needs END 9.9.9 or newer" (LIST_MAPS needs_newer_end), not left out unseen; VersionUnsaid with
+#      "needs a newer END";
 #   3. -testMap VersionFuture: refused as a map the game does not have, the game exits by itself (no crash);
 # with an older END.app (the release before, e.g. 0.1.5 from endrts.com), what it does with the maps it cannot know:
 #   4. -listMaps: VersionClip is left out ("not a map the game can read"), VersionPlain listed;
@@ -90,11 +93,18 @@ open(sys.argv[2], "wb").write(data)' "${WORK}/AIRNGR_DTA.W3D" "${source}/art/w3d
 }
 make_map VersionPlain no
 make_map VersionClip yes
-mkdir -p "${WORK}/maps/VersionFuture"
-python3 -I -c 'import sys
-data = bytearray(open(sys.argv[1], "rb").read())
-data[60:64] = (99).to_bytes(4, "big")
-open(sys.argv[2], "wb").write(data)' "${WORK}/maps/VersionClip/VersionClip.endmap" "${WORK}/maps/VersionFuture/VersionFuture.endmap"
+# The maps of an END to come, changed with Python's sqlite3 (the file stays a rollback journal database of 4096 byte
+# pages, as the format's).
+make_future_map() {  # name, SQL
+    mkdir -p "${WORK}/maps/$1"
+    python3 -I -c 'import shutil, sqlite3, sys
+shutil.copyfile(sys.argv[1], sys.argv[2])
+connection = sqlite3.connect(sys.argv[2])
+connection.executescript(sys.argv[3] + "; PRAGMA user_version = 99;")
+connection.close()' "${WORK}/maps/VersionClip/VersionClip.endmap" "${WORK}/maps/$1/$1.endmap" "$2" || exit 100
+}
+make_future_map VersionFuture "UPDATE map_info SET minimum_end_version = '9.9.9'"
+make_future_map VersionUnsaid "ALTER TABLE map_info DROP COLUMN minimum_end_version; VACUUM"
 
 header_version() {
     python3 -I -c 'import sys; print(int.from_bytes(open(sys.argv[1], "rb").read()[60:64], "big"))' "$1"
@@ -122,7 +132,7 @@ for list_user in plain new; do
     mkdir -p "${WORK}/list-${list_user}/Maps"
 done
 cp -R "${WORK}/maps/VersionPlain" "${WORK}/list-plain/Maps/"
-cp -R "${WORK}/maps/VersionClip" "${WORK}/maps/VersionFuture" "${WORK}/list-new/Maps/"
+cp -R "${WORK}/maps/VersionClip" "${WORK}/maps/VersionFuture" "${WORK}/maps/VersionUnsaid" "${WORK}/list-new/Maps/"
 list_maps() {  # app, log: -listMaps of both folders into one log
     game "$1" "$2.plain" "${WORK}/list-plain" -listMaps
     game "$1" "$2.new" "${WORK}/list-new" -listMaps
@@ -135,8 +145,12 @@ grep -a -E "^LIST_MAPS (map|needs_newer_end|rejected) tab=Unofficial" "${log}" |
 check "2. -listMaps ran" "$(has "${log}" "^LIST_MAPS ok ")"
 check "2. VersionPlain is listed" "$(has "${log}" "^LIST_MAPS map tab=Unofficial .*file='.*versionplain\.endmap'")"
 check "2. VersionClip is listed" "$(has "${log}" "^LIST_MAPS map tab=Unofficial .*file='.*versionclip\.endmap'")"
-check "2. VersionFuture is listed as 'VersionFuture - needs a newer END'" \
-    "$(has "${log}" "^LIST_MAPS map tab=Unofficial players=0 name='VersionFuture - needs a newer END' file='.*versionfuture\.endmap'")"
+check "2. VersionFuture is listed as 'VersionFuture - needs END 9.9.9 or newer'" \
+    "$(has "${log}" "^LIST_MAPS map tab=Unofficial players=0 name='VersionFuture - needs END 9\.9\.9 or newer' file='.*versionfuture\.endmap'")"
+check "2. VersionUnsaid (no minimum_end_version) is listed as 'VersionUnsaid - needs a newer END'" \
+    "$(has "${log}" "^LIST_MAPS map tab=Unofficial players=0 name='VersionUnsaid - needs a newer END' file='.*versionunsaid\.endmap'")"
+check "1. VersionClip says it needs END 0.1.6" \
+    "$([[ "$(python3 -I -c 'import sqlite3, sys; print(sqlite3.connect(sys.argv[1]).execute("SELECT minimum_end_version FROM map_info").fetchone()[0])' "${WORK}/maps/VersionClip/VersionClip.endmap")" == 0.1.6 ]]; echo $?)"
 check "2. ... and marked as not playable" "$(has "${log}" "^LIST_MAPS needs_newer_end tab=Unofficial file='.*versionfuture\.endmap'")"
 check "2. ... with its version in the log" "$(has "${log}" "needs a newer END: END map format version 99, this END reads up to 2")"
 

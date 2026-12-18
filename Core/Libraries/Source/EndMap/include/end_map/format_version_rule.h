@@ -7,7 +7,7 @@
 // start it), instead of failing in the middle of a load. Versions:
 // - 1: the first END map (0.1.0 to 0.1.5);
 // - 2: the map's own W3D animation clips (map_files "art/w3d/<clip>.w3d") and ExtendModule in its map.ini or
-//   solo.ini.
+//   solo.ini; first released in END 0.1.6.
 // ContentChecker requires map_info.format_version to be exactly requiredVersion, so one content has one file.
 
 #include "map_content.h"
@@ -23,6 +23,11 @@ namespace end_map {
         static constexpr std::int64_t mapAnimationsVersion = 2;
 
         std::int64_t requiredVersion(const MapContent& mapContent) const;
+
+        // END @feature fnc12 18/12/2026 The first END release that reads a format version, as a file of that version
+        // says it (map_info.minimum_end_version): "0.1.6" for version 2; "" for version 1, whose files do not carry
+        // it, and for a version this build does not know.
+        std::string_view minimumEndVersion(std::int64_t formatVersion) const;
 
       private:
         bool hasAnimationFiles(const MapContent& mapContent) const;

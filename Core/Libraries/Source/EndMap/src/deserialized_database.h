@@ -15,16 +15,19 @@
 
 namespace end_map {
 
-    // Opens `bytes` (they must outlive the call) and calls use(storage), which returns its ReadError
-    // or nothing. A template: `use` is a generic lambda over the storage type.
+    // Opens `bytes` (they must outlive the call) and calls use(storage, connection), which returns its ReadError
+    // or nothing. A template: `use` is a generic lambda over the storage type. END @feature fnc12 18/12/2026 The
+    // connection too, for the one column sqlite_orm does not map (MinimumEndVersionColumn).
     template<class Use>
     std::optional<ReadError> openDeserializedDatabase(std::string& bytes, const ReadLimits& readLimits, Use&& use) {
         int deserializeResult = SQLITE_ERROR;
         int configurationResult = SQLITE_OK;
+        sqlite3* connection = nullptr;
         auto storage = makeReadingStorage(
             ":memory:",
             sqlite_orm::connection_control{.open_forever = true},
             sqlite_orm::on_open([&](sqlite3* database) {
+                connection = database;
                 for (const auto& [option, value]: {std::pair{SQLITE_DBCONFIG_DEFENSIVE, 1},
                                                    std::pair{SQLITE_DBCONFIG_TRUSTED_SCHEMA, 0},
                                                    std::pair{SQLITE_DBCONFIG_ENABLE_TRIGGER, 0},
@@ -44,7 +47,7 @@ namespace end_map {
         if (configurationResult != SQLITE_OK) {
             return ReadError{ReadErrorKind::corrupt, "SQLite refused the defensive configuration"};
         }
-        if (deserializeResult != SQLITE_OK) {
+        if (deserializeResult != SQLITE_OK || connection == nullptr) {
             return ReadError{ReadErrorKind::corrupt,
                              std::string("SQLite cannot open the bytes: ") + sqlite3_errstr(deserializeResult)};
         }
@@ -60,6 +63,6 @@ namespace end_map {
         storage.limit.variable_number(64);
         storage.limit.trigger_depth(1);
         storage.limit.worker_threads(0);
-        return use(storage);
+        return use(storage, *connection);
     }
 }
