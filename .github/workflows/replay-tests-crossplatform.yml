@@ -118,7 +118,7 @@ jobs:
             Tee-Object -FilePath "$env:RUNNER_TEMP\results.txt"
           exit $LASTEXITCODE
 
-      # END @build fnc12 17/12/2026 A game runs its objects' updates in the same order after the shell map as alone
+      # A game runs its objects' updates in the same order after the shell map as alone
       # (the owner's Bay of Pigs game desynced from its replay): scripts/qa/maps/run-update-order-test-windows.ps1.
       - name: Update order test
         if: success() || failure()

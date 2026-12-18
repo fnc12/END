@@ -94,6 +94,8 @@
 #include <cstdio>
 // END @refactor fnc12 08/12/2026 The standard headers in order.
 #include <cstdlib>
+#include <format>
+#include <iostream>
 #include <map>
 #include <string>
 #include <typeinfo>
@@ -1286,8 +1288,10 @@ static void printFrameCrc() {
                 TheGameLogic->getCRC(CRC_RECALC),
                 sections.c_str());
 #if RTS_ZEROHOUR
-        // END @feature fnc12 17/12/2026 The order of the sleepy updates (GameLogic::getUpdateOrderCRC).
-        fprintf(stderr, "TEST_MAP update_order frame=%u crc=%08X\n", frame, TheGameLogic->getUpdateOrderCRC());
+        // The order of the sleepy updates (GameLogic::getUpdateOrderCRC).
+        std::cerr << std::format("TEST_MAP update_order frame={} crc={:08X}\n",
+                                 frame,
+                                 TheGameLogic->getUpdateOrderCRC());
 #endif
         for (Object* object = TheGameLogic->getFirstObject(); object; object = object->getNextObject()) {
             XferCRC xferCRC;
@@ -2174,20 +2178,17 @@ Bool TestMap::playFirstMap() {
         TheGameLogic->UPDATE();
     }
     if (!TheGameLogic->isInGame() || TheGameLogic->getFrame() < 2) {
-        fprintf(stderr, "TEST_MAP error: the first map '%s' did not start\n", s_settings.firstMap.str());
-        fflush(stderr);
+        std::cerr << std::format("TEST_MAP error: the first map '{}' did not start\n", s_settings.firstMap.str());
         return FALSE;
     }
     Int objects = 0;
     for (Object* object = TheGameLogic->getFirstObject(); object; object = object->getNextObject()) {
         ++objects;
     }
-    fprintf(stderr,
-            "TEST_MAP first_map map='%s' frames=%u objects=%d\n",
-            s_settings.firstMap.str(),
-            TheGameLogic->getFrame(),
-            objects);
-    fflush(stderr);
+    std::cerr << std::format("TEST_MAP first_map map='{}' frames={} objects={}\n",
+                             s_settings.firstMap.str(),
+                             TheGameLogic->getFrame(),
+                             objects);
     TheGameLogic->clearGameData(FALSE);
     return TRUE;
 }

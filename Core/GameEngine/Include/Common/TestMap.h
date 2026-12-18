@@ -118,14 +118,14 @@ struct Coord2D;
 //   -testMapFirstMap <map>         with -headless: before the test map (and before each replay of -replay), that
 //                                  map (a path as the shell map's, Maps\ShellMapMD\ShellMapMD.map) is loaded, played
 //                                  for two frames as a shell game and cleared, as a played game comes after the shell
-//                                  map: "TEST_MAP first_map ..." (END @feature fnc12 17/12/2026). The game must then
+//                                  map: "TEST_MAP first_map ...". The game must then
 //                                  go as without it.
 //   -testMapCrcLog <first>-<last>  with -headless: after each logic frame in that range the logic CRC and its parts,
 //                                  "TEST_MAP frame_crc frame=... crc=... objects=... seed=... partition=... players=...
 //                                  ai=...", and each object's own CRC, "TEST_MAP object_crc frame=... id=... template=...
 //                                  crc=...": where two platforms' simulations first part, and which object parts them;
 //                                  Zero Hour: "TEST_MAP update_order frame=... crc=...", the order of the sleepy updates
-//                                  (GameLogic::getUpdateOrderCRC, END @feature fnc12 17/12/2026)
+//                                  (GameLogic::getUpdateOrderCRC)
 //   -testMapCrcTrace <frame>       with -headless: after that logic frame every value the logic CRC reads, in order,
 //                                  "TEST_MAP crc_trace n=... section=... snapshot=... size=... bytes=...", for a diff of
 //                                  two platforms' runs down to the field (END @feature fnc12 07/12/2026, the
@@ -157,7 +157,7 @@ struct Coord2D;
 // "TEST_MAP end_map ..." line says how the map was read (an END map file or an EA map converted, its
 // rows, strings and files, its END and legacy identities) and "TEST_MAP logic_crc ..." gives the
 // logic CRC after the last frame.
-class TestMap final {
+class TestMap {
   public:
     struct Settings {
         Settings();
@@ -248,7 +248,7 @@ class TestMap final {
     // -headless: starts the map, runs the frames and returns the exit code.
     static Int runHeadless();
 
-    // END @feature fnc12 17/12/2026 -testMapFirstMap: that map loaded and its first frames played as the game plays the
+    // -testMapFirstMap: that map loaded and its first frames played as the game plays the
     // shell map before every game, then cleared (before a test map, and before each replay of -replay); FALSE when it
     // did not start.
     static Bool playFirstMap();

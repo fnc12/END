@@ -1346,7 +1346,7 @@ Int parseTestMapProjectiles(char* args[], int num) {
     return parseTestMapSetting(args, num, TestMap::s_settings.projectiles);
 }
 
-// END @feature fnc12 17/12/2026 -testMapFirstMap <map> (Common/TestMap.h).
+// -testMapFirstMap <map> (Common/TestMap.h).
 Int parseTestMapFirstMap(char* args[], int num) {
     return parseTestMapSetting(args, num, TestMap::s_settings.firstMap);
 }

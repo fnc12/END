@@ -3060,7 +3060,7 @@ inline Bool isLowerPriority(const UpdateModulePtr a, const UpdateModulePtr b) {
     if (firstObjectID != secondObjectID) {
         return firstObjectID > secondObjectID;
     }
-    // END @bugfix fnc12 17/12/2026 Two updates of one object: the one its template lists first goes first. Not by the
+    // Two updates of one object: the one its template lists first goes first. Not by the
     // number of the module's tag name (NameKey): a name gets its number when the process first meets it, so the tags
     // of a map's own objects (its map.ini) got other numbers when the shell map had run before the game (its teams,
     // scripts and waypoints took numbers first) than in the same game played back with -replay, and the updates ran

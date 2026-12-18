@@ -111,7 +111,7 @@ int ReplaySimulation::simulateReplaysInThisProcess(const std::vector<AsciiString
         printf("Simulating Replay \"%s\"\n", filename.str());
         fflush(stdout);
         DWORD startTimeMillis = GetTickCount();
-        // END @feature fnc12 17/12/2026 -testMapFirstMap: the replay played after that map, as a game is played
+        // -testMapFirstMap: the replay played after that map, as a game is played
         // after the shell map (Common/TestMap.h).
         if (TestMap::s_settings.firstMap.isNotEmpty() && !TestMap::playFirstMap()) {
             numErrors++;
