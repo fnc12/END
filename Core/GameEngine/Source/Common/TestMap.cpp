@@ -745,8 +745,7 @@ static void printTemplateTexts(UnsignedInt objectId, const ThingTemplate& thingT
 // contained=: whether the object rides in a transport or sits in a building (its
 // position is then its container's), for the test of the computer's invasion by sea.
 static void printListedObject(Object& object) {
-    const Coord3D& position =
-        *object.getPosition();  // never null
+    const Coord3D& position = *object.getPosition();  // never null
     Real waterZ = 0.0f;
     Real groundZ = 0.0f;
     const Bool overWater =
@@ -1835,15 +1834,15 @@ void TestMap::sendCommandButtonClicks(UnsignedInt frame) {
             const Image* upgradeImage = buttonUpgradeTemplate->getButtonImage();
             upgradeImageName = upgradeImage != nullptr ? upgradeImage->getName().str() : "none";
         }
-        const std::string commandLine =
-            std::format("TEST_MAP command frame={} object={} button={} availability={} money={} image={} upgrade_image={}\n",
-                        frame,
-                        order.at(0),
-                        order.at(1),
-                        commandAvailabilityName(commandAvailability),
-                        clickingPlayer != nullptr ? clickingPlayer->getMoney()->countMoney() : 0u,
-                        buttonImage != nullptr ? buttonImage->getName().str() : "none",
-                        upgradeImageName);
+        const std::string commandLine = std::format(
+            "TEST_MAP command frame={} object={} button={} availability={} money={} image={} upgrade_image={}\n",
+            frame,
+            order.at(0),
+            order.at(1),
+            commandAvailabilityName(commandAvailability),
+            clickingPlayer != nullptr ? clickingPlayer->getMoney()->countMoney() : 0u,
+            buttonImage != nullptr ? buttonImage->getName().str() : "none",
+            upgradeImageName);
         fputs(commandLine.c_str(), stderr);
         if (TheInGameUI != nullptr && clickedObject->getDrawable() != nullptr) {
             TheInGameUI->deselectAllDrawables();
