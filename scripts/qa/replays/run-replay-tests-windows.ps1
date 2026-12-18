@@ -39,7 +39,7 @@ param(
 $ErrorActionPreference = 'Stop'
 
 $projectRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path
-# The games run at idle CPU, very low I/O and memory priority: this runs on a PC someone plays on (the gaming PC's
+# The games run at idle CPU, low I/O and very low memory priority: this runs on a PC someone plays on (the gaming PC's
 # CI runner); a test game must never make their game stutter.
 . (Join-Path $PSScriptRoot '..\windows-low-priority.ps1')
 $Game = (Resolve-Path $Game).Path
