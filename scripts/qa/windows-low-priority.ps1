@@ -3,8 +3,10 @@
 #   Set-LowPriority -Id $process.Id        # one process (a game started by a test script)
 #   Set-LowPriority -Id $PID -Parent       # the calling shell's parent (the runner's Runner.Worker for a CI step)
 # CPU: the Idle priority class (Windows gives the children of an Idle or BelowNormal process the same class, so
-# everything a lowered process starts afterwards is lowered too). I/O: "very low", as background mode
-# (PROCESS_MODE_BACKGROUND_BEGIN) uses (NtSetInformationProcess, ProcessIoPriority; children inherit it).
+# everything a lowered process starts afterwards is lowered too). I/O: "low" (NtSetInformationProcess,
+# ProcessIoPriority; children inherit it), below the game's "normal". Not "very low" (background mode's): Windows
+# throttles very low I/O even on an idle disk: the official maps job took over an hour for what takes minutes at low
+# I/O (Bay of Pigs on the gaming PC, 18/12/2026: 13.8 minutes at very low, 3.9 at low, 4.2 with only the CPU lowered).
 # Memory: MEMORY_PRIORITY_VERY_LOW (SetProcessInformation, ProcessMemoryPriority): its pages leave memory first.
 # Failures only warn: a test must not fail because the priority could not be lowered.
 
@@ -25,7 +27,7 @@ public static class EndLowPriority
     static extern bool SetProcessInformation(IntPtr process, int informationClass, ref MemoryPriorityInformation information, int size);
 
     const int ProcessIoPriority = 33;
-    const int IoPriorityVeryLow = 0;
+    const int IoPriorityLow = 1;
     const int ProcessMemoryPriority = 0;
     const uint MemoryPriorityVeryLow = 1;
 
@@ -33,7 +35,7 @@ public static class EndLowPriority
     public static string Lower(IntPtr process)
     {
         string problems = "";
-        int ioPriority = IoPriorityVeryLow;
+        int ioPriority = IoPriorityLow;
         int status = NtSetInformationProcess(process, ProcessIoPriority, ref ioPriority, sizeof(int));
         if (status != 0)
             problems += String.Format("I/O priority: NTSTATUS 0x{0:X8}. ", status);

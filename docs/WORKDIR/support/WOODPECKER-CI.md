@@ -83,7 +83,7 @@ Installed 11/12/2026 from `scripts/ci/woodpecker/windows/`:
 - `install-agent.ps1` puts the agent (v3.20.1, checksum checked) in `D:\ci\woodpecker\`, writes `etc\agent.env`
   (game data and vcpkg paths from the GitHub runner's `.env`, `CMAKE_BUILD_PARALLEL_LEVEL=2`, the build tree in the
   short path `D:\ci\wpb`) and registers the scheduled task "END Woodpecker agent" (at boot, as SYSTEM).
-- `agent-watchdog.ps1` (what the task runs) starts the agent at idle CPU, very low I/O and memory priority (the
+- `agent-watchdog.ps1` (what the task runs) starts the agent at idle CPU, low I/O and very low memory priority (the
   jobs inherit it) and starts it again if it dies. It does not stop the agent while the owner plays (his decision,
   11/12/2026: CI matters more than a game in progress); priority and 2 build jobs keep CI out of his way. The CI's test
   games run headless from the build tree under `D:\ci\`, never from his game folder.
