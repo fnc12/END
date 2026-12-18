@@ -36,6 +36,7 @@
 #include "Common/GameState.h"
 #include "Common/GameStateMap.h"
 #include "Common/GlobalData.h"
+#include "Common/ScratchPadMapFiles.h"
 #include "Common/Xfer.h"
 #include "GameClient/CampaignManager.h"
 #include "GameClient/GameClient.h"
@@ -468,9 +469,9 @@ void GameStateMap::clearScratchPadMaps(const AsciiString& saveDirectory) {
         // see if this is a file, and therefore a possible .map file
         if (!(item.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) {
 
-            // see if there is a ".map" at end of this filename
-            Char* c = strrchr(item.cFileName, '.');
-            if (c && stricmp(c, ".map") == 0) {
+            // END @bugfix fnc12 18/12/2026 A ".map" or ".endmap" at end of this filename (an END map file is
+            // written out as <name>.endmap and was left behind).
+            if (ScratchPadMapFiles().isScratchPadMap(item.cFileName)) {
                 fileToDelete.set(item.cFileName);  // we want to delete this one
             }
         }
