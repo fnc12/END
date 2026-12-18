@@ -44,12 +44,17 @@ namespace end_map {
         if (mapInfo.id != 1) {
             return "map_info: the row's id is not 1";
         }
-        // END @feature fnc12 17/12/2026 The version the content needs, no other (FormatVersionRule).
+        // The version the content needs, no other (FormatVersionRule).
         const FormatVersionRule formatVersionRule;
         const std::int64_t requiredVersion = formatVersionRule.requiredVersion(mapContent);
         if (mapInfo.formatVersion != requiredVersion) {
             return "map_info: format_version " + std::to_string(mapInfo.formatVersion) + ", its content needs " +
                    std::to_string(requiredVersion);
+        }
+        // The version's own release, no other: one content, one file.
+        if (mapInfo.minimumEndVersion != formatVersionRule.minimumEndVersion(mapInfo.formatVersion)) {
+            return "map_info: minimum_end_version '" + mapInfo.minimumEndVersion + "' is not format version " +
+                   std::to_string(mapInfo.formatVersion) + "'s";
         }
         if (mapInfo.game != std::int64_t(Game::zeroHour) && mapInfo.game != std::int64_t(Game::generals)) {
             return "map_info: unknown game " + std::to_string(mapInfo.game);
@@ -89,7 +94,7 @@ namespace end_map {
                                                         MapFileNames::readme};
         const std::string* previousName = nullptr;
         for (const auto& mapFileRow: mapContent.mapFiles) {
-            // END @feature fnc12 17/12/2026 Or one of the map's animation clips, checked to be one.
+            // Or one of the map's animation clips, checked to be one.
             const MapAssetFileName mapAssetFileName;
             if (mapAssetFileName.isAnimationFileName(mapFileRow.name)) {
                 const W3dAnimationFileChecker w3dAnimationFileChecker;

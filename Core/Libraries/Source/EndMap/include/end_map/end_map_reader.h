@@ -3,7 +3,7 @@
 // Reads an END map file from memory (END-TRIGGERS-DESIGN.md 7.2, "Untrusted input"). A map comes
 // from other players, so the file is never opened as a path and nothing in it is trusted:
 // - its header is checked first (size, magic, page size, application id, format version);
-// - the bytes are handed to sqlite3_deserialize, read-only, on a connection hardened before the
+// - the bytes are handed to sqlite3_deserialize (DatabaseImage), read-only, on a connection hardened before the
 //   first query: SQLITE_DBCONFIG_DEFENSIVE on, TRUSTED_SCHEMA, triggers and views off, no
 //   extension loading (the pinned SQLite is built without it), tight sqlite3_limits;
 // - PRAGMA quick_check, then the exact schema: the same tables and autoindexes as the writer makes,

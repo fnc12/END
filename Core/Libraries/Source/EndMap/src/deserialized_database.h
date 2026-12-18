@@ -1,11 +1,10 @@
 #pragma once
 
-// A file's bytes opened as a database for reading, the way EndMapReader trusts nothing in them: an
-// in-memory connection hardened before its first query, the bytes given to it read-only with
-// sqlite3_deserialize, SQLite's limits lowered. sqlite_orm has no deserialize and no
-// sqlite3_db_config, so those are the C API calls of the reader, here and nowhere else; the limits
-// and every query go through sqlite_orm.
+// A file's bytes opened as a database for reading, the way EndMapReader trusts nothing in them: an in-memory
+// connection hardened before its first query and given the bytes read-only (DatabaseImage, the one use of SQLite's C
+// API), SQLite's limits lowered through sqlite_orm, as is every query.
 
+#include "database_image.h"
 #include "end_map/read_error.h"
 #include "end_map/read_limits.h"
 #include "schema.h"
@@ -15,41 +14,20 @@
 
 namespace end_map {
 
-    // Opens `bytes` (they must outlive the call) and calls use(storage, connection), which returns its ReadError
-    // or nothing. A template: `use` is a generic lambda over the storage type. END @feature fnc12 18/12/2026 The
-    // connection too, for the one column sqlite_orm does not map (MinimumEndVersionColumn).
+    // Opens `bytes` (they must outlive the call) and calls use(storage), which returns its ReadError or nothing. A
+    // template: `use` is a lambda of the caller's.
     template<class Use>
     std::optional<ReadError> openDeserializedDatabase(std::string& bytes, const ReadLimits& readLimits, Use&& use) {
-        int deserializeResult = SQLITE_ERROR;
-        int configurationResult = SQLITE_OK;
-        sqlite3* connection = nullptr;
-        auto storage = makeReadingStorage(
-            ":memory:",
-            sqlite_orm::connection_control{.open_forever = true},
-            sqlite_orm::on_open([&](sqlite3* database) {
-                connection = database;
-                for (const auto& [option, value]: {std::pair{SQLITE_DBCONFIG_DEFENSIVE, 1},
-                                                   std::pair{SQLITE_DBCONFIG_TRUSTED_SCHEMA, 0},
-                                                   std::pair{SQLITE_DBCONFIG_ENABLE_TRIGGER, 0},
-                                                   std::pair{SQLITE_DBCONFIG_ENABLE_VIEW, 0}}) {
-                    if (sqlite3_db_config(database, option, value, static_cast<int*>(nullptr)) != SQLITE_OK) {
-                        configurationResult = SQLITE_ERROR;
-                    }
-                }
-                const auto size = sqlite3_int64(bytes.size());
-                deserializeResult = sqlite3_deserialize(database,
-                                                        "main",
-                                                        reinterpret_cast<unsigned char*>(bytes.data()),
-                                                        size,
-                                                        size,
-                                                        SQLITE_DESERIALIZE_READONLY);
-            }));
-        if (configurationResult != SQLITE_OK) {
-            return ReadError{ReadErrorKind::corrupt, "SQLite refused the defensive configuration"};
-        }
-        if (deserializeResult != SQLITE_OK || connection == nullptr) {
-            return ReadError{ReadErrorKind::corrupt,
-                             std::string("SQLite cannot open the bytes: ") + sqlite3_errstr(deserializeResult)};
+        DatabaseImage databaseImage;
+        std::optional<std::string> loadError = "the connection was not opened";
+        auto storage = makeReadingStorage(":memory:",
+                                          sqlite_orm::connection_control{.open_forever = true},
+                                          sqlite_orm::on_open([&](sqlite3* database) {
+                                              databaseImage.attach(database);
+                                              loadError = databaseImage.load(bytes);
+                                          }));
+        if (loadError) {
+            return ReadError{ReadErrorKind::corrupt, std::move(*loadError)};
         }
         storage.limit.length(readLimits.maximumValueSize);
         storage.limit.sql_length(100000);
@@ -63,6 +41,6 @@ namespace end_map {
         storage.limit.variable_number(64);
         storage.limit.trigger_depth(1);
         storage.limit.worker_threads(0);
-        return use(storage, *connection);
+        return use(storage);
     }
 }

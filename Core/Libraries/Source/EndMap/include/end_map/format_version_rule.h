@@ -1,6 +1,6 @@
 #pragma once
 
-// END @feature fnc12 17/12/2026 The format version a map's content needs: the oldest END that can play it. A map
+// The format version a map's content needs: the oldest END that can play it. A map
 // that uses nothing newer stays version 1, the version every END reads, byte for byte as before; one that uses a
 // newer feature is written as the version that brought it, so a build that does not know it refuses the file with
 // ReadErrorKind::unsupportedVersion before anything else (the map lists show "needs a newer END", the game does not
@@ -24,7 +24,10 @@ namespace end_map {
 
         std::int64_t requiredVersion(const MapContent& mapContent) const;
 
-        // END @feature fnc12 18/12/2026 The first END release that reads a format version, as a file of that version
+        // Sets map_info's format_version to requiredVersion and its minimum_end_version to that version's release.
+        void applyTo(MapContent& mapContent) const;
+
+        // The first END release that reads a format version, as a file of that version
         // says it (map_info.minimum_end_version): "0.1.6" for version 2; "" for version 1, whose files do not carry
         // it, and for a version this build does not know.
         std::string_view minimumEndVersion(std::int64_t formatVersion) const;

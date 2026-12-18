@@ -1,4 +1,4 @@
-// END @feature fnc12 17/12/2026 A map's own animation clips (end_map::MapAssetFileName): the names map_files takes for
+// A map's own animation clips (end_map::MapAssetFileName): the names map_files takes for
 // them, what W3dAnimationFileChecker accepts (only animations, named as the file), the END map file that carries
 // them, and the editor's MapAnimationFolder that reads them from <map folder>/art/w3d.
 #include "end_map_fixtures.h"
@@ -101,7 +101,8 @@ TEST_CASE("Map animation clips: an END map file carries them; a bad clip or name
     MapContent mapContent = fullContent();
     mapContent.mapFiles.insert(mapContent.mapFiles.begin(),
                                MapFileRow{"art/w3d/endprone.w3d", bytesOfString(animationFile("ENDPRONE"))});
-    mapContent.mapInfo.formatVersion = FormatVersionRule::mapAnimationsVersion;
+    FormatVersionRule().applyTo(mapContent);
+    CHECK(mapContent.mapInfo.formatVersion == FormatVersionRule::mapAnimationsVersion);
     const auto written = EndMapWriter().write(mapContent);
     const auto* bytes = std::get_if<std::string>(&written);
     REQUIRE(bytes != nullptr);
@@ -123,6 +124,7 @@ TEST_CASE("Map animation clips: an END map file carries them; a bad clip or name
     auto upperCase = mapContent;
     upperCase.mapFiles.at(0).name = "Art/W3D/endprone.w3d";
     upperCase.mapInfo.formatVersion = Format::firstVersion;
+    upperCase.mapInfo.minimumEndVersion.clear();
     std::sort(upperCase.mapFiles.begin(), upperCase.mapFiles.end(), [](const auto& left, const auto& right) {
         return left.name < right.name;
     });
@@ -214,7 +216,7 @@ TEST_CASE("Map format version: a map is the version its content needs, a newer o
 }
 
 namespace {
-    // END @feature fnc12 18/12/2026 An END map file changed with SQL, as a newer END (or a damaged file) would have it.
+    // An END map file changed with SQL, as a newer END (or a damaged file) would have it.
     std::string changedFile(const std::string& bytes, const std::string& sql) {
         sqlite3* connection = nullptr;
         REQUIRE(sqlite3_open(":memory:", &connection) == SQLITE_OK);
@@ -243,7 +245,7 @@ namespace {
     }
 }
 
-// END @feature fnc12 18/12/2026 The owner's review of 18/12/2026: an END too old for a map says exactly which END the
+// The owner's review of 18/12/2026: an END too old for a map says exactly which END the
 // map needs ("needs END 0.1.6 or newer"), so a map of a newer format version carries that release next to its
 // format version (map_info.minimum_end_version).
 TEST_CASE("Map format version: a newer map says which END release reads it") {
@@ -266,8 +268,22 @@ TEST_CASE("Map format version: a newer map says which END release reads it") {
     const auto clipWritten = EndMapWriter().write(clipMapContent);
     const auto* clipBytes = std::get_if<std::string>(&clipWritten);
     REQUIRE(clipBytes != nullptr);
+    CHECK(clipMapContent.mapInfo.minimumEndVersion == "0.1.6");
     CHECK(formatVersionProbe.minimumEndVersion(*clipBytes) == "0.1.6");
     CHECK(valueOf<MapContent>(EndMapReader().read(*clipBytes)) == clipMapContent);
+    CHECK(valueOf<MapContent>(EndMapReader().read(*plainBytes)).mapInfo.minimumEndVersion.empty());
+    // The content must carry its version's release: the writer refuses another one, or none.
+    for (const std::string wrongVersion: {"", "0.1.7"}) {
+        MapContent wrongMapContent = clipMapContent;
+        wrongMapContent.mapInfo.minimumEndVersion = wrongVersion;
+        const auto wrongWritten = EndMapWriter().write(wrongMapContent);
+        const auto* wrongError = std::get_if<WriteError>(&wrongWritten);
+        REQUIRE(wrongError != nullptr);
+        CHECK(wrongError->message.find("minimum_end_version") != std::string::npos);
+    }
+    MapContent plainWithVersion = fullContent();
+    plainWithVersion.mapInfo.minimumEndVersion = "0.1.6";
+    CHECK(std::holds_alternative<WriteError>(EndMapWriter().write(plainWithVersion)));
 
     // A map of an END to come: refused as a newer END's, and the probe reads which END it needs.
     const std::string futureBytes =
@@ -298,8 +314,26 @@ TEST_CASE("Map format version: a newer map says which END release reads it") {
     // A version 2 file an END build of before 18/12/2026 wrote, without the column: still read; the probe says nothing.
     const std::string olderBytes =
         changedFile(*clipBytes, "ALTER TABLE map_info DROP COLUMN minimum_end_version; VACUUM;");
+    const std::string olderBytesBeforeRead = olderBytes;
     CHECK(valueOf<MapContent>(EndMapReader().read(olderBytes)) == clipMapContent);
     CHECK_FALSE(formatVersionProbe.minimumEndVersion(olderBytes).has_value());
+    // Reading changes nothing in the file.
+    CHECK(olderBytes == olderBytesBeforeRead);
+    // A version 2 file of the first build with the column (it added the column with ALTER TABLE): still read.
+    const std::string alteredBytes = changedFile(olderBytes,
+                                                 "ALTER TABLE map_info ADD COLUMN minimum_end_version TEXT NOT NULL "
+                                                 "DEFAULT ''; UPDATE map_info SET minimum_end_version = '0.1.6';");
+    CHECK(valueOf<MapContent>(EndMapReader().read(alteredBytes)) == clipMapContent);
+    CHECK(formatVersionProbe.minimumEndVersion(alteredBytes) == "0.1.6");
+    // A value of another storage type than text: refused by the reader, not shown by the probe.
+    const auto numberResult =
+        EndMapReader().read(changedFile(*clipBytes, "UPDATE map_info SET minimum_end_version = 16;"));
+    const auto* numberError = std::get_if<ReadError>(&numberResult);
+    REQUIRE(numberError != nullptr);
+    CHECK(numberError->readErrorKind == ReadErrorKind::badValue);
+    CHECK_FALSE(formatVersionProbe
+                    .minimumEndVersion(changedFile(futureBytes, "UPDATE map_info SET minimum_end_version = 16;"))
+                    .has_value());
     // A version 1 file with the column: not the format's.
     const auto plainWithColumn = EndMapReader().read(
         changedFile(*plainBytes, "ALTER TABLE map_info ADD COLUMN minimum_end_version TEXT NOT NULL DEFAULT '';"));

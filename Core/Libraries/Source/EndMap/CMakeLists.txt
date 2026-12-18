@@ -30,6 +30,7 @@ add_library(end_map STATIC
     src/map_animation_files.cpp
     src/map_asset_file_name.cpp
     src/minimum_end_version_column.cpp
+    src/database_image.cpp
     src/w3d_animation_file_checker.cpp
 )
 target_include_directories(end_map PUBLIC include PRIVATE src)

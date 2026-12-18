@@ -20,6 +20,6 @@ namespace end_map {
                       return left.name < right.name;
                   });
         const FormatVersionRule formatVersionRule;
-        mapContent.mapInfo.formatVersion = formatVersionRule.requiredVersion(mapContent);
+        formatVersionRule.applyTo(mapContent);
     }
 }
