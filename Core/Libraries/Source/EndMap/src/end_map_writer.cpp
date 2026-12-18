@@ -2,6 +2,8 @@
 
 #include "end_map/content_checker.h"
 #include "end_map/format.h"
+#include "end_map/format_version_rule.h"
+#include "minimum_end_version_column.h"
 #include "schema.h"
 
 #include <fstream>
@@ -51,6 +53,17 @@ namespace end_map {
                 }
                 return true;
             });
+            // END @feature fnc12 18/12/2026 A file of a newer format version says which END reads it, for an END too
+            // old for it (MinimumEndVersionColumn); a version 1 file has no such column.
+            const FormatVersionRule formatVersionRule;
+            const std::string_view minimumEndVersion =
+                formatVersionRule.minimumEndVersion(mapContent.mapInfo.formatVersion);
+            if (!minimumEndVersion.empty()) {
+                const MinimumEndVersionColumn minimumEndVersionColumn;
+                if (connection == nullptr || !minimumEndVersionColumn.add(*connection, minimumEndVersion)) {
+                    return WriteError{"not written: SQLite could not add map_info.minimum_end_version"};
+                }
+            }
             storage.vacuum();
             // sqlite_orm has no serialize: the one C API call of the writer.
             sqlite3_int64 size = 0;

@@ -94,3 +94,12 @@ TEST_CASE("END menu text: a map of a newer END says so") {
     CHECK(endMenuText.mapNeedsNewerEnd(true) ==
           L"\x043D\x0443\x0436\x043D\x0430 \x043D\x043E\x0432\x0430\x044F \x0432\x0435\x0440\x0441\x0438\x044F END");
 }
+
+// END @feature fnc12 18/12/2026 The same when the map's file says which END it needs.
+TEST_CASE("END menu text: a map of a newer END says which END it needs") {
+    const EndMenuText endMenuText;
+    CHECK(endMenuText.mapNeedsEnd(L"0.1.6", false) == L"needs END 0.1.6 or newer");
+    // "нужна END 0.1.6 или новее".
+    CHECK(endMenuText.mapNeedsEnd(L"0.1.6", true) ==
+          L"\x043D\x0443\x0436\x043D\x0430 END 0.1.6 \x0438\x043B\x0438 \x043D\x043E\x0432\x0435\x0435");
+}

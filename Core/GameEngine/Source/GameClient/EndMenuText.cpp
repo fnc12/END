@@ -85,6 +85,14 @@ std::wstring_view EndMenuText::mapNeedsNewerEnd(bool russian) const {
     return L"needs a newer END";
 }
 
+std::wstring EndMenuText::mapNeedsEnd(std::wstring_view version, bool russian) const {
+    // "нужна END 0.1.6 или новее" in Russian.
+    std::wstring text(russian ? L"\x043D\x0443\x0436\x043D\x0430 END " : L"needs END ");
+    text.append(version);
+    text.append(russian ? L" \x0438\x043B\x0438 \x043D\x043E\x0432\x0435\x0435" : L" or newer");
+    return text;
+}
+
 bool EndMenuText::isMenuCase(std::wstring_view text) const {
     for (const wchar_t character: text) {
         const bool latinLower = character >= L'a' && character <= L'z';
