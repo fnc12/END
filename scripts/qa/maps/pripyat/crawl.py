@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Pripyat V3's crawl (END @feature fnc12 17/12/2026): the map content that lets the basic rifle and rocket infantry
-of the three factions lie down and crawl, made from this machine's Zero Hour data when the map is built.
+"""Pripyat V3's crawl: the map content that lets the basic rifle and rocket infantry of every general of the three
+factions lie down and crawl, made from this machine's Zero Hour data when the map is built.
 
     crawl.py <Zero Hour data> <Generals data> <out folder>
 
@@ -13,7 +13,7 @@ speed, half damage, the toggle):
   command sets get its button in slot 9, free in all of them).
 - SpecialAbilityEndCrawl (SPECIAL_END_PRONE_STANCE) and its button "Go Prone" (hotkey P), in slot 5 of every command
   set of the units below (free in all of them); greyed out until the upgrade is done, pressed while lying.
-- The units (UNITS): each gets a SpecialAbility module and a ProneStanceUpdate (AddModule), and its Draw module
+- The units (CrawlContent.basic_infantry: the first two infantry of every barracks): each gets a SpecialAbility module and a ProneStanceUpdate (AddModule), and its Draw module
   (ExtendModule ModuleTag_01) a prone twin of each of its condition states: lying, crawling (MOVING), aiming and
   firing (USING_WEAPON_* / FIRING_*), dying lying (DYING; the flying deaths stay the game's), and the get-down and
   get-up transitions from and to each of the unit's transition keys. A twin has PRONE added to its retail state's
@@ -30,26 +30,18 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "..", "..", "tooling", "w3d"))
 import prone  # noqa: E402
 
-# The basic rifle and rocket infantry of the three factions and of their generals (Generals Challenge and boss units
-# are not playable in skirmish; the Infantry general has a Mini-Gunner instead of a Red Guard).
-UNITS = [
-    "AmericaInfantryRanger", "AirF_AmericaInfantryRanger", "Lazr_AmericaInfantryRanger", "SupW_AmericaInfantryRanger",
-    "AmericaInfantryMissileDefender", "AirF_AmericaInfantryMissileDefender", "Lazr_AmericaInfantryMissileDefender",
-    "SupW_AmericaInfantryMissileDefender",
-    "ChinaInfantryRedguard", "Nuke_ChinaInfantryRedguard", "Tank_ChinaInfantryRedguard",
-    "ChinaInfantryTankHunter", "Infa_ChinaInfantryTankHunter", "Nuke_ChinaInfantryTankHunter",
-    "Tank_ChinaInfantryTankHunter",
-    "GLAInfantryRebel", "Chem_GLAInfantryRebel", "Demo_GLAInfantryRebel", "Slth_GLAInfantryRebel",
-    "GLAInfantryTunnelDefender", "Chem_GLAInfantryTunnelDefender", "Demo_GLAInfantryTunnelDefender",
-    "Slth_GLAInfantryTunnelDefender",
-]
+# The barracks of the three factions and of their generals (Generals Challenge and boss units are not playable in
+# skirmish). The units of the crawl are the first two infantry each of them builds (CrawlContent.basic_infantry): the
+# basic rifle and rocket infantry of every general (the Infantry general's Mini-Gunner instead of a Red Guard).
 BARRACKS = [
     "AmericaBarracks", "AirF_AmericaBarracks", "Lazr_AmericaBarracks", "SupW_AmericaBarracks",
     "ChinaBarracks", "Infa_ChinaBarracks", "Nuke_ChinaBarracks", "Tank_ChinaBarracks",
     "GLABarracks", "Chem_GLABarracks", "Demo_GLABarracks", "Slth_GLABarracks",
 ]
-# Their skeletons: AIRngr (Ranger), NITHnt (Missile Defender), NICnsc (Red Guard), NIMsst (Tank Hunter), UIRgrd
-# (Rebel), UITunF (RPG Trooper); six clips each.
+# Their slots in the barracks' command set.
+BASIC_INFANTRY_SLOTS = (1, 2)
+# Their skeletons: AIRngr (Ranger), NITHnt (Missile Defender), NICnsc (Red Guard and Mini-Gunner), NIMsst (Tank
+# Hunter), UIRgrd (Rebel), UITunF (RPG Trooper); six clips each.
 SKELETON_COUNT = 6
 UPGRADE = "Upgrade_EndCrawlTraining"
 SPECIAL_POWER = "SpecialAbilityEndCrawl"
@@ -63,7 +55,8 @@ STRINGS = {
     "UPGRADE:EndCrawlTraining": "Crawl Drill",
     "CONTROLBAR:EndUpgradeCrawlTraining": "Crawl &Drill",
     "CONTROLBAR:EndTooltipUpgradeCrawlTraining":
-        "Rangers, Missile Defenders, Red Guards, Tank Hunters, Rebels and RPG Troopers learn to lie down and crawl.",
+        "Rangers, Missile Defenders, Red Guards, Mini-Gunners, Tank Hunters, Rebels and RPG Troopers learn to lie down and "
+        "crawl.",
     "CONTROLBAR:EndCrawl": "Go &Prone",
     "CONTROLBAR:EndTooltipCrawl":
         "Lie down: half speed, half the damage taken, still fires. Press again to stand up.",
@@ -130,7 +123,7 @@ class GameFiles:
 
 
 class IniBlocks:
-    """The game's top-level INI blocks (Object, CommandSet) by kind and name: their lines."""
+    """The game's top-level INI blocks (Object, CommandSet, CommandButton) by kind and name: their lines."""
 
     OPENERS = ("ConditionState", "DefaultConditionState", "TransitionState", "Prerequisites", "ArmorSet",
                "WeaponSet", "UnitSpecificSounds", "UnitSpecificFX", "AddModule", "ReplaceModule",
@@ -138,7 +131,7 @@ class IniBlocks:
 
     def __init__(self, game_files):
         self.blocks = {}
-        for name in game_files.names("data\\ini\\object\\") + ["data\\ini\\commandset.ini"]:
+        for name in game_files.names("data\\ini\\object\\") + ["data\\ini\\commandset.ini", "data\\ini\\commandbutton.ini"]:
             if name.endswith(".ini"):
                 self.read(game_files.find(name).decode("latin-1").splitlines())
 
@@ -157,7 +150,7 @@ class IniBlocks:
     def read(self, lines):
         i = 0
         while i < len(lines):
-            match = re.match(r"^(Object|CommandSet)\s+(\S+)", lines[i])
+            match = re.match(r"^(Object|CommandSet|CommandButton)\s+(\S+)", lines[i])
             if not match:
                 i += 1
                 continue
@@ -267,7 +260,36 @@ class CrawlContent:
     def __init__(self, zero_hour_data, generals_data):
         self.game_files = GameFiles(zero_hour_data, generals_data)
         self.ini_blocks = IniBlocks(self.game_files)
-        self.draw_modules = {unit: DrawModule(self.ini_blocks.get("Object", unit), DRAW_TAG) for unit in UNITS}
+        self.units = self.basic_infantry()
+        self.draw_modules = {unit: DrawModule(self.ini_blocks.get("Object", unit), DRAW_TAG) for unit in self.units}
+
+    def basic_infantry(self):
+        """The units of the crawl: the objects of the first two buttons (BASIC_INFANTRY_SLOTS) of every barracks' own
+        command set, in the order of BARRACKS."""
+        units = []
+        for barracks in BARRACKS:
+            command_set = self.command_sets(barracks, "Barracks")[0]
+            for line in self.ini_blocks.get("CommandSet", command_set)[1:-1]:
+                text = IniBlocks.strip(line)
+                if not text:
+                    continue
+                number, button = [part.strip() for part in text.split("=", 1)]
+                if int(number) not in BASIC_INFANTRY_SLOTS:
+                    continue
+                unit = self.button_field(button, "Object")
+                if unit is None or unit in units:
+                    raise SystemExit("slot %s of %s builds no new unit" % (number, command_set))
+                units.append(unit)
+        if len(units) != len(BARRACKS) * len(BASIC_INFANTRY_SLOTS):
+            raise SystemExit("not two basic infantry in every barracks: %s" % units)
+        return units
+
+    def button_field(self, button, name):
+        for line in self.ini_blocks.get("CommandButton", button):
+            match = re.match(r"^" + name + r"\s*=\s*(\S+)", IniBlocks.strip(line))
+            if match:
+                return match.group(1)
+        return None
 
     @staticmethod
     def clip_prefix(skeleton):
@@ -287,7 +309,7 @@ class CrawlContent:
         os.makedirs(work, exist_ok=True)
         written = []
         done = set()
-        for unit in UNITS:
+        for unit in self.units:
             draw = self.draw_modules[unit]
             skeleton = draw.skeleton()
             if skeleton.lower() in done:
@@ -400,7 +422,7 @@ class CrawlContent:
     def map_ini(self):
         lines = [
             "",
-            ";;;;;;;;;;;;;; END: the crawl (END @feature fnc12 17/12/2026, scripts/qa/maps/pripyat/crawl.py)",
+            ";;;;;;;;;;;;;; END: the crawl (scripts/qa/maps/pripyat/crawl.py)",
             "",
             "Upgrade " + UPGRADE,
             "  DisplayName = UPGRADE:EndCrawlTraining",
@@ -443,12 +465,12 @@ class CrawlContent:
                 if name not in done:
                     done.add(name)
                     lines += self.command_set_override(name, BARRACKS_SLOT, UPGRADE_BUTTON) + [""]
-        for unit in UNITS:
+        for unit in self.units:
             for name in self.command_sets(unit):
                 if name not in done:
                     done.add(name)
                     lines += self.command_set_override(name, UNIT_SLOT, CRAWL_BUTTON) + [""]
-        for unit in UNITS:
+        for unit in self.units:
             lines += [
                 "Object " + unit,
                 "  AddModule ModuleTag_EndCrawl01",
