@@ -21,6 +21,7 @@
 #include "end_map/map_file_row.h"
 
 #include <map>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -42,12 +43,14 @@ class MountedMapFiles {
     // The bytes of the file at that path (case and separators aside), or null.
     const std::vector<char>* find(std::string_view path) const;
 
-    // The mounted paths as keys, for the log.
-    std::vector<std::string> keys() const;
+    using FilesByKey = std::map<std::string, std::vector<char>>;
+
+    // END @refactor fnc12 18/12/2026 The mounted paths as keys, in order: a view over the files, nothing copied.
+    std::ranges::keys_view<std::ranges::ref_view<const FilesByKey>> keys() const;
 
   private:
     // The key of a path, "" when it does not fit FileSystem::makePathKey's buffer.
     std::string keyOf(std::string_view path) const;
 
-    std::map<std::string, std::vector<char>> filesByKey;
+    FilesByKey filesByKey;
 };

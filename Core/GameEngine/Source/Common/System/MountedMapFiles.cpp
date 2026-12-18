@@ -58,10 +58,6 @@ const std::vector<char>* MountedMapFiles::find(std::string_view path) const {
     return &found->second;
 }
 
-std::vector<std::string> MountedMapFiles::keys() const {
-    std::vector<std::string> result;
-    for (const auto& [key, bytes]: this->filesByKey) {
-        result.push_back(key);
-    }
-    return result;
+std::ranges::keys_view<std::ranges::ref_view<const MountedMapFiles::FilesByKey>> MountedMapFiles::keys() const {
+    return std::views::keys(this->filesByKey);
 }
