@@ -63,6 +63,7 @@
 #include "Common/EndMapSource.h"
 #include "end_map/content_digester.h"
 #include "end_map/format.h"
+#include "GameClient/EndMenuText.h"
 #include "end_map/format_version_probe.h"
 #include "end_map/map_file_names.h"
 #include "end_map/map_string_labels.h"
@@ -529,7 +530,18 @@ Bool MapCache::addMapOfNewerEnd(const AsciiString& fileName, const AsciiString& 
     mapMetaData.title.translate(AsciiString(std::string(path).c_str()));
     mapMetaData.m_displayName = mapMetaData.title;
     mapMetaData.m_displayName.concat(L" - ");
-    mapMetaData.m_displayName.concat(TheGameText->fetch("GUI:EndMapNeedsNewerEnd"));
+    // END @feature fnc12 18/12/2026 Which END it needs, when its file says it ("needs END 0.1.6 or newer"), in the
+    // language of the label it replaces (GameText decides END's menu language).
+    const UnicodeString needsNewerEnd = TheGameText->fetch("GUI:EndMapNeedsNewerEnd");
+    const std::optional<std::string> minimumEndVersion = formatVersionProbe.minimumEndVersion(*bytes);
+    if (minimumEndVersion.has_value()) {
+        const EndMenuText endMenuText;
+        const std::wstring version(minimumEndVersion->begin(), minimumEndVersion->end());
+        const bool russian = endMenuText.isRussianText(needsNewerEnd.str());
+        mapMetaData.m_displayName.concat(endMenuText.mapNeedsEnd(version, russian).c_str());
+    } else {
+        mapMetaData.m_displayName.concat(needsNewerEnd);
+    }
     const std::optional<std::int64_t> version = formatVersionProbe.fileVersion(*bytes);
     fprintf(stderr,
             "[MapCache] '%s' needs a newer END: END map format version %d, this END reads up to %d\n",

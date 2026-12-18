@@ -56,6 +56,9 @@ class EndMenuText {
     // END @feature fnc12 17/12/2026 GUI:EndMapNeedsNewerEnd, after the name of a map of a newer END in the map lists (its
     // format version is newer than this build reads, end_map::FormatVersionRule): listed, not playable.
     std::wstring_view mapNeedsNewerEnd(bool russian) const;
+    // END @feature fnc12 18/12/2026 Instead of it when the map's file says which END it needs
+    // (end_map::FormatVersionProbe::minimumEndVersion, "0.1.6"): "needs END 0.1.6 or newer".
+    std::wstring mapNeedsEnd(std::wstring_view version, bool russian) const;
 
     // END @feature fnc12 15/12/2026 The main menu's line about a newer END (GameClient/UpdateNoticeLine.h), the owner's
     // wording: "END 0.1.5 is available - download". Not in capitals: it is a link under the version, not a menu button.

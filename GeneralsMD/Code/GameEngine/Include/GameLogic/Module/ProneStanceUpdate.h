@@ -71,24 +71,24 @@ class ProneStanceUpdate : public SpecialPowerUpdateModule {
     const SpecialPowerTemplate* getSpecialPowerTemplate() const;
 
     // SpecialPowerUpdateInterface
-    virtual Bool initiateIntentToDoSpecialPower(const SpecialPowerTemplate* specialPowerTemplate,
-                                                const Object* targetObject,
-                                                const Coord3D* targetPosition,
-                                                const Waypoint* waypoint,
-                                                UnsignedInt commandOptions) override;
-    virtual Bool isSpecialAbility() const override;
-    virtual Bool isSpecialPower() const override;
-    virtual Bool isActive() const override;
-    virtual SpecialPowerUpdateInterface* getSpecialPowerUpdateInterface() override;
-    virtual CommandOption getCommandOption() const override;
-    virtual Bool isPowerCurrentlyInUse(const CommandButton* commandButton = nullptr) const override;
-    virtual Bool doesSpecialPowerHaveOverridableDestinationActive() const override;
-    virtual Bool doesSpecialPowerHaveOverridableDestination() const override;
-    virtual void setSpecialPowerOverridableDestination(const Coord3D* location) override;
+    Bool initiateIntentToDoSpecialPower(const SpecialPowerTemplate* specialPowerTemplate,
+                                        const Object* targetObject,
+                                        const Coord3D* targetPosition,
+                                        const Waypoint* waypoint,
+                                        UnsignedInt commandOptions) override;
+    Bool isSpecialAbility() const override;
+    Bool isSpecialPower() const override;
+    Bool isActive() const override;
+    SpecialPowerUpdateInterface* getSpecialPowerUpdateInterface() override;
+    CommandOption getCommandOption() const override;
+    Bool isPowerCurrentlyInUse(const CommandButton* commandButton = nullptr) const override;
+    Bool doesSpecialPowerHaveOverridableDestinationActive() const override;
+    Bool doesSpecialPowerHaveOverridableDestination() const override;
+    void setSpecialPowerOverridableDestination(const Coord3D* location) override;
 
-    virtual UpdateSleepTime update() override;
+    UpdateSleepTime update() override;
     // A unit lying down may still be disabled (EMP, a hacker): it keeps lying, so the update runs.
-    virtual DisabledMaskType getDisabledTypesToProcess() const override;
+    DisabledMaskType getDisabledTypesToProcess() const override;
 
   private:
     void goProne();

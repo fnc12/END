@@ -9,12 +9,14 @@
 #include "end_map/end_map_reader.h"
 #include "end_map/end_map_writer.h"
 #include "end_map/format.h"
+#include "end_map/format_version_probe.h"
 #include "end_map/format_version_rule.h"
 #include "end_map/map_animation_files.h"
 #include "end_map/map_asset_file_name.h"
 #include "end_map/w3d_animation_file_checker.h"
 
 #include <catch2/catch_test_macros.hpp>
+#include <sqlite3.h>
 
 #include <algorithm>
 #include <filesystem>
@@ -209,4 +211,99 @@ TEST_CASE("Map format version: a map is the version its content needs, a newer o
     const auto* readError = std::get_if<ReadError>(&newerResult);
     REQUIRE(readError != nullptr);
     CHECK(readError->readErrorKind == ReadErrorKind::unsupportedVersion);
+}
+
+namespace {
+    // END @feature fnc12 18/12/2026 An END map file changed with SQL, as a newer END (or a damaged file) would have it.
+    std::string changedFile(const std::string& bytes, const std::string& sql) {
+        sqlite3* connection = nullptr;
+        REQUIRE(sqlite3_open(":memory:", &connection) == SQLITE_OK);
+        const auto size = sqlite3_int64(bytes.size());
+        auto* copy = static_cast<unsigned char*>(sqlite3_malloc64(sqlite3_uint64(size)));
+        REQUIRE(copy != nullptr);
+        std::copy(bytes.begin(), bytes.end(), copy);
+        REQUIRE(sqlite3_deserialize(connection,
+                                    "main",
+                                    copy,
+                                    size,
+                                    size,
+                                    SQLITE_DESERIALIZE_FREEONCLOSE | SQLITE_DESERIALIZE_RESIZEABLE) == SQLITE_OK);
+        char* errorMessage = nullptr;
+        const int result = sqlite3_exec(connection, sql.c_str(), nullptr, nullptr, &errorMessage);
+        INFO((errorMessage != nullptr ? errorMessage : ""));
+        sqlite3_free(errorMessage);
+        REQUIRE(result == SQLITE_OK);
+        sqlite3_int64 changedSize = 0;
+        unsigned char* image = sqlite3_serialize(connection, "main", &changedSize, 0);
+        REQUIRE(image != nullptr);
+        std::string changed(reinterpret_cast<const char*>(image), std::size_t(changedSize));
+        sqlite3_free(image);
+        sqlite3_close(connection);
+        return changed;
+    }
+}
+
+// END @feature fnc12 18/12/2026 The owner's review of 18/12/2026: an END too old for a map says exactly which END the
+// map needs ("needs END 0.1.6 or newer"), so a map of a newer format version carries that release next to its
+// format version (map_info.minimum_end_version).
+TEST_CASE("Map format version: a newer map says which END release reads it") {
+    const FormatVersionRule formatVersionRule;
+    CHECK(formatVersionRule.minimumEndVersion(Format::firstVersion).empty());
+    CHECK(formatVersionRule.minimumEndVersion(FormatVersionRule::mapAnimationsVersion) == "0.1.6");
+    CHECK(formatVersionRule.minimumEndVersion(Format::version + 1).empty());
+
+    const FormatVersionProbe formatVersionProbe;
+    // Version 1: no such column, the file as before.
+    const auto plainWritten = EndMapWriter().write(fullContent());
+    const auto* plainBytes = std::get_if<std::string>(&plainWritten);
+    REQUIRE(plainBytes != nullptr);
+    CHECK_FALSE(formatVersionProbe.minimumEndVersion(*plainBytes).has_value());
+
+    // Version 2: "0.1.6", read back by the reader (which checks it) and by the probe.
+    MapContent clipMapContent = fullContent();
+    const MapAnimationFiles mapAnimationFiles;
+    mapAnimationFiles.addTo(clipMapContent, {{"art/w3d/endprone.w3d", animationFile("ENDPRONE")}});
+    const auto clipWritten = EndMapWriter().write(clipMapContent);
+    const auto* clipBytes = std::get_if<std::string>(&clipWritten);
+    REQUIRE(clipBytes != nullptr);
+    CHECK(formatVersionProbe.minimumEndVersion(*clipBytes) == "0.1.6");
+    CHECK(valueOf<MapContent>(EndMapReader().read(*clipBytes)) == clipMapContent);
+
+    // A map of an END to come: refused as a newer END's, and the probe reads which END it needs.
+    const std::string futureBytes =
+        changedFile(*clipBytes,
+                    "UPDATE map_info SET minimum_end_version = '0.2.0'; PRAGMA user_version = " +
+                        std::to_string(Format::version + 1) + ";");
+    CHECK(formatVersionProbe.isOfNewerEnd(futureBytes));
+    CHECK(formatVersionProbe.minimumEndVersion(futureBytes) == "0.2.0");
+    const auto futureResult = EndMapReader().read(futureBytes);
+    const auto* futureError = std::get_if<ReadError>(&futureResult);
+    REQUIRE(futureError != nullptr);
+    CHECK(futureError->readErrorKind == ReadErrorKind::unsupportedVersion);
+    // Text that is not a version is not shown.
+    CHECK_FALSE(formatVersionProbe
+                    .minimumEndVersion(changedFile(futureBytes, "UPDATE map_info SET minimum_end_version = '0.2.0 x';"))
+                    .has_value());
+    CHECK_FALSE(formatVersionProbe
+                    .minimumEndVersion(changedFile(futureBytes, "UPDATE map_info SET minimum_end_version = '1.2';"))
+                    .has_value());
+
+    // Another release than the version's own: refused, one content has one file.
+    const auto otherResult =
+        EndMapReader().read(changedFile(*clipBytes, "UPDATE map_info SET minimum_end_version = '0.1.7';"));
+    const auto* otherError = std::get_if<ReadError>(&otherResult);
+    REQUIRE(otherError != nullptr);
+    CHECK(otherError->readErrorKind == ReadErrorKind::badValue);
+
+    // A version 2 file an END build of before 18/12/2026 wrote, without the column: still read; the probe says nothing.
+    const std::string olderBytes =
+        changedFile(*clipBytes, "ALTER TABLE map_info DROP COLUMN minimum_end_version; VACUUM;");
+    CHECK(valueOf<MapContent>(EndMapReader().read(olderBytes)) == clipMapContent);
+    CHECK_FALSE(formatVersionProbe.minimumEndVersion(olderBytes).has_value());
+    // A version 1 file with the column: not the format's.
+    const auto plainWithColumn = EndMapReader().read(
+        changedFile(*plainBytes, "ALTER TABLE map_info ADD COLUMN minimum_end_version TEXT NOT NULL DEFAULT '';"));
+    const auto* plainWithColumnError = std::get_if<ReadError>(&plainWithColumn);
+    REQUIRE(plainWithColumnError != nullptr);
+    CHECK(plainWithColumnError->readErrorKind == ReadErrorKind::schemaMismatch);
 }

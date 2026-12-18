@@ -164,24 +164,24 @@ class ModuleData : public Snapshot {
     static Module* friend_newModuleInstance(Thing* thing, const ModuleData* moduleData) {                              \
         return newInstance(cls)(thing, moduleData);                                                                    \
     }                                                                                                                  \
-    virtual NameKeyType getModuleNameKey() const override {                                                            \
+    NameKeyType getModuleNameKey() const override {                                                                    \
         static NameKeyType nk = NAMEKEY(#cls);                                                                         \
         return nk;                                                                                                     \
     }                                                                                                                  \
                                                                                                                        \
   protected:                                                                                                           \
-    virtual void crc(Xfer* xfer) override;                                                                             \
-    virtual void xfer(Xfer* xfer) override;                                                                            \
-    virtual void loadPostProcess() override;
+    void crc(Xfer* xfer) override;                                                                                     \
+    void xfer(Xfer* xfer) override;                                                                                    \
+    void loadPostProcess() override;
 
 // ------------------------------------------------------------------------------------------------
 // For the creation of abstract module classes
 // ------------------------------------------------------------------------------------------------
 #define MAKE_STANDARD_MODULE_MACRO_ABC(cls)                                                                            \
   protected:                                                                                                           \
-    virtual void crc(Xfer* xfer) override;                                                                             \
-    virtual void xfer(Xfer* xfer) override;                                                                            \
-    virtual void loadPostProcess() override;
+    void crc(Xfer* xfer) override;                                                                                     \
+    void xfer(Xfer* xfer) override;                                                                                    \
+    void loadPostProcess() override;
 
 //-------------------------------------------------------------------------------------------------
 // only use this macro for an ABC. for a real class, use MAKE_STANDARD_MODULE_MACRO_WITH_MODULE_DATA.
@@ -251,9 +251,9 @@ class Module : public MemoryPoolObject, public Snapshot {
         return m_moduleData;
     }
 
-    virtual void crc(Xfer* xfer) override;
-    virtual void xfer(Xfer* xfer) override;
-    virtual void loadPostProcess() override;
+    void crc(Xfer* xfer) override;
+    void xfer(Xfer* xfer) override;
+    void loadPostProcess() override;
 
   private:
     const ModuleData* m_moduleData;
@@ -288,9 +288,9 @@ class ObjectModule : public Module {
         return m_object;
     }
 
-    virtual void crc(Xfer* xfer) override;
-    virtual void xfer(Xfer* xfer) override;
-    virtual void loadPostProcess() override;
+    void crc(Xfer* xfer) override;
+    void xfer(Xfer* xfer) override;
+    void loadPostProcess() override;
 
   private:
     // it shouldn't be legal for subclasses to ever modify this, only to look at it;
@@ -325,9 +325,9 @@ class DrawableModule : public Module {
         return m_drawable;
     }
 
-    virtual void crc(Xfer* xfer) override;
-    virtual void xfer(Xfer* xfer) override;
-    virtual void loadPostProcess() override;
+    void crc(Xfer* xfer) override;
+    void xfer(Xfer* xfer) override;
+    void loadPostProcess() override;
 
   private:
     // it shouldn't be legal for subclasses to ever modify this, only to look at it;

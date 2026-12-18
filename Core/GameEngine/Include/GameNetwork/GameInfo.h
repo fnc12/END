@@ -405,9 +405,9 @@ class SkirmishGameInfo : public GameInfo, public Snapshot {
 
   protected:
     // snapshot methods
-    virtual void crc(Xfer* xfer) override;
-    virtual void xfer(Xfer* xfer) override;
-    virtual void loadPostProcess() override;
+    void crc(Xfer* xfer) override;
+    void xfer(Xfer* xfer) override;
+    void loadPostProcess() override;
 
   public:
     SkirmishGameInfo() {
@@ -415,7 +415,7 @@ class SkirmishGameInfo : public GameInfo, public Snapshot {
             setSlotPointer(i, &m_skirmishSlot[i]);
         }
     }
-    virtual ~SkirmishGameInfo() override {}
+    ~SkirmishGameInfo() override {}
 };
 
 extern SkirmishGameInfo* TheSkirmishGameInfo;

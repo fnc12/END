@@ -335,7 +335,7 @@ class W3DModelDrawModuleData : public ModuleData {
     Bool isBeingExtended = false;
 
     W3DModelDrawModuleData();
-    virtual ~W3DModelDrawModuleData() override;
+    ~W3DModelDrawModuleData() override;
     void validateStuffForTimeAndWeather(const Drawable* draw, Bool night, Bool snowy) const;
     static void buildFieldParse(MultiIniFieldParse& p);
     AsciiString getBestModelNameForWB(const ModelConditionFlags& c) const;
@@ -346,10 +346,10 @@ class W3DModelDrawModuleData : public ModuleData {
 #endif
 
     // ugh, hack
-    virtual const W3DModelDrawModuleData* getAsW3DModelDrawModuleData() const override {
+    const W3DModelDrawModuleData* getAsW3DModelDrawModuleData() const override {
         return this;
     }
-    virtual StaticGameLODLevel getMinimumRequiredGameLOD() const override {
+    StaticGameLODLevel getMinimumRequiredGameLOD() const override {
         return m_minLODRequired;
     }
     // END @feature fnc12 07/12/2026 (Module.h)
@@ -374,9 +374,9 @@ class W3DModelDrawModuleData : public ModuleData {
     void removeConditionSet(const ModelConditionFlags& conditionsYes);
 
   public:
-    virtual void crc(Xfer* xfer) override;
-    virtual void xfer(Xfer* xfer) override;
-    virtual void loadPostProcess() override;
+    void crc(Xfer* xfer) override;
+    void xfer(Xfer* xfer) override;
+    void loadPostProcess() override;
 };
 
 //-------------------------------------------------------------------------------------------------
@@ -397,81 +397,78 @@ class W3DModelDraw : public DrawModule, public ObjectDrawInterface {
     // virtual destructor prototype provided by memory pool declaration
 
     /// preloading assets
-    virtual void preloadAssets(TimeOfDay timeOfDay) override;
+    void preloadAssets(TimeOfDay timeOfDay) override;
 
     /// the draw method
-    virtual void doDrawModule(const Matrix3D* transformMtx) override;
-    virtual void setShadowsEnabled(Bool enable) override;
-    virtual void
-    releaseShadows() override;  ///< frees all shadow resources used by this module - used by Options screen.
-    virtual void
-    allocateShadows() override;  ///< create shadow resources if not already present. Used by Options screen.
+    void doDrawModule(const Matrix3D* transformMtx) override;
+    void setShadowsEnabled(Bool enable) override;
+    void releaseShadows() override;  ///< frees all shadow resources used by this module - used by Options screen.
+    void allocateShadows() override;  ///< create shadow resources if not already present. Used by Options screen.
 
     // GeneralsX @feature Olcay Seygan / Ilyas Akin 08/10/2026 Model shadow handover to tree buffer
     Bool registerModelShadow(void);  ///< hand this model's shape to the tree buffer to cast; TRUE if it took it
     void unregisterModelShadow(void);  ///< take it back when the model changes or the drawable goes
 
 #if defined(RTS_DEBUG)
-    virtual void getRenderCost(RenderCost& rc) const override;  ///< estimates the render cost of this draw module
+    void getRenderCost(RenderCost& rc) const override;  ///< estimates the render cost of this draw module
     void getRenderCostRecursive(RenderCost& rc, RenderObjClass* robj) const;
 #endif
 
-    virtual void setFullyObscuredByShroud(Bool fullyObscured) override;
-    virtual void setTerrainDecal(TerrainDecalType type) override;
+    void setFullyObscuredByShroud(Bool fullyObscured) override;
+    void setTerrainDecal(TerrainDecalType type) override;
 
-    virtual Bool isVisible() const override;
-    virtual void reactToTransformChange(const Matrix3D* oldMtx, const Coord3D* oldPos, Real oldAngle) override;
-    virtual void reactToGeometryChange() override {}
+    Bool isVisible() const override;
+    void reactToTransformChange(const Matrix3D* oldMtx, const Coord3D* oldPos, Real oldAngle) override;
+    void reactToGeometryChange() override {}
 
     // this method must ONLY be called from the client, NEVER From the logic, not even indirectly.
     // END @feature fnc12 17/12/2026 (DrawModule.h)
     AsciiString clientOnly_getCurrentAnimationName() const override;
-    virtual Bool
-    clientOnly_getRenderObjInfo(Coord3D* pos, Real* boundingSphereRadius, Matrix3D* transform) const override;
-    virtual Bool clientOnly_getRenderObjBoundBox(OBBoxClass* boundbox) const override;
-    virtual Bool clientOnly_getRenderObjBoneTransform(const AsciiString& boneName, Matrix3D* set_tm) const override;
-    virtual Int getPristineBonePositionsForConditionState(const ModelConditionFlags& condition,
-                                                          const char* boneNamePrefix,
-                                                          Int startIndex,
-                                                          Coord3D* positions,
-                                                          Matrix3D* transforms,
-                                                          Int maxBones) const override;
-    virtual Int getCurrentBonePositions(const char* boneNamePrefix,
-                                        Int startIndex,
-                                        Coord3D* positions,
-                                        Matrix3D* transforms,
-                                        Int maxBones) const override;
-    virtual Bool getCurrentWorldspaceClientBonePositions(const char* boneName, Matrix3D& transform) const override;
-    virtual Bool getProjectileLaunchOffset(const ModelConditionFlags& condition,
-                                           WeaponSlotType wslot,
-                                           Int specificBarrelToUse,
-                                           Matrix3D* launchPos,
-                                           WhichTurretType tur,
-                                           Coord3D* turretRotPos,
-                                           Coord3D* turretPitchPos = nullptr) const override;
-    virtual void updateProjectileClipStatus(UnsignedInt shotsRemaining, UnsignedInt maxShots, WeaponSlotType slot)
+    Bool clientOnly_getRenderObjInfo(Coord3D* pos, Real* boundingSphereRadius, Matrix3D* transform) const override;
+    Bool clientOnly_getRenderObjBoundBox(OBBoxClass* boundbox) const override;
+    Bool clientOnly_getRenderObjBoneTransform(const AsciiString& boneName, Matrix3D* set_tm) const override;
+    Int getPristineBonePositionsForConditionState(const ModelConditionFlags& condition,
+                                                  const char* boneNamePrefix,
+                                                  Int startIndex,
+                                                  Coord3D* positions,
+                                                  Matrix3D* transforms,
+                                                  Int maxBones) const override;
+    Int getCurrentBonePositions(const char* boneNamePrefix,
+                                Int startIndex,
+                                Coord3D* positions,
+                                Matrix3D* transforms,
+                                Int maxBones) const override;
+    Bool getCurrentWorldspaceClientBonePositions(const char* boneName, Matrix3D& transform) const override;
+    Bool getProjectileLaunchOffset(const ModelConditionFlags& condition,
+                                   WeaponSlotType wslot,
+                                   Int specificBarrelToUse,
+                                   Matrix3D* launchPos,
+                                   WhichTurretType tur,
+                                   Coord3D* turretRotPos,
+                                   Coord3D* turretPitchPos = nullptr) const override;
+    void updateProjectileClipStatus(UnsignedInt shotsRemaining, UnsignedInt maxShots, WeaponSlotType slot)
         override;  ///< This will do the show/hide work if ProjectileBoneFeedbackEnabled is set.
-    virtual void
+    void
     updateDrawModuleSupplyStatus(Int maxSupply,
                                  Int currentSupply) override;  ///< This will do visual feedback on Supplies carried
-    virtual void notifyDrawModuleDependencyCleared() override {
+    void notifyDrawModuleDependencyCleared() override {
     }  ///< if you were waiting for something before you drew, it's ready now
 
-    virtual void setHidden(Bool h) override;
-    virtual void replaceModelConditionState(const ModelConditionFlags& c) override;
-    virtual void replaceIndicatorColor(Color color) override;
+    void setHidden(Bool h) override;
+    void replaceModelConditionState(const ModelConditionFlags& c) override;
+    void replaceIndicatorColor(Color color) override;
 
     // END @feature fnc12 05/12/2026 The house colour to draw with for `color`, the owner's: the module's
     // NeutralHouseColor instead while the object belongs to the neutral player.
     Color houseColorFor(Color color) const;
-    virtual Bool handleWeaponFireFX(WeaponSlotType wslot,
-                                    Int specificBarrelToUse,
-                                    const FXList* fxl,
-                                    Real weaponSpeed,
-                                    const Coord3D* victimPos,
-                                    Real damageRadius) override;
-    virtual Int getBarrelCount(WeaponSlotType wslot) const override;
-    virtual void setSelectable(Bool selectable) override;  // Change the selectability of the model.
+    Bool handleWeaponFireFX(WeaponSlotType wslot,
+                            Int specificBarrelToUse,
+                            const FXList* fxl,
+                            Real weaponSpeed,
+                            const Coord3D* victimPos,
+                            Real damageRadius) override;
+    Int getBarrelCount(WeaponSlotType wslot) const override;
+    void setSelectable(Bool selectable) override;  // Change the selectability of the model.
 
     /**
 		This call says, "I want the current animation (if any) to take n frames to complete a single cycle".
@@ -479,35 +476,35 @@ class W3DModelDraw : public DrawModule, public ObjectDrawInterface {
 		"pad" frames at the start and/or end, but for now, we always just "stretch" the animation to fit.
 		Note that you must call this AFTER setting the condition codes.
 	*/
-    virtual void setAnimationLoopDuration(UnsignedInt numFrames) override;
+    void setAnimationLoopDuration(UnsignedInt numFrames) override;
 
     /**
 		similar to the above, but assumes that the current state is a "ONCE",
 		and is smart about transition states... if there is a transition state
 		"in between", it is included in the completion time.
 	*/
-    virtual void setAnimationCompletionTime(UnsignedInt numFrames) override;
+    void setAnimationCompletionTime(UnsignedInt numFrames) override;
 
     /**
 	  This call is used to pause or resume an animation.
 	*/
-    virtual void setPauseAnimation(Bool pauseAnim) override;
+    void setPauseAnimation(Bool pauseAnim) override;
 
     //Kris: Manually set a drawable's current animation to specific frame.
-    virtual void setAnimationFrame(int frame) override;
+    void setAnimationFrame(int frame) override;
 
-    virtual void updateSubObjects() override;
-    virtual void showSubObject(const AsciiString& name, Bool show) override;
+    void updateSubObjects() override;
+    void showSubObject(const AsciiString& name, Bool show) override;
 
 #ifdef ALLOW_ANIM_INQUIRIES
     // srj sez: not sure if this is a good idea, for net sync reasons...
     virtual Real getAnimationScrubScalar() const;
 #endif
 
-    virtual ObjectDrawInterface* getObjectDrawInterface() override {
+    ObjectDrawInterface* getObjectDrawInterface() override {
         return this;
     }
-    virtual const ObjectDrawInterface* getObjectDrawInterface() const override {
+    const ObjectDrawInterface* getObjectDrawInterface() const override {
         return this;
     }
 
@@ -515,12 +512,11 @@ class W3DModelDraw : public DrawModule, public ObjectDrawInterface {
     RenderObjClass* getRenderObject() {
         return m_renderObject;
     }
-    virtual Bool
-    updateBonesForClientParticleSystems() override;  ///< this will reposition particle systems on the fly ML
+    Bool updateBonesForClientParticleSystems() override;  ///< this will reposition particle systems on the fly ML
 
-    virtual void onDrawableBoundToObject() override;
-    virtual void setTerrainDecalSize(Real x, Real y) override;
-    virtual void setTerrainDecalOpacity(Real o) override;
+    void onDrawableBoundToObject() override;
+    void setTerrainDecalSize(Real x, Real y) override;
+    void setTerrainDecalOpacity(Real o) override;
 
   protected:
     virtual void onRenderObjRecreated() {};
