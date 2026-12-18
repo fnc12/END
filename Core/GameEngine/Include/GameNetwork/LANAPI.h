@@ -62,7 +62,7 @@ struct LANMessage;
  */
 class LANAPIInterface : public SubsystemInterface {
   public:
-    virtual ~LANAPIInterface() override {};
+    ~LANAPIInterface() override {};
 
     virtual void setIsActive(Bool isActive) = 0;  ///< Tell TheLAN whether or not the app is active.
 
@@ -288,72 +288,72 @@ static_assert(sizeof(LANMessage) <= MAX_LANAPI_PACKET_SIZE,
 class LANAPI : public LANAPIInterface {
   public:
     LANAPI();
-    virtual ~LANAPI() override;
+    ~LANAPI() override;
 
-    virtual void init() override;  ///< Initialize or re-initialize the instance
-    virtual void reset() override;  ///< reset the logic system
-    virtual void update() override;  ///< update the world
+    void init() override;  ///< Initialize or re-initialize the instance
+    void reset() override;  ///< reset the logic system
+    void update() override;  ///< update the world
 
-    virtual void setIsActive(Bool isActive) override;  ///< tell TheLAN whether or not
+    void setIsActive(Bool isActive) override;  ///< tell TheLAN whether or not
 
     // Request functions generate network traffic
-    virtual void RequestLocations() override;  ///< Request everybody to respond with where they are
-    virtual void RequestGameJoin(LANGameInfo* game, UnsignedInt ip = 0) override;  ///< Request to join a game
-    virtual void
+    void RequestLocations() override;  ///< Request everybody to respond with where they are
+    void RequestGameJoin(LANGameInfo* game, UnsignedInt ip = 0) override;  ///< Request to join a game
+    void
     RequestGameJoinDirectConnect(UnsignedInt ipaddress) override;  ///< Request to join a game at an IP address
-    virtual void RequestGameLeave() override;  ///< Tell everyone we're leaving
-    virtual void RequestAccept() override;  ///< Indicate we're OK with the game options
-    virtual void RequestHasMap() override;  ///< Send our map status
-    virtual void RequestChat(UnicodeString message, ChatType format) override;  ///< Send a chat message
-    virtual void RequestPlayerChat(UnicodeString message) override;
-    virtual void RequestGameStart() override;  ///< Tell everyone the game is starting
-    virtual void RequestGameStartTimer(Int seconds) override;
-    virtual void RequestGameOptions(AsciiString gameOptions,
+    void RequestGameLeave() override;  ///< Tell everyone we're leaving
+    void RequestAccept() override;  ///< Indicate we're OK with the game options
+    void RequestHasMap() override;  ///< Send our map status
+    void RequestChat(UnicodeString message, ChatType format) override;  ///< Send a chat message
+    void RequestPlayerChat(UnicodeString message) override;
+    void RequestGameStart() override;  ///< Tell everyone the game is starting
+    void RequestGameStartTimer(Int seconds) override;
+    void RequestGameOptions(AsciiString gameOptions,
                                     Bool isPublic,
                                     UnsignedInt ip = 0) override;  ///< Change the game options
-    virtual void RequestGameCreate(UnicodeString gameName, Bool isDirectConnect) override;  ///< Try to host a game
-    virtual void RequestGameAnnounce() override;  ///< Send out game info if host
-    virtual void RequestSetName(UnicodeString newName) override;  ///< Pick a new name
+    void RequestGameCreate(UnicodeString gameName, Bool isDirectConnect) override;  ///< Try to host a game
+    void RequestGameAnnounce() override;  ///< Send out game info if host
+    void RequestSetName(UnicodeString newName) override;  ///< Pick a new name
     //	virtual void RequestSlotList();																					///< Pump out the Slot info.
-    virtual void RequestLobbyLeave(Bool forced) override;  ///< Announce that we're leaving the lobby
-    virtual void ResetGameStartTimer() override;
+    void RequestLobbyLeave(Bool forced) override;  ///< Announce that we're leaving the lobby
+    void ResetGameStartTimer() override;
 
     // On functions are (generally) the result of network traffic
-    virtual void OnGameList(LANGameInfo* gameList) override;  ///< List of games
-    virtual void OnPlayerList(LANPlayer* playerList) override;  ///< List of players in the Lobby
-    virtual void OnGameJoin(ReturnType ret, LANGameInfo* theGame) override;  ///< Did we get in the game?
-    virtual void OnPlayerJoin(Int slot, UnicodeString playerName)
+    void OnGameList(LANGameInfo* gameList) override;  ///< List of games
+    void OnPlayerList(LANPlayer* playerList) override;  ///< List of players in the Lobby
+    void OnGameJoin(ReturnType ret, LANGameInfo* theGame) override;  ///< Did we get in the game?
+    void OnPlayerJoin(Int slot, UnicodeString playerName)
         override;  ///< Someone else joined our game (host only; joiners get a slotlist)
-    virtual void OnHostLeave() override;  ///< Host left the game
-    virtual void OnPlayerLeave(UnicodeString player) override;  ///< Someone left the game
-    virtual void OnAccept(UnsignedInt playerIP, Bool status) override;  ///< Someone's accept status changed
-    virtual void OnHasMap(UnsignedInt playerIP, Bool status) override;  ///< Someone's map status changed
-    virtual void OnChat(UnicodeString player,
+    void OnHostLeave() override;  ///< Host left the game
+    void OnPlayerLeave(UnicodeString player) override;  ///< Someone left the game
+    void OnAccept(UnsignedInt playerIP, Bool status) override;  ///< Someone's accept status changed
+    void OnHasMap(UnsignedInt playerIP, Bool status) override;  ///< Someone's map status changed
+    void OnChat(UnicodeString player,
                         UnsignedInt ip,
                         UnicodeString message,
                         ChatType format) override;  ///< Chat message from someone
-    virtual void OnGameStart() override;  ///< The game is starting
-    virtual void OnGameStartTimer(Int seconds) override;
-    virtual void
+    void OnGameStart() override;  ///< The game is starting
+    void OnGameStartTimer(Int seconds) override;
+    void
     OnGameOptions(UnsignedInt playerIP, Int playerSlot, AsciiString options) override;  ///< Someone sent game options
-    virtual void OnGameCreate(ReturnType ret) override;  ///< Your game is created
+    void OnGameCreate(ReturnType ret) override;  ///< Your game is created
     //virtual void OnSlotList( ReturnType ret, LANGameInfo *theGame );															///< Slotlist for a game in setup
-    virtual void OnNameChange(UnsignedInt IP, UnicodeString newName) override;  ///< Someone has morphed
+    void OnNameChange(UnsignedInt IP, UnicodeString newName) override;  ///< Someone has morphed
     virtual void OnInActive(UnsignedInt IP);  ///< Someone has alt-tabbed out.
 
     // Misc utility functions
-    virtual LANGameInfo* LookupGame(UnicodeString gameName) override;  ///< return a pointer to a game we know about
-    virtual LANGameInfo* LookupGameByListOffset(Int offset) override;  ///< return a pointer to a game we know about
-    virtual LANGameInfo* LookupGameByHost(
+    LANGameInfo* LookupGame(UnicodeString gameName) override;  ///< return a pointer to a game we know about
+    LANGameInfo* LookupGameByListOffset(Int offset) override;  ///< return a pointer to a game we know about
+    LANGameInfo* LookupGameByHost(
         UnsignedInt hostIP) override;  ///< return a pointer to the most recent game associated to the host IP address
     virtual LANPlayer* LookupPlayer(UnsignedInt playerIP);  ///< return a pointer to a player we know about
-    virtual Bool SetLocalIP(UnsignedInt localIP) override;  ///< For multiple NIC machines
-    virtual void SetLocalIP(AsciiString localIP) override;  ///< For multiple NIC machines
-    virtual Bool AmIHost() override;  ///< Am I hosting a game?
-    virtual UnicodeString GetMyName() override {
+    Bool SetLocalIP(UnsignedInt localIP) override;  ///< For multiple NIC machines
+    void SetLocalIP(AsciiString localIP) override;  ///< For multiple NIC machines
+    Bool AmIHost() override;  ///< Am I hosting a game?
+    UnicodeString GetMyName() override {
         return m_name;
     }  ///< What's my name?
-    virtual LANGameInfo* GetMyGame() override {
+    LANGameInfo* GetMyGame() override {
         return m_currentGame;
     }  ///< What's my Game?
     virtual UnsignedInt GetLocalIP() {
@@ -364,8 +364,8 @@ class LANAPI : public LANAPIInterface {
     // init. overrideEndBuild: a test that plays as another build (-lanTestEndBuild), kept over later inits.
     const EndLobbyBuild& endBuild() const;
     void overrideEndBuild(std::string_view identity);
-    virtual void fillInLANMessage(LANMessage* msg) override;  ///< Fill in default params
-    virtual void checkMOTD() override;
+    void fillInLANMessage(LANMessage* msg) override;  ///< Fill in default params
+    void checkMOTD() override;
 
   protected:
     enum PendingActionType {

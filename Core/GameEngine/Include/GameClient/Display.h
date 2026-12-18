@@ -72,11 +72,11 @@ class Display : public SubsystemInterface {
     typedef void(DebugDisplayCallback)(DebugDisplayInterface* debugDisplay, void* userData, FILE* fp);
 
     Display();
-    virtual ~Display() override;
+    ~Display() override;
 
-    virtual void init() override {};  ///< Initialize
-    virtual void reset() override;  ///< Reset system
-    virtual void update() override;  ///< Update system
+    void init() override {};  ///< Initialize
+    void reset() override;  ///< Reset system
+    void update() override;  ///< Update system
 
     //---------------------------------------------------------------------------------------
     // Display attribute methods
@@ -176,7 +176,7 @@ class Display : public SubsystemInterface {
     }  ///< returns true if currently batching 2D draw operations.
 
     virtual void step() {};  ///< Do one fixed time step
-    virtual void draw() override;  ///< Redraw the entire display
+    void draw() override;  ///< Redraw the entire display
     virtual void setTimeOfDay(TimeOfDay tod) = 0;  ///< Set the time of day for this display
     virtual void createLightPulse(const Coord3D* pos,
                                   const RGBColor* color,

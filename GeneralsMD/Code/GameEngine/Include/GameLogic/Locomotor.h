@@ -567,9 +567,9 @@ class Locomotor : public MemoryPoolObject, public Snapshot {
 
   protected:
     // snapshot methods
-    virtual void crc(Xfer* xfer) override;
-    virtual void xfer(Xfer* xfer) override;
-    virtual void loadPostProcess() override;
+    void crc(Xfer* xfer) override;
+    void xfer(Xfer* xfer) override;
+    void loadPostProcess() override;
 
   protected:
     Locomotor(const LocomotorTemplate* tmpl);
@@ -642,11 +642,11 @@ class Locomotor : public MemoryPoolObject, public Snapshot {
 class LocomotorStore : public SubsystemInterface {
   public:
     LocomotorStore();
-    virtual ~LocomotorStore() override;
+    ~LocomotorStore() override;
 
-    virtual void init() override {};
-    virtual void reset() override;
-    virtual void update() override;
+    void init() override {};
+    void reset() override;
+    void update() override;
 
     /**
 		Find the LocomotorTemplate with the given name. If no such LocomotorTemplate exists, return null.

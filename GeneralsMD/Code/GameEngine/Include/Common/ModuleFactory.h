@@ -66,11 +66,11 @@ class ModuleFactory : public SubsystemInterface, public Snapshot {
 
   public:
     ModuleFactory();
-    virtual ~ModuleFactory() override;
+    ~ModuleFactory() override;
 
-    virtual void init() override;
-    virtual void reset() override {}  ///< We don't reset during the lifetime of the app
-    virtual void update() override {}  ///< As of now, we don't have a need for an update
+    void init() override;
+    void reset() override {}  ///< We don't reset during the lifetime of the app
+    void update() override {}  ///< As of now, we don't have a need for an update
 
     Module* newModule(Thing* thing,
                       const AsciiString& name,
@@ -86,9 +86,9 @@ class ModuleFactory : public SubsystemInterface, public Snapshot {
 
     Int findModuleInterfaceMask(const AsciiString& name, ModuleType type);
 
-    virtual void crc(Xfer* xfer) override;
-    virtual void xfer(Xfer* xfer) override;
-    virtual void loadPostProcess() override;
+    void crc(Xfer* xfer) override;
+    void xfer(Xfer* xfer) override;
+    void loadPostProcess() override;
 
   protected:
     class ModuleTemplate {
