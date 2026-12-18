@@ -14,42 +14,42 @@ namespace end_map {
     std::variant<std::string, WriteError> EndMapWriter::writeStorage(Storage& storage,
                                                                      const DatabaseImage& databaseImage,
                                                                      const MapContent& mapContent) const {
-            storage.sync_schema();
-            storage.pragma.application_id(Format::applicationId);
-            // The content's own version (FormatVersionRule), checked by ContentChecker.
-            storage.pragma.user_version(int(mapContent.mapInfo.formatVersion));
-            storage.transaction([&] {
-                storage.replace(mapContent.mapInfo);
-                storage.replace(mapContent.mapChunks);
-                for (const auto& mapIniRow: mapContent.mapIni) {
-                    storage.replace(mapIniRow);
-                }
-                for (const auto& mapStringRow: mapContent.mapStrings) {
-                    storage.replace(mapStringRow);
-                }
-                for (const auto& mapFileRow: mapContent.mapFiles) {
-                    storage.replace(mapFileRow);
-                }
-                for (const auto& triggerCategoryRow: mapContent.triggerCategories) {
-                    storage.replace(triggerCategoryRow);
-                }
-                for (const auto& triggerVariableRow: mapContent.triggerVariables) {
-                    storage.replace(triggerVariableRow);
-                }
-                for (const auto& triggerRow: mapContent.triggers) {
-                    storage.replace(triggerRow);
-                }
-                for (const auto& predefinedInitialRow: mapContent.predefinedInitials) {
-                    storage.replace(predefinedInitialRow);
-                }
-                return true;
-            });
-            storage.vacuum();
-            std::optional<std::string> bytes = databaseImage.save();
-            if (!bytes) {
-                return WriteError{"not written: SQLite could not serialize the database"};
+        storage.sync_schema();
+        storage.pragma.application_id(Format::applicationId);
+        // The content's own version (FormatVersionRule), checked by ContentChecker.
+        storage.pragma.user_version(int(mapContent.mapInfo.formatVersion));
+        storage.transaction([&] {
+            storage.replace(mapContent.mapInfo);
+            storage.replace(mapContent.mapChunks);
+            for (const auto& mapIniRow: mapContent.mapIni) {
+                storage.replace(mapIniRow);
             }
-            return std::move(*bytes);
+            for (const auto& mapStringRow: mapContent.mapStrings) {
+                storage.replace(mapStringRow);
+            }
+            for (const auto& mapFileRow: mapContent.mapFiles) {
+                storage.replace(mapFileRow);
+            }
+            for (const auto& triggerCategoryRow: mapContent.triggerCategories) {
+                storage.replace(triggerCategoryRow);
+            }
+            for (const auto& triggerVariableRow: mapContent.triggerVariables) {
+                storage.replace(triggerVariableRow);
+            }
+            for (const auto& triggerRow: mapContent.triggers) {
+                storage.replace(triggerRow);
+            }
+            for (const auto& predefinedInitialRow: mapContent.predefinedInitials) {
+                storage.replace(predefinedInitialRow);
+            }
+            return true;
+        });
+        storage.vacuum();
+        std::optional<std::string> bytes = databaseImage.save();
+        if (!bytes) {
+            return WriteError{"not written: SQLite could not serialize the database"};
+        }
+        return std::move(*bytes);
     }
 
     std::variant<std::string, WriteError> EndMapWriter::write(const MapContent& mapContent) const {

@@ -30,8 +30,7 @@ namespace end_map {
         // The rows into a fresh storage (makeWritingStorage, src/schema.h), VACUUM, the image. A template over the
         // storage type, which depends on the format version; defined and used in end_map_writer.cpp only.
         template<class Storage>
-        std::variant<std::string, WriteError> writeStorage(Storage& storage,
-                                                           const DatabaseImage& databaseImage,
-                                                           const MapContent& mapContent) const;
+        std::variant<std::string, WriteError>
+        writeStorage(Storage& storage, const DatabaseImage& databaseImage, const MapContent& mapContent) const;
     };
 }

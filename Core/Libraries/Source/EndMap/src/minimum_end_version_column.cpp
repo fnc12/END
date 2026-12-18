@@ -17,10 +17,10 @@ namespace end_map {
         if (!this->isIn(storage)) {
             return std::nullopt;
         }
-        const auto rows = storage.select(
-            columns(typeof_(&MapInfoRow::minimumEndVersion), &MapInfoRow::minimumEndVersion),
-            order_by(&MapInfoRow::id),
-            limit(1));
+        const auto rows =
+            storage.select(columns(typeof_(&MapInfoRow::minimumEndVersion), &MapInfoRow::minimumEndVersion),
+                           order_by(&MapInfoRow::id),
+                           limit(1));
         if (rows.empty() || std::get<0>(rows.at(0)) != "text") {
             return std::nullopt;
         }

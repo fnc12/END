@@ -177,10 +177,8 @@ namespace end_map {
         template<class Storage>
         MapInfoRow readMapInfo(Storage& storage, bool withMinimumEndVersion) {
             using namespace sqlite_orm;
-            const auto rows = storage.select(columns(&MapInfoRow::id,
-                                                     &MapInfoRow::formatVersion,
-                                                     &MapInfoRow::game,
-                                                     &MapInfoRow::converterVersion));
+            const auto rows = storage.select(
+                columns(&MapInfoRow::id, &MapInfoRow::formatVersion, &MapInfoRow::game, &MapInfoRow::converterVersion));
             MapInfoRow mapInfoRow;
             std::tie(mapInfoRow.id, mapInfoRow.formatVersion, mapInfoRow.game, mapInfoRow.converterVersion) =
                 rows.at(0);
@@ -231,10 +229,8 @@ namespace end_map {
         }
         MapContent mapContent;
         try {
-            auto readError = openDeserializedDatabase(
-                bytes,
-                readLimits,
-                [&](ReadingStorage& storage) -> std::optional<ReadError> {
+            auto readError =
+                openDeserializedDatabase(bytes, readLimits, [&](ReadingStorage& storage) -> std::optional<ReadError> {
                     const auto quickCheck = storage.pragma.quick_check();
                     if (quickCheck.size() != 1 || quickCheck.at(0) != "ok") {
                         return ReadError{ReadErrorKind::corrupt,

@@ -344,8 +344,9 @@ TEST_CASE("EndMap: a schema other than the format's is refused") {
 
     const auto extraIndex = writtenFile("extra-index.endmap", mapContent);
     {
-        auto storage =
-            make_storage(extraIndex.string(), make_index("strings_label", &MapStringRow::label), schemaTables(firstVersionMapInfoTable()));
+        auto storage = make_storage(extraIndex.string(),
+                                    make_index("strings_label", &MapStringRow::label),
+                                    schemaTables(firstVersionMapInfoTable()));
         storage.sync_schema();
     }
     CHECK(refusal(readFile(extraIndex)).readErrorKind == ReadErrorKind::schemaMismatch);

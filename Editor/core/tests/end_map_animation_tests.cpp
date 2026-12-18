@@ -331,9 +331,9 @@ TEST_CASE("Map format version: a newer map says which END release reads it") {
     const auto* numberError = std::get_if<ReadError>(&numberResult);
     REQUIRE(numberError != nullptr);
     CHECK(numberError->readErrorKind == ReadErrorKind::badValue);
-    CHECK_FALSE(formatVersionProbe
-                    .minimumEndVersion(changedFile(futureBytes, "UPDATE map_info SET minimum_end_version = 16;"))
-                    .has_value());
+    CHECK_FALSE(
+        formatVersionProbe.minimumEndVersion(changedFile(futureBytes, "UPDATE map_info SET minimum_end_version = 16;"))
+            .has_value());
     // A version 1 file with the column: not the format's.
     const auto plainWithColumn = EndMapReader().read(
         changedFile(*plainBytes, "ALTER TABLE map_info ADD COLUMN minimum_end_version TEXT NOT NULL DEFAULT '';"));
