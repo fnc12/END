@@ -99,13 +99,14 @@ TerrainTypeCollection::~TerrainTypeCollection() {
 //-------------------------------------------------------------------------------------------------
 /** Find a terrain type given the name */
 //-------------------------------------------------------------------------------------------------
-// GeneralsX @performance fnc12 14/12/2026 The name by reference: the AI asks for the terrain of every sample point of
+// END @performance fnc12 14/12/2026 The name by reference: the AI asks for the terrain of every sample point of
 // every place it tries to build on (BuildAssistant::isLocationLegalToBuild), up to 30 ms in one frame of a big game.
 TerrainType* TerrainTypeCollection::findTerrain(const AsciiString& name) {
     for (TerrainType* terrain = m_terrainList; terrain; terrain = terrain->friend_getNext()) {
 
-        if (terrain->getName() == name)
+        if (terrain->getName() == name) {
             return terrain;
+        }
     }
 
     // not found
@@ -123,8 +124,9 @@ TerrainType* TerrainTypeCollection::newTerrain(AsciiString name) {
 
     // copy default values from the default terrain entry
     TerrainType* defaultTerrain = findTerrain("DefaultTerrain");
-    if (defaultTerrain)
+    if (defaultTerrain) {
         *terrain = *defaultTerrain;
+    }
     /*
 	{
 

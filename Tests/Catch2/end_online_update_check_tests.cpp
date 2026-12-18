@@ -1,4 +1,4 @@
-// GeneralsX @feature fnc12 15/12/2026 The update check's parts (Core/Libraries/Source/EndOnline, the engine's
+// END @feature fnc12 15/12/2026 The update check's parts (Core/Libraries/Source/EndOnline, the engine's
 // Common/UpdateCheck.h): Semantic Versioning, latest.json, whether to tell the player and the User-Agent.
 #include <catch2/catch_all.hpp>
 

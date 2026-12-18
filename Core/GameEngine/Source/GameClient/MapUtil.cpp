@@ -63,6 +63,7 @@
 #include "Common/EndMapSource.h"
 #include "end_map/content_digester.h"
 #include "end_map/format.h"
+#include "end_map/format_version_probe.h"
 #include "end_map/map_file_names.h"
 #include "end_map/map_string_labels.h"
 #include <variant>
@@ -88,7 +89,7 @@ static Coord3DList m_techPositions;
 static Int m_mapDX = 0;
 static Int m_mapDY = 0;
 
-// GeneralsX @refactor fnc12 01/12/2026 Names without abbreviations; the name by reference.
+// END @refactor fnc12 01/12/2026 Names without abbreviations; the name by reference.
 static UnsignedInt calcCRC(const AsciiString& fileName) {
     CRC theCRC;
     theCRC.clear();
@@ -132,7 +133,7 @@ static Bool ParseObjectDataChunk(DataChunkInput& file, DataChunkInfo* info, void
     MapObject* pThisOne;
 
     // create the map object
-    // GeneralsX @feature fnc12 15/12/2026 Without the object templates (-listMaps loads none: Common/MapListReport.h)
+    // END @feature fnc12 15/12/2026 Without the object templates (-listMaps loads none: Common/MapListReport.h)
     // the waypoints are still read; the tech and supply positions (only the preview draws them) are not.
     const ThingTemplate* thingTemplate =
         TheThingFactory != nullptr ? TheThingFactory->findTemplate(name, FALSE) : nullptr;
@@ -212,7 +213,7 @@ static Bool ParseSizeOnlyInChunk(DataChunkInput& file, DataChunkInfo* info, void
     return ParseSizeOnly(file, info, userData);
 }
 
-// GeneralsX @refactor fnc12 01/12/2026 The name by reference.
+// END @refactor fnc12 01/12/2026 The name by reference.
 static Bool loadMap(const AsciiString& filename) {
     CachedFileInputStream fileStrm;
 
@@ -229,7 +230,7 @@ static Bool loadMap(const AsciiString& filename) {
     file.registerParser("HeightMapData", AsciiString::TheEmptyString, ParseSizeOnlyInChunk);
     file.registerParser("WorldInfo", AsciiString::TheEmptyString, ParseWorldDictDataChunk);
     file.registerParser("ObjectsList", AsciiString::TheEmptyString, ParseObjectsDataChunk);
-    // GeneralsX @bugfix fnc12 01/12/2026 A file that is not a map is refused, not thrown: nothing caught
+    // END @bugfix fnc12 01/12/2026 A file that is not a map is refused, not thrown: nothing caught
     // the throw, so one such file in the user Maps folder stopped the game at start.
     if (!file.parse(nullptr)) {
         return FALSE;
@@ -323,8 +324,9 @@ AsciiString MapCache::getCachePath(const AsciiString& mapDir) {
 }
 
 void MapCache::writeCacheINI(const AsciiString& mapDir) {
-    if (!writesCacheFiles)
+    if (!writesCacheFiles) {
         return;
+    }
     AsciiString filepath = getCachePath(mapDir);
 
     TheFileSystem->createDirectory(mapDir);
@@ -344,7 +346,7 @@ void MapCache::writeCacheINI(const AsciiString& mapDir) {
         if (it->first.startsWithNoCase(mapDir.str())) {
             const MapMetaData& md = it->second;
             fprintf(fp, "\nMapCache %s\n", AsciiStringToQuotedPrintable(it->first.str()).str());
-            // GeneralsX @feature fnc12 01/12/2026 The file's own size and CRC, as the format always had.
+            // END @feature fnc12 01/12/2026 The file's own size and CRC, as the format always had.
             fprintf(fp, "  fileSize = %u\n", md.legacySize);
             fprintf(fp, "  fileCRC = %u\n", md.legacyCRC);
             fprintf(fp, "  timestampLo = %d\n", md.m_timestamp.m_lowTimeStamp);
@@ -401,7 +403,7 @@ void MapCache::writeCacheINI(const AsciiString& mapDir) {
 void MapCache::updateCache() {
     setFPMode();
 
-    // GeneralsX @feature fnc12 01/12/2026 The END identities are computed again when asked for: a side
+    // END @feature fnc12 01/12/2026 The END identities are computed again when asked for: a side
     // file (map.ini, map.str, ...) may have changed since.
     for (MapCache::iterator it = begin(); it != end(); ++it) {
         it->second.hasEndIdentity = FALSE;
@@ -449,7 +451,7 @@ void MapCache::updateCache() {
         m_doLoadStandardMapCacheINI = FALSE;
     }
 
-    // GeneralsX @feature fnc12 08/12/2026 END's official maps, after EA's (MapUtil.h).
+    // END @feature fnc12 08/12/2026 END's official maps, after EA's (MapUtil.h).
     loadEndMapsFromArchives(mapDir);
 }
 
@@ -479,6 +481,63 @@ void MapCache::forgetRejectedFiles(const AsciiString& mapDir) {
     std::erase_if(rejectedFileList, [&mapDir](const MapCatalogRejection& rejection) {
         return rejection.fileName.startsWithNoCase(mapDir.str());
     });
+    // END @feature fnc12 17/12/2026 And its maps of a newer END: found again when it is read.
+    std::erase_if(this->mapsOfNewerEnd, [&mapDir](const auto& item) {
+        return item.first.startsWithNoCase(mapDir.str());
+    });
+}
+
+const std::map<AsciiString, MapMetaData>& MapCache::newerEndMaps() const {
+    return this->mapsOfNewerEnd;
+}
+
+const MapMetaData* MapCache::findMapOfNewerEnd(AsciiString mapName) const {
+    mapName.toLower();
+    const auto found = this->mapsOfNewerEnd.find(mapName);
+    if (found == this->mapsOfNewerEnd.end()) {
+        return nullptr;
+    }
+    return &found->second;
+}
+
+// END @feature fnc12 17/12/2026 A map file the game cannot read that is an END map of a newer END (its header's format
+// version, end_map::FormatVersionProbe): kept as such, with its folder's name, instead of being left out unseen.
+Bool MapCache::addMapOfNewerEnd(const AsciiString& fileName, const AsciiString& lowerFileName, Bool isOfficial) {
+    const EndMapSource endMapSource;
+    const std::optional<std::string> bytes = endMapSource.readFile(fileName.str());
+    const end_map::FormatVersionProbe formatVersionProbe;
+    if (!bytes.has_value() || !formatVersionProbe.isOfNewerEnd(*bytes)) {
+        return FALSE;
+    }
+    MapMetaData mapMetaData;
+    mapMetaData.m_fileName = lowerFileName;
+    mapMetaData.m_isOfficial = isOfficial;
+    mapMetaData.m_doesExist = TRUE;
+    mapMetaData.m_isMultiplayer = TRUE;
+    mapMetaData.m_numPlayers = 0;
+    mapMetaData.needsNewerEnd = TRUE;
+    // The folder's name: the map's own name is in what this build cannot read.
+    std::string_view path(fileName.str());
+    const std::size_t fileStart = path.find_last_of("\\/");
+    if (fileStart != std::string_view::npos) {
+        path = path.substr(0, fileStart);
+    }
+    const std::size_t folderStart = path.find_last_of("\\/");
+    if (folderStart != std::string_view::npos) {
+        path = path.substr(folderStart + 1);
+    }
+    mapMetaData.title.translate(AsciiString(std::string(path).c_str()));
+    mapMetaData.m_displayName = mapMetaData.title;
+    mapMetaData.m_displayName.concat(L" - ");
+    mapMetaData.m_displayName.concat(TheGameText->fetch("GUI:EndMapNeedsNewerEnd"));
+    const std::optional<std::int64_t> version = formatVersionProbe.fileVersion(*bytes);
+    fprintf(stderr,
+            "[MapCache] '%s' needs a newer END: END map format version %d, this END reads up to %d\n",
+            lowerFileName.str(),
+            Int(version.value_or(0)),
+            Int(end_map::Format::version));
+    this->mapsOfNewerEnd[lowerFileName] = mapMetaData;
+    return TRUE;
 }
 
 void MapCache::prepareUnseenMaps(const AsciiString& mapDir) {
@@ -525,7 +584,7 @@ void MapCache::loadMapsFromMapCacheINI(const AsciiString& mapDir) {
 
 Bool MapCache::loadMapsFromDisk(const AsciiString& mapDir, Bool isOfficial, Bool filterByAllowedMaps) {
     prepareUnseenMaps(mapDir);
-    // GeneralsX @feature fnc12 15/12/2026 This read finds the folder's left out files again.
+    // END @feature fnc12 15/12/2026 This read finds the folder's left out files again.
     forgetRejectedFiles(mapDir);
 
     FilenameList filepathList;
@@ -538,7 +597,7 @@ Bool MapCache::loadMapsFromDisk(const AsciiString& mapDir, Bool isOfficial, Bool
 
     TheFileSystem->getFileListInDirectory(toplevelPattern, filenamepattern, filepathList, TRUE);
 
-    // GeneralsX @feature fnc12 01/12/2026 END map files too: Maps/<name>/<name>.endmap.
+    // END @feature fnc12 01/12/2026 END map files too: Maps/<name>/<name>.endmap.
     filenamepattern.format("*%s", end_map::Format::extension.data());
     TheFileSystem->getFileListInDirectory(toplevelPattern, filenamepattern, filepathList, TRUE);
 
@@ -556,7 +615,7 @@ Bool MapCache::loadMapsFromDisk(const AsciiString& mapDir, Bool isOfficial, Bool
         }
 
         AsciiString filenameLower = szFilenameLower + 1;
-        // GeneralsX @feature fnc12 01/12/2026 The extension's length: .map or .endmap.
+        // END @feature fnc12 01/12/2026 The extension's length: .map or .endmap.
         const char* extensionLower = getExtension(filenameLower.str());
         const AsciiString extension = extensionLower != nullptr ? extensionLower : "";
         filenameLower.truncateBy(extensionLower != nullptr ? strlen(extensionLower) : 0);
@@ -598,22 +657,22 @@ Bool MapCache::loadMapsFromDisk(const AsciiString& mapDir, Bool isOfficial, Bool
     return mapListChanged;
 }
 
-// GeneralsX @bugfix fnc12 07/12/2026 The name the map list shows, for a map just read and for one found in
+// END @bugfix fnc12 07/12/2026 The name the map list shows, for a map just read and for one found in
 // MapCache.ini alike: the label of WorldInfo's mapName in the game's strings, else in the map's own strings
 // (an END map file holds them, an EA map has its map.str); the file name when there is no label; " (n)"
 // for n start positions.
-// GeneralsX @feature fnc12 16/12/2026 Also the map's description and author (end_map::MapStringLabels), only from
+// END @feature fnc12 16/12/2026 Also the map's description and author (end_map::MapStringLabels), only from
 // the map's own strings, so its strings are read for every map now, not only when the game's strings lack the name.
 void MapCache::readMapTexts(MapMetaData& mapMetaData, const AsciiString& fname, const AsciiString& lowerFname) const {
     const EndMapSource endMapSource;
     if (isEndMapPath(lowerFname)) {
-        // GeneralsX @feature fnc12 01/12/2026 An END map file holds its strings.
+        // END @feature fnc12 01/12/2026 An END map file holds its strings.
         std::variant<end_map::MapContent, std::string> result = endMapSource.read(fname.str(), fname.str());
         if (const end_map::MapContent* mapContent = std::get_if<end_map::MapContent>(&result)) {
             TheGameText->initMapStrings(mapContent->mapStrings);
         }
     } else if (const std::optional<std::string> folder = endMapSource.sideFileFolder(fname.str())) {
-        // GeneralsX @bugfix fnc12 01/12/2026 The map.str next to the map, found where the game reads
+        // END @bugfix fnc12 01/12/2026 The map.str next to the map, found where the game reads
         // it (EndMapSource::sideFileFolder, as GameLogic::loadMapINI cuts the map path) and read by
         // the converter's rule (initMapStringFile: a byte order mark means UTF-8). The path was
         // "<mapDir>\\<map path without .map>\\map.str", but the map path is already the whole
@@ -624,8 +683,9 @@ void MapCache::readMapTexts(MapMetaData& mapMetaData, const AsciiString& fname, 
         Bool exists = FALSE;
         const AsciiString asciiLabel(label.data(), static_cast<int>(label.size()));
         UnicodeString text = TheGameText->fetch(asciiLabel, &exists);
-        if (!exists)
+        if (!exists) {
             text.clear();
+        }
         return text;
     };
     if (mapMetaData.m_nameLookupTag.isEmpty()) {
@@ -657,11 +717,11 @@ Bool MapCache::addMap(const AsciiString& mapDir,
         // Found the map in our cache. Check to see if it has changed.
         const MapMetaData& md = it->second;
 
-        // GeneralsX @feature fnc12 01/12/2026 The file's own size and CRC (the END identity is computed
+        // END @feature fnc12 01/12/2026 The file's own size and CRC (the END identity is computed
         // when asked for).
         if (md.legacySize == fileInfo.sizeLow && md.legacyCRC != 0) {
             // Force a lookup so that we don't display the English localization in all builds.
-            // GeneralsX @bugfix fnc12 07/12/2026 With the map's own strings, as when it is not cached: a user
+            // END @bugfix fnc12 07/12/2026 With the map's own strings, as when it is not cached: a user
             // map's name label is in its map.str or its END map file, not in the game's strings, so a cached
             // user map showed as "MISSING: '<label>'" from the second start on.
             readMapTexts(it->second, fname, lowerFname);
@@ -678,10 +738,14 @@ Bool MapCache::addMap(const AsciiString& mapDir,
 
     DEBUG_LOG(("MapCache::addMap(): caching '%s' because '%s' was not found", fname.str(), lowerFname.str()));
 
-    // GeneralsX @bugfix fnc12 01/12/2026 A map that cannot be read (damaged, or a file of another program
+    // END @bugfix fnc12 01/12/2026 A map that cannot be read (damaged, or a file of another program
     // named .map) is left out of the list; its metadata was read from a map that was not there.
     if (!loadMap(fname))  // Just load for querying the data, since we aren't playing this map.
     {
+        resetMap();
+        if (this->addMapOfNewerEnd(fname, lowerFname, isOfficial)) {
+            return FALSE;
+        }
         DEBUG_LOG(("MapCache::addMap(): '%s' is not a map that can be read, left out", fname.str()));
         rejectedFileList.push_back(
             MapCatalogRejection{lowerFname, "not a map the game can read (damaged or another kind of file)"});
@@ -775,7 +839,7 @@ struct MapListBoxData {
 };
 
 //-------------------------------------------------------------------------------------------------
-// GeneralsX @refactor fnc12 15/12/2026 The map list (MapCatalog) decides which maps a list shows; this adds one.
+// END @refactor fnc12 15/12/2026 The map list (MapCatalog) decides which maps a list shows; this adds one.
 static Bool addMapToMapListbox(MapListBoxData& lbData, const AsciiString& mapName, const MapMetaData& mapMetaData) {
     UnicodeString mapDisplayName;
     /// @todo: mapDisplayName = TheGameText->fetch(mapMetaData.m_displayName.str());
@@ -815,7 +879,12 @@ static Bool addMapToMapListbox(MapListBoxData& lbData, const AsciiString& mapNam
         }
     }
 
-    index = GadgetListBoxAddEntryText(lbData.listbox, mapDisplayName, lbData.color, index, lbData.numColumns - 1);
+    // END @feature fnc12 17/12/2026 A map of a newer END in grey: listed, not playable (MapMetaData::needsNewerEnd).
+    Color color = lbData.color;
+    if (mapMetaData.needsNewerEnd) {
+        color = GameMakeColor(128, 128, 128, 255);
+    }
+    index = GadgetListBoxAddEntryText(lbData.listbox, mapDisplayName, color, index, lbData.numColumns - 1);
     DEBUG_ASSERTCRASH(index >= 0, ("Expects valid index"));
 
     if (mapName == lbData.mapToSelect) {
@@ -839,11 +908,12 @@ static Bool addMapToMapListbox(MapListBoxData& lbData, const AsciiString& mapNam
 }
 
 //-------------------------------------------------------------------------------------------------
-// GeneralsX @refactor fnc12 15/12/2026 The list box shows a map list of MapCatalog.
+// END @refactor fnc12 15/12/2026 The list box shows a map list of MapCatalog.
 static Int
 fillMapListbox(GameWindow* listbox, const std::vector<MapCatalogEntry>& entries, const AsciiString& mapToSelect) {
-    if (TheMapCache == nullptr || listbox == nullptr)
+    if (TheMapCache == nullptr || listbox == nullptr) {
         return -1;
+    }
 
     MapListBoxData lbData;
     lbData.listbox = listbox;
@@ -864,8 +934,9 @@ fillMapListbox(GameWindow* listbox, const std::vector<MapCatalogEntry>& entries,
     }
 
     for (const MapCatalogEntry& entry: entries) {
-        if (!addMapToMapListbox(lbData, entry.fileName, *entry.metaData))
+        if (!addMapToMapListbox(lbData, entry.fileName, *entry.metaData)) {
             break;
+        }
     }
 
     delete lbData.battleHonors;
@@ -892,8 +963,9 @@ fillMapListbox(GameWindow* listbox, const std::vector<MapCatalogEntry>& entries,
 /** Load the listbox with all the map files available to play */
 //-------------------------------------------------------------------------------------------------
 Int populateMapListboxNoReset(GameWindow* listbox, Bool useSystemMaps, Bool isMultiplayer, AsciiString mapToSelect) {
-    if (TheMapCache == nullptr)
+    if (TheMapCache == nullptr) {
         return -1;
+    }
     const MapCatalog mapCatalog(*TheMapCache);
     return fillMapListbox(listbox, mapCatalog.list(std::nullopt, useSystemMaps, isMultiplayer), mapToSelect);
 }
@@ -902,11 +974,13 @@ Int populateMapListboxNoReset(GameWindow* listbox, Bool useSystemMaps, Bool isMu
 /** Load the listbox with all the map files available to play */
 //-------------------------------------------------------------------------------------------------
 Int populateMapListbox(GameWindow* listbox, Bool useSystemMaps, Bool isMultiplayer, AsciiString mapToSelect) {
-    if (!TheMapCache)
+    if (!TheMapCache) {
         return -1;
+    }
 
-    if (!listbox)
+    if (!listbox) {
         return -1;
+    }
 
     // reset the listbox content
     GadgetListBoxReset(listbox);
@@ -915,23 +989,26 @@ Int populateMapListbox(GameWindow* listbox, Bool useSystemMaps, Bool isMultiplay
 }
 
 Int populateMapListboxNoReset(GameWindow* listbox, MapListTab tab, Bool isMultiplayer, AsciiString mapToSelect) {
-    if (TheMapCache == nullptr)
+    if (TheMapCache == nullptr) {
         return -1;
+    }
     const Bool useSystemMaps = tab != MapListTab::UnofficialMaps;
     const MapCatalog mapCatalog(*TheMapCache);
     return fillMapListbox(listbox, mapCatalog.list(tab, useSystemMaps, isMultiplayer), mapToSelect);
 }
 
 Int populateMapListbox(GameWindow* listbox, MapListTab tab, Bool isMultiplayer, AsciiString mapToSelect) {
-    if (TheMapCache == nullptr || listbox == nullptr)
+    if (TheMapCache == nullptr || listbox == nullptr) {
         return -1;
+    }
     GadgetListBoxReset(listbox);
     return populateMapListboxNoReset(listbox, tab, isMultiplayer, mapToSelect);
 }
 
 Int populateSkirmishMapListbox(GameWindow* listbox, MapListTab tab, AsciiString mapToSelect) {
-    if (TheMapCache == nullptr || listbox == nullptr)
+    if (TheMapCache == nullptr || listbox == nullptr) {
         return -1;
+    }
     GadgetListBoxReset(listbox);
     const MapCatalog mapCatalog(*TheMapCache);
     return fillMapListbox(listbox, mapCatalog.skirmishList(tab), mapToSelect);
@@ -941,8 +1018,9 @@ Int populateSkirmishMapListbox(GameWindow* listbox, MapListTab tab, AsciiString 
 /** Validate a map */
 //-------------------------------------------------------------------------------------------------
 Bool isValidMap(AsciiString mapName, Bool isMultiplayer) {
-    if (!TheMapCache || mapName.isEmpty())
+    if (!TheMapCache || mapName.isEmpty()) {
         return FALSE;
+    }
     TheMapCache->updateCache();
 
     mapName.toLower();
@@ -960,8 +1038,9 @@ Bool isValidMap(AsciiString mapName, Bool isMultiplayer) {
 /** Find a valid map */
 //-------------------------------------------------------------------------------------------------
 AsciiString getDefaultMap(Bool isMultiplayer) {
-    if (!TheMapCache)
+    if (!TheMapCache) {
         return AsciiString::TheEmptyString;
+    }
     TheMapCache->updateCache();
 
     MapCache::iterator it = TheMapCache->begin();
@@ -975,8 +1054,9 @@ AsciiString getDefaultMap(Bool isMultiplayer) {
 }
 
 AsciiString getDefaultOfficialMap() {
-    if (!TheMapCache)
+    if (!TheMapCache) {
         return AsciiString::TheEmptyString;
+    }
     TheMapCache->updateCache();
 
     MapCache::iterator it = TheMapCache->begin();
@@ -989,31 +1069,35 @@ AsciiString getDefaultOfficialMap() {
 }
 
 Bool isOfficialMap(AsciiString mapName) {
-    if (!TheMapCache || mapName.isEmpty())
+    if (!TheMapCache || mapName.isEmpty()) {
         return FALSE;
+    }
     TheMapCache->updateCache();
     mapName.toLower();
     MapCache::iterator it = TheMapCache->find(mapName);
-    if (it != TheMapCache->end())
+    if (it != TheMapCache->end()) {
         return it->second.m_isOfficial;
+    }
     return FALSE;
 }
 
 const MapMetaData* MapCache::findMap(AsciiString mapName) {
     mapName.toLower();
     MapCache::iterator it = find(mapName);
-    if (it == end())
+    if (it == end()) {
         return nullptr;
-    // GeneralsX @feature fnc12 01/12/2026 The END identity of the map as its files are now.
+    }
+    // END @feature fnc12 01/12/2026 The END identity of the map as its files are now.
     computeEndIdentity(it->second);
     return &(it->second);
 }
 
-// GeneralsX @feature fnc12 01/12/2026 The map's END identity: the digest of its END map content
+// END @feature fnc12 01/12/2026 The map's END identity: the digest of its END map content
 // (an EA map converted with its side files), unless it is known since the last updateCache.
 void MapCache::computeEndIdentity(MapMetaData& mapMetaData) {
-    if (mapMetaData.hasEndIdentity)
+    if (mapMetaData.hasEndIdentity) {
         return;
+    }
     mapMetaData.hasEndIdentity = TRUE;
     mapMetaData.m_CRC = 0;
     mapMetaData.m_filesize = 0;
@@ -1039,8 +1123,9 @@ void MapCache::computeEndIdentity(MapMetaData& mapMetaData) {
 
 std::optional<MapListTab> MapCache::findMapTab(const AsciiString& mapName) {
     const MapMetaData* mapMetaData = findMap(mapName);
-    if (mapMetaData == nullptr)
+    if (mapMetaData == nullptr) {
         return std::nullopt;
+    }
     const MapListTabs mapListTabs;
     return mapListTabs.tabOf(mapMetaData->m_isOfficial, isEndMapPath(mapMetaData->m_fileName));
 }
@@ -1054,31 +1139,38 @@ const MapMetaData* MapCache::findMapByIdentity(UnsignedInt crc, UnsignedInt size
     // The legacy identity of EA maps: cheap, it is in the cache already.
     const MapMetaData* crcMatch = nullptr;
     for (MapCache::const_iterator it = begin(); it != end(); ++it) {
-        if (isEndMapPath(it->second.m_fileName) || it->second.legacyCRC != crc)
+        if (isEndMapPath(it->second.m_fileName) || it->second.legacyCRC != crc) {
             continue;
-        if (it->second.legacySize == size)
+        }
+        if (it->second.legacySize == size) {
             return &it->second;
-        if (crcMatch == nullptr)
+        }
+        if (crcMatch == nullptr) {
             crcMatch = &it->second;
+        }
     }
-    if (crcMatch != nullptr)
+    if (crcMatch != nullptr) {
         return crcMatch;
+    }
 
     // The END identity of every map, computed where it is not known yet.
     for (MapCache::iterator it = begin(); it != end(); ++it) {
         computeEndIdentity(it->second);
-        if (it->second.m_CRC != crc)
+        if (it->second.m_CRC != crc) {
             continue;
-        if (it->second.m_filesize == size)
+        }
+        if (it->second.m_filesize == size) {
             return &it->second;
-        if (crcMatch == nullptr)
+        }
+        if (crcMatch == nullptr) {
             crcMatch = &it->second;
+        }
     }
     return crcMatch;
 }
 
 // ------------------------------------------------------------------------------------------------
-/** GeneralsX @feature fnc12 16/12/2026 A map's preview as the game shows it: an END map file's own (map_files,
+/** END @feature fnc12 16/12/2026 A map's preview as the game shows it: an END map file's own (map_files,
 	* preview.tga, added 01/12/2026), an EA map's <name>.tga next to it (in an archive or a folder), enlarged and
 	* sharpened when it is small (GameClient/MapPreviewUpscaler.h). Nothing when the map has none. It replaces EA's
 	* copyFromBigToDir, which copied the .tga as it was through a NEW buffer. */
@@ -1100,16 +1192,18 @@ readMapPreview(const AsciiString& mapName, const AsciiString& tgaName, Bool isEn
     } else {
         bytes = endMapSource.readFile(tgaName.str());
     }
-    if (!bytes)
+    if (!bytes) {
         return std::nullopt;
+    }
     const MapPreviewUpscaler mapPreviewUpscaler;
     return mapPreviewUpscaler.upscaled(*bytes);
 }
 
 static Bool writeMapPreview(const AsciiString& outfile, std::string_view bytes) {
     File* file = TheFileSystem->openFile(outfile.str(), File::WRITE | File::CREATE | File::BINARY);
-    if (file == nullptr)
+    if (file == nullptr) {
         return FALSE;
+    }
     const Int size = static_cast<Int>(bytes.size());
     const Bool writeOk = file->write(bytes.data(), size) == size;
     file->close();
@@ -1117,13 +1211,14 @@ static Bool writeMapPreview(const AsciiString& outfile, std::string_view bytes) 
 }
 
 Image* getMapPreviewImage(AsciiString mapName) {
-    if (!TheGlobalData)
+    if (!TheGlobalData) {
         return nullptr;
+    }
     DEBUG_LOG(("%s Map Name", mapName.str()));
     AsciiString tgaName = mapName;
     AsciiString name;
     AsciiString tempName;
-    // GeneralsX @feature fnc12 01/12/2026 The extension's length: ".map" or ".endmap".
+    // END @feature fnc12 01/12/2026 The extension's length: ".map" or ".endmap".
     const char* mapExtension = getExtension(mapName.str());
     tgaName.truncateBy(mapExtension != nullptr ? strlen(mapExtension) : 0);
     const Bool isEndMap = MapCache::isEndMapPath(mapName);
@@ -1134,10 +1229,11 @@ Image* getMapPreviewImage(AsciiString mapName) {
     tempName.set(AsciiString::TheEmptyString);
     for (Int i = 0; i < portableName.getLength(); ++i) {
         char c = portableName.getCharAt(i);
-        if (isPathSeparator(c) || c == ':')
+        if (isPathSeparator(c) || c == ':') {
             tempName.concat('_');
-        else
+        } else {
             tempName.concat(c);
+        }
     }
 
     name = tempName;
@@ -1149,8 +1245,9 @@ Image* getMapPreviewImage(AsciiString mapName) {
     Image* image = (Image*)TheMappedImageCollection->findImageByName(tempName);
     if (!image) {
 
-        if (!isEndMap && !TheFileSystem->doesFileExist(tgaName.str()))
+        if (!isEndMap && !TheFileSystem->doesFileExist(tgaName.str())) {
             return nullptr;
+        }
         AsciiString mapPreviewDir;
         mapPreviewDir.format(MAP_PREVIEW_DIR_PATH, TheGlobalData->getPath_UserData().str());
         TheFileSystem->createDirectory(mapPreviewDir);
@@ -1173,7 +1270,7 @@ Image* getMapPreviewImage(AsciiString mapName) {
             uv.lo.x = 0.0f;
             uv.lo.y = 0.0f;
             image->setUV(&uv);
-            // GeneralsX @feature fnc12 16/12/2026 The preview's own size (END's are 512 x 512, EA's enlarged).
+            // END @feature fnc12 16/12/2026 The preview's own size (END's are 512 x 512, EA's enlarged).
             image->setTextureHeight(picture ? picture->height : 128);
             image->setTextureWidth(picture ? picture->width : 128);
             TheMappedImageCollection->addImage(image);

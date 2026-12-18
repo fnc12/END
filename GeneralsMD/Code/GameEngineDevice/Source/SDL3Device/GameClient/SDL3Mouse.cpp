@@ -262,14 +262,18 @@ AnimatedCursor* SDL3Mouse::loadCursorFromFile(const char* filepath) {
                 }
 
                 if (first_surface) {
-                    if (hot_spot_x < 0)
+                    if (hot_spot_x < 0) {
                         hot_spot_x = 0;
-                    if (hot_spot_y < 0)
+                    }
+                    if (hot_spot_y < 0) {
                         hot_spot_y = 0;
-                    if (hot_spot_x >= first_surface->w)
+                    }
+                    if (hot_spot_x >= first_surface->w) {
                         hot_spot_x = first_surface->w - 1;
-                    if (hot_spot_y >= first_surface->h)
+                    }
+                    if (hot_spot_y >= first_surface->h) {
                         hot_spot_y = first_surface->h - 1;
+                    }
                 }
 
                 // GeneralsX @bugfix felipebraz 28/04/2026 Use SDL native animated cursor to ensure frame playback.
@@ -302,8 +306,9 @@ AnimatedCursor* SDL3Mouse::loadCursorFromFile(const char* filepath) {
 #ifdef _DEBUG
     size_t loaded_frames = 0;
     for (int i = 0; i < MAX_2D_CURSOR_ANIM_FRAMES; i++) {
-        if (cursor->m_frameSurfaces[i])
+        if (cursor->m_frameSurfaces[i]) {
             loaded_frames++;
+        }
     }
 
     // DEBUG_ASSERTCRASH(loaded_frames == cursor->m_frameCount, ("Loaded frames do not match header"));
@@ -387,10 +392,11 @@ void SDL3Mouse::initCursorResources(void) {
                 !m_cursorInfo[cursor].textureName.isEmpty()) {  //this cursor has never been loaded before.
                 char resourcePath[256];
                 //Check if this is a directional cursor
-                if (m_cursorInfo[cursor].numDirections > 1)
+                if (m_cursorInfo[cursor].numDirections > 1) {
                     sprintf(resourcePath, "Data/Cursors/%s%d.ani", m_cursorInfo[cursor].textureName.str(), direction);
-                else
+                } else {
                     sprintf(resourcePath, "Data/Cursors/%s.ani", m_cursorInfo[cursor].textureName.str());
+                }
 
                 cursorResources[cursor][direction] = loadCursorFromFile(resourcePath);
                 DEBUG_ASSERTCRASH(cursorResources[cursor][direction], ("MissingCursor %s\n", resourcePath));
@@ -416,8 +422,9 @@ void SDL3Mouse::setCursor(MouseCursor cursor) {
     // extend
     Mouse::setCursor(cursor);
 
-    if (m_LostFocus)  // GeneralsX @bugfix BenderAI 22/02/2026 Fix case: m_LostFocus not m_lostFocus
+    if (m_LostFocus) {  // GeneralsX @bugfix BenderAI 22/02/2026 Fix case: m_LostFocus not m_lostFocus
         return;  //stop messing with mouse cursor if we don't have focus.
+    }
 
     setCursorDirection(cursor);
 
@@ -461,13 +468,14 @@ void SDL3Mouse::setCursor(MouseCursor cursor) {
     m_currentCursor = cursor;
 }
 
-// GeneralsX @bugfix fnc12 08/12/2026 Also the tooltip at the cursor, as W3DMouse::draw does on Windows: the
+// END @bugfix fnc12 08/12/2026 Also the tooltip at the cursor, as W3DMouse::draw does on Windows: the
 // SDL3 mouse (macOS, Linux) set it (the hover tooltip of an object, InGameUI::createMouseoverHint; a menu's)
 // but never drew it, so no object showed its name under the cursor there.
 void SDL3Mouse::draw() {
     setCursor(m_currentCursor);
-    if (m_IsVisible)
+    if (m_IsVisible) {
         drawTooltip();
+    }
 }
 
 #ifndef M_PI
@@ -488,13 +496,15 @@ void SDL3Mouse::setCursorDirection(MouseCursor cursor) {
             //actual cursor direction.  Frame 0 is assumed to point right and continue
             //clockwise.
             m_directionFrame = (Int)(theta / (2.0f * M_PI / (Real)numDirections) + 0.5f);
-            if (m_directionFrame >= numDirections)
+            if (m_directionFrame >= numDirections) {
                 m_directionFrame = 0;
+            }
         } else {
             m_directionFrame = 0;
         }
-    } else
+    } else {
         m_directionFrame = 0;
+    }
 }
 
 /**
@@ -516,7 +526,7 @@ void SDL3Mouse::setVisibility(Bool visible) {
 }
 
 /**
- * GeneralsX @feature fnc12 15/12/2026 A side button's press and release added to the buffer as SDL delivers them
+ * END @feature fnc12 15/12/2026 A side button's press and release added to the buffer as SDL delivers them
  * (GameClient/Mouse.h), at the pointer's position in the game's window.
  */
 Bool SDL3Mouse::simulateSideButtonClick(MouseSideButton mouseSideButton) {
@@ -760,7 +770,7 @@ void SDL3Mouse::translateButtonEvent(const SDL_MouseButtonEvent& event, MouseIO*
             result->middleFrame = currentFrame;  // GeneralsX @bugfix felipebraz 18/02/2026 Track frame for replay
             break;
 
-        // GeneralsX @feature fnc12 15/12/2026 The side buttons (GameClient/MouseSideButton.h): X1 is Back, X2
+        // END @feature fnc12 15/12/2026 The side buttons (GameClient/MouseSideButton.h): X1 is Back, X2
         // Forward, on the press (a quick second press too); the release only moves the pointer.
         case SDL_BUTTON_X1:
             if (event.down) {
@@ -797,8 +807,9 @@ void SDL3Mouse::translateWheelEvent(const SDL_MouseWheelEvent& event, MouseIO* r
     // flag the wheel values as SDL_MOUSEWHEEL_FLIPPED; invert them so the in-game
     // scroll direction matches the Windows convention regardless of the OS setting.
     float wheelY = event.y;
-    if (event.direction == SDL_MOUSEWHEEL_FLIPPED)
+    if (event.direction == SDL_MOUSEWHEEL_FLIPPED) {
         wheelY = -wheelY;
+    }
     result->wheelPos = (Int)(wheelY * MOUSE_WHEEL_DELTA);
 
     result->leftState = MBS_None;
@@ -864,21 +875,25 @@ void SDL3Mouse::scaleMouseCoordinates(float rawX, float rawY, Uint32 windowID, i
 
     float localX = rawX - viewportX;
     float localY = rawY - viewportY;
-    if (localX < 0.0f)
+    if (localX < 0.0f) {
         localX = 0.0f;
-    if (localX > viewportWidth)
+    }
+    if (localX > viewportWidth) {
         localX = viewportWidth;
-    if (localY < 0.0f)
+    }
+    if (localY < 0.0f) {
         localY = 0.0f;
-    if (localY > viewportHeight)
+    }
+    if (localY > viewportHeight) {
         localY = viewportHeight;
+    }
 
     scaledX = static_cast<int>(localX * static_cast<float>(internalWidth) / viewportWidth);
     scaledY = static_cast<int>(localY * static_cast<float>(internalHeight) / viewportHeight);
 }
 
 /**
- * GeneralsX @feature fnc12 27/11/2026 Game pixels per SDL window point, using the same aspect-fit
+ * END @feature fnc12 27/11/2026 Game pixels per SDL window point, using the same aspect-fit
  * viewport as scaleMouseCoordinates() (trackpad deltas are in window points).
  */
 void SDL3Mouse::gamePixelsPerPoint(Uint32 windowID, float& scaleX, float& scaleY) {
@@ -916,7 +931,7 @@ void SDL3Mouse::gamePixelsPerPoint(Uint32 windowID, float& scaleX, float& scaleY
 }
 
 /**
- * GeneralsX @feature fnc12 27/11/2026 Native macOS trackpad camera control.
+ * END @feature fnc12 27/11/2026 Native macOS trackpad camera control.
  * Pan: the macOS scroll monitor's event (precise two-finger scroll, MacTrackpad.h) -> gesture PAN
  * with the content delta in game pixels. Pinch: SDL_EVENT_PINCH_UPDATE -> gesture PINCH with the
  * scale change. Both at the current cursor position, like the wheel. macOS only: on other platforms
@@ -986,7 +1001,7 @@ void SDL3Mouse::addSDLEvent(SDL_Event* event) {
     }
 
     // Filter only mouse-related events
-    // GeneralsX @feature fnc12 27/11/2026 plus macOS trackpad pan/pinch (see translateTrackpadEvent)
+    // END @feature fnc12 27/11/2026 plus macOS trackpad pan/pinch (see translateTrackpadEvent)
 #if GENERALSX_MAC_TRACKPAD
     const bool isTrackpadEvent =
         (event->type == MacTrackpad::panEventType() && event->type != 0) || event->type == SDL_EVENT_PINCH_UPDATE;
@@ -1036,11 +1051,11 @@ void SDL3Mouse::translateEvent(UnsignedInt eventIndex, MouseIO* result) {
     float rawX = 0.0f, rawY = 0.0f;
     Uint32 windowID = 0;
 
-    // GeneralsX @feature fnc12 27/11/2026 Event slots are reused: only trackpad events set a gesture.
+    // END @feature fnc12 27/11/2026 Event slots are reused: only trackpad events set a gesture.
     result->gesture = MOUSE_GESTURE_NONE;
     result->gestureX = 0.0f;
     result->gestureY = 0.0f;
-    // GeneralsX @feature fnc12 15/12/2026 Only a side button press sets a side button.
+    // END @feature fnc12 15/12/2026 Only a side button press sets a side button.
     result->sideButton = MouseSideButton::None;
 
     // Switch on event type and delegate to appropriate translation method
@@ -1065,9 +1080,10 @@ void SDL3Mouse::translateEvent(UnsignedInt eventIndex, MouseIO* result) {
             windowID = event.wheel.windowID;
             break;
         default:
-            // GeneralsX @feature fnc12 27/11/2026 macOS trackpad pan / pinch
-            if (translateTrackpadEvent(event, result, rawX, rawY, windowID))
+            // END @feature fnc12 27/11/2026 macOS trackpad pan / pinch
+            if (translateTrackpadEvent(event, result, rawX, rawY, windowID)) {
                 break;
+            }
             // Should not happen (sentinel value)
             memset(result, 0, sizeof(*result));
             return;

@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 15/12/2026 The main menu's line about a newer END (GameClient/UpdateNoticeLine.h).
+// END @feature fnc12 15/12/2026 The main menu's line about a newer END (GameClient/UpdateNoticeLine.h).
 
 #include "PreRTS.h"  // This must go first in EVERY cpp file in the GameEngine
 
@@ -46,8 +46,9 @@ void UpdateNoticeLine::keyName() const {
 }
 
 void UpdateNoticeLine::update(GameWindow& parent, GameWindow& versionLabel) {
-    if (line != nullptr || !TheUpdateCheck.hasNewerRelease() || TheWindowManager == nullptr)
+    if (line != nullptr || !TheUpdateCheck.hasNewerRelease() || TheWindowManager == nullptr) {
         return;
+    }
     ICoord2D labelPosition;
     ICoord2D labelSize;
     versionLabel.winGetPosition(&labelPosition.x, &labelPosition.y);
@@ -68,10 +69,12 @@ void UpdateNoticeLine::update(GameWindow& parent, GameWindow& versionLabel) {
                                                   &instanceData,
                                                   nullptr,
                                                   FALSE);
-    if (line == nullptr)
+    if (line == nullptr) {
         return;
-    if (font != nullptr)
+    }
+    if (font != nullptr) {
         line->winSetFont(font);
+    }
     const std::wstring version(TheUpdateCheck.newerVersion().begin(), TheUpdateCheck.newerVersion().end());
     const std::wstring text = EndMenuText().updateAvailable(version, OnlineConnectDialog::russianTexts());
     GadgetButtonSetText(line, UnicodeString(text.c_str()));
@@ -90,13 +93,15 @@ void UpdateNoticeLine::update(GameWindow& parent, GameWindow& versionLabel) {
     line->winSetDisabledTextColors(GameMakeColor(110, 200, 255, 255), shadow);
     // As wide as its text, so the click lands on the words, from the version's left edge.
     if (DisplayString* displayString = line->winGetInstanceData()->getTextDisplayString()) {
-        if (font != nullptr)
+        if (font != nullptr) {
             displayString->setFont(font);
+        }
         Int textWidth = 0;
         Int textHeight = 0;
         displayString->getSize(&textWidth, &textHeight);
-        if (textWidth > 0)
+        if (textWidth > 0) {
             line->winSetSize(textWidth + 2 * padding, labelSize.y);
+        }
         line->winSetPosition(labelPosition.x - padding, labelPosition.y - labelSize.y);
     }
     std::fprintf(stderr,
@@ -116,7 +121,8 @@ void UpdateNoticeLine::openDownloadPage() const {
 }
 
 void UpdateNoticeLine::destroy() {
-    if (line != nullptr && TheWindowManager != nullptr)
+    if (line != nullptr && TheWindowManager != nullptr) {
         TheWindowManager->winDestroy(line);
+    }
     line = nullptr;
 }

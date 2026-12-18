@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 15/12/2026 Takes a button out of a menu column of a layout the game data owns: the Steam
+// END @feature fnc12 15/12/2026 Takes a button out of a menu column of a layout the game data owns: the Steam
 // release's MainMenu.wnd (PatchWindow.big) adds CUSTOM MISSION to the Single Player column, which lists missions END
 // does not have (the owner's decision of 15/12/2026: no such button). The button is destroyed, the buttons below it in
 // its column move up by its step (the distance to the next button), and the frames around it (the column and its

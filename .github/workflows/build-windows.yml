@@ -115,7 +115,8 @@ jobs:
             -DRTS_BUILD_ZEROHOUR_TOOLS=OFF `
             -DRTS_BUILD_GENERALS_TOOLS=OFF `
             -DRTS_BUILD_OPTION_SAGE_PATCH=OFF `
-            -DSAGE_USE_DX8=ON
+            -DSAGE_USE_DX8=ON `
+            -DEND_BUILD_ENGINE_TESTS=${{ matrix.game.build_zh }}
 
       - name: Save vcpkg binary cache
         if: ${{ steps.vcpkg_cache.outputs.cache-hit != 'true' && matrix.game.id == 'generalsxzh' }}
@@ -128,12 +129,22 @@ jobs:
         shell: pwsh
         run: cmake --build --preset win32-vcpkg --target ${{ matrix.game.target }}
 
+      # END @build fnc12 17/12/2026 The engine unit tests (Tests/Engine, TESTING.md) in the game's build tree: the
+      # logic library (MSVC x86) linked into a test program with fakes; no window, GPU, audio or game data.
+      - name: Engine unit tests
+        if: ${{ matrix.game.id == 'generalsxzh' }}
+        shell: pwsh
+        run: |
+          cmake --build --preset win32-vcpkg --target z_engine_tests
+          ./build/win32-vcpkg/Tests/Engine/Release/z_engine_tests.exe
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+
       - name: Collect runtime
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force artifacts | Out-Null
           New-Item -ItemType Directory -Force ci-artifacts | Out-Null
-          # GeneralsX @build fnc12 10/12/2026 The Zero Hour build's program is END.exe (GeneralsMD/Code/Main).
+          # END @build fnc12 10/12/2026 The Zero Hour build's program is END.exe (GeneralsMD/Code/Main).
           $exe = "build/win32-vcpkg/${{ matrix.game.folder }}/Release/${{ matrix.game.exe }}"
           if (-not (Test-Path $exe)) { throw "the build made no ${{ matrix.game.exe }}" }
           Copy-Item build/win32-vcpkg/${{ matrix.game.folder }}/Release/${{ matrix.game.exe }} artifacts/
@@ -190,7 +201,7 @@ jobs:
           Compress-Archive -Path artifacts/* -DestinationPath "${{ matrix.game.artifact_name }}"
           Compress-Archive -Path ci-artifacts/* -DestinationPath "${{ matrix.game.ci_artifact_name }}"
 
-      # GeneralsX @feature fnc12 10/12/2026 END.exe carries END's own icon (GeneralsMD/Code/Main/end-game.ico, RTS.RC).
+      # END @feature fnc12 10/12/2026 END.exe carries END's own icon (GeneralsMD/Code/Main/end-game.ico, RTS.RC).
       - name: Check END's icon
         if: matrix.game.id == 'generalsxzh'
         run: python -I scripts/release/package_release.py exe-icon artifacts/END.exe

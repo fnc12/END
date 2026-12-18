@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @bugfix fnc12 11/12/2026 The device resources of the systems W3DTerrainVisual makes at start (the water
+// END @bugfix fnc12 11/12/2026 The device resources of the systems W3DTerrainVisual makes at start (the water
 // plane, the terrain tracks, the smudges) and of the snow, across a device reset. Each makes D3DPOOL_DEFAULT buffers or
 // render targets once at start, map or no map, and only the terrain (BaseHeightMapRenderObjClass, EA's cleanup hook)
 // let go of them for a reset and took them again after. In the main menu without the shell map there is no terrain:
@@ -29,10 +29,9 @@
 
 #include "WW3D2/dx8wrapper.h"
 
-class W3DTerrainVisualResetHook : public DX8_CleanupHook
-{
-public:
-	void ReleaseResources() override;
+class W3DTerrainVisualResetHook : public DX8_CleanupHook {
+  public:
+    void ReleaseResources() override;
 
-	void ReAcquireResources() override;
+    void ReAcquireResources() override;
 };

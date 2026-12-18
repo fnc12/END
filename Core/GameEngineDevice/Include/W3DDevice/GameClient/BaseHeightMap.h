@@ -134,15 +134,17 @@ class BaseHeightMapRenderObjClass : public RenderObjClass, public DX8_CleanupHoo
         Int xextent = m_map->getXExtent() - 1;
         Int yextent = m_map->getYExtent() - 1;
 
-        if (x < 0)
+        if (x < 0) {
             x = 0;
-        else if (x > xextent)
+        } else if (x > xextent) {
             x = xextent;
+        }
 
-        if (y < 0)
+        if (y < 0) {
             y = 0;
-        else if (y > yextent)
+        } else if (y > yextent) {
             y = yextent;
+        }
 
         return m_map->getDataPtr()[x + y * m_map->getXExtent()];
     }
@@ -245,7 +247,7 @@ class BaseHeightMapRenderObjClass : public RenderObjClass, public DX8_CleanupHoo
     WorldHeightMap* getMap() {
         return m_map;
     }  ///< returns object holding the heightmap samples - need this for fast access.
-    // GeneralsX @feature fnc12 16/12/2026 The road buffer's misplaced segments (TerrainVisual::getMisplacedRoadSegments).
+    // END @feature fnc12 16/12/2026 The road buffer's misplaced segments (TerrainVisual::getMisplacedRoadSegments).
     Bool getMisplacedRoadSegments(Int* segments, Int* misplaced, Real* farthest) const;
     Bool isClearLineOfSight(const Coord3D& pos, const Coord3D& posOther) const;
 

@@ -16,21 +16,20 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 09/12/2026 Esc in the shell presses the Back (or Cancel) button of the screen on top, when
+// END @feature fnc12 09/12/2026 Esc in the shell presses the Back (or Cancel) button of the screen on top, when
 // the screen does not handle Esc itself (EA wrote that by hand per screen; the main menu and its submenus have none,
 // and the Options menu's handler never gets the key: its parent window takes no keyboard focus).
 // Which button: EscapeRouting::shellBackButton (GameClient/EscapeRouting.h); this class finds the buttons and presses
 // the chosen one the way a mouse click does. Called by WindowTranslator for an Esc no window used.
 
-// GeneralsX @refactor fnc12 10/12/2026 Finding and pressing the buttons moved to WindowButtons (GameClient/WindowButtons.h),
+// END @refactor fnc12 10/12/2026 Finding and pressing the buttons moved to WindowButtons (GameClient/WindowButtons.h),
 // shared with the message boxes' Esc and Enter (GameClient/MessageBoxKeys.h).
 
 #pragma once
 
-class ShellEscape
-{
-public:
-	// Presses the Back or Cancel button of the topmost layout that has one shown, from the top down to the shell
-	// screen on top. FALSE when there is none to press, the shell is not active or a modal window (a message box) is up.
-	Bool pressBackButton() const;
+class ShellEscape {
+  public:
+    // Presses the Back or Cancel button of the topmost layout that has one shown, from the top down to the shell
+    // screen on top. FALSE when there is none to press, the shell is not active or a modal window (a message box) is up.
+    Bool pressBackButton() const;
 };

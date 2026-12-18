@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 14/12/2026 The map dialog's places (GameClient/MapSelectDialogLayout.h).
+// END @feature fnc12 14/12/2026 The map dialog's places (GameClient/MapSelectDialogLayout.h).
 
 #include "GameClient/MapSelectDialogLayout.h"
 
@@ -51,7 +51,7 @@ MapSelectDialogPlaces MapSelectDialogLayout::placesFor(int screenWidth, int scre
     const int contentTop = tabsY + rowHeight + gap;
     const int contentBottom = panel.y + panel.height - padding;
     const int contentHeight = contentBottom - contentTop;
-    // GeneralsX @feature fnc12 16/12/2026 A wider column (0.32 before): the preview and the map's text under it.
+    // END @feature fnc12 16/12/2026 A wider column (0.32 before): the preview and the map's text under it.
     const int columnWidth = static_cast<int>(std::lround((panel.width - 3 * padding) * 0.38));
     const int columnX = panel.x + panel.width - padding - columnWidth;
     const int buttonHeight = this->scaled(30, screenHeight);

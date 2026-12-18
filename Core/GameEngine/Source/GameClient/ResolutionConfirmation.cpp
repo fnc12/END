@@ -16,41 +16,36 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @bugfix fnc12 11/12/2026 The countdown of the resolution dialog (GameClient/ResolutionConfirmation.h).
+// END @bugfix fnc12 11/12/2026 The countdown of the resolution dialog (GameClient/ResolutionConfirmation.h).
 
 #include "GameClient/ResolutionConfirmation.h"
 
-ResolutionConfirmation::ResolutionConfirmation(std::chrono::steady_clock::duration timeout) : timeout(timeout)
-{
+ResolutionConfirmation::ResolutionConfirmation(std::chrono::steady_clock::duration timeout) : timeout(timeout) {}
+
+void ResolutionConfirmation::start(std::chrono::steady_clock::time_point now) {
+    this->startTime = now;
+    this->started = true;
 }
 
-void ResolutionConfirmation::start(std::chrono::steady_clock::time_point now)
-{
-	this->startTime = now;
-	this->started = true;
+void ResolutionConfirmation::stop() {
+    this->started = false;
 }
 
-void ResolutionConfirmation::stop()
-{
-	this->started = false;
+bool ResolutionConfirmation::running() const {
+    return this->started;
 }
 
-bool ResolutionConfirmation::running() const
-{
-	return this->started;
+int ResolutionConfirmation::secondsLeft(std::chrono::steady_clock::time_point now) const {
+    if (!this->started) {
+        return 0;
+    }
+    const std::chrono::steady_clock::duration left = this->timeout - (now - this->startTime);
+    if (left <= std::chrono::steady_clock::duration::zero()) {
+        return 0;
+    }
+    return static_cast<int>(std::chrono::ceil<std::chrono::seconds>(left).count());
 }
 
-int ResolutionConfirmation::secondsLeft(std::chrono::steady_clock::time_point now) const
-{
-	if (!this->started)
-		return 0;
-	const std::chrono::steady_clock::duration left = this->timeout - (now - this->startTime);
-	if (left <= std::chrono::steady_clock::duration::zero())
-		return 0;
-	return static_cast<int>(std::chrono::ceil<std::chrono::seconds>(left).count());
-}
-
-bool ResolutionConfirmation::expired(std::chrono::steady_clock::time_point now) const
-{
-	return this->started && now - this->startTime >= this->timeout;
+bool ResolutionConfirmation::expired(std::chrono::steady_clock::time_point now) const {
+    return this->started && now - this->startTime >= this->timeout;
 }

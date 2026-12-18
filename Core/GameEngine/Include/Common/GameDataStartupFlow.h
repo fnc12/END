@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 10/12/2026 Which Zero Hour folder the game starts with, when the player did not name one
+// END @feature fnc12 10/12/2026 Which Zero Hour folder the game starts with, when the player did not name one
 // (-assetPath, CNC_GENERALS_ZH_PATH, Options.ini: GameDataStartup checks those first):
 // 1. the remembered folder (Common/GameDataSettings.h) when it still has the game's archives;
 // 2. else the folder GameDataLocator finds (Steam, the registry, Wine bottles, ...), which is then remembered;
@@ -34,24 +34,25 @@
 #include "Common/GameDataPrompt.h"
 #include "Common/GameDataSystem.h"
 
-class GameDataStartupFlow
-{
-public:
-	// gameDataPrompt: nullptr when nobody can be asked.
-	GameDataStartupFlow(const GameDataSystem &gameDataSystem, GameDataPlatform gameDataPlatform, GameDataPrompt *gameDataPrompt);
+class GameDataStartupFlow {
+  public:
+    // gameDataPrompt: nullptr when nobody can be asked.
+    GameDataStartupFlow(const GameDataSystem& gameDataSystem,
+                        GameDataPlatform gameDataPlatform,
+                        GameDataPrompt* gameDataPrompt);
 
-	// The Zero Hour folder to start with; nullopt when there is none (the player chose Quit, or nobody could be asked).
-	std::optional<GameDataLocation> run() const;
+    // The Zero Hour folder to start with; nullopt when there is none (the player chose Quit, or nobody could be asked).
+    std::optional<GameDataLocation> run() const;
 
-	static constexpr const char *rememberedSource = "remembered";
-	static constexpr const char *pickedSource = "picked by the player";
+    static constexpr const char* rememberedSource = "remembered";
+    static constexpr const char* pickedSource = "picked by the player";
 
-private:
-	std::optional<GameDataLocation> ask(const std::optional<std::string> &rememberedPath) const;
+  private:
+    std::optional<GameDataLocation> ask(const std::optional<std::string>& rememberedPath) const;
 
-	void remember(std::string_view zeroHourPath) const;
+    void remember(std::string_view zeroHourPath) const;
 
-	const GameDataSystem &gameDataSystem;
-	GameDataPlatform gameDataPlatform;
-	GameDataPrompt *gameDataPrompt;
+    const GameDataSystem& gameDataSystem;
+    GameDataPlatform gameDataPlatform;
+    GameDataPrompt* gameDataPrompt;
 };

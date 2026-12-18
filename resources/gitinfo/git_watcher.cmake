@@ -144,7 +144,7 @@ function(GetGitState _working_dir)
             set(ENV{GIT_COMMIT_TSTAMP} "${GENERALS_GIT_OVERRIDE_TSTAMP}")
         endif()
         set(ENV{GIT_HEAD_SHORT_SHA1} "00000000")
-        # GeneralsX @build fnc12 08/12/2026 The commit of a sandboxed build (the END version names it).
+        # END @build fnc12 08/12/2026 The commit of a sandboxed build (the END version names it).
         if(DEFINED GENERALS_GIT_OVERRIDE_SHA1 AND NOT "${GENERALS_GIT_OVERRIDE_SHA1}" STREQUAL "")
             set(ENV{GIT_HEAD_SHA1} "${GENERALS_GIT_OVERRIDE_SHA1}")
             string(SUBSTRING "${GENERALS_GIT_OVERRIDE_SHA1}" 0 9 _override_short_sha1)
@@ -160,7 +160,7 @@ function(GetGitState _working_dir)
 
     if(GIT_EXECUTABLE)
         # Get whether or not the working tree is dirty.
-        # GeneralsX @build fnc12 08/12/2026 Only changes of tracked files make a build "dirty" (the "~" before the commit):
+        # END @build fnc12 08/12/2026 Only changes of tracked files make a build "dirty" (the "~" before the commit):
         # CI drops caches into the checkout, and a release build of a clean commit must name it plainly.
         RunGitCommand(status --porcelain --untracked-files=no)
         if(NOT exit_code EQUAL 0)

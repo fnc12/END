@@ -65,8 +65,9 @@ Bool OptionPreferences::loadFromIniFile() {
 
 WW3D::MultiSampleModeEnum OptionPreferences::getAntiAliasing() const {
     OptionPreferences::const_iterator it = find("AntiAliasing");
-    if (it == end())
+    if (it == end()) {
         return WW3D::MULTISAMPLE_MODE_NONE;
+    }
 
     WW3D::MultiSampleModeEnum level = (WW3D::MultiSampleModeEnum)atoi(it->second.str());
     level = clamp(WW3D::MULTISAMPLE_MODE_NONE, level, WW3D::MULTISAMPLE_MODE_8X);
@@ -77,16 +78,18 @@ WW3D::MultiSampleModeEnum OptionPreferences::getAntiAliasing() const {
 
 TextureFilterClass::TextureFilterMode OptionPreferences::getTextureFilterMode() const {
     OptionPreferences::const_iterator it = find("TextureFilter");
-    if (it == end())
+    if (it == end()) {
         return TextureFilterClass::TEXTURE_FILTER_BILINEAR;
+    }
 
     return TextureFilterClass::getTextureFilterMode(it->second.str());
 }
 
 TextureFilterClass::AnisotropicFilterMode OptionPreferences::getTextureAnisotropyLevel() const {
     OptionPreferences::const_iterator it = find("AnisotropyLevel");
-    if (it == end())
+    if (it == end()) {
         return TextureFilterClass::TEXTURE_FILTER_ANISOTROPIC_2X;
+    }
 
     TextureFilterClass::AnisotropicFilterMode level = (TextureFilterClass::AnisotropicFilterMode)atoi(it->second.str());
     level = clamp(TextureFilterClass::TEXTURE_FILTER_ANISOTROPIC_2X,
@@ -99,14 +102,17 @@ TextureFilterClass::AnisotropicFilterMode OptionPreferences::getTextureAnisotrop
 
 Int OptionPreferences::getCampaignDifficulty() {
     OptionPreferences::const_iterator it = find("CampaignDifficulty");
-    if (it == end())
+    if (it == end()) {
         return TheScriptEngine->getGlobalDifficulty();
+    }
 
     Int factor = atoi(it->second.str());
-    if (factor < DIFFICULTY_EASY)
+    if (factor < DIFFICULTY_EASY) {
         factor = DIFFICULTY_EASY;
-    if (factor > DIFFICULTY_HARD)
+    }
+    if (factor > DIFFICULTY_HARD) {
         factor = DIFFICULTY_HARD;
+    }
 
     return factor;
 }
@@ -163,34 +169,37 @@ void OptionPreferences::setOnlineIPAddress(UnsignedInt IP) {
     (*this)["GameSpyIPAddress"] = tmp;
 }
 
-// GeneralsX @tweak fnc12 03/12/2026 Archive every replay unless the player turned it off: a missing
+// END @tweak fnc12 03/12/2026 Archive every replay unless the player turned it off: a missing
 // ArchiveReplays key means on, only an explicit "no" keeps it off.
 Bool OptionPreferences::getArchiveReplaysEnabled() const {
     OptionPreferences::const_iterator it = find("ArchiveReplays");
-    if (it == end())
+    if (it == end()) {
         return TRUE;
+    }
 
     return stricmp(it->second.str(), "no") != 0;
 }
 
-// GeneralsX @feature fnc12 03/12/2026 Written by the "Archive Every Replay" checkbox of the GeneralsX menu.
+// END @feature fnc12 03/12/2026 Written by the "Archive Every Replay" checkbox of the GeneralsX menu.
 void OptionPreferences::setArchiveReplaysEnabled(Bool enabled) {
     (*this)["ArchiveReplays"] = enabled ? "yes" : "no";
 }
 
-// GeneralsX @feature fnc12 15/12/2026 The update check (Common/UpdateCheck.h) unless "UpdateCheck = no".
+// END @feature fnc12 15/12/2026 The update check (Common/UpdateCheck.h) unless "UpdateCheck = no".
 Bool OptionPreferences::getUpdateCheckEnabled() const {
     OptionPreferences::const_iterator it = find("UpdateCheck");
-    if (it == end())
+    if (it == end()) {
         return TRUE;
+    }
 
     return stricmp(it->second.str(), "no") != 0;
 }
 
 Bool OptionPreferences::getAlternateMouseModeEnabled() {
     OptionPreferences::const_iterator it = find("UseAlternateMouse");
-    if (it == end())
+    if (it == end()) {
         return TheGlobalData->m_useAlternateMouse;
+    }
 
     if (stricmp(it->second.str(), "yes") == 0) {
         return TRUE;
@@ -200,8 +209,9 @@ Bool OptionPreferences::getAlternateMouseModeEnabled() {
 
 Bool OptionPreferences::getRightMouseScrollWithAlternateMouseEnabled() const {
     OptionPreferences::const_iterator it = find("UseRightMouseScrollWithAlternateMouse");
-    if (it == end())
+    if (it == end()) {
         return TheGlobalData->m_useRightMouseScrollWithAlternateMouse;
+    }
 
     if (stricmp(it->second.str(), "yes") == 0) {
         return TRUE;
@@ -212,8 +222,9 @@ Bool OptionPreferences::getRightMouseScrollWithAlternateMouseEnabled() const {
 // GeneralsX @feature fbraz3 20/11/2026 Option to enable/disable Command+Left-Click-Drag map panning on macOS
 Bool OptionPreferences::getCommandDragScrollEnabled() const {
     OptionPreferences::const_iterator it = find("UseCommandDragScroll");
-    if (it == end())
+    if (it == end()) {
         return TheGlobalData->m_useCommandDragScroll;
+    }
 
     if (stricmp(it->second.str(), "yes") == 0) {
         return TRUE;
@@ -231,15 +242,17 @@ Bool OptionPreferences::getUltrawideHorPlusEnabled() const {
     const char* value = getenv("GENERALSX_ULTRAWIDE_HORPLUS");
     if (value == nullptr || value[0] == '\0') {
         OptionPreferences::const_iterator it = find("UltrawideHorPlus");
-        if (it == end())
+        if (it == end()) {
             return TheGlobalData->m_ultrawideHorPlus;
+        }
 
         value = it->second.str();
     }
 
     if (stricmp(value, "no") == 0 || stricmp(value, "0") == 0 || stricmp(value, "false") == 0 ||
-        stricmp(value, "off") == 0)
+        stricmp(value, "off") == 0) {
         return FALSE;
+    }
 
     return TRUE;
 }
@@ -261,23 +274,26 @@ Real OptionPreferences::getUltrawideMaxHorizontalFOV() const {
         fov = (Real)atof(value);
     } else {
         OptionPreferences::const_iterator it = find("UltrawideMaxHorizontalFOV");
-        if (it != end())
+        if (it != end()) {
             fov = (Real)atof(it->second.str());
+        }
     }
 
-    if (!(fov >= minFOV))
+    if (!(fov >= minFOV)) {
         fov = minFOV;
-    else if (fov > maxFOV)
+    } else if (fov > maxFOV) {
         fov = maxFOV;
+    }
 
     return fov;
 }
 
 void OptionPreferences::setUltrawideMaxHorizontalFOV(Real val) {
-    if (!(val >= 50.0f))
+    if (!(val >= 50.0f)) {
         val = 50.0f;
-    else if (val > 170.0f)
+    } else if (val > 170.0f) {
         val = 170.0f;
+    }
     AsciiString s;
     s.format("%.1f", val);
     (*this)["UltrawideMaxHorizontalFOV"] = s;
@@ -289,15 +305,17 @@ Bool OptionPreferences::getUltrawideUIEnabled() const {
     const char* value = getenv("GENERALSX_ULTRAWIDE_UI");
     if (value == nullptr || value[0] == '\0') {
         OptionPreferences::const_iterator it = find("UltrawideUI");
-        if (it == end())
+        if (it == end()) {
             return TheGlobalData->m_ultrawideUI;
+        }
 
         value = it->second.str();
     }
 
     if (stricmp(value, "no") == 0 || stricmp(value, "0") == 0 || stricmp(value, "false") == 0 ||
-        stricmp(value, "off") == 0)
+        stricmp(value, "off") == 0) {
         return FALSE;
+    }
 
     return TRUE;
 }
@@ -308,8 +326,9 @@ void OptionPreferences::setUltrawideUIEnabled(Bool val) {
 
 Bool OptionPreferences::getRetaliationModeEnabled() const {
     OptionPreferences::const_iterator it = find("Retaliation");
-    if (it == end())
+    if (it == end()) {
         return TheGlobalData->m_clientRetaliationModeEnabled;
+    }
 
     if (stricmp(it->second.str(), "yes") == 0) {
         return TRUE;
@@ -317,22 +336,25 @@ Bool OptionPreferences::getRetaliationModeEnabled() const {
     return FALSE;
 }
 
-// GeneralsX @refactor fnc12 14/12/2026 const: it only reads.
+// END @refactor fnc12 14/12/2026 const: it only reads.
 Bool OptionPreferences::getDoubleClickAttackMoveEnabled() const {
     OptionPreferences::const_iterator it = find("UseDoubleClickAttackMove");
-    if (it == end())
+    if (it == end()) {
         return TheGlobalData->m_doubleClickAttackMove;
+    }
 
-    if (stricmp(it->second.str(), "yes") == 0)
+    if (stricmp(it->second.str(), "yes") == 0) {
         return TRUE;
+    }
 
     return FALSE;
 }
 
 Int OptionPreferences::getJpegQuality() const {
     OptionPreferences::const_iterator it = find("JpegQuality");
-    if (it == end())
+    if (it == end()) {
         return DEFAULT_JPEG_QUALITY;
+    }
 
     // TheSuperHackers @info bobtista 14/07/2026 Clamp the quality to 50-95: above 95 the file
     // size increases significantly with no visible benefit, below 50 the image degrades visibly.
@@ -340,21 +362,23 @@ Int OptionPreferences::getJpegQuality() const {
     return clamp(50, quality, 95);
 }
 
-// GeneralsX @feature fnc12 07/12/2026 The frame hitch log's threshold (Common/FrameHitchLog.h); missing or 0: off.
+// END @feature fnc12 07/12/2026 The frame hitch log's threshold (Common/FrameHitchLog.h); missing or 0: off.
 UnsignedInt OptionPreferences::getFrameHitchLogMilliseconds() const {
     OptionPreferences::const_iterator it = find("FrameHitchLogMs");
-    if (it == end())
+    if (it == end()) {
         return 0;
+    }
 
     const Int milliseconds = atoi(it->second.str());
     return milliseconds > 0 ? static_cast<UnsignedInt>(milliseconds) : 0;
 }
 
-// GeneralsX @feature fnc12 14/12/2026 The map dialog's last chosen tab; missing or unknown: none.
+// END @feature fnc12 14/12/2026 The map dialog's last chosen tab; missing or unknown: none.
 std::optional<MapListTab> OptionPreferences::getMapDialogTab() const {
     OptionPreferences::const_iterator it = find("MapDialogTab");
-    if (it == end())
+    if (it == end()) {
         return std::nullopt;
+    }
     return MapListTabs().tabNamed(it->second.str());
 }
 
@@ -364,16 +388,18 @@ void OptionPreferences::setMapDialogTab(MapListTab tab) {
 
 Real OptionPreferences::getScrollFactor() const {
     OptionPreferences::const_iterator it = find("ScrollFactor");
-    if (it == end())
+    if (it == end()) {
         return TheGlobalData->m_keyboardDefaultScrollFactor;
+    }
 
     Int factor = atoi(it->second.str());
 
     // TheSuperHackers @tweak xezon 11/07/2025
     // No longer caps the upper limit to 100, because the options setting can go beyond that.
     // No longer caps the lower limit to 0, because that would mean standstill.
-    if (factor < 1)
+    if (factor < 1) {
         factor = 1;
+    }
 
     return factor / 100.0f;
 }
@@ -381,8 +407,9 @@ Real OptionPreferences::getScrollFactor() const {
 Bool OptionPreferences::getDrawScrollAnchor() {
     OptionPreferences::const_iterator it = find("DrawScrollAnchor");
     // TheSuperHackers @info this default is based on the same variable within InGameUi.ini
-    if (it == end())
+    if (it == end()) {
         return FALSE;
+    }
 
     if (stricmp(it->second.str(), "yes") == 0) {
         return TRUE;
@@ -393,8 +420,9 @@ Bool OptionPreferences::getDrawScrollAnchor() {
 Bool OptionPreferences::getMoveScrollAnchor() {
     OptionPreferences::const_iterator it = find("MoveScrollAnchor");
     // TheSuperHackers @info this default is based on the same variable within InGameUi.ini
-    if (it == end())
+    if (it == end()) {
         return TRUE;
+    }
 
     if (stricmp(it->second.str(), "yes") == 0) {
         return TRUE;
@@ -404,44 +432,52 @@ Bool OptionPreferences::getMoveScrollAnchor() {
 
 Bool OptionPreferences::getCursorCaptureEnabledInWindowedGame() const {
     OptionPreferences::const_iterator it = find("CursorCaptureEnabledInWindowedGame");
-    if (it == end())
+    if (it == end()) {
         return (CursorCaptureMode_Default & CursorCaptureMode_EnabledInWindowedGame) != 0;
+    }
 
-    if (stricmp(it->second.str(), "yes") == 0)
+    if (stricmp(it->second.str(), "yes") == 0) {
         return TRUE;
+    }
 
     return FALSE;
 }
 
 Bool OptionPreferences::getCursorCaptureEnabledInWindowedMenu() const {
     OptionPreferences::const_iterator it = find("CursorCaptureEnabledInWindowedMenu");
-    if (it == end())
+    if (it == end()) {
         return (CursorCaptureMode_Default & CursorCaptureMode_EnabledInWindowedMenu) != 0;
+    }
 
-    if (stricmp(it->second.str(), "yes") == 0)
+    if (stricmp(it->second.str(), "yes") == 0) {
         return TRUE;
+    }
 
     return FALSE;
 }
 
 Bool OptionPreferences::getCursorCaptureEnabledInFullscreenGame() const {
     OptionPreferences::const_iterator it = find("CursorCaptureEnabledInFullscreenGame");
-    if (it == end())
+    if (it == end()) {
         return (CursorCaptureMode_Default & CursorCaptureMode_EnabledInFullscreenGame) != 0;
+    }
 
-    if (stricmp(it->second.str(), "yes") == 0)
+    if (stricmp(it->second.str(), "yes") == 0) {
         return TRUE;
+    }
 
     return FALSE;
 }
 
 Bool OptionPreferences::getCursorCaptureEnabledInFullscreenMenu() const {
     OptionPreferences::const_iterator it = find("CursorCaptureEnabledInFullscreenMenu");
-    if (it == end())
+    if (it == end()) {
         return (CursorCaptureMode_Default & CursorCaptureMode_EnabledInFullscreenMenu) != 0;
+    }
 
-    if (stricmp(it->second.str(), "yes") == 0)
+    if (stricmp(it->second.str(), "yes") == 0) {
         return TRUE;
+    }
 
     return FALSE;
 }
@@ -457,22 +493,26 @@ CursorCaptureMode OptionPreferences::getCursorCaptureMode() const {
 
 Bool OptionPreferences::getScreenEdgeScrollEnabledInWindowedApp() const {
     OptionPreferences::const_iterator it = find("ScreenEdgeScrollEnabledInWindowedApp");
-    if (it == end())
+    if (it == end()) {
         return (ScreenEdgeScrollMode_Default & ScreenEdgeScrollMode_EnabledInWindowedApp) != 0;
+    }
 
-    if (stricmp(it->second.str(), "yes") == 0)
+    if (stricmp(it->second.str(), "yes") == 0) {
         return TRUE;
+    }
 
     return FALSE;
 }
 
 Bool OptionPreferences::getScreenEdgeScrollEnabledInFullscreenApp() const {
     OptionPreferences::const_iterator it = find("ScreenEdgeScrollEnabledInFullscreenApp");
-    if (it == end())
+    if (it == end()) {
         return (ScreenEdgeScrollMode_Default & ScreenEdgeScrollMode_EnabledInFullscreenApp) != 0;
+    }
 
-    if (stricmp(it->second.str(), "yes") == 0)
+    if (stricmp(it->second.str(), "yes") == 0) {
         return TRUE;
+    }
 
     return FALSE;
 }
@@ -486,8 +526,9 @@ ScreenEdgeScrollMode OptionPreferences::getScreenEdgeScrollMode() const {
 
 Bool OptionPreferences::usesSystemMapDir() {
     OptionPreferences::const_iterator it = find("UseSystemMapDir");
-    if (it == end())
+    if (it == end()) {
         return TRUE;
+    }
 
     if (stricmp(it->second.str(), "yes") == 0) {
         return TRUE;
@@ -497,8 +538,9 @@ Bool OptionPreferences::usesSystemMapDir() {
 
 Bool OptionPreferences::saveCameraInReplays() {
     OptionPreferences::const_iterator it = find("SaveCameraInReplays");
-    if (it == end())
+    if (it == end()) {
         return TRUE;
+    }
 
     if (stricmp(it->second.str(), "yes") == 0) {
         return TRUE;
@@ -508,8 +550,9 @@ Bool OptionPreferences::saveCameraInReplays() {
 
 Bool OptionPreferences::useCameraInReplays() {
     OptionPreferences::const_iterator it = find("UseCameraInReplays");
-    if (it == end())
+    if (it == end()) {
         return TRUE;
+    }
 
     if (stricmp(it->second.str(), "yes") == 0) {
         return TRUE;
@@ -519,35 +562,40 @@ Bool OptionPreferences::useCameraInReplays() {
 
 Bool OptionPreferences::getPlayerObserverEnabled() const {
     OptionPreferences::const_iterator it = find("PlayerObserverEnabled");
-    if (it == end())
+    if (it == end()) {
         return TRUE;
+    }
 
-    if (stricmp(it->second.str(), "yes") == 0)
+    if (stricmp(it->second.str(), "yes") == 0) {
         return TRUE;
+    }
 
     return FALSE;
 }
 
 Int OptionPreferences::getIdealStaticGameDetail() {
     OptionPreferences::const_iterator it = find("IdealStaticGameLOD");
-    if (it == end())
+    if (it == end()) {
         return STATIC_GAME_LOD_UNKNOWN;
+    }
 
     return TheGameLODManager->getStaticGameLODIndex(it->second);
 }
 
 Int OptionPreferences::getStaticGameDetail() {
     OptionPreferences::const_iterator it = find("StaticGameLOD");
-    if (it == end())
+    if (it == end()) {
         return TheGameLODManager->getStaticLODLevel();
+    }
 
     return TheGameLODManager->getStaticGameLODIndex(it->second);
 }
 
 Int OptionPreferences::getFirewallBehavior() {
     OptionPreferences::const_iterator it = find("FirewallBehavior");
-    if (it == end())
+    if (it == end()) {
         return TheGlobalData->m_firewallBehavior;
+    }
 
     Int behavior = atoi(it->second.str());
     if (behavior < 0) {
@@ -573,8 +621,9 @@ UnsignedShort OptionPreferences::getFirewallPortOverride() {
     }
 
     Int portOverride = atoi(it->second.str());
-    if (portOverride < 0 || portOverride > 65535)
+    if (portOverride < 0 || portOverride > 65535) {
         portOverride = 0;
+    }
     return portOverride;
 }
 
@@ -594,15 +643,17 @@ Bool OptionPreferences::getFirewallNeedToRefresh() {
 
 AsciiString OptionPreferences::getPreferred3DProvider() {
     OptionPreferences::const_iterator it = find("3DAudioProvider");
-    if (it == end())
+    if (it == end()) {
         return TheAudio->getAudioSettings()->m_preferred3DProvider[MAX_HW_PROVIDERS];
+    }
     return it->second;
 }
 
 AsciiString OptionPreferences::getSpeakerType() {
     OptionPreferences::const_iterator it = find("SpeakerType");
-    if (it == end())
+    if (it == end()) {
         return TheAudio->translateUnsignedIntToSpeakerType(TheAudio->getAudioSettings()->m_defaultSpeakerType2D);
+    }
     return it->second;
 }
 
@@ -644,8 +695,9 @@ Real OptionPreferences::get3DSoundVolume() {
 
 Real OptionPreferences::getSpeechVolume() {
     OptionPreferences::const_iterator it = find("VoiceVolume");
-    if (it == end())
+    if (it == end()) {
         return TheAudio->getAudioSettings()->m_defaultSpeechVolume * 100.0f;
+    }
 
     Real volume = (Real)atof(it->second.str());
     if (volume < 0.0f) {
@@ -656,8 +708,9 @@ Real OptionPreferences::getSpeechVolume() {
 
 Bool OptionPreferences::getCloudShadowsEnabled() {
     OptionPreferences::const_iterator it = find("UseCloudMap");
-    if (it == end())
+    if (it == end()) {
         return TheGlobalData->m_useCloudMap;
+    }
 
     if (stricmp(it->second.str(), "yes") == 0) {
         return TRUE;
@@ -667,8 +720,9 @@ Bool OptionPreferences::getCloudShadowsEnabled() {
 
 Bool OptionPreferences::getLightmapEnabled() {
     OptionPreferences::const_iterator it = find("UseLightMap");
-    if (it == end())
+    if (it == end()) {
         return TheGlobalData->m_useLightMap;
+    }
 
     if (stricmp(it->second.str(), "yes") == 0) {
         return TRUE;
@@ -678,8 +732,9 @@ Bool OptionPreferences::getLightmapEnabled() {
 
 Bool OptionPreferences::getSmoothWaterEnabled() {
     OptionPreferences::const_iterator it = find("ShowSoftWaterEdge");
-    if (it == end())
+    if (it == end()) {
         return TheGlobalData->m_showSoftWaterEdge;
+    }
 
     if (stricmp(it->second.str(), "yes") == 0) {
         return TRUE;
@@ -689,8 +744,9 @@ Bool OptionPreferences::getSmoothWaterEnabled() {
 
 Bool OptionPreferences::getTreesEnabled() {
     OptionPreferences::const_iterator it = find("ShowTrees");
-    if (it == end())
+    if (it == end()) {
         return TheGlobalData->m_useTrees;
+    }
 
     if (stricmp(it->second.str(), "yes") == 0) {
         return TRUE;
@@ -700,8 +756,9 @@ Bool OptionPreferences::getTreesEnabled() {
 
 Bool OptionPreferences::getExtraAnimationsDisabled() {
     OptionPreferences::const_iterator it = find("ExtraAnimations");
-    if (it == end())
+    if (it == end()) {
         return TheGlobalData->m_useDrawModuleLOD;
+    }
 
     if (stricmp(it->second.str(), "yes") == 0) {
         return FALSE;  //we are enabling extra animations, so disabled LOD
@@ -711,8 +768,9 @@ Bool OptionPreferences::getExtraAnimationsDisabled() {
 
 Bool OptionPreferences::getUseHeatEffects() {
     OptionPreferences::const_iterator it = find("HeatEffects");
-    if (it == end())
+    if (it == end()) {
         return TheGlobalData->m_useHeatEffects;
+    }
 
     if (stricmp(it->second.str(), "yes") == 0) {
         return TRUE;
@@ -722,8 +780,9 @@ Bool OptionPreferences::getUseHeatEffects() {
 
 Bool OptionPreferences::getDynamicLODEnabled() {
     OptionPreferences::const_iterator it = find("DynamicLOD");
-    if (it == end())
+    if (it == end()) {
         return TheGlobalData->m_enableDynamicLOD;
+    }
 
     if (stricmp(it->second.str(), "yes") == 0) {
         return TRUE;
@@ -746,8 +805,9 @@ Bool OptionPreferences::getFPSLimitEnabled() {
 
 Bool OptionPreferences::get3DShadowsEnabled() {
     OptionPreferences::const_iterator it = find("UseShadowVolumes");
-    if (it == end())
+    if (it == end()) {
         return TheGlobalData->m_useShadowVolumes;
+    }
 
     if (stricmp(it->second.str(), "yes") == 0) {
         return TRUE;
@@ -757,8 +817,9 @@ Bool OptionPreferences::get3DShadowsEnabled() {
 
 Bool OptionPreferences::get2DShadowsEnabled() {
     OptionPreferences::const_iterator it = find("UseShadowDecals");
-    if (it == end())
+    if (it == end()) {
         return TheGlobalData->m_useShadowDecals;
+    }
 
     if (stricmp(it->second.str(), "yes") == 0) {
         return TRUE;
@@ -768,8 +829,9 @@ Bool OptionPreferences::get2DShadowsEnabled() {
 
 Bool OptionPreferences::getBuildingOcclusionEnabled() {
     OptionPreferences::const_iterator it = find("BuildingOcclusion");
-    if (it == end())
+    if (it == end()) {
         return TheGlobalData->m_enableBehindBuildingMarkers;
+    }
 
     if (stricmp(it->second.str(), "yes") == 0) {
         return TRUE;
@@ -779,31 +841,36 @@ Bool OptionPreferences::getBuildingOcclusionEnabled() {
 
 Int OptionPreferences::getParticleCap() {
     OptionPreferences::const_iterator it = find("MaxParticleCount");
-    if (it == end())
+    if (it == end()) {
         return TheGlobalData->m_maxParticleCount;
+    }
 
     Int factor = (Int)atoi(it->second.str());
-    if (factor < 100)  //clamp to at least 100 particles.
+    if (factor < 100) {  //clamp to at least 100 particles.
         factor = 100;
+    }
 
     return factor;
 }
 
 Int OptionPreferences::getTextureReduction() const {
     OptionPreferences::const_iterator it = find("TextureReduction");
-    if (it == end())
+    if (it == end()) {
         return -1;  //unknown texture reduction
+    }
 
     Int factor = (Int)atoi(it->second.str());
-    if (factor > 2)  //clamp it.
+    if (factor > 2) {  //clamp it.
         factor = 2;
+    }
     return factor;
 }
 
 Int OptionPreferences::getTerrainTextureMaxSize() const {
     OptionPreferences::const_iterator it = find("TerrainTextureMaxSize");
-    if (it == end())
+    if (it == end()) {
         return 0;
+    }
 
     const Int size = atoi(it->second.str());
     return size > 0 ? size : 0;
@@ -811,8 +878,9 @@ Int OptionPreferences::getTerrainTextureMaxSize() const {
 
 Real OptionPreferences::getGammaValue() {
     OptionPreferences::const_iterator it = find("Gamma");
-    if (it == end())
+    if (it == end()) {
         return 50.0f;
+    }
 
     Real gamma = (Real)atoi(it->second.str());
     return gamma;
@@ -823,12 +891,14 @@ void OptionPreferences::getResolution(Int* xres, Int* yres) {
     *yres = TheGlobalData->m_yResolution;
 
     OptionPreferences::const_iterator it = find("Resolution");
-    if (it == end())
+    if (it == end()) {
         return;
+    }
 
     Int selectedXRes, selectedYRes;
-    if (sscanf(it->second.str(), "%d%d", &selectedXRes, &selectedYRes) != 2)
+    if (sscanf(it->second.str(), "%d%d", &selectedXRes, &selectedYRes) != 2) {
         return;
+    }
 
     *xres = selectedXRes;
     *yres = selectedYRes;
@@ -836,8 +906,9 @@ void OptionPreferences::getResolution(Int* xres, Int* yres) {
 
 Real OptionPreferences::getMusicVolume() {
     OptionPreferences::const_iterator it = find("MusicVolume");
-    if (it == end())
+    if (it == end()) {
         return TheAudio->getAudioSettings()->m_defaultMusicVolume * 100.0f;
+    }
 
     Real volume = (Real)atof(it->second.str());
     if (volume < 0.0f) {
@@ -848,20 +919,23 @@ Real OptionPreferences::getMusicVolume() {
 
 Real OptionPreferences::getMoneyTransactionVolume() const {
     OptionPreferences::const_iterator it = find("MoneyTransactionVolume");
-    if (it == end())
+    if (it == end()) {
         return TheAudio->getAudioSettings()->m_defaultMoneyTransactionVolume * 100.0f;
+    }
 
     Real volume = (Real)atof(it->second.str());
-    if (volume < 0.0f)
+    if (volume < 0.0f) {
         volume = 0.0f;
+    }
 
     return volume;
 }
 
 Int OptionPreferences::getNetworkLatencyFontSize() {
     OptionPreferences::const_iterator it = find("NetworkLatencyFontSize");
-    if (it == end())
+    if (it == end()) {
         return 8;
+    }
 
     Int fontSize = atoi(it->second.str());
     if (fontSize < 0) {
@@ -872,8 +946,9 @@ Int OptionPreferences::getNetworkLatencyFontSize() {
 
 Int OptionPreferences::getRenderFpsFontSize() {
     OptionPreferences::const_iterator it = find("RenderFpsFontSize");
-    if (it == end())
+    if (it == end()) {
         return 8;
+    }
 
     Int fontSize = atoi(it->second.str());
     if (fontSize < 0) {
@@ -884,8 +959,9 @@ Int OptionPreferences::getRenderFpsFontSize() {
 
 Int OptionPreferences::getSystemTimeFontSize() {
     OptionPreferences::const_iterator it = find("SystemTimeFontSize");
-    if (it == end())
+    if (it == end()) {
         return 8;
+    }
 
     Int fontSize = atoi(it->second.str());
     if (fontSize < 0) {
@@ -896,8 +972,9 @@ Int OptionPreferences::getSystemTimeFontSize() {
 
 Int OptionPreferences::getGameTimeFontSize() {
     OptionPreferences::const_iterator it = find("GameTimeFontSize");
-    if (it == end())
+    if (it == end()) {
         return 8;
+    }
 
     Int fontSize = atoi(it->second.str());
     if (fontSize < 0) {
@@ -908,8 +985,9 @@ Int OptionPreferences::getGameTimeFontSize() {
 
 Int OptionPreferences::getPlayerInfoListFontSize() {
     OptionPreferences::const_iterator it = find("PlayerInfoListFontSize");
-    if (it == end())
+    if (it == end()) {
         return 8;
+    }
 
     Int fontSize = atoi(it->second.str());
     if (fontSize < 0) {
@@ -920,8 +998,9 @@ Int OptionPreferences::getPlayerInfoListFontSize() {
 
 Real OptionPreferences::getResolutionFontAdjustment() {
     OptionPreferences::const_iterator it = find("ResolutionFontAdjustment");
-    if (it == end())
+    if (it == end()) {
         return -1.0f;
+    }
 
     Real fontScale = (Real)atof(it->second.str()) / 100.0f;
     if (fontScale < 0.0f) {
@@ -932,8 +1011,9 @@ Real OptionPreferences::getResolutionFontAdjustment() {
 
 Bool OptionPreferences::getShowMoneyPerMinute() const {
     OptionPreferences::const_iterator it = find("ShowMoneyPerMinute");
-    if (it == end())
+    if (it == end()) {
         return TheGlobalData->m_showMoneyPerMinute;
+    }
 
     if (stricmp(it->second.str(), "yes") == 0) {
         return TRUE;
@@ -949,10 +1029,11 @@ Real OptionPreferences::getMaxCameraHeight() const {
     }
 
     Real val = (Real)atof(it->second.str());
-    if (!isFinite(val) || val < 100.0f)
+    if (!isFinite(val) || val < 100.0f) {
         val = 100.0f;
-    else if (val > 1000.0f)
+    } else if (val > 1000.0f) {
         val = 1000.0f;
+    }
     return val;
 }
 
@@ -960,18 +1041,20 @@ Real OptionPreferences::getMinCameraHeight() const {
     OptionPreferences::const_iterator it = find("MinCameraHeight");
     if (it == end()) {
         Real fallback = TheGlobalData ? TheGlobalData->m_minCameraHeight : 50.0f;
-        if (!isFinite(fallback) || fallback < 50.0f)
+        if (!isFinite(fallback) || fallback < 50.0f) {
             fallback = 50.0f;
-        else if (fallback > 300.0f)
+        } else if (fallback > 300.0f) {
             fallback = 300.0f;
+        }
         return fallback;
     }
 
     Real val = (Real)atof(it->second.str());
-    if (!isFinite(val) || val < 50.0f)
+    if (!isFinite(val) || val < 50.0f) {
         val = 50.0f;
-    else if (val > 300.0f)
+    } else if (val > 300.0f) {
         val = 300.0f;
+    }
     return val;
 }
 
@@ -979,18 +1062,20 @@ Real OptionPreferences::getCameraPitch() const {
     OptionPreferences::const_iterator it = find("CameraPitch");
     if (it == end()) {
         Real fallback = TheGlobalData ? TheGlobalData->m_cameraPitch : 37.5f;
-        if (!isFinite(fallback) || fallback < 20.0f)
+        if (!isFinite(fallback) || fallback < 20.0f) {
             fallback = 20.0f;
-        else if (fallback > 60.0f)
+        } else if (fallback > 60.0f) {
             fallback = 60.0f;
+        }
         return fallback;
     }
 
     Real val = (Real)atof(it->second.str());
-    if (!isFinite(val) || val < 20.0f)
+    if (!isFinite(val) || val < 20.0f) {
         val = 20.0f;
-    else if (val > 60.0f)
+    } else if (val > 60.0f) {
         val = 60.0f;
+    }
     return val;
 }
 
@@ -1001,19 +1086,21 @@ Real OptionPreferences::getTerrainDrawDistanceScale() const {
     }
 
     Real val = (Real)atof(it->second.str());
-    if (!isFinite(val) || val < 1.0f)
+    if (!isFinite(val) || val < 1.0f) {
         val = 1.0f;
-    else if (val > 2.0f)
+    } else if (val > 2.0f) {
         val = 2.0f;
+    }
     return val;
 }
 
 // GeneralsX @feature fbraz3 14/10/2026 Camera height preference setter
 void OptionPreferences::setMaxCameraHeight(Real val) {
-    if (!isFinite(val) || val < 100.0f)
+    if (!isFinite(val) || val < 100.0f) {
         val = 100.0f;
-    else if (val > 1000.0f)
+    } else if (val > 1000.0f) {
         val = 1000.0f;
+    }
     AsciiString s;
     s.format("%.1f", val);
     (*this)["MaxCameraHeight"] = s;
@@ -1021,10 +1108,11 @@ void OptionPreferences::setMaxCameraHeight(Real val) {
 
 // GeneralsX @feature fbraz3 14/10/2026 Terrain draw distance scale preference setter
 void OptionPreferences::setTerrainDrawDistanceScale(Real val) {
-    if (!isFinite(val) || val < 1.0f)
+    if (!isFinite(val) || val < 1.0f) {
         val = 1.0f;
-    else if (val > 2.0f)
+    } else if (val > 2.0f) {
         val = 2.0f;
+    }
     AsciiString s;
     s.format("%.2f", val);
     (*this)["TerrainDrawDistanceScale"] = s;
@@ -1032,8 +1120,9 @@ void OptionPreferences::setTerrainDrawDistanceScale(Real val) {
 
 Real OptionPreferences::getGameWindowTransitionSpeedMultiplier() const {
     OptionPreferences::const_iterator it = find("GameWindowTransitionSpeedMultiplier");
-    if (it == end())
+    if (it == end()) {
         return 1.0f;
+    }
 
     Real speed = (Real)atof(it->second.str());
     return clamp(1.0f, speed, 1000.0f);
@@ -1063,13 +1152,16 @@ Int OptionPreferences::getSkirmishTickRate() const {
 // GeneralsX @feature fbraz3 08/10/2026 Enhanced graphics & lighting options helpers
 static Bool
 parsePrefBool(OptionPreferences::const_iterator it, OptionPreferences::const_iterator endIt, Bool defaultVal) {
-    if (it == endIt)
+    if (it == endIt) {
         return defaultVal;
+    }
     AsciiString str = it->second;
-    if (str.compareNoCase("yes") == 0 || str.compareNoCase("true") == 0 || str.compareNoCase("1") == 0)
+    if (str.compareNoCase("yes") == 0 || str.compareNoCase("true") == 0 || str.compareNoCase("1") == 0) {
         return TRUE;
-    if (str.compareNoCase("no") == 0 || str.compareNoCase("false") == 0 || str.compareNoCase("0") == 0)
+    }
+    if (str.compareNoCase("no") == 0 || str.compareNoCase("false") == 0 || str.compareNoCase("0") == 0) {
         return FALSE;
+    }
     return defaultVal;
 }
 

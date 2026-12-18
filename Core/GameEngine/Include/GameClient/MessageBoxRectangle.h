@@ -16,15 +16,14 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @bugfix fnc12 09/12/2026 A part of a message box fitted to its words (GameClient/MessageBoxFit.h), in pixels;
+// END @bugfix fnc12 09/12/2026 A part of a message box fitted to its words (GameClient/MessageBoxFit.h), in pixels;
 // the box's own place is on the screen, its parts' places are in the box.
 
 #pragma once
 
-struct MessageBoxRectangle
-{
-	int x = 0;
-	int y = 0;
-	int width = 0;
-	int height = 0;
+struct MessageBoxRectangle {
+    int x = 0;
+    int y = 0;
+    int width = 0;
+    int height = 0;
 };

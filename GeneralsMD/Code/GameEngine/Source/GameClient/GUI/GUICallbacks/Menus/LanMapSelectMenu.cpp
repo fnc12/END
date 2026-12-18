@@ -57,12 +57,12 @@ static NameKeyType winMapPreviewID = NAMEKEY_INVALID;
 static GameWindow* parent = nullptr;
 static GameWindow* mapList = nullptr;
 static GameWindow* winMapPreview = nullptr;
-// GeneralsX @feature fnc12 14/12/2026 The modal dialog with its tabs (GameClient/MapSelectDialog.h), also END online's
+// END @feature fnc12 14/12/2026 The modal dialog with its tabs (GameClient/MapSelectDialog.h), also END online's
 // (its game setup is this LAN one); EA's two radio buttons are its Official Maps and Unofficial Maps tabs.
 static MapSelectDialog mapSelectDialog;
 
 static GameWindow* buttonMapStartPosition[MAX_SLOTS] = {0};
-// GeneralsX @refactor fnc12 16/12/2026 std::array, not a C array (AGENTS.md).
+// END @refactor fnc12 16/12/2026 std::array, not a C array (AGENTS.md).
 static std::array<NameKeyType, MAX_SLOTS> buttonMapStartPositionID = {NAMEKEY_INVALID,
                                                                       NAMEKEY_INVALID,
                                                                       NAMEKEY_INVALID,
@@ -75,10 +75,11 @@ static std::array<NameKeyType, MAX_SLOTS> buttonMapStartPositionID = {NAMEKEY_IN
 // PUBLIC FUNCTIONS ///////////////////////////////////////////////////////////////////////////////
 void positionStartSpots(AsciiString mapName, GameWindow* buttonMapStartPositions[], GameWindow* mapWindow);
 
-// GeneralsX @feature fnc12 14/12/2026 One tab's maps in the list (GameClient/MapListTabs.h).
+// END @feature fnc12 14/12/2026 One tab's maps in the list (GameClient/MapListTabs.h).
 static void populateLanMapList(MapListTab tab) {
-    if (TheMapCache)
+    if (TheMapCache) {
         TheMapCache->updateCache();
+    }
     populateMapListbox(mapList, tab, TRUE, TheLAN->GetMyGame()->getMap());
 }
 
@@ -101,8 +102,9 @@ static void NullifyControls() {
 void LanMapSelectMenuInit(WindowLayout* layout, void* userData) {
     NameKeyType parentID = TheNameKeyGenerator->nameToKey("LanMapSelectMenu.wnd:LanMapSelectMenuParent");
     parent = TheWindowManager->winGetWindowFromId(nullptr, parentID);
-    if (parent == nullptr)
+    if (parent == nullptr) {
         return;
+    }
 
     buttonBack = TheNameKeyGenerator->nameToKey("LanMapSelectMenu.wnd:ButtonBack");
     buttonOK = TheNameKeyGenerator->nameToKey("LanMapSelectMenu.wnd:ButtonOK");
@@ -120,7 +122,7 @@ void LanMapSelectMenuInit(WindowLayout* layout, void* userData) {
         buttonMapStartPosition[i]->winEnable(FALSE);
     }
 
-    // GeneralsX @feature fnc12 14/12/2026 A modal dialog over the dimmed screen (GameClient/MapSelectDialog.h): the
+    // END @feature fnc12 14/12/2026 A modal dialog over the dimmed screen (GameClient/MapSelectDialog.h): the
     // setup screen's widgets are no longer hidden under it (EA's were shown again by any game options update while it was
     // open), nothing behind it takes a click. It opens on the tab of the game's map, END Maps when the cache does not
     // know it.
@@ -174,7 +176,7 @@ LanMapSelectMenuInput(GameWindow* window, UnsignedInt msg, WindowMsgData mData1,
             switch (key) {
 
                 // ----------------------------------------------------------------------------------------
-                // GeneralsX @feature fnc12 14/12/2026 Esc presses Cancel and Enter presses Accept (GameClient/MapSelectDialog.h).
+                // END @feature fnc12 14/12/2026 Esc presses Cancel and Enter presses Accept (GameClient/MapSelectDialog.h).
                 case KEY_ESC:
                 case KEY_ENTER:
                 case KEY_KPENTER: {
@@ -229,8 +231,9 @@ LanMapSelectMenuSystem(GameWindow* window, UnsignedInt msg, WindowMsgData mData1
         case GWM_INPUT_FOCUS: {
 
             // if we're givin the opportunity to take the keyboard focus we must say we want it
-            if (mData1 == TRUE)
+            if (mData1 == TRUE) {
                 *(Bool*)mData2 = TRUE;
+            }
 
             return MSG_HANDLED;
         }
@@ -294,10 +297,15 @@ LanMapSelectMenuSystem(GameWindow* window, UnsignedInt msg, WindowMsgData mData1
                     AsciiString asciiMap;
                     const char* mapFname = (const char*)GadgetListBoxGetItemData(mapWindow, selected);
                     DEBUG_ASSERTCRASH(mapFname, ("No map item data"));
-                    if (mapFname)
+                    if (mapFname) {
                         asciiMap = mapFname;
-                    else
+                    } else {
                         asciiMap.translate(map);
+                    }
+                    // END @feature fnc12 17/12/2026 A map of a newer END is listed, not playable: OK keeps the dialog open.
+                    if (TheMapCache != nullptr && TheMapCache->findMapOfNewerEnd(asciiMap) != nullptr) {
+                        break;
+                    }
                     TheLAN->GetMyGame()->setMap(asciiMap);
                     // GeneralsX @bugfix felipebraz 06/11/2026 Use findMap to handle mixed/normalized path separators on macOS/Linux (Issue #372).
                     const MapMetaData* md = TheMapCache ? TheMapCache->findMap(asciiMap) : nullptr;
@@ -346,15 +354,16 @@ LanMapSelectMenuSystem(GameWindow* window, UnsignedInt msg, WindowMsgData mData1
                 AsciiString asciiMap;
                 const char* mapFname = (const char*)GadgetListBoxGetItemData(mapWindow, rowSelected);
                 DEBUG_ASSERTCRASH(mapFname, ("No map item data"));
-                if (mapFname)
+                if (mapFname) {
                     asciiMap = mapFname;
-                else
+                } else {
                     asciiMap.translate(map);
+                }
                 asciiMap.toLower();
                 Image* image = getMapPreviewImage(asciiMap);
                 const MapMetaData* mapMetaData = TheMapCache->findMap(asciiMap);
                 winMapPreview->winSetUserData((void*)mapMetaData);
-                // GeneralsX @feature fnc12 16/12/2026 The map's name, players, author and description under the preview.
+                // END @feature fnc12 16/12/2026 The map's name, players, author and description under the preview.
                 mapSelectDialog.showMapInfo(mapMetaData);
                 if (image) {
                     winMapPreview->winSetEnabledImage(0, image);

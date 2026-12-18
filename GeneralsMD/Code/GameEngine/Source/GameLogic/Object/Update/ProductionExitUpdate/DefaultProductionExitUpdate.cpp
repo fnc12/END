@@ -28,7 +28,7 @@
 //					This instance simply spits the guy out at a point.
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 
-#include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
+#include "PreRTS.h"  // This must go first in EVERY cpp file in the GameEngine
 
 #include "Common/RandomValue.h"
 #include "Common/ThingTemplate.h"
@@ -41,149 +41,137 @@
 //#include "GameLogic/PartitionManager.h"
 
 //-------------------------------------------------------------------------------------------------
-DefaultProductionExitUpdate::DefaultProductionExitUpdate( Thing *thing, const ModuleData* moduleData ) : UpdateModule( thing, moduleData )
-{
-	// no rally point has been set
-	m_rallyPointExists = false;
-	m_rallyPoint.zero();
-	setWakeFrame(getObject(), UPDATE_SLEEP_FOREVER);
+DefaultProductionExitUpdate::DefaultProductionExitUpdate(Thing* thing, const ModuleData* moduleData) :
+    UpdateModule(thing, moduleData) {
+    // no rally point has been set
+    m_rallyPointExists = false;
+    m_rallyPoint.zero();
+    setWakeFrame(getObject(), UPDATE_SLEEP_FOREVER);
 }
 
 //-------------------------------------------------------------------------------------------------
-DefaultProductionExitUpdate::~DefaultProductionExitUpdate()
-{
-}
+DefaultProductionExitUpdate::~DefaultProductionExitUpdate() {}
 
 //-------------------------------------------------------------------------------------------------
-void DefaultProductionExitUpdate::exitObjectViaDoor( Object *newObj, ExitDoorType exitDoor )
-{
-	DEBUG_ASSERTCRASH(exitDoor == DOOR_1, ("multiple exit doors not supported here"));
+void DefaultProductionExitUpdate::exitObjectViaDoor(Object* newObj, ExitDoorType exitDoor) {
+    DEBUG_ASSERTCRASH(exitDoor == DOOR_1, ("multiple exit doors not supported here"));
 
-	Object *creationObject = getObject();
-	if (creationObject)
-	{
-		const DefaultProductionExitUpdateModuleData* md = getDefaultProductionExitUpdateModuleData();
+    Object* creationObject = getObject();
+    if (creationObject) {
+        const DefaultProductionExitUpdateModuleData* md = getDefaultProductionExitUpdateModuleData();
 
-		// GeneralsX @refactor fnc12 06/12/2026 const.
-		const Real exitAngle = creationObject->getOrientation();
-		const Matrix3D *transform = creationObject->getTransformMatrix();
-		Vector3 loc;
-		Coord3D createPoint;
+        // END @refactor fnc12 06/12/2026 const.
+        const Real exitAngle = creationObject->getOrientation();
+        const Matrix3D* transform = creationObject->getTransformMatrix();
+        Vector3 loc;
+        Coord3D createPoint;
 
-		//
-		// calculate the position to create the object at, we take the coord specified
-		// in INI which is in model space, rotate it to match the building angle
-		// and translate for building location via a transform call
-		//
-		loc.Set( md->m_unitCreatePoint.x, md->m_unitCreatePoint.y, md->m_unitCreatePoint.z );
-		transform->Transform_Vector( *transform, loc, &loc );
+        //
+        // calculate the position to create the object at, we take the coord specified
+        // in INI which is in model space, rotate it to match the building angle
+        // and translate for building location via a transform call
+        //
+        loc.Set(md->m_unitCreatePoint.x, md->m_unitCreatePoint.y, md->m_unitCreatePoint.z);
+        transform->Transform_Vector(*transform, loc, &loc);
 
-		// make sure the point is on the terrain
-		loc.Z = TheTerrainLogic ? TheTerrainLogic->getLayerHeight( loc.X, loc.Y, creationObject->getLayer() ) : 0.0f;
+        // make sure the point is on the terrain
+        loc.Z = TheTerrainLogic ? TheTerrainLogic->getLayerHeight(loc.X, loc.Y, creationObject->getLayer()) : 0.0f;
 
-		// we need it in Coord3D form
-		createPoint.x = loc.X;
-		createPoint.y = loc.Y;
-		createPoint.z = loc.Z;
+        // we need it in Coord3D form
+        createPoint.x = loc.X;
+        createPoint.y = loc.Y;
+        createPoint.z = loc.Z;
 
-		newObj->setPosition( &createPoint );
-		newObj->setOrientation( exitAngle );
-		newObj->setLayer( creationObject->getLayer() );
+        newObj->setPosition(&createPoint);
+        newObj->setOrientation(exitAngle);
+        newObj->setLayer(creationObject->getLayer());
 
-		/** @todo This really should be automatically wrapped up in an activation sequence
+        /** @todo This really should be automatically wrapped up in an activation sequence
 		for objects in general */
-		// tell the AI about it
-		TheAI->pathfinder()->addObjectToPathfindMap( newObj );
-		Coord3D tmp;
-		getNaturalRallyPoint(tmp);
-		std::vector<Coord3D> exitPath;
-		exitPath.push_back(tmp);
+        // tell the AI about it
+        TheAI->pathfinder()->addObjectToPathfindMap(newObj);
+        Coord3D tmp;
+        getNaturalRallyPoint(tmp);
+        std::vector<Coord3D> exitPath;
+        exitPath.push_back(tmp);
 
-		AIUpdateInterface  *ai = newObj->getAIUpdateInterface();
-		if (m_rallyPointExists)
-		{
-			tmp = m_rallyPoint;
-			// GeneralsX @bugfix fnc12 06/12/2026 A ship made on the water has no locomotor chosen yet, so it was not
-			// "doing ground movement" and never went on to its shipyard's rally point: a unit that moves on water goes
-			// there too (no game unit made by a factory does).
-			const Bool movesOnWater = ai && (ai->getLocomotorSet().getValidSurfaces() & LOCOMOTORSURFACE_WATER) != 0;
-			if (ai && (ai->isDoingGroundMovement() || movesOnWater))
-			{
-				if (TheAI->pathfinder()->adjustDestination(newObj, ai->getLocomotorSet(), &tmp))
-					exitPath.push_back(tmp);
-
-			}
-		}
-		if (ai) {
-			ai->aiFollowExitProductionPath( &exitPath, creationObject, CMD_FROM_AI );
-		}
-	}
-
+        AIUpdateInterface* ai = newObj->getAIUpdateInterface();
+        if (m_rallyPointExists) {
+            tmp = m_rallyPoint;
+            // END @bugfix fnc12 06/12/2026 A ship made on the water has no locomotor chosen yet, so it was not
+            // "doing ground movement" and never went on to its shipyard's rally point: a unit that moves on water goes
+            // there too (no game unit made by a factory does).
+            const Bool movesOnWater = ai && (ai->getLocomotorSet().getValidSurfaces() & LOCOMOTORSURFACE_WATER) != 0;
+            if (ai && (ai->isDoingGroundMovement() || movesOnWater)) {
+                if (TheAI->pathfinder()->adjustDestination(newObj, ai->getLocomotorSet(), &tmp)) {
+                    exitPath.push_back(tmp);
+                }
+            }
+        }
+        if (ai) {
+            ai->aiFollowExitProductionPath(&exitPath, creationObject, CMD_FROM_AI);
+        }
+    }
 }
 
+Bool DefaultProductionExitUpdate::getExitPosition(Coord3D& exitPosition) const {
+    const Object* obj = getObject();
+    if (!obj) {
+        return FALSE;
+    }
 
+    const Matrix3D* transform = obj->getTransformMatrix();
 
-Bool DefaultProductionExitUpdate::getExitPosition( Coord3D& exitPosition ) const
-{
-	const Object *obj = getObject();
-	if (!obj)
-		return FALSE;
+    const DefaultProductionExitUpdateModuleData* md = getDefaultProductionExitUpdateModuleData();
 
-	const Matrix3D *transform = obj->getTransformMatrix();
+    Vector3 loc;
+    loc.Set(md->m_unitCreatePoint.x, md->m_unitCreatePoint.y, md->m_unitCreatePoint.z);
+    transform->Transform_Vector(*transform, loc, &loc);
 
-	const DefaultProductionExitUpdateModuleData *md = getDefaultProductionExitUpdateModuleData();
+    exitPosition.x = loc.X;
+    exitPosition.y = loc.Y;
+    exitPosition.z = loc.Z;
 
-	Vector3 loc;
-	loc.Set( md->m_unitCreatePoint.x, md->m_unitCreatePoint.y, md->m_unitCreatePoint.z );
-	transform->Transform_Vector( *transform, loc, &loc );
-
-	exitPosition.x = loc.X;
-	exitPosition.y = loc.Y;
-	exitPosition.z = loc.Z;
-
-	return TRUE;
-
+    return TRUE;
 }
 
 //-------------------------------------------------------------------------------------------------
-Bool DefaultProductionExitUpdate::getNaturalRallyPoint( Coord3D& rallyPoint, Bool offset ) const
-{
-	const DefaultProductionExitUpdateModuleData *data = getDefaultProductionExitUpdateModuleData();
-	Vector3 p;
+Bool DefaultProductionExitUpdate::getNaturalRallyPoint(Coord3D& rallyPoint, Bool offset) const {
+    const DefaultProductionExitUpdateModuleData* data = getDefaultProductionExitUpdateModuleData();
+    Vector3 p;
 
-	//
-	// get the natural rally point from the INI definition, this coord is in model space relative
-	// to the model (0,0,0)
-	//
-	p.X = data->m_naturalRallyPoint.x;
-	p.Y = data->m_naturalRallyPoint.y;
-	p.Z = data->m_naturalRallyPoint.z;
+    //
+    // get the natural rally point from the INI definition, this coord is in model space relative
+    // to the model (0,0,0)
+    //
+    p.X = data->m_naturalRallyPoint.x;
+    p.Y = data->m_naturalRallyPoint.y;
+    p.Z = data->m_naturalRallyPoint.z;
 
-	if ( offset )
-	{
-		Vector3 offset = p;
-		offset.Normalize();
-		offset *= (2*PATHFIND_CELL_SIZE_F);
-		p+=offset;
-	}
+    if (offset) {
+        Vector3 offset = p;
+        offset.Normalize();
+        offset *= (2 * PATHFIND_CELL_SIZE_F);
+        p += offset;
+    }
 
-	// transform the point into world space
-	const Matrix3D *transform = getObject()->getTransformMatrix();
-	transform->Transform_Vector( *transform, p, &p );
+    // transform the point into world space
+    const Matrix3D* transform = getObject()->getTransformMatrix();
+    transform->Transform_Vector(*transform, p, &p);
 
-	rallyPoint.x = p.X; rallyPoint.y = p.Y; rallyPoint.z = p.Z;
-	return TRUE;
+    rallyPoint.x = p.X;
+    rallyPoint.y = p.Y;
+    rallyPoint.z = p.Z;
+    return TRUE;
 }
 
 // ------------------------------------------------------------------------------------------------
 /** CRC */
 // ------------------------------------------------------------------------------------------------
-void DefaultProductionExitUpdate::crc( Xfer *xfer )
-{
+void DefaultProductionExitUpdate::crc(Xfer* xfer) {
 
-	// extend base class
-	UpdateModule::crc( xfer );
-
+    // extend base class
+    UpdateModule::crc(xfer);
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -191,32 +179,28 @@ void DefaultProductionExitUpdate::crc( Xfer *xfer )
 	* Version Info:
 	* 1: Initial version */
 // ------------------------------------------------------------------------------------------------
-void DefaultProductionExitUpdate::xfer( Xfer *xfer )
-{
+void DefaultProductionExitUpdate::xfer(Xfer* xfer) {
 
-	// version
-	XferVersion currentVersion = 1;
-	XferVersion version = currentVersion;
-	xfer->xferVersion( &version, currentVersion );
+    // version
+    XferVersion currentVersion = 1;
+    XferVersion version = currentVersion;
+    xfer->xferVersion(&version, currentVersion);
 
-	// extend base class
-	UpdateModule::xfer( xfer );
+    // extend base class
+    UpdateModule::xfer(xfer);
 
-	// rally point
-	xfer->xferCoord3D( &m_rallyPoint );
+    // rally point
+    xfer->xferCoord3D(&m_rallyPoint);
 
-	// rally point exists
-	xfer->xferBool( &m_rallyPointExists );
-
+    // rally point exists
+    xfer->xferBool(&m_rallyPointExists);
 }
 
 // ------------------------------------------------------------------------------------------------
 /** Load post process */
 // ------------------------------------------------------------------------------------------------
-void DefaultProductionExitUpdate::loadPostProcess()
-{
+void DefaultProductionExitUpdate::loadPostProcess() {
 
-	// extend base class
-	UpdateModule::loadPostProcess();
-
+    // extend base class
+    UpdateModule::loadPostProcess();
 }

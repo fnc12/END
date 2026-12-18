@@ -103,8 +103,9 @@ struct SeismicSimulationNode {
     }
 
     SeismicSimulationFilterBase::SeismicSimStatusCode handleFilterCallback(WorldHeightMapInterfaceClass* heightMap) {
-        if (callbackFilter == nullptr)
+        if (callbackFilter == nullptr) {
             return SeismicSimulationFilterBase::SEISMIC_STATUS_INVALID;
+        }
 
         ++m_life;
 
@@ -114,8 +115,9 @@ struct SeismicSimulationNode {
     Real applyGravity(Real velocityIn) {
         DEBUG_ASSERTCRASH(callbackFilter, ("SeismicSimulationNode::applyGravity() has no callback filter!"));
 
-        if (callbackFilter == nullptr)
+        if (callbackFilter == nullptr) {
             return velocityIn;  //oops, we have no callback!
+        }
 
         return callbackFilter->applyGravityCallback(velocityIn);
     }
@@ -259,7 +261,7 @@ class TerrainVisual : public Snapshot, public SubsystemInterface {
     virtual WorldHeightMap* getClientHeightMap() {
         return nullptr;
     };
-    // GeneralsX @feature fnc12 16/12/2026 How many road segments the terrain draws, how many have a part drawn far from
+    // END @feature fnc12 16/12/2026 How many road segments the terrain draws, how many have a part drawn far from
     // where the segment is and the farthest such part (-testMapRoads); FALSE without a terrain that draws roads.
     virtual Bool getMisplacedRoadSegments(Int* segments, Int* misplaced, Real* farthest) {
         return FALSE;

@@ -82,7 +82,7 @@ if(SAGE_USE_SDL3)
             # iOS: no shared libpng exists for the target and SDL3_image rejects a static
             # one. Disable its libpng backend entirely — PNG decoding still works through
             # the stb and Apple ImageIO backends that SDL3_image enables on Apple platforms.
-            # GeneralsX @build fnc12 10/12/2026 macOS the same way. Homebrew's libpng16.dylib (and libwebp's, loaded
+            # END @build fnc12 10/12/2026 macOS the same way. Homebrew's libpng16.dylib (and libwebp's, loaded
             # at run time) were built for the build machine's macOS (26), so the release needed macOS 26; they also
             # leaked into the game's own link (freetype's PNG). ImageIO and stb read PNG on every macOS.
             set(SDLIMAGE_PNG_LIBPNG OFF CACHE BOOL "No libpng on Apple; stb/ImageIO decode PNG" FORCE)

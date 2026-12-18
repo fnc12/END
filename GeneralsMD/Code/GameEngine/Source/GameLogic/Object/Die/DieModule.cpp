@@ -47,14 +47,14 @@ DieMuxData::DieMuxData() :
     m_deathTypes(DEATH_TYPE_FLAGS_ALL), m_veterancyLevels(VETERANCY_LEVEL_FLAGS_ALL), m_surfaces(ALL_SURFACES) {}
 
 //-------------------------------------------------------------------------------------------------
-// GeneralsX @refactor fnc12 15/12/2026 The field table is a std::array (no C arrays), the same entries.
+// END @refactor fnc12 15/12/2026 The field table is a std::array (no C arrays), the same entries.
 const FieldParse* DieMuxData::getFieldParse() {
     static const std::array<FieldParse, 6> dataFieldParse = {{
         {"DeathTypes", INI::parseDeathTypeFlags, nullptr, offsetof(DieMuxData, m_deathTypes)},
         {"VeterancyLevels", INI::parseVeterancyLevelFlags, nullptr, offsetof(DieMuxData, m_veterancyLevels)},
         {"ExemptStatus", ObjectStatusMaskType::parseFromINI, nullptr, offsetof(DieMuxData, m_exemptStatus)},
         {"RequiredStatus", ObjectStatusMaskType::parseFromINI, nullptr, offsetof(DieMuxData, m_requiredStatus)},
-        // GeneralsX @feature fnc12 15/12/2026 Surfaces (DieModule.h).
+        // END @feature fnc12 15/12/2026 Surfaces (DieModule.h).
         {"Surfaces", INI::parseBitString32, TheLocomotorSurfaceTypeNames, offsetof(DieMuxData, m_surfaces)},
         {nullptr, nullptr, nullptr, 0},
     }};
@@ -70,28 +70,33 @@ void DieModuleData::buildFieldParse(MultiIniFieldParse& p) {
 //-------------------------------------------------------------------------------------------------
 Bool DieMuxData::isDieApplicable(const Object* obj, const DamageInfo* damageInfo) const {
     // wrong death type? punt
-    if (!getDeathTypeFlag(m_deathTypes, damageInfo->in.m_deathType))
+    if (!getDeathTypeFlag(m_deathTypes, damageInfo->in.m_deathType)) {
         return false;
+    }
 
     // wrong vet level? punt
-    if (!getVeterancyLevelFlag(m_veterancyLevels, obj->getVeterancyLevel()))
+    if (!getVeterancyLevelFlag(m_veterancyLevels, obj->getVeterancyLevel())) {
         return false;
+    }
 
     // all 'exempt' bits must be clear for us to run.
-    if (!obj->getStatusBits().testForNone(m_exemptStatus))
+    if (!obj->getStatusBits().testForNone(m_exemptStatus)) {
         return false;
+    }
 
     // all 'required' bits must be set for us to run.
-    if (!obj->getStatusBits().testForAll(m_requiredStatus))
+    if (!obj->getStatusBits().testForAll(m_requiredStatus)) {
         return false;
+    }
 
-    // GeneralsX @feature fnc12 15/12/2026 The surface the object dies on must be one of the module's Surfaces.
+    // END @feature fnc12 15/12/2026 The surface the object dies on must be one of the module's Surfaces.
     if (m_surfaces != ALL_SURFACES) {
         const Coord3D& position = *obj->getPosition();
         const LocomotorSurfaceTypeMask surface =
             TheTerrainLogic->isUnderwater(position.x, position.y) ? LOCOMOTORSURFACE_WATER : LOCOMOTORSURFACE_GROUND;
-        if ((m_surfaces & surface) == 0)
+        if ((m_surfaces & surface) == 0) {
             return false;
+        }
     }
 
     return true;

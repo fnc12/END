@@ -16,20 +16,20 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 08/12/2026 What Esc (MSG_META_OPTIONS) acts on in a game: the topmost thing first. An open
+// END @feature fnc12 08/12/2026 What Esc (MSG_META_OPTIONS) acts on in a game: the topmost thing first. An open
 // pause menu is closed; otherwise the first open window over the game (the player list Tab opens, the General's Powers
 // window, ...) is closed; only with none of them open does Esc open the pause menu. These windows do not take the
 // keyboard focus, so their own Esc handlers never see the key: Esc reaches CommandTranslator as MSG_META_OPTIONS.
 // The owner's playtest of 08/12/2026: Esc on the Tab player list opened the pause menu over it.
-// GeneralsX @feature fnc12 09/12/2026 In the shell, Esc presses the Back (or Cancel) button of the screen on top
+// END @feature fnc12 09/12/2026 In the shell, Esc presses the Back (or Cancel) button of the screen on top
 // (shellBackButton). EA wrote an Esc handler for each shell screen by hand and the main menu has none, so Esc did
 // nothing on its submenus (the owner's playtest of 09/12/2026: Esc on MULTIPLAYER). The engine side, which finds
 // the buttons and presses the chosen one: GameClient/ShellEscape.h.
-// GeneralsX @bugfix fnc12 10/12/2026 A message box (EA's MessageBox.wnd, QuitMessageBox.wnd, ExtendedMessageBox.wnd)
+// END @bugfix fnc12 10/12/2026 A message box (EA's MessageBox.wnd, QuitMessageBox.wnd, ExtendedMessageBox.wnd)
 // answers Esc and Enter (messageBoxButton): the box takes the keyboard focus but EA never handled a key on it, so the
 // MAP LINK box's single OK button (and every other OK-only box) could only be clicked. The engine side, which finds
 // the buttons of the modal box on top and presses the chosen one: GameClient/MessageBoxKeys.h.
-// GeneralsX @feature fnc12 10/12/2026 A close button counts as a Back button: the GeneralsX settings window, opened
+// END @feature fnc12 10/12/2026 A close button counts as a Back button: the GeneralsX settings window, opened
 // over the Options menu, cancels with its ButtonClose (the window file is shared with the base game, so the name stays).
 // Standalone (no engine types): Tests/Catch2/escape_routing_tests.cpp.
 
@@ -45,35 +45,34 @@
 #include "GameClient/MessageBoxKey.h"
 #include "GameClient/ShellButton.h"
 
-class EscapeRouting
-{
-public:
-	// pauseMenuVisible: the pause menu is open. inGameOverlays: the windows Esc closes first, topmost first.
-	EscapeTarget route(bool pauseMenuVisible, const std::vector<InGameOverlay> &inGameOverlays) const;
+class EscapeRouting {
+  public:
+    // pauseMenuVisible: the pause menu is open. inGameOverlays: the windows Esc closes first, topmost first.
+    EscapeTarget route(bool pauseMenuVisible, const std::vector<InGameOverlay>& inGameOverlays) const;
 
-	// The index of the button Esc presses on a shell screen, none when no Back or Cancel button is shown and enabled.
-	// A Back or Cancel button of a panel over the screen (ButtonMultiBack, ButtonLoadCancel, ...) wins over the
-	// screen's own ButtonBack or ButtonCancel; otherwise the first one in the list.
-	std::optional<std::size_t> shellBackButton(const std::vector<ShellButton> &shellButtons) const;
+    // The index of the button Esc presses on a shell screen, none when no Back or Cancel button is shown and enabled.
+    // A Back or Cancel button of a panel over the screen (ButtonMultiBack, ButtonLoadCancel, ...) wins over the
+    // screen's own ButtonBack or ButtonCancel; otherwise the first one in the list.
+    std::optional<std::size_t> shellBackButton(const std::vector<ShellButton>& shellButtons) const;
 
-	// "Screen.wnd:ButtonBack", "Screen.wnd:ButtonMultiBack", "Screen.wnd:ButtonCancel", "Screen.wnd:ButtonLoadCancel",
-	// and a window's close button, "Window.wnd:ButtonClose" (GeneralsXMenu.wnd's CANCEL, PopupPlayerInfo.wnd's CLOSE).
-	bool isBackButtonName(std::string_view windowName) const;
+    // "Screen.wnd:ButtonBack", "Screen.wnd:ButtonMultiBack", "Screen.wnd:ButtonCancel", "Screen.wnd:ButtonLoadCancel",
+    // and a window's close button, "Window.wnd:ButtonClose" (GeneralsXMenu.wnd's CANCEL, PopupPlayerInfo.wnd's CLOSE).
+    bool isBackButtonName(std::string_view windowName) const;
 
-	// The index of the button `key` presses on a message box, none when the key leaves the box alone. Only the shown
-	// and enabled buttons of a message box count (isMessageBoxButtonName). With one button (OK, or only CANCEL) Esc
-	// presses it and Enter presses it when it is OK; with several, Esc presses CANCEL, or NO when there is no CANCEL,
-	// and Enter presses nothing (the player chooses with the mouse which of them goes ahead).
-	std::optional<std::size_t> messageBoxButton(MessageBoxKey key, const std::vector<ShellButton> &buttons) const;
+    // The index of the button `key` presses on a message box, none when the key leaves the box alone. Only the shown
+    // and enabled buttons of a message box count (isMessageBoxButtonName). With one button (OK, or only CANCEL) Esc
+    // presses it and Enter presses it when it is OK; with several, Esc presses CANCEL, or NO when there is no CANCEL,
+    // and Enter presses nothing (the player chooses with the mouse which of them goes ahead).
+    std::optional<std::size_t> messageBoxButton(MessageBoxKey key, const std::vector<ShellButton>& buttons) const;
 
-	// "MessageBox.wnd:ButtonOk", "QuitMessageBox.wnd:ButtonNo", "ExtendedMessageBox.wnd:ButtonCancel", ...: the OK,
-	// YES, NO and CANCEL buttons of a layout whose file name ends with MessageBox.wnd.
-	bool isMessageBoxButtonName(std::string_view windowName) const;
+    // "MessageBox.wnd:ButtonOk", "QuitMessageBox.wnd:ButtonNo", "ExtendedMessageBox.wnd:ButtonCancel", ...: the OK,
+    // YES, NO and CANCEL buttons of a layout whose file name ends with MessageBox.wnd.
+    bool isMessageBoxButtonName(std::string_view windowName) const;
 
-private:
-	// The name after the .wnd file: "ButtonBack" for "Screen.wnd:ButtonBack".
-	std::string_view buttonName(std::string_view windowName) const;
+  private:
+    // The name after the .wnd file: "ButtonBack" for "Screen.wnd:ButtonBack".
+    std::string_view buttonName(std::string_view windowName) const;
 
-	// The .wnd file before the name: "MessageBox.wnd" for "MessageBox.wnd:ButtonOk", empty without one.
-	std::string_view layoutName(std::string_view windowName) const;
+    // The .wnd file before the name: "MessageBox.wnd" for "MessageBox.wnd:ButtonOk", empty without one.
+    std::string_view layoutName(std::string_view windowName) const;
 };

@@ -48,6 +48,7 @@
 //----------------------------------------------------------------------------
 
 #include "Common/file.h"
+#include "Common/MountedMapFiles.h"
 #include "Common/STLTypedefs.h"
 #include "Common/SubsystemInterface.h"
 
@@ -66,9 +67,8 @@
 // Orders file names case insensitive.
 // TheSuperHackers @tweak Also orders file names path separator insensitive,
 // so that the kind and number of path separators make no difference.
-struct FilenameLess
-{
-	bool operator()(const AsciiString& a, const AsciiString& b) const;
+struct FilenameLess {
+    bool operator()(const AsciiString& a, const AsciiString& b) const;
 };
 
 typedef std::set<AsciiString, FilenameLess> FilenameList;
@@ -81,18 +81,18 @@ typedef UnsignedByte FileInstance;
 //#define W3D_DIR_PATH "../FinalArt/W3D/"					///< .w3d files live here
 //#define TGA_DIR_PATH "../FinalArt/Textures/"		///< .tga texture files live here
 //#define TERRAIN_TGA_DIR_PATH "../FinalArt/Terrain/"		///< terrain .tga texture files live here
-#define W3D_DIR_PATH "Art/W3D/"					///< .w3d files live here
-#define TGA_DIR_PATH "Art/Textures/"		///< .tga texture files live here
-#define TERRAIN_TGA_DIR_PATH "Art/Terrain/"		///< terrain .tga texture files live here
-#define MAP_PREVIEW_DIR_PATH "%sMapPreviews/"	///< We need a common place we can copy the map previews to at runtime.
-#define USER_W3D_DIR_PATH "%sW3D/"					///< .w3d files live here
-#define USER_TGA_DIR_PATH "%sTextures/"		///< User .tga texture files live here
+#define W3D_DIR_PATH "Art/W3D/"  ///< .w3d files live here
+#define TGA_DIR_PATH "Art/Textures/"  ///< .tga texture files live here
+#define TERRAIN_TGA_DIR_PATH "Art/Terrain/"  ///< terrain .tga texture files live here
+#define MAP_PREVIEW_DIR_PATH "%sMapPreviews/"  ///< We need a common place we can copy the map previews to at runtime.
+#define USER_W3D_DIR_PATH "%sW3D/"  ///< .w3d files live here
+#define USER_TGA_DIR_PATH "%sTextures/"  ///< User .tga texture files live here
 
 // the following defines are only to be used while maintaining legacy compatibility
 // with old files until they are completely gone and in the regular art set
 #ifdef MAINTAIN_LEGACY_FILES
-#define LEGACY_W3D_DIR_PATH "../LegacyArt/W3D/"				///< .w3d files live here
-#define LEGACY_TGA_DIR_PATH "../LegacyArt/Textures/"	///< .tga texture files live here
+#define LEGACY_W3D_DIR_PATH "../LegacyArt/W3D/"  ///< .w3d files live here
+#define LEGACY_TGA_DIR_PATH "../LegacyArt/Textures/"  ///< .tga texture files live here
 #endif  // MAINTAIN_LEGACY_FILES
 
 // LOAD_TEST_ASSETS automatically loads w3d assets from the TEST_W3D_DIR_PATH
@@ -102,36 +102,33 @@ typedef UnsignedByte FileInstance;
 #endif
 
 #ifdef LOAD_TEST_ASSETS
-	#define ROAD_DIRECTORY		"../TestArt/TestRoad/"
-	#define TEST_STRING				"***TESTING"
-	// the following directories will be used to look for test art
-	#define LOOK_FOR_TEST_ART
-	#define TEST_W3D_DIR_PATH "../TestArt/"					///< .w3d files live here
-	#define TEST_TGA_DIR_PATH "../TestArt/"		///< .tga texture files live here
+#define ROAD_DIRECTORY "../TestArt/TestRoad/"
+#define TEST_STRING "***TESTING"
+// the following directories will be used to look for test art
+#define LOOK_FOR_TEST_ART
+#define TEST_W3D_DIR_PATH "../TestArt/"  ///< .w3d files live here
+#define TEST_TGA_DIR_PATH "../TestArt/"  ///< .tga texture files live here
 #endif
 
 #ifndef ENABLE_FILESYSTEM_LOGGING
 #define ENABLE_FILESYSTEM_LOGGING (0)
 #endif
 
-
 struct FileInfo {
 
-	FileInfo()
-		: sizeHigh(0)
-		, sizeLow(0)
-		, timestampHigh(0)
-		, timestampLow(0)
-	{
-	}
+    FileInfo() : sizeHigh(0), sizeLow(0), timestampHigh(0), timestampLow(0) {}
 
-	Int64 size() const { return (Int64)sizeHigh << 32 | sizeLow; }
-	Int64 timestamp() const { return (Int64)timestampHigh << 32 | timestampLow; }
+    Int64 size() const {
+        return (Int64)sizeHigh << 32 | sizeLow;
+    }
+    Int64 timestamp() const {
+        return (Int64)timestampHigh << 32 | timestampLow;
+    }
 
-	Int sizeHigh;
-	Int sizeLow;
-	Int timestampHigh;
-	Int timestampLow;
+    Int sizeHigh;
+    Int sizeLow;
+    Int timestampHigh;
+    Int timestampLow;
 };
 
 //===============================
@@ -146,83 +143,104 @@ struct FileInfo {
 // TheSuperHackers @feature xezon 23/08/2025 Implements file instance access.
 // Can be used to access different versions of files in different archives under the same name.
 // Instance 0 refers to the top file that shadows all other files under the same name.
-// 
+//
 // TheSuperHackers @bugfix xezon 26/10/2025 Adds a mutex to the file exist map to try prevent
 // application hangs during level load after the file exist map was corrupted because of writes
 // from multiple threads.
 //
 // TheSuperHackers @feature Mauller 24/04/2026 Add extension removal functions
 //===============================
-class FileSystem : public SubsystemInterface
-{
-  // GeneralsX @refactor fnc12 07/12/2026 Deleted, not declared and left undefined.
-  FileSystem(const FileSystem&) = delete;
-  FileSystem& operator=(const FileSystem&) = delete;
+class FileSystem : public SubsystemInterface {
+    // END @refactor fnc12 07/12/2026 Deleted, not declared and left undefined.
+    FileSystem(const FileSystem&) = delete;
+    FileSystem& operator=(const FileSystem&) = delete;
 
-public:
-	FileSystem();
-	virtual ~FileSystem() override;
+  public:
+    FileSystem();
+    virtual ~FileSystem() override;
 
-	virtual void init() override;
-	virtual void reset() override;
-	virtual void update() override;
+    virtual void init() override;
+    virtual void reset() override;
+    virtual void update() override;
 
-	File* openFile( const Char *filename, Int access = File::NONE, size_t bufferSize = File::BUFFERSIZE, FileInstance instance = 0 ); ///< opens a File interface to the specified file
-	Bool doesFileExist(const Char *filename, FileInstance instance = 0) const; ///< returns TRUE if the file exists.  filename should have no directory.
-	void getFileListInDirectory(const AsciiString& directory, const AsciiString& searchName, FilenameList &filenameList, Bool searchSubdirectories) const; ///< search the given directory for files matching the searchName (egs. *.ini, *.rep).  Possibly search subdirectories.
-	Bool getFileInfo(const AsciiString& filename, FileInfo *fileInfo, FileInstance instance = 0) const; ///< fills in the FileInfo struct for the file given. returns TRUE if successful.
+    File* openFile(const Char* filename,
+                   Int access = File::NONE,
+                   size_t bufferSize = File::BUFFERSIZE,
+                   FileInstance instance = 0);  ///< opens a File interface to the specified file
+    Bool doesFileExist(const Char* filename, FileInstance instance = 0)
+        const;  ///< returns TRUE if the file exists.  filename should have no directory.
+    void getFileListInDirectory(const AsciiString& directory,
+                                const AsciiString& searchName,
+                                FilenameList& filenameList,
+                                Bool searchSubdirectories)
+        const;  ///< search the given directory for files matching the searchName (egs. *.ini, *.rep).  Possibly search subdirectories.
+    Bool getFileInfo(const AsciiString& filename, FileInfo* fileInfo, FileInstance instance = 0)
+        const;  ///< fills in the FileInfo struct for the file given. returns TRUE if successful.
 
-	Bool createDirectory(AsciiString directory); ///< create a directory of the given name.
+    Bool createDirectory(AsciiString directory);  ///< create a directory of the given name.
 
-	static AsciiString normalizePath(const AsciiString& path);	///< normalizes a file path. The path can refer to a directory. File path must be absolute, but does not need to exist. Returns an empty string on failure.
-	static Bool isPathInDirectory(const AsciiString& testPath, const AsciiString& basePath);	///< determines if a file path is within a base path. Both paths must be absolute, but do not need to exist.
+    static AsciiString normalizePath(
+        const AsciiString&
+            path);  ///< normalizes a file path. The path can refer to a directory. File path must be absolute, but does not need to exist. Returns an empty string on failure.
+    static Bool isPathInDirectory(
+        const AsciiString& testPath,
+        const AsciiString&
+            basePath);  ///< determines if a file path is within a base path. Both paths must be absolute, but do not need to exist.
 
-	static bool removeExtension(AsciiString& path);
-	static bool removeExtension(UnicodeString& path);
+    static bool removeExtension(AsciiString& path);
+    static bool removeExtension(UnicodeString& path);
 
-	/// Appends the native separator to nonempty paths unless either separator is already at the end.
-	/// Existing separators are not converted.
-	static void ensureTrailingPathSeparatorInPath(AsciiString& path);
+    /// Appends the native separator to nonempty paths unless either separator is already at the end.
+    /// Existing separators are not converted.
+    static void ensureTrailingPathSeparatorInPath(AsciiString& path);
 
-	/// Writes the key form of a path: lowercase ascii with every run of separators as one backslash,
-	/// except that on Windows the separator pair at the start of a UNC or device path stays a pair.
-	/// Two paths refer to the same game file exactly when their keys are equal.
-	/// Returns FALSE and writes an empty key if the key does not fit.
-	static Bool makePathKey(Char* key, size_t keySize, const Char* path);
+    /// Writes the key form of a path: lowercase ascii with every run of separators as one backslash,
+    /// except that on Windows the separator pair at the start of a UNC or device path stays a pair.
+    /// Two paths refer to the same game file exactly when their keys are equal.
+    /// Returns FALSE and writes an empty key if the key does not fit.
+    static Bool makePathKey(Char* key, size_t keySize, const Char* path);
 
-	/// Compares the key forms of two paths like strcmp, without building them.
-	static Int comparePath(const Char* a, const Char* b);
+    /// Compares the key forms of two paths like strcmp, without building them.
+    static Int comparePath(const Char* a, const Char* b);
 
-protected:
-	// GeneralsX @feature fnc12 07/12/2026 openFile() without the frame hitch log's timing.
-	File* openFileUntimed( const Char *filename, Int access, size_t bufferSize, FileInstance instance );
+    // END @feature fnc12 17/12/2026 The loaded map's own files (MountedMapFiles): its animation clips, opened like the
+    // game's files until unmountMapFiles. A clip whose path the game already has is not mounted (logged), so a map only
+    // adds names. Both clear the file existence cache, which may hold the clips' paths as missing.
+    void mountMapFiles(const std::vector<end_map::MapFileRow>& mapFileRows);
+    void unmountMapFiles();
+
+  protected:
+    // END @feature fnc12 07/12/2026 openFile() without the frame hitch log's timing.
+    File* openFileUntimed(const Char* filename, Int access, size_t bufferSize, FileInstance instance);
+
+    // END @feature fnc12 17/12/2026 Forgets every cached answer of doesFileExist.
+    void clearFileExistCache();
+
+    // END @feature fnc12 17/12/2026 A read of a mounted map file, or null when the path is not one.
+    File* openMountedMapFile(const Char* filename, Int access) const;
+
+    MountedMapFiles mountedMapFiles;
 
 #if ENABLE_FILESYSTEM_EXISTENCE_CACHE
-	struct FileExistData
-	{
-		FileExistData() : instanceExists(0), instanceDoesNotExist(~FileInstance(0)) {}
-		FileInstance instanceExists;
-		FileInstance instanceDoesNotExist;
-	};
-	typedef std::hash_map<
-		rts::string_key<AsciiString>, FileExistData,
-		rts::string_key_hash,
-		rts::string_key_equal> FileExistMap;
+    struct FileExistData {
+        FileExistData() : instanceExists(0), instanceDoesNotExist(~FileInstance(0)) {}
+        FileInstance instanceExists;
+        FileInstance instanceDoesNotExist;
+    };
+    typedef std::hash_map<rts::string_key<AsciiString>, FileExistData, rts::string_key_hash, rts::string_key_equal>
+        FileExistMap;
 
-	mutable FileExistMap m_fileExist;
-	mutable FastCriticalSectionClass m_fileExistMutex;
+    mutable FileExistMap m_fileExist;
+    mutable FastCriticalSectionClass m_fileExistMutex;
 #endif
 };
 
-extern FileSystem*	TheFileSystem;
-
-
+extern FileSystem* TheFileSystem;
 
 //----------------------------------------------------------------------------
 //           Inlining
 //----------------------------------------------------------------------------
 
-inline bool FilenameLess::operator()(const AsciiString& a, const AsciiString& b) const
-{
-	return FileSystem::comparePath(a.str(), b.str()) < 0;
+inline bool FilenameLess::operator()(const AsciiString& a, const AsciiString& b) const {
+    return FileSystem::comparePath(a.str(), b.str()) < 0;
 }

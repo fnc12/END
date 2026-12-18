@@ -1,4 +1,4 @@
-# GeneralsX @build fnc12 11/12/2026 Installs END's Woodpecker agent (ci.endrts.com) on the gaming PC: Woodpecker
+# END @build fnc12 11/12/2026 Installs END's Woodpecker agent (ci.endrts.com) on the gaming PC: Woodpecker
 # v3.20.1 (checksum verified), local backend, one workflow at a time, label platform=windows, everything in
 # D:\ci\woodpecker. A scheduled task "END Woodpecker agent" starts agent-watchdog.ps1 at boot as SYSTEM; the watchdog
 # runs the agent at idle priority and restarts it if it dies (it keeps running while the owner plays).

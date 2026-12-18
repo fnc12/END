@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 15/12/2026 "@mouse:back" or "@mouse:forward" in -shellClicks (GameClient/ShellClicks.h): that
+// END @feature fnc12 15/12/2026 "@mouse:back" or "@mouse:forward" in -shellClicks (GameClient/ShellClicks.h): that
 // side mouse button pressed and released through the mouse device's own events (Mouse::simulateSideButtonClick: SDL's
 // SDL_BUTTON_X1 and X2, Win32's WM_XBUTTONDOWN), so the device's translation, the mouse and
 // GameClient/ShellMouseSideButtons.h all run as for a player's mouse. Prints "SHELL_MOUSE button=<name> sent=yes|no".

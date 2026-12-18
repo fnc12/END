@@ -25,7 +25,7 @@
 // FILE: GUIUtil.cpp //////////////////////////////////////////////////////
 // Author: Matthew D. Campbell, Sept 2002
 
-#include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
+#include "PreRTS.h"  // This must go first in EVERY cpp file in the GameEngine
 
 #include "GameNetwork/GUIUtil.h"
 #include "GameNetwork/NetworkDefs.h"
@@ -40,330 +40,322 @@
 #include "GameClient/GadgetStaticText.h"
 #include "GameClient/GadgetPushButton.h"
 #include "GameClient/GameText.h"
-#include "GameLogic/GameLogic.h" // SUPERWEAPON_RESTRICT_COUNT
+#include "GameLogic/GameLogic.h"  // SUPERWEAPON_RESTRICT_COUNT
 #include "GameNetwork/GameInfo.h"
 #include "Common/PlayerTemplate.h"
-#include "GameNetwork/LANAPICallbacks.h" // for acceptTrueColor, etc
+#include "GameNetwork/LANAPICallbacks.h"  // for acceptTrueColor, etc
 #include "GameClient/ChallengeGenerals.h"
 #include <cstdint>
-
 
 // -----------------------------------------------------------------------------
 
 static Bool winInitialized = FALSE;
 
-void EnableSlotListUpdates( Bool val )
-{
-	winInitialized = val;
+void EnableSlotListUpdates(Bool val) {
+    winInitialized = val;
 }
 
-Bool AreSlotListUpdatesEnabled()
-{
-	return winInitialized;
-}
-
-// -----------------------------------------------------------------------------
-
-void EnableAcceptControls(Bool Enabled, GameInfo *myGame, GameWindow *comboPlayer[],
-										GameWindow *comboColor[], GameWindow *comboPlayerTemplate[],
-										GameWindow *comboTeam[], GameWindow *buttonAccept[], GameWindow *buttonStart,
-										GameWindow *buttonMapStartPosition[], Int slotNum)
-{
-	if(slotNum == -1 || slotNum >= MAX_SLOTS )
-		slotNum = myGame->getLocalSlotNum();
-
-	Bool isObserver = myGame->getConstSlot(slotNum)->getPlayerTemplate() == PLAYERTEMPLATE_OBSERVER;
-
-	if( !myGame->amIHost() && (buttonStart != nullptr) )
-		buttonStart->winEnable(Enabled);
-	if(comboColor[slotNum])
-	{
-		if (isObserver)
-		{
-			GadgetComboBoxHideList(comboColor[slotNum]);
-		}
-		comboColor[slotNum]->winEnable(Enabled && !isObserver);
-	}
-	if(comboPlayerTemplate[slotNum])
-		comboPlayerTemplate[slotNum]->winEnable(Enabled);
-	if(comboTeam[slotNum])
-	{
-		if (isObserver)
-		{
-			GadgetComboBoxHideList(comboTeam[slotNum]);
-		}
-		comboTeam[slotNum]->winEnable(Enabled && !isObserver);
-	}
-
-	Bool canChooseStartSpot = FALSE;
-	if (!isObserver)
-		canChooseStartSpot = TRUE;
-	for (Int i=0; i<MAX_SLOTS && !canChooseStartSpot && myGame->amIHost(); ++i)
-	{
-		if (myGame->getConstSlot(i) && myGame->getConstSlot(i)->isAI())
-			canChooseStartSpot = TRUE;
-	}
-
-	if (slotNum == myGame->getLocalSlotNum())
-	{
-		if (myGame->getConstSlot(myGame->getLocalSlotNum())->hasMap())
-		{
-			for (Int i=0; i<MAX_SLOTS; ++i)
-			{
-				if (buttonMapStartPosition[i])
-				{
-					buttonMapStartPosition[i]->winEnable(Enabled && canChooseStartSpot);
-				}
-			}
-		}
-		else
-		{
-			for (Int i=0; i<MAX_SLOTS; ++i)
-			{
-				if (buttonMapStartPosition[i])
-					buttonMapStartPosition[i]->winEnable(FALSE);
-			}
-		}
-	}
+Bool AreSlotListUpdatesEnabled() {
+    return winInitialized;
 }
 
 // -----------------------------------------------------------------------------
 
-void ShowUnderlyingGUIElements( Bool show, const char *layoutFilename, const char *parentName,
-															 const char **gadgetsToHide, const char **perPlayerGadgetsToHide )
-{
-	AsciiString parentNameStr;
-	parentNameStr.format("%s:%s", layoutFilename, parentName);
-	NameKeyType parentID = NAMEKEY(parentNameStr);
-	GameWindow *parent = TheWindowManager->winGetWindowFromId( nullptr, parentID );
-	if (!parent)
-	{
-		DEBUG_CRASH(("Window %s not found", parentNameStr.str()));
-		return;
-	}
+void EnableAcceptControls(Bool Enabled,
+                          GameInfo* myGame,
+                          GameWindow* comboPlayer[],
+                          GameWindow* comboColor[],
+                          GameWindow* comboPlayerTemplate[],
+                          GameWindow* comboTeam[],
+                          GameWindow* buttonAccept[],
+                          GameWindow* buttonStart,
+                          GameWindow* buttonMapStartPosition[],
+                          Int slotNum) {
+    if (slotNum == -1 || slotNum >= MAX_SLOTS) {
+        slotNum = myGame->getLocalSlotNum();
+    }
 
-	// hide some GUI elements of the screen underneath
-	GameWindow *win;
+    Bool isObserver = myGame->getConstSlot(slotNum)->getPlayerTemplate() == PLAYERTEMPLATE_OBSERVER;
 
-	Int player;
-	const char **text;
+    if (!myGame->amIHost() && (buttonStart != nullptr)) {
+        buttonStart->winEnable(Enabled);
+    }
+    if (comboColor[slotNum]) {
+        if (isObserver) {
+            GadgetComboBoxHideList(comboColor[slotNum]);
+        }
+        comboColor[slotNum]->winEnable(Enabled && !isObserver);
+    }
+    if (comboPlayerTemplate[slotNum]) {
+        comboPlayerTemplate[slotNum]->winEnable(Enabled);
+    }
+    if (comboTeam[slotNum]) {
+        if (isObserver) {
+            GadgetComboBoxHideList(comboTeam[slotNum]);
+        }
+        comboTeam[slotNum]->winEnable(Enabled && !isObserver);
+    }
 
-	text = gadgetsToHide;
-	while (*text)
-	{
-		AsciiString gadgetName;
-		gadgetName.format("%s:%s", layoutFilename, *text);
-		win	= TheWindowManager->winGetWindowFromId( parent, NAMEKEY(gadgetName) );
-		//DEBUG_ASSERTCRASH(win, ("Cannot find %s to show/hide it", gadgetName.str()));
-		if (win)
-		{
-			win->winHide( !show );
-		}
-		++text;
-	}
+    Bool canChooseStartSpot = FALSE;
+    if (!isObserver) {
+        canChooseStartSpot = TRUE;
+    }
+    for (Int i = 0; i < MAX_SLOTS && !canChooseStartSpot && myGame->amIHost(); ++i) {
+        if (myGame->getConstSlot(i) && myGame->getConstSlot(i)->isAI()) {
+            canChooseStartSpot = TRUE;
+        }
+    }
 
-	text = perPlayerGadgetsToHide;
-	while (*text)
-	{
-		for (player = 0; player < MAX_SLOTS; ++player)
-		{
-			AsciiString gadgetName;
-			gadgetName.format("%s:%s%d", layoutFilename, *text, player);
-			win	= TheWindowManager->winGetWindowFromId( parent, NAMEKEY(gadgetName) );
-			//DEBUG_ASSERTCRASH(win, ("Cannot find %s to show/hide it", gadgetName.str()));
-			if (win)
-			{
-				win->winHide( !show );
-			}
-		}
-		++text;
-	}
+    if (slotNum == myGame->getLocalSlotNum()) {
+        if (myGame->getConstSlot(myGame->getLocalSlotNum())->hasMap()) {
+            for (Int i = 0; i < MAX_SLOTS; ++i) {
+                if (buttonMapStartPosition[i]) {
+                    buttonMapStartPosition[i]->winEnable(Enabled && canChooseStartSpot);
+                }
+            }
+        } else {
+            for (Int i = 0; i < MAX_SLOTS; ++i) {
+                if (buttonMapStartPosition[i]) {
+                    buttonMapStartPosition[i]->winEnable(FALSE);
+                }
+            }
+        }
+    }
 }
 
 // -----------------------------------------------------------------------------
 
-void PopulateColorComboBox(Int comboBox, GameWindow *comboArray[], GameInfo *myGame, Bool isObserver)
-{
-	Int numColors = TheMultiplayerSettings->getNumColors();
-	UnicodeString colorName;
-	std::vector<bool> availableColors;
+void ShowUnderlyingGUIElements(Bool show,
+                               const char* layoutFilename,
+                               const char* parentName,
+                               const char** gadgetsToHide,
+                               const char** perPlayerGadgetsToHide) {
+    AsciiString parentNameStr;
+    parentNameStr.format("%s:%s", layoutFilename, parentName);
+    NameKeyType parentID = NAMEKEY(parentNameStr);
+    GameWindow* parent = TheWindowManager->winGetWindowFromId(nullptr, parentID);
+    if (!parent) {
+        DEBUG_CRASH(("Window %s not found", parentNameStr.str()));
+        return;
+    }
 
-	Int i = 0;
-	for (; i < numColors; i++)
-		availableColors.push_back(true);
+    // hide some GUI elements of the screen underneath
+    GameWindow* win;
 
-	for (i = 0; i < MAX_SLOTS; i++)
-	{
-		GameSlot *slot = myGame->getSlot(i);
-		if( slot && (i != comboBox) && (slot->getColor() >= 0 )&& (slot->getColor() < numColors))
-		{
-			DEBUG_ASSERTCRASH(slot->getColor() >= 0,("We've tried to access array %d and that ain't good",slot->getColor()));
-			availableColors[slot->getColor()] = false;
-		}
-	}
+    Int player;
+    const char** text;
 
-	Bool wasObserver = (GadgetComboBoxGetLength(comboArray[comboBox]) == 1);
-	GadgetComboBoxReset(comboArray[comboBox]);
+    text = gadgetsToHide;
+    while (*text) {
+        AsciiString gadgetName;
+        gadgetName.format("%s:%s", layoutFilename, *text);
+        win = TheWindowManager->winGetWindowFromId(parent, NAMEKEY(gadgetName));
+        //DEBUG_ASSERTCRASH(win, ("Cannot find %s to show/hide it", gadgetName.str()));
+        if (win) {
+            win->winHide(!show);
+        }
+        ++text;
+    }
 
-	MultiplayerColorDefinition *def = TheMultiplayerSettings->getColor(PLAYERTEMPLATE_RANDOM);
-	Int newIndex = GadgetComboBoxAddEntry(comboArray[comboBox],
-		(isObserver)?TheGameText->fetch("GUI:None"):TheGameText->fetch("GUI:???"), def->getColor());
-	GadgetComboBoxSetItemData(comboArray[comboBox], newIndex, (void *)-1);
-
-	if (isObserver)
-	{
-		GadgetComboBoxSetSelectedPos(comboArray[comboBox], 0);
-		return;
-	}
-
-	for (Int c=0; c<numColors; ++c)
-	{
-		def = TheMultiplayerSettings->getColor(c);
-		if (!def || availableColors[c] == false)
-			continue;
-
-		colorName = TheGameText->fetch(def->getTooltipName().str());
-		newIndex = GadgetComboBoxAddEntry(comboArray[comboBox], colorName, def->getColor());
-		GadgetComboBoxSetItemData(comboArray[comboBox], newIndex, (void *)c);
-	}
-	if (wasObserver)
-		GadgetComboBoxSetSelectedPos(comboArray[comboBox], 0);
+    text = perPlayerGadgetsToHide;
+    while (*text) {
+        for (player = 0; player < MAX_SLOTS; ++player) {
+            AsciiString gadgetName;
+            gadgetName.format("%s:%s%d", layoutFilename, *text, player);
+            win = TheWindowManager->winGetWindowFromId(parent, NAMEKEY(gadgetName));
+            //DEBUG_ASSERTCRASH(win, ("Cannot find %s to show/hide it", gadgetName.str()));
+            if (win) {
+                win->winHide(!show);
+            }
+        }
+        ++text;
+    }
 }
 
 // -----------------------------------------------------------------------------
 
-void PopulatePlayerTemplateComboBox(Int comboBox, GameWindow *comboArray[], GameInfo *myGame, Bool allowObservers)
-{
-	Int numPlayerTemplates = ThePlayerTemplateStore->getPlayerTemplateCount();
-	UnicodeString playerTemplateName;
+void PopulateColorComboBox(Int comboBox, GameWindow* comboArray[], GameInfo* myGame, Bool isObserver) {
+    Int numColors = TheMultiplayerSettings->getNumColors();
+    UnicodeString colorName;
+    std::vector<bool> availableColors;
 
-	GadgetComboBoxReset(comboArray[comboBox]);
+    Int i = 0;
+    for (; i < numColors; i++) {
+        availableColors.push_back(true);
+    }
 
-	MultiplayerColorDefinition *def = TheMultiplayerSettings->getColor(PLAYERTEMPLATE_RANDOM);
-	Int newIndex = GadgetComboBoxAddEntry(comboArray[comboBox], TheGameText->fetch("GUI:Random"), def->getColor());
-	GadgetComboBoxSetItemData(comboArray[comboBox], newIndex, (void *)PLAYERTEMPLATE_RANDOM);
+    for (i = 0; i < MAX_SLOTS; i++) {
+        GameSlot* slot = myGame->getSlot(i);
+        if (slot && (i != comboBox) && (slot->getColor() >= 0) && (slot->getColor() < numColors)) {
+            DEBUG_ASSERTCRASH(slot->getColor() >= 0,
+                              ("We've tried to access array %d and that ain't good", slot->getColor()));
+            availableColors[slot->getColor()] = false;
+        }
+    }
 
-	std::set<AsciiString> seenSides;
+    Bool wasObserver = (GadgetComboBoxGetLength(comboArray[comboBox]) == 1);
+    GadgetComboBoxReset(comboArray[comboBox]);
 
-	for (Int c=0; c<numPlayerTemplates; ++c)
-	{
-		const PlayerTemplate *fac = ThePlayerTemplateStore->getNthPlayerTemplate(c);
-		if (!fac)
-			continue;
+    MultiplayerColorDefinition* def = TheMultiplayerSettings->getColor(PLAYERTEMPLATE_RANDOM);
+    Int newIndex = GadgetComboBoxAddEntry(comboArray[comboBox],
+                                          (isObserver) ? TheGameText->fetch("GUI:None") : TheGameText->fetch("GUI:???"),
+                                          def->getColor());
+    GadgetComboBoxSetItemData(comboArray[comboBox], newIndex, (void*)-1);
 
-		if (fac->getStartingBuilding().isEmpty())
-			continue;
+    if (isObserver) {
+        GadgetComboBoxSetSelectedPos(comboArray[comboBox], 0);
+        return;
+    }
 
-		if ( myGame->oldFactionsOnly() && !fac->isOldFaction() )
-		  continue;
+    for (Int c = 0; c < numColors; ++c) {
+        def = TheMultiplayerSettings->getColor(c);
+        if (!def || availableColors[c] == false) {
+            continue;
+        }
 
-		// Prevent players from selecting the disabled Generals for use.
-		// This is also enforced at game loading (GameLogic.cpp and UserPreferences.cpp).
-		// GeneralsX @bugfix felipebraz 06/10/2026 Guard TheChallengeGenerals null-dereference and prevent FactionBossGeneral in multiplayer GUI dropdown
-		Bool disallowLockedGenerals = TRUE;
-		const GeneralPersona *general = TheChallengeGenerals ? TheChallengeGenerals->getGeneralByTemplateName(fac->getName()) : nullptr;
-		Bool startsLocked = general ? !general->isStartingEnabled() : FALSE;
-		if (fac->getName().compareNoCase("FactionBossGeneral") == 0)
-			startsLocked = TRUE;
-		if (disallowLockedGenerals && startsLocked)
-			continue;
-
-
-		AsciiString side;
-		side.format("SIDE:%s", fac->getSide().str());
-		if (seenSides.find(side) != seenSides.end())
-			continue;
-
-		seenSides.insert(side);
-
-		newIndex = GadgetComboBoxAddEntry(comboArray[comboBox], TheGameText->fetch(side), def->getColor());
-		GadgetComboBoxSetItemData(comboArray[comboBox], newIndex, (void *)c);
-	}
-	seenSides.clear();
-
-	// disabling observers for Multiplayer test
-	if (allowObservers)
-	{
-		def = TheMultiplayerSettings->getColor(PLAYERTEMPLATE_OBSERVER);
-		newIndex = GadgetComboBoxAddEntry(comboArray[comboBox], TheGameText->fetch("GUI:Observer"), def->getColor());
-		GadgetComboBoxSetItemData(comboArray[comboBox], newIndex, (void *)PLAYERTEMPLATE_OBSERVER);
-	}
-	GadgetComboBoxSetSelectedPos(comboArray[comboBox], 0);
-
+        colorName = TheGameText->fetch(def->getTooltipName().str());
+        newIndex = GadgetComboBoxAddEntry(comboArray[comboBox], colorName, def->getColor());
+        GadgetComboBoxSetItemData(comboArray[comboBox], newIndex, (void*)c);
+    }
+    if (wasObserver) {
+        GadgetComboBoxSetSelectedPos(comboArray[comboBox], 0);
+    }
 }
 
 // -----------------------------------------------------------------------------
 
-void PopulateTeamComboBox(Int comboBox, GameWindow *comboArray[], GameInfo *myGame, Bool isObserver)
-{
-	Int numTeams = MAX_SLOTS/2;
-	UnicodeString teamName;
+void PopulatePlayerTemplateComboBox(Int comboBox, GameWindow* comboArray[], GameInfo* myGame, Bool allowObservers) {
+    Int numPlayerTemplates = ThePlayerTemplateStore->getPlayerTemplateCount();
+    UnicodeString playerTemplateName;
 
-	GadgetComboBoxReset(comboArray[comboBox]);
+    GadgetComboBoxReset(comboArray[comboBox]);
 
-	MultiplayerColorDefinition *def = TheMultiplayerSettings->getColor(PLAYERTEMPLATE_RANDOM);
-	Int newIndex = GadgetComboBoxAddEntry(comboArray[comboBox], TheGameText->fetch("Team:0"), def->getColor());
-	GadgetComboBoxSetItemData(comboArray[comboBox], newIndex, (void *)-1);
+    MultiplayerColorDefinition* def = TheMultiplayerSettings->getColor(PLAYERTEMPLATE_RANDOM);
+    Int newIndex = GadgetComboBoxAddEntry(comboArray[comboBox], TheGameText->fetch("GUI:Random"), def->getColor());
+    GadgetComboBoxSetItemData(comboArray[comboBox], newIndex, (void*)PLAYERTEMPLATE_RANDOM);
 
-	if (isObserver)
-	{
-		GadgetComboBoxSetSelectedPos(comboArray[comboBox], 0);
-		return;
-	}
+    std::set<AsciiString> seenSides;
 
-	for (Int c=0; c<numTeams; ++c)
-	{
-		AsciiString teamStr;
-		teamStr.format("Team:%d", c + 1);
-		teamName = TheGameText->fetch(teamStr.str());
-		newIndex = GadgetComboBoxAddEntry(comboArray[comboBox], teamName, def->getColor());
-		GadgetComboBoxSetItemData(comboArray[comboBox], newIndex, (void *)c);
-	}
-	GadgetComboBoxSetSelectedPos(comboArray[comboBox], 0);
+    for (Int c = 0; c < numPlayerTemplates; ++c) {
+        const PlayerTemplate* fac = ThePlayerTemplateStore->getNthPlayerTemplate(c);
+        if (!fac) {
+            continue;
+        }
+
+        if (fac->getStartingBuilding().isEmpty()) {
+            continue;
+        }
+
+        if (myGame->oldFactionsOnly() && !fac->isOldFaction()) {
+            continue;
+        }
+
+        // Prevent players from selecting the disabled Generals for use.
+        // This is also enforced at game loading (GameLogic.cpp and UserPreferences.cpp).
+        // GeneralsX @bugfix felipebraz 06/10/2026 Guard TheChallengeGenerals null-dereference and prevent FactionBossGeneral in multiplayer GUI dropdown
+        Bool disallowLockedGenerals = TRUE;
+        const GeneralPersona* general =
+            TheChallengeGenerals ? TheChallengeGenerals->getGeneralByTemplateName(fac->getName()) : nullptr;
+        Bool startsLocked = general ? !general->isStartingEnabled() : FALSE;
+        if (fac->getName().compareNoCase("FactionBossGeneral") == 0) {
+            startsLocked = TRUE;
+        }
+        if (disallowLockedGenerals && startsLocked) {
+            continue;
+        }
+
+        AsciiString side;
+        side.format("SIDE:%s", fac->getSide().str());
+        if (seenSides.find(side) != seenSides.end()) {
+            continue;
+        }
+
+        seenSides.insert(side);
+
+        newIndex = GadgetComboBoxAddEntry(comboArray[comboBox], TheGameText->fetch(side), def->getColor());
+        GadgetComboBoxSetItemData(comboArray[comboBox], newIndex, (void*)c);
+    }
+    seenSides.clear();
+
+    // disabling observers for Multiplayer test
+    if (allowObservers) {
+        def = TheMultiplayerSettings->getColor(PLAYERTEMPLATE_OBSERVER);
+        newIndex = GadgetComboBoxAddEntry(comboArray[comboBox], TheGameText->fetch("GUI:Observer"), def->getColor());
+        GadgetComboBoxSetItemData(comboArray[comboBox], newIndex, (void*)PLAYERTEMPLATE_OBSERVER);
+    }
+    GadgetComboBoxSetSelectedPos(comboArray[comboBox], 0);
 }
 
 // -----------------------------------------------------------------------------
-static UnicodeString formatMoneyForStartingCashComboBox( const Money & moneyAmount )
-{
-  UnicodeString rtn;
-  rtn.format( TheGameText->fetch( "GUI:StartingMoneyFormat" ), moneyAmount.countMoney() );
-  return rtn;
+
+void PopulateTeamComboBox(Int comboBox, GameWindow* comboArray[], GameInfo* myGame, Bool isObserver) {
+    Int numTeams = MAX_SLOTS / 2;
+    UnicodeString teamName;
+
+    GadgetComboBoxReset(comboArray[comboBox]);
+
+    MultiplayerColorDefinition* def = TheMultiplayerSettings->getColor(PLAYERTEMPLATE_RANDOM);
+    Int newIndex = GadgetComboBoxAddEntry(comboArray[comboBox], TheGameText->fetch("Team:0"), def->getColor());
+    GadgetComboBoxSetItemData(comboArray[comboBox], newIndex, (void*)-1);
+
+    if (isObserver) {
+        GadgetComboBoxSetSelectedPos(comboArray[comboBox], 0);
+        return;
+    }
+
+    for (Int c = 0; c < numTeams; ++c) {
+        AsciiString teamStr;
+        teamStr.format("Team:%d", c + 1);
+        teamName = TheGameText->fetch(teamStr.str());
+        newIndex = GadgetComboBoxAddEntry(comboArray[comboBox], teamName, def->getColor());
+        GadgetComboBoxSetItemData(comboArray[comboBox], newIndex, (void*)c);
+    }
+    GadgetComboBoxSetSelectedPos(comboArray[comboBox], 0);
 }
 
-void PopulateStartingCashComboBox(GameWindow *comboBox, GameInfo *myGame)
-{
-  GadgetComboBoxReset(comboBox);
+// -----------------------------------------------------------------------------
+static UnicodeString formatMoneyForStartingCashComboBox(const Money& moneyAmount) {
+    UnicodeString rtn;
+    rtn.format(TheGameText->fetch("GUI:StartingMoneyFormat"), moneyAmount.countMoney());
+    return rtn;
+}
 
-	const MultiplayerStartingMoneyList & startingCashMap = TheMultiplayerSettings->getStartingMoneyList();
-	Int currentSelectionIndex = -1;
+void PopulateStartingCashComboBox(GameWindow* comboBox, GameInfo* myGame) {
+    GadgetComboBoxReset(comboBox);
 
-	// Copy and sort the starting money list so entries are shown in ascending order
-	MultiplayerStartingMoneyList sortedList = startingCashMap;
-	std::sort(sortedList.begin(), sortedList.end(), [](const Money &a, const Money &b){
-		return a.countMoney() < b.countMoney();
-	});
+    const MultiplayerStartingMoneyList& startingCashMap = TheMultiplayerSettings->getStartingMoneyList();
+    Int currentSelectionIndex = -1;
 
-	for ( MultiplayerStartingMoneyList::const_iterator it = sortedList.begin(); it != sortedList.end(); ++it )
-	{
-		Int newIndex = GadgetComboBoxAddEntry(comboBox, formatMoneyForStartingCashComboBox( *it ),
-																					comboBox->winGetEnabled() ? comboBox->winGetEnabledTextColor() : comboBox->winGetDisabledTextColor());
-		GadgetComboBoxSetItemData(comboBox, newIndex, (void *)(intptr_t)it->countMoney());
+    // Copy and sort the starting money list so entries are shown in ascending order
+    MultiplayerStartingMoneyList sortedList = startingCashMap;
+    std::sort(sortedList.begin(), sortedList.end(), [](const Money& a, const Money& b) {
+        return a.countMoney() < b.countMoney();
+    });
 
-		if ( myGame->getStartingCash().amountEqual( *it ) )
-		{
-			currentSelectionIndex = newIndex;
-		}
-	}
+    for (MultiplayerStartingMoneyList::const_iterator it = sortedList.begin(); it != sortedList.end(); ++it) {
+        Int newIndex = GadgetComboBoxAddEntry(comboBox,
+                                              formatMoneyForStartingCashComboBox(*it),
+                                              comboBox->winGetEnabled() ? comboBox->winGetEnabledTextColor()
+                                                                        : comboBox->winGetDisabledTextColor());
+        GadgetComboBoxSetItemData(comboBox, newIndex, (void*)(intptr_t)it->countMoney());
 
-  if ( currentSelectionIndex == -1 )
-  {
-    DEBUG_CRASH( ("Current selection for starting cash not found in list") );
-    currentSelectionIndex = GadgetComboBoxAddEntry(comboBox, formatMoneyForStartingCashComboBox( myGame->getStartingCash() ),
-                                          comboBox->winGetEnabled() ? comboBox->winGetEnabledTextColor() : comboBox->winGetDisabledTextColor());
-	GadgetComboBoxSetItemData(comboBox, currentSelectionIndex, (void *)(intptr_t)myGame->getStartingCash().countMoney() );
-  }
+        if (myGame->getStartingCash().amountEqual(*it)) {
+            currentSelectionIndex = newIndex;
+        }
+    }
 
-  GadgetComboBoxSetSelectedPos(comboBox, currentSelectionIndex);
+    if (currentSelectionIndex == -1) {
+        DEBUG_CRASH(("Current selection for starting cash not found in list"));
+        currentSelectionIndex = GadgetComboBoxAddEntry(comboBox,
+                                                       formatMoneyForStartingCashComboBox(myGame->getStartingCash()),
+                                                       comboBox->winGetEnabled() ? comboBox->winGetEnabledTextColor()
+                                                                                 : comboBox->winGetDisabledTextColor());
+        GadgetComboBoxSetItemData(comboBox,
+                                  currentSelectionIndex,
+                                  (void*)(intptr_t)myGame->getStartingCash().countMoney());
+    }
+
+    GadgetComboBoxSetSelectedPos(comboBox, currentSelectionIndex);
 }
 
 // -----------------------------------------------------------------------------
@@ -371,174 +363,191 @@ void PopulateStartingCashComboBox(GameWindow *comboBox, GameInfo *myGame)
 //  -----------------------------------------------------------------------------------------
 // The slot list displaying function
 //-------------------------------------------------------------------------------------------------
-void UpdateSlotList( GameInfo *myGame, GameWindow *comboPlayer[],
-										GameWindow *comboColor[], GameWindow *comboPlayerTemplate[],
-										GameWindow *comboTeam[], GameWindow *buttonAccept[],
-										GameWindow *buttonStart, GameWindow *buttonMapStartPosition[] )
-{
-	if(!AreSlotListUpdatesEnabled())
-		return;
+void UpdateSlotList(GameInfo* myGame,
+                    GameWindow* comboPlayer[],
+                    GameWindow* comboColor[],
+                    GameWindow* comboPlayerTemplate[],
+                    GameWindow* comboTeam[],
+                    GameWindow* buttonAccept[],
+                    GameWindow* buttonStart,
+                    GameWindow* buttonMapStartPosition[]) {
+    if (!AreSlotListUpdatesEnabled()) {
+        return;
+    }
 
-	const MapMetaData *mapData = TheMapCache->findMap( myGame->getMap() );
-	Bool willTransfer = TRUE;
-	if (mapData)
-	{
-		willTransfer = !mapData->m_isOfficial;
-	}
-	else
-	{
-		willTransfer = WouldMapTransfer(myGame->getMap());
-	}
+    const MapMetaData* mapData = TheMapCache->findMap(myGame->getMap());
+    Bool willTransfer = TRUE;
+    if (mapData) {
+        willTransfer = !mapData->m_isOfficial;
+    } else {
+        willTransfer = WouldMapTransfer(myGame->getMap());
+    }
 
-	if (myGame)
-	{
-		for( int i =0; i < MAX_SLOTS; i++ )
-		{
-			GameSlot * slot = myGame->getSlot(i);
+    if (myGame) {
+        for (int i = 0; i < MAX_SLOTS; i++) {
+            GameSlot* slot = myGame->getSlot(i);
 
-			// GeneralsX @feature fnc12 13/12/2026 The row of a dedicated host (the END bot host, GameInfo::hasDedicatedHost)
-			// is hidden: the host watches and is no player of the room. Shown again for any other game.
-			const Bool hiddenRow = myGame->isDedicatedHostSlot(i);
-			for (GameWindow *rowWindow : { comboPlayer[i], comboColor[i], comboPlayerTemplate[i], comboTeam[i] })
-			{
-				if (rowWindow != nullptr)
-					rowWindow->winHide(hiddenRow);
-			}
-			if (hiddenRow)
-			{
-				if (buttonAccept != nullptr && buttonAccept[i] != nullptr)
-					buttonAccept[i]->winHide(TRUE);
-				continue;
-			}
+            // END @feature fnc12 13/12/2026 The row of a dedicated host (the END bot host, GameInfo::hasDedicatedHost)
+            // is hidden: the host watches and is no player of the room. Shown again for any other game.
+            const Bool hiddenRow = myGame->isDedicatedHostSlot(i);
+            for (GameWindow* rowWindow: {comboPlayer[i], comboColor[i], comboPlayerTemplate[i], comboTeam[i]}) {
+                if (rowWindow != nullptr) {
+                    rowWindow->winHide(hiddenRow);
+                }
+            }
+            if (hiddenRow) {
+                if (buttonAccept != nullptr && buttonAccept[i] != nullptr) {
+                    buttonAccept[i]->winHide(TRUE);
+                }
+                continue;
+            }
 
-			// if i'm host, enable the controls for AI
-			if(myGame->amIHost() && slot->isAI())
-			{
-				EnableAcceptControls(TRUE, myGame, comboPlayer, comboColor, comboPlayerTemplate,
-					comboTeam, buttonAccept, buttonStart, buttonMapStartPosition, i);
-			}
-			else if (myGame->getLocalSlotNum() == i)
-			{
-				if(slot->isAccepted() && !myGame->amIHost())
-				{
-					EnableAcceptControls(FALSE, myGame, comboPlayer, comboColor, comboPlayerTemplate,
-						comboTeam, buttonAccept, buttonStart, buttonMapStartPosition);
-				}
-				else
-				{
-					if (slot->hasMap()) {
-						EnableAcceptControls(TRUE, myGame, comboPlayer, comboColor, comboPlayerTemplate,
-							comboTeam, buttonAccept, buttonStart, buttonMapStartPosition);
-					}
-					else
-					{
-						EnableAcceptControls(willTransfer, myGame, comboPlayer, comboColor, comboPlayerTemplate,
-							comboTeam, buttonAccept, buttonStart, buttonMapStartPosition);
-					}
-				}
+            // if i'm host, enable the controls for AI
+            if (myGame->amIHost() && slot->isAI()) {
+                EnableAcceptControls(TRUE,
+                                     myGame,
+                                     comboPlayer,
+                                     comboColor,
+                                     comboPlayerTemplate,
+                                     comboTeam,
+                                     buttonAccept,
+                                     buttonStart,
+                                     buttonMapStartPosition,
+                                     i);
+            } else if (myGame->getLocalSlotNum() == i) {
+                if (slot->isAccepted() && !myGame->amIHost()) {
+                    EnableAcceptControls(FALSE,
+                                         myGame,
+                                         comboPlayer,
+                                         comboColor,
+                                         comboPlayerTemplate,
+                                         comboTeam,
+                                         buttonAccept,
+                                         buttonStart,
+                                         buttonMapStartPosition);
+                } else {
+                    if (slot->hasMap()) {
+                        EnableAcceptControls(TRUE,
+                                             myGame,
+                                             comboPlayer,
+                                             comboColor,
+                                             comboPlayerTemplate,
+                                             comboTeam,
+                                             buttonAccept,
+                                             buttonStart,
+                                             buttonMapStartPosition);
+                    } else {
+                        EnableAcceptControls(willTransfer,
+                                             myGame,
+                                             comboPlayer,
+                                             comboColor,
+                                             comboPlayerTemplate,
+                                             comboTeam,
+                                             buttonAccept,
+                                             buttonStart,
+                                             buttonMapStartPosition);
+                    }
+                }
 
-			}
-			else if(myGame->amIHost())
-			{
-				EnableAcceptControls(FALSE, myGame, comboPlayer, comboColor, comboPlayerTemplate,
-					comboTeam, buttonAccept, buttonStart, buttonMapStartPosition, i);
-			}
-			if(slot->isHuman())
-			{
-				UnicodeString newName = slot->getName();
-				UnicodeString oldName = GadgetComboBoxGetText(comboPlayer[i]);
-				if (comboPlayer[i] && newName.compare(oldName))
-				{
-					GadgetComboBoxSetText(comboPlayer[i], newName);
-				}
-				if(i!= 0 && buttonAccept && buttonAccept[i])
-				{
-					buttonAccept[i]->winHide(FALSE);
-				//Color In the little accepted boxes
-					if(slot->isAccepted())
-					{
-						if(BitIsSet(buttonAccept[i]->winGetStatus(), WIN_STATUS_IMAGE	))
-							buttonAccept[i]->winEnable(TRUE);
-						else
-							GadgetButtonSetEnabledColor(buttonAccept[i], acceptTrueColor );
-					}
-					else
-					{
-						if(BitIsSet(buttonAccept[i]->winGetStatus(), WIN_STATUS_IMAGE	))
-							buttonAccept[i]->winEnable(FALSE);
-						else
-							GadgetButtonSetEnabledColor(buttonAccept[i], acceptFalseColor );
-					}
-				}
-			}
-			else
-			{
-				GadgetComboBoxSetSelectedPos(comboPlayer[i], slot->getState(), TRUE);
-        if( buttonAccept &&  buttonAccept[i] )
-				  buttonAccept[i]->winHide(TRUE);
+            } else if (myGame->amIHost()) {
+                EnableAcceptControls(FALSE,
+                                     myGame,
+                                     comboPlayer,
+                                     comboColor,
+                                     comboPlayerTemplate,
+                                     comboTeam,
+                                     buttonAccept,
+                                     buttonStart,
+                                     buttonMapStartPosition,
+                                     i);
+            }
+            if (slot->isHuman()) {
+                UnicodeString newName = slot->getName();
+                UnicodeString oldName = GadgetComboBoxGetText(comboPlayer[i]);
+                if (comboPlayer[i] && newName.compare(oldName)) {
+                    GadgetComboBoxSetText(comboPlayer[i], newName);
+                }
+                if (i != 0 && buttonAccept && buttonAccept[i]) {
+                    buttonAccept[i]->winHide(FALSE);
+                    //Color In the little accepted boxes
+                    if (slot->isAccepted()) {
+                        if (BitIsSet(buttonAccept[i]->winGetStatus(), WIN_STATUS_IMAGE)) {
+                            buttonAccept[i]->winEnable(TRUE);
+                        } else {
+                            GadgetButtonSetEnabledColor(buttonAccept[i], acceptTrueColor);
+                        }
+                    } else {
+                        if (BitIsSet(buttonAccept[i]->winGetStatus(), WIN_STATUS_IMAGE)) {
+                            buttonAccept[i]->winEnable(FALSE);
+                        } else {
+                            GadgetButtonSetEnabledColor(buttonAccept[i], acceptFalseColor);
+                        }
+                    }
+                }
+            } else {
+                GadgetComboBoxSetSelectedPos(comboPlayer[i], slot->getState(), TRUE);
+                if (buttonAccept && buttonAccept[i]) {
+                    buttonAccept[i]->winHide(TRUE);
+                }
 
-				// GeneralsX @refactor fbraz3 25/08/2026 Support host migration and AI slot names
-				GadgetComboBoxSetText(comboPlayer[i], slot->getName());
-			}
-			if (myGame->getLocalSlotNum() == i)
-			{
-				if (comboPlayer[i])
-					comboPlayer[i]->winEnable( FALSE );
-			}
-			else if (!myGame->amIHost())
-			{
-				if (comboPlayer[i])
-					comboPlayer[i]->winEnable( FALSE );
-			}
-			else
-			{
-				if (comboPlayer[i])
-					comboPlayer[i]->winEnable( TRUE );
-			}
-			//if( i == myGame->getLocalSlotNum())
-      if((comboColor[i] != nullptr) && BitIsSet(comboColor[i]->winGetStatus(), WIN_STATUS_ENABLED))
-				PopulateColorComboBox(i, comboColor, myGame, myGame->getConstSlot(i)->getPlayerTemplate() == PLAYERTEMPLATE_OBSERVER);
-			Int max, idx;
-			if (comboColor[i] != nullptr) {
-				max = GadgetComboBoxGetLength(comboColor[i]);
-				for (idx=0; idx<max; ++idx)
-				{
-					Int color = (Int)(intptr_t)GadgetComboBoxGetItemData(comboColor[i], idx);
-					if (color == slot->getColor())
-					{
-						GadgetComboBoxSetSelectedPos(comboColor[i], idx, TRUE);
-						break;
-					}
-				}
-			}
+                // GeneralsX @refactor fbraz3 25/08/2026 Support host migration and AI slot names
+                GadgetComboBoxSetText(comboPlayer[i], slot->getName());
+            }
+            if (myGame->getLocalSlotNum() == i) {
+                if (comboPlayer[i]) {
+                    comboPlayer[i]->winEnable(FALSE);
+                }
+            } else if (!myGame->amIHost()) {
+                if (comboPlayer[i]) {
+                    comboPlayer[i]->winEnable(FALSE);
+                }
+            } else {
+                if (comboPlayer[i]) {
+                    comboPlayer[i]->winEnable(TRUE);
+                }
+            }
+            //if( i == myGame->getLocalSlotNum())
+            if ((comboColor[i] != nullptr) && BitIsSet(comboColor[i]->winGetStatus(), WIN_STATUS_ENABLED)) {
+                PopulateColorComboBox(i,
+                                      comboColor,
+                                      myGame,
+                                      myGame->getConstSlot(i)->getPlayerTemplate() == PLAYERTEMPLATE_OBSERVER);
+            }
+            Int max, idx;
+            if (comboColor[i] != nullptr) {
+                max = GadgetComboBoxGetLength(comboColor[i]);
+                for (idx = 0; idx < max; ++idx) {
+                    Int color = (Int)(intptr_t)GadgetComboBoxGetItemData(comboColor[i], idx);
+                    if (color == slot->getColor()) {
+                        GadgetComboBoxSetSelectedPos(comboColor[i], idx, TRUE);
+                        break;
+                    }
+                }
+            }
 
-			if (comboTeam[i] != nullptr) {
-				max = GadgetComboBoxGetLength(comboTeam[i]);
-				for (idx=0; idx<max; ++idx)
-				{
-					Int team = (Int)(intptr_t)GadgetComboBoxGetItemData(comboTeam[i], idx);
-					if (team == slot->getTeamNumber())
-					{
-						GadgetComboBoxSetSelectedPos(comboTeam[i], idx, TRUE);
-						break;
-					}
-				}
-			}
+            if (comboTeam[i] != nullptr) {
+                max = GadgetComboBoxGetLength(comboTeam[i]);
+                for (idx = 0; idx < max; ++idx) {
+                    Int team = (Int)(intptr_t)GadgetComboBoxGetItemData(comboTeam[i], idx);
+                    if (team == slot->getTeamNumber()) {
+                        GadgetComboBoxSetSelectedPos(comboTeam[i], idx, TRUE);
+                        break;
+                    }
+                }
+            }
 
-			if (comboPlayerTemplate[i] != nullptr) {
-				max = GadgetComboBoxGetLength(comboPlayerTemplate[i]);
-				for (idx=0; idx<max; ++idx)
-				{
-					Int playerTemplate = (Int)(intptr_t)GadgetComboBoxGetItemData(comboPlayerTemplate[i], idx);
-					if (playerTemplate == slot->getPlayerTemplate())
-					{
-						GadgetComboBoxSetSelectedPos(comboPlayerTemplate[i], idx, TRUE);
-						break;
-					}
-				}
-			}
-		}
-	}
+            if (comboPlayerTemplate[i] != nullptr) {
+                max = GadgetComboBoxGetLength(comboPlayerTemplate[i]);
+                for (idx = 0; idx < max; ++idx) {
+                    Int playerTemplate = (Int)(intptr_t)GadgetComboBoxGetItemData(comboPlayerTemplate[i], idx);
+                    if (playerTemplate == slot->getPlayerTemplate()) {
+                        GadgetComboBoxSetSelectedPos(comboPlayerTemplate[i], idx, TRUE);
+                        break;
+                    }
+                }
+            }
+        }
+    }
 }
 
 // -----------------------------------------------------------------------------

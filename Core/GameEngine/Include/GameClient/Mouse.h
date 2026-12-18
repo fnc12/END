@@ -117,19 +117,19 @@ struct MouseIO {
     Int middleEvent;
     UnsignedInt middleFrame;  // GeneralsX @bugfix felipebraz 18/02/2026 Frame number for replay determinism
 
-    // GeneralsX @feature fnc12 27/11/2026 Trackpad gestures (macOS SDL3 only). Devices that do not
+    // END @feature fnc12 27/11/2026 Trackpad gestures (macOS SDL3 only). Devices that do not
     // set them leave them zero (Mouse memsets its event buffers), so Windows/Linux are unchanged.
     Int gesture;  ///< MouseGesture
     Real gestureX;  ///< PAN: screen pixels the content follows; PINCH: scale change
     Real gestureY;  ///< PAN: screen pixels the content follows
 
-    // GeneralsX @feature fnc12 15/12/2026 The side button pressed in this event (GameClient/MouseSideButton.h), None for
+    // END @feature fnc12 15/12/2026 The side button pressed in this event (GameClient/MouseSideButton.h), None for
     // any other; per event, never cumulated. Zero (None) in the memset buffers, so devices that never set it are
     // unchanged.
     MouseSideButton sideButton;
 };
 
-// GeneralsX @feature fnc12 27/11/2026 Values equal TrackpadGesture::Kind (GameClient/TrackpadGesture.h).
+// END @feature fnc12 27/11/2026 Values equal TrackpadGesture::Kind (GameClient/TrackpadGesture.h).
 enum MouseGesture CPP_11( : Int){
     MOUSE_GESTURE_NONE = 0,
     MOUSE_GESTURE_PAN = 1,
@@ -340,7 +340,7 @@ class Mouse : public SubsystemInterface {
     Int getCursorIndex(const AsciiString& name);
     void resetTooltipDelay();
 
-    // GeneralsX @feature fnc12 15/12/2026 For the menu checks (-shellClicks "@mouse:back", GameClient/ShellClicks.h): a
+    // END @feature fnc12 15/12/2026 For the menu checks (-shellClicks "@mouse:back", GameClient/ShellClicks.h): a
     // press and release of that side button handed to the device's own event buffer, as the system delivers a real one,
     // at the pointer's position. FALSE when the device cannot (no side buttons in this device's code).
     virtual Bool simulateSideButtonClick(MouseSideButton mouseSideButton);

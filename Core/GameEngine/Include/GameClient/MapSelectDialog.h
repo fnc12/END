@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 14/12/2026 The map dialogs of the skirmish and the LAN (and END online) game setup, EA's
+// END @feature fnc12 14/12/2026 The map dialogs of the skirmish and the LAN (and END online) game setup, EA's
 // SkirmishMapSelectMenu.wnd and LanMapSelectMenu.wnd, made a modal dialog (the owner's bug report and design of
 // 14/12/2026). EA's dialog was a part of the setup screen: no background of its own, the screen's widgets under it hidden,
 // the rest of the screen still clickable; changing an AI player's difficulty while it was open showed the hidden widgets

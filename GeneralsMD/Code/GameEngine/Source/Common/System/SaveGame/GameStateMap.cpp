@@ -54,17 +54,6 @@
 GameStateMap::GameStateMap() {}
 
 // ------------------------------------------------------------------------------------------------
-// ------------------------------------------------------------------------------------------------
-GameStateMap::~GameStateMap() {
-
-    //
-    // clear the save directory of any temporary "scratch pad" maps that were extracted
-    // from any previously loaded save game files
-    //
-    clearScratchPadMaps();
-}
-
-// ------------------------------------------------------------------------------------------------
 /** Embed the pristine map into the xfer stream */
 // ------------------------------------------------------------------------------------------------
 static void embedPristineMap(AsciiString map, Xfer* xfer) {
@@ -84,7 +73,7 @@ static void embedPristineMap(AsciiString map, Xfer* xfer) {
     file->seek(0, File::START);
 
     // allocate buffer big enough to hold the entire map file
-    // GeneralsX @refactor fnc12 01/12/2026 The buffer is a std::vector (no new/delete).
+    // END @refactor fnc12 01/12/2026 The buffer is a std::vector (no new/delete).
     std::vector<char> buffer(fileSize);
 
     // copy the file to the buffer
@@ -105,7 +94,7 @@ static void embedPristineMap(AsciiString map, Xfer* xfer) {
 }
 
 // ------------------------------------------------------------------------------------------------
-/** GeneralsX @feature fnc12 01/12/2026 Embed the game's map as an END map file: the file TheEndMap
+/** END @feature fnc12 01/12/2026 Embed the game's map as an END map file: the file TheEndMap
 	* holds (an EA map converted with its side files), so a save game is self-contained: its INI
 	* layer and strings come from the embedded copy on load, not from the map's folder
 	* (END-TRIGGERS-DESIGN.md 7.8). Returns FALSE when TheEndMap does not hold the game's map. */
@@ -357,7 +346,7 @@ void GameStateMap::xfer(Xfer* xfer) {
         // if this is a first save from a pristine map load, we need to copy the pristine
         // map into the save game file
         //
-        // GeneralsX @feature fnc12 01/12/2026 The map as an END map file, the same for a first save and
+        // END @feature fnc12 01/12/2026 The map as an END map file, the same for a first save and
         // a save of a game loaded from a save (TheEndMap holds what was extracted then); the files as
         // before only when TheEndMap does not hold the game's map.
         if (embedEndMap(TheGlobalData->m_mapName, xfer) == FALSE) {
@@ -397,7 +386,7 @@ void GameStateMap::xfer(Xfer* xfer) {
     ObjectID highObjectID = TheGameLogic->getObjectIDCounter();
     xfer->xferObjectID(&highObjectID);
     TheGameLogic->setObjectIDCounter(highObjectID);
-    // GeneralsX @bugfix fnc12 04/12/2026 GameLogic::loadPostProcess keeps it (objects made during the load count up).
+    // END @bugfix fnc12 04/12/2026 GameLogic::loadPostProcess keeps it (objects made during the load count up).
     if (xfer->getXferMode() == XFER_LOAD) {
         TheGameLogic->friend_setObjectIDCounterFromSave(highObjectID);
     }
@@ -443,14 +432,14 @@ void GameStateMap::xfer(Xfer* xfer) {
 	* their own file so that those map files could be loaded as a part of the load game
 	* process */
 // ------------------------------------------------------------------------------------------------
-void GameStateMap::clearScratchPadMaps() {
+void GameStateMap::clearScratchPadMaps(const AsciiString& saveDirectory) {
 
     // remember the current directory
     char currentDirectory[_MAX_PATH];
     GetCurrentDirectory(_MAX_PATH, currentDirectory);
 
     // switch into the save directory
-    SetCurrentDirectory(TheGameState->getSaveDirectory().str());
+    SetCurrentDirectory(saveDirectory.str());
 
     // iterate all items in the directory
     AsciiString fileToDelete;

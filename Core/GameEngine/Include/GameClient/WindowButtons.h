@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @bugfix fnc12 10/12/2026 The push buttons of a window as Esc and Enter see them, and pressing one the way
+// END @bugfix fnc12 10/12/2026 The push buttons of a window as Esc and Enter see them, and pressing one the way
 // a mouse click does. Shared by ShellEscape (the shell screen's Back button) and MessageBoxKeys (a message box's OK,
 // NO or CANCEL); which button to press is EscapeRouting's choice (GameClient/EscapeRouting.h).
 
@@ -28,16 +28,15 @@
 
 class GameWindow;
 
-class WindowButtons
-{
-public:
-	// The push buttons of window and its children, depth first: the windows, and what EscapeRouting sees of them.
-	void collect(GameWindow *window, std::vector<GameWindow *> &buttons, std::vector<ShellButton> &shellButtons) const;
+class WindowButtons {
+  public:
+    // The push buttons of window and its children, depth first: the windows, and what EscapeRouting sees of them.
+    void collect(GameWindow* window, std::vector<GameWindow*>& buttons, std::vector<ShellButton>& shellButtons) const;
 
-	// What GadgetPushButtonInput sends for a click.
-	void press(GameWindow *button) const;
+    // What GadgetPushButtonInput sends for a click.
+    void press(GameWindow* button) const;
 
-private:
-	// The window and all its parents are shown.
-	Bool isShown(GameWindow *window) const;
+  private:
+    // The window and all its parents are shown.
+    Bool isShown(GameWindow* window) const;
 };

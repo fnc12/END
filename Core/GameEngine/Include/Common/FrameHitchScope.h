@@ -22,23 +22,22 @@
 
 class FrameHitchLog;
 
-// GeneralsX @feature fnc12 07/12/2026 Charges the time of a block of the main loop to a named phase of the frame
+// END @feature fnc12 07/12/2026 Charges the time of a block of the main loop to a named phase of the frame
 // hitch log (Common/FrameHitchLog.h). Phases nest: the time of an inner scope is not counted in the outer one, so a
 // hitch line says which part itself took the time. The name must outlive the frame (a string literal, a
 // subsystem's name). When the log is off this costs one bool check.
-class FrameHitchScope
-{
-public:
-	FrameHitchScope(FrameHitchLog& frameHitchLog, std::string_view phase);
+class FrameHitchScope {
+  public:
+    FrameHitchScope(FrameHitchLog& frameHitchLog, std::string_view phase);
 
-	~FrameHitchScope();
+    ~FrameHitchScope();
 
-	FrameHitchScope(const FrameHitchScope&) = delete;
+    FrameHitchScope(const FrameHitchScope&) = delete;
 
-	FrameHitchScope& operator=(const FrameHitchScope&) = delete;
+    FrameHitchScope& operator=(const FrameHitchScope&) = delete;
 
-private:
-	FrameHitchLog& frameHitchLog;
-	std::string_view previousPhase;
-	bool active;
+  private:
+    FrameHitchLog& frameHitchLog;
+    std::string_view previousPhase;
+    bool active;
 };

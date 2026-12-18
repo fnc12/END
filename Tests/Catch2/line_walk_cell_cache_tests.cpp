@@ -1,4 +1,4 @@
-// GeneralsX @performance fnc12 14/12/2026 What a path search's line walks know about the cells
+// END @performance fnc12 14/12/2026 What a path search's line walks know about the cells
 // (Core/GameEngine/Include/GameLogic/Pathfinder/LineWalkCellCache.h). A verdict or cost from another search or another
 // object would change paths and desync games, so each must only come back in the search and for the key that wrote it.
 #include <catch2/catch_all.hpp>

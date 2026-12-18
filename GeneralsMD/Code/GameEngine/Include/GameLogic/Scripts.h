@@ -218,7 +218,7 @@ class OrCondition : public MemoryPoolObject {
 //-------------------------------------------------------------------------------------------------
 /** This is an action that can be executed by a script.  The Action Types
 are defined by ActionTemplates created in the ScriptEngine::init method. */
-// GeneralsX @refactor fnc12 02/12/2026 A constant, not an unnamed enum.
+// END @refactor fnc12 02/12/2026 A constant, not an unnamed enum.
 constexpr Int MAX_PARMS = 12;
 
 class ScriptAction : public MemoryPoolObject  // This is the action class.
@@ -572,14 +572,14 @@ class ScriptAction : public MemoryPoolObject  // This is the action class.
         TEAM_SET_BOOBYTRAPPED,  ///< Add boobytrap to all units on team.
         SHOW_WEATHER,  ///< show map defined weather.
         AI_PLAYER_BUILD_TYPE_NEAREST_TEAM,  ///< Tell the ai player to build an object nearest team.
-        // GeneralsX @feature fnc12 28/11/2026 Oil derrick income (objects with an AutoDepositUpdate).
-        // GeneralsX @feature fnc12 02/12/2026 One income per type for every player (the live deposit table):
+        // END @feature fnc12 28/11/2026 Oil derrick income (objects with an AutoDepositUpdate).
+        // END @feature fnc12 02/12/2026 One income per type for every player (the live deposit table):
         // the two per-player actions of 28/11/2026 are gone (END-TRIGGERS-DESIGN.md 8.4).
         OIL_DERRICK_SET_INCOME,  ///< Set the income per payout of oil derricks (of a type), for everyone.
         OIL_DERRICK_SET_INCOME_PERCENT,  ///< Set it to a percent of their INI amount.
         OIL_DERRICK_INCOME_DISPLAY,  ///< Show the income of the oil derricks (of a type) on screen, with a label.
         OIL_DERRICK_INCOME_HIDE,  ///< Hide that display.
-        // GeneralsX @feature fnc12 15/12/2026 A model condition flag set or cleared by a script (a scripted animation).
+        // END @feature fnc12 15/12/2026 A model condition flag set or cleared by a script (a scripted animation).
         NAMED_SET_MODEL_CONDITION,  ///< Set or clear a model condition flag (USER_1, ...) of a named unit.
         TEAM_SET_MODEL_CONDITION,  ///< Set or clear it for every unit of a team.
         // add new items here, please
@@ -621,8 +621,9 @@ class ScriptAction : public MemoryPoolObject  // This is the action class.
     }
     AsciiString getUiText();
     Parameter* getParameter(Int ndx) {
-        if (ndx >= 0 && ndx < m_numParms)
+        if (ndx >= 0 && ndx < m_numParms) {
             return m_parms[ndx];
+        }
 
         return nullptr;
     }
@@ -1167,8 +1168,9 @@ class Condition : public MemoryPoolObject  // This is the conditional class.
     }
     AsciiString getUiText();
     Parameter* getParameter(Int ndx) {
-        if (ndx >= 0 && ndx < m_numParms)
+        if (ndx >= 0 && ndx < m_numParms) {
             return m_parms[ndx];
+        }
 
         return nullptr;
     }

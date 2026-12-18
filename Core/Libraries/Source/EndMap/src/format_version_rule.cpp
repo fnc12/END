@@ -1,0 +1,67 @@
+#include "end_map/format_version_rule.h"
+
+#include "end_map/format.h"
+#include "end_map/map_asset_file_name.h"
+
+namespace end_map {
+
+    std::int64_t FormatVersionRule::requiredVersion(const MapContent& mapContent) const {
+        if (this->hasAnimationFiles(mapContent)) {
+            return mapAnimationsVersion;
+        }
+        for (const auto& mapIniRow: mapContent.mapIni) {
+            if (this->usesExtendModule(std::string_view(mapIniRow.text.data(), mapIniRow.text.size()))) {
+                return mapAnimationsVersion;
+            }
+        }
+        return Format::firstVersion;
+    }
+
+    bool FormatVersionRule::hasAnimationFiles(const MapContent& mapContent) const {
+        const MapAssetFileName mapAssetFileName;
+        for (const auto& mapFileRow: mapContent.mapFiles) {
+            if (mapAssetFileName.isAnimationFileName(mapFileRow.name)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    bool FormatVersionRule::usesExtendModule(std::string_view iniText) const {
+        constexpr std::string_view keyword = "extendmodule";
+        std::size_t lineStart = 0;
+        while (lineStart < iniText.size()) {
+            std::size_t lineEnd = iniText.find('\n', lineStart);
+            if (lineEnd == std::string_view::npos) {
+                lineEnd = iniText.size();
+            }
+            std::size_t position = lineStart;
+            while (position < lineEnd && (iniText.at(position) == ' ' || iniText.at(position) == '\t')) {
+                ++position;
+            }
+            std::size_t matched = 0;
+            while (matched < keyword.size() && position + matched < lineEnd) {
+                char character = iniText.at(position + matched);
+                if (character >= 'A' && character <= 'Z') {
+                    character = char(character - 'A' + 'a');
+                }
+                if (character != keyword.at(matched)) {
+                    break;
+                }
+                ++matched;
+            }
+            if (matched == keyword.size()) {
+                const std::size_t after = position + matched;
+                if (after == lineEnd) {
+                    return true;
+                }
+                const char next = iniText.at(after);
+                if (next == ' ' || next == '\t' || next == '\r' || next == '=' || next == ';') {
+                    return true;
+                }
+            }
+            lineStart = lineEnd + 1;
+        }
+        return false;
+    }
+}

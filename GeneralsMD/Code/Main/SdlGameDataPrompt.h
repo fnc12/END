@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 10/12/2026 The "Where is Zero Hour?" dialog on macOS and Linux (Common/GameDataPrompt.h):
+// END @feature fnc12 10/12/2026 The "Where is Zero Hour?" dialog on macOS and Linux (Common/GameDataPrompt.h):
 // SDL's message box (NSAlert on macOS) with "Choose folder..." (Enter), "Open Steam page" (SDL_OpenURL, then the box
 // comes back: a message box closes on any button) and "Quit" (Esc), then SDL's folder picker
 // (NSOpenPanel on macOS; on Linux the desktop portal's FileChooser, or zenity without a portal). In the Flatpak the
@@ -29,18 +29,17 @@
 
 #include "Common/GameDataPrompt.h"
 
-class SdlGameDataPrompt : public GameDataPrompt
-{
-public:
-	~SdlGameDataPrompt() override;
+class SdlGameDataPrompt : public GameDataPrompt {
+  public:
+    ~SdlGameDataPrompt() override;
 
-	std::optional<std::string> askForFolder(const GameDataQuestion &gameDataQuestion) override;
+    std::optional<std::string> askForFolder(const GameDataQuestion& gameDataQuestion) override;
 
-	std::string systemLanguage() const override;
+    std::string systemLanguage() const override;
 
-private:
-	// The folder picked; empty when the picker was closed without one or could not open.
-	std::string pickFolder(const GameDataQuestion &gameDataQuestion);
+  private:
+    // The folder picked; empty when the picker was closed without one or could not open.
+    std::string pickFolder(const GameDataQuestion& gameDataQuestion);
 
-	bool videoStarted = false;
+    bool videoStarted = false;
 };

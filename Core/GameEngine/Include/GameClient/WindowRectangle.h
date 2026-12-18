@@ -16,14 +16,13 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 10/12/2026 A window's place in its parent, in pixels (GameClient/OptionsMenuGeneralsXButton.h).
+// END @feature fnc12 10/12/2026 A window's place in its parent, in pixels (GameClient/OptionsMenuGeneralsXButton.h).
 
 #pragma once
 
-struct WindowRectangle
-{
-	int x = 0;
-	int y = 0;
-	int width = 0;
-	int height = 0;
+struct WindowRectangle {
+    int x = 0;
+    int y = 0;
+    int width = 0;
+    int height = 0;
 };

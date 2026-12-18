@@ -109,7 +109,7 @@ web/node_modules/
 web/dist/
 web/public/END.*
 
-# GeneralsX @build fnc12 08/12/2026 The release build inputs (scripts/release, build-linux-flatpak.sh)
+# END @build fnc12 08/12/2026 The release build inputs (scripts/release, build-linux-flatpak.sh)
 .git-override.cmake
 release-input/
 dist/

@@ -437,17 +437,17 @@ void AIUpdateInterface::doPathfind(PathfindServicesInterface* pathfinder) {
         m_isAttackPath = FALSE;
         if (victim) {
             m_requestedDestination = *victim->getPosition();
-            // GeneralsX @bugfix fnc12 17/12/2026 A victim where this unit cannot go (a target on land for a ship, a ship for
+            // END @bugfix fnc12 17/12/2026 A victim where this unit cannot go (a target on land for a ship, a ship for
             // a soldier): go to a spot it can reach and fire from (FiringSpotSearch), the approach stops once in range. The
             // destination near the victim below is then the shore nearest it: a ship sailed to the end of a bay or a creek
             // out of range and stayed there against the beach (the owner's Bay of Pigs playtest of 17/12/2026), its
             // attack path search (findAttackPath, 2500 cells) having no room for the way round the island.
-            Coord3D firingSpot;
+            Coord3D firingSpotCoord3D;
             if (!TheAI->pathfinder()->quickDoesPathExistWithKnownZones(getLocomotorSet(),
                                                                        getObject()->getPosition(),
                                                                        victim->getPosition()) &&
-                FiringSpotSearch(*getObject(), getLocomotorSet()).findNearest(*victim, firingSpot)) {
-                m_requestedDestination = firingSpot;
+                FiringSpotSearch(*getObject(), getLocomotorSet()).findNearest(*victim, firingSpotCoord3D)) {
+                m_requestedDestination = firingSpotCoord3D;
             }
             /* find a pathable destination near the victim.*/
             TheAI->pathfinder()->adjustToPossibleDestination(getObject(), getLocomotorSet(), &m_requestedDestination);
@@ -5122,7 +5122,7 @@ void AIUpdateInterface::loadPostProcess() {
     }
 
     // TheSuperHackers @bugfix bobtista 11/10/2026 The pathfind queue is not saved, so queue the pending request again.
-    // GeneralsX @bugfix fnc12 04/12/2026 Only for a save without the queue: a save that holds it (Pathfinder::xfer
+    // END @bugfix fnc12 04/12/2026 Only for a save without the queue: a save that holds it (Pathfinder::xfer
     // version 2) restored the requests in their order, and a unit waiting for a path that was not queued when the
     // game was saved must not get a path computed that the saved game never computed.
     if (m_waitingForPath && m_queueForPathFrame == 0 && !TheAI->pathfinder()->isQueueFromSave()) {

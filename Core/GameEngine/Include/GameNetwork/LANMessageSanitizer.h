@@ -1,4 +1,4 @@
-// GeneralsX @bugfix fnc12 07/12/2026 The LAN lobby's messages come from strangers once the lobby runs over the
+// END @bugfix fnc12 07/12/2026 The LAN lobby's messages come from strangers once the lobby runs over the
 // END relay (GameNetwork/OnlineRelay.h); they are checked before anything reads them.
 
 #pragma once
@@ -19,8 +19,7 @@ struct LANMessage;
 // - turns every boolean the type uses into 0 or 1 and an unknown join refusal reason into RET_UNKNOWN.
 // What it passes is safe to read with the lobby's own code. The messages' own sense (who may say what)
 // is LANAPI's business, as before.
-class LANMessageSanitizer
-{
-public:
-	Bool sanitize(LANMessage &message, Int length) const;
+class LANMessageSanitizer {
+  public:
+    Bool sanitize(LANMessage& message, Int length) const;
 };

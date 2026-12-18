@@ -76,7 +76,7 @@ class MapMetaDataReader {
         return m_mapFieldParseTable;
     }
 
-    // GeneralsX @refactor fnc12 01/12/2026 The parsers of the position lists are members, not free functions.
+    // END @refactor fnc12 01/12/2026 The parsers of the position lists are members, not free functions.
     static void parseSupplyPositionCoord3D(INI* ini, void* instance, void* /*store*/, const void* /*userData*/);
     static void parseTechPositionsCoord3D(INI* ini, void* instance, void* /*store*/, const void* /*userData*/);
 };
@@ -136,7 +136,7 @@ void INI::parseMapCacheDefinition(INI* ini) {
     MapMetaData md;
 
     // read the name
-    // GeneralsX @refactor fnc12 16/12/2026 Declared where it is set.
+    // END @refactor fnc12 16/12/2026 Declared where it is set.
     const char* c = ini->getNextToken(" \n\r\t");
     name.set(c);
     name = QuotedPrintableToAsciiString(name);
@@ -149,7 +149,7 @@ void INI::parseMapCacheDefinition(INI* ini) {
     md.m_doesExist = TRUE;
     md.m_isMultiplayer = mdr.m_isMultiplayer != 0;
     md.m_numPlayers = mdr.m_numPlayers;
-    // GeneralsX @feature fnc12 01/12/2026 fileSize and fileCRC are the map file's own (its legacy
+    // END @feature fnc12 01/12/2026 fileSize and fileCRC are the map file's own (its legacy
     // identity); the END identity is computed when the map is looked up (MapCache::findMap).
     md.legacySize = mdr.m_filesize;
     md.legacyCRC = mdr.m_CRC;
@@ -164,7 +164,7 @@ void INI::parseMapCacheDefinition(INI* ini) {
 #else
     md.m_nameLookupTag = QuotedPrintableToAsciiString(mdr.m_asciiNameLookupTag);
 
-    // GeneralsX @feature fnc12 16/12/2026 The name without " (n)" is the map's title too (MapMetaData::title, what the map
+    // END @feature fnc12 16/12/2026 The name without " (n)" is the map's title too (MapMetaData::title, what the map
     // dialog shows under the preview); the two copies of the " (n)" code merged.
     if (md.m_nameLookupTag.isEmpty()) {
         // maps without localized name tags

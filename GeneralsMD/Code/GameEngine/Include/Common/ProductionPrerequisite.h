@@ -114,7 +114,7 @@ class ProductionPrerequisite {
     };
 
     enum { MAX_PREREQ = 32 };
-    // GeneralsX @refactor fnc12 15/12/2026 The counts are a std::array instead of a C array.
+    // END @refactor fnc12 15/12/2026 The counts are a std::array instead of a C array.
     Int calcNumPrereqUnitsOwned(const Player* player, std::array<Int, MAX_PREREQ>& counts) const;
 
     std::vector<PrereqUnitRec> m_prereqUnits;

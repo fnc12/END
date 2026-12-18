@@ -11,7 +11,7 @@ import struct
 import argparse
 from typing import List, Tuple
 
-# GeneralsX @feature fnc12 07/12/2026 Generated files: a "<name>.w3d.py" in the packed folder is a model's source (see
+# END @feature fnc12 07/12/2026 Generated files: a "<name>.w3d.py" in the packed folder is a model's source (see
 # scripts/tooling/w3d_writer.py); it is run and its build() packed as "<name>.w3d", so our own models live in the
 # repository as source, not as binaries. The generators import their helpers from this folder.
 GENERATOR_SUFFIX = ".w3d.py"

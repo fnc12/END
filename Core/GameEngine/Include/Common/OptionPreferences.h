@@ -81,18 +81,18 @@ class OptionPreferences : public UserPreferences {
     // GeneralsX @feature ClaudeCode 22/11/2026 Centred 16:9 UI layout on displays wider than 16:9
     Bool getUltrawideUIEnabled() const;
     void setUltrawideUIEnabled(Bool val);
-    Bool getRetaliationModeEnabled() const;  // GeneralsX @refactor fnc12 15/12/2026 const: it only reads.
-    Bool getDoubleClickAttackMoveEnabled() const;  // GeneralsX @refactor fnc12 14/12/2026 const: it only reads.
+    Bool getRetaliationModeEnabled() const;  // END @refactor fnc12 15/12/2026 const: it only reads.
+    Bool getDoubleClickAttackMoveEnabled() const;  // END @refactor fnc12 14/12/2026 const: it only reads.
     Int getJpegQuality() const;
-    // GeneralsX @feature fnc12 07/12/2026 FrameHitchLogMs: frames longer than this go to FrameHitches.log (0: off).
+    // END @feature fnc12 07/12/2026 FrameHitchLogMs: frames longer than this go to FrameHitches.log (0: off).
     UnsignedInt getFrameHitchLogMilliseconds() const;
-    // GeneralsX @feature fnc12 14/12/2026 MapDialogTab: the map dialog's tab the player chose last (GameClient/MapListTabs.h).
+    // END @feature fnc12 14/12/2026 MapDialogTab: the map dialog's tab the player chose last (GameClient/MapListTabs.h).
     std::optional<MapListTab> getMapDialogTab() const;
     void setMapDialogTab(MapListTab tab);
-    // GeneralsX @feature fnc12 15/12/2026 UpdateCheck: "no" switches off the main menu's check for a newer END
+    // END @feature fnc12 15/12/2026 UpdateCheck: "no" switches off the main menu's check for a newer END
     // (Common/UpdateCheck.h); on when the line is missing.
     Bool getUpdateCheckEnabled() const;
-    Real getScrollFactor() const;  // GeneralsX @refactor fnc12 07/12/2026 const: it only reads.
+    Real getScrollFactor() const;  // END @refactor fnc12 07/12/2026 const: it only reads.
     Bool getDrawScrollAnchor();
     Bool getMoveScrollAnchor();
     Bool getCursorCaptureEnabledInWindowedGame() const;
@@ -121,8 +121,8 @@ class OptionPreferences : public UserPreferences {
     Int getStaticGameDetail();
     Int getIdealStaticGameDetail();
     Real getGammaValue();
-    Int getTextureReduction() const;  // GeneralsX @refactor fnc12 08/12/2026 const: it only reads.
-    // GeneralsX @feature fnc12 08/12/2026 TerrainTextureMaxSize: the terrain atlases' width (2048, 4096 or 8192)
+    Int getTextureReduction() const;  // END @refactor fnc12 08/12/2026 const: it only reads.
+    // END @feature fnc12 08/12/2026 TerrainTextureMaxSize: the terrain atlases' width (2048, 4096 or 8192)
     // instead of the one the device can afford (Common/TerrainTextureSize.h); 0 when not set.
     Int getTerrainTextureMaxSize() const;
     void getResolution(Int* xres, Int* yres);

@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @bugfix fnc12 11/12/2026 The resolutions the Options menu offers, from the modes the render device lists.
+// END @bugfix fnc12 11/12/2026 The resolutions the Options menu offers, from the modes the render device lists.
 //
 // GeneralsX kept only shapes from 4:3 to 16:9 by clamping each mode's width into that range: 1280x1024 became
 // 1365x1024, 1366x768 became 1365x768. That is harmless where the game draws into an image of its own that is scaled
@@ -34,13 +34,13 @@
 
 #include <vector>
 
-class DisplayModeFilter
-{
-public:
-	std::vector<DisplayMode> filter(const std::vector<DisplayMode> &deviceModes, int displayHeight, bool pillarboxed) const;
+class DisplayModeFilter {
+  public:
+    std::vector<DisplayMode>
+    filter(const std::vector<DisplayMode>& deviceModes, int displayHeight, bool pillarboxed) const;
 
-private:
-	int narrowestWidth(int height) const;
+  private:
+    int narrowestWidth(int height) const;
 
-	int widestWidth(int height) const;
+    int widestWidth(int height) const;
 };

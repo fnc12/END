@@ -35,8 +35,9 @@ PathfindCell::PathfindCell() : m_info(nullptr) {
  * Destructor
  */
 PathfindCell::~PathfindCell() {
-    if (m_info)
+    if (m_info) {
         PathfindCellInfo::releaseACellInfo(m_info);
+    }
     m_info = nullptr;
     static Bool warn = true;
     if (warn) {
@@ -433,8 +434,9 @@ Bool PathfindCell::removeObstacle(Object* obstacle) {
     }
 #if RETAIL_COMPATIBLE_PATHFINDING_ALLOCATION
     if (s_useFixedPathfinding) {
-        if (m_obstacleID != obstacle->getID())
+        if (m_obstacleID != obstacle->getID()) {
             return false;
+        }
         m_type = CELL_CLEAR;
         m_obstacleID = INVALID_ID;
         m_obstacleIsFence = false;
@@ -442,17 +444,20 @@ Bool PathfindCell::removeObstacle(Object* obstacle) {
         return true;
     }
 
-    if (!m_info)
+    if (!m_info) {
         return false;
-    if (m_info->m_obstacleID != obstacle->getID())
+    }
+    if (m_info->m_obstacleID != obstacle->getID()) {
         return false;
+    }
     m_type = CELL_CLEAR;
     m_info->m_obstacleID = INVALID_ID;
     releaseInfo();
 
 #else
-    if (m_obstacleID != obstacle->getID())
+    if (m_obstacleID != obstacle->getID()) {
         return false;
+    }
     m_type = CELL_CLEAR;
 #endif
     m_obstacleID = INVALID_ID;
@@ -463,7 +468,7 @@ Bool PathfindCell::removeObstacle(Object* obstacle) {
 
 #if RETAIL_COMPATIBLE_PATHFINDING
 // Retail compatible insertion sort
-// GeneralsX @performance fnc12 14/12/2026 Returns false if the walk put the cell out of cost order (it stopped after
+// END @performance fnc12 14/12/2026 Returns false if the walk put the cell out of cost order (it stopped after
 // PATHFIND_CELLS_PER_FRAME cells) or cut a dangling link: the list's OpenListCostIndex can no longer answer for it.
 Bool PathfindCell::forwardInsertionSortRetailCompatible(PathfindCellList& list) {
     DEBUG_ASSERTCRASH(m_info, ("Has to have info."));
@@ -500,14 +505,16 @@ Bool PathfindCell::forwardInsertionSortRetailCompatible(PathfindCellList& list) 
     }
 
     if (currentCell) {
-        if (currentCell->m_info->m_totalCost <= m_info->m_totalCost)
+        if (currentCell->m_info->m_totalCost <= m_info->m_totalCost) {
             keptOrder = false;  // the walk stopped early: the cell goes before a cheaper one
+        }
 
         // insert just before "currentCell"
-        if (currentCell->m_info->m_prevOpen)
+        if (currentCell->m_info->m_prevOpen) {
             currentCell->m_info->m_prevOpen->m_nextOpen = this->m_info;
-        else
+        } else {
             list.m_head = this;
+        }
 
         m_info->m_prevOpen = currentCell->m_info->m_prevOpen;
         currentCell->m_info->m_prevOpen = this->m_info;
@@ -523,7 +530,7 @@ Bool PathfindCell::forwardInsertionSortRetailCompatible(PathfindCellList& list) 
     return keptOrder;
 }
 
-// GeneralsX @performance fnc12 14/12/2026 The retail insertion sort's place for this cell, found by the list's
+// END @performance fnc12 14/12/2026 The retail insertion sort's place for this cell, found by the list's
 // OpenListCostIndex instead of a walk: right after the last cell whose total cost is not above this one's (first if
 // there is none), where the walk puts it while the list is in cost order and not longer than the walk goes.
 void PathfindCell::insertByCostIndex(PathfindCellList& list) {
@@ -539,21 +546,23 @@ void PathfindCell::insertByCostIndex(PathfindCellList& list) {
         m_info->m_prevOpen = previousCell->m_info;
         m_info->m_nextOpen = nextInfo;
         previousCell->m_info->m_nextOpen = this->m_info;
-        if (nextInfo)
+        if (nextInfo) {
             nextInfo->m_prevOpen = this->m_info;
+        }
     } else {
         PathfindCell* headCell = list.m_head;
         m_info->m_prevOpen = nullptr;
         m_info->m_nextOpen = headCell ? headCell->m_info : nullptr;
-        if (headCell)
+        if (headCell) {
             headCell->m_info->m_prevOpen = this->m_info;
+        }
         list.m_head = this;
     }
     addToCostIndex(list.costIndex);
 }
 #endif
 
-// GeneralsX @performance fnc12 14/12/2026 Files this listed cell in the open list's cost index under its total cost now.
+// END @performance fnc12 14/12/2026 Files this listed cell in the open list's cost index under its total cost now.
 void PathfindCell::addToCostIndex(OpenListCostIndex& costIndex) {
     m_info->openListCost = m_info->m_totalCost;
     costIndex.add(*this, m_info->openListCost);
@@ -651,7 +660,7 @@ void PathfindCell::reverseInsertionSort(PathfindCellList& list) {
 void PathfindCell::putOnSortedOpenList(PathfindCellList& list) {
 #if RETAIL_COMPATIBLE_PATHFINDING
     if (!s_useFixedPathfinding) {
-        // GeneralsX @performance fnc12 14/12/2026 The same place as the walk, from the cost index while it can tell.
+        // END @performance fnc12 14/12/2026 The same place as the walk, from the cost index while it can tell.
         OpenListCostIndex& costIndex = list.costIndex;
         if (m_info->m_open || m_info->m_closed) {
             // Retail puts a cell on the open list again while it is still linked (the hierarchical search's start
@@ -664,10 +673,11 @@ void PathfindCell::putOnSortedOpenList(PathfindCellList& list) {
         }
         const Bool keptOrder = forwardInsertionSortRetailCompatible(list);
         if (costIndex.isUsable()) {
-            if (keptOrder)
+            if (keptOrder) {
                 addToCostIndex(costIndex);
-            else
+            } else {
                 costIndex.stopUsing();
+            }
         }
         return;
     }
@@ -688,18 +698,20 @@ void PathfindCell::putOnSortedOpenList(PathfindCellList& list) {
 void PathfindCell::removeFromOpenList(PathfindCellList& list) {
     DEBUG_ASSERTCRASH(m_info, ("Has to have info."));
     DEBUG_ASSERTCRASH(m_info->m_closed == FALSE && m_info->m_open == TRUE, ("Serious error - Invalid flags. jba"));
-    if (list.costIndex.isUsable())
+    if (list.costIndex.isUsable()) {
         list.costIndex.remove(*this, m_info->openListCost, getPrevOpen(), getNextOpen());
-    if (m_info->m_nextOpen)
+    }
+    if (m_info->m_nextOpen) {
         m_info->m_nextOpen->m_prevOpen = m_info->m_prevOpen;
-    else {
+    } else {
         list.m_tail = getPrevOpen();
     }
 
-    if (m_info->m_prevOpen)
+    if (m_info->m_prevOpen) {
         m_info->m_prevOpen->m_nextOpen = m_info->m_nextOpen;
-    else
+    } else {
         list.m_head = getNextOpen();
+    }
 
     m_info->m_open = false;
     m_info->m_nextOpen = nullptr;
@@ -810,13 +822,15 @@ void PathfindCell::putOnClosedList(PathfindCellList& list) {
 void PathfindCell::removeFromClosedList(PathfindCellList& list) {
     DEBUG_ASSERTCRASH(m_info, ("Has to have info."));
     DEBUG_ASSERTCRASH(m_info->m_closed == TRUE && m_info->m_open == FALSE, ("Serious error - Invalid flags. jba"));
-    if (m_info->m_nextOpen)
+    if (m_info->m_nextOpen) {
         m_info->m_nextOpen->m_prevOpen = m_info->m_prevOpen;
+    }
 
-    if (m_info->m_prevOpen)
+    if (m_info->m_prevOpen) {
         m_info->m_prevOpen->m_nextOpen = m_info->m_nextOpen;
-    else
+    } else {
         list.m_head = getNextOpen();
+    }
 
     m_info->m_closed = false;
     m_info->m_nextOpen = nullptr;
@@ -881,10 +895,12 @@ UnsignedInt PathfindCell::costToGoal(PathfindCell* goal) {
 #ifdef REAL_DIST
     Int cost = COST_ORTHOGONAL * WWMath::Sqrt((float)(dx * dx + dy * dy));
 #else
-    if (dx < 0)
+    if (dx < 0) {
         dx = -dx;
-    if (dy < 0)
+    }
+    if (dy < 0) {
         dy = -dy;
+    }
     Int cost;
     if (dx > dy) {
         cost = COST_ORTHOGONAL * dx + (COST_ORTHOGONAL * dy) / 2;
@@ -911,8 +927,9 @@ UnsignedInt PathfindCell::costToHierGoal(PathfindCell* goal) {
 UnsignedInt PathfindCell::costSoFar(PathfindCell* parent) {
     DEBUG_ASSERTCRASH(m_info, ("Has to have info."));
     // very first node in path - no turns, no cost
-    if (parent == nullptr)
+    if (parent == nullptr) {
         return 0;
+    }
 
     // add in number of turns in path so far
     ICoord2D prevDir;
@@ -922,10 +939,11 @@ UnsignedInt PathfindCell::costSoFar(PathfindCell* parent) {
     prevDir.y = parent->getYIndex() - m_info->m_pos.y;
 
     // diagonal moves cost a bit more than orthogonal ones
-    if (prevDir.x == 0 || prevDir.y == 0)
+    if (prevDir.x == 0 || prevDir.y == 0) {
         cost = parent->getCostSoFar() + COST_ORTHOGONAL;
-    else
+    } else {
         cost = parent->getCostSoFar() + COST_DIAGONAL;
+    }
     if (getPinched()) {
         cost += 1 * COST_DIAGONAL;
     }
@@ -951,12 +969,13 @@ UnsignedInt PathfindCell::costSoFar(PathfindCell* parent) {
         // count number of direction changes
         if (dir.x != prevDir.x || dir.y != prevDir.y) {
             Int dot = dir.x * prevDir.x + dir.y * prevDir.y;
-            if (dot > 0)
+            if (dot > 0) {
                 numTurns = 4;  // 45 degree turn
-            else if (dot == 0)
+            } else if (dot == 0) {
                 numTurns = 8;  // 90 degree turn
-            else
+            } else {
                 numTurns = 16;  // 135 degree turn
+            }
         }
     }
 

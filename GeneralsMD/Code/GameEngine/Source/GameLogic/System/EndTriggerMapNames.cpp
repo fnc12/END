@@ -16,9 +16,9 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 02/12/2026 The names of the map being loaded (see EndTriggerMapNames.h).
+// END @feature fnc12 02/12/2026 The names of the map being loaded (see EndTriggerMapNames.h).
 
-#include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
+#include "PreRTS.h"  // This must go first in EVERY cpp file in the GameEngine
 
 #include "GameLogic/EndTriggerMapNames.h"
 
@@ -27,25 +27,22 @@
 
 #include <string>
 
-EndTriggerMapNames::EndTriggerMapNames(const EndTriggerFunctions &endTriggerFunctions) : endTriggerFunctions(endTriggerFunctions)
-{
+EndTriggerMapNames::EndTriggerMapNames(const EndTriggerFunctions& endTriggerFunctions) :
+    endTriggerFunctions(endTriggerFunctions) {}
+
+bool EndTriggerMapNames::hasArea(std::string_view name) const {
+    return this->endTriggerFunctions.findArea(name) != nullptr;
 }
 
-bool EndTriggerMapNames::hasArea(std::string_view name) const
-{
-	return this->endTriggerFunctions.findArea(name) != nullptr;
+bool EndTriggerMapNames::hasObjectType(std::string_view name) const {
+    return this->endTriggerFunctions.findObjectType(name) != nullptr;
 }
 
-bool EndTriggerMapNames::hasObjectType(std::string_view name) const
-{
-	return this->endTriggerFunctions.findObjectType(name) != nullptr;
-}
-
-bool EndTriggerMapNames::hasLabel(std::string_view label) const
-{
-	if (TheGameText == nullptr)
-		return false;
-	Bool exists = FALSE;
-	TheGameText->fetch(AsciiString(std::string(label).c_str()), &exists);
-	return exists;
+bool EndTriggerMapNames::hasLabel(std::string_view label) const {
+    if (TheGameText == nullptr) {
+        return false;
+    }
+    Bool exists = FALSE;
+    TheGameText->fetch(AsciiString(std::string(label).c_str()), &exists);
+    return exists;
 }

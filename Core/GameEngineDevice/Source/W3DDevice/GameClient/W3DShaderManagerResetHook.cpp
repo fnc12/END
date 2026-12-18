@@ -16,19 +16,17 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @bugfix fnc12 11/12/2026 W3DShaderManager's device resources across a device reset
+// END @bugfix fnc12 11/12/2026 W3DShaderManager's device resources across a device reset
 // (W3DDevice/GameClient/W3DShaderManagerResetHook.h).
 
 #include "W3DDevice/GameClient/W3DShaderManagerResetHook.h"
 
 #include "W3DDevice/GameClient/W3DShaderManager.h"
 
-void W3DShaderManagerResetHook::ReleaseResources()
-{
-	W3DShaderManager::shutdown();
+void W3DShaderManagerResetHook::ReleaseResources() {
+    W3DShaderManager::shutdown();
 }
 
-void W3DShaderManagerResetHook::ReAcquireResources()
-{
-	W3DShaderManager::init();
+void W3DShaderManagerResetHook::ReAcquireResources() {
+    W3DShaderManager::init();
 }

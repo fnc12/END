@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 10/12/2026 The "Where is Zero Hour?" dialog on Windows (Common/GameDataPrompt.h): a task
+// END @feature fnc12 10/12/2026 The "Where is Zero Hour?" dialog on Windows (Common/GameDataPrompt.h): a task
 // dialog with "Choose folder..." (the default, Enter), "Open Steam page" (opens the store page in the browser, the
 // dialog stays open) and "Quit" (Esc), then the system's folder picker
 // (IFileOpenDialog with FOS_PICKFOLDERS).
@@ -25,14 +25,13 @@
 
 #include "Common/GameDataPrompt.h"
 
-class WindowsGameDataPrompt : public GameDataPrompt
-{
-public:
-	std::optional<std::string> askForFolder(const GameDataQuestion &gameDataQuestion) override;
+class WindowsGameDataPrompt : public GameDataPrompt {
+  public:
+    std::optional<std::string> askForFolder(const GameDataQuestion& gameDataQuestion) override;
 
-	std::string systemLanguage() const override;
+    std::string systemLanguage() const override;
 
-private:
-	// The folder picked; empty when the picker was closed without one or could not open.
-	std::string pickFolder(const GameDataQuestion &gameDataQuestion) const;
+  private:
+    // The folder picked; empty when the picker was closed without one or could not open.
+    std::string pickFolder(const GameDataQuestion& gameDataQuestion) const;
 };

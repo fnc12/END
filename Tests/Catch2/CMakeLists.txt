@@ -1,4 +1,4 @@
-# GeneralsX @build fnc12 21/11/2026 Unit tests (Catch2, same setup as sqlite_orm).
+# END @build fnc12 21/11/2026 Unit tests (Catch2, same setup as sqlite_orm).
 # Off by default: configure with -DGENERALSX_BUILD_TESTS=ON, then
 #   cmake --build <build dir> --target unit_tests && ctest --test-dir <build dir> --output-on-failure
 # Tests link only small engine libraries, never the whole game, and need no game data.
@@ -61,45 +61,49 @@ add_executable(unit_tests
     lan_adapter_order_tests.cpp
     user_data_path_tests.cpp
     end_online_protocol_tests.cpp
-    # GeneralsX @feature fnc12 13/12/2026 END online: the game report (0x06) and the server's features (0x88).
+    # END @feature fnc12 13/12/2026 END online: the game report (0x06) and the server's features (0x88).
     end_online_game_report_tests.cpp
-    # GeneralsX @bugfix fnc12 11/12/2026 END online: the datagrams keep within the relay's limits (RelaySendPacer).
+    # END @bugfix fnc12 11/12/2026 END online: the datagrams keep within the relay's limits (RelaySendPacer).
     end_online_relay_pacing_tests.cpp
     end_online_sign_in_tests.cpp
-    # GeneralsX @feature fnc12 15/12/2026 The update check: Semantic Versioning, latest.json, the User-Agent.
+    # END @feature fnc12 15/12/2026 The update check: Semantic Versioning, latest.json, the User-Agent.
     end_online_update_check_tests.cpp
-    # GeneralsX @feature fnc12 09/12/2026 END online: the sign-in through the Telegram bot and the sign-in windows (with
+    # END @feature fnc12 09/12/2026 END online: the sign-in through the Telegram bot and the sign-in windows (with
     # Esc through EscapeRouting); standalone, no engine types.
     end_online_bot_sign_in_tests.cpp
     online_sign_in_windows_tests.cpp
-    # GeneralsX @feature fnc12 12/12/2026 END online: the bot host's headless sign-in (HeadlessSignInPlan) and its lobby
+    # END @feature fnc12 12/12/2026 END online: the bot host's headless sign-in (HeadlessSignInPlan) and its lobby
     # name (BotRoomName, standalone: no engine types).
     end_online_headless_sign_in_tests.cpp
     bot_room_name_tests.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/Common/BotRoomName.cpp
-    # GeneralsX @feature fnc12 13/12/2026 The bot pool's rooms (BotRoomConfiguration) and the host's slot settings
+    # END @feature fnc12 13/12/2026 The bot pool's rooms (BotRoomConfiguration) and the host's slot settings
     # (LanTestSlotSettingParser), standalone: no engine types.
     bot_room_configuration_tests.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/Common/BotRoomConfiguration.cpp
     lan_test_slot_setting_tests.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/Common/LanTestSlotSetting.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/Common/LanTestSlotSettingParser.cpp
-    # GeneralsX @feature fnc12 13/12/2026 Unknown game options keys are skipped (GameOptionsReader), so a newer host's
+    # END @feature fnc12 13/12/2026 Unknown game options keys are skipped (GameOptionsReader), so a newer host's
     # keys do not lock older clients out; standalone, no engine types.
     game_options_reader_tests.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/GameNetwork/GameOptionsReader.cpp
-    # GeneralsX @feature fnc12 09/12/2026 Map links from the web: the link, map.json, the download's check, the
+    # END @feature fnc12 17/12/2026 The LAN lobby keeps END builds apart (EndLobbyBuild); the map lists' "needs a newer
+    # END" text (EndMenuText is in end_menu_text_tests); standalone, no engine types.
+    end_lobby_build_tests.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/GameNetwork/EndLobbyBuild.cpp
+    # END @feature fnc12 09/12/2026 Map links from the web: the link, map.json, the download's check, the
     # single-instance handoff (Core/Libraries/Source/EndLinks).
     end_links_tests.cpp
-    # GeneralsX @bugfix fnc12 10/12/2026 Map links: the command that opens them starts the game as the player does.
+    # END @bugfix fnc12 10/12/2026 Map links: the command that opens them starts the game as the player does.
     map_link_start_command_tests.cpp
-    # GeneralsX @feature fnc12 10/12/2026 Map links: a link that starts the game skips the intro and the main menu;
+    # END @feature fnc12 10/12/2026 Map links: a link that starts the game skips the intro and the main menu;
     # a fresh install's resolution is the desktop's (standalone: no engine types).
     map_link_start_flow_tests.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/Common/MapLinkStartFlow.cpp
     default_resolution_choice_tests.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/Common/DefaultResolutionChoice.cpp
-    # GeneralsX @bugfix fnc12 11/12/2026 Changing the resolution: the menu's modes and the dialog's countdown
+    # END @bugfix fnc12 11/12/2026 Changing the resolution: the menu's modes and the dialog's countdown
     # (standalone: no engine types).
     display_mode_filter_tests.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/Common/DisplayModeFilter.cpp
@@ -109,23 +113,23 @@ add_executable(unit_tests
     ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/GameClient/MapLinkTexts.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/GameClient/OnlineSignInWindows.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/GameClient/OnlineSignInTexts.cpp
-    # GeneralsX @bugfix fnc12 09/12/2026 The sign-in windows: EA's message box sized to its words (standalone).
+    # END @bugfix fnc12 09/12/2026 The sign-in windows: EA's message box sized to its words (standalone).
     message_box_fit_tests.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/GameClient/MessageBoxFit.cpp
-    # GeneralsX @bugfix fnc12 15/12/2026 The "Requires:" line names each alternative of an "or" prerequisite once
+    # END @bugfix fnc12 15/12/2026 The "Requires:" line names each alternative of an "or" prerequisite once
     # (standalone: no engine types).
     alternative_requirement_names_tests.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/GameClient/AlternativeRequirementNames.cpp
-    # GeneralsX @feature fnc12 15/12/2026 The control bar's build queue: the same unit in a row is one icon with its
+    # END @feature fnc12 15/12/2026 The control bar's build queue: the same unit in a row is one icon with its
     # count (standalone: no engine types).
     build_queue_stacking_tests.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/GameClient/BuildQueueStacking.cpp
-    # GeneralsX @tweak fnc12 13/12/2026 A memory pool blob's free blocks, the never used ones untouched (header only).
+    # END @tweak fnc12 13/12/2026 A memory pool blob's free blocks, the never used ones untouched (header only).
     pool_blob_free_list_tests.cpp
     terrain_texture_size_tests.cpp
-    # GeneralsX @feature fnc12 08/12/2026 The terrain textures' width (standalone: no engine types).
+    # END @feature fnc12 08/12/2026 The terrain textures' width (standalone: no engine types).
     ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/Common/TerrainTextureSize.cpp
-    # GeneralsX @feature fnc12 08/12/2026 The first player release: the END version and finding the player's Zero Hour
+    # END @feature fnc12 08/12/2026 The first player release: the END version and finding the player's Zero Hour
     # data (standalone: no engine types).
     end_version_tests.cpp
     game_data_locator_tests.cpp
@@ -133,7 +137,7 @@ add_executable(unit_tests
     ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/Common/GameDataLocator.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/Common/ValveDataNode.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/Common/ValveDataReader.cpp
-    # GeneralsX @feature fnc12 10/12/2026 The remembered Zero Hour folder and the "Where is Zero Hour?" dialog's logic
+    # END @feature fnc12 10/12/2026 The remembered Zero Hour folder and the "Where is Zero Hour?" dialog's logic
     # (standalone: no engine types, a fake system and a fake dialog).
     game_data_startup_tests.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/Common/GameDataFolderCheck.cpp
@@ -141,30 +145,30 @@ add_executable(unit_tests
     ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/Common/GameDataPromptTexts.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/Common/GameDataSettings.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/Common/GameDataStartupFlow.cpp
-    # GeneralsX @feature fnc12 08/12/2026 What Esc acts on in a game and in the shell (standalone: no engine types).
+    # END @feature fnc12 08/12/2026 What Esc acts on in a game and in the shell (standalone: no engine types).
     escape_routing_tests.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/GameClient/EscapeRouting.cpp
-    # GeneralsX @bugfix fnc12 09/12/2026 END's main menu buttons in capitals (standalone: no engine types).
+    # END @bugfix fnc12 09/12/2026 END's main menu buttons in capitals (standalone: no engine types).
     end_menu_text_tests.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/GameClient/EndMenuText.cpp
-    # GeneralsX @feature fnc12 14/12/2026 The map dialog: its tabs and its places (standalone: no engine types).
+    # END @feature fnc12 14/12/2026 The map dialog: its tabs and its places (standalone: no engine types).
     map_list_tabs_tests.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/GameClient/MapListTabs.cpp
     map_select_dialog_layout_tests.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/GameClient/MapSelectDialogLayout.cpp
-    # GeneralsX @feature fnc12 16/12/2026 The map dialog's text under the preview and its sharper preview (standalone).
+    # END @feature fnc12 16/12/2026 The map dialog's text under the preview and its sharper preview (standalone).
     map_info_text_tests.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/GameClient/MapInfoText.cpp
     map_preview_upscaler_tests.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/GameClient/MapPreviewUpscaler.cpp
-    # GeneralsX @feature fnc12 10/12/2026 The Options menu's GENERALSX OPTIONS button (standalone: no engine types).
+    # END @feature fnc12 10/12/2026 The Options menu's GENERALSX OPTIONS button (standalone: no engine types).
     options_menu_generalsx_button_tests.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/GameClient/OptionsMenuGeneralsXButton.cpp
-    # GeneralsX @performance fnc12 14/12/2026 The pathfinder's answers of checkForMovement within one search (standalone:
+    # END @performance fnc12 14/12/2026 The pathfinder's answers of checkForMovement within one search (standalone:
     # only the engine's base types).
     movement_check_cache_tests.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/GameLogic/AI/Pathfinder/MovementCheckCache.cpp
-    # GeneralsX @performance fnc12 14/12/2026 The open list's cost index, the line walks' cell cache and the footprint
+    # END @performance fnc12 14/12/2026 The open list's cost index, the line walks' cell cache and the footprint
     # cell counts of a path search (standalone: only the engine's base types).
     open_list_cost_index_tests.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/GameLogic/AI/Pathfinder/OpenListCostIndex.cpp
@@ -172,13 +176,13 @@ add_executable(unit_tests
     ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/GameLogic/AI/Pathfinder/LineWalkCellCache.cpp
     footprint_cell_counts_tests.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/GameLogic/AI/Pathfinder/FootprintCellCounts.cpp
-    # GeneralsX @bugfix fnc12 15/12/2026 Each water cell's distance to the shore, the ships' clearance (standalone).
+    # END @bugfix fnc12 15/12/2026 Each water cell's distance to the shore, the ships' clearance (standalone).
     shore_distances_tests.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/GameLogic/AI/Pathfinder/ShoreDistances.cpp
 )
 target_compile_definitions(unit_tests PRIVATE END_VERSION_FILE="${CMAKE_CURRENT_SOURCE_DIR}/../../end-version.txt")
 
-# GeneralsX @bugfix fnc12 07/12/2026 Windows: user data paths outside ASCII (user_data_path_tests.cpp). The
+# END @bugfix fnc12 07/12/2026 Windows: user data paths outside ASCII (user_data_path_tests.cpp). The
 # test program embeds the game's own manifest, so it runs with the code page the game runs with, and checks
 # the narrow file functions and SQLite (the project's pinned one) against wide paths.
 if(WIN32)
@@ -189,10 +193,10 @@ if(WIN32)
     endif()
 endif()
 
-# GeneralsX @feature fnc12 27/11/2026 TrackpadGesture.h is header-only and standalone.
+# END @feature fnc12 27/11/2026 TrackpadGesture.h is header-only and standalone.
 target_include_directories(unit_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Include)
 
-# GeneralsX @feature fnc12 07/12/2026 END online: the relay messages (no libcurl needed for them).
+# END @feature fnc12 07/12/2026 END online: the relay messages (no libcurl needed for them).
 if(NOT TARGET end_online_protocol)
     set(END_ONLINE_PROTOCOL_ONLY ON)
     add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/../../Core/Libraries/Source/EndOnline end_online)

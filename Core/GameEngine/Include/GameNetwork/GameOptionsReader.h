@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 13/12/2026 A game's options string ("US=1;M=...;S=...;DH=Y;", GameInfoToAsciiString) split
+// END @feature fnc12 13/12/2026 A game's options string ("US=1;M=...;S=...;DH=Y;", GameInfoToAsciiString) split
 // into its entries for ParseAsciiStringToGameInfo. A key this game does not know is skipped, not an error: a newer
 // game or host may add keys (new room flags), and a 0.1.1 client still joins its rooms.
 // Standalone (no engine types): Tests/Catch2/game_options_reader_tests.cpp.
@@ -27,14 +27,13 @@
 
 #include <string_view>
 
-class GameOptionsReader
-{
-public:
-	// Splits at ';' (empty items ignored) and each item at its first '=' (the value ends at a newline), as
-	// ParseAsciiStringToGameInfo always did. Unknown keys go to skippedKeys, whatever their value; a known key
-	// without a value makes the whole string bad (ok FALSE).
-	GameOptionsReading read(std::string_view options) const;
+class GameOptionsReader {
+  public:
+    // Splits at ';' (empty items ignored) and each item at its first '=' (the value ends at a newline), as
+    // ParseAsciiStringToGameInfo always did. Unknown keys go to skippedKeys, whatever their value; a known key
+    // without a value makes the whole string bad (ok FALSE).
+    GameOptionsReading read(std::string_view options) const;
 
-	// The keys ParseAsciiStringToGameInfo reads: US, M, MC, MS, SD, C, SR, SC, O, DH and the slot list S.
-	bool isKnownKey(std::string_view key) const;
+    // The keys ParseAsciiStringToGameInfo reads: US, M, MC, MS, SD, C, SR, SC, O, DH and the slot list S.
+    bool isKnownKey(std::string_view key) const;
 };

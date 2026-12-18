@@ -31,8 +31,6 @@
 // GeneralsX @bugfix felipebraz 16/02/2026 Need fprintf for debug logging
 #include <stdio.h>
 
-#include <memory>
-
 #include "Common/SubsystemInterface.h"
 #include "Common/GameType.h"
 #include "Common/OSDisplay.h"
@@ -41,7 +39,6 @@
 class AudioManager;
 class GameLogic;
 class GameClient;
-class GameStateMap;
 class MessageStream;  ///< @todo Create a MessageStreamInterface abstract class
 class FileSystem;
 class Keyboard;
@@ -62,7 +59,7 @@ class GameEngine : public SubsystemInterface {
     virtual ~GameEngine() override;
 
     virtual void init() override;  ///< Init engine by creating client and logic
-    // GeneralsX @feature fnc12 15/12/2026 Instead of init(), only what the map lists need (-listMaps,
+    // END @feature fnc12 15/12/2026 Instead of init(), only what the map lists need (-listMaps,
     // Common/MapListReport.h): the file systems with the game's archives and the mods, the name keys and the game's
     // strings, made as init() makes them. No window, graphics, audio, INI data, logic, client or map cache. An engine
     // made so is destroyed without reset(), which needs the client.
@@ -70,7 +67,7 @@ class GameEngine : public SubsystemInterface {
     virtual void reset() override;  ///< reset system to starting state
     virtual void update() override;  ///< per frame update
 
-    // GeneralsX @feature fnc12 07/12/2026 One update of a network game without a window (-lanTest, Common/LanTest.h):
+    // END @feature fnc12 07/12/2026 One update of a network game without a window (-lanTest, Common/LanTest.h):
     // what update() does for the logic and the network, without drawing. TRUE when a logic frame ran.
     Bool updateHeadlessNetworkGame();
 
@@ -127,10 +124,6 @@ class GameEngine : public SubsystemInterface {
     Bool m_quitting;  ///< true when we need to quit the game
     Bool m_isActive;  ///< app has OS focus.
     Bool isInitializedForMapListsOnly = FALSE;
-
-    // END @refactor fnc12 17/12/2026 The save file's map chunk: owned here, GameState gets it in its constructor
-    // (it was the global TheGameStateMap).
-    std::unique_ptr<GameStateMap> m_gameStateMap;
 };
 
 // GeneralsX @bugfix fbraz3 12/03/2026 Restore inline definitions lost during upstream merge conflict resolution

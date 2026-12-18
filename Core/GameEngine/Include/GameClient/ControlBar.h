@@ -725,7 +725,7 @@ class ControlBar : public SubsystemInterface {
     void showPurchaseScience();
     void hidePurchaseScience();
     void togglePurchaseScience();
-    // GeneralsX @feature fnc12 21/11/2026 Lets ESC close the General's Powers window before opening the menu
+    // END @feature fnc12 21/11/2026 Lets ESC close the General's Powers window before opening the menu
     Bool isPurchaseScienceVisible();
 
     Bool hasAnyShortcutSelection() const;
@@ -838,6 +838,11 @@ class ControlBar : public SubsystemInterface {
     void triggerRadarAttackGlow();
 
     void drawSpecialPowerShortcutMultiplierText();
+
+    // END @feature fnc12 17/12/2026 A command button's state for an object as the control bar would draw it (greyed
+    // out, pressed, ...), with no window to draw on (TestMap's -testMapCommand).
+    CommandAvailability getCommandAvailabilityOfObject(const CommandButton& commandButton,
+                                                       Object& commandedObject) const;
 
   protected:
     void updateRadarAttackGlow();

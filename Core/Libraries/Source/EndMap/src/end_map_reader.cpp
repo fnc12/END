@@ -41,7 +41,7 @@ namespace end_map {
         // file is compared with.
         SchemaDescription writerSchema() {
             MapContent mapContent;
-            mapContent.mapInfo.formatVersion = Format::version;
+            mapContent.mapInfo.formatVersion = Format::firstVersion;
             mapContent.mapInfo.game = std::int64_t(Game::zeroHour);
             const EndMapWriter endMapWriter;
             auto written = endMapWriter.write(mapContent);
@@ -201,8 +201,9 @@ namespace end_map {
                                          "SQLite quick_check: " +
                                              (quickCheck.empty() ? std::string() : quickCheck.at(0))};
                     }
+                    const int userVersion = storage.pragma.user_version();
                     if (storage.pragma.application_id() != Format::applicationId ||
-                        storage.pragma.user_version() != Format::version) {
+                        userVersion < Format::firstVersion || userVersion > Format::version) {
                         return ReadError{ReadErrorKind::corrupt, "the header changed while it was read"};
                     }
                     if (auto schemaError = checkSchema(storage)) {
@@ -212,6 +213,13 @@ namespace end_map {
                         return typeError;
                     }
                     mapContent = readContent(storage);
+                    // END @feature fnc12 17/12/2026 The header's version is the content's (EndMapWriter writes both).
+                    if (std::int64_t(userVersion) != mapContent.mapInfo.formatVersion) {
+                        return ReadError{ReadErrorKind::badValue,
+                                         "map_info: format_version " +
+                                             std::to_string(mapContent.mapInfo.formatVersion) +
+                                             ", the file's header says " + std::to_string(userVersion)};
+                    }
                     return std::nullopt;
                 });
             if (readError) {

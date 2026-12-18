@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 16/12/2026 The map dialog's preview made sharp (GameClient/MapPreviewUpscaler.h).
+// END @feature fnc12 16/12/2026 The map dialog's preview made sharp (GameClient/MapPreviewUpscaler.h).
 
 #include "GameClient/MapPreviewUpscaler.h"
 
@@ -44,14 +44,16 @@ namespace {
 
 std::string MapPreviewUpscaler::upscaled(std::string_view tgaBytes) const {
     const std::optional<MapPreviewPicture> picture = this->decode(tgaBytes);
-    if (!picture || std::max(picture->width, picture->height) >= targetSize)
+    if (!picture || std::max(picture->width, picture->height) >= targetSize) {
         return std::string(tgaBytes);
+    }
     return this->encode(this->enlarged(*picture));
 }
 
 std::optional<MapPreviewPicture> MapPreviewUpscaler::decode(std::string_view tgaBytes) const {
-    if (tgaBytes.size() < tgaHeaderSize)
+    if (tgaBytes.size() < tgaHeaderSize) {
         return std::nullopt;
+    }
     const std::size_t idLength = static_cast<std::uint8_t>(tgaBytes.at(0));
     const int colorMapType = static_cast<std::uint8_t>(tgaBytes.at(1));
     const int imageType = static_cast<std::uint8_t>(tgaBytes.at(2));
@@ -61,8 +63,9 @@ std::optional<MapPreviewPicture> MapPreviewUpscaler::decode(std::string_view tga
     picture.width = readShort(tgaBytes, 12);
     picture.height = readShort(tgaBytes, 14);
     if (colorMapType != 0 || (imageType != 2 && imageType != 10) || (bitsPerPixel != 24 && bitsPerPixel != 32) ||
-        picture.width <= 0 || picture.height <= 0)
+        picture.width <= 0 || picture.height <= 0) {
         return std::nullopt;
+    }
     const std::size_t bytesPerPixel = static_cast<std::size_t>(bitsPerPixel / 8);
     const std::size_t pixelCount = static_cast<std::size_t>(picture.width) * static_cast<std::size_t>(picture.height);
     // The pixels in the file's order, BGR(A).
@@ -70,19 +73,22 @@ std::optional<MapPreviewPicture> MapPreviewUpscaler::decode(std::string_view tga
     filePixels.reserve(pixelCount * bytesPerPixel);
     std::size_t offset = tgaHeaderSize + idLength;
     if (imageType == 2) {
-        if (tgaBytes.size() < offset + pixelCount * bytesPerPixel)
+        if (tgaBytes.size() < offset + pixelCount * bytesPerPixel) {
             return std::nullopt;
+        }
         filePixels.assign(tgaBytes.begin() + offset, tgaBytes.begin() + offset + pixelCount * bytesPerPixel);
     } else {
         while (filePixels.size() < pixelCount * bytesPerPixel) {
-            if (offset >= tgaBytes.size())
+            if (offset >= tgaBytes.size()) {
                 return std::nullopt;
+            }
             const int packet = static_cast<std::uint8_t>(tgaBytes.at(offset++));
             const std::size_t count = static_cast<std::size_t>((packet & 0x7F) + 1);
             const bool repeated = (packet & 0x80) != 0;
             const std::size_t literalBytes = repeated ? bytesPerPixel : count * bytesPerPixel;
-            if (tgaBytes.size() < offset + literalBytes)
+            if (tgaBytes.size() < offset + literalBytes) {
                 return std::nullopt;
+            }
             for (std::size_t index = 0; index < count; ++index) {
                 const std::size_t source = repeated ? offset : offset + index * bytesPerPixel;
                 filePixels.insert(filePixels.end(),
@@ -109,8 +115,9 @@ std::optional<MapPreviewPicture> MapPreviewUpscaler::decode(std::string_view tga
             picture.rgba.at(target) = filePixels.at(source + 2);
             picture.rgba.at(target + 1) = filePixels.at(source + 1);
             picture.rgba.at(target + 2) = filePixels.at(source);
-            if (bytesPerPixel == 4)
+            if (bytesPerPixel == 4) {
                 picture.rgba.at(target + 3) = filePixels.at(source + 3);
+            }
         }
     }
     return picture;
@@ -141,8 +148,9 @@ std::string MapPreviewUpscaler::encode(const MapPreviewPicture& picture) const {
 MapPreviewPicture MapPreviewUpscaler::enlarged(const MapPreviewPicture& picture) const {
     const int longerSide = std::max(1, std::max(picture.width, picture.height));
     const int factor = std::max(1, (targetSize + longerSide - 1) / longerSide);
-    if (factor == 1)
+    if (factor == 1) {
         return picture;
+    }
     return this->sharpened(this->resampled(picture, picture.width * factor, picture.height * factor));
 }
 
@@ -176,9 +184,10 @@ MapPreviewPicture MapPreviewUpscaler::resampled(const MapPreviewPicture& picture
         for (int row = 0; row < picture.height; ++row) {
             for (int component = 0; component < 4; ++component) {
                 float value = 0.0f;
-                for (int tap = 0; tap < 4; ++tap)
+                for (int tap = 0; tap < 4; ++tap) {
                     value +=
                         weights.at(static_cast<std::size_t>(tap)) * channel(picture, first - 1 + tap, row, component);
+                }
                 store(wide, column, row, component, value);
             }
         }
@@ -195,9 +204,10 @@ MapPreviewPicture MapPreviewUpscaler::resampled(const MapPreviewPicture& picture
         for (int column = 0; column < width; ++column) {
             for (int component = 0; component < 4; ++component) {
                 float value = 0.0f;
-                for (int tap = 0; tap < 4; ++tap)
+                for (int tap = 0; tap < 4; ++tap) {
                     value +=
                         weights.at(static_cast<std::size_t>(tap)) * channel(wide, column, first - 1 + tap, component);
+                }
                 store(result, column, row, component, value);
             }
         }
@@ -220,26 +230,30 @@ MapPreviewPicture MapPreviewUpscaler::sharpened(const MapPreviewPicture& picture
         };
     const std::vector<float> original(picture.rgba.begin(), picture.rgba.end());
     std::vector<float> horizontal(original.size(), 0.0f);
-    for (int row = 0; row < picture.height; ++row)
-        for (int column = 0; column < picture.width; ++column)
+    for (int row = 0; row < picture.height; ++row) {
+        for (int column = 0; column < picture.width; ++column) {
             for (int component = 0; component < 3; ++component) {
                 float value = 0.0f;
-                for (int tap = 0; tap < 5; ++tap)
+                for (int tap = 0; tap < 5; ++tap) {
                     value += kernel.at(static_cast<std::size_t>(tap)) *
                              at(original, picture, column + tap - 2, row, component);
+                }
                 horizontal.at((static_cast<std::size_t>(row) * static_cast<std::size_t>(picture.width) +
                                static_cast<std::size_t>(column)) *
                                   4 +
                               static_cast<std::size_t>(component)) = value;
             }
+        }
+    }
     MapPreviewPicture result = picture;
-    for (int row = 0; row < picture.height; ++row)
-        for (int column = 0; column < picture.width; ++column)
+    for (int row = 0; row < picture.height; ++row) {
+        for (int column = 0; column < picture.width; ++column) {
             for (int component = 0; component < 3; ++component) {
                 float blurred = 0.0f;
-                for (int tap = 0; tap < 5; ++tap)
+                for (int tap = 0; tap < 5; ++tap) {
                     blurred += kernel.at(static_cast<std::size_t>(tap)) *
                                at(horizontal, picture, column, row + tap - 2, component);
+                }
                 const std::size_t index = (static_cast<std::size_t>(row) * static_cast<std::size_t>(picture.width) +
                                            static_cast<std::size_t>(column)) *
                                               4 +
@@ -247,5 +261,7 @@ MapPreviewPicture MapPreviewUpscaler::sharpened(const MapPreviewPicture& picture
                 const float sharp = original.at(index) + amount * (original.at(index) - blurred);
                 result.rgba.at(index) = static_cast<std::uint8_t>(std::lround(std::clamp(sharp, 0.0f, 255.0f)));
             }
+        }
+    }
     return result;
 }

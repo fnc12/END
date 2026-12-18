@@ -25,8 +25,8 @@
 
 #include "Lib/FloatReturnConvention.h"
 
-// GeneralsX @bugfix fnc12 07/12/2026 FLOAT_RETURN_IN_SSE: a 32-bit MSVC build computes with the results in SSE, not on
-// the x87 stack (Lib/FloatReturnConvention.h). GeneralsX @refactor fnc12 07/12/2026 Every parameter named.
+// END @bugfix fnc12 07/12/2026 FLOAT_RETURN_IN_SSE: a 32-bit MSVC build computes with the results in SSE, not on
+// the x87 stack (Lib/FloatReturnConvention.h). END @refactor fnc12 07/12/2026 Every parameter named.
 Real FLOAT_RETURN_IN_SSE Sin(Real x);
 Real FLOAT_RETURN_IN_SSE Cos(Real x);
 Real FLOAT_RETURN_IN_SSE Tan(Real x);

@@ -16,15 +16,14 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @bugfix fnc12 10/12/2026 A display size in pixels (Common/DefaultResolutionChoice.h).
+// END @bugfix fnc12 10/12/2026 A display size in pixels (Common/DefaultResolutionChoice.h).
 
 #pragma once
 
-struct DisplayResolution
-{
-	int width = 0;
+struct DisplayResolution {
+    int width = 0;
 
-	int height = 0;
+    int height = 0;
 
-	bool operator==(const DisplayResolution &) const = default;
+    bool operator==(const DisplayResolution&) const = default;
 };

@@ -25,7 +25,7 @@ FFMPEG_DEP_LIB_DIR="/lib/x86_64-linux-gnu"
 BINARY_SRC="${BUILD_DIR}/GeneralsMD/END"
 GAMESPY_LIB="${BUILD_DIR}/libgamespy.so"
 DXVK_CONF_SRC="${PROJECT_ROOT}/resources/dxvk/dxvk.conf"
-# GeneralsX @feature fnc12 10/12/2026 The game is END: END's own icon "A1" (the graphite shield), not GeneralsX's.
+# END @feature fnc12 10/12/2026 The game is END: END's own icon "A1" (the graphite shield), not GeneralsX's.
 ICON_SRC_ZH="${PROJECT_ROOT}/assets/end-game/hicolor/end-game-512.png"
 ICON_SRC_FALLBACK="${PROJECT_ROOT}/assets/generalsx_icon.png"
 

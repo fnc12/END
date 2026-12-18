@@ -1,11 +1,11 @@
 name: END Release Packages
 
-# GeneralsX @build fnc12 08/12/2026 The player packages of one commit for Windows, macOS and Linux, all with the same
+# END @build fnc12 08/12/2026 The player packages of one commit for Windows, macOS and Linux, all with the same
 # version ("END <end-version.txt> (<commit>)"), kept as this run's artifacts with their SHA-256 sums
 # (docs/HOWTO/END-RELEASE.md). Manual only. It publishes nothing: no release, no tag, no upload anywhere else; the
 # owner decides when and where the packages go.
 #
-# GeneralsX @build fnc12 11/12/2026 Windows only now (the owner's decision: GitHub Actions runs no Linux or macOS job).
+# END @build fnc12 11/12/2026 Windows only now (the owner's decision: GitHub Actions runs no Linux or macOS job).
 # The macOS (.dmg, Developer ID, notarized) and Linux (Flatpak) packages are not made here any more; their package
 # check runs in END's own CI (.woodpecker/macos.yaml, "release-package-check"). The maps are built on the gaming PC.
 #
@@ -23,7 +23,7 @@ name: END Release Packages
 #   SignPath's artifact configuration signs END.exe only.
 # - sums: SHA256SUMS.txt over the packages (the game's and the editor's), and one artifact with everything.
 #
-# GeneralsX @build fnc12 14/12/2026 The END Editor's Windows package next to the game's (docs/HOWTO/END-RELEASE.md).
+# END @build fnc12 14/12/2026 The END Editor's Windows package next to the game's (docs/HOWTO/END-RELEASE.md).
 #
 # windows_unsigned_only: a build check of the Windows game and editor alone (version, windows-build, editor-windows):
 # no maps, no signing request, no game package, no sums.

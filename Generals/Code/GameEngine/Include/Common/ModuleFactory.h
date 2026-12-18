@@ -53,7 +53,7 @@ class Drawable;
 class INI;
 
 // TYPE DEFINITIONS ///////////////////////////////////////////////////////////////////////////////
-typedef Module *(*NewModuleProc)(Thing *thing, const ModuleData* moduleData);
+typedef Module* (*NewModuleProc)(Thing* thing, const ModuleData* moduleData);
 typedef ModuleData* (*NewModuleDataProc)(INI* ini);
 
 //-------------------------------------------------------------------------------------------------
@@ -62,64 +62,67 @@ typedef ModuleData* (*NewModuleDataProc)(INI* ini);
 	* correct situations ... such as Die, Damage, Update etc or just as
 	* a place to store data specific to that type of thing */
 //-------------------------------------------------------------------------------------------------
-class ModuleFactory : public SubsystemInterface, public Snapshot
-{
+class ModuleFactory : public SubsystemInterface, public Snapshot {
 
-public:
+  public:
+    ModuleFactory();
+    virtual ~ModuleFactory() override;
 
-	ModuleFactory();
-	virtual ~ModuleFactory() override;
+    virtual void init() override;
+    virtual void reset() override {}  ///< We don't reset during the lifetime of the app
+    virtual void update() override {}  ///< As of now, we don't have a need for an update
 
-	virtual void init() override;
-	virtual void reset() override { }					///< We don't reset during the lifetime of the app
-	virtual void update() override { }					///< As of now, we don't have a need for an update
+    Module* newModule(Thing* thing,
+                      const AsciiString& name,
+                      const ModuleData* data,
+                      ModuleType type);  ///< allocate a new module
 
-	Module *newModule( Thing *thing, const AsciiString& name, const ModuleData* data, ModuleType type );  ///< allocate a new module
+    // module-data
+    ModuleData* newModuleDataFromINI(INI* ini, const AsciiString& name, ModuleType type, const AsciiString& moduleTag);
 
-	// module-data
-	ModuleData* newModuleDataFromINI(INI* ini, const AsciiString& name, ModuleType type, const AsciiString& moduleTag);
+    // END @feature fnc12 17/12/2026 Module data made outside newModuleDataFromINI (ModuleData::newExtendedCopy), owned
+    // from now on like the data it makes: until the factory goes.
+    const ModuleData& adoptModuleData(std::unique_ptr<ModuleData> moduleData, const AsciiString& moduleTag);
 
-	Int findModuleInterfaceMask(const AsciiString& name, ModuleType type);
+    Int findModuleInterfaceMask(const AsciiString& name, ModuleType type);
 
-	virtual void crc( Xfer *xfer ) override;
-	virtual void xfer( Xfer *xfer ) override;
-	virtual void loadPostProcess() override;
+    virtual void crc(Xfer* xfer) override;
+    virtual void xfer(Xfer* xfer) override;
+    virtual void loadPostProcess() override;
 
-protected:
+  protected:
+    class ModuleTemplate {
+      public:
+        ModuleTemplate() : m_createProc(nullptr), m_createDataProc(nullptr), m_whichInterfaces(0) {}
 
+        NewModuleProc m_createProc;  ///< creation method
+        NewModuleDataProc m_createDataProc;  ///< creation method
+        Int m_whichInterfaces;
+    };
 
-	class ModuleTemplate
-	{
-	public:
-		ModuleTemplate() : m_createProc(nullptr), m_createDataProc(nullptr), m_whichInterfaces(0)
-		{
-		}
+    const ModuleTemplate* findModuleTemplate(const AsciiString& name, ModuleType type);
 
-		NewModuleProc m_createProc;					///< creation method
-		NewModuleDataProc m_createDataProc;	///< creation method
-		Int m_whichInterfaces;
-	};
+    /// adding a new module template to the factory, and assisting macro to make it easier
+    void addModuleInternal(NewModuleProc proc,
+                           NewModuleDataProc dataproc,
+                           ModuleType type,
+                           const AsciiString& name,
+                           Int whichIntf);
+#define addModule(classname)                                                                                           \
+    addModuleInternal(classname::friend_newModuleInstance,                                                             \
+                      classname::friend_newModuleData,                                                                 \
+                      classname::getModuleType(),                                                                      \
+                      AsciiString(#classname),                                                                         \
+                      classname::getInterfaceMask())
 
-	const ModuleTemplate* findModuleTemplate(const AsciiString& name, ModuleType type);
+    static NameKeyType makeDecoratedNameKey(const AsciiString& name, ModuleType type);
 
-	/// adding a new module template to the factory, and assisting macro to make it easier
-	void addModuleInternal( NewModuleProc proc, NewModuleDataProc dataproc, ModuleType type, const AsciiString& name, Int whichIntf );
-	#define addModule( classname )											\
-		addModuleInternal( classname::friend_newModuleInstance,  \
-											 classname::friend_newModuleData,			\
-											 classname::getModuleType(),		\
-											 AsciiString( #classname ),			\
-											 classname::getInterfaceMask())
+    typedef std::map<NameKeyType, ModuleTemplate, std::less<NameKeyType> /**/> ModuleTemplateMap;
+    typedef std::vector<const ModuleData*> ModuleDataList;
 
-	static NameKeyType makeDecoratedNameKey(const AsciiString& name, ModuleType type);
-
-	typedef std::map< NameKeyType, ModuleTemplate, std::less<NameKeyType>/**/> ModuleTemplateMap;
-	typedef std::vector<const ModuleData*> ModuleDataList;
-
-	ModuleTemplateMap			m_moduleTemplateMap;
-	ModuleDataList				m_moduleDataList;
-
+    ModuleTemplateMap m_moduleTemplateMap;
+    ModuleDataList m_moduleDataList;
 };
 
 // EXTERN /////////////////////////////////////////////////////////////////////////////////////////
-extern ModuleFactory *TheModuleFactory;  ///< singleton definition
+extern ModuleFactory* TheModuleFactory;  ///< singleton definition

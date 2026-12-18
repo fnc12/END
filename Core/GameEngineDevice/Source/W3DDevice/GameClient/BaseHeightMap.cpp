@@ -290,8 +290,9 @@ BaseHeightMapRenderObjClass::BaseHeightMapRenderObjClass() {
 #endif
     m_bridgeBuffer = NEW W3DBridgeBuffer;
 
-    if (TheGlobalData->m_headless)
+    if (TheGlobalData->m_headless) {
         return;
+    }
 
     m_treeBuffer = NEW W3DTreeBuffer;
 
@@ -305,10 +306,11 @@ BaseHeightMapRenderObjClass::BaseHeightMapRenderObjClass() {
     m_roadBuffer = NEW W3DRoadBuffer;
 #endif
 #if ENABLE_CONFIGURABLE_SHROUD
-    if (TheGlobalData->m_shroudOn)
+    if (TheGlobalData->m_shroudOn) {
         m_shroud = NEW W3DShroud;
-    else
+    } else {
         m_shroud = nullptr;
+    }
 #else
     m_shroud = NEW W3DShroud;
 #endif
@@ -323,10 +325,12 @@ void BaseHeightMapRenderObjClass::scheduleFullUpdate() {
 }
 
 void BaseHeightMapRenderObjClass::setTextureLOD(Int lod) {
-    if (m_treeBuffer)
+    if (m_treeBuffer) {
         m_treeBuffer->setTextureLOD(lod);
-    if (m_map)
+    }
+    if (m_map) {
         m_map->setTextureLOD(lod);
+    }
     m_scorches->invalidateTexture();
     m_staticScorches->invalidateTexture();
 }
@@ -338,19 +342,23 @@ void BaseHeightMapRenderObjClass::setTextureLOD(Int lod) {
 adj < 0 decreases it one step, if adj==0, then just sets up for the current LOD */
 //=============================================================================
 void BaseHeightMapRenderObjClass::adjustTerrainLOD(Int adj) {
-    if (adj > 0 && TheGlobalData->m_terrainLOD < TERRAIN_LOD_MAX)
+    if (adj > 0 && TheGlobalData->m_terrainLOD < TERRAIN_LOD_MAX) {
         TheWritableGlobalData->m_terrainLOD = (TerrainLOD)(TheGlobalData->m_terrainLOD + 1);
-    if (adj < 0 && TheGlobalData->m_terrainLOD > TERRAIN_LOD_MIN)
+    }
+    if (adj < 0 && TheGlobalData->m_terrainLOD > TERRAIN_LOD_MIN) {
         TheWritableGlobalData->m_terrainLOD = (TerrainLOD)(TheGlobalData->m_terrainLOD - 1);
+    }
 
     if (TheGlobalData->m_terrainLOD == TERRAIN_LOD_AUTOMATIC) {
         TheWritableGlobalData->m_terrainLOD = TERRAIN_LOD_MAX;
     }
 
-    if (m_map == nullptr)
+    if (m_map == nullptr) {
         return;
-    if (m_shroud)
+    }
+    if (m_shroud) {
         m_shroud->reset();  //need reset here since initHeightData will load new shroud.
+    }
 
     BaseHeightMapRenderObjClass* newROBJ = nullptr;
     if (TheGlobalData->m_terrainLOD == TERRAIN_LOD_MAX) {
@@ -412,16 +420,17 @@ void BaseHeightMapRenderObjClass::ReleaseResources() {
     REF_PTR_SET(pMap, m_map);
     freeMapResources();
     m_map = pMap;  // ref_ptr_set has already incremented the ref count.
-    // GeneralsX @bugfix fnc12 11/12/2026 The water, tracks, smudges and snow are W3DTerrainVisual's to release and take
+    // END @bugfix fnc12 11/12/2026 The water, tracks, smudges and snow are W3DTerrainVisual's to release and take
     // again for a reset (W3DTerrainVisualResetHook), with or without terrain.
-    if (TheW3DShadowManager)
+    if (TheW3DShadowManager) {
         TheW3DShadowManager->ReleaseResources();
+    }
     if (m_shroud) {
         m_shroud->reset();
         m_shroud->ReleaseResources();
     }
 
-    // GeneralsX @bugfix fnc12 11/12/2026 The shader manager's resources are the display's to release and take again for a
+    // END @bugfix fnc12 11/12/2026 The shader manager's resources are the display's to release and take again for a
     // reset (W3DShaderManagerResetHook), with or without terrain; here they went only when there was terrain.
 #ifdef DO_ROADS
     if (m_roadBuffer) {
@@ -436,10 +445,12 @@ void BaseHeightMapRenderObjClass::ReleaseResources() {
 /** Reallocates all W3D assets after a reset.. */
 //=============================================================================
 void BaseHeightMapRenderObjClass::ReAcquireResources() {
-    if (TheW3DShadowManager)
+    if (TheW3DShadowManager) {
         TheW3DShadowManager->ReAcquireResources();
-    if (m_shroud)
+    }
+    if (m_shroud) {
         m_shroud->ReAcquireResources();
+    }
 
     if (m_map) {
         this->initHeightData(m_x, m_y, m_map, nullptr);
@@ -508,19 +519,25 @@ void BaseHeightMapRenderObjClass::doTheLight(VERTEX_FORMAT* vb,
                     lightDirection -= lightLoc;
                     double range, midRange;
                     pLight->Get_Far_Attenuation_Range(midRange, range);
-                    if (vb->x < lightLoc.X - range)
+                    if (vb->x < lightLoc.X - range) {
                         continue;
-                    if (vb->x > lightLoc.X + range)
+                    }
+                    if (vb->x > lightLoc.X + range) {
                         continue;
-                    if (vb->y < lightLoc.Y - range)
+                    }
+                    if (vb->y < lightLoc.Y - range) {
                         continue;
-                    if (vb->y > lightLoc.Y + range)
+                    }
+                    if (vb->y > lightLoc.Y + range) {
                         continue;
+                    }
                     Real dist = lightDirection.Length();
-                    if (dist >= range)
+                    if (dist >= range) {
                         continue;
-                    if (midRange < 0.1)
+                    }
+                    if (midRange < 0.1) {
                         continue;
+                    }
 #if 1
                     factor = 1.0f - (dist - midRange) / (range - midRange);
 #else
@@ -547,10 +564,12 @@ void BaseHeightMapRenderObjClass::doTheLight(VERTEX_FORMAT* vb,
             pLight->Get_Diffuse(&diffuse);
             Vector3 ambient;
             pLight->Get_Ambient(&ambient);
-            if (shade > 1.0)
+            if (shade > 1.0) {
                 shade = 1.0;
-            if (shade < 0.0f)
+            }
+            if (shade < 0.0f) {
                 shade = 0.0f;
+            }
             shadeR += shade * diffuse.X;
             shadeG += shade * diffuse.Y;
             shadeB += shade * diffuse.Z;
@@ -563,28 +582,36 @@ void BaseHeightMapRenderObjClass::doTheLight(VERTEX_FORMAT* vb,
     const RGBColor* terrainDiffuse;
     for (Int lightIndex = 0; lightIndex < TheGlobalData->m_numGlobalLights; lightIndex++) {
         shade = Vector3::Dot_Product(light[lightIndex], *normal);
-        if (shade > 1.0)
+        if (shade > 1.0) {
             shade = 1.0;
-        if (shade < 0.0f)
+        }
+        if (shade < 0.0f) {
             shade = 0.0f;
+        }
         terrainDiffuse = &TheGlobalData->m_terrainDiffuse[lightIndex];
         shadeR += shade * terrainDiffuse->red;
         shadeG += shade * terrainDiffuse->green;
         shadeB += shade * terrainDiffuse->blue;
     }
 
-    if (shadeR > 1.0)
+    if (shadeR > 1.0) {
         shadeR = 1.0;
-    if (shadeR < 0.0f)
+    }
+    if (shadeR < 0.0f) {
         shadeR = 0.0f;
-    if (shadeG > 1.0)
+    }
+    if (shadeG > 1.0) {
         shadeG = 1.0;
-    if (shadeG < 0.0f)
+    }
+    if (shadeG < 0.0f) {
         shadeG = 0.0f;
-    if (shadeB > 1.0)
+    }
+    if (shadeB > 1.0) {
         shadeB = 1.0;
-    if (shadeB < 0.0f)
+    }
+    if (shadeB < 0.0f) {
         shadeB = 0.0f;
+    }
 
     if (m_useDepthFade && vb->z <= TheGlobalData->m_waterPositionZ) {
         //height is below water level
@@ -670,8 +697,9 @@ relative to the ray so we can early exit as soon as we have a hit.
 // infinitely large search region if the initial boxes cannot be collided with.
 //=============================================================================
 bool BaseHeightMapRenderObjClass::Cast_Ray(RayCollisionTestClass& raytest) {
-    if (!m_map)
+    if (!m_map) {
         return false;  //need valid pointer to heightmap samples
+    }
 
     TriClass tri;
     Bool hit = false;
@@ -731,12 +759,14 @@ bool BaseHeightMapRenderObjClass::Cast_Ray(RayCollisionTestClass& raytest) {
         }
 
         // Has not even hit the first hit box?
-        if (P0HitCount == 0 || P1HitCount == 0)
+        if (P0HitCount == 0 || P1HitCount == 0) {
             return false;
+        }
 
         // Has no new hit points?
-        if (!newP0 && !newP1)
+        if (!newP0 && !newP1) {
             break;
+        }
 
         // Take the 2D bounding box of ray and check heights
         // inside this box for intersection.
@@ -758,8 +788,9 @@ bool BaseHeightMapRenderObjClass::Cast_Ray(RayCollisionTestClass& raytest) {
         }
 
         // Stop narrowing after the third iteration
-        if (terrainIntersectionIteration == 2)
+        if (terrainIntersectionIteration == 2) {
             break;
+        }
 
         Int i, j, minHt, maxHt;
 
@@ -769,10 +800,12 @@ bool BaseHeightMapRenderObjClass::Cast_Ray(RayCollisionTestClass& raytest) {
         for (j = startCellY; j <= endCellY; j++) {
             for (i = startCellX; i <= endCellX; i++) {
                 Short cur = getClipHeight(i + borderSize, j + borderSize);
-                if (cur < minHt)
+                if (cur < minHt) {
                     minHt = cur;
-                if (maxHt < cur)
+                }
+                if (maxHt < cur) {
                     maxHt = cur;
+                }
             }
         }
         Vector3 minPt(MAP_XY_FACTOR * (startCellX - 1),
@@ -830,8 +863,9 @@ bool BaseHeightMapRenderObjClass::Cast_Ray(RayCollisionTestClass& raytest) {
 
                 hit = hit || (Bool)CollisionMath::Collide(raytest.Ray, tri, raytest.Result);
 
-                if (raytest.Result->StartBad)
+                if (raytest.Result->StartBad) {
                     return true;
+                }
 
                 //top triangle
                 tri.V[0] = &P2;
@@ -844,9 +878,10 @@ bool BaseHeightMapRenderObjClass::Cast_Ray(RayCollisionTestClass& raytest) {
 
                 hit = hit || (Bool)CollisionMath::Collide(raytest.Ray, tri, raytest.Result);
 
-                if (hit)
+                if (hit) {
                     raytest.Result->SurfaceType =
                         SURFACE_TYPE_DEFAULT;  ///@todo: WW3D uses this to return dirt, grass, etc.  Do we need this?
+                }
             }
             // Don't break.  It is possible to intersect 2 triangles, and the second is closer. if (hit) break;
         }
@@ -1005,8 +1040,9 @@ Real BaseHeightMapRenderObjClass::getHeightMapHeight(Real x, Real y, Coord3D* no
 
 //=============================================================================
 Bool BaseHeightMapRenderObjClass::isClearLineOfSight(const Coord3D& pos, const Coord3D& posOther) const {
-    if (m_map == nullptr)
+    if (m_map == nullptr) {
         return false;  // doh. should not happen.
+    }
 
     WorldHeightMap* logicHeightMap = TheTerrainVisual ? TheTerrainVisual->getLogicHeightMap() : m_map;
 
@@ -1148,8 +1184,9 @@ Bool BaseHeightMapRenderObjClass::isClearLineOfSight(const Coord3D& pos, const C
     Real len = WWMath::Ceilf(WWMath::Sqrtf(fdx * fdx + fdy * fdy));
     const Real STEP_LEN = 2.0f;
     Int numSteps = REAL_TO_INT_CEIL(len / STEP_LEN);
-    if (numSteps < 1)
+    if (numSteps < 1) {
         numSteps = 1;
+    }
     Real fnsInv = 1.0f / numSteps;
     Real fxinc = fdx * fnsInv;
     Real fyinc = fdy * fnsInv;
@@ -1207,10 +1244,12 @@ Real BaseHeightMapRenderObjClass::getMaxCellHeight(Real x, Real y) const {
     Int iY = y / MAP_XY_FACTOR;
     iX += logicHeightMap->getBorderSizeInline();
     iY += logicHeightMap->getBorderSizeInline();
-    if (iX < 0)
+    if (iX < 0) {
         iX = 0;
-    if (iY < 0)
+    }
+    if (iY < 0) {
         iY = 0;
+    }
     if (iX >= (logicHeightMap->getXExtent() - 1)) {
         iX = logicHeightMap->getXExtent() - 2;
     }
@@ -1232,10 +1271,11 @@ Real BaseHeightMapRenderObjClass::getMaxCellHeight(Real x, Real y) const {
     return height;
 }
 
-// GeneralsX @feature fnc12 16/12/2026 The road buffer's misplaced segments (TerrainVisual::getMisplacedRoadSegments).
+// END @feature fnc12 16/12/2026 The road buffer's misplaced segments (TerrainVisual::getMisplacedRoadSegments).
 Bool BaseHeightMapRenderObjClass::getMisplacedRoadSegments(Int* segments, Int* misplaced, Real* farthest) const {
-    if (m_roadBuffer == nullptr)
+    if (m_roadBuffer == nullptr) {
         return FALSE;
+    }
     m_roadBuffer->getMisplacedSegments(segments, misplaced, farthest);
     return TRUE;
 }
@@ -1258,10 +1298,12 @@ Bool BaseHeightMapRenderObjClass::isCliffCell(Real x, Real y) {
     Int iY = y / MAP_XY_FACTOR;
     iX += logicHeightMap->getBorderSizeInline();
     iY += logicHeightMap->getBorderSizeInline();
-    if (iX < 0)
+    if (iX < 0) {
         iX = 0;
-    if (iY < 0)
+    }
+    if (iY < 0) {
         iY = 0;
+    }
     if (iX >= (logicHeightMap->getXExtent() - 1)) {
         iX = logicHeightMap->getXExtent() - 2;
     }
@@ -1391,12 +1433,14 @@ Bool BaseHeightMapRenderObjClass::getMaximumVisibleBox(const FrustumClass& frust
             PlaneClass::INSIDE_SEGMENT) {
             //edge intersects the terrain
             ClippedCorners[i + 4] = frustum.Corners[i] + (frustum.Corners[i + 4] - frustum.Corners[i]) * clipFraction;
-        } else
+        } else {
             ClippedCorners[i + 4] = frustum.Corners[i + 4];
+        }
     }
 
-    if (box)
+    if (box) {
         box->Init(ClippedCorners, 8);
+    }
 
     return TRUE;
 }
@@ -1426,8 +1470,9 @@ RenderObjClass* BaseHeightMapRenderObjClass::Clone() const {
 /** Loads the roads from the map objects. */
 //=============================================================================
 void BaseHeightMapRenderObjClass::loadRoadsAndBridges(W3DTerrainLogic* pTerrainLogic, Bool saveGame) {
-    if (DX8Wrapper::_Get_D3D_Device8() && (DX8Wrapper::_Get_D3D_Device8()->TestCooperativeLevel()) != D3D_OK)
+    if (DX8Wrapper::_Get_D3D_Device8() && (DX8Wrapper::_Get_D3D_Device8()->TestCooperativeLevel()) != D3D_OK) {
         return;  //device not ready to render anything
+    }
 
 #ifdef DO_ROADS
     if (m_roadBuffer) {
@@ -1448,13 +1493,15 @@ void BaseHeightMapRenderObjClass::loadRoadsAndBridges(W3DTerrainLogic* pTerrainL
 void BaseHeightMapRenderObjClass::worldBuilderUpdateBridgeTowers(W3DAssetManager* assetManager,
                                                                  SimpleSceneClass* scene) {
 
-    if (m_bridgeBuffer)
+    if (m_bridgeBuffer) {
         m_bridgeBuffer->worldBuilderUpdateBridgeTowers(assetManager, scene);
+    }
 }
 
 void BaseHeightMapRenderObjClass::setShoreLineDetail() {
-    if (!m_map)
+    if (!m_map) {
         return;
+    }
 
     Int m_mapDX = m_map->getXExtent();
     Int m_mapDY = m_map->getYExtent();
@@ -1468,8 +1515,9 @@ used by the world builder since it modifies the terrain too frequently.  The fun
 was previously called and inserted the tiles in the correctly sorted order.
 WARNING!!! Current version assumes we always sort the entire map!  So don't set parameters to partial updates! */
 void BaseHeightMapRenderObjClass::recordShoreLineSortInfos() {
-    if (TheGlobalData->m_isWorldBuilder || !m_shoreLineTilePositions || !m_map)
+    if (TheGlobalData->m_isWorldBuilder || !m_shoreLineTilePositions || !m_map) {
         return;  //we must be in the builder so don't sort.
+    }
 
     //Find how many sortinfos we need.
     Int shoreLineSortInfosSize = m_map->getXExtent() - 1;
@@ -1505,8 +1553,9 @@ void BaseHeightMapRenderObjClass::recordShoreLineSortInfos() {
 
             shoreLineTileSortInfo* sortInfo = &m_shoreLineSortInfos[x];
 
-            if (x > m_shoreLineTileSortMaxCoordinate)
+            if (x > m_shoreLineTileSortMaxCoordinate) {
                 m_shoreLineTileSortMaxCoordinate = x;
+            }
 
             //find number of tiles in a row using same y coordinate.
             Int j = i + 1;
@@ -1516,8 +1565,9 @@ void BaseHeightMapRenderObjClass::recordShoreLineSortInfos() {
             while ((m_shoreLineTilePositions[j].m_xy & 0xffff) == x && j < m_numShoreLineTiles) {
                 //keep track of highest y coordinate.
                 Int y = m_shoreLineTilePositions[j].m_xy >> 16;
-                if (y > maxY)
+                if (y > maxY) {
                     maxY = y;
+                }
                 j++;
             }
 
@@ -1536,8 +1586,9 @@ void BaseHeightMapRenderObjClass::recordShoreLineSortInfos() {
 
             shoreLineTileSortInfo* sortInfo = &m_shoreLineSortInfos[y];
 
-            if (y > m_shoreLineTileSortMaxCoordinate)
+            if (y > m_shoreLineTileSortMaxCoordinate) {
                 m_shoreLineTileSortMaxCoordinate = y;
+            }
 
             //find number of tiles in a row using same y coordinate.
             Int j = i + 1;
@@ -1547,8 +1598,9 @@ void BaseHeightMapRenderObjClass::recordShoreLineSortInfos() {
             while ((m_shoreLineTilePositions[j].m_xy >> 16) == y && j < m_numShoreLineTiles) {
                 //keep track of highest x coordinate.
                 Int x = m_shoreLineTilePositions[j].m_xy & 0xffff;
-                if (x > maxX)
+                if (x > maxX) {
                     maxX = x;
+                }
                 j++;
             }
 
@@ -1588,8 +1640,9 @@ void BaseHeightMapRenderObjClass::updateShorelineTile(Int i, Int j, Int border, 
                   ((terrainZ3 = MAP_HEIGHT_SCALE * pMap->getHeight(i, j + 1))))
                  << 3;
 
-    if (!waterSide || (waterZ0 * waterZ1 * waterZ2 * waterZ3) <= 0)
+    if (!waterSide || (waterZ0 * waterZ1 * waterZ2 * waterZ3) <= 0) {
         return;  //all verts are on positive (surface) side of water so don't need blending.  Or one of them is outside the water plane bounds (waterHeight <= 0!)
+    }
 
     //Check if mix of under/over water vertices or some vertices within depth fade region.
     if (waterSide < 0xf || (waterZ0 - terrainZ0) < transparentDepth || (waterZ1 - terrainZ1) < transparentDepth ||
@@ -1634,14 +1687,18 @@ void BaseHeightMapRenderObjClass::updateShorelineTiles(Int minX, Int minY, Int m
     Int border = pMap->getBorderSizeInline();
 
     //Clamp region to valid terrain tiles
-    if (minX < 0)
+    if (minX < 0) {
         minX = 0;
-    if (minY < 0)
+    }
+    if (minY < 0) {
         minY = 0;
-    if (maxX > (pMap->getXExtent() - 1))
+    }
+    if (maxX > (pMap->getXExtent() - 1)) {
         maxX = (pMap->getXExtent() - 1);
-    if (maxY > (pMap->getYExtent() - 1))
+    }
+    if (maxY > (pMap->getYExtent() - 1)) {
         maxY = (pMap->getYExtent() - 1);
+    }
 
     if (!m_shoreLineTilePositions) {
         //Need to allocate memory
@@ -1664,28 +1721,33 @@ void BaseHeightMapRenderObjClass::updateShorelineTiles(Int minX, Int minY, Int m
         }
     }
 
-    if (TheWaterTransparency->m_transparentWaterDepth == 0 || !TheGlobalData->m_showSoftWaterEdge)
+    if (TheWaterTransparency->m_transparentWaterDepth == 0 || !TheGlobalData->m_showSoftWaterEdge) {
         return;
+    }
 
     //we want to add the tiles in a certain order to make culling faster
     //by default they are inserted in x-order
     Bool shoreLineSortInfosXMajor = FALSE;
     if (!TheGlobalData->m_isWorldBuilder)  //we're in the game, not the builder
     {
-        if ((m_map->getXExtent() - 1) > (m_map->getYExtent() - 1))
+        if ((m_map->getXExtent() - 1) > (m_map->getYExtent() - 1)) {
             shoreLineSortInfosXMajor = TRUE;
+        }
     }
 
-    if (shoreLineSortInfosXMajor)
-        for (Int i = minX; i < maxX; i++)
+    if (shoreLineSortInfosXMajor) {
+        for (Int i = minX; i < maxX; i++) {
             for (j = minY; j < maxY; j++) {
                 updateShorelineTile(i, j, border, pMap);
             }
-    else
-        for (j = minY; j < maxY; j++)
+        }
+    } else {
+        for (j = minY; j < maxY; j++) {
             for (Int i = minX; i < maxX; i++) {
                 updateShorelineTile(i, j, border, pMap);
             }
+        }
+    }
 
     recordShoreLineSortInfos();
 }
@@ -1718,8 +1780,9 @@ void BaseHeightMapRenderObjClass::updateViewImpassableAreas(Bool partial, Int mi
 alpha value from a given set of uv coordinates.  Currently used
 for smoothing water/terrain border*/
 void BaseHeightMapRenderObjClass::initDestAlphaLUT() {
-    if (!m_destAlphaTexture)
+    if (!m_destAlphaTexture) {
         return;
+    }
 
     SurfaceClass* surf = m_destAlphaTexture->Get_Surface_Level();
 
@@ -1734,8 +1797,9 @@ void BaseHeightMapRenderObjClass::initDestAlphaLUT() {
             //Fill texture with alpha gradient
             for (Int x = 0; x < 256; x++) {
                 alpha = x;
-                if (alpha > maxOpacity)
+                if (alpha > maxOpacity) {
                     alpha = maxOpacity;
+                }
                 *pData = (alpha << 24) | 0x00ffffff;
                 pData++;
             }
@@ -1764,11 +1828,13 @@ Int BaseHeightMapRenderObjClass::initHeightData(Int x,
 
     REF_PTR_SET(m_map, pMap);  //update our heightmap pointer in case it changed since last call.
 
-    if (m_shroud)
+    if (m_shroud) {
         m_shroud->init(m_map, TheGlobalData->m_partitionCellSize, TheGlobalData->m_partitionCellSize);
+    }
 #ifdef DO_ROADS
-    if (m_roadBuffer)
+    if (m_roadBuffer) {
         m_roadBuffer->setMap(m_map);
+    }
 #endif
     HeightSampleType* data = nullptr;
     if (pMap) {
@@ -1799,10 +1865,12 @@ Int BaseHeightMapRenderObjClass::initHeightData(Int x,
             for (j = 0; j < m_mapDY; j++) {
                 for (i = 0; i < m_mapDX; i++) {
                     Short cur = pMap->getHeight(i, j);
-                    if (cur < minHt)
+                    if (cur < minHt) {
                         minHt = cur;
-                    if (maxHt < cur)
+                    }
+                    if (maxHt < cur) {
                         maxHt = cur;
+                    }
                 }
             }
             m_minHeight = minHt * MAP_HEIGHT_SCALE;
@@ -1810,8 +1878,9 @@ Int BaseHeightMapRenderObjClass::initHeightData(Int x,
 
             //Find all shoreline tiles so they can get extra alpha blend
             updateShorelineTiles(0, 0, m_mapDX - 1, m_mapDY - 1, pMap);
-            if (TheWaterTransparency->m_minWaterOpacity != m_currentMinWaterOpacity)
+            if (TheWaterTransparency->m_minWaterOpacity != m_currentMinWaterOpacity) {
                 initDestAlphaLUT();
+            }
         }
     }
 
@@ -1882,14 +1951,18 @@ void BaseHeightMapRenderObjClass::addStaticScorch(Vector3 location, Real radius,
 //=============================================================================
 Int BaseHeightMapRenderObjClass::getStaticDiffuse(Int x, Int y) {
 
-    if (x < 0)
+    if (x < 0) {
         x = 0;
-    if (y < 0)
+    }
+    if (y < 0) {
         y = 0;
-    if (x >= m_map->getXExtent())
+    }
+    if (x >= m_map->getXExtent()) {
         x = m_map->getXExtent() - 1;
-    if (y >= m_map->getYExtent())
+    }
+    if (y >= m_map->getYExtent()) {
         y = m_map->getYExtent() - 1;
+    }
 
     if (m_map == nullptr) {
         return (0);
@@ -1901,16 +1974,20 @@ Int BaseHeightMapRenderObjClass::getStaticDiffuse(Int x, Int y) {
 
     vn0 = y - cellOffset;
     vp1 = y + cellOffset;
-    if (vp1 >= m_map->getYExtent())
+    if (vp1 >= m_map->getYExtent()) {
         vp1 = m_map->getYExtent() - 1;
-    if (vn0 < 0)
+    }
+    if (vn0 < 0) {
         vn0 = 0;
+    }
     un0 = x - cellOffset;
     up1 = x + cellOffset;
-    if (un0 < 0)
+    if (un0 < 0) {
         un0 = 0;
-    if (up1 >= m_map->getXExtent())
+    }
+    if (up1 >= m_map->getXExtent()) {
         up1 = m_map->getXExtent() - 1;
+    }
 
     Vector3 lightRay[MAX_GLOBAL_LIGHTS];
     const Coord3D* lightPos;
@@ -2114,8 +2191,9 @@ void BaseHeightMapRenderObjClass::notifyShroudChanged() {
 /** Adds a terrainBib to the bib buffer.*/
 //=============================================================================
 void BaseHeightMapRenderObjClass::addTerrainBib(Vector3 corners[4], ObjectID id, Bool highlight) {
-    if (m_bibBuffer)
+    if (m_bibBuffer) {
         m_bibBuffer->addBib(corners, id, highlight);
+    }
 };
 
 //=============================================================================
@@ -2124,8 +2202,9 @@ void BaseHeightMapRenderObjClass::addTerrainBib(Vector3 corners[4], ObjectID id,
 /** Adds a terrainBib to the bib buffer.*/
 //=============================================================================
 void BaseHeightMapRenderObjClass::addTerrainBibDrawable(Vector3 corners[4], DrawableID id, Bool highlight) {
-    if (m_bibBuffer)
+    if (m_bibBuffer) {
         m_bibBuffer->addBibDrawable(corners, id, highlight);
+    }
 };
 
 //=============================================================================
@@ -2134,8 +2213,9 @@ void BaseHeightMapRenderObjClass::addTerrainBibDrawable(Vector3 corners[4], Draw
 /** Removes all terrainBib highlighting from the bib buffer.*/
 //=============================================================================
 void BaseHeightMapRenderObjClass::removeTerrainBibHighlighting() {
-    if (m_bibBuffer)
+    if (m_bibBuffer) {
         m_bibBuffer->removeHighlighting();
+    }
 };
 
 //=============================================================================
@@ -2144,8 +2224,9 @@ void BaseHeightMapRenderObjClass::removeTerrainBibHighlighting() {
 /** Removes all terrainBibs from the bib buffer.*/
 //=============================================================================
 void BaseHeightMapRenderObjClass::removeAllTerrainBibs() {
-    if (m_bibBuffer)
+    if (m_bibBuffer) {
         m_bibBuffer->clearAllBibs();
+    }
 };
 
 //=============================================================================
@@ -2154,8 +2235,9 @@ void BaseHeightMapRenderObjClass::removeAllTerrainBibs() {
 /** Removes a terrainBib from the bib buffer.*/
 //=============================================================================
 void BaseHeightMapRenderObjClass::removeTerrainBib(ObjectID id) {
-    if (m_bibBuffer)
+    if (m_bibBuffer) {
         m_bibBuffer->removeBib(id);
+    }
 };
 
 //=============================================================================
@@ -2164,8 +2246,9 @@ void BaseHeightMapRenderObjClass::removeTerrainBib(ObjectID id) {
 /** Removes a terrainBib from the bib buffer.*/
 //=============================================================================
 void BaseHeightMapRenderObjClass::removeTerrainBibDrawable(DrawableID id) {
-    if (m_bibBuffer)
+    if (m_bibBuffer) {
         m_bibBuffer->removeBibDrawable(id);
+    }
 };
 
 //=============================================================================
@@ -2181,8 +2264,9 @@ void BaseHeightMapRenderObjClass::staticLightingChanged() {
     m_scorches->invalidateBuffers();
     m_staticScorches->invalidateBuffers();
 
-    if (m_roadBuffer)
+    if (m_roadBuffer) {
         m_roadBuffer->updateLighting();
+    }
 }
 
 //=============================================================================
@@ -2268,21 +2352,25 @@ void BaseHeightMapRenderObjClass::renderShoreLines(CameraClass* pCamera) {
     m_numVisibleShoreLineTiles = 0;
 
     if (!TheGlobalData->m_showSoftWaterEdge || TheWaterTransparency->m_transparentWaterDepth == 0 ||
-        m_numShoreLineTiles == 0)
+        m_numShoreLineTiles == 0) {
         return;
+    }
 
     //Check if video card is capable of using this effect
-    if (Renderer::Get_Back_Buffer_Format() != WW3D_FORMAT_A8R8G8B8)
+    if (Renderer::Get_Back_Buffer_Format() != WW3D_FORMAT_A8R8G8B8) {
         return;  //can't apply effect on cards without destination alpha
+    }
 
     Int vertexCount = 0;
     Int indexCount = 0;
     Int drawEdgeY = m_map->getDrawOrgY() + m_map->getDrawHeight() - 1;
     Int drawEdgeX = m_map->getDrawOrgX() + m_map->getDrawWidth() - 1;
-    if (drawEdgeX > (m_map->getXExtent() - 1))
+    if (drawEdgeX > (m_map->getXExtent() - 1)) {
         drawEdgeX = m_map->getXExtent() - 1;
-    if (drawEdgeY > (m_map->getYExtent() - 1))
+    }
+    if (drawEdgeY > (m_map->getYExtent() - 1)) {
         drawEdgeY = m_map->getYExtent() - 1;
+    }
     Int drawStartX = m_map->getDrawOrgX();
     Int drawStartY = m_map->getDrawOrgY();
     Int j = 0;
@@ -2320,8 +2408,9 @@ void BaseHeightMapRenderObjClass::renderShoreLines(CameraClass* pCamera) {
 
             //Loop over visible terrain and extract all the tiles that need shoreline blend
             for (; j < m_numShoreLineTiles; j++) {
-                if (vertexCount >= (DEFAULT_MAX_BATCH_SHORELINE_TILES * 4))
+                if (vertexCount >= (DEFAULT_MAX_BATCH_SHORELINE_TILES * 4)) {
                     break;  //no room in vertex buffer
+                }
 
                 shoreLineTileInfo* shoreInfo = &m_shoreLineTilePositions[j];
 
@@ -2430,42 +2519,52 @@ void BaseHeightMapRenderObjClass::renderShoreLinesSorted(CameraClass* pCamera) {
     m_numVisibleShoreLineTiles = 0;
 
     if (!TheGlobalData->m_showSoftWaterEdge || TheWaterTransparency->m_transparentWaterDepth == 0 ||
-        m_numShoreLineTiles == 0)
+        m_numShoreLineTiles == 0) {
         return;
+    }
 
     //Check if video card is capable of using this effect
-    if (Renderer::Get_Back_Buffer_Format() != WW3D_FORMAT_A8R8G8B8)
+    if (Renderer::Get_Back_Buffer_Format() != WW3D_FORMAT_A8R8G8B8) {
         return;  //can't apply effect on cards without destination alpha
+    }
 
     Int vertexCount = 0;
     Int indexCount = 0;
     Int drawEdgeY = m_map->getDrawOrgY() + m_map->getDrawHeight() - 1;
     Int drawEdgeX = m_map->getDrawOrgX() + m_map->getDrawWidth() - 1;
-    if (drawEdgeX > (m_map->getXExtent() - 1))
+    if (drawEdgeX > (m_map->getXExtent() - 1)) {
         drawEdgeX = m_map->getXExtent() - 1;
-    if (drawEdgeY > (m_map->getYExtent() - 1))
+    }
+    if (drawEdgeY > (m_map->getYExtent() - 1)) {
         drawEdgeY = m_map->getYExtent() - 1;
+    }
     Int drawStartX = m_map->getDrawOrgX();
     Int drawStartY = m_map->getDrawOrgY();
 
     if (m_shoreLineSortInfosXMajor)  //map is wider than taller.
     {
         //Clamp the major map axis to available shoreline tiles.
-        if (m_shoreLineTileSortMinCoordinate > drawStartX)
+        if (m_shoreLineTileSortMinCoordinate > drawStartX) {
             drawStartX = m_shoreLineTileSortMinCoordinate;
-        if ((m_shoreLineTileSortMaxCoordinate + 1) < drawEdgeX)
+        }
+        if ((m_shoreLineTileSortMaxCoordinate + 1) < drawEdgeX) {
             drawEdgeX = (m_shoreLineTileSortMaxCoordinate + 1);
-        if ((drawEdgeX - drawStartX) <= 0)
+        }
+        if ((drawEdgeX - drawStartX) <= 0) {
             return;  //nothing to draw
+        }
     } else {
         //Clamp the major map axis to available shoreline tiles.
-        if (m_shoreLineTileSortMinCoordinate > drawStartY)
+        if (m_shoreLineTileSortMinCoordinate > drawStartY) {
             drawStartY = m_shoreLineTileSortMinCoordinate;
-        if ((m_shoreLineTileSortMaxCoordinate + 1) < drawEdgeY)
+        }
+        if ((m_shoreLineTileSortMaxCoordinate + 1) < drawEdgeY) {
             drawEdgeY = (m_shoreLineTileSortMaxCoordinate + 1);
+        }
 
-        if ((drawEdgeY - drawStartY) <= 0)
+        if ((drawEdgeY - drawStartY) <= 0) {
             return;  //nothing to draw
+        }
     }
 
     ShaderClass unlitShader = ShaderClass::_PresetOpaque2DShader;
@@ -2510,19 +2609,23 @@ void BaseHeightMapRenderObjClass::renderShoreLinesSorted(CameraClass* pCamera) {
                     //figure out how many tiles are available in this column
                     shoreLineTileSortInfo* sortInfo = &m_shoreLineSortInfos[x];
 
-                    if (!sortInfo->numTiles)
+                    if (!sortInfo->numTiles) {
                         continue;  //no tiles in this column.
+                    }
 
                     //Clamp visible area to actual tiles in this column
                     Int startY = drawStartY;
-                    if (sortInfo->minTileCoordinate > startY)
+                    if (sortInfo->minTileCoordinate > startY) {
                         startY = sortInfo->minTileCoordinate;
+                    }
                     Int edgeY = drawEdgeY;
-                    if ((sortInfo->maxTileCoordinate + 1) < edgeY)
+                    if ((sortInfo->maxTileCoordinate + 1) < edgeY) {
                         edgeY = sortInfo->maxTileCoordinate + 1;
+                    }
 
-                    if ((edgeY - startY) <= 0)
+                    if ((edgeY - startY) <= 0) {
                         continue;  //no tiles visible in this column.
+                    }
 
                     //Pointer to first tile in this column
                     shoreLineTileInfo* shoreInfo =
@@ -2535,8 +2638,9 @@ void BaseHeightMapRenderObjClass::renderShoreLinesSorted(CameraClass* pCamera) {
                             continue;  //this tile is not visible
                         }
 
-                        if (tileY >= edgeY)
+                        if (tileY >= edgeY) {
                             break;  //since tiles are x-sorted, there will not be any visible ones after this one.
+                        }
 
                         if (vertexCount >= (DEFAULT_MAX_BATCH_SHORELINE_TILES * 4)) {
                             lastRenderedTile = k;
@@ -2626,19 +2730,23 @@ void BaseHeightMapRenderObjClass::renderShoreLinesSorted(CameraClass* pCamera) {
                     //figure out how many tiles are available in this row
                     shoreLineTileSortInfo* sortInfo = &m_shoreLineSortInfos[y];
 
-                    if (!sortInfo->numTiles)
+                    if (!sortInfo->numTiles) {
                         continue;  //no tiles in this row.
+                    }
 
                     //Clamp visible area to actual tiles in this row
                     Int startX = drawStartX;
-                    if (sortInfo->minTileCoordinate > startX)
+                    if (sortInfo->minTileCoordinate > startX) {
                         startX = sortInfo->minTileCoordinate;
+                    }
                     Int edgeX = drawEdgeX;
-                    if ((sortInfo->maxTileCoordinate + 1) < edgeX)
+                    if ((sortInfo->maxTileCoordinate + 1) < edgeX) {
                         edgeX = sortInfo->maxTileCoordinate + 1;
+                    }
 
-                    if ((edgeX - startX) <= 0)
+                    if ((edgeX - startX) <= 0) {
                         continue;  //no tiles visible in this row.
+                    }
 
                     //Pointer to first tile in this row
                     shoreLineTileInfo* shoreInfo =
@@ -2651,8 +2759,9 @@ void BaseHeightMapRenderObjClass::renderShoreLinesSorted(CameraClass* pCamera) {
                             continue;  //this tile is not visible
                         }
 
-                        if (tileX >= edgeX)
+                        if (tileX >= edgeX) {
                             break;  //since tiles are x-sorted, there will not be any visible ones after this one.
+                        }
 
                         if (vertexCount >= (DEFAULT_MAX_BATCH_SHORELINE_TILES * 4)) {
                             lastRenderedTile = k;
@@ -2768,10 +2877,12 @@ void BaseHeightMapRenderObjClass::renderTrees(CameraClass* camera) {
         return;
     }
 #endif
-    if (m_map == nullptr)
+    if (m_map == nullptr) {
         return;
-    if (Scene == nullptr)
+    }
+    if (Scene == nullptr) {
         return;
+    }
     if (m_treeBuffer) {
         Renderer::Set_Transform(RenderTransform_World, Transform);
         DX8Wrapper::Set_Material(m_vertexMaterialClass);

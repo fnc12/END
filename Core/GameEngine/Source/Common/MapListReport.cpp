@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 15/12/2026 -listMaps (Common/MapListReport.h).
+// END @feature fnc12 15/12/2026 -listMaps (Common/MapListReport.h).
 
 #include "PreRTS.h"  // This must go first in EVERY cpp file in the GameEngine
 
@@ -103,6 +103,13 @@ Int MapListReport::run() const {
                    entry.metaData->m_numPlayers,
                    utf8(entry.metaData->m_displayName).str(),
                    entry.fileName.str());
+            // END @feature fnc12 17/12/2026 A map of a newer END: listed, not playable (GameClient/MapUtil.h).
+            if (entry.metaData->needsNewerEnd) {
+                printf("LIST_MAPS needs_newer_end tab=%.*s file='%s'\n",
+                       int(tabName.size()),
+                       tabName.data(),
+                       entry.fileName.str());
+            }
         }
         for (const MapCatalogRejection& rejection: rejections) {
             printf("LIST_MAPS rejected tab=%.*s file='%s' reason='%s'\n",

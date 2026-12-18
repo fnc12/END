@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @bugfix fnc12 11/12/2026 The countdown of the "keep this resolution?" dialog after a resolution change in
+// END @bugfix fnc12 11/12/2026 The countdown of the "keep this resolution?" dialog after a resolution change in
 // OPTIONS. EA wrote it (ResolutionDialogUpdate in MainMenu.cpp: 15 s, then back to the old mode) and commented it out
 // before release, so the dialog waited forever: a player whose monitor went black after the change could not see it,
 // let alone press Cancel. Now the old mode comes back by itself when the time is up.
@@ -27,26 +27,25 @@
 
 #include <chrono>
 
-class ResolutionConfirmation
-{
-public:
-	explicit ResolutionConfirmation(std::chrono::steady_clock::duration timeout);
+class ResolutionConfirmation {
+  public:
+    explicit ResolutionConfirmation(std::chrono::steady_clock::duration timeout);
 
-	void start(std::chrono::steady_clock::time_point now);
+    void start(std::chrono::steady_clock::time_point now);
 
-	void stop();
+    void stop();
 
-	bool running() const;
+    bool running() const;
 
-	// Whole seconds left, rounded up: the full timeout at the start, 1 in the last second, 0 once the time is up.
-	int secondsLeft(std::chrono::steady_clock::time_point now) const;
+    // Whole seconds left, rounded up: the full timeout at the start, 1 in the last second, 0 once the time is up.
+    int secondsLeft(std::chrono::steady_clock::time_point now) const;
 
-	bool expired(std::chrono::steady_clock::time_point now) const;
+    bool expired(std::chrono::steady_clock::time_point now) const;
 
-private:
-	std::chrono::steady_clock::duration timeout;
+  private:
+    std::chrono::steady_clock::duration timeout;
 
-	std::chrono::steady_clock::time_point startTime;
+    std::chrono::steady_clock::time_point startTime;
 
-	bool started = false;
+    bool started = false;
 };

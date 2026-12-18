@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @bugfix fnc12 09/12/2026 -headless -lanNamesCheck: a LAN game of 8 humans with names of
+// END @bugfix fnc12 09/12/2026 -headless -lanNamesCheck: a LAN game of 8 humans with names of
 // g_lanPlayerNameLength (20) Cyrillic letters goes through the game options string (what the host sends in the lobby
 // and the replay header keeps) and back. The owner's Telegram name was cut at 12 letters in the online lobby.
 // Checks: the options fit the lobby's message (m_lanMaxOptionsLength) uncut, every name comes back whole, and the
@@ -27,12 +27,11 @@
 
 #include "Lib/BaseType.h"
 
-class LanNamesCheck
-{
-public:
-	Bool requested = FALSE;
+class LanNamesCheck {
+  public:
+    Bool requested = FALSE;
 
-	Int run() const;
+    Int run() const;
 };
 
 extern LanNamesCheck TheLanNamesCheck;
