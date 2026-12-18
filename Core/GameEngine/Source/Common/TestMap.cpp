@@ -1836,13 +1836,25 @@ void TestMap::sendCommandButtonClicks(UnsignedInt frame) {
         const Player* clickingPlayer = clickedObject->getControllingPlayer();
         const CommandAvailability commandAvailability =
             TheControlBar->getCommandAvailabilityOfObject(*commandButton, *clickedObject);
+        // image=: the button's picture; upgrade_image=: its upgrade's, the one the production queue shows while the
+        // upgrade is researched (ControlBar::populateBuildQueue); "none" when there is none to show, "-" without an
+        // upgrade.
+        const Image* buttonImage = commandButton->getButtonImage();
+        const UpgradeTemplate* buttonUpgradeTemplate = commandButton->getUpgradeTemplate();
+        std::string upgradeImageName = "-";
+        if (buttonUpgradeTemplate != nullptr) {
+            const Image* upgradeImage = buttonUpgradeTemplate->getButtonImage();
+            upgradeImageName = upgradeImage != nullptr ? upgradeImage->getName().str() : "none";
+        }
         fprintf(stderr,
-                "TEST_MAP command frame=%u object=%s button=%s availability=%s money=%u\n",
+                "TEST_MAP command frame=%u object=%s button=%s availability=%s money=%u image=%s upgrade_image=%s\n",
                 frame,
                 order.at(0).c_str(),
                 order.at(1).c_str(),
                 commandAvailabilityName(commandAvailability).data(),
-                clickingPlayer != nullptr ? clickingPlayer->getMoney()->countMoney() : 0u);
+                clickingPlayer != nullptr ? clickingPlayer->getMoney()->countMoney() : 0u,
+                buttonImage != nullptr ? buttonImage->getName().str() : "none",
+                upgradeImageName.c_str());
         if (TheInGameUI != nullptr && clickedObject->getDrawable() != nullptr) {
             TheInGameUI->deselectAllDrawables();
             TheInGameUI->selectDrawable(clickedObject->getDrawable());

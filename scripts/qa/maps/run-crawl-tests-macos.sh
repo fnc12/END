@@ -13,7 +13,8 @@
 #   - frame 30, before the upgrade: Crawler's "Go Prone" is greyed out (restricted) and the logic refuses the click
 #     too (no PRONE at frame 90);
 #   - frame 60: the barracks researches "Crawl Drill" (Upgrade_EndCrawlTraining): the button is available, it costs
-#     $500, and it is done by frame 1000 (30 s);
+#     $500, and it is done by frame 1000 (30 s); the button and the production queue's entry of the upgrade show its
+#     picture (the queue's comes from the map.ini's Upgrade ButtonImage);
 #   - frame 1000: the seven units' "Go Prone" are available; they lie down (PRONE at frame 1080);
 #   - frames 1100-1140: two Air Force Rangers force-attack Crawler (lying) and Walker (standing) alike: Crawler loses
 #     half the health Walker loses (DamageShare 0.5; a script's unresistable damage is not scaled, as EA's battle plan
@@ -108,6 +109,9 @@ before="$(command_line 30 Crawler Command_EndCrawl)"
 check "before the upgrade Go Prone is greyed out" "$(test "$(field "${before}" availability)" = restricted; echo $?)"
 upgrade="$(command_line 60 Barracks Command_EndUpgradeCrawlTraining)"
 check "the barracks can research Crawl Drill" "$(test "$(field "${upgrade}" availability)" = available; echo $?)"
+check "Crawl Drill's button shows its picture (SSAdvancedTraining)" "$(test "$(field "${upgrade}" image)" = SSAdvancedTraining; echo $?)"
+check "the production queue shows Crawl Drill's picture too (the map's Upgrade ButtonImage, SSAdvancedTraining, not the missing image)" \
+    "$(test "$(field "${upgrade}" upgrade_image)" = SSAdvancedTraining; echo $?)"
 after="$(command_line 1000 Crawler Command_EndCrawl)"
 check "Crawl Drill costs \$500" "$(test $(( $(field "${upgrade}" money) - $(field "${after}" money) )) = 500; echo $?)"
 researched="$(command_line 1001 Barracks Command_EndUpgradeCrawlTraining)"
