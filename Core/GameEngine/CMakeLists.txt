@@ -85,6 +85,7 @@ set(GAMEENGINE_SRC
     Include/Common/MapLinkInbox.h
     Include/Common/UpdateCheck.h
     Include/Common/MapLinkStartFlow.h
+    Include/Common/ScratchPadMapFiles.h
     Include/Common/EndMapSource.h
     Include/Common/MessageStream.h
     Include/Common/MiniLog.h
@@ -804,6 +805,7 @@ set(GAMEENGINE_SRC
     Source/Common/MapLinkInbox.cpp
     Source/Common/UpdateCheck.cpp
     Source/Common/MapLinkStartFlow.cpp
+    Source/Common/ScratchPadMapFiles.cpp
     Source/Common/EndMapSource.cpp
     Source/Common/SaveLoadFailureReason.cpp
     Source/Common/RTS/AcademyStats.cpp
