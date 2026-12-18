@@ -35,6 +35,13 @@ Game data is never copied into the repository or out of the machine; logs stay o
 - Caddy (`/etc/caddy/Caddyfile`, block `ci.endrts.com`): HTTP to 127.0.0.1:8000, gRPC (`Content-Type
   application/grpc*`) to h2c 127.0.0.1:9000. Agents connect to `ci.endrts.com:443` with `WOODPECKER_GRPC_SECURE=true`.
 - `WOODPECKER_MAX_PIPELINE_TIMEOUT=300`; the repository's timeout is 240 minutes.
+- The repository setting "Cancel previous pipelines" is on for `push` (since 18/12/2026; API field
+  `cancel_previous_pipeline_events: ["push"]`): a push cancels the pending and running push pipelines of the same
+  branch, so the queue holds only the newest `dev` commit (a pipeline takes 2-4 hours, every merge used to queue one
+  more). Only the same branch: a push to `dev` never cancels a `master` pipeline. `master` gets pushes only from
+  releases, one at a time, so its pipeline always runs; should two `master` pushes ever come together, only the newer
+  one runs. `manual` runs (a pull request's CI) and tags are never cancelled. Check:
+  `curl -s https://ci.endrts.com/api/repos/lookup/fnc12/END | grep -o '"cancel_previous_pipeline_events":[^]]*]'`.
 - Agents authenticate with the shared `WOODPECKER_AGENT_SECRET`. It moves to a machine only through a pipe into a
   mode 600 file, never on a command line or in chat:
   ```bash
