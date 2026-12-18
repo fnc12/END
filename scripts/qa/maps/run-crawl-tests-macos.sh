@@ -110,7 +110,7 @@ check "before the upgrade Go Prone is greyed out" "$(test "$(field "${before}" a
 upgrade="$(command_line 60 Barracks Command_EndUpgradeCrawlTraining)"
 check "the barracks can research Crawl Drill" "$(test "$(field "${upgrade}" availability)" = available; echo $?)"
 check "Crawl Drill's button shows its picture (SSAdvancedTraining)" "$(test "$(field "${upgrade}" image)" = SSAdvancedTraining; echo $?)"
-check "the production queue shows Crawl Drill's picture too (the map's Upgrade ButtonImage, SSAdvancedTraining, not the missing image)" \
+check "the production queue shows Crawl Drill's picture too (the map's Upgrade ButtonImage, SSAdvancedTraining, not DefaultUpgrade's placeholder SCTempDefaultInventory)" \
     "$(test "$(field "${upgrade}" upgrade_image)" = SSAdvancedTraining; echo $?)"
 after="$(command_line 1000 Crawler Command_EndCrawl)"
 check "Crawl Drill costs \$500" "$(test $(( $(field "${upgrade}" money) - $(field "${after}" money) )) = 500; echo $?)"

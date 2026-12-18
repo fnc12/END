@@ -448,9 +448,9 @@ void UpgradeCenter::parseUpgradeDefinition(INI* ini) {
     ini->initFromINI(upgrade, upgrade->getFieldParse());
 
     // The game's own upgrades get their button image once, in the first reset (after all of the game's INI files and
-    // mapped images are read). A definition read later, from a map's map.ini, gets it now: else its image stays null
-    // and the control bar's production queue shows the missing-image placeholder for it. A ButtonImage in a map.ini
-    // names an image defined before it, as a CommandButton's does.
+    // mapped images are read). A definition read later, from a map's map.ini, gets it now: else it keeps the image
+    // newUpgrade copied from DefaultUpgrade (SCTempDefaultInventory, the placeholder) and the control bar's production
+    // queue shows that for it. A ButtonImage in a map.ini names an image defined before it, as a CommandButton's does.
     if (TheUpgradeCenter->buttonImagesCached && TheMappedImageCollection != nullptr) {
         upgrade->cacheButtonImage();
     }
