@@ -31,6 +31,11 @@
 #include "GameNetwork/GameSpy/ThreadUtils.h"
 #include "GameNetwork/GameSpy/LadderDefs.h"
 #include "GameNetwork/GameSpy/PeerDefs.h"
+// GameSpy's gsplatformutil.h (through PeerDefs.h) defines min and max as macros. The standard library headers
+// included after it (<ranges> through Common/FileSystem.h) declare members named min and max, which those macros
+// break with GCC's libstdc++. Nothing in this file uses the macros.
+#undef min
+#undef max
 #include "GameNetwork/GameSpy/GSConfig.h"
 #include "Common/GameState.h"
 #include "Common/file.h"
