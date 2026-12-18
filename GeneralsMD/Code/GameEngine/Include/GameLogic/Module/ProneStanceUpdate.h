@@ -72,10 +72,10 @@ class ProneStanceUpdate : public SpecialPowerUpdateModule {
 
     // SpecialPowerUpdateInterface
     Bool initiateIntentToDoSpecialPower(const SpecialPowerTemplate* specialPowerTemplate,
-                                                const Object* targetObject,
-                                                const Coord3D* targetPosition,
-                                                const Waypoint* waypoint,
-                                                UnsignedInt commandOptions) override;
+                                        const Object* targetObject,
+                                        const Coord3D* targetPosition,
+                                        const Waypoint* waypoint,
+                                        UnsignedInt commandOptions) override;
     Bool isSpecialAbility() const override;
     Bool isSpecialPower() const override;
     Bool isActive() const override;

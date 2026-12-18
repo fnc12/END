@@ -164,14 +164,14 @@ class ModuleData : public Snapshot {
     static Module* friend_newModuleInstance(Thing* thing, const ModuleData* moduleData) {                              \
         return newInstance(cls)(thing, moduleData);                                                                    \
     }                                                                                                                  \
-    NameKeyType getModuleNameKey() const override {                                                            \
+    NameKeyType getModuleNameKey() const override {                                                                    \
         static NameKeyType nk = NAMEKEY(#cls);                                                                         \
         return nk;                                                                                                     \
     }                                                                                                                  \
                                                                                                                        \
   protected:                                                                                                           \
-    void crc(Xfer* xfer) override;                                                                             \
-    void xfer(Xfer* xfer) override;                                                                            \
+    void crc(Xfer* xfer) override;                                                                                     \
+    void xfer(Xfer* xfer) override;                                                                                    \
     void loadPostProcess() override;
 
 // ------------------------------------------------------------------------------------------------
@@ -179,8 +179,8 @@ class ModuleData : public Snapshot {
 // ------------------------------------------------------------------------------------------------
 #define MAKE_STANDARD_MODULE_MACRO_ABC(cls)                                                                            \
   protected:                                                                                                           \
-    void crc(Xfer* xfer) override;                                                                             \
-    void xfer(Xfer* xfer) override;                                                                            \
+    void crc(Xfer* xfer) override;                                                                                     \
+    void xfer(Xfer* xfer) override;                                                                                    \
     void loadPostProcess() override;
 
 //-------------------------------------------------------------------------------------------------

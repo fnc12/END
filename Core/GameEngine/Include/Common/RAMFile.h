@@ -78,15 +78,14 @@ class RAMFile : public File {
     RAMFile();
     //virtual				~RAMFile();
 
-    Bool
-    open(const Char* filename, Int access = NONE, size_t bufferSize = 0) override;  ///< Open a file for access
+    Bool open(const Char* filename, Int access = NONE, size_t bufferSize = 0) override;  ///< Open a file for access
     void close() override;  ///< Close the file
     Int read(void* buffer,
-                     Int bytes) override;  ///< Read the specified number of bytes in to buffer: See File::read
+             Int bytes) override;  ///< Read the specified number of bytes in to buffer: See File::read
     Int readChar() override;  ///< Read a character from the file
     Int readWideChar() override;  ///< Read a wide character from the file
     Int write(const void* buffer,
-                      Int bytes) override;  ///< Write the specified number of bytes from the buffer: See File::write
+              Int bytes) override;  ///< Write the specified number of bytes from the buffer: See File::write
     Int writeFormat(const Char* format, ...) override;  ///< Write the formatted string to the file
     Int writeFormat(const WideChar* format, ...) override;  ///< Write the formatted string to the file
     Int writeChar(const Char* character) override;  ///< Write a character to the file
@@ -94,12 +93,10 @@ class RAMFile : public File {
     Int seek(Int new_pos, seekMode mode = CURRENT) override;  ///< Set file position: See File::seek
     Bool flush() override;  ///< flush data to disk
     void nextLine(Char* buf = nullptr,
-                          Int bufSize = 0) override;  ///< moves current position to after the next new-line
+                  Int bufSize = 0) override;  ///< moves current position to after the next new-line
 
-    Bool
-    scanInt(Int& newInt) override;  ///< return what gets read as an integer from the current memory position.
-    Bool
-    scanReal(Real& newReal) override;  ///< return what gets read as a float from the current memory position.
+    Bool scanInt(Int& newInt) override;  ///< return what gets read as an integer from the current memory position.
+    Bool scanReal(Real& newReal) override;  ///< return what gets read as a float from the current memory position.
     Bool scanString(
         AsciiString& newString) override;  ///< return what gets read as a string from the current memory position.
 

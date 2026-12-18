@@ -216,8 +216,10 @@ namespace end_map {
         }
         MapContent mapContent;
         try {
-            auto readError =
-                openDeserializedDatabase(bytes, readLimits, [&](auto& storage, sqlite3& connection) -> std::optional<ReadError> {
+            auto readError = openDeserializedDatabase(
+                bytes,
+                readLimits,
+                [&](auto& storage, sqlite3& connection) -> std::optional<ReadError> {
                     const auto quickCheck = storage.pragma.quick_check();
                     if (quickCheck.size() != 1 || quickCheck.at(0) != "ok") {
                         return ReadError{ReadErrorKind::corrupt,

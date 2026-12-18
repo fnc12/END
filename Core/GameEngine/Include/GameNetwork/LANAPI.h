@@ -299,8 +299,7 @@ class LANAPI : public LANAPIInterface {
     // Request functions generate network traffic
     void RequestLocations() override;  ///< Request everybody to respond with where they are
     void RequestGameJoin(LANGameInfo* game, UnsignedInt ip = 0) override;  ///< Request to join a game
-    void
-    RequestGameJoinDirectConnect(UnsignedInt ipaddress) override;  ///< Request to join a game at an IP address
+    void RequestGameJoinDirectConnect(UnsignedInt ipaddress) override;  ///< Request to join a game at an IP address
     void RequestGameLeave() override;  ///< Tell everyone we're leaving
     void RequestAccept() override;  ///< Indicate we're OK with the game options
     void RequestHasMap() override;  ///< Send our map status
@@ -309,8 +308,8 @@ class LANAPI : public LANAPIInterface {
     void RequestGameStart() override;  ///< Tell everyone the game is starting
     void RequestGameStartTimer(Int seconds) override;
     void RequestGameOptions(AsciiString gameOptions,
-                                    Bool isPublic,
-                                    UnsignedInt ip = 0) override;  ///< Change the game options
+                            Bool isPublic,
+                            UnsignedInt ip = 0) override;  ///< Change the game options
     void RequestGameCreate(UnicodeString gameName, Bool isDirectConnect) override;  ///< Try to host a game
     void RequestGameAnnounce() override;  ///< Send out game info if host
     void RequestSetName(UnicodeString newName) override;  ///< Pick a new name
@@ -329,9 +328,9 @@ class LANAPI : public LANAPIInterface {
     void OnAccept(UnsignedInt playerIP, Bool status) override;  ///< Someone's accept status changed
     void OnHasMap(UnsignedInt playerIP, Bool status) override;  ///< Someone's map status changed
     void OnChat(UnicodeString player,
-                        UnsignedInt ip,
-                        UnicodeString message,
-                        ChatType format) override;  ///< Chat message from someone
+                UnsignedInt ip,
+                UnicodeString message,
+                ChatType format) override;  ///< Chat message from someone
     void OnGameStart() override;  ///< The game is starting
     void OnGameStartTimer(Int seconds) override;
     void

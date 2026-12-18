@@ -270,8 +270,9 @@ TEST_CASE("Map format version: a newer map says which END release reads it") {
     CHECK(valueOf<MapContent>(EndMapReader().read(*clipBytes)) == clipMapContent);
 
     // A map of an END to come: refused as a newer END's, and the probe reads which END it needs.
-    const std::string futureBytes = changedFile(
-        *clipBytes, "UPDATE map_info SET minimum_end_version = '0.2.0'; PRAGMA user_version = " +
+    const std::string futureBytes =
+        changedFile(*clipBytes,
+                    "UPDATE map_info SET minimum_end_version = '0.2.0'; PRAGMA user_version = " +
                         std::to_string(Format::version + 1) + ";");
     CHECK(formatVersionProbe.isOfNewerEnd(futureBytes));
     CHECK(formatVersionProbe.minimumEndVersion(futureBytes) == "0.2.0");

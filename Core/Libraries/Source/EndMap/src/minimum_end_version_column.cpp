@@ -15,8 +15,7 @@ namespace end_map {
     }
 
     bool MinimumEndVersionColumn::add(sqlite3& connection, std::string_view version) const {
-        const std::string alter =
-            "ALTER TABLE map_info ADD COLUMN " + std::string(name) + " TEXT NOT NULL DEFAULT ''";
+        const std::string alter = "ALTER TABLE map_info ADD COLUMN " + std::string(name) + " TEXT NOT NULL DEFAULT ''";
         if (sqlite3_exec(&connection, alter.c_str(), nullptr, nullptr, nullptr) != SQLITE_OK) {
             return false;
         }

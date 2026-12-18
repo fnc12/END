@@ -402,10 +402,8 @@ class W3DModelDraw : public DrawModule, public ObjectDrawInterface {
     /// the draw method
     void doDrawModule(const Matrix3D* transformMtx) override;
     void setShadowsEnabled(Bool enable) override;
-    void
-    releaseShadows() override;  ///< frees all shadow resources used by this module - used by Options screen.
-    void
-    allocateShadows() override;  ///< create shadow resources if not already present. Used by Options screen.
+    void releaseShadows() override;  ///< frees all shadow resources used by this module - used by Options screen.
+    void allocateShadows() override;  ///< create shadow resources if not already present. Used by Options screen.
 
     // GeneralsX @feature Olcay Seygan / Ilyas Akin 08/10/2026 Model shadow handover to tree buffer
     Bool registerModelShadow(void);  ///< hand this model's shape to the tree buffer to cast; TRUE if it took it
@@ -426,29 +424,28 @@ class W3DModelDraw : public DrawModule, public ObjectDrawInterface {
     // this method must ONLY be called from the client, NEVER From the logic, not even indirectly.
     // END @feature fnc12 17/12/2026 (DrawModule.h)
     AsciiString clientOnly_getCurrentAnimationName() const override;
-    Bool
-    clientOnly_getRenderObjInfo(Coord3D* pos, Real* boundingSphereRadius, Matrix3D* transform) const override;
+    Bool clientOnly_getRenderObjInfo(Coord3D* pos, Real* boundingSphereRadius, Matrix3D* transform) const override;
     Bool clientOnly_getRenderObjBoundBox(OBBoxClass* boundbox) const override;
     Bool clientOnly_getRenderObjBoneTransform(const AsciiString& boneName, Matrix3D* set_tm) const override;
     Int getPristineBonePositionsForConditionState(const ModelConditionFlags& condition,
-                                                          const char* boneNamePrefix,
-                                                          Int startIndex,
-                                                          Coord3D* positions,
-                                                          Matrix3D* transforms,
-                                                          Int maxBones) const override;
+                                                  const char* boneNamePrefix,
+                                                  Int startIndex,
+                                                  Coord3D* positions,
+                                                  Matrix3D* transforms,
+                                                  Int maxBones) const override;
     Int getCurrentBonePositions(const char* boneNamePrefix,
-                                        Int startIndex,
-                                        Coord3D* positions,
-                                        Matrix3D* transforms,
-                                        Int maxBones) const override;
+                                Int startIndex,
+                                Coord3D* positions,
+                                Matrix3D* transforms,
+                                Int maxBones) const override;
     Bool getCurrentWorldspaceClientBonePositions(const char* boneName, Matrix3D& transform) const override;
     Bool getProjectileLaunchOffset(const ModelConditionFlags& condition,
-                                           WeaponSlotType wslot,
-                                           Int specificBarrelToUse,
-                                           Matrix3D* launchPos,
-                                           WhichTurretType tur,
-                                           Coord3D* turretRotPos,
-                                           Coord3D* turretPitchPos = nullptr) const override;
+                                   WeaponSlotType wslot,
+                                   Int specificBarrelToUse,
+                                   Matrix3D* launchPos,
+                                   WhichTurretType tur,
+                                   Coord3D* turretRotPos,
+                                   Coord3D* turretPitchPos = nullptr) const override;
     void updateProjectileClipStatus(UnsignedInt shotsRemaining, UnsignedInt maxShots, WeaponSlotType slot)
         override;  ///< This will do the show/hide work if ProjectileBoneFeedbackEnabled is set.
     void
@@ -465,11 +462,11 @@ class W3DModelDraw : public DrawModule, public ObjectDrawInterface {
     // NeutralHouseColor instead while the object belongs to the neutral player.
     Color houseColorFor(Color color) const;
     Bool handleWeaponFireFX(WeaponSlotType wslot,
-                                    Int specificBarrelToUse,
-                                    const FXList* fxl,
-                                    Real weaponSpeed,
-                                    const Coord3D* victimPos,
-                                    Real damageRadius) override;
+                            Int specificBarrelToUse,
+                            const FXList* fxl,
+                            Real weaponSpeed,
+                            const Coord3D* victimPos,
+                            Real damageRadius) override;
     Int getBarrelCount(WeaponSlotType wslot) const override;
     void setSelectable(Bool selectable) override;  // Change the selectability of the model.
 
@@ -515,8 +512,7 @@ class W3DModelDraw : public DrawModule, public ObjectDrawInterface {
     RenderObjClass* getRenderObject() {
         return m_renderObject;
     }
-    Bool
-    updateBonesForClientParticleSystems() override;  ///< this will reposition particle systems on the fly ML
+    Bool updateBonesForClientParticleSystems() override;  ///< this will reposition particle systems on the fly ML
 
     void onDrawableBoundToObject() override;
     void setTerrainDecalSize(Real x, Real y) override;

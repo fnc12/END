@@ -111,9 +111,9 @@ class W3DDisplay : public Display {
     UnsignedInt getPresentedFrameCount() const override;
     UnsignedInt getFailedPresentCount() const override;
     void getDisplayModeDescription(Int modeIndex,
-                                           Int* xres,
-                                           Int* yres,
-                                           Int* bitDepth) override;  ///<return description of mode
+                                   Int* xres,
+                                   Int* yres,
+                                   Int* bitDepth) override;  ///<return description of mode
     void setGamma(Real gamma, Real bright, Real contrast, Bool calibrate) override;
     void doSmartAssetPurgeAndPreload(std::string_view usageText) override;
 #if defined(RTS_DEBUG)
@@ -136,12 +136,12 @@ class W3DDisplay : public Display {
 
     /// @todo Replace these light management routines with a LightManager singleton
     void createLightPulse(const Coord3D* pos,
-                                  const RGBColor* color,
-                                  Real innerRadius,
-                                  Real outerRadius,
-                                  UnsignedInt increaseFrameTime,
-                                  UnsignedInt decayFrameTime  //, Bool donut = FALSE
-                                  ) override;
+                          const RGBColor* color,
+                          Real innerRadius,
+                          Real outerRadius,
+                          UnsignedInt increaseFrameTime,
+                          UnsignedInt decayFrameTime  //, Bool donut = FALSE
+                          ) override;
     void setTimeOfDay(TimeOfDay tod) override;
 
     /// draw a line on the display in screen coordinates
@@ -149,16 +149,15 @@ class W3DDisplay : public Display {
 
     /// draw a line on the display in screen coordinates
     void drawLine(Int startX,
-                          Int startY,
-                          Int endX,
-                          Int endY,
-                          Real lineWidth,
-                          UnsignedInt lineColor1,
-                          UnsignedInt lineColor2) override;
+                  Int startY,
+                  Int endX,
+                  Int endY,
+                  Real lineWidth,
+                  UnsignedInt lineColor1,
+                  UnsignedInt lineColor2) override;
 
     /// draw a rect border on the display in pixel coordinates with the specified color
-    void
-    drawOpenRect(Int startX, Int startY, Int width, Int height, Real lineWidth, UnsignedInt lineColor) override;
+    void drawOpenRect(Int startX, Int startY, Int width, Int height, Real lineWidth, UnsignedInt lineColor) override;
 
     /// draw a filled rect on the display in pixel coords with the specified color
     void drawFillRect(Int startX, Int startY, Int width, Int height, UnsignedInt color) override;
@@ -167,17 +166,16 @@ class W3DDisplay : public Display {
     void drawRectClock(Int startX, Int startY, Int width, Int height, Int percent, UnsignedInt color) override;
 
     /// Draw's the remaining percentage of a rectangle (x% to 100)
-    void
-    drawRemainingRectClock(Int startX, Int startY, Int width, Int height, Int percent, UnsignedInt color) override;
+    void drawRemainingRectClock(Int startX, Int startY, Int width, Int height, Int percent, UnsignedInt color) override;
 
     /// draw an image fit within the screen coordinates
     void drawImage(const Image* image,
-                           Int startX,
-                           Int startY,
-                           Int endX,
-                           Int endY,
-                           Color color = 0xFFFFFFFF,
-                           DrawImageMode mode = DRAW_IMAGE_ALPHA) override;
+                   Int startX,
+                   Int startY,
+                   Int endX,
+                   Int endY,
+                   Color color = 0xFFFFFFFF,
+                   DrawImageMode mode = DRAW_IMAGE_ALPHA) override;
 
     /// draw a video buffer fit within the screen coordinates
     void drawScaledVideoBuffer(VideoBuffer* buffer, VideoStreamInterface* stream) override;
@@ -186,7 +184,7 @@ class W3DDisplay : public Display {
     VideoBuffer* createVideoBuffer() override;  ///< Create a video buffer that can be used for this display
 
     void takeScreenShot(ScreenshotFormat format,
-                                Int jpegQuality) override;  //save screenshot in specified format
+                        Int jpegQuality) override;  //save screenshot in specified format
     void toggleMovieCapture() override;  //enable AVI or frame capture mode.
 
     void toggleLetterBox() override;  ///<enabled letter-boxed display
@@ -197,8 +195,7 @@ class W3DDisplay : public Display {
 
     void clearShroud() override;
     void setShroudLevel(Int x, Int y, CellShroudStatus setting) override;
-    void
-    setBorderShroudLevel(UnsignedByte level) override;  ///<color that will appear in unused border terrain.
+    void setBorderShroudLevel(UnsignedByte level) override;  ///<color that will appear in unused border terrain.
 #if defined(RTS_DEBUG)
     void dumpModelAssets(const char* path) override;  ///< dump all used models/textures to a file.
 #endif
