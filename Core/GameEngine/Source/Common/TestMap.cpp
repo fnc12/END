@@ -859,8 +859,8 @@ static void printListedObject(Object& object) {
                     launchPosition.z - position.z);
         }
     }
-    // The production queue as the control bar shows it: each entry's unit, its
-    // price and build time for the owner and its picture (ControlBar::populateBuildQueue shows the unit's button image).
+    // The production queue as the control bar shows it: each entry's unit or upgrade, its
+    // price and build time for the owner and its picture (ControlBar::populateBuildQueue shows its button image).
     // The template's draw scale (the size it is drawn at, times its models' bounds),
     // its sight and shroud clearing range, and its select, enter and exit sounds: each audio event's name and whether the
     // game knows that event (AudioManager's events).
@@ -943,6 +943,20 @@ static void printListedObject(Object& object) {
     if (const ProductionUpdateInterface* production = object.getProductionUpdateInterface()) {
         for (const ProductionEntry* entry = production->firstProduction(); entry != nullptr;
              entry = production->nextProduction(entry)) {
+            // An upgrade researched here: the queue shows the upgrade's own ButtonImage (ControlBar::populateBuildQueue).
+            if (const UpgradeTemplate* upgradeTemplate = entry->getProductionUpgrade()) {
+                const Image* upgradeImage = upgradeTemplate->getButtonImage();
+                const std::string upgradeLine = std::format(
+                    "TEST_MAP list_production object={} upgrade={} cost={} frames={} image={} percent={:.1f}\n",
+                    UnsignedInt(object.getID()),
+                    upgradeTemplate->getUpgradeName().str(),
+                    upgradeTemplate->calcCostToBuild(player),
+                    upgradeTemplate->calcTimeToBuild(player),
+                    upgradeImage != nullptr ? upgradeImage->getName().str() : "none",
+                    entry->getPercentComplete());
+                fputs(upgradeLine.c_str(), stderr);
+                continue;
+            }
             const ThingTemplate* unit = entry->getProductionObject();
             if (unit == nullptr) {
                 continue;
@@ -1504,6 +1518,11 @@ void TestMap::sendBuildOrders(UnsignedInt frame) {
                 Coord2D{static_cast<Real>(atof(order.at(3).c_str())), static_cast<Real>(atof(order.at(4).c_str()))});
             continue;
         }
+        // "producer,button,frame" of a player upgrade's button: the research queued as its click queues it.
+        if (object != nullptr && button != nullptr && button->getCommandType() == GUI_COMMAND_PLAYER_UPGRADE) {
+            sendUpgradeOrder(frame, *object, *button);
+            continue;
+        }
         ProductionUpdateInterface* production = object ? object->getProductionUpdateInterface() : nullptr;
         if (unit == nullptr || production == nullptr) {
             fprintf(stderr,
@@ -1536,6 +1555,45 @@ void TestMap::sendBuildOrders(UnsignedInt frame) {
         message->appendIntegerArgument(production->requestUniqueUnitID());
     }
     fflush(stderr);
+}
+
+void TestMap::sendUpgradeOrder(UnsignedInt frame, Object& producer, const CommandButton& upgradeButton) {
+    const UpgradeTemplate* upgradeTemplate = upgradeButton.getUpgradeTemplate();
+    ProductionUpdateInterface* production = producer.getProductionUpdateInterface();
+    Player* producerPlayer = producer.getControllingPlayer();
+    if (upgradeTemplate == nullptr || production == nullptr || producerPlayer == nullptr ||
+        TheUpgradeCenter == nullptr) {
+        const std::string errorLine =
+            std::format("TEST_MAP error: -testMapBuild '{}': no upgrade, producer or player\n",
+                        upgradeButton.getName().str());
+        fputs(errorLine.c_str(), stderr);
+        return;
+    }
+    // What ControlBar::processCommandUI checks for a PLAYER_UPGRADE button before it sends MSG_QUEUE_UPGRADE.
+    const Bool affordable = TheUpgradeCenter->canAffordUpgrade(producerPlayer, upgradeTemplate);
+    const CanMakeType canQueue = production->canQueueUpgrade(upgradeTemplate);
+    const std::string buildLine =
+        std::format("TEST_MAP build frame={} object={} button={} upgrade={} affordable={} can_make={}\n",
+                    frame,
+                    UnsignedInt(producer.getID()),
+                    upgradeButton.getName().str(),
+                    upgradeTemplate->getUpgradeName().str(),
+                    affordable ? "yes" : "no",
+                    canMakeName(canQueue));
+    fputs(buildLine.c_str(), stderr);
+    if (!affordable || canQueue == CANMAKE_QUEUE_FULL) {
+        return;
+    }
+    if (TheInGameUI != nullptr && producer.getDrawable() != nullptr) {
+        TheInGameUI->deselectAllDrawables();
+        TheInGameUI->selectDrawable(producer.getDrawable());
+    }
+    GameMessage* selection = TheMessageStream->appendMessage(GameMessage::MSG_CREATE_SELECTED_GROUP_NO_SOUND);
+    selection->appendBooleanArgument(TRUE);
+    selection->appendObjectIDArgument(producer.getID());
+    GameMessage* message = TheMessageStream->appendMessage(GameMessage::MSG_QUEUE_UPGRADE);
+    message->appendObjectIDArgument(producer.getID());
+    message->appendIntegerArgument(upgradeTemplate->getUpgradeNameKey());
 }
 
 void TestMap::sendConstructionOrder(UnsignedInt frame,
