@@ -164,7 +164,7 @@ play() {  # name, frames, ai count, extra arguments...
     shift 3
     ( cd "${APP}/Contents/MacOS" && \
       CNC_GENERALS_ZH_PATH="${ZH_DATA}" CNC_GENERALS_PATH="${GEN_DATA}" HOME="${PROFILE}" \
-      perl -e "alarm ${TIMEOUT_SECONDS}; exec @ARGV" ./run.sh -headless -noaudio -testMap "${PLAY_MAP:-${MAP}}" \
+      "${PROJECT_ROOT}/scripts/ci/run-with-timeout.sh" "${TIMEOUT_SECONDS}" ./run.sh -headless -noaudio -testMap "${PLAY_MAP:-${MAP}}" \
           -testMapFrames "${frames}" -testMapSeed 1 -testMapStart 1 -testMapAI "${ai}" "$@" ) > "${LOG_DIR}/${name}.log" 2>&1
     echo "exit $?" >> "${LOG_DIR}/${name}.log"
     grep -a -E "^TEST_MAP (ok|error|start|logic_crc)" "${LOG_DIR}/${name}.log" | sed "s/^/  ${name}: /" | cut -c1-300

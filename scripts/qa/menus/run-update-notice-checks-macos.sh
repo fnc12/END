@@ -15,6 +15,7 @@
 # run-update-notice-checks-gui-sandbox.sh), never on someone's desktop and never in the CI. Game data:
 # CNC_GENERALS_ZH_PATH (default ~/GeneralsX/GeneralsZH). Exit code: the number of failed checks.
 set -uo pipefail
+RUN_WITH_TIMEOUT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../ci" && pwd)/run-with-timeout.sh"  # the game run with a time limit
 
 APP="${1:?usage: run-update-notice-checks-macos.sh <app> <out dir> [width height]}"
 OUT="${2:?usage: run-update-notice-checks-macos.sh <app> <out dir> [width height]}"
@@ -44,7 +45,7 @@ play() {  # play <name> <latest.json text or ""> <clicks> [more game arguments]:
         source=(-updateCheckUrl "file://${WORK}/${name}-latest.json")
     fi
     CNC_GENERALS_ZH_PATH="${ZH_DATA}" GENERALSX_USER_DATA_DIR="${user}" \
-        perl -e 'alarm shift; exec @ARGV' "${TIMEOUT_SECONDS}" "${APP}/Contents/MacOS/run.sh" -win -noaudio \
+        "${RUN_WITH_TIMEOUT}" "${TIMEOUT_SECONDS}" "${APP}/Contents/MacOS/run.sh" -win -noaudio \
         -updateCheckDevBuild "${source[@]}" "$@" -shellClicks "${clicks}" > "${OUT}/${name}.log" 2>&1
     local index=0
     while IFS= read -r shot; do
