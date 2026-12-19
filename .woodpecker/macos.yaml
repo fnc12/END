@@ -48,6 +48,8 @@ steps:
     image: bash
     commands:
       - mkdir -p "$${END_CI_ROOT}/END" "$${END_CI_ROOT}/tmp" && cd "$${END_CI_ROOT}/END"
+      # The maps an earlier run's map tests made (shipyard-and-hormuz) are never this run's.
+      - rm -rf "$${END_CI_ROOT}/tmp/end-maps-built"
       - |
         if [ ! -d .git ]; then
           git init -q
@@ -156,15 +158,18 @@ steps:
   # The tech shipyard, "Straight to Hormuz" and "Bay of Pigs": every bug of the owner's playtests has a check there.
   # "Pripyat V3" (a community map in EndMaps.big): listed in the END Maps tab and played from the archive; its crawl:
   # a lying unit is crushed by a vehicle as a standing one (the owner's playtest of 18.12).
+  # (19/12/2026) Hormuz and Bay of Pigs as their tests made them (KEEP_MAPS, this run's checkout and editor build) go into
+  # EndMaps.big here and in release-package-check (END_MAPS_BUILT): the builders write the same file every time.
   - name: shipyard-and-hormuz
     image: bash
     commands:
       - cd "$${END_CI_ROOT}/END"
       # After a failed build there is no game to play (the build step already failed the workflow).
       - if [ ! -d "$${END_CI_ROOT}/app/GeneralsXZH.app" ]; then echo 'no game build, skipped'; exit 0; fi
+      - export END_MAPS_BUILT="$${END_CI_ROOT}/tmp/end-maps-built" && rm -rf "$${END_MAPS_BUILT}"
       - shipyard=0; ./scripts/qa/maps/run-shipyard-tests-macos.sh "$${END_CI_ROOT}/app/GeneralsXZH.app" build/editor-cli/end-editor-cli || shipyard=$$?
-      - hormuz=0; ./scripts/qa/maps/run-hormuz-map-tests-macos.sh "$${END_CI_ROOT}/app/GeneralsXZH.app" build/editor-cli/end-editor-cli || hormuz=$$?
-      - bop=0; ./scripts/qa/maps/run-bay-of-pigs-map-tests-macos.sh "$${END_CI_ROOT}/app/GeneralsXZH.app" build/editor-cli/end-editor-cli || bop=$$?
+      - hormuz=0; KEEP_MAPS="$${END_MAPS_BUILT}" ./scripts/qa/maps/run-hormuz-map-tests-macos.sh "$${END_CI_ROOT}/app/GeneralsXZH.app" build/editor-cli/end-editor-cli || hormuz=$$?
+      - bop=0; KEEP_MAPS="$${END_MAPS_BUILT}" ./scripts/qa/maps/run-bay-of-pigs-map-tests-macos.sh "$${END_CI_ROOT}/app/GeneralsXZH.app" build/editor-cli/end-editor-cli || bop=$$?
       - pripyat=0; ./scripts/qa/maps/run-pripyat-map-tests-macos.sh "$${END_CI_ROOT}/app/GeneralsXZH.app" build/editor-cli/end-editor-cli || pripyat=$$?
       - crush=0; ./scripts/qa/maps/run-crawl-crush-test-macos.sh "$${END_CI_ROOT}/app/GeneralsXZH.app" build/editor-cli/end-editor-cli || crush=$$?
       - exit $$((shipyard + hormuz + bop + pripyat + crush))
@@ -185,7 +190,7 @@ steps:
       - cd "$${END_CI_ROOT}/END"
       - if [ ! -d "$${END_CI_ROOT}/app/GeneralsXZH.app" ]; then echo 'no game build, skipped'; exit 0; fi
       - release="$${END_CI_ROOT}/release" && rm -rf "$${release}" && mkdir -p "$${release}/check" "$${release}/mount"
-      - ./scripts/release/build-end-maps.sh build/editor-cli/end-editor-cli "$${release}/EndMaps.big"
+      - END_MAPS_BUILT="$${END_CI_ROOT}/tmp/end-maps-built" ./scripts/release/build-end-maps.sh build/editor-cli/end-editor-cli "$${release}/EndMaps.big"
       - python3 -I scripts/release/package_release.py macos --app "$${END_CI_ROOT}/app/GeneralsXZH.app" --end-maps "$${release}/EndMaps.big" --out "$${release}/dist"
       - hdiutil attach -quiet -nobrowse -readonly -noautoopen -mountpoint "$${release}/mount" "$$(ls "$${release}"/dist/END-*-macos-arm64.dmg)"
       - status=0; ditto "$${release}/mount/END.app" "$${release}/check/END.app" || status=$$?; hdiutil detach -quiet "$${release}/mount"; [ "$${status}" = 0 ]
