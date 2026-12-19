@@ -118,7 +118,7 @@ game() {  # app, log, user data folder, arguments...
     shift 3
     mkdir -p "${user}/Maps" "${WORK}/home"
     ( cd "${app}/Contents/MacOS" && CNC_GENERALS_ZH_PATH="${ZH_DATA}" CNC_GENERALS_PATH="${GEN_DATA}" HOME="${WORK}/home" \
-      GENERALSX_USER_DATA_DIR="${user}" perl -e "alarm ${TIMEOUT_SECONDS}; exec @ARGV" ./run.sh -headless -noaudio "$@" ) \
+      GENERALSX_USER_DATA_DIR="${user}" "${PROJECT_ROOT}/scripts/ci/run-with-timeout.sh" "${TIMEOUT_SECONDS}" ./run.sh -headless -noaudio "$@" ) \
       > "${log}" 2>&1
     echo "exit $?" >> "${log}"
 }

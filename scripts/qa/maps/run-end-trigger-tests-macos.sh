@@ -126,7 +126,7 @@ play() {  # map name, log name, extra arguments...
     shift 2
     ( cd "${APP}/Contents/MacOS" && \
       CNC_GENERALS_ZH_PATH="${ZH_DATA}" CNC_GENERALS_PATH="${GEN_DATA}" HOME="${PROFILE}" \
-      perl -e "alarm ${TIMEOUT_SECONDS}; exec @ARGV" ./run.sh -headless -testMap "${USER_MAPS}/${map}/${map}.endmap" \
+      "${PROJECT_ROOT}/scripts/ci/run-with-timeout.sh" "${TIMEOUT_SECONDS}" ./run.sh -headless -testMap "${USER_MAPS}/${map}/${map}.endmap" \
           -testMapFrames "${PLAY_FRAMES:-${FRAMES}}" -testMapSeed 1 "$@" ) > "${log}" 2>&1
     echo "exit $?" >> "${log}"
 }

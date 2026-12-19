@@ -169,7 +169,7 @@ for run in "${runs[@]}"; do
     ( cd "${GAME_DIR}" && \
       GENERALSX_USER_DATA_DIR="${USER_DATA}" CNC_GENERALS_ZH_PATH="${ZH_DATA}" CNC_GENERALS_PATH="${GEN_DATA}" \
       LD_LIBRARY_PATH="${GAME_LIBS}${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}" \
-      timeout -k 10 "${TIMEOUT_SECONDS}" "${GAME}" -headless ${EXTRA_ARGS:-} ${save_args[@]+"${save_args[@]}"} -replay "${USER_DATA}/Replays/${name}" ) > "${log}" 2>&1
+      "${PROJECT_ROOT}/scripts/ci/run-with-timeout.sh" "${TIMEOUT_SECONDS}" "${GAME}" -headless ${EXTRA_ARGS:-} ${save_args[@]+"${save_args[@]}"} -replay "${USER_DATA}/Replays/${name}" ) > "${log}" 2>&1
     code=$?
     (( code == 124 )) && code=timeout
     secs=$(( $(date +%s) - start ))
@@ -217,7 +217,7 @@ run_game() {
     ( cd "${GAME_DIR}" && \
       GENERALSX_USER_DATA_DIR="${USER_DATA}" CNC_GENERALS_ZH_PATH="${ZH_DATA}" CNC_GENERALS_PATH="${GEN_DATA}" \
       LD_LIBRARY_PATH="${GAME_LIBS}${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}" \
-      timeout -k 10 "${TIMEOUT_SECONDS}" "${GAME}" -headless ${EXTRA_ARGS:-} "$@" )
+      "${PROJECT_ROOT}/scripts/ci/run-with-timeout.sh" "${TIMEOUT_SECONDS}" "${GAME}" -headless ${EXTRA_ARGS:-} "$@" )
 }
 SAVE_START="${PROJECT_ROOT}/Tests/replays/save-start-replays.json"
 COMPARE_SAVE_START="${PROJECT_ROOT}/scripts/qa/replays/compare_save_start_crcs.py"

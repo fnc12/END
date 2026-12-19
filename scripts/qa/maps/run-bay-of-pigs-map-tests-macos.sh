@@ -128,13 +128,13 @@ for kind in sail sail-direct capture ally-capture coast-sail ship-hunt shore-att
     python3 -I "${HERE}/check_map.py" scripts "${kind}" "${PROFILE}/${kind}-test.json"
     COPIES+=(--copy "${PROFILE}/${kind}-maps" "${PROFILE}/${kind}-test.json")
 done
-python3 -I "${HERE}/build_bay_of_pigs_map.py" "${CLI}" "${ZH_DATA}" "${GEN_DATA}" "${USER_MAPS}" "${COPIES[@]}" \
+"${PROJECT_ROOT}/scripts/ci/run-with-timeout.sh" "${EDITOR_TIMEOUT:-1800}" python3 -I "${HERE}/build_bay_of_pigs_map.py" "${CLI}" "${ZH_DATA}" "${GEN_DATA}" "${USER_MAPS}" "${COPIES[@]}" \
     > "${LOG_DIR}/build.log" 2>&1
 # The map itself saved (a copy that fails fails its own run below).
 built="$(grep -q -x -F "saved ${MAP}" "${LOG_DIR}/build.log"; echo $?)"
 check "the map made with the editor's agent commands" "$([[ "${built}" == 0 && -f "${MAP}" ]]; echo $?)"
 [[ "${built}" == 0 && -f "${MAP}" ]] || { tail -20 "${LOG_DIR}/build.log"; exit "${fail}"; }
-python3 -I "${PROJECT_ROOT}/scripts/qa/maps/hormuz/check_base_areas.py" "${CLI}" "${ZH_DATA}" "${GEN_DATA}" "${MAP}" \
+"${PROJECT_ROOT}/scripts/ci/run-with-timeout.sh" "${EDITOR_TIMEOUT:-900}" python3 -I "${PROJECT_ROOT}/scripts/qa/maps/hormuz/check_base_areas.py" "${CLI}" "${ZH_DATA}" "${GEN_DATA}" "${MAP}" \
     > "${LOG_DIR}/base-areas.log" 2>&1
 check "every start's base area is buildable: nothing in it blocks a building, the ground flat enough (check_base_areas.py)" \
     "$(grep -q '^-- 0 failed$' "${LOG_DIR}/base-areas.log"; echo $?)"
@@ -164,7 +164,7 @@ play() {  # name, frames, ai count, extra arguments...
     shift 3
     ( cd "${APP}/Contents/MacOS" && \
       CNC_GENERALS_ZH_PATH="${ZH_DATA}" CNC_GENERALS_PATH="${GEN_DATA}" HOME="${PROFILE}" \
-      perl -e "alarm ${TIMEOUT_SECONDS}; exec @ARGV" ./run.sh -headless -noaudio -testMap "${PLAY_MAP:-${MAP}}" \
+      "${PROJECT_ROOT}/scripts/ci/run-with-timeout.sh" "${TIMEOUT_SECONDS}" ./run.sh -headless -noaudio -testMap "${PLAY_MAP:-${MAP}}" \
           -testMapFrames "${frames}" -testMapSeed 1 -testMapStart 1 -testMapAI "${ai}" "$@" ) > "${LOG_DIR}/${name}.log" 2>&1
     echo "exit $?" >> "${LOG_DIR}/${name}.log"
     grep -a -E "^TEST_MAP (ok|error|start|logic_crc)" "${LOG_DIR}/${name}.log" | sed "s/^/  ${name}: /" | cut -c1-300
