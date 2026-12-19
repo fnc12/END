@@ -385,7 +385,8 @@ namespace end_editor::client {
         auto dialog = Gtk::FileDialog::create();
         dialog->set_title("Maps saved in the game's Maps folder show in the game's map lists");
         dialog->set_initial_folder(Gio::File::create_for_path(mapsFolder.string()));
-        const auto& name = this->editorModel.mapScene.name;
+        const auto& name = this->editorModel.mapEditState.saveName.empty() ? this->editorModel.mapScene.name
+                                                                           : this->editorModel.mapEditState.saveName;
         dialog->set_initial_name((name.empty() ? std::string("New Map") : name) + ".endmap");
         dialog->save(*this, [this, dialog, mapsFolder](const Glib::RefPtr<Gio::AsyncResult>& result) {
             try {

@@ -12,6 +12,7 @@
 #include "end_map/format.h"
 
 #include <algorithm>
+#include <map>
 #include <cctype>
 #include <chrono>
 #include <cstring>
@@ -186,8 +187,9 @@ namespace end_editor {
         return "";
     }
 
-    std::string EditorCore::accept(commands::SetEndMaps&& command) {
-        this->endMapsFolder = std::move(command.folder);
+    std::string EditorCore::accept(commands::SetEndGame&& command) {
+        this->endGame = std::move(command.app);
+        this->writePlay();  // the default game app is that END
         if (this->loader) {
             this->jobs.push_back(ListMaps{});
         }
@@ -763,6 +765,49 @@ namespace end_editor {
         }
     }
 
+    namespace {
+        // "Maps/Alpine Assault/Alpine Assault.map" -> "Alpine Assault": the map's folder.
+        std::string mapFolderName(const std::string& original) {
+            const auto slash = original.rfind('/');
+            const auto folderStart = original.rfind('/', slash == std::string::npos || slash == 0 ? 0 : slash - 1);
+            if (slash == std::string::npos || folderStart == std::string::npos || folderStart >= slash) {
+                return original;
+            }
+            return original.substr(folderStart + 1, slash - folderStart - 1);
+        }
+
+        std::string lowerCase(std::string text) {
+            std::transform(text.begin(), text.end(), text.begin(), [](unsigned char c) {
+                return char(std::tolower(c));
+            });
+            return text;
+        }
+    }
+
+    std::string EditorCore::officialMapName(std::string_view name) const {
+        const auto wanted = lowerCase(std::string(name));
+        std::string found;
+        this->endMapFiles.forEachPath([&](const std::string& path) {
+            if (found.empty() && path.starts_with("maps/") && path.ends_with(end_map::Format::extension)) {
+                auto official = mapFolderName(this->endMapFiles.originalPath(path));
+                if (lowerCase(official) == wanted) {
+                    found = std::move(official);
+                }
+            }
+        });
+        return found;
+    }
+
+    std::string EditorCore::officialSaveRefusal(const std::filesystem::path& target) const {
+        const auto official = this->officialMapName(target.stem().string());
+        if (official.empty()) {
+            return "";
+        }
+        return "error: not saved, \"" + official +
+               "\" is one of END's official maps (they open read only); save it under another name, for example \"" +
+               official + " (my edit)\"";
+    }
+
     void EditorCore::listMaps() {
         MapListRow row;  // one row for every map: its strings keep their buffers
         // END's official maps first: the game mounts END's archives over the game data, so a path in
@@ -778,21 +823,36 @@ namespace end_editor {
                     return;
                 }
                 row.path = path;
-                const auto original = gameFiles->originalPath(path);
-                // "Maps/Alpine Assault/Alpine Assault.map" -> "Alpine Assault"
-                const auto slash = original.rfind('/');
-                const auto folderStart = original.rfind('/', slash == std::string::npos || slash == 0 ? 0 : slash - 1);
-                if (slash == std::string::npos || folderStart == std::string::npos || folderStart >= slash) {
-                    row.name = original;
-                } else {
-                    row.name.assign(original, folderStart + 1, slash - folderStart - 1);
-                }
+                row.name = mapFolderName(gameFiles->originalPath(path));
                 row.source = gameFiles->sourceOf(path);
                 this->storage->insert(row);
             });
         }
         // The game's user maps: Maps/<name>/<name>.map (MapCache::loadMapsFromDisk), opened by
         // their path on disk.
+        this->listUserMaps();
+        // Two maps of one name are told apart by where they are: "Bay of Pigs (Official)" and
+        // "Bay of Pigs (My map)", never two "Bay of Pigs".
+        using namespace sqlite_orm;
+        std::map<std::string, std::vector<MapListRow>> byName;
+        for (auto& listed: this->storage->get_all<MapListRow>()) {
+            byName[lowerCase(listed.name)].push_back(std::move(listed));
+        }
+        for (auto& [name, rows]: byName) {
+            if (rows.size() < 2) {
+                continue;
+            }
+            for (auto& listed: rows) {
+                const auto label = listed.source == "User maps"                      ? std::string("My map")
+                                   : lowerCase(listed.source).starts_with("endmaps") ? std::string("Official")
+                                                                                     : listed.source;
+                listed.name += " (" + label + ")";
+                this->storage->update(listed);
+            }
+        }
+    }
+
+    void EditorCore::listUserMaps() {
         std::error_code error;
         if (this->userMapsFolder.empty() || !std::filesystem::is_directory(this->userMapsFolder, error)) {
             return;
@@ -824,25 +884,28 @@ namespace end_editor {
     }
 
     std::vector<std::filesystem::path> EditorCore::endArchiveFolders() const {
-        const auto app = this->play.app.empty() ? this->defaultGameApp() : this->play.app;
-        const auto program = programForApp(app);
-        if (program.empty()) {
-            return {};
-        }
-        std::vector<std::filesystem::path> folders{std::filesystem::path(program).parent_path()};
+        std::vector<std::filesystem::path> folders;
         std::error_code error;
-        if (std::filesystem::is_directory(std::filesystem::path(app), error)) {
-            folders.push_back(std::filesystem::path(app) / "Contents" / "Resources");  // END.app
+        // The default game app only when neither is known (~/GeneralsX/Apps, /Applications/END.app).
+        const auto fallback =
+            this->play.app.empty() && this->endGame.empty() ? this->defaultGameApp() : std::string();
+        for (const auto& app: {this->play.app, this->endGame, fallback}) {
+            if (app.empty()) {
+                continue;
+            }
+            const std::filesystem::path appPath(app);
+            if (std::filesystem::is_directory(appPath, error)) {
+                folders.push_back(appPath);  // a folder with END.exe, the Flatpak's bin
+                folders.push_back(appPath / "Contents" / "Resources");  // END.app
+            } else {
+                folders.push_back(appPath.parent_path());  // END.exe, a launcher script
+            }
         }
         return folders;
     }
 
     void EditorCore::mountEndMaps(std::vector<std::string>& warnings) {
-        auto folders = this->endArchiveFolders();
-        if (!this->endMapsFolder.empty()) {
-            folders.emplace_back(this->endMapsFolder);
-        }
-        this->endMapFiles.mountArchives(folders, "endmaps", warnings);
+        this->endMapFiles.mountArchives(this->endArchiveFolders(), "endmaps", warnings);
         bool found = false;
         this->endMapFiles.forEachPath([&found](const std::string& path) {
             found = found || path.starts_with("maps/");
@@ -850,8 +913,11 @@ namespace end_editor {
         const auto app = this->play.app.empty() ? this->defaultGameApp() : this->play.app;
         this->endMapsNote =
             found ? std::string()
-                  : "END's official maps are not listed: no EndMaps.big next to the game Play starts (" + app +
-                        ") nor next to the editor (" + this->endMapsFolder + "). Choose END in the Play settings.";
+                  : "END's official maps are not listed: END was not found next to the editor, and the game Play "
+                    "starts (" +
+                        app +
+                        ") has no EndMaps.big. Keep the editor in END's folder (Editor next to Game) or choose END in "
+                        "the Play settings.";
     }
 
     void EditorCore::relistMaps() {
@@ -1162,12 +1228,15 @@ namespace end_editor {
             row.waterRepeat = look.repeatCount;
             // Save writes an END map: an opened .endmap is saved over (like an opened .docx), an EA
             // .map is not (Save asks for an .endmap name, like Save As).
-            if (mapFileFormatOf(opened.path) == MapFileFormat::end &&
+            // One of END's official maps (EndMaps*.big) opens read only: Save asks for a new name.
+            const bool official = this->endMapFiles.exists(normalizeArchivePath(opened.path));
+            if (mapFileFormatOf(opened.path) == MapFileFormat::end && !official &&
                 std::none_of(this->gameFolders.begin(), this->gameFolders.end(), [&](const auto& folder) {
                     return isInside(opened.path, folder);
                 })) {
                 row.savedPath = opened.path;
             }
+            row.saveName = official ? opened.name + " (my edit)" : opened.name;
             this->storage->replace(row);
             this->publishTriggers();
             this->publishPolygons(false);  // the water areas are written already, from the scene
@@ -1575,9 +1644,13 @@ namespace end_editor {
         const std::filesystem::path target(path);
         using namespace sqlite_orm;
         std::error_code error;
+        // The file the map is (savedPath) is saved over; any other takes no official map's name.
+        const bool savedOver =
+            this->storage->count<MapRow>(where(c(&MapRow::id) == 1 and c(&MapRow::savedPath) == path)) != 0;
+        const auto refusal = savedOver ? std::string() : this->officialSaveRefusal(target);
         // Save As into the Maps folder does not silently replace another map: the store says
         // which file is in the way, and the client asks before sending "replace".
-        if (saveAs && !replace && std::filesystem::exists(target, error) &&
+        if (refusal.empty() && saveAs && !replace && std::filesystem::exists(target, error) &&
             this->storage->count<MapRow>(where(c(&MapRow::id) == 1 and c(&MapRow::savedPath) == path)) == 0) {
             const auto message = "error: " + target.parent_path().filename().string() +
                                  " already exists in the Maps folder; save again to replace it";
@@ -1590,7 +1663,7 @@ namespace end_editor {
             });
             return;
         }
-        auto message = this->writeMapFiles(target);
+        auto message = refusal.empty() ? this->writeMapFiles(target) : refusal;
         std::string warning;
         this->storage->transaction([&] {
             if (message.empty()) {
@@ -1622,6 +1695,9 @@ namespace end_editor {
     }
 
     std::string EditorCore::defaultGameApp() const {
+        if (!this->endGame.empty() && !programForApp(this->endGame).empty()) {
+            return this->endGame;
+        }
         const bool baseGame = !this->userMapsFolder.empty() && isBaseGameUserMaps(this->userMapsFolder);
         return end_editor::defaultGameApp(homeFolder(), baseGame);
     }

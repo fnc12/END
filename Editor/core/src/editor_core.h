@@ -145,7 +145,7 @@ namespace end_editor {
         std::string accept(commands::OpenMap&& command);
         std::string accept(NewMap&& command);
         std::string accept(commands::SetUserMaps&& command);
-        std::string accept(commands::SetEndMaps&& command);
+        std::string accept(commands::SetEndGame&& command);
         std::string accept(commands::SaveMap&& command);
         std::string accept(commands::SaveMapAs&& command);
         std::string accept(commands::PlayMap&& command);
@@ -173,11 +173,15 @@ namespace end_editor {
         // The maps table: END's official maps (endMapFiles), the game's maps (.map and .endmap
         // under Maps/ of its folders and archives) and the user maps folder's.
         void listMaps();
-        // Where the game Play starts keeps END's own archives (BIGFileSystem::loadEndArchives): its
-        // executable's folder, and for a macOS app bundle Contents/Resources. None without a game app.
+        // The maps of the user Maps folder (maps.user) into the map list.
+        void listUserMaps();
+        // Where END's own archives are (BIGFileSystem::loadEndArchives): next to the game chosen for
+        // Play, then next to END beside the editor (end.game); the default game app only when neither
+        // is known. For each: its
+        // executable's folder, or the folder itself and a macOS app bundle's Contents/Resources.
         std::vector<std::filesystem::path> endArchiveFolders() const;
-        // Mounts END's map archives (EndMaps*.big) of endArchiveFolders and then of endMapsFolder into
-        // endMapFiles (the game's copy wins) and writes endMapsNote.
+        // Mounts END's map archives (EndMaps*.big) of endArchiveFolders into endMapFiles (the first
+        // folder wins) and writes endMapsNote.
         void mountEndMaps(std::vector<std::string>& warnings);
         // map.open: reads the file and builds its scene, then writes the store a slice per update
         // (continueOpenMap); the map row is "loading" with its progress until the last slice.
@@ -226,6 +230,11 @@ namespace end_editor {
         // Writes the open document to `target`, an END map (writeEndMapFile), never into the game
         // folders; "" when written, else what failed.
         std::string writeMapFiles(const std::filesystem::path& target);
+        // The name of END's official map (EndMaps*.big) that `name` is, in any case; "" none.
+        std::string officialMapName(std::string_view name) const;
+        // Why a save to `target` is refused: END's official maps open read only, and no map of the
+        // user takes an official map's name (one map is one copy, as in WC3's editor); "" saved.
+        std::string officialSaveRefusal(const std::filesystem::path& target) const;
         // Writes the open document as an END map to `target` through the EA map converter
         // (END-TRIGGERS-DESIGN.md 7.10): map_chunks = the EA .map bytes (MapDocument::save), map_ini
         // and map_strings from the layer, solo.ini, readme and asset usage as they were opened, the
@@ -243,8 +252,9 @@ namespace end_editor {
         void runPlayMap();
         // play.*: a setting of the Play button; "" or an error code (the note says why).
         std::string setPlaySetting(const commands::PlaySetting& setting);
-        // The default game app for the opened game (on macOS /Applications/END.app, otherwise
-        // GeneralsXZH or GeneralsX in ~/GeneralsX/Apps, game_launch.h).
+        // The default game app for the opened game: END next to the editor (end.game) when it can be
+        // started, else on macOS /Applications/END.app, otherwise GeneralsXZH or GeneralsX in
+        // ~/GeneralsX/Apps (game_launch.h).
         std::string defaultGameApp() const;
         // The game's index of a Multiplayer.ini color (its first entry of that name); none for
         // "Random" and names it does not have.
@@ -435,7 +445,7 @@ namespace end_editor {
         MapEditor::State published;
         std::int64_t publishedSelection = -1;
         std::string userMapsFolder;  // the game's user Maps folder, listed with the game's maps
-        std::string endMapsFolder;  // the editor's own copy of END's official maps (maps.end)
+        std::string endGame;  // END next to the editor (end.game): the default game app
         // status.end_maps_note: why END's official maps are not listed, "" when they are.
         std::string endMapsNote;
         std::int64_t mapListRevision = 0;

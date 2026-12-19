@@ -19,14 +19,16 @@
  *           house_color
  *   model_bones, model_textures (RGBA8, rows top to bottom), model_animations
  *   maps    : the maps of the opened game (.map and .endmap in its archives and loose Maps folders),
- *           END's official maps (the EndMaps*.big next to the game app Play starts, play.app) and
- *           the maps of the user maps folder (maps.user): path, name, source
+ *           END's official maps (the EndMaps*.big of the game chosen for Play, else of end.game) and
+ *           the maps of the user maps folder (maps.user): path, name, source; two maps of one
+ *           name carry where they are in it ("Bay of Pigs (Official)", "Bay of Pigs (My map)")
  *   map     (one row, id = 1): the open map: path, name, state, message, revision, progress (0..1
  *           while it is "loading": it and the message change without a new revision), size, border,
  *           playable area, lighting, heights, object/model counts, model_revision (grows while
  *           the map's models load after it is "ready"), water color; editing: object_revision
  *           (grows when map_objects changes), undo_count, redo_count, edited, last_object (what
- *           the last edit, undo or redo changed), edit_message, saved_path
+ *           the last edit, undo or redo changed), edit_message, saved_path, save_name (the name
+ *           Save As offers: "<name> (my edit)" for one of END's official maps, they open read only)
  *   map_players: players of the map's SidesList with their default team (what map.place takes)
  *           terrain_revision (grows when the ground changed: the map_terrain rows built again carry it
  *           as their revision, heights is the ground as it is now)
@@ -58,9 +60,9 @@
  *                                     map (.endmap: its chunks, map.ini and strings are inside it)
  *   "maps.user\t<folder>"             the game's user Maps folder (<folder>/<name>/<name>.map), listed
  *                                     in maps; send it before game.open or any time after
- *   "maps.end\t<folder>"              the editor's own folder with END's official maps (EndMaps*.big),
- *                                     listed in maps when the game Play starts has none next to it;
- *                                     send it before game.open or any time after
+ *   "end.game\t<app>"                 END next to the editor (<END>\Game beside <END>\Editor, END.app
+ *                                     beside the editor or in /Applications): the default game app and
+ *                                     where END's official maps are; send it before game.open
  *   "map.place\t<template>\t<x>\t<y>\t<angle>\t<team>"   a new object on the ground (world units,
  *                                     radians), owned by a team (map_players.team)
  *   "map.move\t<id>\t<x>\t<y>", "map.rotate\t<id>\t<angle>", "map.delete\t<id>"   (map_objects ids)
@@ -70,7 +72,9 @@
  *                                     map.str and the preview inside; never into the game folders. Save
  *                                     always writes an END map: a <file> not ending in .endmap (an EA
  *                                     .map) is refused (error:bad_argument). An opened .endmap is the
- *                                     map's saved_path (Save writes over it), an opened EA map has none
+ *                                     map's saved_path (Save writes over it), an opened EA map and
+ *                                     END's official maps (EndMaps*.big) have none. No save but over
+ *                                     saved_path takes an official map's name (edit_message says why)
  *   "map.save_as\t<name>[\treplace]"  <user Maps>/<name>/<name>.endmap (map_row.save_conflict until
  *                                     "replace")
  *   Input, as the client sees it (<x> <y>: the ground point under the cursor, both empty when it is

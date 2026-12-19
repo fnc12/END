@@ -95,7 +95,7 @@ public sealed class SaveMapDialog : Window
         this.Id("save.sheet");
         var panel = new StackPanel { Margin = new Thickness(16), Width = 440 };
         panel.Children.Add(Ui.Header("Save Map As"));
-        NameBox = new TextBox { Text = editor.MapScene.Name.Length == 0 ? "New Map" : editor.MapScene.Name, Margin = new Thickness(0, 4, 0, 6) }.Id("save.name");
+        NameBox = new TextBox { Text = editor.SaveMapName, Margin = new Thickness(0, 4, 0, 6) }.Id("save.name");
         System.Windows.Automation.AutomationProperties.SetName(NameBox, "Name of the map");
         NameBox.TextChanged += (_, _) => Update();
         NameBox.KeyDown += (_, e) =>
@@ -183,7 +183,7 @@ public sealed class SaveMapDialog : Window
         var dialog = new SaveFileDialog
         {
             Title = "Maps saved in the game's Maps folder show in the game's map lists", InitialDirectory = maps,
-            Filter = "END maps (*.endmap)|*.endmap", FileName = editor.MapScene.Name.Length == 0 ? "New Map" : editor.MapScene.Name,
+            Filter = "END maps (*.endmap)|*.endmap", FileName = editor.SaveMapName,
             DefaultExt = ".endmap", AddExtension = true, OverwritePrompt = true,
         };
         if (dialog.ShowDialog(owner) != true) return;

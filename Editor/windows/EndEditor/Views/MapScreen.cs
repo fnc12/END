@@ -69,7 +69,7 @@ public sealed class MapScreen : Grid
         Search.TextChanged += (_, _) => FillList();
         DockPanel.SetDock(Search, Dock.Top);
         left.Children.Add(Search);
-        // Why END's official maps are missing (no EndMaps.big next to END.exe nor next to the editor).
+        // Why END's official maps are missing (no END next to the editor, no EndMaps.big next to the game Play starts).
         endMapsNote = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 11, Foreground = Brushes.DarkOrange,
                                       Margin = new Thickness(0, 0, 0, 6), Visibility = Visibility.Collapsed }.Id("maps.endMapsNote");
         DockPanel.SetDock(endMapsNote, Dock.Top);

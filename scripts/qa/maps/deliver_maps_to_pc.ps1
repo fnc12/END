@@ -3,9 +3,10 @@
 #
 #   - EndMaps.big ("Straight to Hormuz", "Bay of Pigs" and "Pripyat V3", END's official maps) over the game's own
 #     EndMaps.big under -Game (the one already there, wherever it is in the game folder; next to END.exe when there is none).
-#   - Bay of Pigs ships in EndMaps.big since END 0.1.6: the user map copies this script installed before
-#     ([MyDocuments]\Command and Conquer Generals Zero Hour Data\Maps\Bay of Pigs\Bay of Pigs.endmap and
-#     <-UserData>\Maps\Bay of Pigs\Bay of Pigs.endmap) are removed, or the map is listed twice.
+#   - One map is one copy: every user map copy of a map in EndMaps.big (official-maps.txt in -Staging, the names
+#     official_map_copies.py read from it) is removed from [MyDocuments]\Command and Conquer Generals Zero Hour
+#     Data\Maps and <-UserData>\Maps (Bay of Pigs, a user map before END 0.1.6), or the map is listed twice
+#     (remove_official_map_copies.ps1).
 #
 # When the player's game (an END.exe under -Game) runs, nothing is replaced: the files stay in -Staging and the exit
 # code is 3 (run the script again when the game is closed). The CI's games (D:\ci\...) do not count.
@@ -41,9 +42,11 @@ if ($running.Count -gt 0) {
 $endMapsTargets = @(Get-ChildItem -LiteralPath $Game -Recurse -Filter 'EndMaps.big' -File | ForEach-Object FullName)
 if ($endMapsTargets.Count -eq 0) { $endMapsTargets = @(Join-Path $Game 'EndMaps.big') }
 $documents = [Environment]::GetFolderPath('MyDocuments')
-$bayOfPigsFolders = @(
-    (Join-Path $documents 'Command and Conquer Generals Zero Hour Data\Maps\Bay of Pigs'),
-    (Join-Path $UserData 'Maps\Bay of Pigs'))
+$userMapsFolders = @(
+    (Join-Path $documents 'Command and Conquer Generals Zero Hour Data\Maps'),
+    (Join-Path $UserData 'Maps'))
+$officialMaps = @(Get-Content -LiteralPath (Join-Path $Staging 'official-maps.txt') -Encoding UTF8 | Where-Object { $_ })
+. (Join-Path $Staging 'remove_official_map_copies.ps1')
 
 $failed = 0
 function Install-File([string]$Source, [string]$Target, [string]$Hash) {
@@ -60,14 +63,8 @@ function Install-File([string]$Source, [string]$Target, [string]$Hash) {
     }
 }
 foreach ($target in $endMapsTargets) { Install-File $stagedEndMaps $target $EndMapsHash }
-foreach ($folder in $bayOfPigsFolders) {
-    $oldCopy = Join-Path $folder 'Bay of Pigs.endmap'
-    if (Test-Path -LiteralPath $oldCopy) {
-        Remove-Item -LiteralPath $oldCopy -Force
-        if (-not (Get-ChildItem -LiteralPath $folder -Force)) { Remove-Item -LiteralPath $folder -Force }
-        Write-Output "removed the user map copy $oldCopy (the map is in EndMaps.big)"
-    }
-}
+Remove-OfficialMapCopies -Names $officialMaps -MapsFolders $userMapsFolders |
+    ForEach-Object { Write-Output "removed the user map copy $_ (the map is in EndMaps.big)" }
 if ($failed -gt 0) { exit 1 }
 
 if ($Check) {

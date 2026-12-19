@@ -61,6 +61,21 @@ TEST_CASE("the game's user Maps folder is where the Linux build looks", "[folder
           "/home/me/.var/app/studio.fnc.END/data/GeneralsX/GeneralsZH/Maps");
 }
 
+TEST_CASE("END next to the editor is the release's Game folder or the END Flatpak", "[folders]") {
+    const Scratch scratch;
+    const auto& root = scratch.folder;
+    scratch.file("END/Game/EndMaps.big");
+    scratch.file("END/Editor/end-editor");
+    const GameFolders native(root / "home", "", false);
+    CHECK(native.endNextToEditor(root / "END" / "Editor") == root / "END" / "Game");
+    CHECK(native.endNextToEditor(root / "elsewhere" / "Editor").empty());
+    scratch.file("home/.local/share/flatpak/app/studio.fnc.END/current/active/files/bin/EndMaps.big");
+    const GameFolders flatpak(root / "home", "", true);
+    CHECK(flatpak.endNextToEditor("/app/bin") ==
+          root / "home" / ".local" / "share" / "flatpak" / "app" / "studio.fnc.END" / "current" / "active" / "files" /
+              "bin");
+}
+
 TEST_CASE("the base Generals folder and the first game folder are found", "[folders]") {
     const Scratch scratch;
     scratch.file("GeneralsX/GeneralsZH/INIZH.big");

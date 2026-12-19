@@ -51,15 +51,18 @@ Since END 0.1.5 (the owner's decision of 16/12/2026):
 
 | OS | Download | Steps |
 |----|----------|-------|
-| Windows 10 1903+ / 11 | `END-<v>-windows-x86.zip` | unzip anywhere, double-click `END.exe` (until it is signed, SmartScreen: More info, Run anyway) |
+| Windows 10 1903+ / 11 | `END-<v>-windows.zip` | unzip anywhere, double-click `Game\END.exe` (until it is signed, SmartScreen: More info, Run anyway); the END Editor is in `Editor` next to it |
 | macOS 14+ (Sonoma), Apple Silicon | `END-<v>-macos-arm64.dmg` | open the disk image, drag `END.app` onto Applications; signed with END's Developer ID and notarized, macOS asks once "Open?" |
-| Linux x86_64 | `END-<v>-linux-x86_64.tar.gz` | unpack, `./install.sh` (a user Flatpak), start "END" |
+| Linux x86_64 | `END-<v>-linux-x86_64.tar.gz` | unpack, `./install.sh` (the user Flatpaks of END in `Game` and of the END Editor in `Editor`), start "END" |
 
-And the map editor, the END Editor, next to the game (on endrts.com/editor/):
+On Windows and Linux the game and the editor are one download: `END-<v>/Game` and `END-<v>/Editor` side by side. The
+editor has no copy of END's official maps: it lists those of the END next to it (`Editor\..\Game`; the END Flatpak
+installed with it; on macOS `END.app` beside `END Editor.app` or `/Applications/END.app`), else of the game chosen in
+its Play Settings. The map editor alone, for an END the player already has (on endrts.com/editor/):
 
 | OS | Download | Steps |
 |----|----------|-------|
-| Windows 10 1903+ / 11, 64-bit | `END-Editor-<v>-windows-x64.zip` | unzip anywhere, double-click `END Editor.exe` (self-contained .NET 8: nothing to install; unsigned: SmartScreen, More info, Run anyway) |
+| Windows 10 1903+ / 11, 64-bit | `END-Editor-<v>-windows-x64.zip` | unzip next to END's `Game` folder as `Editor`, double-click `END Editor.exe` (self-contained .NET 8: nothing to install; unsigned: SmartScreen, More info, Run anyway) |
 | macOS 14+, Apple Silicon | `END-Editor-<v>-macos-arm64.dmg` | open the disk image, drag `END Editor.app` onto Applications; Developer ID, notarized |
 | Linux x86_64 | `END-Editor-<v>-linux-x86_64.tar.gz` | unpack, `./install.sh` (a user Flatpak, `studio.fnc.END.Editor`, GNOME 51 runtime), start "END Editor" |
 
@@ -206,14 +209,15 @@ By hand, on one machine:
 ./scripts/release/build-end-maps.sh build/editor-core/end-editor-cli release-input/EndMaps.big
 GX_BUNDLE_APP_OUTPUT=/tmp/app/GeneralsXZH.app ./scripts/build/macos/bundle-macos-zh.sh
 python3 scripts/release/package_release.py macos --app /tmp/app/GeneralsXZH.app --end-maps release-input/EndMaps.big --out dist
-python3 scripts/release/package_release.py windows --game <the Windows runtime folder> --end-maps release-input/EndMaps.big --out dist
-./scripts/build/linux/build-linux-flatpak.sh linux64-deploy END     # with release-input/EndMaps.big in place
-python3 scripts/release/package_release.py linux --flatpak build/linux-x86_64-END.flatpak --out dist
 # the END Editor (macOS: on the Mac with the Developer ID; Linux: with flatpak-builder and the GNOME 51 SDK)
 CMAKE_BUILD_PARALLEL_LEVEL=4 ./Editor/macos/build.sh
 python3 scripts/release/package_release.py editor-macos --app "build/editor-macos/END Editor.app" --out dist
 FLATPAK_JOBS=4 ./scripts/build/linux/build-editor-flatpak.sh build/linux-x86_64-END-Editor.flatpak
 python3 scripts/release/package_release.py editor-linux --flatpak build/linux-x86_64-END-Editor.flatpak --out dist
+# the one download of Windows and Linux: the game and the editor (the editor-windows package) side by side
+python3 scripts/release/package_release.py windows --game <the Windows runtime folder> --end-maps release-input/EndMaps.big --editor-package dist/END-Editor-<v>-windows-x64.zip --out dist
+./scripts/build/linux/build-linux-flatpak.sh linux64-deploy END     # with release-input/EndMaps.big in place
+python3 scripts/release/package_release.py linux --flatpak build/linux-x86_64-END.flatpak --editor-flatpak build/linux-x86_64-END-Editor.flatpak --out dist
 python3 scripts/release/package_release.py sums dist
 ```
 

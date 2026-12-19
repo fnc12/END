@@ -119,7 +119,7 @@
 		<ol>
 			<li>Установите Zero Hour: из Steam, EA app, Origin, The First Decade или с дисков.</li>
 			<li>Распакуйте архив куда угодно, например в <span class="path">Документы\END</span>. Только не в папку игры.</li>
-			<li>Запустите <strong>END.exe</strong>.</li>
+			<li>Откройте папку <strong>Game</strong> и запустите <strong>END.exe</strong>. Папка <strong>Editor</strong> рядом - это <a href="/ru/editor/">END Editor</a>: он находит END в папке Game, поэтому держите их вместе.</li>
 			<li>END не подписан, поэтому Windows может написать «Система Windows защитила ваш компьютер». Нажмите <strong>Подробнее</strong>, затем <strong>Выполнить в любом случае</strong>. Это спрашивается один раз.</li>
 		</ol>
 		<p>END сам находит Zero Hour (по записи установщика в реестре или в любой библиотеке Steam). Если не нашёл, при запуске
@@ -151,7 +151,7 @@
 <pre><code>tar -xzf {{linux.file}}
 cd END-{{version}}
 ./install.sh</code></pre></li>
-			<li>Запускайте END из меню приложений или командой <code>flatpak run studio.fnc.END</code>.</li>
+			<li>Запускайте END из меню приложений или командой <code>flatpak run studio.fnc.END</code>. Вместе с ним ставится и <a href="/ru/editor/">END Editor</a> (<code>flatpak run studio.fnc.END.Editor</code>).</li>
 		</ol>
 
 		<p>В каждом архиве есть README.txt с теми же шагами и с тем, что делать, если END не находит игру.</p>

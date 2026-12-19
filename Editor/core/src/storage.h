@@ -261,6 +261,9 @@ namespace end_editor {
         std::int64_t lastObject = 0;
         std::string editMessage;
         std::string savedPath;
+        // The name Save As offers: the map's own, or for one of END's official maps (they open read
+        // only, one map is one copy) a new one, "<name> (my edit)".
+        std::string saveName;
         // map.save_as found another map at its target: the path, until the next save or map change.
         std::string saveConflict;
         // The trigger tables (map_trigger_*) changed: grows with each change. trigger_errors: the
@@ -865,6 +868,7 @@ namespace end_editor {
                                        make_column("edit_message", &MapRow::editMessage),
                                        make_column("saved_path", &MapRow::savedPath),
                                        make_column("save_conflict", &MapRow::saveConflict),
+                                       make_column("save_name", &MapRow::saveName),
                                        make_column("trigger_revision", &MapRow::triggerRevision),
                                        make_column("trigger_errors", &MapRow::triggerErrors),
                                        make_column("polygon_revision", &MapRow::polygonRevision),

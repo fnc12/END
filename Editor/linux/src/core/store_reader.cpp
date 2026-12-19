@@ -150,7 +150,8 @@ namespace end_editor::client {
                     atlasRevision,
                     triggerRevision,
                     triggerErrors,
-                    propertiesRevision]: this->storage.select(columns(&MapRow::path,
+                    propertiesRevision,
+                    saveName]: this->storage.select(columns(&MapRow::path,
                                                                       &MapRow::name,
                                                                       &MapRow::state,
                                                                       &MapRow::message,
@@ -172,7 +173,8 @@ namespace end_editor::client {
                                                                       &MapRow::atlasRevision,
                                                                       &MapRow::triggerRevision,
                                                                       &MapRow::triggerErrors,
-                                                                      &MapRow::propertiesRevision),
+                                                                      &MapRow::propertiesRevision,
+                                                                      &MapRow::saveName),
                                                               where(c(&MapRow::id) == 1),
                                                               limit(1))) {
             MapHeader mapHeader;
@@ -198,7 +200,8 @@ namespace end_editor::client {
                                                   atlasRevision,
                                                   triggerRevision,
                                                   triggerErrors,
-                                                  propertiesRevision};
+                                                  propertiesRevision,
+                                                  std::move(saveName)};
             return mapHeader;
         }
         return std::nullopt;

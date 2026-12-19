@@ -37,6 +37,11 @@ namespace end_editor::client {
         // Whether a game folder is Zero Hour's (it has *ZH.big archives, or none at all).
         bool isZeroHour(const std::filesystem::path& gameDirectory) const;
 
+        // END next to the editor, where its official maps are (EndMaps.big): in the editor's Flatpak the END
+        // Flatpak installed for this user (its files/bin), else the Game folder beside the editor's own folder (the
+        // release's END/Game and END/Editor). Empty when there is none.
+        std::filesystem::path endNextToEditor(const std::filesystem::path& editorFolder) const;
+
         // The game's user Maps folder: where the game finds maps saved there.
         std::filesystem::path userMapsFolder(const std::filesystem::path& gameDirectory) const;
 

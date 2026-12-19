@@ -96,6 +96,7 @@ steps:
       - node --test website/tests/editor_os.test.js website/tests/gallery.test.js website/tests/shot_theme.test.js website/tests/map_open.test.js
       - python3 -I Editor/icons/test_editor_icons.py
       - python3 -I scripts/qa/replays/test_compare_platform_results.py
+      - python3 -I scripts/qa/maps/test_official_map_copies.py
 
   # The SwiftUI client is built, not started: its UI checks drive a real window and never run on the owner's desktop.
   - name: editor-macos-client
@@ -214,8 +215,7 @@ steps:
       - cd "$${END_CI_ROOT}/END"
       - if [ ! -d "build/editor-macos/END Editor.app" ]; then echo 'no editor build, skipped'; exit 0; fi
       - release="$${END_CI_ROOT}/editor-release" && rm -rf "$${release}" && mkdir -p "$${release}"
-      # END's official maps in the editor too (release-package-check built them), as the release packs them.
-      - maps="$${END_CI_ROOT}/release/EndMaps.big"; if [ -f "$${maps}" ]; then set -- --end-maps "$${maps}"; fi; python3 -I scripts/release/package_release.py editor-macos --app "build/editor-macos/END Editor.app" "$$@" --out "$${release}/dist"
+      - python3 -I scripts/release/package_release.py editor-macos --app "build/editor-macos/END Editor.app" --out "$${release}/dist"
       - ls -l "$${release}/dist"
     when:
       - event: [push, manual]

@@ -10,14 +10,15 @@
 # 1. On this Mac, from nothing, as the release does: EndMaps.big (scripts/release/build-end-maps.sh), with its SHA-256.
 # 2. Uploaded into D:\END\staging\maps-<time>\ on the PC, then deliver_maps_to_pc.ps1 there: when the player's game
 #    (an END.exe under D:\END\Game) runs, the files stay in that staging folder and nothing is replaced (exit code 3:
-#    run this again later); otherwise EndMaps.big over the game's own one, checked by its SHA-256, and the user map
-#    copies of Bay of Pigs this script put there before 0.1.6 removed (Maps\Bay of Pigs\Bay of Pigs.endmap in
-#    [MyDocuments]\Command and Conquer Generals Zero Hour Data and D:\END\UserData), or the map is listed twice.
+#    run this again later); otherwise EndMaps.big over the game's own one, checked by its SHA-256, and every user
+#    map copy of a map in EndMaps.big removed (Maps\<name>\<name>.endmap in [MyDocuments]\Command and Conquer
+#    Generals Zero Hour Data and D:\END\UserData; Bay of Pigs was put there before 0.1.6): one map is one copy, or
+#    the game and the editor list it twice (official_map_copies.py).
 # 3. --check: the PC's game plays each map of the new EndMaps.big headless for 300 frames (low priority, a throwaway user data folder) and must
 #    print TEST_MAP ok. The staging folder is deleted after success.
 # 4. This Mac: EndMaps.big into /Applications/END.app/Contents/Resources/ (where the release puts it; the bundle is
-#    signed ad hoc again, as scripts/tooling/update-end-apps-macos.sh signs it); the old user map copy
-#    ~/Library/Application Support/GeneralsX/GeneralsZH/Maps/Bay of Pigs/Bay of Pigs.endmap is removed. While END.app
+#    signed ad hoc again, as scripts/tooling/update-end-apps-macos.sh signs it); every user map copy of a map in
+#    EndMaps.big (~/Library/Application Support/GeneralsX/GeneralsZH/Maps/<name>/<name>.endmap) is removed. While END.app
 #    runs, nothing is replaced: EndMaps.big waits in ~/GeneralsX/var/end-maps-staged/ (exit code 3;
 #    MAPS_FROM=~/GeneralsX/var/end-maps-staged --mac-only installs it later without a rebuild). Other user maps are
 #    never touched.
@@ -74,6 +75,8 @@ for official in "Straight to Hormuz" "${BOP}" "Pripyat V3"; do
     python3 -I "${PROJECT_ROOT}/scripts/tooling/build_big.py" list "${WORK}/EndMaps.big" | grep -q "${official}.endmap" \
         || { echo "EndMaps.big holds no ${official}" >&2; exit 1; }
 done
+# The official maps' names, for the PC's half: their user map copies are removed there.
+python3 -I "${PROJECT_ROOT}/scripts/qa/maps/official_map_copies.py" names "${WORK}/EndMaps.big" > "${WORK}/official-maps.txt"
 END_MAPS_HASH="$(sha256 "${WORK}/EndMaps.big")"
 echo "EndMaps.big ${END_MAPS_HASH}"
 if [[ -n "${KEEP_MAPS:-}" ]]; then
@@ -86,7 +89,8 @@ if [[ "${TO_PC}" == 1 ]]; then
     STAGING_SCP="/${STAGING//\\//}"
     echo "== uploading to ${PC_HOST}:${STAGING}"
     "${SSH[@]}" "powershell -NoProfile -Command \"New-Item -ItemType Directory -Force '${STAGING}' | Out-Null\""
-    scp -q -o BatchMode=yes "${WORK}/EndMaps.big" "${PROJECT_ROOT}/scripts/qa/maps/deliver_maps_to_pc.ps1" \
+    scp -q -o BatchMode=yes "${WORK}/EndMaps.big" "${WORK}/official-maps.txt" \
+        "${PROJECT_ROOT}/scripts/qa/maps/deliver_maps_to_pc.ps1" "${PROJECT_ROOT}/scripts/qa/maps/remove_official_map_copies.ps1" \
         "${PROJECT_ROOT}/scripts/qa/windows-low-priority.ps1" "${PC_HOST}:${STAGING_SCP}/"
 
     echo "== installing"
@@ -101,7 +105,7 @@ if [[ "${TO_PC}" == 1 ]]; then
     result="${status}"
 fi
 
-# This Mac: END.app's EndMaps.big (and the old user map copy of Bay of Pigs removed), unless END.app runs.
+# This Mac: END.app's EndMaps.big (and the user map copies of its maps removed), unless END.app runs.
 install_mac_file() {  # install_mac_file <source> <target> <hash>
     local old="none"
     [[ -f "$2" ]] && old="$(sha256 "$2")"
@@ -130,11 +134,9 @@ if [[ "${TO_MAC}" == 1 ]]; then
         else
             echo "no ${END_APP}: EndMaps.big not installed on this Mac"
         fi
-        # Bay of Pigs ships in EndMaps.big since 0.1.6: the user map copy this script put here before would list it twice.
-        if [[ -f "${MAC_MAPS}/${BOP}/${BOP}.endmap" ]]; then
-            rm -f "${MAC_MAPS}/${BOP}/${BOP}.endmap" && rmdir "${MAC_MAPS}/${BOP}" 2>/dev/null || true
-            echo "removed the user map copy ${MAC_MAPS}/${BOP}/${BOP}.endmap (the map is in EndMaps.big)"
-        fi
+        # One map is one copy: a user map copy of a map in EndMaps.big (Bay of Pigs before 0.1.6) would list it twice.
+        python3 -I "${PROJECT_ROOT}/scripts/qa/maps/official_map_copies.py" remove "${WORK}/EndMaps.big" "${MAC_MAPS}" \
+            || mac_status=1
         if [[ "${mac_status}" == 0 ]]; then
             [[ "${MAPS_FROM:-}" == "${MAC_STAGED}" ]] && rm -rf "${MAC_STAGED}"
         else

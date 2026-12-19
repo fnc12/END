@@ -150,12 +150,12 @@ namespace end_editor::client {
         }
         const std::filesystem::path game{gameDirectory};
         this->send(CommandText("maps.user").argument(this->gameFolders.userMapsFolder(game).string()).text());
-        // END's official maps come next to the editor too (the Flatpak's /app/bin/EndMaps.big, the release's copy).
+        // END next to the editor (the END Flatpak installed with it, or a native Game folder beside the editor's):
+        // Play's default game and where its official maps are.
         std::error_code error;
         const auto program = std::filesystem::read_symlink("/proc/self/exe", error);
-        if (!error) {
-            this->send(CommandText("maps.end").argument(program.parent_path().string()).text());
-        }
+        const auto endGame = error ? std::filesystem::path() : this->gameFolders.endNextToEditor(program.parent_path());
+        this->send(CommandText("end.game").argument(endGame.string()).text());
         CommandText command("game.open");
         command.argument(game.string());
         const auto base = this->gameFolders.baseGameDirectory(game, this->settings.baseGameDirectory);

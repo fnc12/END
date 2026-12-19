@@ -140,7 +140,7 @@ public sealed record MapModelData(long Id, string Name, bool Ready, string Messa
 /// The map row's editing columns.
 public record struct MapEditState(long ObjectRevision, int UndoCount, int RedoCount, bool Edited, long LastObject,
                                   string Message, string SavedPath, long PolygonRevision = -1, long TerrainRevision = -1,
-                                  long AtlasRevision = -1)
+                                  long AtlasRevision = -1, string SaveName = "")
 {
     public static MapEditState Initial => new(-1, 0, 0, false, 0, "", "");
 }
@@ -441,14 +441,14 @@ public sealed partial class StoreReader : IDisposable
         Rows("""
              SELECT path, name, state, message, revision, model_revision, models_loaded, model_count,
                     object_revision, undo_count, redo_count, edited, last_object, edit_message, saved_path, progress,
-                    polygon_revision, terrain_revision, atlas_revision
+                    polygon_revision, terrain_revision, atlas_revision, save_name
              FROM map WHERE id = 1
              """,
              r => result = new MapHeader(Text(r, 0), Text(r, 1), Text(r, 2), Text(r, 3), r.GetDouble(15), r.GetInt64(4), r.GetInt64(5),
                                          r.GetInt32(6), r.GetInt32(7),
                                          new MapEditState(r.GetInt64(8), r.GetInt32(9), r.GetInt32(10), r.GetInt32(11) != 0,
                                                           r.GetInt64(12), Text(r, 13), Text(r, 14), r.GetInt64(16),
-                                                          r.GetInt64(17), r.GetInt64(18))));
+                                                          r.GetInt64(17), r.GetInt64(18), Text(r, 19))));
         return result;
     }
 

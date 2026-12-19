@@ -33,6 +33,8 @@ finish-args:
   # build's.
   - --filesystem=~/.var/app/studio.fnc.END/data/GeneralsX:create
   - --filesystem=~/.local/share/GeneralsX:create
+  # END's official maps: the EndMaps.big of the END Flatpak installed for this user (its files/bin), only read.
+  - --filesystem=~/.local/share/flatpak/app/studio.fnc.END:ro
   # Play: the END Flatpak is started on the host.
   - --talk-name=org.freedesktop.Flatpak
 
@@ -144,8 +146,6 @@ modules:
           -DEND_NLOHMANN_JSON_SOURCE_DIR=/run/build/end-editor/nlohmann-json-src
       - cmake --build build-flatpak --target end-editor -j "${FLATPAK_BUILDER_N_JOBS:-4}"
       - install -Dm755 build-flatpak/end-editor /app/bin/end-editor
-      # END's official maps next to the editor (the game's EndMaps.big from release-input/): listed with no game chosen.
-      - if [ -f release-input/EndMaps.big ]; then install -Dm644 release-input/EndMaps.big /app/bin/EndMaps.big; fi
       - install -Dm755 flatpak/end-editor-launcher.sh /app/bin/end-editor-launcher.sh
       - install -Dm755 flatpak/end-editor-play.sh /app/bin/end-editor-play.sh
       - install -Dm644 flatpak/studio.fnc.END.Editor.desktop /app/share/applications/studio.fnc.END.Editor.desktop

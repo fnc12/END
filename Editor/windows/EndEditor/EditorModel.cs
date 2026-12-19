@@ -195,8 +195,8 @@ public sealed class EditorModel
     {
         if (chosenBase != null) Settings.BaseGameDir = chosenBase;
         Send(CommandText.Of("maps.user", GameFolders.UserMapsFolder(path)));
-        // END's official maps come in the editor's folder too (EndMaps.big, the release's copy): listed before END.exe is chosen.
-        Send(CommandText.Of("maps.end", AppContext.BaseDirectory));
+        // END next to the editor (the release's END\Game beside END\Editor): Play's default game and its official maps.
+        Send(CommandText.Of("end.game", GameFolders.EndNextToEditor(AppContext.BaseDirectory) ?? ""));
         var command = CommandText.Of("game.open", path);
         var baseDir = GameFolders.BaseGameDir(path, Settings.BaseGameDir);
         if (baseDir != null && !string.Equals(baseDir, path, StringComparison.OrdinalIgnoreCase)) command = CommandText.Of("game.open", path, baseDir);
@@ -299,6 +299,10 @@ public sealed class EditorModel
     public void PlayMap() => Send("map.play");
     public void StopGame() => Send("play.stop");
     public void SaveMap(string file) => Send(CommandText.Of("map.save", file));
+
+    /// The name Save As offers: the core's (a new one for END's official maps, they open read only), else the map's.
+    public string SaveMapName => MapEdit.SaveName.Length > 0 ? MapEdit.SaveName
+                                 : MapScene.Name.Length == 0 ? "New Map" : MapScene.Name;
 
     // MARK: The open map's own objects (mapobj.*)
 
