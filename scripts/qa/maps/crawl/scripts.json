@@ -161,35 +161,6 @@
         "params": [
           [
             "UNIT",
-            "Gunner"
-          ],
-          [
-            "OBJECT_TYPE",
-            "Infa_ChinaInfantryMiniGunner"
-          ],
-          [
-            "TEAM",
-            "teamplayer0"
-          ],
-          [
-            "COORD3D",
-            [
-              1020,
-              680,
-              0
-            ]
-          ],
-          [
-            "ANGLE",
-            0.0
-          ]
-        ]
-      },
-      {
-        "type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION",
-        "params": [
-          [
-            "UNIT",
             "Hunter"
           ],
           [
