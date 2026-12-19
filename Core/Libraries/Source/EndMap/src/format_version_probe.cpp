@@ -34,9 +34,9 @@ namespace end_map {
         std::string fileBytes(bytes);
         std::optional<std::string> minimumEndVersion;
         try {
-            openDeserializedDatabase(fileBytes, readLimits, [&](auto&, sqlite3& connection) {
+            openDeserializedDatabase(fileBytes, readLimits, [&](ReadingStorage& storage) {
                 const MinimumEndVersionColumn minimumEndVersionColumn;
-                minimumEndVersion = minimumEndVersionColumn.read(connection);
+                minimumEndVersion = minimumEndVersionColumn.read(storage);
                 return std::optional<ReadError>();
             });
         } catch (const std::exception&) {

@@ -17,6 +17,11 @@ namespace end_map {
         return Format::firstVersion;
     }
 
+    void FormatVersionRule::applyTo(MapContent& mapContent) const {
+        mapContent.mapInfo.formatVersion = this->requiredVersion(mapContent);
+        mapContent.mapInfo.minimumEndVersion = std::string(this->minimumEndVersion(mapContent.mapInfo.formatVersion));
+    }
+
     std::string_view FormatVersionRule::minimumEndVersion(std::int64_t formatVersion) const {
         if (formatVersion == mapAnimationsVersion) {
             return "0.1.6";
