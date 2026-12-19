@@ -126,7 +126,7 @@ SERVER=""
 log="${LOG_DIR}/EditorHeights.log"
 ( cd "${APP}/Contents/MacOS" && \
   CNC_GENERALS_ZH_PATH="${ZH_DATA}" CNC_GENERALS_PATH="${GEN_DATA}" HOME="${PROFILE}" \
-  perl -e "alarm ${TIMEOUT_SECONDS}; exec @ARGV" ./run.sh -headless -testMap "${target}" \
+  "${PROJECT_ROOT}/scripts/ci/run-with-timeout.sh" "${TIMEOUT_SECONDS}" ./run.sh -headless -testMap "${target}" \
       -testMapFrames "${FRAMES}" -testMapSeed 1 -testMapAI "${AI}" \
       -testMapCells "575,300;605,300;540,705;300,500" ) > "${log}" 2>&1
 echo "exit $?" >> "${log}"

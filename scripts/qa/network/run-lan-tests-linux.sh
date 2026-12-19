@@ -30,7 +30,7 @@ rm -rf "${MAPS}" && mkdir -p "${MAPS}" "${PROJECT_ROOT}/logs/lan-test"
 
 docker run --rm --user "$(id -u):$(id -g)" --memory 8g --memory-swap 8g --cpus 4 -e HOME=/tmp -v "${PROJECT_ROOT}:${PROJECT_ROOT}" -v "${ZH_DATA}:${ZH_DATA}:ro" \
     -v "${GEN_DATA}:${GEN_DATA}:ro" -w "${PROJECT_ROOT}" "${IMAGE}" \
-    python3 -I scripts/qa/maps/hormuz/build_hormuz_map.py "${CLI}" "${ZH_DATA}" "${GEN_DATA}" "${MAPS}" > "${PROJECT_ROOT}/logs/lan-test/build-map.log" 2>&1
+    "${PROJECT_ROOT}/scripts/ci/run-with-timeout.sh" "${EDITOR_TIMEOUT:-1800}" python3 -I scripts/qa/maps/hormuz/build_hormuz_map.py "${CLI}" "${ZH_DATA}" "${GEN_DATA}" "${MAPS}" > "${PROJECT_ROOT}/logs/lan-test/build-map.log" 2>&1
 if ! ls "${MAPS}"/*/*.endmap > /dev/null 2>&1; then
     echo "FAIL  the Hormuz map was not made (logs/lan-test/build-map.log)"
     tail -20 "${PROJECT_ROOT}/logs/lan-test/build-map.log"

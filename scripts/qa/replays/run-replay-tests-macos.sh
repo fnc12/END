@@ -121,10 +121,10 @@ for run in "${runs[@]}"; do
         || cp "${rep}" "${USER_DATA}/Replays/${name}"; fi
     log="${LOG_DIR}/${label%.rep}.log"
     start=$(date +%s)
-    # macOS has no `timeout`; perl's alarm kills the run after TIMEOUT_SECONDS.
+    # macOS has no `timeout`; run-with-timeout.sh kills the run after TIMEOUT_SECONDS ("TIMEOUT: ...").
     ( cd "${APP}/Contents/MacOS" && \
       CNC_GENERALS_ZH_PATH="${ZH_DATA}" CNC_GENERALS_PATH="${GEN_DATA}" HOME="${PROFILE}" \
-      perl -e "alarm ${TIMEOUT_SECONDS}; exec @ARGV" ./run.sh -headless ${EXTRA_ARGS:-} ${save_args[@]+"${save_args[@]}"} -replay "${USER_DATA}/Replays/${name}" ) > "${log}" 2>&1
+      "${PROJECT_ROOT}/scripts/ci/run-with-timeout.sh" "${TIMEOUT_SECONDS}" ./run.sh -headless ${EXTRA_ARGS:-} ${save_args[@]+"${save_args[@]}"} -replay "${USER_DATA}/Replays/${name}" ) > "${log}" 2>&1
     code=$?
     secs=$(( $(date +%s) - start ))
     grep -a -o "REPLAY_CRC_COMPARE frame=[0-9]* inGame=0x[0-9A-F]*" "${log}" \
@@ -182,7 +182,7 @@ if [[ -f "${SAVE_START}" ]]; then
         start=$(date +%s)
         ( cd "${APP}/Contents/MacOS" && \
           CNC_GENERALS_ZH_PATH="${ZH_DATA}" CNC_GENERALS_PATH="${GEN_DATA}" HOME="${PROFILE}" \
-          perl -e "alarm ${TIMEOUT_SECONDS}; exec @ARGV" ./run.sh -headless ${EXTRA_ARGS:-} \
+          "${PROJECT_ROOT}/scripts/ci/run-with-timeout.sh" "${TIMEOUT_SECONDS}" ./run.sh -headless ${EXTRA_ARGS:-} \
             -testMap "${USER_DATA}/Maps/${ss_map}/${ss_map}.endmap" -testMapFrames "${ss_frames}" \
             -testMapSeed "${ss_seed}" -testMapSaveFrame "${ss_save}" ) > "${record_log}" 2>&1
         code=$?
@@ -208,7 +208,7 @@ if [[ -f "${SAVE_START}" ]]; then
             start=$(date +%s)
             ( cd "${APP}/Contents/MacOS" && \
               CNC_GENERALS_ZH_PATH="${ZH_DATA}" CNC_GENERALS_PATH="${GEN_DATA}" HOME="${PROFILE}" \
-              perl -e "alarm ${TIMEOUT_SECONDS}; exec @ARGV" ./run.sh -headless ${EXTRA_ARGS:-} ${trace_args[@]+"${trace_args[@]}"} -replay "${USER_DATA}/Replays/${ss_name}.rep" ) > "${log}" 2>&1
+              "${PROJECT_ROOT}/scripts/ci/run-with-timeout.sh" "${TIMEOUT_SECONDS}" ./run.sh -headless ${EXTRA_ARGS:-} ${trace_args[@]+"${trace_args[@]}"} -replay "${USER_DATA}/Replays/${ss_name}.rep" ) > "${log}" 2>&1
             code=$?
             secs=$(( $(date +%s) - start ))
             grep -a -o "REPLAY_CRC_COMPARE frame=[0-9]* inGame=0x[0-9A-F]*" "${log}" \
@@ -254,7 +254,7 @@ if [[ -f "${SAVE_START}" ]]; then
             fi
             ( cd "${APP}/Contents/MacOS" && \
               CNC_GENERALS_ZH_PATH="${ZH_DATA}" CNC_GENERALS_PATH="${GEN_DATA}" HOME="${PROFILE}" \
-              perl -e "alarm ${TIMEOUT_SECONDS}; exec @ARGV" ./run.sh -headless ${EXTRA_ARGS:-} -replay "${damaged_replay}" ) > "${log}" 2>&1
+              "${PROJECT_ROOT}/scripts/ci/run-with-timeout.sh" "${TIMEOUT_SECONDS}" ./run.sh -headless ${EXTRA_ARGS:-} -replay "${damaged_replay}" ) > "${log}" 2>&1
             code=$?
             secs=$(( $(date +%s) - start ))
             if [[ "${code}" == 1 ]] && grep -a -q "REPLAY_START_SAVE.*did not load" "${log}"; then

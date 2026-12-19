@@ -64,7 +64,7 @@ game() {  # log, arguments...
     ( cd "${WORK}/game.app/Contents/MacOS" && \
       CNC_GENERALS_ZH_PATH="${ZH_DATA}" CNC_GENERALS_PATH="${GEN_DATA}" HOME="${WORK}/home" \
       GENERALSX_USER_DATA_DIR="${WORK}/user" \
-      perl -e "alarm ${TIMEOUT_SECONDS}; exec @ARGV" ./run.sh -headless -noaudio "$@" ) > "${LOG_DIR}/${log}.log" 2>&1
+      "${PROJECT_ROOT}/scripts/ci/run-with-timeout.sh" "${TIMEOUT_SECONDS}" ./run.sh -headless -noaudio "$@" ) > "${LOG_DIR}/${log}.log" 2>&1
     echo "exit $?" >> "${LOG_DIR}/${log}.log"
 }
 

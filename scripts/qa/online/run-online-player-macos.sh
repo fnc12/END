@@ -9,6 +9,7 @@
 # Environment: LAN_PLAYERS, LAN_AI, LAN_SLOTS, LAN_FRAMES (default 1800), LAN_SEED, LAN_CRC_INTERVAL, LAN_BOT=1,
 # LAN_TIMEOUT (seconds, default 1200). The LAN_TEST lines go to stdout; the exit code is the game's.
 set -uo pipefail
+RUN_WITH_TIMEOUT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../ci" && pwd)/run-with-timeout.sh"  # the game run with a time limit
 [[ $# -ge 4 ]] || { echo "usage: $0 <GeneralsXZH.app> <ws://server:port/relay> host|join <name> [maps folder] [-- args]" >&2; exit 100; }
 APP="$(cd "$1" && pwd)"; SERVER="$2"; ROLE="$3"; NAME="$4"; shift 4
 MAPS=""
@@ -31,5 +32,5 @@ fi
 [[ -n "${LAN_BOT:-}" ]] && args+=(-lanTestBot)
 cd "${APP}/Contents/MacOS" || exit 100
 CNC_GENERALS_ZH_PATH="${ZH_DATA}" CNC_GENERALS_PATH="${GEN_DATA}" HOME="${PROFILE}" \
-    nice -n 19 perl -e "alarm ${LAN_TIMEOUT:-1200}; exec @ARGV" ./run.sh "${args[@]}" "$@" 2>&1 | grep -a --line-buffered "^LAN_TEST\|TEST_MAP end_map"
+    nice -n 19 "${RUN_WITH_TIMEOUT}" "${LAN_TIMEOUT:-1200}" ./run.sh "${args[@]}" "$@" 2>&1 | grep -a --line-buffered "^LAN_TEST\|TEST_MAP end_map"
 exit "${PIPESTATUS[0]}"

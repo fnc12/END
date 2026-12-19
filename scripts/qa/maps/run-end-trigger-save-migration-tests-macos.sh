@@ -95,7 +95,7 @@ play() {  # name, app, home, extra arguments...
     shift 3
     ( cd "${app}/Contents/MacOS" && \
       CNC_GENERALS_ZH_PATH="${ZH_DATA}" CNC_GENERALS_PATH="${GEN_DATA}" HOME="${home}" \
-      perl -e "alarm ${TIMEOUT_SECONDS}; exec @ARGV" ./run.sh -headless -noaudio \
+      "${PROJECT_ROOT}/scripts/ci/run-with-timeout.sh" "${TIMEOUT_SECONDS}" ./run.sh -headless -noaudio \
           -testMap "${home}/Library/Application Support/GeneralsX/GeneralsZH/Maps/HormuzSave/HormuzSave.endmap" \
           -testMapFrames "${FRAMES}" -testMapSeed 1 -testMapFaction FactionAmerica -testMapStart 1 -testMapAI 1 \
           -testMapSaveFrame "${SAVE_FRAME}" "$@" ) > "${LOG_DIR}/${name}.log" 2>&1

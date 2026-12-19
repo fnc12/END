@@ -76,6 +76,8 @@ steps:
       - cmake -S Tests/Catch2 -B build/wp-unit-tests -G Ninja -DCMAKE_BUILD_TYPE=Release > "$${END_CI_ROOT}/tmp/unit-configure.log" 2>&1 || { tail -50 "$${END_CI_ROOT}/tmp/unit-configure.log"; exit 2; }
       - cmake --build build/wp-unit-tests --parallel 4
       - ctest --test-dir build/wp-unit-tests --output-on-failure
+      # The time limit of every game and editor run (scripts/ci/run-with-timeout.sh): a hung command fails the step.
+      - ./scripts/ci/tests/test-run-with-timeout.sh
 
   - name: editor-core
     image: bash
@@ -173,7 +175,9 @@ steps:
       # A game runs its objects' updates in the same order after the shell map as alone (the owner's Bay of Pigs game,
       # 17/12/2026, desynced from its replay).
       - order=0; ./scripts/qa/maps/run-update-order-test-macos.sh "$${END_CI_ROOT}/app/GeneralsXZH.app" || order=$$?
-      - exit $$((shipyard + hormuz + bop + pripyat + order))
+      # A map.ini Upgrade shows its own picture in the production queue (the owner's playtest: the placeholder).
+      - picture=0; ./scripts/qa/maps/run-map-upgrade-image-test-macos.sh "$${END_CI_ROOT}/app/GeneralsXZH.app" build/editor-cli/end-editor-cli || picture=$$?
+      - exit $$((shipyard + hormuz + bop + pripyat + order + picture))
     when:
       - event: [push, manual]
         status: [success, failure]
