@@ -11,6 +11,11 @@
 # among its official maps (MapCache::loadEndMapsFromArchives).
 # Today: "Straight to Hormuz", "Bay of Pigs" (scripts/qa/maps/bay_of_pigs/build_bay_of_pigs_map.py, END's own since 0.1.6;
 # before that a user map) and "Pripyat V3" (belzebubukas). Exit code 0 when the archive is written and holds every map.
+#
+# END_MAPS_BUILT=<folder> (19/12/2026, the CI's macOS map step): "<name>.endmap" there, made by the same builder with the
+# same end-editor-cli without test scripts (the map tests' KEEP_MAPS), is taken as it is instead of being made again.
+# The builders write the same file byte for byte every time, so the archive is the same; never point it at maps of
+# another checkout or editor build.
 set -euo pipefail
 
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -25,8 +30,18 @@ trap 'rm -rf "${WORK}"' EXIT
 mkdir -p "${WORK}/maps" "${WORK}/archive/Maps"
 
 MAPS=("Straight to Hormuz" "Bay of Pigs" "Pripyat V3")
-python3 -I "${PROJECT_ROOT}/scripts/qa/maps/hormuz/build_hormuz_map.py" "${CLI}" "${ZH_DATA}" "${GEN_DATA}" "${WORK}/maps"
-python3 -I "${PROJECT_ROOT}/scripts/qa/maps/bay_of_pigs/build_bay_of_pigs_map.py" "${CLI}" "${ZH_DATA}" "${GEN_DATA}" "${WORK}/maps"
+build() {  # map name, builder
+    local built="${END_MAPS_BUILT:-}/$1.endmap"
+    if [[ -n "${END_MAPS_BUILT:-}" && -s "${built}" ]]; then
+        mkdir -p "${WORK}/maps/$1"
+        cp "${built}" "${WORK}/maps/$1/$1.endmap"
+        echo "taken as built: ${built}"
+        return
+    fi
+    python3 -I "$2" "${CLI}" "${ZH_DATA}" "${GEN_DATA}" "${WORK}/maps"
+}
+build "Straight to Hormuz" "${PROJECT_ROOT}/scripts/qa/maps/hormuz/build_hormuz_map.py"
+build "Bay of Pigs" "${PROJECT_ROOT}/scripts/qa/maps/bay_of_pigs/build_bay_of_pigs_map.py"
 python3 -I "${PROJECT_ROOT}/scripts/qa/maps/pripyat/build_pripyat_map.py" "${CLI}" "${ZH_DATA}" "${GEN_DATA}" "${WORK}/maps"
 for NAME in "${MAPS[@]}"; do
     [[ -s "${WORK}/maps/${NAME}/${NAME}.endmap" ]] || { echo "the map ${NAME} was not written" >&2; exit 1; }

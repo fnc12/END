@@ -1,4 +1,4 @@
-# END @build fnc12 11/12/2026 END's own CI (Woodpecker, https://ci.endrts.com): macOS arm64 on the owner's Mac.
+# END's own CI (Woodpecker, https://ci.endrts.com): macOS arm64 on the owner's Mac.
 # Unit tests, the scripts' tests, the editor core and the editor's macOS client build on every push to master or dev and every
 # manual run; with the game data (pushes to master or dev and manual runs): the END test maps, the replays, the shipyard
 # and Hormuz map tests, the release package check and the campaign smoke test. GitHub shows the result as "ci/woodpecker/<event>/macos".
@@ -10,7 +10,7 @@
 # place, never written), GENERALSX_VCPKG_ROOT and GENERALSX_VULKAN_SDK. No clone step: the checkout in
 # $END_CI_ROOT/END is kept between runs, so builds are incremental.
 
-# END @build fnc12 16/12/2026 Since END 0.1.5: pushes to master and dev run by themselves; a pull request runs
+# Since END 0.1.5: pushes to master and dev run by themselves; a pull request runs
 # nothing by itself (it may be a stranger's code on our machines), its CI is a manual run on its branch
 # (docs/HOWTO/END-RELEASE.md, "Branches and pull requests").
 when:
@@ -48,6 +48,8 @@ steps:
     image: bash
     commands:
       - mkdir -p "$${END_CI_ROOT}/END" "$${END_CI_ROOT}/tmp" && cd "$${END_CI_ROOT}/END"
+      # The maps an earlier run's map tests made (shipyard-and-hormuz) are never this run's.
+      - rm -rf "$${END_CI_ROOT}/tmp/end-maps-built"
       - |
         if [ ! -d .git ]; then
           git init -q
@@ -83,7 +85,7 @@ steps:
       - cmake --build build/wp-editor-core --parallel 4
       - ctest --test-dir build/wp-editor-core --output-on-failure
 
-  # END @build fnc12 11/12/2026 The scripts' own tests (they ran on GitHub's Linux job until GitHub stopped
+  # The scripts' own tests (they ran on GitHub's Linux job until GitHub stopped
   # running Linux and macOS): the website's build script and scripts, the release packaging script, the editor's icons.
   - name: scripts
     image: bash
@@ -113,7 +115,7 @@ steps:
       - rm -rf "$${END_CI_ROOT}/app" && mkdir -p "$${END_CI_ROOT}/app"
       - unzip -q macos-arm64-GeneralsXZH.zip -d "$${END_CI_ROOT}/app" && rm -f macos-arm64-GeneralsXZH.zip
 
-  # END @build fnc12 17/12/2026 The engine unit tests (Tests/Engine, TESTING.md): the game's logic library linked into a
+  # The engine unit tests (Tests/Engine, TESTING.md): the game's logic library linked into a
   # test program with fakes; built in the game's build tree, no window, GPU, audio or game data.
   - name: engine-unit-tests
     image: bash
@@ -155,22 +157,28 @@ steps:
 
   # The tech shipyard, "Straight to Hormuz" and "Bay of Pigs": every bug of the owner's playtests has a check there.
   # "Pripyat V3" (a community map in EndMaps.big): listed in the END Maps tab and played from the archive.
+  # (19/12/2026) Hormuz and Bay of Pigs as their tests made them (KEEP_MAPS, this run's checkout and editor build) go into
+  # EndMaps.big here and in release-package-check (END_MAPS_BUILT): the builders write the same file every time.
   - name: shipyard-and-hormuz
     image: bash
     commands:
       - cd "$${END_CI_ROOT}/END"
       # After a failed build there is no game to play (the build step already failed the workflow).
       - if [ ! -d "$${END_CI_ROOT}/app/GeneralsXZH.app" ]; then echo 'no game build, skipped'; exit 0; fi
+      - export END_MAPS_BUILT="$${END_CI_ROOT}/tmp/end-maps-built" && rm -rf "$${END_MAPS_BUILT}"
       - shipyard=0; ./scripts/qa/maps/run-shipyard-tests-macos.sh "$${END_CI_ROOT}/app/GeneralsXZH.app" build/editor-cli/end-editor-cli || shipyard=$$?
-      - hormuz=0; ./scripts/qa/maps/run-hormuz-map-tests-macos.sh "$${END_CI_ROOT}/app/GeneralsXZH.app" build/editor-cli/end-editor-cli || hormuz=$$?
-      - bop=0; ./scripts/qa/maps/run-bay-of-pigs-map-tests-macos.sh "$${END_CI_ROOT}/app/GeneralsXZH.app" build/editor-cli/end-editor-cli || bop=$$?
+      - hormuz=0; KEEP_MAPS="$${END_MAPS_BUILT}" ./scripts/qa/maps/run-hormuz-map-tests-macos.sh "$${END_CI_ROOT}/app/GeneralsXZH.app" build/editor-cli/end-editor-cli || hormuz=$$?
+      - bop=0; KEEP_MAPS="$${END_MAPS_BUILT}" ./scripts/qa/maps/run-bay-of-pigs-map-tests-macos.sh "$${END_CI_ROOT}/app/GeneralsXZH.app" build/editor-cli/end-editor-cli || bop=$$?
       - pripyat=0; ./scripts/qa/maps/run-pripyat-map-tests-macos.sh "$${END_CI_ROOT}/app/GeneralsXZH.app" build/editor-cli/end-editor-cli || pripyat=$$?
-      - exit $$((shipyard + hormuz + bop + pripyat))
+      # A game runs its objects' updates in the same order after the shell map as alone (the owner's Bay of Pigs game,
+      # 17/12/2026, desynced from its replay).
+      - order=0; ./scripts/qa/maps/run-update-order-test-macos.sh "$${END_CI_ROOT}/app/GeneralsXZH.app" || order=$$?
+      - exit $$((shipyard + hormuz + bop + pripyat + order))
     when:
       - event: [push, manual]
         status: [success, failure]
 
-  # END @build fnc12 11/12/2026 The player package (docs/HOWTO/END-RELEASE.md), moved from GitHub's macOS replay
+  # The player package (docs/HOWTO/END-RELEASE.md), moved from GitHub's macOS replay
   # job: EndMaps.big, END.app packaged as a player downloads it (package_release.py fails when a Mach-O in it needs a
   # macOS newer than 14), and the packaged game played headless as a player starts it (no data, data in a CrossOver
   # bottle, the version, Hormuz as an official map, the save's END version). Signed ad hoc: the Developer ID and
@@ -183,7 +191,7 @@ steps:
       - cd "$${END_CI_ROOT}/END"
       - if [ ! -d "$${END_CI_ROOT}/app/GeneralsXZH.app" ]; then echo 'no game build, skipped'; exit 0; fi
       - release="$${END_CI_ROOT}/release" && rm -rf "$${release}" && mkdir -p "$${release}/check" "$${release}/mount"
-      - ./scripts/release/build-end-maps.sh build/editor-cli/end-editor-cli "$${release}/EndMaps.big"
+      - END_MAPS_BUILT="$${END_CI_ROOT}/tmp/end-maps-built" ./scripts/release/build-end-maps.sh build/editor-cli/end-editor-cli "$${release}/EndMaps.big"
       - python3 -I scripts/release/package_release.py macos --app "$${END_CI_ROOT}/app/GeneralsXZH.app" --end-maps "$${release}/EndMaps.big" --out "$${release}/dist"
       - hdiutil attach -quiet -nobrowse -readonly -noautoopen -mountpoint "$${release}/mount" "$$(ls "$${release}"/dist/END-*-macos-arm64.dmg)"
       - status=0; ditto "$${release}/mount/END.app" "$${release}/check/END.app" || status=$$?; hdiutil detach -quiet "$${release}/mount"; [ "$${status}" = 0 ]
@@ -192,7 +200,7 @@ steps:
       - event: [push, manual]
         status: [success, failure]
 
-  # END @build fnc12 14/12/2026 The END Editor's player package (docs/HOWTO/END-RELEASE.md): the app the step
+  # The END Editor's player package (docs/HOWTO/END-RELEASE.md): the app the step
   # editor-macos-client built, versioned, signed ad hoc (the Developer ID and notarization are for releases only) in its
   # disk image, and the image checked (the editor, its icon, its version, no Mach-O newer than macOS 14). The app is
   # not started here (no window on this Mac); its launch checks run in a VM (docs/HOWTO/END-RELEASE.md).
@@ -221,7 +229,7 @@ steps:
       - event: [push, manual]
         status: [success, failure]
 
-  # END @build fnc12 11/12/2026 This platform's compared results (CRCs and name key summaries only, never a game
+  # This platform's compared results (CRCs and name key summaries only, never a game
   # log) to casablanca, where compare.yaml compares them with Linux's and Windows'.
   - name: results
     image: bash

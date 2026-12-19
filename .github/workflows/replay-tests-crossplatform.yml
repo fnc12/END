@@ -118,6 +118,17 @@ jobs:
             Tee-Object -FilePath "$env:RUNNER_TEMP\results.txt"
           exit $LASTEXITCODE
 
+      # A game runs its objects' updates in the same order after the shell map as alone
+      # (the owner's Bay of Pigs game desynced from its replay): scripts/qa/maps/run-update-order-test-windows.ps1.
+      - name: Update order test
+        if: success() || failure()
+        shell: powershell
+        run: |
+          $env:PATH = "C:\Python312;$env:PATH"
+          & powershell -NoProfile -ExecutionPolicy Bypass -File scripts\qa\maps\run-update-order-test-windows.ps1 `
+            -Game $env:GAME_EXE -WorkDir $env:RUNNER_TEMP
+          exit $LASTEXITCODE
+
       # Every Zero Hour campaign played through in one process per campaign (-campaignTest, scripts/qa/campaign/):
       # each mission loads as the campaign loads it, runs 300 frames, is won, and the next one loads into the same
       # process. Added 07/12/2026 after the owner's crash on loading a campaign's second mission.
