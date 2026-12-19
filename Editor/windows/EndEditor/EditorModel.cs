@@ -195,6 +195,8 @@ public sealed class EditorModel
     {
         if (chosenBase != null) Settings.BaseGameDir = chosenBase;
         Send(CommandText.Of("maps.user", GameFolders.UserMapsFolder(path)));
+        // END's official maps come in the editor's folder too (EndMaps.big, the release's copy): listed before END.exe is chosen.
+        Send(CommandText.Of("maps.end", AppContext.BaseDirectory));
         var command = CommandText.Of("game.open", path);
         var baseDir = GameFolders.BaseGameDir(path, Settings.BaseGameDir);
         if (baseDir != null && !string.Equals(baseDir, path, StringComparison.OrdinalIgnoreCase)) command = CommandText.Of("game.open", path, baseDir);

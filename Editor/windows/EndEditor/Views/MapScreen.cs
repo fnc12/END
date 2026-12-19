@@ -28,7 +28,7 @@ public sealed class MapScreen : Grid
     public readonly MapView View;
     public readonly TextBox Search;
     public readonly ListBox List;
-    private readonly TextBlock overlay, loadingText;
+    private readonly TextBlock overlay, loadingText, endMapsNote;
     private readonly ProgressBar loadingProgress;
     private readonly Border viewFrame;
     public readonly PlacementBar Bar;
@@ -69,6 +69,11 @@ public sealed class MapScreen : Grid
         Search.TextChanged += (_, _) => FillList();
         DockPanel.SetDock(Search, Dock.Top);
         left.Children.Add(Search);
+        // Why END's official maps are missing (no EndMaps.big next to END.exe nor next to the editor).
+        endMapsNote = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 11, Foreground = Brushes.DarkOrange,
+                                      Margin = new Thickness(0, 0, 0, 6), Visibility = Visibility.Collapsed }.Id("maps.endMapsNote");
+        DockPanel.SetDock(endMapsNote, Dock.Top);
+        left.Children.Add(endMapsNote);
         List = new ListBox().Id("maps.list");
         VirtualizingPanel.SetIsVirtualizing(List, true);
         List.ItemTemplate = (DataTemplate)System.Windows.Markup.XamlReader.Parse("""
@@ -189,6 +194,8 @@ public sealed class MapScreen : Grid
     {
         var search = Search.Text.Trim();
         var selected = (List.SelectedItem as MapEntry)?.Item.Path;
+        endMapsNote.Text = editor.Status.EndMapsNote;
+        endMapsNote.Visibility = editor.Status.EndMapsNote.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         var shown = editor.Maps.Where(m => search.Length == 0 || m.Name.Contains(search, StringComparison.OrdinalIgnoreCase))
             .Select(m => new MapEntry(m)).ToList();
         // The open map stays selected without opening it again.

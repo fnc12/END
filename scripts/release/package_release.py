@@ -5,8 +5,8 @@
     package_release.py macos   --app <game .app> --end-maps <EndMaps.big> --out <dist>
     package_release.py linux   --flatpak <END.flatpak> --out <dist>
     package_release.py macos-sign <app> [<app> ...]
-    package_release.py editor-windows --editor <folder> --out <dist>
-    package_release.py editor-macos   --app <END Editor.app> --out <dist>
+    package_release.py editor-windows --editor <folder> [--end-maps <EndMaps.big>] --out <dist>
+    package_release.py editor-macos   --app <END Editor.app> [--end-maps <EndMaps.big>] --out <dist>
     package_release.py editor-linux   --flatpak <END-Editor.flatpak> --out <dist>
     package_release.py sums    <dist>
     package_release.py check   <package archive>
@@ -36,6 +36,8 @@ notarized and stapled like END.app (ad hoc without the certificate).
 editor-linux: --flatpak is the bundle of scripts/build/linux/build-editor-flatpak.sh (studio.fnc.END.Editor). The
 package is END-Editor-<version>-linux-x86_64.tar.gz with one folder END-Editor-<version>/:
 END-Editor-<version>.flatpak, install.sh, README.txt, VERSION.txt, LICENSE.txt.
+--end-maps: END's official maps (the game's EndMaps.big) in the editor too, next to END Editor.exe and in
+END Editor.app's Contents/Resources: the editor lists them before the player chose END for Play.
 The editor packages hold no game data either: the editor opens the folder it used last, else the one END remembers in
 its Settings.ini, else the ones it finds, else it asks where Zero Hour is.
 sums: SHA256SUMS.txt over the packages in <dist> (the game's and the editor's).
@@ -70,11 +72,11 @@ README_DIR = os.path.join(HERE, "readme")
 MAP_NAME = "Straight to Hormuz"
 MAP_ENTRY = "Maps\\%s\\%s.endmap" % (MAP_NAME, MAP_NAME)
 BUNDLE_ID = "studio.fnc.end"
-# END @feature fnc12 10/12/2026 END's own icon "A1" (the graphite shield): END.exe carries GAME_ICON_WINDOWS
+# END's own icon "A1" (the graphite shield): END.exe carries GAME_ICON_WINDOWS
 # (GeneralsMD/Code/Main/RTS.RC), END.app carries GAME_ICON_MACOS (scripts/build/macos/bundle-macos-zh.sh).
 GAME_ICON_WINDOWS = os.path.join(ROOT, "GeneralsMD", "Code", "Main", "end-game.ico")
 GAME_ICON_MACOS = os.path.join(ROOT, "assets", "end-game", "end-game.icns")
-# END @feature fnc12 14/12/2026 The END Editor's packages next to the game's (docs/HOWTO/END-RELEASE.md).
+# The END Editor's packages next to the game's (docs/HOWTO/END-RELEASE.md).
 EDITOR_NAME = "END Editor"
 EDITOR_APP = "END Editor.app"
 EDITOR_EXE = "END Editor.exe"
@@ -731,6 +733,9 @@ def package_editor_windows(args):
                 copy_tree(source, os.path.join(folder, entry))
             else:
                 shutil.copy2(source, os.path.join(folder, entry))
+        if args.end_maps:
+            check_end_maps(args.end_maps)
+            shutil.copy2(args.end_maps, os.path.join(folder, "EndMaps.big"))
         editor_files(folder, version, commit, "windows", "\r\n")
         os.makedirs(args.out, exist_ok=True)
         archive = os.path.join(args.out, "%s-windows-x64.zip" % name)
@@ -767,6 +772,9 @@ def package_editor_macos(args):
         minimum_text = "%d.%d" % minimum
         minimum_name = "macOS %d %s" % (minimum[0], MACOS_NAMES.get(minimum[0], "")) if minimum[1] == 0 else "macOS " + minimum_text
         resources = os.path.join(app, "Contents", "Resources")
+        if args.end_maps:
+            check_end_maps(args.end_maps)
+            shutil.copy2(args.end_maps, os.path.join(resources, "EndMaps.big"))
         write_text(os.path.join(resources, "VERSION.txt"), version_text(version, commit, EDITOR_NAME) + "\n")
         plist_path = os.path.join(app, "Contents", "Info.plist")
         with open(plist_path, "rb") as stream:
@@ -1035,6 +1043,8 @@ def check_editor_unpacked(archive, unpacked, names, problems):
         problems.append("no README.txt")
     for name in names:
         lower = name.lower()
+        if os.path.basename(lower) == "endmaps.big":
+            continue  # END's official maps (--end-maps), END's own, not EA's
         if lower.endswith(".big") or lower.endswith(".map") or os.path.basename(lower) in ("binkw32.dll", "mss32.dll"):
             problems.append("%s is game data, the player's own game has it" % name)
     if "windows" in archive:
@@ -1154,7 +1164,7 @@ def check_package(archive):
             applications = os.path.join(unpacked, "Applications")
             if not os.path.islink(applications) or os.readlink(applications) != "/Applications":
                 problems.append("no Applications link in the disk image")
-            # END @feature fnc12 10/12/2026 The game itself asks where Zero Hour is: no helper in the image.
+            # The game itself asks where Zero Hour is: no helper in the image.
             if os.path.exists(os.path.join(unpacked, "Get Zero Hour data.command")):
                 problems.append("Get Zero Hour data.command is back in the disk image")
             (check_editor_unpacked if is_editor_package(archive) else check_unpacked)(archive, unpacked, names, problems)
@@ -1205,6 +1215,8 @@ def main():
     editor_macos.add_argument("--app", required=True)
     editor_linux = commands.add_parser("editor-linux")
     editor_linux.add_argument("--flatpak", required=True)
+    for command in (editor_windows, editor_macos):
+        command.add_argument("--end-maps")
     for command in (editor_windows, editor_macos, editor_linux):
         command.add_argument("--out", required=True)
     macos_sign = commands.add_parser("macos-sign")

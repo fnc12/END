@@ -1,4 +1,4 @@
-# END @build fnc12 10/12/2026 The END Editor for Linux (Editor/linux, gtkmm-4), a Flatpak of its own like the
+# The END Editor for Linux (Editor/linux, gtkmm-4), a Flatpak of its own like the
 # macOS and Windows editors are apps of their own next to the game. The GNOME runtime brings GTK 4 (51: GTK 4.24, GLib
 # 2.90); the C++ bindings of those versions (libsigc++, glibmm, cairomm, pangomm, gtkmm) and glm are built here. The editor reads the player's game data (the
 # same places the END Flatpak looks), writes maps into the game's user Maps folder (the END Flatpak's data folder, or
@@ -144,6 +144,8 @@ modules:
           -DEND_NLOHMANN_JSON_SOURCE_DIR=/run/build/end-editor/nlohmann-json-src
       - cmake --build build-flatpak --target end-editor -j "${FLATPAK_BUILDER_N_JOBS:-4}"
       - install -Dm755 build-flatpak/end-editor /app/bin/end-editor
+      # END's official maps next to the editor (the game's EndMaps.big from release-input/): listed with no game chosen.
+      - if [ -f release-input/EndMaps.big ]; then install -Dm644 release-input/EndMaps.big /app/bin/EndMaps.big; fi
       - install -Dm755 flatpak/end-editor-launcher.sh /app/bin/end-editor-launcher.sh
       - install -Dm755 flatpak/end-editor-play.sh /app/bin/end-editor-play.sh
       - install -Dm644 flatpak/studio.fnc.END.Editor.desktop /app/share/applications/studio.fnc.END.Editor.desktop

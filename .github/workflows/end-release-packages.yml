@@ -1,11 +1,11 @@
 name: END Release Packages
 
-# END @build fnc12 08/12/2026 The player packages of one commit for Windows, macOS and Linux, all with the same
+# The player packages of one commit for Windows, macOS and Linux, all with the same
 # version ("END <end-version.txt> (<commit>)"), kept as this run's artifacts with their SHA-256 sums
 # (docs/HOWTO/END-RELEASE.md). Manual only. It publishes nothing: no release, no tag, no upload anywhere else; the
 # owner decides when and where the packages go.
 #
-# END @build fnc12 11/12/2026 Windows only now (the owner's decision: GitHub Actions runs no Linux or macOS job).
+# Windows only now (the owner's decision: GitHub Actions runs no Linux or macOS job).
 # The macOS (.dmg, Developer ID, notarized) and Linux (Flatpak) packages are not made here any more; their package
 # check runs in END's own CI (.woodpecker/macos.yaml, "release-package-check"). The maps are built on the gaming PC.
 #
@@ -20,10 +20,11 @@ name: END Release Packages
 # - windows (GitHub-hosted): END-<v>-windows-x86.zip from the signed (or unsigned) runtime.
 # - editor-windows (GitHub-hosted): END-Editor-<v>-windows-x64.zip, the END Editor (Editor/windows/build.ps1:
 #   the C++ core with MSVC x64 and the WPF client published self-contained, no .NET install needed). Not signed yet:
-#   SignPath's artifact configuration signs END.exe only.
+#   SignPath's artifact configuration signs END.exe only. It brings the maps' EndMaps.big too (next to END Editor.exe),
+#   so the editor lists END's official maps before the player chose END.exe for Play.
 # - sums: SHA256SUMS.txt over the packages (the game's and the editor's), and one artifact with everything.
 #
-# END @build fnc12 14/12/2026 The END Editor's Windows package next to the game's (docs/HOWTO/END-RELEASE.md).
+# The END Editor's Windows package next to the game's (docs/HOWTO/END-RELEASE.md).
 #
 # windows_unsigned_only: a build check of the Windows game and editor alone (version, windows-build, editor-windows):
 # no maps, no signing request, no game package, no sums.
@@ -263,7 +264,9 @@ jobs:
 
   editor-windows:
     name: END Editor, Windows x64 (package)
-    needs: version
+    needs: [version, maps]
+    # windows_unsigned_only builds no maps: the editor is packaged without them then.
+    if: ${{ !cancelled() && needs.version.result == 'success' && (needs.maps.result == 'success' || inputs.windows_unsigned_only) }}
     runs-on: windows-2022
     timeout-minutes: 60
     steps:
@@ -285,8 +288,17 @@ jobs:
           $info = (Get-Item "editor-app\END Editor.exe").VersionInfo
           Write-Output "ProductVersion '$($info.ProductVersion)', FileVersion '$($info.FileVersion)'"
           "{0:N1} MB in {1} files" -f ((Get-ChildItem editor-app -Recurse -File | Measure-Object Length -Sum).Sum / 1MB), (Get-ChildItem editor-app -Recurse -File).Count
+      - uses: actions/download-artifact@v7
+        if: ${{ needs.maps.result == 'success' }}
+        with:
+          name: end-maps
+          path: release-input
       - name: Package
-        run: python -I scripts/release/package_release.py --commit ${{ needs.version.outputs.sha }} editor-windows --editor editor-app --out dist
+        shell: bash
+        run: |
+          maps=()
+          if [[ -f "${END_MAPS}" ]]; then maps=(--end-maps "${END_MAPS}"); fi
+          python -I scripts/release/package_release.py --commit ${{ needs.version.outputs.sha }} editor-windows --editor editor-app "${maps[@]}" --out dist
       - uses: actions/upload-artifact@v7
         with:
           name: package-editor-windows

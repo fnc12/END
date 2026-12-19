@@ -2722,6 +2722,14 @@ struct MapBrowser: View {
                 .tag(item.id)
                 .accessibilityIdentifier("maps.item." + item.name)
             }
+            .safeAreaInset(edge: .top) {
+                // Why END's official maps are missing (no EndMaps.big in END.app nor in the editor).
+                if !editor.status.endMapsNote.isEmpty {
+                    Text(editor.status.endMapsNote).font(.caption).foregroundStyle(.orange)
+                        .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 8)
+                        .accessibilityIdentifier("maps.endMapsNote")
+                }
+            }
             .searchable(text: $search, placement: .sidebar, prompt: "Map name")
             .navigationSplitViewColumnWidth(min: 200, ideal: 260)
             .onChange(of: selection) { _, id in

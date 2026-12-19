@@ -7,7 +7,8 @@
  * the client opens its own read connection and reads it each tick. Tables:
  *   status  (one row, id = 1): state ("idle" | "loading" | "ready" | "error"), message, game_dir,
  *           object_count, revision (grows by one on every change, so a client can skip re-reading),
- *           map_list_revision (grows when only the maps table was listed again)
+ *           map_list_revision (grows when only the maps table was listed again), end_maps_note (why
+ *           maps has none of END's official maps, "" when it has them)
  *   objects: one row per object template of the opened game
  *   warnings: problems found while reading the game data
  *   model   (one row, id = 1): the model in the preview: name, state, message, revision,
@@ -17,8 +18,9 @@
  *           normal, uv, uint32 bone), indices (uint32 triangle list), hidden, two_sided, blend,
  *           house_color
  *   model_bones, model_textures (RGBA8, rows top to bottom), model_animations
- *   maps    : the maps of the opened game (archives and loose Maps folders) and of the user maps
- *           folder (maps.user): path, name, source
+ *   maps    : the maps of the opened game (.map and .endmap in its archives and loose Maps folders),
+ *           END's official maps (the EndMaps*.big next to the game app Play starts, play.app) and
+ *           the maps of the user maps folder (maps.user): path, name, source
  *   map     (one row, id = 1): the open map: path, name, state, message, revision, progress (0..1
  *           while it is "loading": it and the message change without a new revision), size, border,
  *           playable area, lighting, heights, object/model counts, model_revision (grows while
@@ -56,6 +58,9 @@
  *                                     map (.endmap: its chunks, map.ini and strings are inside it)
  *   "maps.user\t<folder>"             the game's user Maps folder (<folder>/<name>/<name>.map), listed
  *                                     in maps; send it before game.open or any time after
+ *   "maps.end\t<folder>"              the editor's own folder with END's official maps (EndMaps*.big),
+ *                                     listed in maps when the game Play starts has none next to it;
+ *                                     send it before game.open or any time after
  *   "map.place\t<template>\t<x>\t<y>\t<angle>\t<team>"   a new object on the ground (world units,
  *                                     radians), owned by a team (map_players.team)
  *   "map.move\t<id>\t<x>\t<y>", "map.rotate\t<id>\t<angle>", "map.delete\t<id>"   (map_objects ids)

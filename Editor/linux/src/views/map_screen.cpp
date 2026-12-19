@@ -41,6 +41,12 @@ namespace end_editor::client {
         this->searchEntry.signal_search_changed().connect(sigc::mem_fun(*this, &MapScreen::fillList));
         this->left.set_margin(6);
         this->left.append(this->searchEntry);
+        this->endMapsNote.set_name("maps.endMapsNote");
+        this->endMapsNote.set_wrap(true);
+        this->endMapsNote.set_xalign(0);
+        this->endMapsNote.add_css_class("warning");
+        this->endMapsNote.set_visible(false);
+        this->left.append(this->endMapsNote);
         this->list.set_name("maps.list");
         this->list.set_selection_mode(Gtk::SelectionMode::SINGLE);
         this->list.signal_row_selected().connect([this](Gtk::ListBoxRow* row) {
@@ -240,6 +246,9 @@ namespace end_editor::client {
     }
 
     void MapScreen::fillList() {
+        const auto& note = this->editorModel.statusRow.endMapsNote;
+        this->endMapsNote.set_text(note);
+        this->endMapsNote.set_visible(!note.empty());
         const std::string search = this->searchEntry.get_text();
         std::string selected;
         if (auto* row = this->list.get_selected_row()) {

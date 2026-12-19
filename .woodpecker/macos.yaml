@@ -214,7 +214,8 @@ steps:
       - cd "$${END_CI_ROOT}/END"
       - if [ ! -d "build/editor-macos/END Editor.app" ]; then echo 'no editor build, skipped'; exit 0; fi
       - release="$${END_CI_ROOT}/editor-release" && rm -rf "$${release}" && mkdir -p "$${release}"
-      - python3 -I scripts/release/package_release.py editor-macos --app "build/editor-macos/END Editor.app" --out "$${release}/dist"
+      # END's official maps in the editor too (release-package-check built them), as the release packs them.
+      - maps="$${END_CI_ROOT}/release/EndMaps.big"; if [ -f "$${maps}" ]; then set -- --end-maps "$${maps}"; fi; python3 -I scripts/release/package_release.py editor-macos --app "build/editor-macos/END Editor.app" "$$@" --out "$${release}/dist"
       - ls -l "$${release}/dist"
     when:
       - event: [push, manual]

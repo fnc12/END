@@ -63,6 +63,11 @@ namespace end_editor::commands {
     struct SetUserMaps {
         std::string folder;
     };
+    // "maps.end[\t<folder>]": the editor's own folder with END's official maps (EndMaps*.big, the
+    // release puts the game's copy there too), "" none; the copy next to the game Play starts wins
+    struct SetEndMaps {
+        std::string folder;
+    };
     // "map.save\t<file>": an END map; the file's name ends in .endmap (an EA .map is never written)
     struct SaveMap {
         std::string file;
@@ -358,6 +363,7 @@ namespace end_editor::commands {
                                  OpenMap,
                                  NewMap,
                                  SetUserMaps,
+                                 SetEndMaps,
                                  SaveMap,
                                  SaveMapAs,
                                  PlayMap,

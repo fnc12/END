@@ -802,6 +802,9 @@ namespace end_editor::commands {
         if (name == "maps.user") {
             return Command{SetUserMaps{std::string(arguments[0])}};
         }
+        if (name == "maps.end") {
+            return Command{SetEndMaps{std::string(arguments[0])}};
+        }
         if (name == "map.save") {
             if (arguments[0].empty()) {
                 return fail("error:missing_argument");

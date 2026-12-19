@@ -41,31 +41,55 @@ namespace end_editor {
                 }
             }
 
-            std::vector<std::filesystem::path> archivePaths;
-            for (const auto& item: std::filesystem::directory_iterator(folder, ec)) {
-                if (item.is_regular_file(ec) && normalizeArchivePath(item.path().extension().string()) == ".big") {
-                    archivePaths.push_back(item.path());
-                }
-            }
-            std::sort(archivePaths.begin(), archivePaths.end(), [](const auto& a, const auto& b) {
-                return normalizeArchivePath(a.filename().string()) < normalizeArchivePath(b.filename().string());
-            });
-            for (const auto& path: archivePaths) {
-                std::string archiveError;
-                auto archive = BigArchive::open(path, archiveError);
-                if (!archive) {
-                    warnings.push_back(path.filename().string() + ": " + archiveError);
-                    continue;
-                }
-                const int index = int(this->archives.size());
-                const auto& entries = archive->entries();
-                for (std::size_t i = 0; i < entries.size(); ++i) {
-                    this->add(entries[i].path, Source{index, i, {}, {}});
-                }
-                this->archives.push_back(std::move(*archive));
-            }
+            this->addArchivesOf(folder, "", warnings);
         }
         return true;
+    }
+
+    void GameFiles::mountArchives(const std::vector<std::filesystem::path>& folders,
+                                  std::string_view namePrefix,
+                                  std::vector<std::string>& warnings) {
+        this->archives.clear();
+        this->sources.clear();
+        this->shadowed.clear();
+        std::error_code ec;
+        for (const auto& folder: folders) {
+            if (std::filesystem::is_directory(folder, ec)) {
+                this->addArchivesOf(folder, namePrefix, warnings);
+            }
+        }
+    }
+
+    void GameFiles::addArchivesOf(const std::filesystem::path& folder,
+                                  std::string_view namePrefix,
+                                  std::vector<std::string>& warnings) {
+        std::error_code ec;
+        std::vector<std::filesystem::path> archivePaths;
+        for (const auto& item: std::filesystem::directory_iterator(folder, ec)) {
+            if (!item.is_regular_file(ec) || normalizeArchivePath(item.path().extension().string()) != ".big") {
+                continue;
+            }
+            if (normalizeArchivePath(item.path().filename().string()).rfind(namePrefix, 0) == 0) {
+                archivePaths.push_back(item.path());
+            }
+        }
+        std::sort(archivePaths.begin(), archivePaths.end(), [](const auto& a, const auto& b) {
+            return normalizeArchivePath(a.filename().string()) < normalizeArchivePath(b.filename().string());
+        });
+        for (const auto& path: archivePaths) {
+            std::string archiveError;
+            auto archive = BigArchive::open(path, archiveError);
+            if (!archive) {
+                warnings.push_back(path.filename().string() + ": " + archiveError);
+                continue;
+            }
+            const int index = int(this->archives.size());
+            const auto& entries = archive->entries();
+            for (std::size_t i = 0; i < entries.size(); ++i) {
+                this->add(entries.at(i).path, Source{index, i, {}, {}});
+            }
+            this->archives.push_back(std::move(*archive));
+        }
     }
 
     bool GameFiles::exists(std::string_view path) const {

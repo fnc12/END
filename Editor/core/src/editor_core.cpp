@@ -186,6 +186,14 @@ namespace end_editor {
         return "";
     }
 
+    std::string EditorCore::accept(commands::SetEndMaps&& command) {
+        this->endMapsFolder = std::move(command.folder);
+        if (this->loader) {
+            this->jobs.push_back(ListMaps{});
+        }
+        return "";
+    }
+
     bool EditorCore::hasMap() const {
         return this->document || this->queued<commands::OpenMap, NewMap>();
     }
@@ -416,6 +424,8 @@ namespace end_editor {
                                                        return true;
                                                    },
                                                    [this](const ListMaps&) {
+                                                       std::vector<std::string> warnings;  // listed on game.open
+                                                       this->mountEndMaps(warnings);
                                                        this->relistMaps();
                                                        return true;
                                                    },
@@ -452,6 +462,7 @@ namespace end_editor {
         row.revision = ++this->revision;
         row.mapListRevision = this->mapListRevision;
         row.textureSwatchRevision = this->textureSwatchRevision;
+        row.endMapsNote = this->endMapsNote;
         this->storage->replace(row);
     }
 
@@ -473,6 +484,7 @@ namespace end_editor {
         this->loader.reset();
         this->model = end_model::LoadedModel{};
         auto scan = scanGameData(folders, this->files);
+        this->mountEndMaps(scan.warnings);
         const auto& gameDir = command.folder;
         this->storage->transaction([&] {
             this->storage->remove_all<ObjectRow>();
@@ -753,23 +765,33 @@ namespace end_editor {
 
     void EditorCore::listMaps() {
         MapListRow row;  // one row for every map: its strings keep their buffers
-        this->files.forEachPath([&](const std::string& path) {
-            if (path.rfind("maps/", 0) != 0 || path.size() <= 4 || path.compare(path.size() - 4, 4, ".map") != 0) {
-                return;
-            }
-            row.path = path;
-            const auto original = this->files.originalPath(path);
-            // "Maps/Alpine Assault/Alpine Assault.map" -> "Alpine Assault"
-            const auto slash = original.rfind('/');
-            const auto folderStart = original.rfind('/', slash == std::string::npos || slash == 0 ? 0 : slash - 1);
-            if (slash == std::string::npos || folderStart == std::string::npos || folderStart >= slash) {
-                row.name = original;
-            } else {
-                row.name.assign(original, folderStart + 1, slash - folderStart - 1);
-            }
-            row.source = this->files.sourceOf(path);
-            this->storage->insert(row);
-        });
+        // END's official maps first: the game mounts END's archives over the game data, so a path in
+        // both is END's.
+        for (const GameFiles* gameFiles: {&this->endMapFiles, &this->files}) {
+            gameFiles->forEachPath([&](const std::string& path) {
+                // Paths are in lower case: EA's .map and END's .endmap (the official maps of EndMaps.big).
+                const bool mapFile = path.ends_with(".map") || path.ends_with(end_map::Format::extension);
+                if (!path.starts_with("maps/") || !mapFile) {
+                    return;
+                }
+                if (gameFiles == &this->files && this->endMapFiles.exists(path)) {
+                    return;
+                }
+                row.path = path;
+                const auto original = gameFiles->originalPath(path);
+                // "Maps/Alpine Assault/Alpine Assault.map" -> "Alpine Assault"
+                const auto slash = original.rfind('/');
+                const auto folderStart =
+                    original.rfind('/', slash == std::string::npos || slash == 0 ? 0 : slash - 1);
+                if (slash == std::string::npos || folderStart == std::string::npos || folderStart >= slash) {
+                    row.name = original;
+                } else {
+                    row.name.assign(original, folderStart + 1, slash - folderStart - 1);
+                }
+                row.source = gameFiles->sourceOf(path);
+                this->storage->insert(row);
+            });
+        }
         // The game's user maps: Maps/<name>/<name>.map (MapCache::loadMapsFromDisk), opened by
         // their path on disk.
         std::error_code error;
@@ -802,13 +824,45 @@ namespace end_editor {
         }
     }
 
+    std::vector<std::filesystem::path> EditorCore::endArchiveFolders() const {
+        const auto app = this->play.app.empty() ? this->defaultGameApp() : this->play.app;
+        const auto program = programForApp(app);
+        if (program.empty()) {
+            return {};
+        }
+        std::vector<std::filesystem::path> folders{std::filesystem::path(program).parent_path()};
+        std::error_code error;
+        if (std::filesystem::is_directory(std::filesystem::path(app), error)) {
+            folders.push_back(std::filesystem::path(app) / "Contents" / "Resources");  // END.app
+        }
+        return folders;
+    }
+
+    void EditorCore::mountEndMaps(std::vector<std::string>& warnings) {
+        auto folders = this->endArchiveFolders();
+        if (!this->endMapsFolder.empty()) {
+            folders.emplace_back(this->endMapsFolder);
+        }
+        this->endMapFiles.mountArchives(folders, "endmaps", warnings);
+        bool found = false;
+        this->endMapFiles.forEachPath([&found](const std::string& path) {
+            found = found || path.starts_with("maps/");
+        });
+        const auto app = this->play.app.empty() ? this->defaultGameApp() : this->play.app;
+        this->endMapsNote = found ? std::string()
+                                  : "END's official maps are not listed: no EndMaps.big next to the game Play starts (" +
+                                        app + ") nor next to the editor (" + this->endMapsFolder +
+                                        "). Choose END in the Play settings.";
+    }
+
     void EditorCore::relistMaps() {
         this->storage->transaction([&] {
             this->storage->remove_all<MapListRow>();
             this->listMaps();
             // Only the list changed: the status revision stays (a client re-reads everything on it).
             using namespace sqlite_orm;
-            this->storage->update_all(set(c(&StatusRow::mapListRevision) = ++this->mapListRevision),
+            this->storage->update_all(set(c(&StatusRow::mapListRevision) = ++this->mapListRevision,
+                                          c(&StatusRow::endMapsNote) = this->endMapsNote),
                                       where(c(&StatusRow::id) == 1));
             return true;
         });
@@ -822,13 +876,15 @@ namespace end_editor {
     }
 
     void EditorCore::runOpenMap(const std::string& path) {
-        // A game path ("maps/x/x.map") or a .map file anywhere on disk.
+        // A game path ("maps/x/x.map", "maps/x/x.endmap") or a map file anywhere on disk.
         std::string bytes;
         std::string name;
         const auto normalized = normalizeArchivePath(path);
-        if (this->files.exists(normalized)) {
-            this->files.read(normalized, bytes);
-            name = std::filesystem::path(this->files.originalPath(normalized)).stem().string();
+        // END's official maps first, as listed (listMaps).
+        const GameFiles* gameFiles = this->endMapFiles.exists(normalized) ? &this->endMapFiles : &this->files;
+        if (gameFiles->exists(normalized)) {
+            gameFiles->read(normalized, bytes);
+            name = std::filesystem::path(gameFiles->originalPath(normalized)).stem().string();
         } else {
             std::ifstream file(std::filesystem::path(path), std::ios::binary);
             if (!file) {
@@ -1590,6 +1646,9 @@ namespace end_editor {
         auto error =
             std::visit(Overloaded{[this](const commands::SetPlayApp& app) {
                                       this->play.app = app.app;  // "" goes back to the default
+                                      if (this->loader) {
+                                          this->jobs.push_back(ListMaps{});  // that game's official maps
+                                      }
                                       return std::string();
                                   },
                                   [this](const commands::SetPlayFaction& faction) {

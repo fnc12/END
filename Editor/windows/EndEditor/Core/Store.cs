@@ -35,8 +35,10 @@ public sealed record ObjectItem(long Id, string Name, string Definition, string 
 
 /// TextureSwatchRevision grows once the swatches of terrain_textures were written (after the game opened): the
 /// texture palette is read again.
+/// EndMapsNote: why the map list has none of END's official maps ("" when it has them).
 public record struct CoreStatus(string State, string Message, string GameDir, long ObjectCount, long Revision,
-                                long MapListRevision, long ObjectsRevision, long TextureSwatchRevision = -1)
+                                long MapListRevision, long ObjectsRevision, long TextureSwatchRevision = -1,
+                                string EndMapsNote = "")
 {
     public static CoreStatus Initial => new("idle", "", "", 0, -1, 0, -1);
 }
@@ -313,11 +315,12 @@ public sealed partial class StoreReader : IDisposable
     {
         CoreStatus? result = null;
         Rows("""
-             SELECT state, message, game_dir, object_count, revision, map_list_revision, objects_revision, texture_swatch_revision
+             SELECT state, message, game_dir, object_count, revision, map_list_revision, objects_revision, texture_swatch_revision,
+                    end_maps_note
              FROM status WHERE id = 1
              """,
              r => result = new CoreStatus(Text(r, 0), Text(r, 1), Text(r, 2), r.GetInt64(3), r.GetInt64(4), r.GetInt64(5),
-                                          r.GetInt64(6), r.GetInt64(7)));
+                                          r.GetInt64(6), r.GetInt64(7), Text(r, 8)));
         return result;
     }
 

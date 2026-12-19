@@ -52,6 +52,7 @@ struct CoreStatus: Equatable {
     var mapListRevision: Int64 = 0
     var objectsRevision: Int64 = 0
     var textureSwatchRevision: Int64 = 0  // grows when the palette's swatches (terrain_textures) were all read
+    var endMapsNote = ""  // why the map list has none of END's official maps, "" when it has them
 }
 
 /// Read side of the core's store.
@@ -92,12 +93,12 @@ final class StoreReader {
         var result: CoreStatus?
         rows("""
             SELECT state, message, game_dir, object_count, revision, map_list_revision, objects_revision,
-                   texture_swatch_revision FROM status WHERE id = 1
+                   texture_swatch_revision, end_maps_note FROM status WHERE id = 1
             """) { s in
             result = CoreStatus(state: Self.text(s, 0), message: Self.text(s, 1), gameDir: Self.text(s, 2),
                                 objectCount: sqlite3_column_int64(s, 3), revision: sqlite3_column_int64(s, 4),
                                 mapListRevision: sqlite3_column_int64(s, 5), objectsRevision: sqlite3_column_int64(s, 6),
-                                textureSwatchRevision: sqlite3_column_int64(s, 7))
+                                textureSwatchRevision: sqlite3_column_int64(s, 7), endMapsNote: Self.text(s, 8))
         }
         return result
     }
@@ -657,6 +658,8 @@ final class EditorModel {
 
     func openGame(at path: String) {
         send(editorCommand("maps.user", Self.userMapsFolder(forGame: path).path))
+        // END's official maps come in the editor's bundle too (Contents/Resources/EndMaps.big, the release's copy).
+        if let resources = Bundle.main.resourcePath { send(editorCommand("maps.end", resources)) }
         var command = editorCommand("game.open", path)
         if let base = baseGameDir(for: path), base != path { command = editorCommand("game.open", path, base) }
         send(command) { [weak self] result in

@@ -145,6 +145,7 @@ namespace end_editor {
         std::string accept(commands::OpenMap&& command);
         std::string accept(NewMap&& command);
         std::string accept(commands::SetUserMaps&& command);
+        std::string accept(commands::SetEndMaps&& command);
         std::string accept(commands::SaveMap&& command);
         std::string accept(commands::SaveMapAs&& command);
         std::string accept(commands::PlayMap&& command);
@@ -169,7 +170,15 @@ namespace end_editor {
         void runPlayAnimation(const std::string& name);
         void setMapState(const std::string& path, const std::string& state, const std::string& message);
         void clearMap();
+        // The maps table: END's official maps (endMapFiles), the game's maps (.map and .endmap
+        // under Maps/ of its folders and archives) and the user maps folder's.
         void listMaps();
+        // Where the game Play starts keeps END's own archives (BIGFileSystem::loadEndArchives): its
+        // executable's folder, and for a macOS app bundle Contents/Resources. None without a game app.
+        std::vector<std::filesystem::path> endArchiveFolders() const;
+        // Mounts END's map archives (EndMaps*.big) of endArchiveFolders and then of endMapsFolder into
+        // endMapFiles (the game's copy wins) and writes endMapsNote.
+        void mountEndMaps(std::vector<std::string>& warnings);
         // map.open: reads the file and builds its scene, then writes the store a slice per update
         // (continueOpenMap); the map row is "loading" with its progress until the last slice.
         void runOpenMap(const std::string& path);
@@ -347,6 +356,9 @@ namespace end_editor {
         std::deque<Job> jobs;
         std::int64_t revision = 0;
         GameFiles files;
+        // END's own map archives (EndMaps.big) next to the game Play starts: the official maps the
+        // game lists over the game data's (MapCache::loadEndMapsFromArchives).
+        GameFiles endMapFiles;
         std::unique_ptr<end_model::ModelLoader> loader;
         end_model::LoadedModel model;
 
@@ -423,6 +435,9 @@ namespace end_editor {
         MapEditor::State published;
         std::int64_t publishedSelection = -1;
         std::string userMapsFolder;  // the game's user Maps folder, listed with the game's maps
+        std::string endMapsFolder;  // the editor's own copy of END's official maps (maps.end)
+        // status.end_maps_note: why END's official maps are not listed, "" when they are.
+        std::string endMapsNote;
         std::int64_t mapListRevision = 0;
         std::vector<std::filesystem::path> gameFolders;  // map.save never writes inside them
         std::vector<std::string> factionNames;  // PlayerTemplate.ini's playable factions

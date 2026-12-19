@@ -47,6 +47,9 @@ namespace end_editor {
         // Grows when the swatches of terrain_textures (color, thumbnail) were written: they are read a slice at
         // a time after the game opened, a client reads the texture palette again.
         std::int64_t textureSwatchRevision = 0;
+        // Why the maps table has none of END's official maps (no EndMaps.big next to the game Play
+        // starts nor next to the editor), "" when it has them.
+        std::string endMapsNote;
     };
 
     struct ObjectRow {
@@ -693,7 +696,8 @@ namespace end_editor {
                                        make_column("revision", &StatusRow::revision),
                                        make_column("map_list_revision", &StatusRow::mapListRevision),
                                        make_column("objects_revision", &StatusRow::objectsRevision),
-                                       make_column("texture_swatch_revision", &StatusRow::textureSwatchRevision)),
+                                       make_column("texture_swatch_revision", &StatusRow::textureSwatchRevision),
+                                       make_column("end_maps_note", &StatusRow::endMapsNote)),
                             make_table("objects",
                                        make_column("id", &ObjectRow::id, primary_key().autoincrement()),
                                        make_column("name", &ObjectRow::name),

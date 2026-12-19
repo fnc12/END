@@ -278,6 +278,16 @@ class EditorPackageTest(unittest.TestCase):
         self.assertIn("END Editor %s (012345678) for Windows" % package_release.end_version(), readme)
         self.assertNotIn("{", readme)
 
+    def test_the_windows_package_brings_the_official_maps_when_given(self):
+        # The editor lists END's official maps before the player chose END.exe for Play (the owner's bug of 19/12/2026).
+        end_maps = os.path.join(self.folder, "EndMaps.big")
+        with open(end_maps, "wb") as stream:
+            stream.write(big_archive([package_release.MAP_ENTRY]))
+        result = self.run_script("editor-windows", "--editor", self.editor, "--end-maps", end_maps, "--out", self.out)
+        self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+        with zipfile.ZipFile(self.windows_package()) as archive:
+            self.assertIn("%s/EndMaps.big" % self.name, set(archive.namelist()))
+
     def test_the_windows_package_needs_the_core(self):
         os.remove(os.path.join(self.editor, "end_editor_core_c.dll"))
         result = self.run_script("editor-windows", "--editor", self.editor, "--out", self.out)
