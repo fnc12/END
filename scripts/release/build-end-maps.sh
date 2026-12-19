@@ -38,11 +38,11 @@ build() {  # map name, builder
         echo "taken as built: ${built}"
         return
     fi
-    python3 -I "$2" "${CLI}" "${ZH_DATA}" "${GEN_DATA}" "${WORK}/maps"
+    "${PROJECT_ROOT}/scripts/ci/run-with-timeout.sh" "${EDITOR_TIMEOUT:-1800}" python3 -I "$2" "${CLI}" "${ZH_DATA}" "${GEN_DATA}" "${WORK}/maps"
 }
 build "Straight to Hormuz" "${PROJECT_ROOT}/scripts/qa/maps/hormuz/build_hormuz_map.py"
 build "Bay of Pigs" "${PROJECT_ROOT}/scripts/qa/maps/bay_of_pigs/build_bay_of_pigs_map.py"
-python3 -I "${PROJECT_ROOT}/scripts/qa/maps/pripyat/build_pripyat_map.py" "${CLI}" "${ZH_DATA}" "${GEN_DATA}" "${WORK}/maps"
+"${PROJECT_ROOT}/scripts/ci/run-with-timeout.sh" "${EDITOR_TIMEOUT:-900}" python3 -I "${PROJECT_ROOT}/scripts/qa/maps/pripyat/build_pripyat_map.py" "${CLI}" "${ZH_DATA}" "${GEN_DATA}" "${WORK}/maps"
 for NAME in "${MAPS[@]}"; do
     [[ -s "${WORK}/maps/${NAME}/${NAME}.endmap" ]] || { echo "the map ${NAME} was not written" >&2; exit 1; }
     mkdir -p "${WORK}/archive/Maps/${NAME}"
