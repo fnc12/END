@@ -7,11 +7,11 @@
 # Usage:
 #   ./scripts/qa/maps/run-map-upgrade-image-test-macos.sh [END.app or GeneralsXZH.app] [end-editor-cli]
 #
-# The run (seed 1, -noaudio, 300 frames): at frame 60 the barracks researches the upgrade (-testMapCommand, the click
-# as the control bar sends it): the button is available and shows its picture, and the production queue's entry of
-# the upgrade shows the map.ini's Upgrade ButtonImage too, not DefaultUpgrade's placeholder SCTempDefaultInventory
-# (owner's playtest: a map's upgrade in the queue showed the placeholder); the upgrade costs $100 and is researched by
-# frame 250; the map loads with no INI error.
+# The run (seed 1, -noaudio, 300 frames): at frame 60 the barracks researches the upgrade (-testMapBuild with the
+# upgrade's button, the click as the control bar sends it: MSG_QUEUE_UPGRADE); after the last frame the barracks'
+# production queue (-testMapListObjects) holds the upgrade, still researched (BuildTime 60 s), at its price ($100)
+# and with the picture the control bar's queue shows: the map.ini's Upgrade ButtonImage, not DefaultUpgrade's
+# placeholder SCTempDefaultInventory (owner's playtest: a map's upgrade in the queue showed the placeholder).
 # Logs: logs/map-upgrade-image/. Exit code: number of failed checks.
 #
 # Environment: CNC_GENERALS_ZH_PATH / CNC_GENERALS_PATH (default ~/GeneralsX/GeneralsZH and ~/GeneralsX/Generals),
@@ -57,7 +57,7 @@ barracks_set="$(awk '/^CommandSet AmericaBarracksCommandSet[[:space:]]*$/ { insi
 [[ -n "${barracks_set}" ]] || { echo "no AmericaBarracksCommandSet in CommandSet.ini" >&2; exit 100; }
 grep -q -E '^[[:space:]]*9[[:space:]]*=' <<<"${barracks_set}" && { echo "slot 9 of AmericaBarracksCommandSet is taken" >&2; exit 100; }
 {
-    printf 'Upgrade %s\n  Type = PLAYER\n  BuildTime = 5.0\n  BuildCost = 100\n  ButtonImage = %s\nEnd\n\n' "${UPGRADE}" "${PICTURE}"
+    printf 'Upgrade %s\n  Type = PLAYER\n  BuildTime = 60.0\n  BuildCost = 100\n  ButtonImage = %s\nEnd\n\n' "${UPGRADE}" "${PICTURE}"
     printf 'CommandButton %s\n  Command = PLAYER_UPGRADE\n  Upgrade = %s\n  ButtonImage = %s\n  ButtonBorderType = UPGRADE\nEnd\n\n' \
         "${BUTTON}" "${UPGRADE}" "${PICTURE}"
     printf 'CommandSet AmericaBarracksCommandSet\n%s\n  9 = %s\nEnd\n' "${barracks_set}" "${BUTTON}"
@@ -72,7 +72,7 @@ printf 'etg 1\n' > "${PROFILE}/empty.etg"
   perl -e "alarm ${TIMEOUT_SECONDS}; exec @ARGV" ./run.sh -headless -noaudio \
       -testMap "${USER_MAPS}/${NAME}/${NAME}.endmap" -testMapFrames "${FRAMES}" -testMapSeed 1 \
       -testMapFaction FactionAmerica -testMapStart 1 \
-      -testMapCommand "Barracks,${BUTTON},60;Barracks,${BUTTON},250" ) > "${LOG_DIR}/play.log" 2>&1
+      -testMapBuild "Barracks,${BUTTON},60" -testMapListObjects AmericaBarracks ) > "${LOG_DIR}/play.log" 2>&1
 echo "exit $?" >> "${LOG_DIR}/play.log"
 LOG="${LOG_DIR}/play.log"
 
@@ -80,25 +80,21 @@ fail=0
 check() {  # description, condition (0 = true)
     if [[ "$2" == 0 ]]; then echo "PASS  $1"; else echo "FAIL  $1"; fail=$((fail + 1)); fi
 }
-command_line() {  # frame, object, button
-    grep -a -E "^TEST_MAP command frame=$1 object=$2 button=$3 " "${LOG}" | head -1
-}
 field() {  # line, name
     sed -n -E "s/.* $2=([^ ]+).*/\\1/p" <<<"$1"
 }
-grep -a -E "^TEST_MAP (command|ok|error)|ERROR" "${LOG}" | sed 's/^/  /' | head -20
+grep -a -E "^TEST_MAP (build|list_production|ok|error)|ERROR" "${LOG}" | sed 's/^/  /' | head -20
 
 check "the map ran ${FRAMES} frames" "$(grep -a -q -E "^TEST_MAP ok frames=${FRAMES} " "${LOG}"; echo $?)"
 check "no TEST_MAP error" "$(! grep -a -q "^TEST_MAP error" "${LOG}"; echo $?)"
-upgrade="$(command_line 60 Barracks "${BUTTON}")"
-check "the barracks can research the map's upgrade" "$(test "$(field "${upgrade}" availability)" = available; echo $?)"
-check "the upgrade's button shows its picture (${PICTURE})" "$(test "$(field "${upgrade}" image)" = "${PICTURE}"; echo $?)"
-check "the production queue shows the upgrade's picture too (the map's Upgrade ButtonImage, ${PICTURE}, not DefaultUpgrade's placeholder SCTempDefaultInventory)" \
-    "$(test "$(field "${upgrade}" upgrade_image)" = "${PICTURE}"; echo $?)"
-researched="$(command_line 250 Barracks "${BUTTON}")"
-check "the upgrade costs \$100" "$(test $(( $(field "${upgrade}" money) - $(field "${researched}" money) )) = 100; echo $?)"
-check "the upgrade is researched by frame 250 (the button says cant_afford, as the game says it of an upgrade it has)" \
-    "$(test "$(field "${researched}" availability)" = cant_afford; echo $?)"
+build="$(grep -a -E "^TEST_MAP build frame=60 .* button=${BUTTON} " "${LOG}" | head -1)"
+check "the click on the upgrade's button is taken (upgrade=${UPGRADE} affordable=yes can_make=ok)" \
+    "$(test "$(field "${build}" upgrade)" = "${UPGRADE}" && test "$(field "${build}" affordable)" = yes \
+        && test "$(field "${build}" can_make)" = ok; echo $?)"
+queued="$(grep -a -E "^TEST_MAP list_production .* upgrade=${UPGRADE} " "${LOG}" | head -1)"
+check "the barracks' production queue holds the upgrade at its price (\$100)" "$(test "$(field "${queued}" cost)" = 100; echo $?)"
+check "the production queue shows the upgrade's picture (the map's Upgrade ButtonImage, ${PICTURE}, not DefaultUpgrade's placeholder SCTempDefaultInventory)" \
+    "$(test "$(field "${queued}" image)" = "${PICTURE}"; echo $?)"
 
 echo "Failed checks: ${fail}"
 exit "${fail}"
