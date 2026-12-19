@@ -887,8 +887,7 @@ namespace end_editor {
         std::vector<std::filesystem::path> folders;
         std::error_code error;
         // The default game app only when neither is known (~/GeneralsX/Apps, /Applications/END.app).
-        const auto fallback =
-            this->play.app.empty() && this->endGame.empty() ? this->defaultGameApp() : std::string();
+        const auto fallback = this->play.app.empty() && this->endGame.empty() ? this->defaultGameApp() : std::string();
         for (const auto& app: {this->play.app, this->endGame, fallback}) {
             if (app.empty()) {
                 continue;
