@@ -20,6 +20,9 @@ import sys
 import tempfile
 import time
 
+# The -listMaps run reads every map once: seconds on Windows, a few minutes on a busy Mac; a hung one fails here.
+LIST_MAPS_TIMEOUT_SECONDS = 600
+
 
 def game_command(game):
     if os.path.isdir(game):
@@ -68,8 +71,13 @@ def main():
         if sys.platform.startswith("linux"):
             environment["LD_LIBRARY_PATH"] = library_path(game) + os.pathsep + environment.get("LD_LIBRARY_PATH", "")
         started = time.monotonic()
-        result = subprocess.run(command + ["-listMaps", "-userDataDir", user_data], cwd=cwd, env=environment,
-                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=600)
+        try:
+            result = subprocess.run(command + ["-listMaps", "-userDataDir", user_data], cwd=cwd, env=environment,
+                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=LIST_MAPS_TIMEOUT_SECONDS)
+        except subprocess.TimeoutExpired:
+            # The same line as scripts/ci/run-with-timeout.sh (subprocess.run has killed the game).
+            print(f"TIMEOUT: {' '.join(command)} -listMaps after {LIST_MAPS_TIMEOUT_SECONDS} s", file=sys.stderr)
+            return 124
         seconds = time.monotonic() - started
         output = result.stdout.decode("utf-8", "replace")
         lines = [line for line in output.splitlines() if line.startswith("LIST_MAPS ")]
