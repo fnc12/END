@@ -234,8 +234,6 @@ static PoolSizeRec PoolSizes[] = {
     {"PreorderCreate", 32, 32},
     {"SpecialAbility", 512, 32},
     {"SpecialAbilityUpdate", 512, 32},
-    // END @feature fnc12 17/12/2026 The lying stance of a map's infantry (Pripyat V3's crawl).
-    {"ProneStanceUpdate", 64, 32},
     {"MissileLauncherBuildingUpdate", 32, 32},
     {"SquishCollide", 512, 32},
     {"StructureBody", 512, 64},

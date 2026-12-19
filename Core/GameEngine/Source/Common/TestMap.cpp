@@ -1793,92 +1793,6 @@ void TestMap::sendSelectAndMoveOrders(UnsignedInt frame) {
     fflush(stderr);
 }
 
-// The control bar's CommandAvailability by name, as -testMapCommand prints it.
-static std::string_view commandAvailabilityName(CommandAvailability commandAvailability) {
-    switch (commandAvailability) {
-        case COMMAND_RESTRICTED:
-            return "restricted";
-        case COMMAND_AVAILABLE:
-            return "available";
-        case COMMAND_ACTIVE:
-            return "active";
-        case COMMAND_HIDDEN:
-            return "hidden";
-        case COMMAND_NOT_READY:
-            return "not_ready";
-        case COMMAND_CANT_AFFORD:
-            return "cant_afford";
-    }
-    return "unknown";
-}
-
-void TestMap::sendCommandButtonClicks(UnsignedInt frame) {
-    for (const std::vector<std::string>& order: orderList(s_settings.command)) {
-        if (order.size() != 3 || static_cast<UnsignedInt>(atoi(order.at(2).c_str())) != frame) {
-            continue;
-        }
-        Object* clickedObject =
-            TheScriptEngine != nullptr ? TheScriptEngine->getUnitNamed(AsciiString(order.at(0).c_str())) : nullptr;
-        const CommandButton* commandButton =
-            TheControlBar != nullptr ? TheControlBar->findCommandButton(AsciiString(order.at(1).c_str())) : nullptr;
-        if (clickedObject == nullptr || commandButton == nullptr) {
-            fprintf(stderr,
-                    "TEST_MAP error: -testMapCommand '%s,%s': no such object or command button\n",
-                    order.at(0).c_str(),
-                    order.at(1).c_str());
-            continue;
-        }
-        const Player* clickingPlayer = clickedObject->getControllingPlayer();
-        const CommandAvailability commandAvailability =
-            TheControlBar->getCommandAvailabilityOfObject(*commandButton, *clickedObject);
-        // image=: the button's picture; upgrade_image=: its upgrade's, the one the production queue shows while the
-        // upgrade is researched (ControlBar::populateBuildQueue); "none" when there is none to show, "-" without an
-        // upgrade.
-        const Image* buttonImage = commandButton->getButtonImage();
-        const UpgradeTemplate* buttonUpgradeTemplate = commandButton->getUpgradeTemplate();
-        std::string upgradeImageName = "-";
-        if (buttonUpgradeTemplate != nullptr) {
-            const Image* upgradeImage = buttonUpgradeTemplate->getButtonImage();
-            upgradeImageName = upgradeImage != nullptr ? upgradeImage->getName().str() : "none";
-        }
-        const std::string commandLine = std::format(
-            "TEST_MAP command frame={} object={} button={} availability={} money={} image={} upgrade_image={}\n",
-            frame,
-            order.at(0),
-            order.at(1),
-            commandAvailabilityName(commandAvailability),
-            clickingPlayer != nullptr ? clickingPlayer->getMoney()->countMoney() : 0u,
-            buttonImage != nullptr ? buttonImage->getName().str() : "none",
-            upgradeImageName);
-        fputs(commandLine.c_str(), stderr);
-        if (TheInGameUI != nullptr && clickedObject->getDrawable() != nullptr) {
-            TheInGameUI->deselectAllDrawables();
-            TheInGameUI->selectDrawable(clickedObject->getDrawable());
-        }
-        GameMessage* selection = TheMessageStream->appendMessage(GameMessage::MSG_CREATE_SELECTED_GROUP_NO_SOUND);
-        selection->appendBooleanArgument(TRUE);
-        selection->appendObjectIDArgument(clickedObject->getID());
-        // What ControlBar::processCommandUI sends for the button.
-        const UpgradeTemplate* upgradeTemplate = commandButton->getUpgradeTemplate();
-        const SpecialPowerTemplate* specialPowerTemplate = commandButton->getSpecialPowerTemplate();
-        if (commandButton->getCommandType() == GUI_COMMAND_PLAYER_UPGRADE && upgradeTemplate != nullptr) {
-            GameMessage* message = TheMessageStream->appendMessage(GameMessage::MSG_QUEUE_UPGRADE);
-            message->appendObjectIDArgument(clickedObject->getID());
-            message->appendIntegerArgument(upgradeTemplate->getUpgradeNameKey());
-        } else if (commandButton->getCommandType() == GUI_COMMAND_SPECIAL_POWER && specialPowerTemplate != nullptr) {
-            GameMessage* message = TheMessageStream->appendMessage(GameMessage::MSG_DO_SPECIAL_POWER);
-            message->appendIntegerArgument(specialPowerTemplate->getID());
-            message->appendIntegerArgument(commandButton->getOptions());
-            message->appendObjectIDArgument(INVALID_ID);
-        } else {
-            fprintf(stderr,
-                    "TEST_MAP error: -testMapCommand '%s': only player upgrade and special power buttons\n",
-                    order.at(1).c_str());
-        }
-    }
-    fflush(stderr);
-}
-
 static std::map<std::pair<UnsignedInt, Int>, UnsignedInt> s_lastShotFrames;
 
 void TestMap::printShots(UnsignedInt frame) {
@@ -2006,9 +1920,6 @@ void TestMap::updateOrders() {
     if (s_settings.select.isNotEmpty() || s_settings.move.isNotEmpty()) {
         sendSelectAndMoveOrders(frame);
     }
-    if (s_settings.command.isNotEmpty()) {
-        sendCommandButtonClicks(frame);
-    }
     if (s_settings.shots.isNotEmpty()) {
         printShots(frame);
     }
@@ -2058,16 +1969,12 @@ void TestMap::printTrackedObjects(UnsignedInt frame) {
         if (modelConditions.empty()) {
             modelConditions = "-";
         }
-        // health=: the body's health now (-1: no body), what a damage scalar changed;
-        // name=: the object's script name ("-": none). Both before model_conditions=, which stays the last field.
-        const BodyModuleInterface* trackedBody = object->getBodyModule();
-        const Real health = trackedBody != nullptr ? trackedBody->getHealth() : -1.0f;
         // using_ability=: the object is using a special ability
         // (OBJECT_STATUS_IS_USING_ABILITY: SpecialAbilityUpdate::startPreparation set it, a capture has begun).
         fprintf(stderr,
                 "TEST_MAP track_object frame=%u id=%u template=%s player_name='%s' x=%.1f y=%.1f over_water=%s "
                 "contained=%s passengers=%u team='%s' z=%.1f ground_z=%.1f water_z=%.1f using_ability=%s "
-                "health=%.1f name='%s' model_conditions=%s\n",
+                "model_conditions=%s\n",
                 frame,
                 UnsignedInt(object->getID()),
                 object->getTemplate()->getName().str(),
@@ -2082,11 +1989,7 @@ void TestMap::printTrackedObjects(UnsignedInt frame) {
                 groundZ,
                 waterZ,
                 object->testStatus(OBJECT_STATUS_IS_USING_ABILITY) ? "yes" : "no",
-                health,
-                object->getName().isEmpty() ? "-" : object->getName().str(),
                 modelConditions.c_str());
-        // And the animation it plays now ("TEST_MAP object_animation ...").
-        printObjectAnimations(*object);
     }
     fflush(stderr);
 }

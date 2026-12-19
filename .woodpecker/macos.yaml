@@ -156,8 +156,7 @@ steps:
     when: *game_data_events
 
   # The tech shipyard, "Straight to Hormuz" and "Bay of Pigs": every bug of the owner's playtests has a check there.
-  # "Pripyat V3" (a community map in EndMaps.big): listed in the END Maps tab and played from the archive; its crawl:
-  # a lying unit is crushed by a vehicle as a standing one (the owner's playtest of 18.12).
+  # "Pripyat V3" (a community map in EndMaps.big): listed in the END Maps tab and played from the archive.
   # (19/12/2026) Hormuz and Bay of Pigs as their tests made them (KEEP_MAPS, this run's checkout and editor build) go into
   # EndMaps.big here and in release-package-check (END_MAPS_BUILT): the builders write the same file every time.
   - name: shipyard-and-hormuz
@@ -174,8 +173,7 @@ steps:
       # A game runs its objects' updates in the same order after the shell map as alone (the owner's Bay of Pigs game,
       # 17/12/2026, desynced from its replay).
       - order=0; ./scripts/qa/maps/run-update-order-test-macos.sh "$${END_CI_ROOT}/app/GeneralsXZH.app" || order=$$?
-      - crush=0; ./scripts/qa/maps/run-crawl-crush-test-macos.sh "$${END_CI_ROOT}/app/GeneralsXZH.app" build/editor-cli/end-editor-cli || crush=$$?
-      - exit $$((shipyard + hormuz + bop + pripyat + order + crush))
+      - exit $$((shipyard + hormuz + bop + pripyat + order))
     when:
       - event: [push, manual]
         status: [success, failure]
