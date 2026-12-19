@@ -115,10 +115,17 @@ struct Coord2D;
 //                                  the same fields as last seen and the distance from there to the target's edge, for
 //                                  a test of whether each one reached its target. Read only (END @feature fnc12
 //                                  11/12/2026, the battleship's missiles)
+//   -testMapFirstMap <map>         with -headless: before the test map (and before each replay of -replay), that
+//                                  map (a path as the shell map's, Maps\ShellMapMD\ShellMapMD.map) is loaded, played
+//                                  for two frames as a shell game and cleared, as a played game comes after the shell
+//                                  map: "TEST_MAP first_map ...". The game must then
+//                                  go as without it.
 //   -testMapCrcLog <first>-<last>  with -headless: after each logic frame in that range the logic CRC and its parts,
 //                                  "TEST_MAP frame_crc frame=... crc=... objects=... seed=... partition=... players=...
 //                                  ai=...", and each object's own CRC, "TEST_MAP object_crc frame=... id=... template=...
-//                                  crc=...": where two platforms' simulations first part, and which object parts them
+//                                  crc=...": where two platforms' simulations first part, and which object parts them;
+//                                  Zero Hour: "TEST_MAP update_order frame=... crc=...", the order of the sleepy updates
+//                                  (GameLogic::getUpdateOrderCRC)
 //   -testMapCrcTrace <frame>       with -headless: after that logic frame every value the logic CRC reads, in order,
 //                                  "TEST_MAP crc_trace n=... section=... snapshot=... size=... bytes=...", for a diff of
 //                                  two platforms' runs down to the field (END @feature fnc12 07/12/2026, the
@@ -181,6 +188,7 @@ class TestMap {
         AsciiString attackGround;  // -testMapAttackGround: "name,x,y,frame;..."
         AsciiString shots;  // -testMapShots: "template;template"
         AsciiString projectiles;  // -testMapProjectiles: "template;template"
+        AsciiString firstMap;  // -testMapFirstMap: a map played before the test map, as the shell map is
         Bool realTime;  // -testMapRealTime: headless frames at the game's speed
         AsciiString crcLog;  // -testMapCrcLog: "first-last" frames whose CRCs are printed
         Int crcTraceFrame;  // -testMapCrcTrace: the frame whose CRC is traced (0: none)
@@ -239,6 +247,11 @@ class TestMap {
 
     // -headless: starts the map, runs the frames and returns the exit code.
     static Int runHeadless();
+
+    // -testMapFirstMap: that map loaded and its first frames played as the game plays the
+    // shell map before every game, then cleared (before a test map, and before each replay of -replay); FALSE when it
+    // did not start.
+    static Bool playFirstMap();
 
     // Called by the client once the intro is over (like -loadsave and -loadreplay).
     static void startQueued();

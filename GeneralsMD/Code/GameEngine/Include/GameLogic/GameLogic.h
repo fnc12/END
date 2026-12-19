@@ -72,7 +72,7 @@ class GhostObjectManager;
 class CommandButton;
 enum BuildableStatus CPP_11( : Int);
 
-typedef const CommandButton* ConstCommandButtonPtr;
+using ConstCommandButtonPtr = const CommandButton*;
 
 enum { CRC_CACHED, CRC_RECALC };
 
@@ -132,6 +132,11 @@ class GameLogic : public SubsystemInterface, public Snapshot {
     UnsignedInt getFrame();  ///< Returns the current simulation frame number
     UnsignedInt getCRC(Int mode = CRC_CACHED,
                        AsciiString deepCRCFileName = AsciiString::TheEmptyString);  ///< Returns the CRC
+    // The order the sleepy updates stand in, as a CRC: for each one in turn its
+    // object's ID, its module's place in the object's module list and the frame and phase it is due. A test map's
+    // headless frames print it (Common/TestMap.h, -testMapCrcLog): a test that the order does not depend on what the
+    // process played before the game (the shell map).
+    UnsignedInt getUpdateOrderCRC() const;
 
     void setObjectIDCounter(ObjectID nextObjID) {
         m_nextObjID = nextObjID;
