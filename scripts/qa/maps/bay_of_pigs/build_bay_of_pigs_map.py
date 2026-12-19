@@ -2,11 +2,13 @@
 """Build the skirmish map "Bay of Pigs" (6 players) from nothing, through the END Editor's agent server only.
 
     build_bay_of_pigs_map.py <end-editor-cli> <Zero Hour data> <Generals data> <user Maps folder> [<test scripts.json>]
+    build_bay_of_pigs_map.py <end-editor-cli> <Zero Hour data> <Generals data> <user Maps folder> [--copy <user Maps folder> <test scripts.json>]...
 
 The same workflow as ../hormuz/build_hormuz_map.py (its agent client and helpers are reused): `end-editor-cli --serve`
 with a throwaway store, agent commands only, the map written as <user Maps folder>/Bay of Pigs/Bay of Pigs.endmap
 ("Bay of Pigs (6)" in the skirmish list). With <test scripts.json> a test copy is made (the scripts imported for the
-civilian player). Nothing of the game is written into the repository. Exit code 0 when saved.
+civilian player); with --copy the map is made and then each test copy from it in the same editor session. Nothing
+of the game is written into the repository. Exit code 0 when saved.
 
 Version 2 (the owner's feedback, 13/12/2026: "make the city really like the Bay of Pigs map"): the layout follows Red
 Alert 2 Yuri's Revenge's "Bay of Pigs" itself, traced by hand into the tables below (rectangles of RA2 cells, not the
@@ -1368,13 +1370,7 @@ def build(agent, user_maps, work, test_scripts=None):
                 agent.command("terrain.cliff_texture", "%d,%d" % (x, y))
 
     # 5. The map's own objects (the shipyard and its ships) and strings.
-    with open(os.path.join(SHIPYARD, "map.ini"), encoding="utf-8") as source:
-        map_ini = source.read()
-    test_ini = os.path.splitext(test_scripts)[0] + ".ini" if test_scripts else None
-    if test_ini and os.path.exists(test_ini):
-        with open(test_ini, encoding="utf-8") as source:
-            map_ini += "\n" + source.read()
-    agent.command("map.ini.set", map_ini)
+    agent.command("map.ini.set", hormuz.map_ini_text(test_scripts))
     # (No oil price string: the fixed oil price is not shown on screen.)
     for label, text in hormuz.strings(os.path.join(SHIPYARD, "map.str")):
         agent.command("map.str.set", label, text)
@@ -1493,16 +1489,17 @@ def build(agent, user_maps, work, test_scripts=None):
     subprocess.run([sys.executable, "-I", ADD_MAP_SCRIPTS, "--scb", spec, scb], check=True)
     agent.command("scripts.import", scb)
     if test_scripts:
-        with open(test_scripts, encoding="utf-8") as source:
-            test_spec = {"sideGroups": [{"side": "PlyrCivilian", "group": "Test", "scripts": json.load(source)}]}
-        test_spec_path = os.path.join(work, "test-scripts.json")
-        with open(test_spec_path, "w", encoding="utf-8") as out:
-            json.dump(test_spec, out)
-        test_scb = os.path.join(work, "test-scripts.scb")
-        subprocess.run([sys.executable, "-I", ADD_MAP_SCRIPTS, "--scb", test_spec_path, test_scb], check=True)
-        agent.command("scripts.import", test_scb)
+        hormuz.import_test_scripts(agent, work, test_scripts)
 
     # 10. Checks on what the editor holds, then save.
+    print("map %d x %d; objects: %d civilian buildings, %d props, %d road segments, %d sidewalks" % (
+        SIZE, SIZE, len(city_buildings()), len(nature) + len(lamps), len(road_network_cached()), len(sidewalks())))
+    return save_checked(agent, user_maps, work, team)
+
+
+def save_checked(agent, user_maps, work, team):
+    """Checks on what the editor holds (the shipyards and derricks, all the neutral player's; every model textured),
+    then saves the map as <user_maps>/<NAME>/<NAME>.endmap."""
     placed_shipyards = agent.get("/map/objects?template=EndTechShipyard")["objects"]
     placed_derricks = agent.get("/map/objects?template=TechOilDerrick")["objects"]
     if len(placed_shipyards) != len(shipyards()) or len(placed_derricks) != len(derricks()):
@@ -1513,15 +1510,29 @@ def build(agent, user_maps, work, test_scripts=None):
     untextured = untextured_models(agent, work)
     if untextured:
         raise SystemExit("models drawn without a texture (their largest part has none): %s" % untextured)
-    print("map %d x %d; objects: %d civilian buildings, %d props, %d road segments, %d sidewalks" % (
-        SIZE, SIZE, len(city_buildings()), len(nature) + len(lamps), len(road_network_cached()), len(sidewalks())))
     path = os.path.join(user_maps, NAME, NAME + ".endmap")
     agent.command("map.save", path)
     return path
 
 
+def test_copy(agent, base_path, user_maps, work, test_scripts):
+    """The test copy `build` makes with `test_scripts`, from the map `build` saved without them: the same file, byte
+    for byte (compared for every test copy of run-bay-of-pigs-map-tests-macos.sh on 19/12/2026), as
+    ../hormuz/build_hormuz_map.py's test_copy. A copy with its own waypoints (<test scripts>.waypoints.json: `build`
+    places them among the map's) is built whole instead."""
+    if os.path.exists(os.path.splitext(test_scripts)[0] + ".waypoints.json"):
+        return build(agent, user_maps, work, test_scripts)
+    agent.command("map.open", base_path)
+    if os.path.exists(os.path.splitext(test_scripts)[0] + ".ini"):
+        agent.command("map.ini.set", hormuz.map_ini_text(test_scripts))
+    hormuz.import_test_scripts(agent, work, test_scripts)
+    return save_checked(agent, user_maps, work, hormuz.neutral_team(agent))
+
+
 def main(argv):
-    if len(argv) not in (5, 6):
+    # --copy <user Maps folder> <test scripts.json>, any number of times (as build_hormuz_map.py's).
+    argv, copies = hormuz.copy_arguments(argv)
+    if len(argv) not in (5, 6) or (copies and len(argv) == 6):
         sys.stderr.write(__doc__)
         return 2
     cli, zh_data, generals_data, user_maps = argv[1], argv[2], argv[3], os.path.abspath(argv[4])
@@ -1540,6 +1551,9 @@ def main(argv):
                 time.sleep(0.2)
         path = build(agent, user_maps, work, os.path.abspath(argv[5]) if len(argv) == 6 else None)
         print("saved %s" % path)
+        for copy_maps, test_scripts in copies:
+            os.makedirs(copy_maps, exist_ok=True)
+            print("saved %s" % test_copy(agent, path, copy_maps, work, test_scripts))
     finally:
         server.terminate()
         server.wait()

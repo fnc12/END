@@ -1076,9 +1076,9 @@ Int parseSetDebugLevel(char* args[], int num) {
 Int parseClearDebugLevel(char* args[], int num) {
     if (num > 1) {
         AsciiString val = args[1];
-        for (Int i = 0; i < DEBUG_LEVEL_MAX; ++i) {
-            if (val == TheDebugLevels[i]) {
-                DebugLevelMask &= ~(1 << i);
+        for (Int debugLevel = 0; debugLevel < DEBUG_LEVEL_MAX; ++debugLevel) {
+            if (val == TheDebugLevels[debugLevel]) {
+                DebugLevelMask &= ~(1 << debugLevel);
                 break;
             }
         }
@@ -1346,6 +1346,11 @@ Int parseTestMapProjectiles(char* args[], int num) {
     return parseTestMapSetting(args, num, TestMap::s_settings.projectiles);
 }
 
+// -testMapFirstMap <map> (Common/TestMap.h).
+Int parseTestMapFirstMap(char* args[], int num) {
+    return parseTestMapSetting(args, num, TestMap::s_settings.firstMap);
+}
+
 // END @feature fnc12 15/12/2026 -testMapTrackObjects <frames> (Common/TestMap.h).
 Int parseTestMapTrackObjects(char* args[], int num) {
     if (num > 1) {
@@ -1380,15 +1385,6 @@ Int parseTestMapSelect(char* args[], int num) {
 Int parseTestMapMove(char* args[], int num) {
     if (num > 1) {
         TestMap::s_settings.move = args[1];
-        return 2;
-    }
-    return 1;
-}
-
-// END @feature fnc12 17/12/2026 -testMapCommand <name,button,frame;...> (Common/TestMap.h)
-Int parseTestMapCommand(char* args[], int num) {
-    if (num > 1) {
-        TestMap::s_settings.command = args[1];
         return 2;
     }
     return 1;
@@ -1777,6 +1773,7 @@ static const auto parametersForStartup = std::to_array<CommandLineParam>({
     {"-testMapAttackGround", parseTestMapAttackGround},
     {"-testMapShots", parseTestMapShots},
     {"-testMapProjectiles", parseTestMapProjectiles},
+    {"-testMapFirstMap", parseTestMapFirstMap},
     {"-testMapTrackObjects", parseTestMapTrackObjects},
     {"-testMapRealTime", parseTestMapRealTime},
     {"-testMapMusicScripts", parseTestMapMusicScripts},
@@ -1784,7 +1781,6 @@ static const auto parametersForStartup = std::to_array<CommandLineParam>({
     {"-testMapThen", parseTestMapThen},
     {"-testMapSelect", parseTestMapSelect},
     {"-testMapMove", parseTestMapMove},
-    {"-testMapCommand", parseTestMapCommand},
     {"-testMapAudioLog", parseTestMapAudioLog},
     {"-testMapCrcLog", parseTestMapCrcLog},
     {"-testMapCrcTrace", parseTestMapCrcTrace},

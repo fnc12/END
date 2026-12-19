@@ -94,6 +94,8 @@
 #include <cstdio>
 // END @refactor fnc12 08/12/2026 The standard headers in order.
 #include <cstdlib>
+#include <format>
+#include <iostream>
 #include <map>
 #include <string>
 #include <typeinfo>
@@ -153,8 +155,8 @@ namespace {
     // END @refactor fnc12 07/12/2026 The kind as a std::string_view.
     void printMapName(const MapMetaData& mapMetaData, std::string_view kind) {
         std::string name;
-        for (Int i = 0; i < mapMetaData.m_displayName.getLength(); ++i) {
-            end_map::appendUtf8CodePoint(name, char32_t(mapMetaData.m_displayName.getCharAt(i) & 0xFFFF));
+        for (Int characterIndex = 0; characterIndex < mapMetaData.m_displayName.getLength(); ++characterIndex) {
+            end_map::appendUtf8CodePoint(name, char32_t(mapMetaData.m_displayName.getCharAt(characterIndex) & 0xFFFF));
         }
         // END @feature fnc12 08/12/2026 official=: which of the skirmish list's two lists shows the map (END's own
         // maps of EndMaps.big are official, MapCache::loadEndMapsFromArchives).
@@ -1285,6 +1287,12 @@ static void printFrameCrc() {
                 frame,
                 TheGameLogic->getCRC(CRC_RECALC),
                 sections.c_str());
+#if RTS_ZEROHOUR
+        // The order of the sleepy updates (GameLogic::getUpdateOrderCRC).
+        std::cerr << std::format("TEST_MAP update_order frame={} crc={:08X}\n",
+                                 frame,
+                                 TheGameLogic->getUpdateOrderCRC());
+#endif
         for (Object* object = TheGameLogic->getFirstObject(); object; object = object->getNextObject()) {
             XferCRC xferCRC;
             xferCRC.open("TestMapCrcLog");
@@ -1798,79 +1806,6 @@ void TestMap::sendSelectAndMoveOrders(UnsignedInt frame) {
     fflush(stderr);
 }
 
-// END @feature fnc12 17/12/2026 The control bar's CommandAvailability by name, as -testMapCommand prints it.
-static std::string_view commandAvailabilityName(CommandAvailability commandAvailability) {
-    switch (commandAvailability) {
-        case COMMAND_RESTRICTED:
-            return "restricted";
-        case COMMAND_AVAILABLE:
-            return "available";
-        case COMMAND_ACTIVE:
-            return "active";
-        case COMMAND_HIDDEN:
-            return "hidden";
-        case COMMAND_NOT_READY:
-            return "not_ready";
-        case COMMAND_CANT_AFFORD:
-            return "cant_afford";
-    }
-    return "unknown";
-}
-
-void TestMap::sendCommandButtonClicks(UnsignedInt frame) {
-    for (const std::vector<std::string>& order: orderList(s_settings.command)) {
-        if (order.size() != 3 || static_cast<UnsignedInt>(atoi(order.at(2).c_str())) != frame) {
-            continue;
-        }
-        Object* clickedObject =
-            TheScriptEngine != nullptr ? TheScriptEngine->getUnitNamed(AsciiString(order.at(0).c_str())) : nullptr;
-        const CommandButton* commandButton =
-            TheControlBar != nullptr ? TheControlBar->findCommandButton(AsciiString(order.at(1).c_str())) : nullptr;
-        if (clickedObject == nullptr || commandButton == nullptr) {
-            fprintf(stderr,
-                    "TEST_MAP error: -testMapCommand '%s,%s': no such object or command button\n",
-                    order.at(0).c_str(),
-                    order.at(1).c_str());
-            continue;
-        }
-        const Player* clickingPlayer = clickedObject->getControllingPlayer();
-        const CommandAvailability commandAvailability =
-            TheControlBar->getCommandAvailabilityOfObject(*commandButton, *clickedObject);
-        fprintf(stderr,
-                "TEST_MAP command frame=%u object=%s button=%s availability=%s money=%u\n",
-                frame,
-                order.at(0).c_str(),
-                order.at(1).c_str(),
-                commandAvailabilityName(commandAvailability).data(),
-                clickingPlayer != nullptr ? clickingPlayer->getMoney()->countMoney() : 0u);
-        if (TheInGameUI != nullptr && clickedObject->getDrawable() != nullptr) {
-            TheInGameUI->deselectAllDrawables();
-            TheInGameUI->selectDrawable(clickedObject->getDrawable());
-        }
-        GameMessage* selection = TheMessageStream->appendMessage(GameMessage::MSG_CREATE_SELECTED_GROUP_NO_SOUND);
-        selection->appendBooleanArgument(TRUE);
-        selection->appendObjectIDArgument(clickedObject->getID());
-        // What ControlBar::processCommandUI sends for the button.
-        const UpgradeTemplate* upgradeTemplate = commandButton->getUpgradeTemplate();
-        const SpecialPowerTemplate* specialPowerTemplate = commandButton->getSpecialPowerTemplate();
-        if (commandButton->getCommandType() == GUI_COMMAND_PLAYER_UPGRADE && upgradeTemplate != nullptr) {
-            GameMessage* message = TheMessageStream->appendMessage(GameMessage::MSG_QUEUE_UPGRADE);
-            message->appendObjectIDArgument(clickedObject->getID());
-            message->appendIntegerArgument(upgradeTemplate->getUpgradeNameKey());
-        } else if (commandButton->getCommandType() == GUI_COMMAND_SPECIAL_POWER && specialPowerTemplate != nullptr) {
-            GameMessage* message = TheMessageStream->appendMessage(GameMessage::MSG_DO_SPECIAL_POWER);
-            message->appendIntegerArgument(specialPowerTemplate->getID());
-            message->appendIntegerArgument(commandButton->getOptions());
-            message->appendObjectIDArgument(INVALID_ID);
-        } else {
-            fprintf(stderr,
-                    "TEST_MAP error: -testMapCommand '%s': only player upgrade and special power buttons\n",
-                    order.at(1).c_str());
-        }
-    }
-    fflush(stderr);
-}
-
 static std::map<std::pair<UnsignedInt, Int>, UnsignedInt> s_lastShotFrames;
 
 void TestMap::printShots(UnsignedInt frame) {
@@ -1998,9 +1933,6 @@ void TestMap::updateOrders() {
     if (s_settings.select.isNotEmpty() || s_settings.move.isNotEmpty()) {
         sendSelectAndMoveOrders(frame);
     }
-    if (s_settings.command.isNotEmpty()) {
-        sendCommandButtonClicks(frame);
-    }
     if (s_settings.shots.isNotEmpty()) {
         printShots(frame);
     }
@@ -2050,16 +1982,12 @@ void TestMap::printTrackedObjects(UnsignedInt frame) {
         if (modelConditions.empty()) {
             modelConditions = "-";
         }
-        // END @feature fnc12 17/12/2026 health=: the body's health now (-1: no body), what a damage scalar changed;
-        // name=: the object's script name ("-": none). Both before model_conditions=, which stays the last field.
-        const BodyModuleInterface* trackedBody = object->getBodyModule();
-        const Real health = trackedBody != nullptr ? trackedBody->getHealth() : -1.0f;
         // END @feature fnc12 15/12/2026 using_ability=: the object is using a special ability
         // (OBJECT_STATUS_IS_USING_ABILITY: SpecialAbilityUpdate::startPreparation set it, a capture has begun).
         fprintf(stderr,
                 "TEST_MAP track_object frame=%u id=%u template=%s player_name='%s' x=%.1f y=%.1f over_water=%s "
                 "contained=%s passengers=%u team='%s' z=%.1f ground_z=%.1f water_z=%.1f using_ability=%s "
-                "health=%.1f name='%s' model_conditions=%s\n",
+                "model_conditions=%s\n",
                 frame,
                 UnsignedInt(object->getID()),
                 object->getTemplate()->getName().str(),
@@ -2074,11 +2002,7 @@ void TestMap::printTrackedObjects(UnsignedInt frame) {
                 groundZ,
                 waterZ,
                 object->testStatus(OBJECT_STATUS_IS_USING_ABILITY) ? "yes" : "no",
-                health,
-                object->getName().isEmpty() ? "-" : object->getName().str(),
                 modelConditions.c_str());
-        // END @feature fnc12 17/12/2026 And the animation it plays now ("TEST_MAP object_animation ...").
-        printObjectAnimations(*object);
     }
     fflush(stderr);
 }
@@ -2161,7 +2085,34 @@ Bool TestMap::saveAndLoad() {
     return TRUE;
 }
 
+Bool TestMap::playFirstMap() {
+    TheWritableGlobalData->m_pendingFile = s_settings.firstMap;
+    appendNewGame(TRUE, GAME_SHELL);
+    for (Int i = 0; i < 10 && TheGameLogic->getFrame() < 2 && !TheGameEngine->getQuitting(); ++i) {
+        TheGameClient->updateHeadless();
+        TheMessageStream->propagateMessages();
+        TheGameLogic->UPDATE();
+    }
+    if (!TheGameLogic->isInGame() || TheGameLogic->getFrame() < 2) {
+        std::cerr << std::format("TEST_MAP error: the first map '{}' did not start\n", s_settings.firstMap.str());
+        return FALSE;
+    }
+    Int objects = 0;
+    for (Object* object = TheGameLogic->getFirstObject(); object; object = object->getNextObject()) {
+        ++objects;
+    }
+    std::cerr << std::format("TEST_MAP first_map map='{}' frames={} objects={}\n",
+                             s_settings.firstMap.str(),
+                             TheGameLogic->getFrame(),
+                             objects);
+    TheGameLogic->clearGameData(FALSE);
+    return TRUE;
+}
+
 Int TestMap::runHeadless() {
+    if (s_settings.firstMap.isNotEmpty() && !playFirstMap()) {
+        return 1;
+    }
     if (!start(TRUE)) {
         return 1;
     }

@@ -67,11 +67,6 @@ struct Coord2D;
 //                                  named object at x,y as a click does (MSG_SET_RALLY_POINT through the message
 //                                  stream); after the last frame "TEST_MAP rally_point ..." says where it is
 //                                  (END @feature fnc12 06/12/2026, a shipyard's rally point on the water)
-//   -testMapCommand <name,button,frame;...>  with -headless: at each frame the local player clicks the named
-//                                  object's command button (a player upgrade or a special power without a target):
-//                                  "TEST_MAP command frame=... object=... button=... availability=... money=..." with
-//                                  the control bar's state of the button (restricted = greyed out, active = pressed),
-//                                  then the message the click sends (END @feature fnc12 17/12/2026, Pripyat's crawl)
 //   -testMapBuild <name,button,frame;...>  with -headless: at each frame the local player orders a unit from the named
 //                                  object with its command button as a click does (the object selected, then
 //                                  MSG_QUEUE_UNIT_CREATE with the button's template id through the message stream,
@@ -115,10 +110,17 @@ struct Coord2D;
 //                                  the same fields as last seen and the distance from there to the target's edge, for
 //                                  a test of whether each one reached its target. Read only (END @feature fnc12
 //                                  11/12/2026, the battleship's missiles)
+//   -testMapFirstMap <map>         with -headless: before the test map (and before each replay of -replay), that
+//                                  map (a path as the shell map's, Maps\ShellMapMD\ShellMapMD.map) is loaded, played
+//                                  for two frames as a shell game and cleared, as a played game comes after the shell
+//                                  map: "TEST_MAP first_map ...". The game must then
+//                                  go as without it.
 //   -testMapCrcLog <first>-<last>  with -headless: after each logic frame in that range the logic CRC and its parts,
 //                                  "TEST_MAP frame_crc frame=... crc=... objects=... seed=... partition=... players=...
 //                                  ai=...", and each object's own CRC, "TEST_MAP object_crc frame=... id=... template=...
-//                                  crc=...": where two platforms' simulations first part, and which object parts them
+//                                  crc=...": where two platforms' simulations first part, and which object parts them;
+//                                  Zero Hour: "TEST_MAP update_order frame=... crc=...", the order of the sleepy updates
+//                                  (GameLogic::getUpdateOrderCRC)
 //   -testMapCrcTrace <frame>       with -headless: after that logic frame every value the logic CRC reads, in order,
 //                                  "TEST_MAP crc_trace n=... section=... snapshot=... size=... bytes=...", for a diff of
 //                                  two platforms' runs down to the field (END @feature fnc12 07/12/2026, the
@@ -181,6 +183,7 @@ class TestMap {
         AsciiString attackGround;  // -testMapAttackGround: "name,x,y,frame;..."
         AsciiString shots;  // -testMapShots: "template;template"
         AsciiString projectiles;  // -testMapProjectiles: "template;template"
+        AsciiString firstMap;  // -testMapFirstMap: a map played before the test map, as the shell map is
         Bool realTime;  // -testMapRealTime: headless frames at the game's speed
         AsciiString crcLog;  // -testMapCrcLog: "first-last" frames whose CRCs are printed
         Int crcTraceFrame;  // -testMapCrcTrace: the frame whose CRC is traced (0: none)
@@ -197,12 +200,6 @@ class TestMap {
         // there as a right click on the ground does (MSG_DO_MOVETO and the group's voice, as
         // CommandTranslator::issueMoveToLocationCommand).
         AsciiString move;
-        // END @feature fnc12 17/12/2026 -testMapCommand "name,button,frame;...": the player clicks a command button of
-        // the named object, as the control bar sends it (the object selected; a PLAYER_UPGRADE button queues its
-        // upgrade, MSG_QUEUE_UPGRADE; a SPECIAL_POWER button without a target sends MSG_DO_SPECIAL_POWER), and the
-        // control bar's state of the button is printed first ("TEST_MAP command ... availability=..."). The message
-        // is sent whatever the button's state: the logic has to refuse what the greyed-out button would not send.
-        AsciiString command;
         // END @feature fnc12 15/12/2026 -testMapAudioLog: each sound the game asks for is printed ("TEST_MAP
         // audio frame=... event=... object=... voice=yes|no"), also with the sound off: which voices an action starts.
         Bool audioLog;
@@ -239,6 +236,11 @@ class TestMap {
 
     // -headless: starts the map, runs the frames and returns the exit code.
     static Int runHeadless();
+
+    // -testMapFirstMap: that map loaded and its first frames played as the game plays the
+    // shell map before every game, then cleared (before a test map, and before each replay of -replay); FALSE when it
+    // did not start.
+    static Bool playFirstMap();
 
     // Called by the client once the intro is over (like -loadsave and -loadreplay).
     static void startQueued();
@@ -279,8 +281,6 @@ class TestMap {
     // -testMapShots: the shots fired since the last frame.
     static void sendAttackOrders(UnsignedInt frame);
     static void sendSelectAndMoveOrders(UnsignedInt frame);
-    // END @feature fnc12 17/12/2026 -testMapCommand: the command button clicks of this frame.
-    static void sendCommandButtonClicks(UnsignedInt frame);
     static void printShots(UnsignedInt frame);
     // END @feature fnc12 11/12/2026 -testMapProjectiles: where each listed projectile is, and where it ended.
     static void printProjectiles(UnsignedInt frame);

@@ -1879,10 +1879,6 @@ Bool ActionManager::canDoSpecialPower(const Object* obj,
             case SPECIAL_LAUNCH_BAIKONUR_ROCKET:
                 //Detonate's any existing charges
                 return true;
-
-            // END @feature fnc12 17/12/2026 Lying down or standing up needs no target (ProneStanceUpdate).
-            case SPECIAL_END_PRONE_STANCE:
-                return true;
         }
     }
     return false;

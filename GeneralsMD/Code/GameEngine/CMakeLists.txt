@@ -390,7 +390,6 @@ set(GAMEENGINE_SRC
     Include/GameLogic/Module/PrisonDockUpdate.h
     Include/GameLogic/Module/ProductionUpdate.h
     Include/GameLogic/Module/ProjectileStreamUpdate.h
-    Include/GameLogic/Module/ProneStanceUpdate.h
     Include/GameLogic/Module/ProneUpdate.h
     Include/GameLogic/Module/PropagandaCenterBehavior.h
     Include/GameLogic/Module/PropagandaTowerBehavior.h
@@ -1038,7 +1037,6 @@ set(GAMEENGINE_SRC
     Source/GameLogic/Object/Update/ProductionExitUpdate/SupplyCenterProductionExitUpdate.cpp
     Source/GameLogic/Object/Update/ProductionUpdate.cpp
     Source/GameLogic/Object/Update/ProjectileStreamUpdate.cpp
-    Source/GameLogic/Object/Update/ProneStanceUpdate.cpp
     Source/GameLogic/Object/Update/ProneUpdate.cpp
     Source/GameLogic/Object/Update/RadarUpdate.cpp
     Source/GameLogic/Object/Update/RadiusDecalUpdate.cpp
