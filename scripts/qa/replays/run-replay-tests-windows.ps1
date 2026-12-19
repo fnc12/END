@@ -39,6 +39,7 @@ param(
 $ErrorActionPreference = 'Stop'
 
 $projectRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path
+. (Join-Path $projectRoot 'scripts\ci\Wait-ProcessWithTimeout.ps1')  # the game runs with a time limit
 # The games run at idle CPU, low I/O and very low memory priority: this runs on a PC someone plays on (the gaming PC's
 # CI runner); a test game must never make their game stutter.
 . (Join-Path $PSScriptRoot '..\windows-low-priority.ps1')
@@ -127,12 +128,7 @@ function Invoke-Game([string]$arguments, [string]$log) {
         -RedirectStandardOutput $out -RedirectStandardError $err -PassThru -WindowStyle Hidden
     $null = $p.Handle  # without a cached handle, ExitCode stays empty after the process exits
     Set-LowPriority -Id $p.Id
-    if (-not $p.WaitForExit($TimeoutSeconds * 1000)) {
-        Stop-Process -Id $p.Id -Force
-        $code = 'timeout'
-    } else {
-        $p.WaitForExit(); $code = $p.ExitCode
-    }
+    $code = Wait-ProcessWithTimeout -Process $p -TimeoutSeconds $TimeoutSeconds -CommandLine "$Game $arguments"
     Get-Content $err, $out -ErrorAction SilentlyContinue | Set-Content $log
     Remove-Item $out, $err -ErrorAction SilentlyContinue
     return $code
@@ -180,12 +176,7 @@ try {
             -PassThru -WindowStyle Hidden
         $null = $p.Handle  # without a cached handle, ExitCode stays empty after the process exits
         Set-LowPriority -Id $p.Id
-        if (-not $p.WaitForExit($TimeoutSeconds * 1000)) {
-            Stop-Process -Id $p.Id -Force
-            $code = 'timeout'
-        } else {
-            $p.WaitForExit(); $code = $p.ExitCode
-        }
+        $code = Wait-ProcessWithTimeout -Process $p -TimeoutSeconds $TimeoutSeconds -CommandLine "$Game -headless $ExtraArgs $saveArgs -replay $dst"
         $secs = [int]$sw.Elapsed.TotalSeconds
         Get-Content $err, $out -ErrorAction SilentlyContinue | Set-Content $log
         Remove-Item $out, $err -ErrorAction SilentlyContinue

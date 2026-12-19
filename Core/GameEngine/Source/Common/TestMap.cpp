@@ -1274,6 +1274,8 @@ static Bool isCrcLogFrame(UnsignedInt frame) {
 }
 
 // After a logic frame: -testMapCrcLog's and -testMapCrcTrace's lines. Read only.
+// A frame's -testMapCrcLog lines (one per object) are put together and written to stderr at once: a write a frame, not
+// a write a line into the unbuffered stderr (the update-order test's 100000 lines took minutes on a hard disk).
 static void printFrameCrc() {
     const UnsignedInt frame = TheGameLogic->getFrame();
     if (isCrcLogFrame(frame)) {
@@ -1284,33 +1286,29 @@ static void printFrameCrc() {
             xferCRC.open("TestMapCrcLog");
             xferLogicCrcSection(xferCRC, section);
             xferCRC.close();
-            std::array<char, 40> part;
-            snprintf(part.data(), part.size(), " %s=%08X", logicCrcSectionName(section).data(), xferCRC.getCRC());
-            sections.append(part.data());
+            sections += std::format(" {}={:08X}", logicCrcSectionName(section), xferCRC.getCRC());
         }
-        fprintf(stderr,
-                "TEST_MAP frame_crc frame=%u crc=%08X%s\n",
-                frame,
-                TheGameLogic->getCRC(CRC_RECALC),
-                sections.c_str());
+        std::string frameLines = std::format("TEST_MAP frame_crc frame={} crc={:08X}{}\n",
+                                             frame,
+                                             TheGameLogic->getCRC(CRC_RECALC),
+                                             sections);
 #if RTS_ZEROHOUR
         // The order of the sleepy updates (GameLogic::getUpdateOrderCRC).
-        std::cerr << std::format("TEST_MAP update_order frame={} crc={:08X}\n",
-                                 frame,
-                                 TheGameLogic->getUpdateOrderCRC());
+        frameLines +=
+            std::format("TEST_MAP update_order frame={} crc={:08X}\n", frame, TheGameLogic->getUpdateOrderCRC());
 #endif
         for (Object* object = TheGameLogic->getFirstObject(); object; object = object->getNextObject()) {
             XferCRC xferCRC;
             xferCRC.open("TestMapCrcLog");
             xferCRC.xferSnapshot(object);
             xferCRC.close();
-            fprintf(stderr,
-                    "TEST_MAP object_crc frame=%u id=%u template=%s crc=%08X\n",
-                    frame,
-                    UnsignedInt(object->getID()),
-                    object->getTemplate()->getName().str(),
-                    xferCRC.getCRC());
+            frameLines += std::format("TEST_MAP object_crc frame={} id={} template={} crc={:08X}\n",
+                                      frame,
+                                      UnsignedInt(object->getID()),
+                                      object->getTemplate()->getName().str(),
+                                      xferCRC.getCRC());
         }
+        fwrite(frameLines.data(), 1, frameLines.size(), stderr);
     }
     if (TestMap::s_settings.crcTraceFrame > 0 && frame == UnsignedInt(TestMap::s_settings.crcTraceFrame)) {
         CrcTraceXfer crcTraceXfer;

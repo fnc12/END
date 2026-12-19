@@ -23,6 +23,8 @@ import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
+# One end-editor-cli --end-map run packs one test map (seconds); a hung one fails the step instead of holding it.
+END_MAP_TIMEOUT_SECONDS = 300
 sys.path.insert(0, HERE)
 
 import add_map_scripts  # noqa: E402  (next to this file; python -I does not add its folder)
@@ -48,7 +50,13 @@ def build(recipe, zh_data, cli, maps_dir, work):
             with open(os.path.join(REPO, path), encoding="utf-8") as part:
                 lines = part.read().split("\n")
             combined.write("\n".join(lines if index == 0 else [""] + lines[1:]))
-    subprocess.run([cli, "--end-map", source, triggers, out], check=True)
+    command = [cli, "--end-map", source, triggers, out]
+    try:
+        subprocess.run(command, check=True, timeout=END_MAP_TIMEOUT_SECONDS)
+    except subprocess.TimeoutExpired:
+        # The same line as scripts/ci/run-with-timeout.sh (subprocess.run has killed the editor).
+        sys.stderr.write("TIMEOUT: %s after %d s\n" % (" ".join(command), END_MAP_TIMEOUT_SECONDS))
+        raise SystemExit(124)
     print("made %s" % out)
 
 

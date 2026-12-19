@@ -68,7 +68,7 @@ for map in "${MAPS[@]}"; do
     ( cd "${GAME_DIR}" && \
       GENERALSX_USER_DATA_DIR="${user_data}/" CNC_GENERALS_ZH_PATH="${ZH_DATA}" CNC_GENERALS_PATH="${GEN_DATA}" \
       LD_LIBRARY_PATH="${GAME_LIBS}${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}" \
-      timeout -k 10 $(( FRAMES / 30 + 300 )) "${GAME}" -headless -noaudio -frameHitchLog "${THRESHOLD}" \
+      "${PROJECT_ROOT}/scripts/ci/run-with-timeout.sh" $(( FRAMES / 30 + 300 )) "${GAME}" -headless -noaudio -frameHitchLog "${THRESHOLD}" \
         -testMap "${map}" -testMapFrames "${FRAMES}" -testMapSeed 1 -testMapRealTime ) > "${log}" 2>&1
     code=$?
     cp "${user_data}/FrameHitches.log" "${LOG_DIR}/${name}.FrameHitches.log" 2>/dev/null

@@ -22,9 +22,8 @@ name: Cross-platform Replay Tests
 # Machine config (.env of the runner), besides the game data paths:
 #   Windows: GENERALSX_VCPKG_ROOT, GENERALSX_VCPKG_BINARY_CACHE, GENERALSX_VCPKG_DOWNLOADS, GENERALSX_BUILD_DIR
 
+# Manual only: the checks of every push to dev and master run in END's own CI (.woodpecker/, ci.endrts.com).
 on:
-  push:
-    branches: [master, dev]
   workflow_dispatch:
 
 permissions:

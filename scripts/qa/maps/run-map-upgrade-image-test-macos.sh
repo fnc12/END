@@ -69,7 +69,7 @@ printf 'etg 1\n' > "${PROFILE}/empty.etg"
 ( cd "${APP}/Contents/MacOS" && \
   CNC_GENERALS_ZH_PATH="${ZH_DATA}" CNC_GENERALS_PATH="${GEN_DATA}" HOME="${PROFILE}" \
   GENERALSX_USER_DATA_DIR="${PROFILE}/Library/Application Support/GeneralsX/GeneralsZH" \
-  perl -e "alarm ${TIMEOUT_SECONDS}; exec @ARGV" ./run.sh -headless -noaudio \
+  "${PROJECT_ROOT}/scripts/ci/run-with-timeout.sh" "${TIMEOUT_SECONDS}" ./run.sh -headless -noaudio \
       -testMap "${USER_MAPS}/${NAME}/${NAME}.endmap" -testMapFrames "${FRAMES}" -testMapSeed 1 \
       -testMapFaction FactionAmerica -testMapStart 1 \
       -testMapBuild "Barracks,${BUTTON},60" -testMapListObjects AmericaBarracks ) > "${LOG_DIR}/play.log" 2>&1

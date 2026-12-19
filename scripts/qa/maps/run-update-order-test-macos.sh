@@ -49,7 +49,7 @@ play() {  # log name, more game arguments
     shift
     ( cd "${APP}/Contents/MacOS" && \
       CNC_GENERALS_ZH_PATH="${ZH_DATA}" CNC_GENERALS_PATH="${GEN_DATA}" HOME="${PROFILE}" \
-      perl -e "alarm ${TIMEOUT_SECONDS}; exec @ARGV" ./run.sh -headless -noaudio -testMap UpdateOrderTest -testMapFrames "${FRAMES}" \
+      "${PROJECT_ROOT}/scripts/ci/run-with-timeout.sh" "${TIMEOUT_SECONDS}" ./run.sh -headless -noaudio -testMap UpdateOrderTest -testMapFrames "${FRAMES}" \
           -testMapSeed 1 -testMapCrcLog "1-${FRAMES}" "$@" ) > "${log}" 2>&1
     echo "exit $?" >> "${log}"
 }
