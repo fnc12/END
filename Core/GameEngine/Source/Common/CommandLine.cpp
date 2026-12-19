@@ -1390,15 +1390,6 @@ Int parseTestMapMove(char* args[], int num) {
     return 1;
 }
 
-// END @feature fnc12 17/12/2026 -testMapCommand <name,button,frame;...> (Common/TestMap.h)
-Int parseTestMapCommand(char* args[], int num) {
-    if (num > 1) {
-        TestMap::s_settings.command = args[1];
-        return 2;
-    }
-    return 1;
-}
-
 Int parseTestMapAudioLog(char*[], int) {
     TestMap::s_settings.audioLog = TRUE;
     return 1;
@@ -1790,7 +1781,6 @@ static const auto parametersForStartup = std::to_array<CommandLineParam>({
     {"-testMapThen", parseTestMapThen},
     {"-testMapSelect", parseTestMapSelect},
     {"-testMapMove", parseTestMapMove},
-    {"-testMapCommand", parseTestMapCommand},
     {"-testMapAudioLog", parseTestMapAudioLog},
     {"-testMapCrcLog", parseTestMapCrcLog},
     {"-testMapCrcTrace", parseTestMapCrcTrace},
