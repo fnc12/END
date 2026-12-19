@@ -68,6 +68,8 @@ namespace end_editor::client {
         EditorModel& editorModel;
         Gtk::Box left{Gtk::Orientation::VERTICAL, 6};
         Gtk::SearchEntry searchEntry;
+        // Why END's official maps are missing (no END next to the editor, no EndMaps.big next to the game Play starts).
+        Gtk::Label endMapsNote;
         Gtk::ScrolledWindow listScroll;
         Gtk::ListBox list;
         Gtk::Paned rightPaned{Gtk::Orientation::HORIZONTAL};

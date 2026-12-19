@@ -20,12 +20,15 @@ If it finds none, END asks "Where is Zero Hour?" when it starts (see below).
     tar -xzf END-{VERSION}-linux-x86_64.tar.gz
     cd END-{VERSION}
     ./install.sh
-It installs END for your user only. The first time, Flatpak downloads the
-runtime END needs from Flathub.
+It installs END and the END Editor (to make maps) for your user only. The
+first time, Flatpak downloads the runtimes they need from Flathub.
 
 3. START
-From your applications menu ("END"), or:
+From your applications menu ("END", "END Editor"), or:
     flatpak run studio.fnc.END
+    flatpak run studio.fnc.END.Editor
+The editor finds the END installed with it (its Play button and END's own
+maps).
 
 PLAY THE NEW MAP
 In the main menu choose Skirmish (or Network for a LAN game). In the map list,
@@ -56,7 +59,7 @@ Saves, replays, options and your own maps:
 ~/.var/app/studio.fnc.END/data/GeneralsX/GeneralsZH
 
 UNINSTALL
-    flatpak --user uninstall studio.fnc.END
+    flatpak --user uninstall studio.fnc.END studio.fnc.END.Editor
 
 VERSION
 The main menu shows the version in its corner. Saves and replays record it.

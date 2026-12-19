@@ -21,6 +21,28 @@ public class GameFoldersTests
     [InlineData("[GameData]\nZeroHourPath=\n")]
     public void NoPath(string text) => Assert.Null(GameFolders.ZeroHourPathInSettings(text));
 
+    /// The release unpacks END\Game and END\Editor side by side: the editor's Play and official maps are that END.
+    [Fact]
+    public void EndNextToTheEditorIsTheGameFolderBesideIt()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "end-editor-tests-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var editor = Path.Combine(folder, "END", "Editor");
+            var game = Path.Combine(folder, "END", "Game");
+            Directory.CreateDirectory(editor);
+            Directory.CreateDirectory(game);
+            Assert.Null(GameFolders.EndNextToEditor(editor + Path.DirectorySeparatorChar));
+            File.WriteAllText(Path.Combine(game, "END.exe"), "");
+            Assert.Equal(game, GameFolders.EndNextToEditor(editor + Path.DirectorySeparatorChar));
+            Assert.Equal(game, GameFolders.EndNextToEditor(editor));
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
+    }
+
     [Fact]
     public void ARememberedFolderCountsOnlyWithTheGamesArchives()
     {

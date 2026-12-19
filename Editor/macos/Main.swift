@@ -52,6 +52,7 @@ struct CoreStatus: Equatable {
     var mapListRevision: Int64 = 0
     var objectsRevision: Int64 = 0
     var textureSwatchRevision: Int64 = 0  // grows when the palette's swatches (terrain_textures) were all read
+    var endMapsNote = ""  // why the map list has none of END's official maps, "" when it has them
 }
 
 /// Read side of the core's store.
@@ -92,12 +93,12 @@ final class StoreReader {
         var result: CoreStatus?
         rows("""
             SELECT state, message, game_dir, object_count, revision, map_list_revision, objects_revision,
-                   texture_swatch_revision FROM status WHERE id = 1
+                   texture_swatch_revision, end_maps_note FROM status WHERE id = 1
             """) { s in
             result = CoreStatus(state: Self.text(s, 0), message: Self.text(s, 1), gameDir: Self.text(s, 2),
                                 objectCount: sqlite3_column_int64(s, 3), revision: sqlite3_column_int64(s, 4),
                                 mapListRevision: sqlite3_column_int64(s, 5), objectsRevision: sqlite3_column_int64(s, 6),
-                                textureSwatchRevision: sqlite3_column_int64(s, 7))
+                                textureSwatchRevision: sqlite3_column_int64(s, 7), endMapsNote: Self.text(s, 8))
         }
         return result
     }
@@ -227,7 +228,7 @@ final class StoreReader {
         rows("""
             SELECT path, name, state, message, revision, model_revision, models_loaded, model_count,
                    object_revision, undo_count, redo_count, edited, last_object, edit_message, saved_path, progress,
-                   polygon_revision, terrain_revision, atlas_revision
+                   polygon_revision, terrain_revision, atlas_revision, save_name
             FROM map WHERE id = 1
             """) { s in
             result = MapHeader(path: Self.text(s, 0), name: Self.text(s, 1), state: Self.text(s, 2), message: Self.text(s, 3),
@@ -242,7 +243,8 @@ final class StoreReader {
                                                   message: Self.text(s, 13), savedPath: Self.text(s, 14),
                                                   polygonRevision: sqlite3_column_int64(s, 16),
                                                   terrainRevision: sqlite3_column_int64(s, 17),
-                                                  atlasRevision: sqlite3_column_int64(s, 18)))
+                                                  atlasRevision: sqlite3_column_int64(s, 18),
+                                                  saveName: Self.text(s, 19)))
         }
         return result
     }
@@ -657,6 +659,9 @@ final class EditorModel {
 
     func openGame(at path: String) {
         send(editorCommand("maps.user", Self.userMapsFolder(forGame: path).path))
+        // END next to the editor (END.app beside END Editor.app, or in /Applications): Play's default game and its
+        // official maps.
+        send(editorCommand("end.game", Self.endNextToEditor() ?? ""))
         var command = editorCommand("game.open", path)
         if let base = baseGameDir(for: path), base != path { command = editorCommand("game.open", path, base) }
         send(command) { [weak self] result in
@@ -815,6 +820,15 @@ final class EditorModel {
 
     /// The game's user Maps folder, where the game finds maps saved there
     /// (GlobalData's user data path on macOS + MapCache's "Maps").
+    /// END.app beside the editor's own bundle, else /Applications/END.app; nil when neither is there.
+    static func endNextToEditor() -> String? {
+        let beside = Bundle.main.bundleURL.deletingLastPathComponent().appendingPathComponent("END.app").path
+        for app in [beside, "/Applications/END.app"] where FileManager.default.fileExists(atPath: app) {
+            return app
+        }
+        return nil
+    }
+
     static func userMapsFolder(forGame gameDir: String) -> URL {
         let names = (try? FileManager.default.contentsOfDirectory(atPath: gameDir))?.map { $0.lowercased() } ?? []
         let zeroHour = names.contains { $0.hasSuffix("zh.big") } || !names.contains { $0.hasSuffix(".big") }
@@ -885,6 +899,11 @@ final class EditorModel {
     }
 
     /// "Save Map As…": the sheet with a name for the map in the game's user Maps folder.
+    /// The name Save As offers: the core's (a new one for END's official maps, they open read only), else the map's.
+    var saveMapName: String {
+        !mapEdit.saveName.isEmpty ? mapEdit.saveName : mapScene.name.isEmpty ? "New Map" : mapScene.name
+    }
+
     func saveMapAs() {
         guard canEditMap else { return }
         saveSheetShown = true
@@ -926,7 +945,7 @@ final class EditorModel {
         panel.directoryURL = maps
         // Only END maps: the core writes no EA .map.
         panel.allowedContentTypes = Self.endMapFileTypes
-        panel.nameFieldStringValue = mapScene.name.isEmpty ? "New Map" : mapScene.name
+        panel.nameFieldStringValue = saveMapName
         // A sheet on the window rather than runModal: the app keeps running while it is open.
         let finish: (NSApplication.ModalResponse) -> Void = { [weak self] response in
             guard response == .OK, let url = panel.url else { return }

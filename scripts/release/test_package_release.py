@@ -152,6 +152,16 @@ class WindowsPackageTest(unittest.TestCase):
         with open(self.end_maps, "wb") as stream:
             stream.write(big_archive([package_release.MAP_ENTRY]))
         self.out = os.path.join(self.folder, "dist")
+        # The editor-windows package, the one download's Editor folder.
+        editor = make_editor_folder(os.path.join(self.folder, "END Editor"))
+        editor_out = os.path.join(self.folder, "editor-dist")
+        result = subprocess.run(
+            [sys.executable, "-I", os.path.join(package_release.HERE, "package_release.py"), "--commit", "0123456789abcdef",
+             "editor-windows", "--editor", editor, "--out", editor_out], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+        self.editor_package = os.path.join(editor_out, "END-Editor-%s-windows-x64.zip" % package_release.end_version())
+        self.name = "END-%s" % package_release.end_version()
+        self.archive = os.path.join(self.out, "%s-windows.zip" % self.name)
 
     def tearDown(self):
         self.temporary.cleanup()
@@ -163,35 +173,72 @@ class WindowsPackageTest(unittest.TestCase):
     def package(self):
         return subprocess.run(
             [sys.executable, "-I", os.path.join(package_release.HERE, "package_release.py"), "--commit", "0123456789abcdef",
-             "windows", "--game", self.game, "--end-maps", self.end_maps, "--out", self.out],
+             "windows", "--game", self.game, "--end-maps", self.end_maps, "--editor-package", self.editor_package,
+             "--out", self.out],
             capture_output=True, text=True)
 
     def test_the_build_folder_has_end_exe_and_the_package_keeps_it(self):
         self.write_game("END.exe")
         result = self.package()
         self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
-        name = "END-%s" % package_release.end_version()
-        with zipfile.ZipFile(os.path.join(self.out, "%s-windows-x86.zip" % name)) as archive:
+        name = self.name
+        with zipfile.ZipFile(self.archive) as archive:
             names = set(archive.namelist())
-        self.assertIn("%s/END.exe" % name, names)
-        self.assertIn("%s/zlib1.dll" % name, names)
-        self.assertIn("%s/fonts/font.ttf" % name, names)
-        self.assertIn("%s/EndMaps.big" % name, names)
+        self.assertIn("%s/Game/END.exe" % name, names)
+        self.assertIn("%s/Game/zlib1.dll" % name, names)
+        self.assertIn("%s/Game/fonts/font.ttf" % name, names)
+        self.assertIn("%s/Game/EndMaps.big" % name, names)
+        self.assertIn("%s/Game/VERSION.txt" % name, names)
+        self.assertIn("%s/README.txt" % name, names)
         for left_out in ("END.pdb", "INSTALL.txt", "binkw32.dll", "mss32.dll"):
-            self.assertNotIn("%s/%s" % (name, left_out), names)
-        self.assertEqual([entry for entry in names if entry.lower().endswith(".exe")], ["%s/END.exe" % name])
+            self.assertNotIn("%s/Game/%s" % (name, left_out), names)
+        self.assertEqual(sorted(entry for entry in names if entry.lower().endswith(".exe")),
+                         ["%s/Editor/END Editor.exe" % name, "%s/Game/END.exe" % name])
+
+    def test_the_one_download_has_the_editor_beside_the_game_without_its_own_maps(self):
+        # The owner's bug of 19/12/2026: the editor finds END's official maps in the game next to it (Editor\..\Game),
+        # it has no copy of EndMaps.big of its own.
+        self.write_game("END.exe")
+        result = self.package()
+        self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+        with zipfile.ZipFile(self.archive) as archive:
+            names = set(archive.namelist())
+            editor_version = archive.read("%s/Editor/VERSION.txt" % self.name).decode()
+        for entry in ("END Editor.exe", "end_editor_core_c.dll", "README.txt", "LICENSE.txt"):
+            self.assertIn("%s/Editor/%s" % (self.name, entry), names)
+        self.assertTrue(editor_version.startswith("END Editor %s (" % package_release.end_version()))
+        self.assertEqual([entry for entry in names if entry.lower().endswith(".big") and "/Editor/" in entry], [])
+
+    def test_the_check_refuses_a_package_without_the_editor_or_with_its_own_maps(self):
+        self.write_game("END.exe")
+        self.assertEqual(self.package().returncode, 0)
+        with zipfile.ZipFile(self.archive) as stream:
+            entries = {entry: stream.read(entry) for entry in stream.namelist()}
+
+        def problems(changed):
+            with zipfile.ZipFile(self.archive, "w") as stream:
+                for entry, data in changed.items():
+                    stream.writestr(entry, data)
+            with self.assertRaises(SystemExit) as raised, contextlib.redirect_stdout(io.StringIO()):
+                package_release.check_package(self.archive)
+            return str(raised.exception.code)
+
+        self.assertIn("EndMaps.big is game data",
+                      problems(dict(entries, **{"%s/Editor/EndMaps.big" % self.name: b"x"})))
+        self.assertIn("no Game and Editor folders",
+                      problems({entry: data for entry, data in entries.items() if "/Editor/" not in entry}))
 
     def check_problems(self, binary):
         self.write_game("END.exe")
         self.assertEqual(self.package().returncode, 0)
-        name = "END-%s" % package_release.end_version()
-        archive = os.path.join(self.out, "%s-windows-x86.zip" % name)
+        name = self.name
+        archive = self.archive
         # The same package with this END.exe in place of the built one.
         with zipfile.ZipFile(archive) as stream:
             entries = [(entry, stream.read(entry)) for entry in stream.namelist()]
         with zipfile.ZipFile(archive, "w") as stream:
             for entry, data in entries:
-                stream.writestr(entry, binary if entry == "%s/END.exe" % name else data)
+                stream.writestr(entry, binary if entry == "%s/Game/END.exe" % name else data)
         with self.assertRaises(SystemExit) as raised, contextlib.redirect_stdout(io.StringIO()), \
                 contextlib.redirect_stderr(io.StringIO()):
             package_release.check_package(archive)
@@ -219,10 +266,9 @@ class WindowsPackageTest(unittest.TestCase):
     def test_the_check_refuses_a_second_program(self):
         self.write_game("END.exe")
         self.assertEqual(self.package().returncode, 0)
-        name = "END-%s" % package_release.end_version()
-        archive = os.path.join(self.out, "%s-windows-x86.zip" % name)
+        archive = self.archive
         with zipfile.ZipFile(archive, "a") as stream:
-            stream.writestr("%s/GeneralsXZH.exe" % name, fake_game_exe())
+            stream.writestr("%s/Game/GeneralsXZH.exe" % self.name, fake_game_exe())
         with self.assertRaises(SystemExit) as raised, contextlib.redirect_stdout(io.StringIO()):
             package_release.check_package(archive)
         self.assertIn("programs besides END.exe", str(raised.exception.code))
@@ -239,17 +285,22 @@ def fake_editor_exe(version=None, icon=None):
     return binary + version_string("ProductVersion", (version or package_release.end_version()) + "+0123456789abcdef")
 
 
+def make_editor_folder(editor):
+    """The editor's Windows build folder (build.ps1 -Out), enough for the packages."""
+    os.makedirs(os.path.join(editor, "runtimes"))
+    for name, data in (("END Editor.exe", fake_editor_exe()), ("END Editor.dll", b"x"), ("END Editor.pdb", b"x"),
+                       ("end_editor_core_c.dll", b"x"), ("end_sqlite3.dll", b"x"), ("coreclr.dll", b"x"),
+                       ("runtimes/x.dll", b"x")):
+        with open(os.path.join(editor, name), "wb") as stream:
+            stream.write(data)
+    return editor
+
+
 class EditorPackageTest(unittest.TestCase):
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory()
         self.folder = self.temporary.name
-        self.editor = os.path.join(self.folder, "END Editor")
-        os.makedirs(os.path.join(self.editor, "runtimes"))
-        for name, data in (("END Editor.exe", fake_editor_exe()), ("END Editor.dll", b"x"), ("END Editor.pdb", b"x"),
-                           ("end_editor_core_c.dll", b"x"), ("end_sqlite3.dll", b"x"), ("coreclr.dll", b"x"),
-                           ("runtimes/x.dll", b"x")):
-            with open(os.path.join(self.editor, name), "wb") as stream:
-                stream.write(data)
+        self.editor = make_editor_folder(os.path.join(self.folder, "END Editor"))
         self.out = os.path.join(self.folder, "dist")
         self.name = "END-Editor-%s" % package_release.end_version()
 
@@ -325,6 +376,25 @@ class EditorPackageTest(unittest.TestCase):
             self.assertIn("%s/%s" % (self.name, entry), names)
         self.assertIn('flatpak --user install -y "${HERE}/%s.flatpak"' % self.name, install)
         self.assertTrue(mode & 0o100)
+
+    def test_the_linux_download_has_both_flatpaks_and_one_install_sh(self):
+        version = package_release.end_version()
+        flatpaks = []
+        for name in ("linux-x86_64-END.flatpak", "linux-x86_64-END-Editor.flatpak"):
+            flatpaks.append(os.path.join(self.folder, name))
+            with open(flatpaks[-1], "wb") as stream:
+                stream.write(b"flatpak")
+        result = self.run_script("linux", "--flatpak", flatpaks[0], "--editor-flatpak", flatpaks[1], "--out", self.out)
+        self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+        name = "END-%s" % version
+        with tarfile.open(os.path.join(self.out, "%s-linux-x86_64.tar.gz" % name)) as archive:
+            names = set(archive.getnames())
+            install = archive.extractfile("%s/install.sh" % name).read().decode()
+        for entry in ("Game/END-%s.flatpak" % version, "Editor/END-Editor-%s.flatpak" % version, "install.sh",
+                      "README.txt", "VERSION.txt", "LICENSE.txt"):
+            self.assertIn("%s/%s" % (name, entry), names)
+        self.assertIn('flatpak --user install -y "${HERE}/Game/END-%s.flatpak"' % version, install)
+        self.assertIn('flatpak --user install -y "${HERE}/Editor/END-Editor-%s.flatpak"' % version, install)
 
     def test_the_site_and_the_sums_take_editor_names(self):
         self.assertTrue(package_release.is_editor_package("dist/END-Editor-0.1.3-windows-x64.zip"))

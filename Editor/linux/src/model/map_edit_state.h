@@ -21,6 +21,8 @@ namespace end_editor::client {
         std::int64_t triggerRevision = -1;
         int triggerErrors = 0;
         std::int64_t propertiesRevision = -1;
+        // The name Save As offers (the core's map.save_name: "<name> (my edit)" for an official map).
+        std::string saveName;
 
         bool operator==(const MapEditState&) const = default;
     };

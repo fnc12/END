@@ -300,6 +300,8 @@ TEST_CASE("EditorCore edits and saves the open map") {
     };
 
     CHECK(core.send("map.place\tTestRock\t1\t1\t0\tteam") == "error:no_map");
+    // No game app: the default one (on macOS /Applications/END.app) would add its official maps.
+    REQUIRE(core.send("play.app\t" + argument(folder / "no game")).empty());
     REQUIRE(core.send("maps.user\t" + argument(userMaps)).empty());
     REQUIRE(core.send("game.open\t" + argument(folder)).empty());
     run();

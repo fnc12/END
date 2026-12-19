@@ -127,6 +127,16 @@ public static class GameFolders
     /// finds maps saved there; listed with the game's maps.
     public static string UserMapsFolder(string gameDir) => Path.Combine(UserDataFolder(IsZeroHour(gameDir)), "Maps");
 
+    /// END next to the editor, as the release unpacks them: the Game folder beside the editor's own (END\Game and
+    /// END\Editor), when it has END.exe; null otherwise.
+    public static string? EndNextToEditor(string editorFolder)
+    {
+        var parent = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(editorFolder));
+        if (parent == null) return null;
+        var game = Path.Combine(parent, "Game");
+        return File.Exists(Path.Combine(game, "END.exe")) ? game : null;
+    }
+
     /// The first Zero Hour folder to open: the last one, else the one END remembers (RememberedGameDir), else the
     /// one the game's installers name in the registry, else Steam's Zero Hour.
     public static string? InitialGameDir(Settings settings)

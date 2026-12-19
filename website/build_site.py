@@ -3,7 +3,7 @@
 
     build_site.py --version 0.1.0 --out <dir> [--release <dist>] [--map <Straight to Hormuz.endmap>]... [--no-files]
 
---release is the folder scripts/release/package_release.py wrote: END-<version>-windows-x86.zip,
+--release is the folder scripts/release/package_release.py wrote: END-<version>-windows.zip (the game and the editor),
 END-<version>-macos-arm64.dmg, END-<version>-linux-x86_64.tar.gz, the END Editor's END-Editor-<version>-windows-x64.zip,
 END-Editor-<version>-macos-arm64.dmg and END-Editor-<version>-linux-x86_64.tar.gz (the editor pages' downloads: fields
 editor_windows.*, editor_macos.*, editor_linux.*; the flag editor.packages is "yes" when at least one is there), and
@@ -88,7 +88,8 @@ DOWNLOAD_MAP_KEYS = tuple(key for key, _ in DOWNLOAD_MAPS)
 # Each system's package names, the first the current form: a release folder may hold an older form (0.1.0 shipped the
 # macOS app as a zip, later releases as a disk image).
 PACKAGES = (
-    ("windows", ("END-%s-windows-x86.zip",)),
+    # Since 0.1.6 the Windows download holds the game and the editor (END-<v>/Game, END-<v>/Editor).
+    ("windows", ("END-%s-windows.zip", "END-%s-windows-x86.zip")),
     ("macos", ("END-%s-macos-arm64.dmg", "END-%s-macos-arm64.zip")),
     ("linux", ("END-%s-linux-x86_64.tar.gz",)),
     # END @feature fnc12 14/12/2026 The END Editor's packages, on the editor pages.

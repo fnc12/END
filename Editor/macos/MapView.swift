@@ -65,6 +65,7 @@ struct MapEditState: Equatable {
     var polygonRevision: Int64 = -1  // grows when the polygon triggers (and the water areas) change
     var terrainRevision: Int64 = -1  // grows when the ground changes (a height tool, its undo)
     var atlasRevision: Int64 = -1  // grows when the terrain texture is made again (the map's texture classes changed)
+    var saveName = ""  // what Save As offers: "<name> (my edit)" for one of END's official maps (read only)
 }
 
 /// The height tools' settings of the core's map_editor row (world units), and the ramp being dragged.
@@ -2721,6 +2722,14 @@ struct MapBrowser: View {
                 }
                 .tag(item.id)
                 .accessibilityIdentifier("maps.item." + item.name)
+            }
+            .safeAreaInset(edge: .top) {
+                // Why END's official maps are missing (no END.app beside the editor or in /Applications).
+                if !editor.status.endMapsNote.isEmpty {
+                    Text(editor.status.endMapsNote).font(.caption).foregroundStyle(.orange)
+                        .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 8)
+                        .accessibilityIdentifier("maps.endMapsNote")
+                }
             }
             .searchable(text: $search, placement: .sidebar, prompt: "Map name")
             .navigationSplitViewColumnWidth(min: 200, ideal: 260)

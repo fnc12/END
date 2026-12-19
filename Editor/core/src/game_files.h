@@ -31,6 +31,13 @@ namespace end_editor {
                    std::vector<std::string>& warnings,
                    std::string& error);
 
+        // Replaces what was mounted with the archives of these folders whose lower-case file name starts
+        // with `namePrefix` (no loose files); an earlier folder wins. Missing folders are skipped,
+        // unreadable archives become warnings. END's own map archives (EndMaps*.big) are mounted so.
+        void mountArchives(const std::vector<std::filesystem::path>& folders,
+                           std::string_view namePrefix,
+                           std::vector<std::string>& warnings);
+
         int archiveCount() const {
             return int(this->archives.size());
         }
@@ -85,6 +92,10 @@ namespace end_editor {
 
         std::vector<BigArchive> archives;
         void add(const std::string& path, Source source);
+        // Mounts the .big archives right inside `folder` whose lower-case name starts with `namePrefix`.
+        void addArchivesOf(const std::filesystem::path& folder,
+                           std::string_view namePrefix,
+                           std::vector<std::string>& warnings);
         bool readSource(const Source& source, std::uint32_t maxBytes, std::string& out) const;
 
         std::map<std::string, Source, std::less<>> sources;

@@ -68,6 +68,8 @@ steps:
       - cmake -S Tests\Catch2 -B build\wp-unit-tests -G Ninja -DCMAKE_MAKE_PROGRAM="%NINJA%" -DCMAKE_BUILD_TYPE=Release
       - cmake --build build\wp-unit-tests --parallel 2
       - ctest --test-dir build\wp-unit-tests --output-on-failure
+      # The map delivery's removal of user copies of END's official maps (one map is one copy).
+      - powershell -NoProfile -ExecutionPolicy Bypass -File scripts\qa\maps\test_remove_official_map_copies.ps1 || exit /b 1
       # The time limit of every game run (scripts\ci\Wait-ProcessWithTimeout.ps1): a hung process fails the step.
       - powershell -NoProfile -ExecutionPolicy Bypass -File scripts\ci\tests\test-wait-process-with-timeout.ps1 || exit /b 1
 

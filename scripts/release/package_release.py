@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Make END's player packages (the first player release, docs/HOWTO/END-RELEASE.md).
 
-    package_release.py windows --game <folder> --end-maps <EndMaps.big> --out <dist>
+    package_release.py windows --game <folder> --end-maps <EndMaps.big> --editor-package <END-Editor zip> --out <dist>
     package_release.py macos   --app <game .app> --end-maps <EndMaps.big> --out <dist>
     package_release.py linux   --flatpak <END.flatpak> --out <dist>
     package_release.py macos-sign <app> [<app> ...]
@@ -70,15 +70,19 @@ README_DIR = os.path.join(HERE, "readme")
 MAP_NAME = "Straight to Hormuz"
 MAP_ENTRY = "Maps\\%s\\%s.endmap" % (MAP_NAME, MAP_NAME)
 BUNDLE_ID = "studio.fnc.end"
-# END @feature fnc12 10/12/2026 END's own icon "A1" (the graphite shield): END.exe carries GAME_ICON_WINDOWS
+# END's own icon "A1" (the graphite shield): END.exe carries GAME_ICON_WINDOWS
 # (GeneralsMD/Code/Main/RTS.RC), END.app carries GAME_ICON_MACOS (scripts/build/macos/bundle-macos-zh.sh).
 GAME_ICON_WINDOWS = os.path.join(ROOT, "GeneralsMD", "Code", "Main", "end-game.ico")
 GAME_ICON_MACOS = os.path.join(ROOT, "assets", "end-game", "end-game.icns")
-# END @feature fnc12 14/12/2026 The END Editor's packages next to the game's (docs/HOWTO/END-RELEASE.md).
+# The END Editor's packages next to the game's (docs/HOWTO/END-RELEASE.md).
 EDITOR_NAME = "END Editor"
 EDITOR_APP = "END Editor.app"
 EDITOR_EXE = "END Editor.exe"
 EDITOR_BUNDLE_ID = "studio.fnc.end-editor"
+# The one download of Windows and Linux: END-<version>/Game and END-<version>/Editor side by side, so the editor finds
+# that END (Editor/windows GameFolders.EndNextToEditor, Editor/linux GameFolders::endNextToEditor).
+BUNDLE_GAME = "Game"
+BUNDLE_EDITOR = "Editor"
 EDITOR_FLATPAK_ID = "studio.fnc.END.Editor"
 EDITOR_ICON_WINDOWS = os.path.join(ROOT, "Editor", "icons", "end-editor.ico")
 EDITOR_ICON_MACOS = os.path.join(ROOT, "Editor", "icons", "end-editor.icns")
@@ -555,7 +559,26 @@ def copy_windows_game(game, folder):
             shutil.copy2(source, target)
 
 
+def unpack_editor_package(package, folder):
+    """The editor package's own folder (END-Editor-<version>/) unpacked into folder."""
+    version = end_version()
+    inside = "END-Editor-%s/" % version
+    with zipfile.ZipFile(package) as zip_file:
+        for entry in zip_file.namelist():
+            if not entry.startswith(inside):
+                sys.exit("%s: %s is not inside %s" % (package, entry, inside))
+            if entry.endswith("/"):
+                continue
+            target = os.path.join(folder, *entry[len(inside):].split("/"))
+            os.makedirs(os.path.dirname(target), exist_ok=True)
+            with zip_file.open(entry) as source, open(target, "wb") as stream:
+                shutil.copyfileobj(source, stream)
+
+
 def package_windows(args):
+    """windows: END-<version>-windows.zip, one END-<version> folder with the game in Game and, from --editor-package
+    (the editor-windows package), the END Editor in Editor beside it: the editor finds that END (its Play, END's
+    official maps)."""
     version = end_version()
     commit = commit_of(args)
     game = args.game
@@ -566,13 +589,16 @@ def package_windows(args):
     try:
         folder = os.path.join(stage, name)
         os.makedirs(folder)
-        copy_windows_game(game, folder)
-        shutil.copy2(args.end_maps, os.path.join(folder, "EndMaps.big"))
+        game_folder = os.path.join(folder, BUNDLE_GAME)
+        os.makedirs(game_folder)
+        copy_windows_game(game, game_folder)
+        shutil.copy2(args.end_maps, os.path.join(game_folder, "EndMaps.big"))
         write_text(os.path.join(folder, "README.txt"), readme_text("windows", version, commit), "\r\n")
-        write_text(os.path.join(folder, "VERSION.txt"), version_text(version, commit) + "\n", "\r\n")
+        write_text(os.path.join(game_folder, "VERSION.txt"), version_text(version, commit) + "\n", "\r\n")
         shutil.copy2(os.path.join(ROOT, "LICENSE.md"), os.path.join(folder, "LICENSE.txt"))
+        unpack_editor_package(args.editor_package, os.path.join(folder, BUNDLE_EDITOR))
         os.makedirs(args.out, exist_ok=True)
-        archive = os.path.join(args.out, "%s-windows-x86.zip" % name)
+        archive = os.path.join(args.out, "%s-windows.zip" % name)
         if os.path.exists(archive):
             os.remove(archive)
         make_zip(stage, name, archive)
@@ -647,8 +673,9 @@ def package_macos(args):
 
 
 LINUX_INSTALL = """#!/usr/bin/env bash
-# Install END ({VERSION_TEXT}) for this user, from the .flatpak next to this script. Flatpak fetches the runtime it
-# needs (org.freedesktop.Platform 25.08) from Flathub. Start END from your applications menu, or: flatpak run studio.fnc.END
+# Install END and the END Editor ({VERSION_TEXT}) for this user, from the .flatpak files in Game and Editor next to this
+# script. Flatpak fetches the runtimes they need from Flathub. Start them from your applications menu, or:
+# flatpak run studio.fnc.END   /   flatpak run studio.fnc.END.Editor
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 if ! command -v flatpak >/dev/null 2>&1; then
@@ -657,24 +684,34 @@ if ! command -v flatpak >/dev/null 2>&1; then
 fi
 flatpak --user remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
 flatpak --user install -y "${HERE}/{FLATPAK}"
-echo "Installed. Start END from your applications menu, or: flatpak run studio.fnc.END"
+flatpak --user install -y "${HERE}/{EDITOR_FLATPAK}"
+echo "Installed. Start END and the END Editor from your applications menu, or: flatpak run studio.fnc.END"
 """
 
 
 def package_linux(args):
+    """linux: END-<version>-linux-x86_64.tar.gz with END's Flatpak in Game/ and the END Editor's in Editor/, and one
+    install.sh for both: the editor finds the END Flatpak installed with it (its Play, END's official maps)."""
     version = end_version()
     commit = commit_of(args)
-    if not os.path.isfile(args.flatpak):
-        sys.exit("no Flatpak bundle at %s" % args.flatpak)
+    for flatpak in (args.flatpak, args.editor_flatpak):
+        if not os.path.isfile(flatpak):
+            sys.exit("no Flatpak bundle at %s" % flatpak)
     name = "END-%s" % version
     flatpak_name = "%s.flatpak" % name
     stage = tempfile.mkdtemp()
     try:
         folder = os.path.join(stage, name)
         os.makedirs(folder)
-        shutil.copy2(args.flatpak, os.path.join(folder, flatpak_name))
         install = os.path.join(folder, "install.sh")
-        write_text(install, LINUX_INSTALL.replace("{VERSION_TEXT}", version_text(version, commit)).replace("{FLATPAK}", flatpak_name))
+        editor_flatpak_name = "END-Editor-%s.flatpak" % version
+        os.makedirs(os.path.join(folder, BUNDLE_GAME))
+        os.makedirs(os.path.join(folder, BUNDLE_EDITOR))
+        shutil.copy2(args.flatpak, os.path.join(folder, BUNDLE_GAME, flatpak_name))
+        shutil.copy2(args.editor_flatpak, os.path.join(folder, BUNDLE_EDITOR, editor_flatpak_name))
+        write_text(install, LINUX_INSTALL.replace("{VERSION_TEXT}", version_text(version, commit))
+                   .replace("{FLATPAK}", BUNDLE_GAME + "/" + flatpak_name)
+                   .replace("{EDITOR_FLATPAK}", BUNDLE_EDITOR + "/" + editor_flatpak_name))
         os.chmod(install, 0o755)
         write_text(os.path.join(folder, "README.txt"), readme_text("linux", version, commit))
         write_text(os.path.join(folder, "VERSION.txt"), version_text(version, commit) + "\n")
@@ -1057,7 +1094,7 @@ def check_editor_unpacked(archive, unpacked, names, problems):
                 problems.append("%s has no icon" % EDITOR_EXE)
             elif images != expected_icon:
                 problems.append("%s's icon is not the editor's (%s)" % (EDITOR_EXE, os.path.relpath(EDITOR_ICON_WINDOWS, ROOT)))
-        if not any(name.endswith("/" + "coreclr.dll") for name in names):
+        if not any(os.path.basename(name) == "coreclr.dll" for name in names):
             problems.append("no coreclr.dll: the editor is not self-contained (players would need .NET 8)")
     if "macos" in archive:
         if not any(name.startswith(EDITOR_APP + "/Contents/MacOS/") for name in names):
@@ -1076,14 +1113,31 @@ def check_editor_unpacked(archive, unpacked, names, problems):
 
 
 def check_unpacked(archive, unpacked, names, problems):
-    """check_package's checks of the unpacked (or mounted) package: names are its paths, relative, with "/"."""
+    """check_package's checks of the unpacked (or mounted) package: names are its paths, relative, with "/". The
+    Windows and Linux packages hold the game in END-<version>/Game and the editor in END-<version>/Editor: the editor
+    part is checked as an editor package of its own."""
+    version = end_version()
+    bundle = os.path.join(unpacked, "END-%s" % version)
+    editor_prefix = "END-%s/%s/" % (version, BUNDLE_EDITOR)
+    if "macos" not in archive:
+        if not os.path.isdir(os.path.join(bundle, BUNDLE_GAME)) or not os.path.isdir(os.path.join(bundle, BUNDLE_EDITOR)):
+            problems.append("no %s and %s folders side by side in END-%s" % (BUNDLE_GAME, BUNDLE_EDITOR, version))
+        else:
+            editor_names = [name[len(editor_prefix):] for name in names if name.startswith(editor_prefix)]
+            if "windows" in archive:
+                check_editor_unpacked(archive, os.path.join(bundle, BUNDLE_EDITOR), editor_names, problems)
+            elif "END-Editor-%s.flatpak" % version not in editor_names:
+                problems.append("no END Editor Flatpak in %s" % BUNDLE_EDITOR)
+        names = [name for name in names if not name.startswith(editor_prefix)]
+
     def find(name):
-        for directory, _, files in os.walk(unpacked):
+        for directory, folders, files in os.walk(unpacked):
+            if os.path.normpath(directory) == os.path.normpath(bundle) and BUNDLE_EDITOR in folders:
+                folders.remove(BUNDLE_EDITOR)  # the editor's own README and VERSION
             if name in files:
                 return os.path.join(directory, name)
         return None
 
-    version = end_version()
     version_file = find("VERSION.txt")
     if version_file is None:
         problems.append("no VERSION.txt")
@@ -1154,7 +1208,7 @@ def check_package(archive):
             applications = os.path.join(unpacked, "Applications")
             if not os.path.islink(applications) or os.readlink(applications) != "/Applications":
                 problems.append("no Applications link in the disk image")
-            # END @feature fnc12 10/12/2026 The game itself asks where Zero Hour is: no helper in the image.
+            # The game itself asks where Zero Hour is: no helper in the image.
             if os.path.exists(os.path.join(unpacked, "Get Zero Hour data.command")):
                 problems.append("Get Zero Hour data.command is back in the disk image")
             (check_editor_unpacked if is_editor_package(archive) else check_unpacked)(archive, unpacked, names, problems)
@@ -1197,6 +1251,8 @@ def main():
     linux.add_argument("--flatpak", required=True)
     for command in (windows, macos):
         command.add_argument("--end-maps", required=True)
+    windows.add_argument("--editor-package", required=True, help="the editor-windows package: it goes into Editor/")
+    linux.add_argument("--editor-flatpak", required=True, help="the END Editor's Flatpak: it goes into Editor/")
     for command in (windows, macos, linux):
         command.add_argument("--out", required=True)
     editor_windows = commands.add_parser("editor-windows")

@@ -18,7 +18,10 @@ namespace end_editor::client {
         title->add_css_class("title-4");
         title->set_xalign(0);
         this->content.append(*title);
-        this->name.set_text(editorModel.mapScene.name.empty() ? "New Map" : editorModel.mapScene.name);
+        // The core's offer (a new name for one of END's official maps, they open read only), else the map's.
+        const auto& offered =
+            editorModel.mapEditState.saveName.empty() ? editorModel.mapScene.name : editorModel.mapEditState.saveName;
+        this->name.set_text(offered.empty() ? "New Map" : offered);
         this->name.set_name("save.name");
         this->name.signal_changed().connect(sigc::mem_fun(*this, &SaveMapDialog::update));
         this->name.signal_activate().connect(sigc::mem_fun(*this, &SaveMapDialog::save));

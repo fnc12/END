@@ -47,6 +47,9 @@ namespace end_editor {
         // Grows when the swatches of terrain_textures (color, thumbnail) were written: they are read a slice at
         // a time after the game opened, a client reads the texture palette again.
         std::int64_t textureSwatchRevision = 0;
+        // Why the maps table has none of END's official maps (no EndMaps.big next to the game Play
+        // starts nor next to the editor), "" when it has them.
+        std::string endMapsNote;
     };
 
     struct ObjectRow {
@@ -258,6 +261,9 @@ namespace end_editor {
         std::int64_t lastObject = 0;
         std::string editMessage;
         std::string savedPath;
+        // The name Save As offers: the map's own, or for one of END's official maps (they open read
+        // only, one map is one copy) a new one, "<name> (my edit)".
+        std::string saveName;
         // map.save_as found another map at its target: the path, until the next save or map change.
         std::string saveConflict;
         // The trigger tables (map_trigger_*) changed: grows with each change. trigger_errors: the
@@ -693,7 +699,8 @@ namespace end_editor {
                                        make_column("revision", &StatusRow::revision),
                                        make_column("map_list_revision", &StatusRow::mapListRevision),
                                        make_column("objects_revision", &StatusRow::objectsRevision),
-                                       make_column("texture_swatch_revision", &StatusRow::textureSwatchRevision)),
+                                       make_column("texture_swatch_revision", &StatusRow::textureSwatchRevision),
+                                       make_column("end_maps_note", &StatusRow::endMapsNote)),
                             make_table("objects",
                                        make_column("id", &ObjectRow::id, primary_key().autoincrement()),
                                        make_column("name", &ObjectRow::name),
@@ -861,6 +868,7 @@ namespace end_editor {
                                        make_column("edit_message", &MapRow::editMessage),
                                        make_column("saved_path", &MapRow::savedPath),
                                        make_column("save_conflict", &MapRow::saveConflict),
+                                       make_column("save_name", &MapRow::saveName),
                                        make_column("trigger_revision", &MapRow::triggerRevision),
                                        make_column("trigger_errors", &MapRow::triggerErrors),
                                        make_column("polygon_revision", &MapRow::polygonRevision),
