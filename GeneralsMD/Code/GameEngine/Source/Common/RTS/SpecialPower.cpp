@@ -126,9 +126,6 @@ const char* const SpecialPowerMaskType::s_bitNameList[] = {"SPECIAL_INVALID",
 
                                                            "SPECIAL_BATTLESHIP_BOMBARDMENT",
 
-                                                           // END @feature fnc12 17/12/2026 SpecialPowerType.h.
-                                                           "SPECIAL_END_PRONE_STANCE",
-
                                                            nullptr};
 static_assert(ARRAY_SIZE(SpecialPowerMaskType::s_bitNameList) == SpecialPowerMaskType::NumBits + 1,
               "Incorrect array size");

@@ -404,11 +404,6 @@ class Locomotor : public MemoryPoolObject, public Snapshot {
     void setMaxSpeedToMinSpeed() {
         setMaxSpeed(m_template->m_minSpeed);
     }
-    // END @feature fnc12 17/12/2026 Caps the speed at a share of the template's (ProneStanceUpdate: a unit lying
-    // down crawls at half its speed), and takes the cap away again. The cap is the locomotor's max speed, which
-    // a save keeps.
-    void capMaxSpeedAtShareOfTemplate(Real share);
-    void removeMaxSpeedCap();
     void setMaxAcceleration(Real accel) {
         m_maxAccel = accel;
     }
