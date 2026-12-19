@@ -462,7 +462,7 @@ class BuiltSiteTest(unittest.TestCase):
                 self.assertTrue(source.startswith("/") and not source.startswith("//"), "%s: %s" % (page, source))
                 self.assertTrue(os.path.isfile(os.path.join(self.out, source.split("?")[0].lstrip("/"))), "%s: %s" % (page, source))
 
-    def test_patreon_and_github_links_go_through_the_counted_go_addresses(self):
+    def test_outbound_links_go_through_the_counted_go_addresses(self):
         # The server answers /go/<name> with a 302 and counts the click (end-server deploy/Caddyfile); deeper
         # GitHub links (a file, a compare) stay direct.
         go_links = set()
@@ -470,17 +470,29 @@ class BuiltSiteTest(unittest.TestCase):
             for anchor in Tags(text).all("a"):
                 href = anchor.get("href", "")
                 self.assertFalse(href.startswith("https://www.patreon.com"), "%s: %s" % (page, href))
+                self.assertFalse(href.startswith("https://discord.gg"), "%s: %s" % (page, href))
                 self.assertNotIn(href.rstrip("/"), ("https://github.com/fnc12/END", "http://github.com/fnc12/END"),
                                  page)
                 if href.startswith("/go/"):
                     go_links.add(href)
-        self.assertEqual(go_links, {"/go/github", "/go/patreon"})
+        self.assertEqual(go_links, {"/go/" + name for name, _ in load_build_site().SOCIAL_LINKS})
 
-    def test_every_page_links_the_discord_server(self):
-        # The invite is permanent; the link is direct (the server has no /go/discord).
+    def test_every_page_links_every_social_page_with_its_icon(self):
+        # The row of {{socials}}: every page (the 404 page and the map pages too) links all of them, each with
+        # its own icon from the site.
+        expected = [("/go/" + name, "/img/social/%s.svg" % name, label) for name, label in load_build_site().SOCIAL_LINKS]
         for page, text in self.pages.items():
-            hrefs = [anchor.get("href", "") for anchor in Tags(text).all("a")]
-            self.assertIn("https://discord.gg/QgrWNvCKRn", hrefs, page)
+            row = text[text.index('<ul class="socials">'):]
+            row = row[:row.index("</ul>")]
+            found = []
+            for item in row.split("<li>")[1:]:
+                anchor = Tags(item).all("a")[0]
+                image = Tags(item).all("img")[0]
+                label = item[item.index(">", item.index("<img")) + 1:item.index("</a>")]
+                found.append((anchor["href"], image["src"].split("?")[0], label))
+                self.assertTrue(os.path.isfile(os.path.join(self.out, image["src"].split("?")[0].lstrip("/"))),
+                                "%s: %s" % (page, image["src"]))
+            self.assertEqual(found, expected, page)
 
     def test_every_page_shows_the_shield_icon(self):
         # Browsers, Google and YouTube's link cards take the icon from these links; the files must be on the site.
