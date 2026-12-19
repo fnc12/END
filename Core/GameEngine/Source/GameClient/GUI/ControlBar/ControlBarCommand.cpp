@@ -41,9 +41,6 @@
 #include "Common/BuildAssistant.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/Module/BattlePlanUpdate.h"
-#if RTS_ZEROHOUR
-#include "GameLogic/Module/ProneStanceUpdate.h"  // END @feature fnc12 17/12/2026
-#endif
 #include "GameLogic/Module/DozerAIUpdate.h"
 #include "GameLogic/Module/OverchargeBehavior.h"
 #include "GameLogic/Module/ProductionUpdate.h"
@@ -954,12 +951,6 @@ static Int getRappellerCount(Object* obj) {
     return num;
 }
 
-// END @feature fnc12 17/12/2026 (ControlBar.h)
-CommandAvailability ControlBar::getCommandAvailabilityOfObject(const CommandButton& commandButton,
-                                                               Object& commandedObject) const {
-    return getCommandAvailability(&commandButton, &commandedObject, nullptr, nullptr, FALSE);
-}
-
 //-------------------------------------------------------------------------------------------------
 /** What's the status between 'obj' and the 'command' at present.  Can we do it?  Are
 	* we already doing it?  Can ya dig it? */
@@ -1360,21 +1351,7 @@ CommandAvailability ControlBar::getCommandAvailability(const CommandButton* comm
                 if (spUpdate && spUpdate->isPowerCurrentlyInUse(command)) {
                     return COMMAND_RESTRICTED;
                 }
-            }
-#if RTS_ZEROHOUR
-            // END @feature fnc12 17/12/2026 A stance's button (CHECK_LIKE) is pressed while the unit lies down.
-            else if (mod->getSpecialPowerTemplate()->getSpecialPowerType() == SPECIAL_END_PRONE_STANCE) {
-                static const NameKeyType proneStanceUpdateKey = NAMEKEY("ProneStanceUpdate");
-                const ProneStanceUpdate* proneStanceUpdate =
-                    static_cast<const ProneStanceUpdate*>(obj->findUpdateModule(proneStanceUpdateKey));
-                if (proneStanceUpdate != nullptr &&
-                    proneStanceUpdate->getSpecialPowerTemplate() == command->getSpecialPowerTemplate() &&
-                    proneStanceUpdate->isProne()) {
-                    return COMMAND_ACTIVE;
-                }
-            }
-#endif
-            else if (mod->getSpecialPowerTemplate()->getSpecialPowerType() == SPECIAL_CHANGE_BATTLE_PLANS) {
+            } else if (mod->getSpecialPowerTemplate()->getSpecialPowerType() == SPECIAL_CHANGE_BATTLE_PLANS) {
                 static NameKeyType key_BattlePlanUpdate = NAMEKEY("BattlePlanUpdate");
                 BattlePlanUpdate* update = (BattlePlanUpdate*)obj->findUpdateModule(key_BattlePlanUpdate);
                 if (update && update->getCommandOption() & command->getOptions()) {
