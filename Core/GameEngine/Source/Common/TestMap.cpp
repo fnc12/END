@@ -944,7 +944,10 @@ static void printListedObject(Object& object) {
         for (const ProductionEntry* entry = production->firstProduction(); entry != nullptr;
              entry = production->nextProduction(entry)) {
             // An upgrade researched here: the queue shows the upgrade's own ButtonImage (ControlBar::populateBuildQueue).
-            if (const UpgradeTemplate* upgradeTemplate = entry->getProductionUpgrade()) {
+            // The entry's unit and upgrade share one pointer (a union): its production type says which one it holds.
+            const UpgradeTemplate* upgradeTemplate =
+                entry->getProductionType() == PRODUCTION_UPGRADE ? entry->getProductionUpgrade() : nullptr;
+            if (upgradeTemplate != nullptr) {
                 const Image* upgradeImage = upgradeTemplate->getButtonImage();
                 const std::string upgradeLine = std::format(
                     "TEST_MAP list_production object={} upgrade={} cost={} frames={} image={} percent={:.1f}\n",
