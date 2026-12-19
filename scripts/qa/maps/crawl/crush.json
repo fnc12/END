@@ -1,0 +1,362 @@
+[
+  {
+    "name": "Setup",
+    "comment": "Test only (run-crawl-crush-test-macos.sh, the owner's playtest of 18.12 on Pripyat V3: 'a lying unit cannot be run over by a tank'). player0's barracks (to research Crawl Drill), four Rangers in four lanes (y 720, 800, 560, 480: open ground on Tournament Desert; at y 640 a path bends) 150 to the east of four vehicles: DozerLying and DozerStanding face two Dozers (unarmed, so only a crush can kill), TankLying and TankStanding face two Crusaders. At 35 s (frame 1050) the Rangers are given to the computer player1, so the vehicles, sent through them a few frames later, may crush them. The vehicles are sent only after the handover: a path is planned once, and a path planned while the Rangers are still allies goes around them.",
+    "oneShot": true,
+    "conditions": [
+      [
+        {
+          "type": "CONDITION_TRUE"
+        }
+      ]
+    ],
+    "actions": [
+      {
+        "type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION",
+        "params": [
+          [
+            "UNIT",
+            "Barracks"
+          ],
+          [
+            "OBJECT_TYPE",
+            "AmericaBarracks"
+          ],
+          [
+            "TEAM",
+            "teamplayer0"
+          ],
+          [
+            "COORD3D",
+            [
+              1000,
+              900,
+              0
+            ]
+          ],
+          [
+            "ANGLE",
+            0.0
+          ]
+        ]
+      },
+      {
+        "type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION",
+        "params": [
+          [
+            "UNIT",
+            "DozerLying"
+          ],
+          [
+            "OBJECT_TYPE",
+            "AmericaInfantryRanger"
+          ],
+          [
+            "TEAM",
+            "teamplayer0"
+          ],
+          [
+            "COORD3D",
+            [
+              1100,
+              800,
+              0
+            ]
+          ],
+          [
+            "ANGLE",
+            0.0
+          ]
+        ]
+      },
+      {
+        "type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION",
+        "params": [
+          [
+            "UNIT",
+            "DozerStanding"
+          ],
+          [
+            "OBJECT_TYPE",
+            "AmericaInfantryRanger"
+          ],
+          [
+            "TEAM",
+            "teamplayer0"
+          ],
+          [
+            "COORD3D",
+            [
+              1100,
+              480,
+              0
+            ]
+          ],
+          [
+            "ANGLE",
+            0.0
+          ]
+        ]
+      },
+      {
+        "type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION",
+        "params": [
+          [
+            "UNIT",
+            "TankLying"
+          ],
+          [
+            "OBJECT_TYPE",
+            "AmericaInfantryRanger"
+          ],
+          [
+            "TEAM",
+            "teamplayer0"
+          ],
+          [
+            "COORD3D",
+            [
+              1100,
+              720,
+              0
+            ]
+          ],
+          [
+            "ANGLE",
+            0.0
+          ]
+        ]
+      },
+      {
+        "type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION",
+        "params": [
+          [
+            "UNIT",
+            "TankStanding"
+          ],
+          [
+            "OBJECT_TYPE",
+            "AmericaInfantryRanger"
+          ],
+          [
+            "TEAM",
+            "teamplayer0"
+          ],
+          [
+            "COORD3D",
+            [
+              1100,
+              560,
+              0
+            ]
+          ],
+          [
+            "ANGLE",
+            0.0
+          ]
+        ]
+      },
+      {
+        "type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION",
+        "params": [
+          [
+            "UNIT",
+            "DozerA"
+          ],
+          [
+            "OBJECT_TYPE",
+            "AmericaVehicleDozer"
+          ],
+          [
+            "TEAM",
+            "teamplayer0"
+          ],
+          [
+            "COORD3D",
+            [
+              950,
+              800,
+              0
+            ]
+          ],
+          [
+            "ANGLE",
+            0.0
+          ]
+        ]
+      },
+      {
+        "type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION",
+        "params": [
+          [
+            "UNIT",
+            "DozerB"
+          ],
+          [
+            "OBJECT_TYPE",
+            "AmericaVehicleDozer"
+          ],
+          [
+            "TEAM",
+            "teamplayer0"
+          ],
+          [
+            "COORD3D",
+            [
+              950,
+              480,
+              0
+            ]
+          ],
+          [
+            "ANGLE",
+            0.0
+          ]
+        ]
+      },
+      {
+        "type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION",
+        "params": [
+          [
+            "UNIT",
+            "TankA"
+          ],
+          [
+            "OBJECT_TYPE",
+            "AmericaTankCrusader"
+          ],
+          [
+            "TEAM",
+            "teamplayer0"
+          ],
+          [
+            "COORD3D",
+            [
+              950,
+              720,
+              0
+            ]
+          ],
+          [
+            "ANGLE",
+            0.0
+          ]
+        ]
+      },
+      {
+        "type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION",
+        "params": [
+          [
+            "UNIT",
+            "TankB"
+          ],
+          [
+            "OBJECT_TYPE",
+            "AmericaTankCrusader"
+          ],
+          [
+            "TEAM",
+            "teamplayer0"
+          ],
+          [
+            "COORD3D",
+            [
+              950,
+              560,
+              0
+            ]
+          ],
+          [
+            "ANGLE",
+            0.0
+          ]
+        ]
+      },
+      {
+        "type": "SET_MILLISECOND_TIMER",
+        "params": [
+          [
+            "COUNTER",
+            "Hand"
+          ],
+          [
+            "REAL",
+            35.0
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "name": "Hand",
+    "comment": "After 35 s (DozerLying and TankLying went prone at frame 1000) the four Rangers are given to the computer player1.",
+    "oneShot": true,
+    "conditions": [
+      [
+        {
+          "type": "TIMER_EXPIRED",
+          "params": [
+            [
+              "COUNTER",
+              "Hand"
+            ]
+          ]
+        }
+      ]
+    ],
+    "actions": [
+      {
+        "type": "NAMED_TRANSFER_OWNERSHIP_PLAYER",
+        "params": [
+          [
+            "UNIT",
+            "DozerLying"
+          ],
+          [
+            "SIDE",
+            "player1"
+          ]
+        ]
+      },
+      {
+        "type": "NAMED_TRANSFER_OWNERSHIP_PLAYER",
+        "params": [
+          [
+            "UNIT",
+            "DozerStanding"
+          ],
+          [
+            "SIDE",
+            "player1"
+          ]
+        ]
+      },
+      {
+        "type": "NAMED_TRANSFER_OWNERSHIP_PLAYER",
+        "params": [
+          [
+            "UNIT",
+            "TankLying"
+          ],
+          [
+            "SIDE",
+            "player1"
+          ]
+        ]
+      },
+      {
+        "type": "NAMED_TRANSFER_OWNERSHIP_PLAYER",
+        "params": [
+          [
+            "UNIT",
+            "TankStanding"
+          ],
+          [
+            "SIDE",
+            "player1"
+          ]
+        ]
+      }
+    ]
+  }
+]

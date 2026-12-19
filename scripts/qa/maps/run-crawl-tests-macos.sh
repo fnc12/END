@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# Headless test (macOS) of Pripyat V3's crawl (END @feature fnc12 17/12/2026): the map content of
+# Headless test (macOS) of Pripyat V3's crawl: the map content of
 # scripts/qa/maps/pripyat/crawl.py (its clips and map.ini section, the same as in Pripyat V3.endmap) on the engine's
 # ProneStanceUpdate, in a test map made from Tournament Desert (MapsZH.big; nothing of the game is written into the
-# repository) with crawl/scripts.json: player0 (America) gets a barracks, the six units of the crawl (Rangers Crawler
-# and Walker, Defender, Guard, Hunter, Rebel, Trooper) and a Humvee.
+# repository) with crawl/scripts.json: player0 (America) gets a barracks, the units of the crawl of every skeleton
+# (Rangers Crawler and Walker, Defender, Guard, the Infantry general's Mini-Gunner Gunner, Hunter, Rebel, Trooper) and a
+# Humvee.
 #
 # Usage:
 #   ./scripts/qa/maps/run-crawl-tests-macos.sh [END.app or GeneralsXZH.app] [end-editor-cli]
@@ -13,7 +14,7 @@
 #     too (no PRONE at frame 90);
 #   - frame 60: the barracks researches "Crawl Drill" (Upgrade_EndCrawlTraining): the button is available, it costs
 #     $500, and it is done by frame 1000 (30 s);
-#   - frame 1000: the six units' "Go Prone" are available; they lie down (PRONE at frame 1080);
+#   - frame 1000: the seven units' "Go Prone" are available; they lie down (PRONE at frame 1080);
 #   - frames 1100-1140: two Air Force Rangers force-attack Crawler (lying) and Walker (standing) alike: Crawler loses
 #     half the health Walker loses (DamageShare 0.5; a script's unresistable damage is not scaled, as EA's battle plan
 #     scalar is not), then a script removes them;
@@ -38,7 +39,7 @@ TOOL="${PROJECT_ROOT}/scripts/qa/maps/add_map_scripts.py"
 TEST_DIR="${PROJECT_ROOT}/scripts/qa/maps/crawl"
 LOG_DIR="${PROJECT_ROOT}/logs/crawl"
 NAME=CrawlTest
-UNITS="Crawler Walker Defender Guard Hunter Rebel Trooper"
+UNITS="Crawler Walker Defender Guard Gunner Hunter Rebel Trooper"
 CLIPS="AIRngr_SKL.EPAIRNGR_DN;AIRngr_SKL.EPAIRNGR_CR;NITHnt_SKL.EPNITHNT_ID;NICnsc_SKL.EPNICNSC_AT;NIMsst_SKL.EPNIMSST_DT;UIRgrd_SKL.EPUIRGRD_UP;UITunF_SKL.EPUITUNF_CR"
 
 ZH_DATA="$(cd "${CNC_GENERALS_ZH_PATH:-${HOME}/GeneralsX/GeneralsZH}" && pwd -P)" || { echo "Zero Hour data not found" >&2; exit 100; }
@@ -75,7 +76,7 @@ COMMANDS+=";Barracks,Command_EndUpgradeCrawlTraining,1001;Crawler,Command_EndCra
       -testMapFaction FactionAmerica -testMapStart 1 \
       -testMapCommand "${COMMANDS}" -testMapAttack "ShooterA,Crawler,1100,force;ShooterB,Walker,1100,force" \
       -testMapSelect "Crawler,1200;Walker,1202" -testMapMove "1400,720,1201;1400,760,1203" \
-      -testMapListObjects "AmericaInfantryRanger;AmericaInfantryMissileDefender;ChinaInfantryRedguard;ChinaInfantryTankHunter;GLAInfantryRebel;GLAInfantryTunnelDefender" \
+      -testMapListObjects "AmericaInfantryRanger;AmericaInfantryMissileDefender;ChinaInfantryRedguard;Infa_ChinaInfantryMiniGunner;ChinaInfantryTankHunter;GLAInfantryRebel;GLAInfantryTunnelDefender" \
       -testMapTrackObjects 10 -testMapAnimations "${CLIPS}" ) > "${LOG_DIR}/play.log" 2>&1
 echo "exit $?" >> "${LOG_DIR}/play.log"
 LOG="${LOG_DIR}/play.log"
@@ -94,6 +95,9 @@ grep -a -E "^TEST_MAP (command|ok|error|animation )|not found|ERROR" "${LOG}" | 
 
 check "the crawl map ran ${FRAMES} frames" "$(grep -a -q -E "^TEST_MAP ok frames=${FRAMES} " "${LOG}"; echo $?)"
 check "no TEST_MAP error" "$(! grep -a -q "^TEST_MAP error" "${LOG}"; echo $?)"
+check "the crawl is for the first two infantry of all 12 barracks: 24 units" \
+    "$(test "$(grep -c '^Object ' "${SOURCE}/map.ini")" = 24; echo $?)"
+check "... the Infantry general's Mini-Gunner among them" "$(grep -q '^Object Infa_ChinaInfantryMiniGunner' "${SOURCE}/map.ini"; echo $?)"
 check "the map's clips are written (6 skeletons, 36 clips)" "$(test "$(grep -c '\.w3d$' "${LOG_DIR}/clips.log")" = 36; echo $?)"
 for clip in ${CLIPS//;/ }; do
     check "${clip} is found" "$(grep -a -q -i -E "^TEST_MAP animation name=${clip} found=yes " "${LOG}"; echo $?)"
