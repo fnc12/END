@@ -73,7 +73,7 @@ else
         ( cd "${WORK}/game" && \
           GENERALSX_USER_DATA_DIR="${WORK}/user" CNC_GENERALS_ZH_PATH="${ZH_DATA}" CNC_GENERALS_PATH="${GEN_DATA}" \
           LD_LIBRARY_PATH="${GAME_LIBS}${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}" \
-          timeout -k 10 "${TIMEOUT_SECONDS}" "${GAME}" -headless -noaudio "$@" )
+          "${PROJECT_ROOT}/scripts/ci/run-with-timeout.sh" "${TIMEOUT_SECONDS}" "${GAME}" -headless -noaudio "$@" )
     }
 fi
 
