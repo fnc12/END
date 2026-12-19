@@ -173,7 +173,9 @@ steps:
       # A game runs its objects' updates in the same order after the shell map as alone (the owner's Bay of Pigs game,
       # 17/12/2026, desynced from its replay).
       - order=0; ./scripts/qa/maps/run-update-order-test-macos.sh "$${END_CI_ROOT}/app/GeneralsXZH.app" || order=$$?
-      - exit $$((shipyard + hormuz + bop + pripyat + order))
+      # A map.ini Upgrade shows its own picture in the production queue (the owner's playtest: the placeholder).
+      - picture=0; ./scripts/qa/maps/run-map-upgrade-image-test-macos.sh "$${END_CI_ROOT}/app/GeneralsXZH.app" build/editor-cli/end-editor-cli || picture=$$?
+      - exit $$((shipyard + hormuz + bop + pripyat + order + picture))
     when:
       - event: [push, manual]
         status: [success, failure]
