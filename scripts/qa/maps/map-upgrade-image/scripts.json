@@ -1,0 +1,45 @@
+[
+  {
+    "name": "Setup",
+    "comment": "player0's barracks near Player_1_Start (Tournament Desert).",
+    "oneShot": true,
+    "conditions": [
+      [
+        {
+          "type": "CONDITION_TRUE"
+        }
+      ]
+    ],
+    "actions": [
+      {
+        "type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION",
+        "params": [
+          [
+            "UNIT",
+            "Barracks"
+          ],
+          [
+            "OBJECT_TYPE",
+            "AmericaBarracks"
+          ],
+          [
+            "TEAM",
+            "teamplayer0"
+          ],
+          [
+            "COORD3D",
+            [
+              1000,
+              900,
+              0
+            ]
+          ],
+          [
+            "ANGLE",
+            0.0
+          ]
+        ]
+      }
+    ]
+  }
+]
