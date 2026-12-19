@@ -254,6 +254,11 @@ int end_editor_pending_work(void);
  * a few times a second even when nothing else happens (README "Agent server"). */
 int end_editor_agent_port(void);
 
+/* For END's map builders only (end-editor-cli --build-official-maps): map.save and Save As write
+ * under the name of one of END's official maps, which the apps refuse (official maps open read
+ * only). The apps never call it; no command turns it on. */
+void end_editor_allow_official_map_saves(void);
+
 /* The colors of the END trigger text form, for a text view's syntax highlighting (the text tab of the
  * trigger editor on every client). One tokenizer for all clients: the parser's own lexer
  * (Core/Libraries/Source/EndTriggers, etg::Highlighter), read line by line and never stopping at an

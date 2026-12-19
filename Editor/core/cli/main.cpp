@@ -376,6 +376,7 @@ int main(int argc, char** argv) {
     std::optional<std::string> servePort;
     bool roundTripIni = false;
     bool reencodeTerrain = false;
+    bool buildOfficialMaps = false;
     std::string newMapSizesDir;
     for (int i = 1; i < argc; ++i) {
         const std::string arg = argv[i];
@@ -410,6 +411,9 @@ int main(int argc, char** argv) {
             reencodeTerrain = true;
         } else if (arg == "--roundtrip-map-ini") {
             roundTripIni = true;
+        } else if (arg == "--build-official-maps") {
+            // END's map builders (scripts/release/build-end-maps.sh): saves under official map names.
+            buildOfficialMaps = true;
         } else if (arg == "--serve") {
             servePort = next();
         } else if (arg == "--script-templates") {
@@ -469,6 +473,9 @@ int main(int argc, char** argv) {
     if (!end_editor_initialize(dbArg.empty() ? nullptr : dbArg.c_str())) {
         std::fprintf(stderr, "cannot open the store\n");
         return 1;
+    }
+    if (buildOfficialMaps) {
+        end_editor_allow_official_map_saves();
     }
     const std::string dbPath = end_editor_db_path();
     // Read the store like a client would, with its own connection.

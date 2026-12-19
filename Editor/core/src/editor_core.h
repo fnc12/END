@@ -80,6 +80,11 @@ namespace end_editor {
         // The agent server's port (agent.start), 0 when it is off.
         std::uint16_t agentPort() const;
 
+        // For END's map builders only (end-editor-cli --build-official-maps, the scripts that make
+        // EndMaps.big and the map tests' copies): saves under an official map's name are written.
+        // No command turns it on, so the apps and their agents keep official maps read only.
+        void allowOfficialMapSaves();
+
         // agent::EditorControl (editor_core_agent.cpp): send() for the agent, which may not stop or
         // move its own server; whether the work an agent waits for is done; the trigger set's text.
         std::string runCommand(std::string_view command) override;
@@ -233,7 +238,8 @@ namespace end_editor {
         // The name of END's official map (EndMaps*.big) that `name` is, in any case; "" none.
         std::string officialMapName(std::string_view name) const;
         // Why a save to `target` is refused: END's official maps open read only, and no map of the
-        // user takes an official map's name (one map is one copy, as in WC3's editor); "" saved.
+        // user takes an official map's name (one map is one copy, as in WC3's editor); "" saved, also
+        // always for a map builder (allowOfficialMapSaves).
         std::string officialSaveRefusal(const std::filesystem::path& target) const;
         // Writes the open document as an END map to `target` through the EA map converter
         // (END-TRIGGERS-DESIGN.md 7.10): map_chunks = the EA .map bytes (MapDocument::save), map_ini
@@ -478,6 +484,7 @@ namespace end_editor {
         bool playLogHasMore = false;
 
         bool servingAgent = false;  // a command of the agent is being sent (agent.* is refused)
+        bool officialMapSavesAllowed = false;  // allowOfficialMapSaves: a map builder, not an app
         // agent.start; none when it is off. Last: it reads the store, so it goes first.
         std::unique_ptr<agent::AgentService> agentService;
     };

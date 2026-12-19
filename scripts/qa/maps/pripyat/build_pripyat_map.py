@@ -91,7 +91,8 @@ def main(argv):
     work = tempfile.mkdtemp(prefix="pripyat-map-")
     port = hormuz.free_port()
     server = subprocess.Popen([cli, zh_data, "--base", generals_data, "--db", os.path.join(work, "store.sqlite"),
-                               "--serve", str(port)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                               # An official map of EndMaps.big: saved under its own name (the apps refuse that name).
+                               "--build-official-maps", "--serve", str(port)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
         agent = hormuz.AgentServer("http://127.0.0.1:%d" % port)
         for _ in range(600):

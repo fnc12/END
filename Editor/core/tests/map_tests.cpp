@@ -394,6 +394,31 @@ TEST_CASE("EditorCore lists END's official maps of the game next to it and the u
     CHECK(reader.get<MapRow>(1).editMessage.find("is one of END's official maps") != std::string::npos);
     CHECK_FALSE(std::filesystem::exists(officialCopy.parent_path()));
     CHECK(reader.get<MapRow>(1).savedPath.empty());
+    // END's map builders (end-editor-cli --build-official-maps) save official maps: the archive
+    // EndMaps.big is made of them. Only that switch lets the save through.
+    {
+        const TemporaryFolder builderTemporaryFolder("map-official-builder");
+        const auto builderDbPath = (builderTemporaryFolder.path() / "store.sqlite").string();
+        EditorCore builderCore(builderDbPath);
+        auto builderReader = makeStorage(builderDbPath);
+        const auto runBuilder = [&] {
+            while (builderCore.hasPendingWork()) {
+                builderCore.update();
+            }
+        };
+        builderCore.allowOfficialMapSaves();
+        REQUIRE(builderCore.send("play.app\t").empty());
+        REQUIRE(builderCore.send("end.game\t" + argument(endApp)).empty());
+        REQUIRE(builderCore.send("game.open\t" + argument(folder)).empty());
+        runBuilder();
+        REQUIRE(builderCore.send("map.open\t" + argument(hormuz.path)).empty());
+        runBuilder();
+        REQUIRE(builderCore.send("map.save\t" + argument(officialCopy)).empty());
+        runBuilder();
+        CHECK(builderReader.get<MapRow>(1).editMessage.starts_with("Saved " + officialCopy.string()));
+        CHECK(std::filesystem::exists(officialCopy));
+        std::filesystem::remove_all(officialCopy.parent_path());
+    }
     // Under the offered name it is the user's map, saved over from then on: one file.
     REQUIRE(core.send("map.save_as\tStraight to Hormuz (my edit)").empty());
     run();

@@ -798,7 +798,14 @@ namespace end_editor {
         return found;
     }
 
+    void EditorCore::allowOfficialMapSaves() {
+        this->officialMapSavesAllowed = true;
+    }
+
     std::string EditorCore::officialSaveRefusal(const std::filesystem::path& target) const {
+        if (this->officialMapSavesAllowed) {
+            return "";
+        }
         const auto official = this->officialMapName(target.stem().string());
         if (official.empty()) {
             return "";
