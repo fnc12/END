@@ -781,8 +781,7 @@ namespace end_editor {
                 const auto original = gameFiles->originalPath(path);
                 // "Maps/Alpine Assault/Alpine Assault.map" -> "Alpine Assault"
                 const auto slash = original.rfind('/');
-                const auto folderStart =
-                    original.rfind('/', slash == std::string::npos || slash == 0 ? 0 : slash - 1);
+                const auto folderStart = original.rfind('/', slash == std::string::npos || slash == 0 ? 0 : slash - 1);
                 if (slash == std::string::npos || folderStart == std::string::npos || folderStart >= slash) {
                     row.name = original;
                 } else {
@@ -849,10 +848,10 @@ namespace end_editor {
             found = found || path.starts_with("maps/");
         });
         const auto app = this->play.app.empty() ? this->defaultGameApp() : this->play.app;
-        this->endMapsNote = found ? std::string()
-                                  : "END's official maps are not listed: no EndMaps.big next to the game Play starts (" +
-                                        app + ") nor next to the editor (" + this->endMapsFolder +
-                                        "). Choose END in the Play settings.";
+        this->endMapsNote =
+            found ? std::string()
+                  : "END's official maps are not listed: no EndMaps.big next to the game Play starts (" + app +
+                        ") nor next to the editor (" + this->endMapsFolder + "). Choose END in the Play settings.";
     }
 
     void EditorCore::relistMaps() {
