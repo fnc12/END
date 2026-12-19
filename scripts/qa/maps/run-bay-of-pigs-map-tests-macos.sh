@@ -120,8 +120,18 @@ ferry() {  # run, extra arguments...
     echo "${output}" | grep -q -E '^(PASS|FAIL)' || failed "${run}: check_ferry.py printed no check"
 }
 
-python3 -I "${HERE}/build_bay_of_pigs_map.py" "${CLI}" "${ZH_DATA}" "${GEN_DATA}" "${USER_MAPS}" > "${LOG_DIR}/build.log" 2>&1
-built=$?
+# The map and every test copy of the runs below (check_map.py's scripts of each kind) in one editor session
+# (build_bay_of_pigs_map.py --copy: the copies are the files a session of their own makes, one map build instead of
+# eight), each copy into a Maps folder of its own (test_copy below puts it under its run's name).
+COPIES=()
+for kind in sail sail-direct capture ally-capture coast-sail ship-hunt shore-attack; do
+    python3 -I "${HERE}/check_map.py" scripts "${kind}" "${PROFILE}/${kind}-test.json"
+    COPIES+=(--copy "${PROFILE}/${kind}-maps" "${PROFILE}/${kind}-test.json")
+done
+python3 -I "${HERE}/build_bay_of_pigs_map.py" "${CLI}" "${ZH_DATA}" "${GEN_DATA}" "${USER_MAPS}" "${COPIES[@]}" \
+    > "${LOG_DIR}/build.log" 2>&1
+# The map itself saved (a copy that fails fails its own run below).
+built="$(grep -q -x -F "saved ${MAP}" "${LOG_DIR}/build.log"; echo $?)"
 check "the map made with the editor's agent commands" "$([[ "${built}" == 0 && -f "${MAP}" ]]; echo $?)"
 [[ "${built}" == 0 && -f "${MAP}" ]] || { tail -20 "${LOG_DIR}/build.log"; exit "${fail}"; }
 python3 -I "${PROJECT_ROOT}/scripts/qa/maps/hormuz/check_base_areas.py" "${CLI}" "${ZH_DATA}" "${GEN_DATA}" "${MAP}" \
@@ -169,11 +179,9 @@ play() {  # name, frames, ai count, extra arguments...
     fi
 }
 
-# A test copy of the map with check_map.py's scripts of that kind, under a name of its own in the user Maps folder.
+# A test copy of the map with check_map.py's scripts of that kind (made with the map at the start), under a name of
+# its own in the user Maps folder.
 test_copy() {  # kind, map name
-    python3 -I "${HERE}/check_map.py" scripts "$1" "${PROFILE}/$1-test.json"
-    python3 -I "${HERE}/build_bay_of_pigs_map.py" "${CLI}" "${ZH_DATA}" "${GEN_DATA}" "${PROFILE}/$1-maps" \
-        "${PROFILE}/$1-test.json" > "${LOG_DIR}/build-$1.log" 2>&1
     mkdir -p "${USER_MAPS}/$2"
     cp "${PROFILE}/$1-maps/${NAME}/${NAME}.endmap" "${USER_MAPS}/$2/$2.endmap"
 }

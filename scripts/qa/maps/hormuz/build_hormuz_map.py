@@ -2,13 +2,16 @@
 """Build the skirmish map "Straight to Hormuz" (until 07/12/2026 "Strait of Hormuz"; the owner's pun) from nothing, through the END Editor's agent server only.
 
     build_hormuz_map.py <end-editor-cli> <Zero Hour data> <Generals data> <user Maps folder> [<test scripts.json>]
+    build_hormuz_map.py <end-editor-cli> <Zero Hour data> <Generals data> <user Maps folder> [--copy <user Maps folder> <test scripts.json>]...
 
 Starts `end-editor-cli --serve` on a free port with a throwaway store and sends only agent commands (Editor/README.md,
 "Agent server"), the way an AI connected to the editor builds a map. The map is written as
 <user Maps folder>/Straight to Hormuz/Straight to Hormuz.endmap (map.new names it and puts it in the game's map list as
 "Straight to Hormuz (4)"). With <test scripts.json> (a list of scripts in add_map_scripts.py's form) a test copy is made: those
 scripts are imported for the civilian player (the side whose scripts run as they are in a skirmish). A <test scripts>.ini next to it, when
-present, is added to the map's INI (11/12/2026: a test copy that changes an object). Nothing of the game is written into the repository:
+present, is added to the map's INI (11/12/2026: a test copy that changes an object). With --copy (19/12/2026) the map is
+made and then each test copy from it in the same editor session (test_copy): the same files, one map build instead of one
+per copy. Nothing of the game is written into the repository:
 the map is made from the player's own game data. Exit code 0 when saved.
 
 What the owner decided (docs/WORKDIR/planning/END-TERRAIN-EDITOR-DESIGN.md, "Hormuz" row, and END-MAP-IDEAS.md): a
@@ -29,6 +32,7 @@ hills, and the dressing (09/12/2026: texture patches, a small roll, shrubs, palm
 
 Coordinates are world units from the playable area's south-west corner, +y north (as map.place and the radar).
 """
+import concurrent.futures
 import json
 import math
 import os
@@ -169,6 +173,10 @@ OIL_SOUTH = [(1300, 600), (2200, 600), (2200, 900), (1300, 900)]
 SHORE_BAND = 180
 
 
+# How many read-only GETs go to the agent server at once (it keeps at most 32 connections).
+PARALLEL_READS = 16
+
+
 def free_port():
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))
@@ -187,6 +195,13 @@ class AgentServer:
     def get(self, path):
         with urllib.request.urlopen(self.address + path) as answer:
             return json.load(answer)
+
+    def get_many(self, paths):
+        """The answers to read-only GETs, in the order of `paths`. Each request waits for the server's next tick (about
+        10 ms idle, much longer at nice 19 on a busy Mac): sent a few at a time they share the ticks. Never for commands
+        (they change the map and must keep their order)."""
+        with concurrent.futures.ThreadPoolExecutor(max_workers=PARALLEL_READS) as pool:
+            return list(pool.map(self.get, paths))
 
     def command(self, *parts):
         body = "\t".join([parts[0]] + [escaped(part) for part in parts[1:]]).encode("utf-8")
@@ -803,6 +818,10 @@ def natural_beach(agent, low, high):
     top = int(math.ceil(max(y0, y1) / SAMPLE)) * SAMPLE
     columns = (right - left) // SAMPLE + 1
     rows = (top - bottom) // SAMPLE + 1
+    # The coast's ground under the whole edit, read before it (one GET a sample, several at a time).
+    grounds = iter(answer["point"]["ground_height"] for answer in agent.get_many(
+        ["/map/terrain/at?x=%d&y=%d" % (left + column * SAMPLE, bottom + row * SAMPLE)
+         for row in range(rows) for column in range(columns)]))
     values = []
     for row in range(rows):
         y = bottom + row * SAMPLE
@@ -810,7 +829,7 @@ def natural_beach(agent, low, high):
         ramp = z0 + (z1 - z0) * along_ramp
         for column in range(columns):
             px = left + column * SAMPLE
-            ground = agent.get("/map/terrain/at?x=%d&y=%d" % (px, y))["point"]["ground_height"]
+            ground = next(grounds)
             weight = smoothstep((abs(px - x) - half) / BEACH_SHOULDER)
             # The end rows keep the coast's ground (the ramp meets it there), so the edit has no edge of its own.
             ends = min(along_ramp, 1.0 - along_ramp) * (abs(y1 - y0) / SAMPLE)
@@ -989,15 +1008,7 @@ def build(agent, user_maps, work, test_scripts=None):
         agent.command("terrain.cliff_texture", "%d,%d" % (x, y))
 
     # 5. The map's own objects (the shipyard and its ships) and strings.
-    with open(os.path.join(SHIPYARD, "map.ini"), encoding="utf-8") as source:
-        map_ini = source.read()
-    # (11/12/2026) A test copy may change objects for its test: <test scripts>.ini next to the scripts' file is added after
-    # the map's INI (an Object block of the same name changes that object, AddModule adds to it).
-    test_ini = os.path.splitext(test_scripts)[0] + ".ini" if test_scripts else None
-    if test_ini and os.path.exists(test_ini):
-        with open(test_ini, encoding="utf-8") as source:
-            map_ini += "\n" + source.read()
-    agent.command("map.ini.set", map_ini)
+    agent.command("map.ini.set", map_ini_text(test_scripts))
     for label, text in strings(os.path.join(SHIPYARD, "map.str")) + strings(os.path.join(HERE, "map.str")):
         agent.command("map.str.set", label, text)
     # (16/12/2026) The author and description the map dialog shows under the preview (end_map::MapStringLabels), only
@@ -1067,16 +1078,40 @@ def build(agent, user_maps, work, test_scripts=None):
     subprocess.run([sys.executable, "-I", ADD_MAP_SCRIPTS, "--scb", spec, scb], check=True)
     agent.command("scripts.import", scb)
     if test_scripts:
-        with open(test_scripts, encoding="utf-8") as source:
-            test_spec = {"sideGroups": [{"side": "PlyrCivilian", "group": "Test", "scripts": json.load(source)}]}
-        test_spec_path = os.path.join(work, "test-scripts.json")
-        with open(test_spec_path, "w", encoding="utf-8") as out:
-            json.dump(test_spec, out)
-        test_scb = os.path.join(work, "test-scripts.scb")
-        subprocess.run([sys.executable, "-I", ADD_MAP_SCRIPTS, "--scb", test_spec_path, test_scb], check=True)
-        agent.command("scripts.import", test_scb)
+        import_test_scripts(agent, work, test_scripts)
 
     # 10. Checks on what the editor holds, then save.
+    return save_checked(agent, user_maps, team)
+
+
+def map_ini_text(test_scripts=None):
+    """The map's INI: the shipyard's and its ships' objects. (11/12/2026) A test copy may change objects for its test:
+    <test scripts>.ini next to the scripts' file is added after the map's INI (an Object block of the same name changes
+    that object, AddModule adds to it)."""
+    with open(os.path.join(SHIPYARD, "map.ini"), encoding="utf-8") as source:
+        map_ini = source.read()
+    test_ini = os.path.splitext(test_scripts)[0] + ".ini" if test_scripts else None
+    if test_ini and os.path.exists(test_ini):
+        with open(test_ini, encoding="utf-8") as source:
+            map_ini += "\n" + source.read()
+    return map_ini
+
+
+def import_test_scripts(agent, work, test_scripts):
+    """A test copy's scripts (add_map_scripts.py's form), imported for the civilian player."""
+    with open(test_scripts, encoding="utf-8") as source:
+        test_spec = {"sideGroups": [{"side": "PlyrCivilian", "group": "Test", "scripts": json.load(source)}]}
+    test_spec_path = os.path.join(work, "test-scripts.json")
+    with open(test_spec_path, "w", encoding="utf-8") as out:
+        json.dump(test_spec, out)
+    test_scb = os.path.join(work, "test-scripts.scb")
+    subprocess.run([sys.executable, "-I", ADD_MAP_SCRIPTS, "--scb", test_spec_path, test_scb], check=True)
+    agent.command("scripts.import", test_scb)
+
+
+def save_checked(agent, user_maps, team):
+    """Checks on what the editor holds (the shipyards and derricks, all the neutral player's), then saves the map as
+    <user_maps>/<NAME>/<NAME>.endmap."""
     shipyards = agent.get("/map/objects?template=EndTechShipyard")["objects"]
     derricks = agent.get("/map/objects?template=TechOilDerrick")["objects"]
     if len(shipyards) != len(SHIPYARDS) or len(derricks) != len(DERRICKS):
@@ -1089,8 +1124,39 @@ def build(agent, user_maps, work, test_scripts=None):
     return path
 
 
+def test_copy(agent, base_path, user_maps, work, test_scripts):
+    """The test copy `build` makes with `test_scripts`, from the map `build` saved without them: the same file, byte
+    for byte (compared for every test copy of run-hormuz-map-tests-macos.sh on 19/12/2026). The map opened again, its
+    INI with <test scripts>.ini (when there is one), the test scripts imported after the computer players' (as `build`
+    does), saved as <user_maps>/<NAME>/<NAME>.endmap."""
+    agent.command("map.open", base_path)
+    test_ini = os.path.splitext(test_scripts)[0] + ".ini"
+    if os.path.exists(test_ini):
+        agent.command("map.ini.set", map_ini_text(test_scripts))
+    import_test_scripts(agent, work, test_scripts)
+    return save_checked(agent, user_maps, neutral_team(agent))
+
+
+def copy_arguments(argv):
+    """The arguments without the --copy <user Maps folder> <test scripts.json> triples, and the triples as (folder,
+    scripts)."""
+    arguments, copies = [], []
+    index = 0
+    while index < len(argv):
+        if argv[index] == "--copy" and index + 2 < len(argv):
+            copies.append((os.path.abspath(argv[index + 1]), os.path.abspath(argv[index + 2])))
+            index += 3
+        else:
+            arguments.append(argv[index])
+            index += 1
+    return arguments, copies
+
+
 def main(argv):
-    if len(argv) not in (5, 6):
+    # --copy <user Maps folder> <test scripts.json>, any number of times after the map's own arguments: one editor
+    # session makes the map once and then each test copy from it (test_copy), instead of one session per copy.
+    argv, copies = copy_arguments(argv)
+    if len(argv) not in (5, 6) or (copies and len(argv) == 6):
         sys.stderr.write(__doc__)
         return 2
     cli, zh_data, generals_data, user_maps = argv[1], argv[2], argv[3], os.path.abspath(argv[4])
@@ -1109,6 +1175,9 @@ def main(argv):
                 time.sleep(0.2)
         path = build(agent, user_maps, work, os.path.abspath(argv[5]) if len(argv) == 6 else None)
         print("saved %s" % path)
+        for copy_maps, test_scripts in copies:
+            os.makedirs(copy_maps, exist_ok=True)
+            print("saved %s" % test_copy(agent, path, copy_maps, work, test_scripts))
     finally:
         server.terminate()
         server.wait()
