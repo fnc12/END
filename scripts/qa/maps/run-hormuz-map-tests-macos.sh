@@ -103,21 +103,21 @@ for copy in HormuzFirstShot:first-shot HormuzFirstShotBase:first-shot-base Hormu
             HormuzFreshCapture:fresh-capture HormuzCaptureTeam:capture-team; do
     COPIES+=(--copy "${PROFILE}/${copy%%:*}-maps" "${HERE}/${copy#*:}-test.json")
 done
-python3 -I "${HERE}/build_hormuz_map.py" "${CLI}" "${ZH_DATA}" "${GEN_DATA}" "${USER_MAPS}" "${COPIES[@]}" \
+"${PROJECT_ROOT}/scripts/ci/run-with-timeout.sh" "${EDITOR_TIMEOUT:-1800}" python3 -I "${HERE}/build_hormuz_map.py" "${CLI}" "${ZH_DATA}" "${GEN_DATA}" "${USER_MAPS}" "${COPIES[@]}" \
     > "${LOG_DIR}/build.log" 2>&1
 check "the map made with the editor's agent commands" "$([[ -f "${MAP}" ]]; echo $?)"
 [[ -f "${MAP}" ]] || { tail -20 "${LOG_DIR}/build.log"; exit "${fail}"; }
 # The dressing (09/12/2026, the owner: the map looked empty) leaves every start's base area buildable: no object in it
 # that stops a building (only shrubs and what a building clears), the ground under a building's footprint within the
 # game's height rule everywhere near the start and on at least 85 % of the area (check_base_areas.py, through the editor).
-python3 -I "${HERE}/check_base_areas.py" "${CLI}" "${ZH_DATA}" "${GEN_DATA}" "${MAP}" > "${LOG_DIR}/base-areas.log" 2>&1
+"${PROJECT_ROOT}/scripts/ci/run-with-timeout.sh" "${EDITOR_TIMEOUT:-900}" python3 -I "${HERE}/check_base_areas.py" "${CLI}" "${ZH_DATA}" "${GEN_DATA}" "${MAP}" > "${LOG_DIR}/base-areas.log" 2>&1
 check "every start's base area is buildable: nothing in it blocks a building, the ground flat enough (check_base_areas.py)" \
     "$(grep -q '^-- 0 failed$' "${LOG_DIR}/base-areas.log"; echo $?)"
 grep -E "^(objects|FAIL)" "${LOG_DIR}/base-areas.log" | sed 's/^/  /'
 # The owner's playtest of 15/12/2026: a light rectangle with hard edges next to every shipyard, the coast in steps (each
 # beach was a straight ramp with sheer sides and a painted rectangle). Every beach: no sheer side along the ramp's edges,
 # its sand no rectangle (check_beaches.py, through the editor).
-python3 -I "${HERE}/check_beaches.py" "${CLI}" "${ZH_DATA}" "${GEN_DATA}" "${MAP}" > "${LOG_DIR}/beaches.log" 2>&1
+"${PROJECT_ROOT}/scripts/ci/run-with-timeout.sh" "${EDITOR_TIMEOUT:-900}" python3 -I "${HERE}/check_beaches.py" "${CLI}" "${ZH_DATA}" "${GEN_DATA}" "${MAP}" > "${LOG_DIR}/beaches.log" 2>&1
 check "every beach slopes into the coast (no sheer sides) and its sand is no rectangle (check_beaches.py)" \
     "$(grep -q '^-- 0 failed$' "${LOG_DIR}/beaches.log"; echo $?)"
 grep -E "^(PASS|FAIL)" "${LOG_DIR}/beaches.log" | sed 's/^/  /'
@@ -199,7 +199,7 @@ play() {  # name, frames, ai count, seed, extra arguments...
     shift 4
     ( cd "${APP}/Contents/MacOS" && \
       CNC_GENERALS_ZH_PATH="${ZH_DATA}" CNC_GENERALS_PATH="${GEN_DATA}" HOME="${PROFILE}" \
-      perl -e "alarm ${TIMEOUT_SECONDS}; exec @ARGV" ./run.sh -headless -noaudio -testMap "${PLAY_MAP:-${MAP}}" \
+      "${PROJECT_ROOT}/scripts/ci/run-with-timeout.sh" "${TIMEOUT_SECONDS}" ./run.sh -headless -noaudio -testMap "${PLAY_MAP:-${MAP}}" \
           -testMapFrames "${frames}" -testMapSeed "${seed}" -testMapFaction FactionAmerica -testMapStart 1 \
           -testMapAI "${ai}" "$@" ) > "${LOG_DIR}/${name}.log" 2>&1
     echo "exit $?" >> "${LOG_DIR}/${name}.log"

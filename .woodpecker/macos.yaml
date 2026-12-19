@@ -76,6 +76,8 @@ steps:
       - cmake -S Tests/Catch2 -B build/wp-unit-tests -G Ninja -DCMAKE_BUILD_TYPE=Release > "$${END_CI_ROOT}/tmp/unit-configure.log" 2>&1 || { tail -50 "$${END_CI_ROOT}/tmp/unit-configure.log"; exit 2; }
       - cmake --build build/wp-unit-tests --parallel 4
       - ctest --test-dir build/wp-unit-tests --output-on-failure
+      # The time limit of every game and editor run (scripts/ci/run-with-timeout.sh): a hung command fails the step.
+      - ./scripts/ci/tests/test-run-with-timeout.sh
 
   - name: editor-core
     image: bash

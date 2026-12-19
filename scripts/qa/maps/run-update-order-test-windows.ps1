@@ -11,12 +11,15 @@ param(
     [string]$ZeroHourData = $env:CNC_GENERALS_ZH_PATH,
     [string]$GeneralsData = $env:CNC_GENERALS_PATH,
     [string]$WorkDir = $env:TEMP,
-    [int]$TimeoutSeconds = 600
+    # Per game run: a run takes about 500 s on gaming-pc (300 frames with every object's CRC each frame, below
+    # normal priority); 600 s stopped a slow but working run (pipeline 139).
+    [int]$TimeoutSeconds = 1500
 )
 $ErrorActionPreference = 'Stop'
 
 $frames = 300
 $projectRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path
+. (Join-Path $projectRoot 'scripts\ci\Wait-ProcessWithTimeout.ps1')  # the game runs with a time limit
 $Game = (Resolve-Path $Game).Path
 if (-not $ZeroHourData -or -not (Test-Path $ZeroHourData)) { Write-Error "Zero Hour data not found (CNC_GENERALS_ZH_PATH)"; exit 100 }
 if (-not $GeneralsData -or -not (Test-Path $GeneralsData)) { Write-Error "Generals data not found (CNC_GENERALS_PATH)"; exit 100 }
@@ -48,12 +51,7 @@ try {
             -RedirectStandardOutput "$log.stdout.tmp" -RedirectStandardError "$log.stderr.tmp" -PassThru
         $null = $p.Handle  # without a cached handle, ExitCode stays empty after the process exits
         try { $p.PriorityClass = 'BelowNormal' } catch { }
-        if (-not $p.WaitForExit($TimeoutSeconds * 1000)) {
-            Stop-Process -Id $p.Id -Force
-            $code = 'timeout'
-        } else {
-            $p.WaitForExit(); $code = $p.ExitCode
-        }
+        $code = Wait-ProcessWithTimeout -Process $p -TimeoutSeconds $TimeoutSeconds -CommandLine "$Game $arguments"
         Get-Content "$log.stderr.tmp", "$log.stdout.tmp" -ErrorAction SilentlyContinue | Set-Content $log
         Remove-Item "$log.stdout.tmp", "$log.stderr.tmp" -ErrorAction SilentlyContinue
         "exit $code" | Add-Content $log

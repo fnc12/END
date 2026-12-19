@@ -49,7 +49,7 @@ play() {  # play <log> <home> <app> <args...>: the game with no CNC_* variables 
     shift 3
     env -u CNC_GENERALS_ZH_PATH -u CNC_GENERALS_PATH -u CNC_GENERALS_INSTALLPATH -u CNC_ZH_INSTALLPATH \
         -u GENERALSX_ASSET_PATH HOME="${home}" GENERALSX_USER_DATA_DIR="${home}/user" \
-        perl -e 'alarm shift; exec @ARGV' "${TIMEOUT_SECONDS}" "${app}/Contents/MacOS/run.sh" -headless -noaudio "$@" \
+        "${PROJECT_ROOT}/scripts/ci/run-with-timeout.sh" "${TIMEOUT_SECONDS}" "${app}/Contents/MacOS/run.sh" -headless -noaudio "$@" \
         > "${log}" 2>&1
 }
 
@@ -101,7 +101,7 @@ for _ in range(count):
 EOF
     old_args=(-testMap "${unzip_map}" -testMapFrames 120 -testMapSeed 1 -testMapAI 3 -testMapSaveFrame 60)
     CNC_GENERALS_ZH_PATH="${ZH_DATA}" HOME="${OLD_HOME}" GENERALSX_USER_DATA_DIR="${OLD_HOME}/user" \
-        perl -e 'alarm shift; exec @ARGV' "${TIMEOUT_SECONDS}" "${OLD_APP}/Contents/MacOS/run.sh" -headless -noaudio "${old_args[@]}" \
+        "${PROJECT_ROOT}/scripts/ci/run-with-timeout.sh" "${TIMEOUT_SECONDS}" "${OLD_APP}/Contents/MacOS/run.sh" -headless -noaudio "${old_args[@]}" \
         > "${LOG_DIR}/old-build.log" 2>&1
     old_crc="$(grep -a -E -o '^TEST_MAP logic_crc frame=120 crc=[0-9A-F]{8}' "${LOG_DIR}/old-build.log" | sed 's/.*crc=//')"
     mkdir -p "${HOME_DIR}/user/Save" "${HOME_DIR}/user/Maps/${MAP_NAME}"

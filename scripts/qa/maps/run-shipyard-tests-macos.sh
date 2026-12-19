@@ -95,7 +95,7 @@ check() {  # description, condition (0 = true)
     if [[ "$2" == 0 ]]; then pass "$1"; else failed "$1"; fi
 }
 
-python3 -I "${HERE}/build_test_map.py" "${CLI}" "${ZH_DATA}" "${GEN_DATA}" "${PROFILE}/made" > "${LOG_DIR}/build.log" 2>&1
+"${PROJECT_ROOT}/scripts/ci/run-with-timeout.sh" "${EDITOR_TIMEOUT:-900}" python3 -I "${HERE}/build_test_map.py" "${CLI}" "${ZH_DATA}" "${GEN_DATA}" "${PROFILE}/made" > "${LOG_DIR}/build.log" 2>&1
 check "the test map made with the editor's agent commands" "$([[ -f "${PROFILE}/made/ShipyardTest.map" ]]; echo $?)"
 [[ -f "${PROFILE}/made/ShipyardTest.map" ]] || { cat "${LOG_DIR}/build.log"; exit "${fail}"; }
 
@@ -104,7 +104,7 @@ check "the test map made with the editor's agent commands" "$([[ -f "${PROFILE}/
 # The house colour flag is END's own model, in the app's generalsx.big (built from assets/generalsx-big): read from there.
 mkdir -p "${PROFILE}/end-data"
 ln -s "${APP}/Contents/Resources/generalsx.big" "${PROFILE}/end-data/generalsx.big"
-python3 -I - "${CLI}" "${ZH_DATA}" "${GEN_DATA}" "${HERE}/map.ini" "${PROFILE}/models.json" "${PROFILE}/editor.sqlite" "${PROFILE}/end-data" > "${LOG_DIR}/models.log" 2>&1 <<'PYTHON'
+"${PROJECT_ROOT}/scripts/ci/run-with-timeout.sh" "${EDITOR_TIMEOUT:-600}" python3 -I - "${CLI}" "${ZH_DATA}" "${GEN_DATA}" "${HERE}/map.ini" "${PROFILE}/models.json" "${PROFILE}/editor.sqlite" "${PROFILE}/end-data" > "${LOG_DIR}/models.log" 2>&1 <<'PYTHON'
 import json, re, subprocess, sys
 cli, zh, base, ini, out, db, end_data = sys.argv[1:]
 sources = dict(re.findall(r"^ObjectReskin (\w+) (\w+)", open(ini).read(), re.M))
@@ -136,7 +136,7 @@ export MODELS="${PROFILE}/models.json"
 # footprint, give or take OVERHANG (the hangar's own roof overhangs the box by 4). Only the intact model of each module
 # (its first ConditionState, NONE or the default): the damaged and rubble models carry scattered debris wider than any
 # building, as EA's do. The picture (ModelCameo) shows the same models: none that the object does not draw.
-python3 -I - "${CLI}" "${ZH_DATA}" "${GEN_DATA}" "${HERE}/map.ini" "${PROFILE}/footprint.sqlite" > "${LOG_DIR}/footprint.log" 2>&1 <<'PYTHON'
+"${PROJECT_ROOT}/scripts/ci/run-with-timeout.sh" "${EDITOR_TIMEOUT:-600}" python3 -I - "${CLI}" "${ZH_DATA}" "${GEN_DATA}" "${HERE}/map.ini" "${PROFILE}/footprint.sqlite" > "${LOG_DIR}/footprint.log" 2>&1 <<'PYTHON'
 import re, subprocess, sys
 cli, zh, base, ini, db = sys.argv[1:]
 OVERHANG = 5.0
@@ -180,7 +180,7 @@ check "every shipyard model on the land side lies inside its footprint, the pict
 # (its ConditionState = RUBBLE, else the default one, as the game picks the closest state), read with the END Editor's
 # model reader and raised by the module's Offset: its top no higher than the hangar's rubble (EA's CBHANGR03_R) and
 # RUBBLE_MARGIN; no model or None passes.
-python3 -I - "${CLI}" "${ZH_DATA}" "${GEN_DATA}" "${HERE}/map.ini" "${PROFILE}/rubble.sqlite" > "${LOG_DIR}/rubble.log" 2>&1 <<'PYTHON'
+"${PROJECT_ROOT}/scripts/ci/run-with-timeout.sh" "${EDITOR_TIMEOUT:-600}" python3 -I - "${CLI}" "${ZH_DATA}" "${GEN_DATA}" "${HERE}/map.ini" "${PROFILE}/rubble.sqlite" > "${LOG_DIR}/rubble.log" 2>&1 <<'PYTHON'
 import re, subprocess, sys
 cli, zh, base, ini, db = sys.argv[1:]
 RUBBLE_MARGIN = 5.0
@@ -264,7 +264,7 @@ play() {
     cp "${PROFILE}/made/map.ini" "${PROFILE}/made/map.str" "${USER_MAPS}/${name}/"
     ( cd "${APP}/Contents/MacOS" && \
       CNC_GENERALS_ZH_PATH="${ZH_DATA}" CNC_GENERALS_PATH="${GEN_DATA}" HOME="${PROFILE}" \
-      perl -e "alarm ${TIMEOUT_SECONDS}; exec @ARGV" ./run.sh -headless -noaudio -testMap "${USER_MAPS}/${name}/${name}.map" \
+      "${PROJECT_ROOT}/scripts/ci/run-with-timeout.sh" "${TIMEOUT_SECONDS}" ./run.sh -headless -noaudio -testMap "${USER_MAPS}/${name}/${name}.map" \
           -testMapFrames "${frames}" -testMapSeed 1 -testMapFaction "${faction}" -testMapAI 1 \
           -testMapListObjects "${listed}" ${extra[@]+"${extra[@]}"} ) > "${LOG_DIR}/${name}.log" 2>&1
     echo "exit $?" >> "${LOG_DIR}/${name}.log"

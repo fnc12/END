@@ -111,7 +111,7 @@ start_game() {
     shift 2
     mkdir -p "${profile}"
     (cd "${APP}/Contents/MacOS" && CNC_GENERALS_ZH_PATH="${ZH_DATA}" CNC_GENERALS_PATH="${GEN_DATA}" HOME="${profile}" \
-        exec nice -n 19 perl -e "alarm ${TIMEOUT}; exec @ARGV" ./run.sh -headless -noaudio -onlineServer "${URL}" "$@") > "${log}" 2>&1 &
+        exec nice -n 19 "${PROJECT_ROOT}/scripts/ci/run-with-timeout.sh" "${TIMEOUT}" ./run.sh -headless -noaudio -onlineServer "${URL}" "$@") > "${log}" 2>&1 &
     GAME_PID=$!
     game_pids+=("${GAME_PID}")
 }
