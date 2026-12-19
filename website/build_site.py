@@ -49,7 +49,7 @@ Trigger code in a page, <pre class="etg"><code>...</code></pre> (HTML-escaped as
 like the END Editor's text view: the same tokens as etg::Highlighter, read with the keywords, type names and function
 table of Core/Libraries/Source/EndTriggers, each a <span class="etg-<kind>"> that style.css colors.
 
-The pages in src are HTML with {{name}} fields (version, windows.url, windows.size, windows.sha256, windows.file,
+The pages in src are HTML with {{name}} fields (version, socials (SOCIAL_LINKS), windows.url, windows.size, windows.sha256, windows.file,
 windows.state, the same for macos, linux and map, and sums.url, sums.file) and {{if <flag>}}...{{else}}...{{end}}
 blocks (not nested; the else part may be left out). An unknown field or flag, a field left over or a long dash in a
 page stops the build.
@@ -572,6 +572,35 @@ CREDIT_AVATARS = (
     ("sqlite", "SQL"),
 )
 AVATAR_PATH = "img/credits"
+
+# The project's pages elsewhere, as (name, label), in the order the pages show them. A page writes {{socials}}: a row
+# of links, each /go/<name> (the server answers with a 302 and counts the click, end-server deploy/Caddyfile) with
+# the icon src/img/social/<name>.svg. The icons are Simple Icons (simpleicons.org, CC0 1.0) recolored; ModDB has none
+# there, so its icon is our own.
+SOCIAL_LINKS = (
+    ("youtube", "YouTube"),
+    ("x", "X"),
+    ("tiktok", "TikTok"),
+    ("instagram", "Instagram"),
+    ("vk", "VK"),
+    ("telegram", "Telegram"),
+    ("discord", "Discord"),
+    ("moddb", "ModDB"),
+    ("patreon", "Patreon"),
+    ("boosty", "Boosty"),
+    ("github", "GitHub"),
+)
+SOCIAL_ICONS = "img/social"
+
+
+def socials_html():
+    items = []
+    for name, label in SOCIAL_LINKS:
+        if not os.path.isfile(os.path.join(SOURCE, SOCIAL_ICONS, name + ".svg")):
+            fail("no icon %s/%s.svg for the link to %s" % (SOCIAL_ICONS, name, label))
+        items.append('<li><a href="/go/%s"><img src="/%s/%s.svg" width="20" height="20" alt="">%s</a></li>'
+                     % (name, SOCIAL_ICONS, name, label))
+    return '<ul class="socials">%s</ul>' % "".join(items)
 AVATAR_TYPES = ((b"\x89PNG\r\n\x1a\n", ".png"), (b"\xff\xd8\xff", ".jpg"))
 
 
@@ -636,7 +665,7 @@ def soon(fields, key):
 def collect(args):
     """The page fields and the files to publish as [(name, path, sum)]."""
     version = args.version
-    fields = {"version": version}
+    fields = {"version": version, "socials": socials_html()}
     files = []
     sums = None
     if args.release:
