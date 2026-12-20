@@ -1329,21 +1329,24 @@ enum Snapshot {
     }
 
     /// `--map-snapshot <zh> <base> <map path> <out.png> [--top] [--look <x> <y> <distance> <yaw°> <pitch°>]
-    /// [--size <w>x<h>] [--pick <x> <y>]`: opens the map, waits for all its models, renders the
+    /// [--size <w>x<h>] [--pick <x> <y>] [--no-markers]`: opens the map, waits for all its models, renders the
     /// default view (or top-down, or looking at a world point). --pick clicks at a point of the
-    /// image (origin top left), prints what it selects and draws the selection box.
+    /// image (origin top left), prints what it selects and draws the selection box. --no-markers draws the map
+    /// as the Markers checkbox off does (no waypoints, links or start labels): a picture of the map itself.
     private static func mapSnapshot(_ values: [String]) -> Never {
         let usageText = "--map-snapshot <zh> <base> <map path> <out.png> [--top] "
-            + "[--look <x> <y> <distance> <yaw°> <pitch°>] [--size <w>x<h>] [--pick <x> <y>]"
+            + "[--look <x> <y> <distance> <yaw°> <pitch°>] [--size <w>x<h>] [--pick <x> <y>] [--no-markers]"
         guard values.count >= 4 else { usage(usageText) }
         var width = 1280, height = 800
         var top = false
         var pick: CGPoint?
         var look: [Float]?
+        var showMarkers = true
         var i = 4
         while i < values.count {
             switch values[i] {
             case "--top": top = true
+            case "--no-markers": showMarkers = false
             case "--size":
                 let parts = (i + 1 < values.count ? values[i + 1] : "").split(separator: "x").compactMap { Int($0) }
                 guard parts.count == 2 else { usage(usageText) }
@@ -1386,6 +1389,7 @@ enum Snapshot {
         for warning in reader.mapWarnings() { print("warning: \(warning)") }
 
         let state = MapViewState()
+        state.showMarkers = showMarkers
         guard let renderer = MapRenderer(state: state) else { print("no Metal"); exit(1) }
         renderer.show(scene)
         renderer.add(models: models, textures: textures)
