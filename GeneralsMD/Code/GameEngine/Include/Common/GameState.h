@@ -97,7 +97,7 @@ class SaveGameInfo {
     UnicodeString description;  // user description for save game file
     SaveFileType saveFileType;  // type of save file we're dealing with
     AsciiString missionMapName;  // used for mission saves
-    // END @feature fnc12 08/12/2026 The END build that wrote the save, "END 0.1.0 (<commit>)" (Version::
+    // The END build that wrote the save, "END 0.1.0 (<commit>)" (Version::
     // getAsciiEndVersion); empty for a save of a build before the first END release (game state version 2). Later
     // releases migrate older saves by it.
     AsciiString endVersion;
@@ -143,12 +143,12 @@ class GameState : public SubsystemInterface, public Snapshot {
 
   public:
     GameState();
-    virtual ~GameState() override;
+    ~GameState() override;
 
     // subsystem interface
-    virtual void init() override;
-    virtual void reset() override;
-    virtual void update() override {}
+    void init() override;
+    void reset() override;
+    void update() override {}
 
     // save game methods
     SaveResult saveGame(AsciiString filename,
@@ -198,9 +198,9 @@ class GameState : public SubsystemInterface, public Snapshot {
 
   protected:
     // snapshot methods
-    virtual void crc(Xfer* xfer) override {}
-    virtual void xfer(Xfer* xfer) override;
-    virtual void loadPostProcess() override {}
+    void crc(Xfer* xfer) override {}
+    void xfer(Xfer* xfer) override;
+    void loadPostProcess() override {}
 
   private:
     AsciiString findNextSaveFilename(UnicodeString desc);  ///< find next acceptable filename for a new save game
@@ -216,7 +216,6 @@ class GameState : public SubsystemInterface, public Snapshot {
         Snapshot* snapshot;  ///< the snapshot object that handles this block
         AsciiString blockName;  ///< the block name
     };
-    // END @refactor fnc12 04/12/2026 using, not typedef.
     using SnapshotBlockList = std::list<SnapshotBlock>;
     using SnapshotBlockListIterator = SnapshotBlockList::iterator;
     void addSnapshotBlock(AsciiString blockName, Snapshot* snapshot, SnapshotType which);
@@ -225,7 +224,6 @@ class GameState : public SubsystemInterface, public Snapshot {
     SnapshotBlockList m_snapshotBlockList[SNAPSHOT_MAX];  ///< list of snapshot blocks of save file data
     SaveGameInfo m_gameInfo;  ///< save game info struct
 
-    // END @refactor fnc12 08/12/2026 using, not typedef.
     using SnapshotList = std::list<Snapshot*>;
     using SnapshotListIterator = SnapshotList::iterator;
     using SnapshotListReverseIterator = SnapshotList::reverse_iterator;
@@ -235,11 +233,11 @@ class GameState : public SubsystemInterface, public Snapshot {
 
     Bool m_isInLoadGame;  // Brutal hack to allow bone pos validation while loading games
 
-    // END @refactor fnc12 17/12/2026 The map chunk of the save file, owned here (it was the global TheGameStateMap;
+    // The map chunk of the save file, owned here (it was the global TheGameStateMap;
     // GameState was its only user).
     GameStateMap gameStateMap;
 
-    // END @refactor fnc12 17/12/2026 True once init() ran, i.e. for the engine's GameState only: its destructor then
+    // True once init() ran, i.e. for the engine's GameState only: its destructor then
     // clears the scratch pad maps from the save folder (GameStateMap's destructor did that). A GameState made only to
     // read a save file's header is never initialized and must not delete the maps of the game in progress.
     bool clearsScratchPadMapsOnDestruction = false;

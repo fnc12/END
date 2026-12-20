@@ -28,7 +28,7 @@
 
 #pragma once
 
-// GeneralsX @bugfix felipebraz 16/02/2026 Need fprintf for debug logging
+// Need fprintf for debug logging
 #include <stdio.h>
 
 #include "Common/SubsystemInterface.h"
@@ -56,18 +56,18 @@ class ParticleSystemManager;
 class GameEngine : public SubsystemInterface {
   public:
     GameEngine();
-    virtual ~GameEngine() override;
+    ~GameEngine() override;
 
-    virtual void init() override;  ///< Init engine by creating client and logic
-    // END @feature fnc12 15/12/2026 Instead of init(), only what the map lists need (-listMaps,
+    void init() override;  ///< Init engine by creating client and logic
+    // Instead of init(), only what the map lists need (-listMaps,
     // Common/MapListReport.h): the file systems with the game's archives and the mods, the name keys and the game's
     // strings, made as init() makes them. No window, graphics, audio, INI data, logic, client or map cache. An engine
     // made so is destroyed without reset(), which needs the client.
     void initForMapLists();
-    virtual void reset() override;  ///< reset system to starting state
-    virtual void update() override;  ///< per frame update
+    void reset() override;  ///< reset system to starting state
+    void update() override;  ///< per frame update
 
-    // END @feature fnc12 07/12/2026 One update of a network game without a window (-lanTest, Common/LanTest.h):
+    // One update of a network game without a window (-lanTest, Common/LanTest.h):
     // what update() does for the logic and the network, without drawing. TRUE when a logic frame ran.
     Bool updateHeadlessNetworkGame();
 
@@ -126,7 +126,6 @@ class GameEngine : public SubsystemInterface {
     Bool isInitializedForMapListsOnly = FALSE;
 };
 
-// GeneralsX @bugfix fbraz3 12/03/2026 Restore inline definitions lost during upstream merge conflict resolution
 inline void GameEngine::setQuitting(Bool quitting) {
     m_quitting = quitting;
 }
