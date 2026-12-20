@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 16/12/2026 One line under the map dialog's preview (GameClient/MapInfoText.h). The list box
+// END @feature fnc12 16/12/2026 One line under the map dialog's preview (GameClient/MapInfoText.h). The list box
 // wraps a line longer than its width.
 
 #pragma once

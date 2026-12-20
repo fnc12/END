@@ -1,0 +1,19 @@
+{
+	"title": "Pripyat V3",
+	"version": "3",
+	"author": "belzebubukas",
+	"install_name": "Pripyat V3",
+	"source": "Pripyat V3.endmap",
+	"screenshot": "/img/pripyat-city.jpg",
+	"whole_map": "/img/pripyat-whole-map.jpg",
+	"en": {
+		"summary": "A 1v1 map by belzebubukas: an abandoned Soviet city with overgrown streets and a river along its southern edge.",
+		"screenshot_alt": "The burnt-out town hall in the middle of Pripyat V3, in the game: smoke and fire on its roofs, autumn trees in front, blue American tanks and rangers fighting a red Chinese Listening Outpost, an ECM tank and Red Guards in the square",
+		"description": "<p>A map for two players by belzebubukas, first shared in The Command Center community. The two bases start in the city in the north, between empty blocks and streets that the grass has taken back. South of the city open fields lead down to the river.</p><p>Pripyat V3 is also bundled with END 0.1.5: it is on the END Maps tab of the game's map list.</p>"
+	},
+	"ru": {
+		"summary": "Карта 1 на 1 от belzebubukas: заброшенный советский город с заросшими улицами и рекой вдоль южного края.",
+		"screenshot_alt": "Сгоревшая ратуша в центре Pripyat V3, в игре: дым и огонь на крышах, осенние деревья перед ней, на площади синие американские танки и рейнджеры бьются с красным китайским Listening Outpost, ECM-танком и красногвардейцами",
+		"description": "<p>Карта для двух игроков от belzebubukas, впервые выложенная в сообществе The Command Center. Обе базы стоят в городе на севере, среди пустых кварталов и улиц, которые снова заросли травой. К югу от города открытые поля спускаются к реке.</p><p>Pripyat V3 также входит в END 0.1.5: она есть в списке карт игры, на вкладке END Maps («Карты END» в русской версии).</p>"
+	}
+}

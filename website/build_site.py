@@ -3,7 +3,7 @@
 
     build_site.py --version 0.1.0 --out <dir> [--release <dist>] [--map <Straight to Hormuz.endmap>]... [--no-files]
 
---release is the folder scripts/release/package_release.py wrote: END-<version>-windows-x86.zip,
+--release is the folder scripts/release/package_release.py wrote: END-<version>-windows.zip (the game and the editor),
 END-<version>-macos-arm64.dmg, END-<version>-linux-x86_64.tar.gz, the END Editor's END-Editor-<version>-windows-x64.zip,
 END-Editor-<version>-macos-arm64.dmg and END-Editor-<version>-linux-x86_64.tar.gz (the editor pages' downloads: fields
 editor_windows.*, editor_macos.*, editor_linux.*; the flag editor.packages is "yes" when at least one is there), and
@@ -13,17 +13,22 @@ publishes that zip, and the flag macos.dmg ("yes" or "no") tells the download pa
 to show. Each package found there is
 checked against SHA256SUMS.txt (a package without a line, or with another sum, stops the build), copied to
 <out>/download/files/ and its download card gets the size and the SHA-256. A package that is not there yet keeps its
-card as "Coming soon". The same for --map. <out>/download/files/END-<version>-SHA256SUMS.txt lists every file
+card as "Coming soon". The same for the maps of the download pages (DOWNLOAD_MAPS: a --map file of that name gets
+the card's fields <key>.url, .size, .sha256, .file and .state). <out>/download/files/END-<version>-SHA256SUMS.txt lists every file
 copied, in sha256sum's format, so the server can check the upload (publish.sh does).
 
 --no-files fills the pages in the same way but does not copy the files (a preview of the pages only).
 
 Map pages, GitHub style (endrts.com/map/<owner>/<map>/ and /ru/map/<owner>/<map>/): every website/maps/<owner>/<map>/
-page.json (title, version, install_name, source, screenshot, the English and Russian texts) is rendered with
+page.json (title, version, install_name, source, screenshot, whole_map, the author when not the owner, the English and
+Russian texts) is rendered with
 templates/map.html and templates/map.ru.html. The --map file whose name is the page's "source" becomes
 map/<owner>/<map>/<map>.endmap, with map.json next to it (format 1: owner, map, title, version, file, install_name, size,
-sha256: what the game reads to open endrts://map/<owner>/<map>, end_links::MapManifestParser) and minimap.png (the map's
-own preview from inside the .endmap). A page without its file says "Coming soon" and has no map.json. A --map file
+sha256: what the game reads to open endrts://map/<owner>/<map>, end_links::MapManifestParser). "screenshot" is a picture
+of the map in the game, "whole_map" the map from above with its own shape (end-editor-cli --render-map-preview; not the
+.endmap's preview.tga, which is square for the game's map dialog and looked squashed on a wide map's page, 16/12/2026):
+two files under src/img/. The pages take each picture's width and height from its file (image_size), never from
+page.json, so a picture is shown with its own shape. A page without its file says "Coming soon" and has no map.json. A --map file
 whose name is no page's "source" stops the build (a renamed copy would otherwise empty the map page on the site).
 Owner and map names are those the game accepts in a link (end_links::MapNameRules): 1..64 of a-z, 0-9, '-' and '_'.
 
@@ -44,7 +49,7 @@ Trigger code in a page, <pre class="etg"><code>...</code></pre> (HTML-escaped as
 like the END Editor's text view: the same tokens as etg::Highlighter, read with the keywords, type names and function
 table of Core/Libraries/Source/EndTriggers, each a <span class="etg-<kind>"> that style.css colors.
 
-The pages in src are HTML with {{name}} fields (version, windows.url, windows.size, windows.sha256, windows.file,
+The pages in src are HTML with {{name}} fields (version, socials (SOCIAL_LINKS), windows.url, windows.size, windows.sha256, windows.file,
 windows.state, the same for macos, linux and map, and sums.url, sums.file) and {{if <flag>}}...{{else}}...{{end}}
 blocks (not nested; the else part may be left out). An unknown field or flag, a field left over or a long dash in a
 page stops the build.
@@ -65,24 +70,29 @@ import json
 import os
 import re
 import shutil
-import sqlite3
 import struct
 import sys
 import urllib.parse
-import zlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SOURCE = os.path.join(HERE, "src")
 FILES_PATH = "download/files"
 FILES_URL = "/" + FILES_PATH + "/"
-MAP_NAME = "Straight to Hormuz.endmap"
+# END @feature fnc12 16/12/2026 The maps of the download pages, each a card of its own: (field key, file name).
+# Since END 0.1.5 also Pripyat V3, the community map shipped with the game.
+DOWNLOAD_MAPS = (
+    ("map", "Straight to Hormuz.endmap"),
+    ("pripyat", "Pripyat V3.endmap"),
+)
+DOWNLOAD_MAP_KEYS = tuple(key for key, _ in DOWNLOAD_MAPS)
 # Each system's package names, the first the current form: a release folder may hold an older form (0.1.0 shipped the
 # macOS app as a zip, later releases as a disk image).
 PACKAGES = (
-    ("windows", ("END-%s-windows-x86.zip",)),
+    # Since 0.1.6 the Windows download holds the game and the editor (END-<v>/Game, END-<v>/Editor).
+    ("windows", ("END-%s-windows.zip", "END-%s-windows-x86.zip")),
     ("macos", ("END-%s-macos-arm64.dmg", "END-%s-macos-arm64.zip")),
     ("linux", ("END-%s-linux-x86_64.tar.gz",)),
-    # GeneralsX @feature fnc12 14/12/2026 The END Editor's packages, on the editor pages.
+    # END @feature fnc12 14/12/2026 The END Editor's packages, on the editor pages.
     ("editor_windows", ("END-Editor-%s-windows-x64.zip",)),
     ("editor_macos", ("END-Editor-%s-macos-arm64.dmg",)),
     ("editor_linux", ("END-Editor-%s-linux-x86_64.tar.gz",)),
@@ -563,6 +573,35 @@ CREDIT_AVATARS = (
     ("sqlite", "SQL"),
 )
 AVATAR_PATH = "img/credits"
+
+# The project's pages elsewhere, as (name, label), in the order the pages show them. A page writes {{socials}}: a row
+# of links, each /go/<name> (the server answers with a 302 and counts the click, end-server deploy/Caddyfile) with
+# the icon src/img/social/<name>.svg. The icons are Simple Icons (simpleicons.org, CC0 1.0) recolored; ModDB has none
+# there, so its icon is our own.
+SOCIAL_LINKS = (
+    ("youtube", "YouTube"),
+    ("x", "X"),
+    ("tiktok", "TikTok"),
+    ("instagram", "Instagram"),
+    ("vk", "VK"),
+    ("telegram", "Telegram"),
+    ("discord", "Discord"),
+    ("moddb", "ModDB"),
+    ("patreon", "Patreon"),
+    ("boosty", "Boosty"),
+    ("github", "GitHub"),
+)
+SOCIAL_ICONS = "img/social"
+
+
+def socials_html():
+    items = []
+    for name, label in SOCIAL_LINKS:
+        if not os.path.isfile(os.path.join(SOURCE, SOCIAL_ICONS, name + ".svg")):
+            fail("no icon %s/%s.svg for the link to %s" % (SOCIAL_ICONS, name, label))
+        items.append('<li><a href="/go/%s"><img src="/%s/%s.svg" width="20" height="20" alt="">%s</a></li>'
+                     % (name, SOCIAL_ICONS, name, label))
+    return '<ul class="socials">%s</ul>' % "".join(items)
 AVATAR_TYPES = ((b"\x89PNG\r\n\x1a\n", ".png"), (b"\xff\xd8\xff", ".jpg"))
 
 
@@ -627,7 +666,7 @@ def soon(fields, key):
 def collect(args):
     """The page fields and the files to publish as [(name, path, sum)]."""
     version = args.version
-    fields = {"version": version}
+    fields = {"version": version, "socials": socials_html()}
     files = []
     sums = None
     if args.release:
@@ -662,16 +701,18 @@ def collect(args):
             soon(fields, key)
     fields["macos.dmg"] = "yes" if fields["macos.file"].endswith(".dmg") else "no"
     fields["editor.packages"] = "yes" if any(fields[key + ".state"] == "ready" for key in EDITOR_PACKAGE_KEYS) else "no"
-    fields["map.file"] = MAP_NAME
-    download_map = args.map[0] if args.map else None
-    if download_map:
-        if not os.path.isfile(download_map):
-            fail("no map file %s" % download_map)
-        digest = sha256_of(download_map)
-        ready(fields, "map", MAP_NAME, download_map, digest)
-        files.append((MAP_NAME, download_map, digest))
-    else:
-        soon(fields, "map")
+    maps = {os.path.basename(path): path for path in args.map}
+    for key, map_name in DOWNLOAD_MAPS:
+        fields[key + ".file"] = map_name
+        download_map = maps.get(map_name)
+        if download_map:
+            if not os.path.isfile(download_map):
+                fail("no map file %s" % download_map)
+            digest = sha256_of(download_map)
+            ready(fields, key, map_name, download_map, digest)
+            files.append((map_name, download_map, digest))
+        else:
+            soon(fields, key)
     sums_name = "END-%s-SHA256SUMS.txt" % version
     fields["sums.file"] = sums_name
     fields["sums.url"] = FILES_URL + urllib.parse.quote(sums_name) if files else "#"
@@ -693,6 +734,43 @@ def webp_size(path):
     if kind == b"VP8X":
         return 1 + int.from_bytes(head[24:27], "little"), 1 + int.from_bytes(head[27:30], "little")
     return None
+
+
+def image_size(path):
+    """(width, height) of a PNG, JPEG or WebP file; stops the build for anything else."""
+    with open(path, "rb") as stream:
+        data = stream.read()
+    if data[:8] == b"\x89PNG\r\n\x1a\n" and data[12:16] == b"IHDR":
+        return struct.unpack(">II", data[16:24])
+    if data[:2] == b"\xff\xd8":
+        at = 2
+        while at + 9 < len(data):
+            if data[at] != 0xFF:
+                break
+            marker = data[at + 1]
+            if marker in (0xD8, 0x01) or 0xD0 <= marker <= 0xD7:
+                at += 2
+                continue
+            length = struct.unpack(">H", data[at + 2:at + 4])[0]
+            # The start of frame markers (SOF0..SOF15 but DHT, JPG and DAC) carry the picture's size.
+            if 0xC0 <= marker <= 0xCF and marker not in (0xC4, 0xC8, 0xCC):
+                height, width = struct.unpack(">HH", data[at + 5:at + 9])
+                return width, height
+            at += 2 + length
+    size = webp_size(path)
+    if size:
+        return size
+    fail("%s: not a PNG, JPEG or WebP picture whose size can be read" % path)
+
+
+def site_picture(page_path, link):
+    """The file under src/ of a page.json picture link ("/img/..."), checked to be there."""
+    if not link.startswith("/img/") or ".." in link:
+        fail("%s: the picture %r is not under /img/" % (page_path, link))
+    path = os.path.join(SOURCE, link.lstrip("/"))
+    if not os.path.isfile(path):
+        fail("%s: no picture %s" % (page_path, path))
+    return path
 
 
 def editor_shots(fields):
@@ -746,50 +824,6 @@ def render(text, fields, where):
     return result
 
 
-def png_of_tga(data):
-    """An uncompressed true colour TGA (the game's map preview, preview.tga) as a PNG, without alpha."""
-    if len(data) < 18:
-        fail("preview.tga is too short")
-    id_length, colour_map_type, image_type = data[0], data[1], data[2]
-    width, height, bits, descriptor = struct.unpack_from("<HHBB", data, 12)
-    if colour_map_type != 0 or image_type != 2 or bits not in (24, 32) or not 0 < width <= 1024 or not 0 < height <= 1024:
-        fail("preview.tga is not an uncompressed 24 or 32 bit image")
-    pixel_bytes = bits // 8
-    stride = width * pixel_bytes
-    pixels = data[18 + id_length:]
-    if len(pixels) < stride * height:
-        fail("preview.tga is cut short")
-    rows = bytearray()
-    for y in range(height):
-        source_row = y if descriptor & 0x20 else height - 1 - y
-        row = pixels[source_row * stride:(source_row + 1) * stride]
-        rows.append(0)
-        for x in range(width):
-            blue, green, red = row[x * pixel_bytes:x * pixel_bytes + 3]
-            rows += bytes((red, green, blue))
-
-    def chunk(kind, body):
-        return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body) & 0xFFFFFFFF)
-
-    header = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
-    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"IDAT", zlib.compress(bytes(rows), 9)) + chunk(b"IEND", b"")
-
-
-def preview_of(endmap):
-    """preview.tga from inside an .endmap (an SQLite file: the map_files table)."""
-    uri = "file:" + urllib.parse.quote(os.path.abspath(endmap)) + "?mode=ro&immutable=1"
-    connection = sqlite3.connect(uri, uri=True)
-    try:
-        row = connection.execute("SELECT bytes FROM map_files WHERE name = 'preview.tga'").fetchone()
-    except sqlite3.DatabaseError as error:
-        fail("%s is not an END map file: %s" % (endmap, error))
-    finally:
-        connection.close()
-    if row is None:
-        fail("%s has no preview.tga" % endmap)
-    return png_of_tga(bytes(row[0]))
-
-
 def map_pages(args):
     """[(owner, name, page.json, the .endmap or None)] for every website/maps/<owner>/<map>/page.json."""
     pages = []
@@ -831,11 +865,14 @@ def build_map_pages(args, fields, out):
         os.makedirs(folder, exist_ok=True)
         file_name = name + ".endmap"
         page_fields = dict(fields)
-        width, height = page["screenshot_size"]
+        page_path = os.path.join(MAPS_SOURCE, owner, name, "page.json")
+        width, height = image_size(site_picture(page_path, page["screenshot"]))
+        whole_map_width, whole_map_height = image_size(site_picture(page_path, page["whole_map"]))
         page_fields.update({
             "page.owner": owner,
             "page.name": name,
             "page.title": html.escape(page["title"]),
+            "page.author": html.escape(page.get("author", owner)),
             "page.version": html.escape(page["version"]),
             "page.install_name": html.escape(install_name_of(page)),
             "page.file": file_name,
@@ -843,6 +880,9 @@ def build_map_pages(args, fields, out):
             "page.screenshot": page["screenshot"],
             "page.screenshot_width": str(width),
             "page.screenshot_height": str(height),
+            "page.whole_map": page["whole_map"],
+            "page.whole_map_width": str(whole_map_width),
+            "page.whole_map_height": str(whole_map_height),
         })
         if source:
             digest = sha256_of(source)
@@ -850,8 +890,6 @@ def build_map_pages(args, fields, out):
             if not 0 < size <= MAP_MAXIMUM_SIZE:
                 fail("%s: %d bytes" % (source, size))
             page_fields.update({"page.state": "ready", "page.size": size_text(source), "page.sha256": digest})
-            with open(os.path.join(folder, "minimap.png"), "wb") as stream:
-                stream.write(preview_of(source))
             if not args.no_files:
                 shutil.copy2(source, os.path.join(folder, file_name))
                 manifest = {
@@ -905,7 +943,7 @@ def version_assets(out):
     def versioned(match):
         path = match.group(2)
         if not os.path.isfile(os.path.join(out, path)):
-            # A map page's minimap before its map is published: nothing to version yet.
+            # A picture that is not in the build: nothing to version.
             return match.group(0)
         if path not in digests:
             with open(os.path.join(out, path), "rb") as stream:
@@ -963,7 +1001,7 @@ def build(args):
     LatestJson(out, args.version).build()
     build_map_pages(args, fields, out)
     version_assets(out)
-    for key in ("windows", "macos", "linux", "map") + EDITOR_PACKAGE_KEYS:
+    for key in ("windows", "macos", "linux") + DOWNLOAD_MAP_KEYS + EDITOR_PACKAGE_KEYS:
         print("%-8s %-6s %s" % (key, fields[key + ".state"], fields[key + ".file"]))
     print("editor   %s" % ", ".join("%s %s" % (system, "ready" if fields["editor.%s.ready" % system] == "yes" else "soon")
                                     for system in EDITOR_SYSTEMS))
@@ -978,8 +1016,8 @@ def main():
     parser.add_argument("--out", required=True, help="an empty or new folder for the site")
     parser.add_argument("--release", help="the folder with the packages and SHA256SUMS.txt")
     parser.add_argument("--map", action="append", default=[],
-                        help="a map file to publish: the first is the download page's Straight to Hormuz.endmap; each also "
-                             "goes on the map page whose page.json names it as its source")
+                        help="a map file to publish: one named as a DOWNLOAD_MAPS file gets its card on the download "
+                             "pages; each also goes on the map page whose page.json names it as its source")
     parser.add_argument("--no-files", action="store_true", help="fill in the pages but do not copy the files")
     args = parser.parse_args()
     if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.-]+)?", args.version):

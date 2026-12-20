@@ -377,7 +377,7 @@ LIB_DIR="${RESOURCES_DIR}/lib"
 export DYLD_LIBRARY_PATH="${LIB_DIR}:${BIN_DIR}:${DYLD_LIBRARY_PATH:-}"
 
 # SagePatch — see notes in bundle-macos-zh.sh.
-# GeneralsX @bugfix fnc12 26/11/2026 SagePatch goes into the game process only. Exported, DYLD_INSERT_LIBRARIES
+# END @bugfix fnc12 26/11/2026 SagePatch goes into the game process only. Exported, DYLD_INSERT_LIBRARIES
 # also reached every child of this script (cp, mv, the grep filters below) and crashed them.
 GAME_INSERT_LIBRARIES="${DYLD_INSERT_LIBRARIES:-}"
 if [[ -f "${LIB_DIR}/libsage_patch.dylib" && "${SAGE_PATCH_DISABLED:-0}" != "1" ]]; then

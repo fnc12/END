@@ -17,8 +17,18 @@ namespace end_editor {
     // colors interpolated between the samples, slopes lit from the north-west and no blur.
     constexpr int mapPreviewSize = 512;
 
-    // RGBA8, rows from south (y = 0) to north. `tileColors`: MapScene::tileColors.
-    std::vector<std::uint8_t> renderMapPreview(const MapFile& map, const std::vector<std::array<float, 3>>& tileColors);
+    // RGBA8, rows from south (y = 0) to north. `tileColors`: MapScene::tileColors. The playable area
+    // stretched over `width` x `height` pixels: the game's preview.tga is square (mapPreviewSize) and
+    // the map dialog gives it the map's shape back; a picture for people (the website's map pages,
+    // end-editor-cli --render-map-preview) takes mapPreviewShape's size and keeps the map's shape.
+    std::vector<std::uint8_t> renderMapPreview(const MapFile& map,
+                                               const std::vector<std::array<float, 3>>& tileColors,
+                                               int width = mapPreviewSize,
+                                               int height = mapPreviewSize);
+
+    // The width and height of a preview with the playable area's shape, `longSide` pixels on its
+    // longer side (at least 1 pixel on the other).
+    std::array<int, 2> mapPreviewShape(const MapTerrain& terrain, int longSide);
 
     // An uncompressed 32-bit TGA (type 2, origin bottom left, TGA 2 footer), the layout of the
     // previews the game ships. `rgba` rows from the bottom.

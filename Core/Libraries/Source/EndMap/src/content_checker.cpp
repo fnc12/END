@@ -1,9 +1,12 @@
 #include "end_map/content_checker.h"
 
 #include "end_map/format.h"
+#include "end_map/format_version_rule.h"
 #include "end_map/game.h"
+#include "end_map/map_asset_file_name.h"
 #include "end_map/map_file_names.h"
 #include "end_map/utf8_text.h"
+#include "end_map/w3d_animation_file_checker.h"
 
 #include <algorithm>
 #include <array>
@@ -41,9 +44,17 @@ namespace end_map {
         if (mapInfo.id != 1) {
             return "map_info: the row's id is not 1";
         }
-        if (mapInfo.formatVersion != Format::version) {
-            return "map_info: format_version " + std::to_string(mapInfo.formatVersion) + ", not " +
-                   std::to_string(Format::version);
+        // The version the content needs, no other (FormatVersionRule).
+        const FormatVersionRule formatVersionRule;
+        const std::int64_t requiredVersion = formatVersionRule.requiredVersion(mapContent);
+        if (mapInfo.formatVersion != requiredVersion) {
+            return "map_info: format_version " + std::to_string(mapInfo.formatVersion) + ", its content needs " +
+                   std::to_string(requiredVersion);
+        }
+        // The version's own release, no other: one content, one file.
+        if (mapInfo.minimumEndVersion != formatVersionRule.minimumEndVersion(mapInfo.formatVersion)) {
+            return "map_info: minimum_end_version '" + mapInfo.minimumEndVersion + "' is not format version " +
+                   std::to_string(mapInfo.formatVersion) + "'s";
         }
         if (mapInfo.game != std::int64_t(Game::zeroHour) && mapInfo.game != std::int64_t(Game::generals)) {
             return "map_info: unknown game " + std::to_string(mapInfo.game);
@@ -83,7 +94,15 @@ namespace end_map {
                                                         MapFileNames::readme};
         const std::string* previousName = nullptr;
         for (const auto& mapFileRow: mapContent.mapFiles) {
-            if (std::find(fileNames.begin(), fileNames.end(), mapFileRow.name) == fileNames.end()) {
+            // Or one of the map's animation clips, checked to be one.
+            const MapAssetFileName mapAssetFileName;
+            if (mapAssetFileName.isAnimationFileName(mapFileRow.name)) {
+                const W3dAnimationFileChecker w3dAnimationFileChecker;
+                if (auto problem =
+                        w3dAnimationFileChecker.check(mapAssetFileName.clipName(mapFileRow.name), mapFileRow.bytes)) {
+                    return "map_files: " + mapFileRow.name + ": " + *problem;
+                }
+            } else if (std::find(fileNames.begin(), fileNames.end(), mapFileRow.name) == fileNames.end()) {
                 return "map_files: unknown file name";
             }
             if (previousName && !(*previousName < mapFileRow.name)) {

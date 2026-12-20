@@ -1,21 +1,68 @@
 # Making an END player release
 
-How the player packages of END are made and what a player gets. Nothing here publishes anything: the workflow
-keeps the packages as its run's artifacts, and where they go (a GitHub Release, a website) is decided separately.
+How END's branches and pull requests work, how a release is made, how the player packages are built and what a
+player gets. The packages workflow publishes nothing: it keeps the packages as its run's artifacts, and where they go
+(a GitHub Release, a website) is decided separately.
+
+## Branches and pull requests
+
+Since END 0.1.5 (the owner's decision of 16/12/2026):
+
+- **`dev`** is the default branch: all work goes there, only through pull requests. **`master`** holds the releases
+  only: it changes only by a release pull request from `dev`, and every release commit on it has an annotated tag
+  `vX.Y.Z` (`v0.1.0` to `v0.1.5` were tagged on 16/12/2026 on the commits the changelog's "Commits of" links end at).
+- Work on a feature branch (or a worktree) from `fork/dev`, push it to `fork`, open a pull request into `dev`
+  (`gh pr create --base dev --body-file <file>`). Keep it current with `dev` by **merging** `fork/dev` into it.
+- **The CI of a pull request is started by hand**, because a pull request may be someone else's code and our CI runs on
+  the owner's machines (casablanca, the Mac, the gaming PC) with his game data. Nothing runs by itself on a pull request:
+  - Woodpecker: https://ci.endrts.com, the repository, "Run pipeline" on the pull request's branch (event `manual`:
+    every workflow runs, the game data steps included);
+  - GitHub Actions: `gh workflow run unit-tests.yml --ref <branch>` and `gh workflow run ci.yml --ref <branch>`
+    (`replay-tests-crossplatform.yml` too when the change touches the game logic).
+  A pull request from a fork (a branch outside fnc12/END) cannot be started this way at all: whoever has write access
+  reads the change first and, only if it is safe, pushes its commits to a branch of fnc12/END and starts that. GitHub
+  also asks for the owner's approval before a fork's pull request runs any workflow ("Require approval for all external
+  contributors"), and Woodpecker for forks ("require approval: forks").
+- **Merging into `dev`**: a plain merge commit only (squash and rebase merging are switched off in the repository's
+  settings; never rebase or squash a branch, never push with `--force`). An agent merges its own pull request
+  (`gh pr merge <n> --merge`) when the manual CI is green and the task is technical. A pull request whose result the
+  owner has to see and approve himself (how the game or the editor looks or feels, a map's balance) waits for his OK.
+  Pull requests of other people are never merged without the owner's OK.
+- Pushes to `dev` and `master` start CI by themselves (Woodpecker's five workflows, GitHub's `ci.yml`,
+  `unit-tests.yml` and `replay-tests-crossplatform.yml`): only merged pull requests get there.
+- The development Mac's `/Applications/END.app` and `END Editor.app` follow `dev`
+  (`scripts/tooling/update-end-apps-macos.sh`).
+
+## Releasing
+
+1. On `dev` (by pull requests, as any change): raise `end-version.txt`, write the changelog entry (below).
+2. A release pull request from `dev` into `master` (`gh pr create --base master --head dev`), titled
+   `release: END X.Y.Z`. **It waits for the owner's OK**, always; then it is merged with a merge commit. That merge
+   commit on `master` is the release commit.
+3. Tag it and push the tag: `git tag -a vX.Y.Z -m "END X.Y.Z" <release commit> && git push fork vX.Y.Z`.
+4. Build the packages from the release commit (the workflow below started on `master` or on the tag with an empty
+   "ref", so SignPath signs it; macOS and Linux by hand from the same commit).
+5. The changelog's "Commits of X.Y.Z" link ends at the release commit (`build_site.py` takes `latest.json`'s
+   `commit` from it); when it can only be written after the merge, that fix goes into `dev` by a pull request.
+   Publish (`website/publish.sh --release dist`).
+6. Never push to `master` directly, never move or delete a release tag.
 
 ## What a player gets
 
 | OS | Download | Steps |
 |----|----------|-------|
-| Windows 10 1903+ / 11 | `END-<v>-windows-x86.zip` | unzip anywhere, double-click `END.exe` (until it is signed, SmartScreen: More info, Run anyway) |
+| Windows 10 1903+ / 11 | `END-<v>-windows.zip` | unzip anywhere, double-click `Game\END.exe` (until it is signed, SmartScreen: More info, Run anyway); the END Editor is in `Editor` next to it |
 | macOS 14+ (Sonoma), Apple Silicon | `END-<v>-macos-arm64.dmg` | open the disk image, drag `END.app` onto Applications; signed with END's Developer ID and notarized, macOS asks once "Open?" |
-| Linux x86_64 | `END-<v>-linux-x86_64.tar.gz` | unpack, `./install.sh` (a user Flatpak), start "END" |
+| Linux x86_64 | `END-<v>-linux-x86_64.tar.gz` | unpack, `./install.sh` (the user Flatpaks of END in `Game` and of the END Editor in `Editor`), start "END" |
 
-And the map editor, the END Editor, next to the game (on endrts.com/editor/):
+On Windows and Linux the game and the editor are one download: `END-<v>/Game` and `END-<v>/Editor` side by side. The
+editor has no copy of END's official maps: it lists those of the END next to it (`Editor\..\Game`; the END Flatpak
+installed with it; on macOS `END.app` beside `END Editor.app` or `/Applications/END.app`), else of the game chosen in
+its Play Settings. The map editor alone, for an END the player already has (on endrts.com/editor/):
 
 | OS | Download | Steps |
 |----|----------|-------|
-| Windows 10 1903+ / 11, 64-bit | `END-Editor-<v>-windows-x64.zip` | unzip anywhere, double-click `END Editor.exe` (self-contained .NET 8: nothing to install; unsigned: SmartScreen, More info, Run anyway) |
+| Windows 10 1903+ / 11, 64-bit | `END-Editor-<v>-windows-x64.zip` | unzip next to END's `Game` folder as `Editor`, double-click `END Editor.exe` (self-contained .NET 8: nothing to install; unsigned: SmartScreen, More info, Run anyway) |
 | macOS 14+, Apple Silicon | `END-Editor-<v>-macos-arm64.dmg` | open the disk image, drag `END Editor.app` onto Applications; Developer ID, notarized |
 | Linux x86_64 | `END-Editor-<v>-linux-x86_64.tar.gz` | unpack, `./install.sh` (a user Flatpak, `studio.fnc.END.Editor`, GNOME 51 runtime), start "END Editor" |
 
@@ -124,7 +171,8 @@ CRCs or replays.
 with the END Editor's agent commands and this machine's game data, and packs them as `Maps\<name>\<name>.endmap`.
 The game lists END map files of its archives among the official maps (`MapCache::loadEndMapsFromArchives`). Today:
 "Straight to Hormuz" (`scripts/qa/maps/hormuz/build_hormuz_map.py`; on 08/12/2026 the build gave the owner's file of
-07/12/2026 byte for byte) and the community map "Pripyat V3" by belzebubukas (not made from nothing: the author's map,
+07/12/2026 byte for byte), "Bay of Pigs" (6 players, `scripts/qa/maps/bay_of_pigs/build_bay_of_pigs_map.py`, from
+nothing as Hormuz; a user map before 0.1.6; test: `scripts/qa/maps/run-bay-of-pigs-map-tests-macos.sh`) and the community map "Pripyat V3" by belzebubukas (not made from nothing: the author's map,
 kept in `scripts/qa/maps/pripyat/` and saved as an END map by `build_pripyat_map.py`; credit and permission in
 `CREDITS.md`; test: `scripts/qa/maps/run-pripyat-map-tests-macos.sh`).
 
@@ -144,7 +192,7 @@ with the commit to package. It builds:
 Since 11/12/2026 GitHub Actions runs no Linux or macOS job, so this workflow makes the Windows package only. The macOS
 and Linux packages are made by hand with the commands below (on the Mac with the Developer ID, on Linux with
 flatpak-builder) until END's own CI (Woodpecker) gets a release pipeline; Woodpecker's macos workflow checks the macOS
-package on every push to master (`release-package-check`, signed ad hoc).
+package on every push to master or dev (`release-package-check`, signed ad hoc).
 
 The input "Only build the Windows game and editor, unsigned" runs the two Windows builds alone (the editor's package
 is kept as the artifact `package-editor-windows`), a check that they build.
@@ -161,14 +209,15 @@ By hand, on one machine:
 ./scripts/release/build-end-maps.sh build/editor-core/end-editor-cli release-input/EndMaps.big
 GX_BUNDLE_APP_OUTPUT=/tmp/app/GeneralsXZH.app ./scripts/build/macos/bundle-macos-zh.sh
 python3 scripts/release/package_release.py macos --app /tmp/app/GeneralsXZH.app --end-maps release-input/EndMaps.big --out dist
-python3 scripts/release/package_release.py windows --game <the Windows runtime folder> --end-maps release-input/EndMaps.big --out dist
-./scripts/build/linux/build-linux-flatpak.sh linux64-deploy END     # with release-input/EndMaps.big in place
-python3 scripts/release/package_release.py linux --flatpak build/linux-x86_64-END.flatpak --out dist
 # the END Editor (macOS: on the Mac with the Developer ID; Linux: with flatpak-builder and the GNOME 51 SDK)
 CMAKE_BUILD_PARALLEL_LEVEL=4 ./Editor/macos/build.sh
 python3 scripts/release/package_release.py editor-macos --app "build/editor-macos/END Editor.app" --out dist
 FLATPAK_JOBS=4 ./scripts/build/linux/build-editor-flatpak.sh build/linux-x86_64-END-Editor.flatpak
 python3 scripts/release/package_release.py editor-linux --flatpak build/linux-x86_64-END-Editor.flatpak --out dist
+# the one download of Windows and Linux: the game and the editor (the editor-windows package) side by side
+python3 scripts/release/package_release.py windows --game <the Windows runtime folder> --end-maps release-input/EndMaps.big --editor-package dist/END-Editor-<v>-windows-x64.zip --out dist
+./scripts/build/linux/build-linux-flatpak.sh linux64-deploy END     # with release-input/EndMaps.big in place
+python3 scripts/release/package_release.py linux --flatpak build/linux-x86_64-END.flatpak --editor-flatpak build/linux-x86_64-END-Editor.flatpak --out dist
 python3 scripts/release/package_release.py sums dist
 ```
 
@@ -187,7 +236,7 @@ Checks of the editor packages beyond `package_release.py check` (each starts the
   Steam library or behind an END `Settings.ini`, and `--screenshot <zh> <base> <map> out.png` (or `--ui-check`) under
   Xvfb.
 
-Woodpecker's macos workflow packages the editor of every push to master as well (`editor-package-check`, signed ad
+Woodpecker's macos workflow packages the editor of every push to master or dev as well (`editor-package-check`, signed ad
 hoc, not started).
 
 ## Apple signing

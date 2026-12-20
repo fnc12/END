@@ -23,7 +23,7 @@
 
 #include <vector>
 
-// GeneralsX @performance fnc12 14/12/2026 How many ground cells of a rectangle matter to the searching object's moves,
+// END @performance fnc12 14/12/2026 How many ground cells of a rectangle matter to the searching object's moves,
 // during one path search. Pathfinder::checkForMovement and checkDestination look at every cell under the object's
 // footprint (a battleship's is 13 x 13 cells) for every cell a search reaches; nearly always every one of those cells is
 // one they skip (no units, or only the object itself or the obstacle it ignores), and then their answer is known without

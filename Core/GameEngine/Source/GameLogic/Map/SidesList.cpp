@@ -86,8 +86,9 @@ void SidesInfo::init(const Dict* d) {
     deleteInstance(m_scripts);
     m_scripts = nullptr;
 
-    if (d)
+    if (d) {
         m_dict = *d;
+    }
 }
 
 // ug, I hate having to overload stuff, but this makes it a lot easier to make copies safely
@@ -102,18 +103,20 @@ SidesInfo& SidesInfo::operator=(const SidesInfo& that) {
             *thisBL = *thatBL;
             thisBL->setNextBuildList(nullptr);
 
-            if (thisBLTail)
+            if (thisBLTail) {
                 thisBLTail->setNextBuildList(thisBL);
-            else
+            } else {
                 this->m_pBuildList = thisBL;
+            }
 
             thisBLTail = thisBL;
         }
 
-        if (that.m_scripts)
+        if (that.m_scripts) {
             this->m_scripts = that.m_scripts->duplicate();
-        else
+        } else {
             this->m_scripts = nullptr;
+        }
     }
     return *this;
 }
@@ -163,8 +166,9 @@ void SidesInfo::reorderInBuildList(BuildListInfo* pBuildList, Int newPosition) {
 */
 Int SidesInfo::removeFromBuildList(BuildListInfo* pBuildList) {
     DEBUG_ASSERTCRASH(pBuildList, ("Removing null list."));
-    if (pBuildList == nullptr)
+    if (pBuildList == nullptr) {
         return 0;
+    }
 
     Int position = 0;
 
@@ -225,18 +229,20 @@ void SidesList::clear() {
 Bool SidesList::ParseSidesDataChunk(DataChunkInput& file, DataChunkInfo* info, void* userData) {
     DEBUG_ASSERTCRASH(TheSidesList, ("TheSidesList is null"));
 
-    if (TheSidesList == nullptr)
+    if (TheSidesList == nullptr) {
         return false;
+    }
 
     TheSidesList->clear();
     Int count = file.readInt();
-    // GeneralsX @refactor fnc12 06/12/2026 One declaration per statement.
+    // END @refactor fnc12 06/12/2026 One declaration per statement.
     Int i;
     Int j;
     TheSidesList->emptySides();
     for (i = 0; i < count; i++) {
-        if (i >= MAX_PLAYER_COUNT)
+        if (i >= MAX_PLAYER_COUNT) {
             break;
+        }
         Dict d = file.readDict();
         TheSidesList->addSide(&d);
         BuildListInfo* pBuildList;
@@ -305,8 +311,9 @@ Bool SidesList::ParseSidesDataChunk(DataChunkInput& file, DataChunkInfo* info, v
 */
 void SidesList::WriteSidesDataChunk(DataChunkOutput& chunkWriter) {
     DEBUG_ASSERTCRASH(TheSidesList, ("TheSidesList is null"));
-    if (TheSidesList == nullptr)
+    if (TheSidesList == nullptr) {
         return;
+    }
     /**********HEIGHT MAP DATA ***********************/
     chunkWriter.openDataChunk("SidesList", K_SIDES_DATA_VERSION_3);
 
@@ -369,8 +376,9 @@ TeamsInfo* SidesList::findTeamInfo(AsciiString name, Int* index /*= nullptr*/) {
 SidesInfo* SidesList::findSideInfo(AsciiString name, Int* index /*= nullptr*/) {
     for (int i = 0; i < m_numSides; i++) {
         if (m_sides[i].getDict()->getAsciiString(TheKey_playerName) == name) {
-            if (index)
+            if (index) {
                 *index = i;
+            }
             return &m_sides[i];
         }
     }
@@ -380,8 +388,9 @@ SidesInfo* SidesList::findSideInfo(AsciiString name, Int* index /*= nullptr*/) {
 SidesInfo* SidesList::findSkirmishSideInfo(AsciiString name, Int* index /*= nullptr*/) {
     for (int i = 0; i < m_numSkirmishSides; i++) {
         if (m_skirmishSides[i].getDict()->getAsciiString(TheKey_playerName) == name) {
-            if (index)
+            if (index) {
                 *index = i;
+            }
             return &m_skirmishSides[i];
         }
     }
@@ -479,8 +488,9 @@ void SidesList::prepareForMP_or_Skirmish() {
             // Don't remove FactionCivilian.
             continue;
         }
-        if (m_numSides == 1)
+        if (m_numSides == 1) {
             break;  // can't remove the last side.
+        }
         removeSide(i);
         i--;
     }
@@ -490,20 +500,22 @@ void SidesList::prepareForMP_or_Skirmish() {
             // Don't consider FactionCivilian.
             continue;
         }
-        if (m_skirmishSides[i].getScriptList() == nullptr)
+        if (m_skirmishSides[i].getScriptList() == nullptr) {
             continue;
+        }
         if (m_skirmishSides[i].getScriptList()->getScript() != nullptr ||
             m_skirmishSides[i].getScriptList()->getScriptGroup() != nullptr) {
             gotScripts = true;
         }
     }
-    // GeneralsX @feature fnc12 06/12/2026 Skirmish scripts marked as additions (END-SHIPYARD-DESIGN.md 10.6, a tentative
+    // END @feature fnc12 06/12/2026 Skirmish scripts marked as additions (END-SHIPYARD-DESIGN.md 10.6, a tentative
     // decision): when every script a skirmish side of the map has sits in a group whose name starts with
     // "[END additions]", the stock SkirmishScripts.scb is loaded as for a map without scripts, and those groups and the
     // map's teams are added on top of it. A map with any other skirmish script loads exactly as before.
     SkirmishScriptAdditions additions;
-    if (gotScripts && additions.collect(*this))
+    if (gotScripts && additions.collect(*this)) {
         gotScripts = false;
+    }
     if (!gotScripts) {
         // GeneralsX @bugfix Copilot 22/03/2026 Load default skirmish scripts relative to the configured asset root.
         AsciiString path = "Data\\Scripts\\SkirmishScripts.scb";
@@ -570,9 +582,9 @@ void SidesList::prepareForMP_or_Skirmish() {
 #endif
         }
     }
-    // GeneralsX @feature fnc12 06/12/2026 The marked groups and the map's teams on top of the stock scripts.
+    // END @feature fnc12 06/12/2026 The marked groups and the map's teams on top of the stock scripts.
     additions.apply(*this);
-    // GeneralsX @bugfix fnc12 15/12/2026 The music plays the whole match, with short pauses (SkirmishMusicScripts.h).
+    // END @bugfix fnc12 15/12/2026 The music plays the whole match, with short pauses (SkirmishMusicScripts.h).
     SkirmishMusicScripts musicScripts;
     musicScripts.fix(*this);
 }
@@ -587,37 +599,44 @@ Bool SkirmishScriptAdditions::collect(SidesList& sidesList) {
     for (Int side = 0; side < sidesList.getNumSkirmishSides(); ++side) {
         SidesInfo& sidesInfo = *sidesList.getSkirmishSideInfo(side);
         if (sidesInfo.getDict()->getAsciiString(TheKey_playerFaction) == "FactionCivilian" ||
-            sidesInfo.getScriptList() == nullptr)
+            sidesInfo.getScriptList() == nullptr) {
             continue;
+        }
         ScriptList& scriptList = *sidesInfo.getScriptList();
-        if (scriptList.getScript() != nullptr)
+        if (scriptList.getScript() != nullptr) {
             return false;
+        }
         for (const ScriptGroup* scriptGroup = scriptList.getScriptGroup(); scriptGroup != nullptr;
              scriptGroup = scriptGroup->getNext()) {
-            if (!isAdditionsGroup(*scriptGroup))
+            if (!isAdditionsGroup(*scriptGroup)) {
                 return false;
+            }
         }
     }
     for (Int side = 0; side < sidesList.getNumSkirmishSides(); ++side) {
         SidesInfo& sidesInfo = *sidesList.getSkirmishSideInfo(side);
         if (sidesInfo.getDict()->getAsciiString(TheKey_playerFaction) == "FactionCivilian" ||
-            sidesInfo.getScriptList() == nullptr)
+            sidesInfo.getScriptList() == nullptr) {
             continue;
+        }
         const AsciiString playerName = sidesInfo.getDict()->getAsciiString(TheKey_playerName);
         for (const ScriptGroup* scriptGroup = sidesInfo.getScriptList()->getScriptGroup(); scriptGroup != nullptr;
-             scriptGroup = scriptGroup->getNext())
+             scriptGroup = scriptGroup->getNext()) {
             groups.push_back(std::make_pair(playerName, scriptGroup->duplicate()));
+        }
     }
-    for (Int team = 0; team < sidesList.getNumSkirmishTeams(); ++team)
+    for (Int team = 0; team < sidesList.getNumSkirmishTeams(); ++team) {
         teams.push_back(*sidesList.getSkirmishTeamInfo(team)->getDict());
+    }
     active = TRUE;
     return TRUE;
 }
 
 //-------------------------------------------------------------------------------------------------
 void SkirmishScriptAdditions::apply(SidesList& sidesList) {
-    if (!active)
+    if (!active) {
         return;
+    }
     for (std::pair<AsciiString, ScriptGroup*>& group: groups) {
         SidesInfo* sidesInfo = sidesList.findSkirmishSideInfo(group.first);
         if (sidesInfo == nullptr || sidesInfo->getScriptList() == nullptr) {
@@ -627,20 +646,24 @@ void SkirmishScriptAdditions::apply(SidesList& sidesList) {
         ScriptList& scriptList = *sidesInfo->getScriptList();
         Int count = 0;
         for (const ScriptGroup* scriptGroup = scriptList.getScriptGroup(); scriptGroup != nullptr;
-             scriptGroup = scriptGroup->getNext())
+             scriptGroup = scriptGroup->getNext()) {
             ++count;
+        }
         scriptList.addGroup(group.second, count);
     }
     groups.clear();
     for (Dict& team: teams) {
-        if (sidesList.findSkirmishSideInfo(team.getAsciiString(TheKey_teamOwner)) == nullptr)
+        if (sidesList.findSkirmishSideInfo(team.getAsciiString(TheKey_teamOwner)) == nullptr) {
             continue;
+        }
         const AsciiString teamName = team.getAsciiString(TheKey_teamName);
         Bool known = FALSE;
-        for (Int index = 0; index < sidesList.getNumSkirmishTeams() && !known; ++index)
+        for (Int index = 0; index < sidesList.getNumSkirmishTeams() && !known; ++index) {
             known = sidesList.getSkirmishTeamInfo(index)->getDict()->getAsciiString(TheKey_teamName) == teamName;
-        if (!known)
+        }
+        if (!known) {
             sidesList.addSkirmishTeam(&team);
+        }
     }
     teams.clear();
     active = FALSE;
@@ -648,8 +671,9 @@ void SkirmishScriptAdditions::apply(SidesList& sidesList) {
 
 //-------------------------------------------------------------------------------------------------
 SkirmishScriptAdditions::~SkirmishScriptAdditions() {
-    for (std::pair<AsciiString, ScriptGroup*>& group: groups)
+    for (std::pair<AsciiString, ScriptGroup*>& group: groups) {
         deleteInstance(group.second);
+    }
 }
 
 Bool SidesList::isPlayerDefaultTeam(TeamsInfo* t) {
@@ -687,15 +711,17 @@ void SidesList::emptyTeams() {
 
 void SidesList::addSide(const Dict* d) {
     DEBUG_ASSERTCRASH(m_numSides < MAX_PLAYER_COUNT, ("too many players"));
-    if (m_numSides < MAX_PLAYER_COUNT)
+    if (m_numSides < MAX_PLAYER_COUNT) {
         m_sides[m_numSides++].init(d);
+    }
 }
 
 // GeneralsX @bugfix fbraz3 05/10/2026 Add skirmish side definition imported from SkirmishScripts chunk (#335).
 void SidesList::addSkirmishSide(const Dict* d) {
     DEBUG_ASSERTCRASH(m_numSkirmishSides < MAX_SKIRMISH_SIDES, ("too many skirmish players"));
-    if (m_numSkirmishSides < MAX_SKIRMISH_SIDES)
+    if (m_numSkirmishSides < MAX_SKIRMISH_SIDES) {
         m_skirmishSides[m_numSkirmishSides++].init(d);
+    }
 }
 
 void SidesList::addTeam(const Dict* d) {
@@ -707,14 +733,17 @@ void SidesList::addSkirmishTeam(const Dict* d) {
 }
 
 void SidesList::removeSide(Int i) {
-    if (i < 0 || i >= m_numSides || m_numSides <= 1)
+    if (i < 0 || i >= m_numSides || m_numSides <= 1) {
         return;
+    }
 
-    for (; i < m_numSides - 1; i++)
+    for (; i < m_numSides - 1; i++) {
         m_sides[i] = m_sides[i + 1];
+    }
 
-    for (; i < MAX_PLAYER_COUNT; i++)
+    for (; i < MAX_PLAYER_COUNT; i++) {
         m_sides[i].clear();
+    }
 
     --m_numSides;
 }
@@ -744,8 +773,9 @@ Bool SidesList::validateAllyEnemyList(const AsciiString& tname, AsciiString& all
             continue;  // player not found.
         }
 
-        if (!newstr.isEmpty())
+        if (!newstr.isEmpty()) {
             newstr.concat(" ");
+        }
         newstr.concat(token);
     }
 
@@ -772,8 +802,9 @@ void SidesList::addPlayerByTemplate(AsciiString playerTemplateName) {
         playerDisplayName.translate(playerName);
         isHuman = true;
         // special-case "civilian"...
-        if (playerName == "PlyrCivilian")
+        if (playerName == "PlyrCivilian") {
             isHuman = false;
+        }
     }
 
     Dict d;
@@ -938,8 +969,9 @@ void SidesList::xfer(Xfer* xfer) {
             DEBUG_CRASH(("SidesList::xfer - script list missing/present mismatch"));
             throw SC_INVALID_DATA;
         }
-        if (scriptListPresent)
+        if (scriptListPresent) {
             xfer->xferSnapshot(scriptList);
+        }
     }
 }
 
@@ -1101,8 +1133,9 @@ TeamsInfoRec& TeamsInfoRec::operator=(const TeamsInfoRec& thatref) {
 void TeamsInfoRec::clear() {
     Int i;
 
-    for (i = 0; i < m_numTeams; ++i)
+    for (i = 0; i < m_numTeams; ++i) {
         m_teams[i].clear();
+    }
 
     m_numTeams = 0;
     m_numTeamsAllocated = 0;
@@ -1113,8 +1146,9 @@ void TeamsInfoRec::clear() {
 TeamsInfo* TeamsInfoRec::findTeamInfo(AsciiString name, Int* index /*= nullptr*/) {
     for (int i = 0; i < m_numTeams; ++i) {
         if (m_teams[i].getDict()->getAsciiString(TheKey_teamName) == name) {
-            if (index)
+            if (index) {
                 *index = i;
+            }
             return &m_teams[i];
         }
     }
@@ -1133,8 +1167,9 @@ void TeamsInfoRec::addTeam(const Dict* d) {
         TeamsInfo* nti = NEW TeamsInfo[newNumTeamsAllocated];
         Int i;
 
-        for (i = 0; i < m_numTeams; ++i)
+        for (i = 0; i < m_numTeams; ++i) {
             nti[i] = m_teams[i];
+        }
 
         delete[] m_teams;
         m_teams = nti;
@@ -1147,13 +1182,15 @@ void TeamsInfoRec::addTeam(const Dict* d) {
 }
 
 void TeamsInfoRec::removeTeam(Int i) {
-    if (i < 0 || i >= m_numTeams || m_numTeams <= 1)
+    if (i < 0 || i >= m_numTeams || m_numTeams <= 1) {
         return;
+    }
 
     --m_numTeams;
 
-    for (; i < m_numTeams; ++i)
+    for (; i < m_numTeams; ++i) {
         m_teams[i] = m_teams[i + 1];
+    }
 
     m_teams[m_numTeams].clear();
 }

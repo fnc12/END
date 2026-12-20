@@ -16,25 +16,22 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 08/12/2026 Why the last save game load failed (see SaveLoadFailureReason.h).
+// END @feature fnc12 08/12/2026 Why the last save game load failed (see SaveLoadFailureReason.h).
 
-#include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
+#include "PreRTS.h"  // This must go first in EVERY cpp file in the GameEngine
 
 #include "Common/SaveLoadFailureReason.h"
 
 std::string SaveLoadFailureReason::reason;
 
-void SaveLoadFailureReason::set(std::string_view newReason)
-{
-	reason = newReason;
+void SaveLoadFailureReason::set(std::string_view newReason) {
+    reason = newReason;
 }
 
-const std::string &SaveLoadFailureReason::get()
-{
-	return reason;
+const std::string& SaveLoadFailureReason::get() {
+    return reason;
 }
 
-void SaveLoadFailureReason::clear()
-{
-	reason.clear();
+void SaveLoadFailureReason::clear() {
+    reason.clear();
 }

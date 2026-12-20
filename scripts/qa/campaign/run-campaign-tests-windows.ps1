@@ -24,6 +24,7 @@ param(
 $ErrorActionPreference = 'Stop'
 
 $projectRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path
+. (Join-Path $projectRoot 'scripts\ci\Wait-ProcessWithTimeout.ps1')  # the game runs with a time limit
 $Game = (Resolve-Path $Game).Path
 # As run-replay-tests-windows.ps1: the environment, else the install paths in the registry.
 function Get-InstallPath([string]$key) {
@@ -64,12 +65,7 @@ try {
             -RedirectStandardOutput "$log.stdout.tmp" -RedirectStandardError "$log.stderr.tmp" -PassThru
         $null = $p.Handle  # without a cached handle, ExitCode stays empty after the process exits
         try { $p.PriorityClass = 'BelowNormal' } catch { }
-        if (-not $p.WaitForExit($TimeoutSeconds * 1000)) {
-            Stop-Process -Id $p.Id -Force
-            $code = 'timeout'
-        } else {
-            $p.WaitForExit(); $code = $p.ExitCode
-        }
+        $code = Wait-ProcessWithTimeout -Process $p -TimeoutSeconds $TimeoutSeconds -CommandLine "$Game $arguments"
         Get-Content "$log.stderr.tmp", "$log.stdout.tmp" -ErrorAction SilentlyContinue | Set-Content $log
         Remove-Item "$log.stdout.tmp", "$log.stderr.tmp" -ErrorAction SilentlyContinue
         $seconds = [int]((Get-Date) - $start).TotalSeconds

@@ -11,7 +11,7 @@ namespace end_online {
         constexpr std::uint8_t refusalType = 0x82;
         constexpr std::uint8_t datagramType = 0x84;
         constexpr std::uint8_t pongType = 0x85;
-        // GeneralsX @feature fnc12 13/12/2026 The features after the welcome; member (0x86) and member left (0x87)
+        // END @feature fnc12 13/12/2026 The features after the welcome; member (0x86) and member left (0x87)
         // stay unknown types, dropped (the room titles already mark a bot's room).
         constexpr std::uint8_t featuresType = 0x88;
 

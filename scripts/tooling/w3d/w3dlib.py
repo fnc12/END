@@ -143,3 +143,61 @@ def read_animation_frame(path, frame=0):
             elif flags in (0, 1, 2):
                 translations.setdefault(pivot, np.zeros(3))[flags] = values[0]
     return rotations, translations
+
+
+class Animation:
+    """A whole uncompressed W3D animation (END @feature fnc12 17/12/2026, for clip.py): its name, hierarchy name, frame
+    rate and per pivot channels over all frames: rotations {pivot: array (frames, 4) xyzw}, translations {pivot: array
+    (frames, 3)} (a missing axis is 0). A channel shorter than the clip holds its first and last values outside its
+    range, as the engine does."""
+
+    def __init__(self, name, hierarchy_name, frame_rate, frames, rotations, translations):
+        self.name = name
+        self.hierarchy_name = hierarchy_name
+        self.frame_rate = frame_rate
+        self.frames = frames
+        self.rotations = rotations
+        self.translations = translations
+
+    @staticmethod
+    def read(path):
+        d = open(path, 'rb').read()
+        name = hierarchy_name = None
+        frames = frame_rate = 0
+        channels = []
+        for t, s, e in chunks(d, 0, len(d)):
+            if t != ANIMATION:
+                raise ValueError('not an uncompressed animation: %s' % path)
+            for t2, s2, e2 in chunks(d, s, e):
+                if t2 == ANIMATION_HEADER:
+                    name = d[s2 + 4:s2 + 20].split(b'\0')[0].decode()
+                    hierarchy_name = d[s2 + 20:s2 + 36].split(b'\0')[0].decode()
+                    frames, frame_rate = struct.unpack('<II', d[s2 + 36:s2 + 44])
+                elif t2 == ANIMATION_CHANNEL:
+                    first, last, vector_length, flags, pivot, pad = struct.unpack('<6H', d[s2:s2 + 12])
+                    count = last - first + 1
+                    values = np.frombuffer(d[s2 + 12:s2 + 12 + 4 * vector_length * count], dtype='<f4')
+                    channels.append((first, last, vector_length, flags, pivot, values.reshape(count, vector_length)))
+        rotations = {}
+        translations = {}
+        for first, last, vector_length, flags, pivot, values in channels:
+            full = np.empty((frames, vector_length))
+            full[:first] = values[0]
+            full[first:last + 1] = values
+            full[last + 1:] = values[-1]
+            if flags == CHANNEL_Q:
+                rotations[pivot] = full
+            elif flags in (0, 1, 2):
+                translations.setdefault(pivot, np.zeros((frames, 3)))[:, flags] = full[:, 0]
+        return Animation(name, hierarchy_name, frame_rate, frames, rotations, translations)
+
+    def write(self, path):
+        write_animation(path, self.name, self.hierarchy_name, self.frame_rate, self.rotations, self.translations)
+
+    def frame_range(self, first, last):
+        """Frames first..last (inclusive), in that order (last < first plays them backwards)."""
+        step = 1 if last >= first else -1
+        index = list(range(first, last + step, step))
+        return Animation(self.name, self.hierarchy_name, self.frame_rate, len(index),
+                         {p: v[index] for p, v in self.rotations.items()},
+                         {p: v[index] for p, v in self.translations.items()})

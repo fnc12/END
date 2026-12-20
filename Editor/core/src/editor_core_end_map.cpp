@@ -8,6 +8,8 @@
 #include "end_map/ea_map_converter.h"
 #include "end_map/end_map_reader.h"
 #include "end_map/end_map_writer.h"
+#include "end_map/map_animation_files.h"
+#include "end_map/map_asset_file_name.h"
 #include "end_map/map_file_names.h"
 #include "end_map/map_string_file.h"
 
@@ -53,6 +55,8 @@ namespace end_editor {
                 mapSideFiles.readme = toString(mapFileRow.bytes);
             } else if (mapFileRow.name == end_map::MapFileNames::assetUsage) {
                 mapSideFiles.assetUsage = toString(mapFileRow.bytes);
+            } else if (end_map::MapAssetFileName{}.isAnimationFileName(mapFileRow.name)) {
+                mapSideFiles.animationFiles.insert_or_assign(mapFileRow.name, toString(mapFileRow.bytes));
             }
         }
         return "";
@@ -90,6 +94,9 @@ namespace end_editor {
         const end_map::EndMapWriter endMapWriter;
         auto mapContent = eaMapConverter.convert(eaMapSources);
         this->triggers.writeContent(mapContent);
+        // END @feature fnc12 17/12/2026 The map's animation clips as they were opened (and the format version they need).
+        const end_map::MapAnimationFiles mapAnimationFiles;
+        mapAnimationFiles.addTo(mapContent, this->sideFiles.animationFiles);
         if (const auto writeError = endMapWriter.writeFile(mapContent, target)) {
             return "error: " + writeError->message;
         }

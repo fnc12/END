@@ -10,8 +10,9 @@ It does not include the game: it reads your own copy of Zero Hour.
 WHAT YOU NEED
 - A Mac with Apple Silicon (M1 or newer), {MACOS_MINIMUM} or newer.
 - Command & Conquer Generals Zero Hour from your own Steam account (app 2732960).
-- END itself, to play the maps you make (the Play button starts
-  /Applications/END.app).
+- END itself, to play the maps you make: the Play button starts END.app next
+  to the editor, else /Applications/END.app. The map list shows END's own
+  maps (Straight to Hormuz and others) of that END.
 
 INSTALL
 Double-click END-Editor-{VERSION}-macos-arm64.dmg. In its window, drag

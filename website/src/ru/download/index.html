@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Скачать END {{version}}</title>
-<meta name="description" content="Скачать END {{version}} для Windows, macOS и Linux и карту Straight to Hormuz. Установка и вход в онлайн лобби.">
+<meta name="description" content="Скачать END {{version}} для Windows, macOS и Linux и карты Straight to Hormuz и Pripyat V3. Установка и вход в онлайн лобби.">
 <link rel="stylesheet" href="/style.css">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/favicon-96.png" type="image/png" sizes="96x96">
@@ -21,6 +21,7 @@
 			<a href="/ru/download/" aria-current="page">Скачать</a>
 			<a href="/go/github">GitHub</a>
 			<a href="/go/patreon">Patreon</a>
+			<a href="/go/discord">Discord</a>
 			<a class="lang" href="/download/" hreflang="en" lang="en">EN</a>
 		</nav>
 	</div>
@@ -66,6 +67,7 @@
 				<h3>Straight to Hormuz</h3>
 				<p class="meta">Файл карты, она также входит в END<span class="size"> &middot; {{map.size}} МБ</span></p>
 				<p class="map-card-note">Чтобы играть, это не нужно: Straight to Hormuz также входит в END {{version}}. Файл здесь, чтобы поделиться картой или взять её более новую версию.</p>
+				<p class="map-card-page"><a href="/ru/map/fnc12/hormuz/">Страница карты</a>, с картинкой и кнопкой ОТКРЫТЬ В ИГРЕ.</p>
 			</div>
 			<div>
 				<a class="btn map-card-button" href="{{map.url}}">Скачать Straight to Hormuz.endmap</a>
@@ -82,6 +84,31 @@
 		</table>
 		</div>
 	</div>
+
+	<div class="card map-card {{pripyat.state}}">
+		<div class="row">
+			<div>
+				<h3>Pripyat V3</h3>
+				<p class="meta">Автор карты: belzebubukas</p>
+				<p class="meta">Файл карты, она также входит в END<span class="size"> &middot; {{pripyat.size}} МБ</span></p>
+				<p class="map-card-note">Чтобы играть, это не нужно: Pripyat V3 также входит в END {{version}}. Файл здесь, чтобы поделиться картой или взять её более новую версию.</p>
+				<p class="map-card-page"><a href="/ru/map/fnc12/pripyat-v3/">Страница карты</a>, с картинкой и кнопкой ОТКРЫТЬ В ИГРЕ.</p>
+			</div>
+			<div>
+				<a class="btn map-card-button" href="{{pripyat.url}}">Скачать Pripyat V3.endmap</a>
+				<span class="soon-note">Скоро</span>
+				<p class="sha map-card-sha">SHA-256 <code>{{pripyat.sha256}}</code></p>
+			</div>
+		</div>
+		<p class="map-card-where">Положите её в папку Maps, в папку с тем же именем (создайте папки, если их нет):</p>
+		<div class="table-scroll">
+		<table>
+			<tr><th>Windows</th><td><span class="path">Документы\Command and Conquer Generals Zero Hour Data\Maps\Pripyat V3\Pripyat V3.endmap</span></td></tr>
+			<tr><th>macOS</th><td><span class="path">~/Library/Application Support/GeneralsX/GeneralsZH/Maps/Pripyat V3/Pripyat V3.endmap</span></td></tr>
+			<tr><th>Linux</th><td><span class="path">~/.var/app/studio.fnc.END/data/GeneralsX/GeneralsZH/Maps/Pripyat V3/Pripyat V3.endmap</span></td></tr>
+		</table>
+		</div>
+	</div>
 </div>
 
 <section class="steps" id="install">
@@ -92,7 +119,7 @@
 		<ol>
 			<li>Установите Zero Hour: из Steam, EA app, Origin, The First Decade или с дисков.</li>
 			<li>Распакуйте архив куда угодно, например в <span class="path">Документы\END</span>. Только не в папку игры.</li>
-			<li>Запустите <strong>END.exe</strong>.</li>
+			<li>Откройте папку <strong>Game</strong> и запустите <strong>END.exe</strong>. Папка <strong>Editor</strong> рядом - это <a href="/ru/editor/">END Editor</a>: он находит END в папке Game, поэтому держите их вместе.</li>
 			<li>END не подписан, поэтому Windows может написать «Система Windows защитила ваш компьютер». Нажмите <strong>Подробнее</strong>, затем <strong>Выполнить в любом случае</strong>. Это спрашивается один раз.</li>
 		</ol>
 		<p>END сам находит Zero Hour (по записи установщика в реестре или в любой библиотеке Steam). Если не нашёл, при запуске
@@ -124,7 +151,7 @@
 <pre><code>tar -xzf {{linux.file}}
 cd END-{{version}}
 ./install.sh</code></pre></li>
-			<li>Запускайте END из меню приложений или командой <code>flatpak run studio.fnc.END</code>.</li>
+			<li>Запускайте END из меню приложений или командой <code>flatpak run studio.fnc.END</code>. Вместе с ним ставится и <a href="/ru/editor/">END Editor</a> (<code>flatpak run studio.fnc.END.Editor</code>).</li>
 		</ol>
 
 		<p>В каждом архиве есть README.txt с теми же шагами и с тем, что делать, если END не находит игру.</p>
@@ -155,17 +182,18 @@ cd END-{{version}}
 		</ul>
 		<p>Как подписаны программы END и что END отправляет по сети: <a href="/ru/code-signing/">Политика подписи кода (Code signing policy)</a>. <a href="/ru/privacy/">Политика конфиденциальности</a>.</p>
 		<p>Нашли ошибку? Укажите версию из угла главного меню и откройте issue на
-		<a href="https://github.com/fnc12/END/issues">GitHub</a>.</p>
+		<a href="https://github.com/fnc12/END/issues">GitHub</a> или спросите в <a href="/go/discord">Discord</a>.</p>
 	</div>
 </section>
 </main>
 
 <footer class="foot">
 	<div class="wrap">
+		{{socials}}
 		<p>END - фанатский проект. Его не делает, не одобряет и не поддерживает Electronic Arts, и он не связан с EA.
 		Command &amp; Conquer - торговая марка Electronic Arts. Файлы игры не входят в END и не распространяются:
 		нужна своя копия Zero Hour.</p>
-		<p>Код движка: GPL v3. <a href="/go/github">github.com/fnc12/END</a>. Поддержать END: <a href="/go/patreon">Patreon</a>.
+		<p>Код движка: GPL v3. <a href="/go/github">github.com/fnc12/END</a>.
 		<a href="/ru/code-signing/">Политика подписи кода (Code signing policy)</a>. <a href="/ru/privacy/">Политика конфиденциальности</a>. <a href="/ru/changelog/">Что нового</a>. На сайте нет cookies и трекеров.</p>
 	</div>
 </footer>

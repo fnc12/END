@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 15/12/2026 "@hover:<window>" in -shellClicks (GameClient/ShellClicks.h): the mouse moves to
+// END @feature fnc12 15/12/2026 "@hover:<window>" in -shellClicks (GameClient/ShellClicks.h): the mouse moves to
 // the middle of that window and stays there, as a player's mouse does (the mouse device's own position,
 // Mouse::setPosition), so the window manager shows that window's tooltip: the build buttons' popup description, for
 // the check of the "Requires:" line (scripts/qa/menus/run-requires-tooltip-checks-macos.sh). Prints "SHELL_HOVER

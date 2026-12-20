@@ -156,6 +156,8 @@ for c in "${containers[@]}"; do
     codes+=("${code}")
     p="${c##*-}"
     docker logs "${c}" > "${LOG_DIR}/${p}.log" 2>&1
+    # timeout(1) in the container stopped the game (exit 124): the same line as scripts/ci/run-with-timeout.sh.
+    [[ "${code}" == 124 ]] && echo "TIMEOUT: ${GAME} (${c}) after ${TIMEOUT} s" | tee -a "${LOG_DIR}/${p}.log" >&2
 done
 [[ -n "${garbage_pid}" ]] && wait "${garbage_pid}"
 curl -s "http://127.0.0.1:${PORT}/status" > "${LOG_DIR}/server-status.json"

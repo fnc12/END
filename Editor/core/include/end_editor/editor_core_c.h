@@ -7,7 +7,8 @@
  * the client opens its own read connection and reads it each tick. Tables:
  *   status  (one row, id = 1): state ("idle" | "loading" | "ready" | "error"), message, game_dir,
  *           object_count, revision (grows by one on every change, so a client can skip re-reading),
- *           map_list_revision (grows when only the maps table was listed again)
+ *           map_list_revision (grows when only the maps table was listed again), end_maps_note (why
+ *           maps has none of END's official maps, "" when it has them)
  *   objects: one row per object template of the opened game
  *   warnings: problems found while reading the game data
  *   model   (one row, id = 1): the model in the preview: name, state, message, revision,
@@ -17,14 +18,17 @@
  *           normal, uv, uint32 bone), indices (uint32 triangle list), hidden, two_sided, blend,
  *           house_color
  *   model_bones, model_textures (RGBA8, rows top to bottom), model_animations
- *   maps    : the maps of the opened game (archives and loose Maps folders) and of the user maps
- *           folder (maps.user): path, name, source
+ *   maps    : the maps of the opened game (.map and .endmap in its archives and loose Maps folders),
+ *           END's official maps (the EndMaps*.big of the game chosen for Play, else of end.game) and
+ *           the maps of the user maps folder (maps.user): path, name, source; two maps of one
+ *           name carry where they are in it ("Bay of Pigs (Official)", "Bay of Pigs (My map)")
  *   map     (one row, id = 1): the open map: path, name, state, message, revision, progress (0..1
  *           while it is "loading": it and the message change without a new revision), size, border,
  *           playable area, lighting, heights, object/model counts, model_revision (grows while
  *           the map's models load after it is "ready"), water color; editing: object_revision
  *           (grows when map_objects changes), undo_count, redo_count, edited, last_object (what
- *           the last edit, undo or redo changed), edit_message, saved_path
+ *           the last edit, undo or redo changed), edit_message, saved_path, save_name (the name
+ *           Save As offers: "<name> (my edit)" for one of END's official maps, they open read only)
  *   map_players: players of the map's SidesList with their default team (what map.place takes)
  *           terrain_revision (grows when the ground changed: the map_terrain rows built again carry it
  *           as their revision, heights is the ground as it is now)
@@ -56,6 +60,9 @@
  *                                     map (.endmap: its chunks, map.ini and strings are inside it)
  *   "maps.user\t<folder>"             the game's user Maps folder (<folder>/<name>/<name>.map), listed
  *                                     in maps; send it before game.open or any time after
+ *   "end.game\t<app>"                 END next to the editor (<END>\Game beside <END>\Editor, END.app
+ *                                     beside the editor or in /Applications): the default game app and
+ *                                     where END's official maps are; send it before game.open
  *   "map.place\t<template>\t<x>\t<y>\t<angle>\t<team>"   a new object on the ground (world units,
  *                                     radians), owned by a team (map_players.team)
  *   "map.move\t<id>\t<x>\t<y>", "map.rotate\t<id>\t<angle>", "map.delete\t<id>"   (map_objects ids)
@@ -65,7 +72,9 @@
  *                                     map.str and the preview inside; never into the game folders. Save
  *                                     always writes an END map: a <file> not ending in .endmap (an EA
  *                                     .map) is refused (error:bad_argument). An opened .endmap is the
- *                                     map's saved_path (Save writes over it), an opened EA map has none
+ *                                     map's saved_path (Save writes over it), an opened EA map and
+ *                                     END's official maps (EndMaps*.big) have none. No save but over
+ *                                     saved_path takes an official map's name (edit_message says why)
  *   "map.save_as\t<name>[\treplace]"  <user Maps>/<name>/<name>.endmap (map_row.save_conflict until
  *                                     "replace")
  *   Input, as the client sees it (<x> <y>: the ground point under the cursor, both empty when it is
@@ -244,6 +253,11 @@ int end_editor_pending_work(void);
  * is served inside end_editor_update(), so while it is on the client keeps calling end_editor_update()
  * a few times a second even when nothing else happens (README "Agent server"). */
 int end_editor_agent_port(void);
+
+/* For END's map builders only (end-editor-cli --build-official-maps): map.save and Save As write
+ * under the name of one of END's official maps, which the apps refuse (official maps open read
+ * only). The apps never call it; no command turns it on. */
+void end_editor_allow_official_map_saves(void);
 
 /* The colors of the END trigger text form, for a text view's syntax highlighting (the text tab of the
  * trigger editor on every client). One tokenizer for all clients: the parser's own lexer

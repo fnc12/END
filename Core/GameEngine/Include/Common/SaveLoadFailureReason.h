@@ -21,19 +21,18 @@
 #include <string>
 #include <string_view>
 
-// GeneralsX @feature fnc12 08/12/2026 Why the last save game load failed, in words for the player (a
+// END @feature fnc12 08/12/2026 Why the last save game load failed, in words for the player (a
 // part of the game that refuses a save says it here before the load throws: EndTriggers::xfer). The load
 // menu and the startup load show it instead of the generic "error loading" line; empty when nothing
 // said why.
-class SaveLoadFailureReason
-{
-public:
-	static void set(std::string_view reason);
+class SaveLoadFailureReason {
+  public:
+    static void set(std::string_view reason);
 
-	static const std::string &get();
+    static const std::string& get();
 
-	static void clear();
+    static void clear();
 
-private:
-	static std::string reason;
+  private:
+    static std::string reason;
 };

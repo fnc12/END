@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 10/12/2026 What GameDataFolderCheck made of a folder the player picked: the Zero Hour folder
+// END @feature fnc12 10/12/2026 What GameDataFolderCheck made of a folder the player picked: the Zero Hour folder
 // in it (the folder itself, one inside it or the one it is in) and the game's files that folder lacks (none: it is
 // Zero Hour's data).
 
@@ -25,13 +25,11 @@
 #include <string>
 #include <vector>
 
-struct GameDataFolderChoice
-{
-	std::string zeroHourPath;
-	std::vector<std::string> missingFiles;
+struct GameDataFolderChoice {
+    std::string zeroHourPath;
+    std::vector<std::string> missingFiles;
 
-	bool holdsZeroHourData() const
-	{
-		return !this->zeroHourPath.empty() && this->missingFiles.empty();
-	}
+    bool holdsZeroHourData() const {
+        return !this->zeroHourPath.empty() && this->missingFiles.empty();
+    }
 };

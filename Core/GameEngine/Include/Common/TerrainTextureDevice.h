@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 08/12/2026 What a device offers the terrain textures (Common/TerrainTextureSize.h).
+// END @feature fnc12 08/12/2026 What a device offers the terrain textures (Common/TerrainTextureSize.h).
 
 #pragma once
 
@@ -24,13 +24,12 @@
 
 #include "Common/TerrainTextureProcess.h"
 
-struct TerrainTextureDevice
-{
-	// The GPU's largest texture side in pixels; 0 when not known.
-	int maxTextureSize = 0;
+struct TerrainTextureDevice {
+    // The GPU's largest texture side in pixels; 0 when not known.
+    int maxTextureSize = 0;
 
-	// The texture memory the device says is free, in bytes; 0 when not known.
-	std::uint64_t availableTextureMemory = 0;
+    // The texture memory the device says is free, in bytes; 0 when not known.
+    std::uint64_t availableTextureMemory = 0;
 
-	TerrainTextureProcess process = TerrainTextureProcess::Desktop64Bit;
+    TerrainTextureProcess process = TerrainTextureProcess::Desktop64Bit;
 };

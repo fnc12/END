@@ -1,4 +1,4 @@
-// GeneralsX @feature fnc12 09/12/2026 Map links from the web (Core/Libraries/Source/EndLinks): the link endrts://map/
+// END @feature fnc12 09/12/2026 Map links from the web (Core/Libraries/Source/EndLinks): the link endrts://map/
 // <owner>/<map>, the site's map.json, the download's check and the single-instance handoff.
 
 #include "end_links/instance_handoff_client.h"
@@ -26,14 +26,19 @@ namespace {
 
     std::filesystem::path temporaryPortFile() {
         std::random_device device;
-        return std::filesystem::temp_directory_path() / ("end-links-test-" + std::to_string(device()) + "/instance.port");
+        return std::filesystem::temp_directory_path() /
+               ("end-links-test-" + std::to_string(device()) + "/instance.port");
     }
 
-    std::string manifestJson(std::string_view owner, std::string_view installName, std::string_view sha256, std::string_view size = "11") {
+    std::string manifestJson(std::string_view owner,
+                             std::string_view installName,
+                             std::string_view sha256,
+                             std::string_view size = "11") {
         return std::string("{\"format\":1,\"owner\":\"") + std::string(owner) +
                "\",\"map\":\"hormuz\",\"title\":\"Straight to Hormuz\",\"version\":\"1.0\",\"file\":\"hormuz.endmap\","
-               "\"install_name\":\"" + std::string(installName) + "\",\"size\":" + std::string(size) + ",\"sha256\":\"" +
-               std::string(sha256) + "\"}";
+               "\"install_name\":\"" +
+               std::string(installName) + "\",\"size\":" + std::string(size) + ",\"sha256\":\"" + std::string(sha256) +
+               "\"}";
     }
 
     // SHA-256 of "hello world" (11 bytes).
@@ -48,7 +53,8 @@ TEST_CASE("A map link gives its owner, map and mode", "[end_links]") {
     CHECK(parser.parse("ENDRTS://Map/fnc12/hormuz") == MapLink{"fnc12", "hormuz", MapLinkMode::skirmish});
     CHECK(parser.parse("endrts://map/fnc12/hormuz?mode=skirmish") == MapLink{"fnc12", "hormuz", MapLinkMode::skirmish});
     CHECK(parser.parse("endrts://map/fnc12/hormuz?mode=online") == MapLink{"fnc12", "hormuz", MapLinkMode::online});
-    CHECK(parser.parse("endrts://map/fnc12/hormuz/?utm=x&mode=online") == MapLink{"fnc12", "hormuz", MapLinkMode::online});
+    CHECK(parser.parse("endrts://map/fnc12/hormuz/?utm=x&mode=online") ==
+          MapLink{"fnc12", "hormuz", MapLinkMode::online});
     CHECK(parser.parse("endrts://map/some-one_2/map-3_b") == MapLink{"some-one_2", "map-3_b", MapLinkMode::skirmish});
 }
 
@@ -153,8 +159,10 @@ TEST_CASE("A map.json that is broken, of another map or with unsafe names gives 
     CHECK_FALSE(parser.parse(manifestJson("fnc12", "Straight to Hormuz", "abc"), link).has_value());
     CHECK_FALSE(parser.parse(manifestJson("fnc12", "Straight to Hormuz", helloWorldSha256, "0"), link).has_value());
     CHECK_FALSE(parser.parse(manifestJson("fnc12", "Straight to Hormuz", helloWorldSha256, "-5"), link).has_value());
-    CHECK_FALSE(parser.parse(manifestJson("fnc12", "Straight to Hormuz", helloWorldSha256, "99999999999"), link).has_value());
-    CHECK_FALSE(parser.parse(manifestJson("fnc12", "Straight to Hormuz", helloWorldSha256, "\"11\""), link).has_value());
+    CHECK_FALSE(
+        parser.parse(manifestJson("fnc12", "Straight to Hormuz", helloWorldSha256, "99999999999"), link).has_value());
+    CHECK_FALSE(
+        parser.parse(manifestJson("fnc12", "Straight to Hormuz", helloWorldSha256, "\"11\""), link).has_value());
     std::string otherFormat = manifestJson("fnc12", "Straight to Hormuz", helloWorldSha256);
     otherFormat.replace(otherFormat.find("\"format\":1"), 10, "\"format\":2");
     CHECK_FALSE(parser.parse(otherFormat, link).has_value());

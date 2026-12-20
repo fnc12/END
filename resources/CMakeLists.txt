@@ -4,7 +4,7 @@ set(GIT_POST_CONFIGURE_FILE "${CMAKE_CURRENT_BINARY_DIR}/gitinfo.cpp")
 
 include(gitinfo/git_watcher.cmake)
 
-# GeneralsX @feature fnc12 08/12/2026 END's version (end-version.txt, MAJOR.MINOR.PATCH): the release packages
+# END @feature fnc12 08/12/2026 END's version (end-version.txt, MAJOR.MINOR.PATCH): the release packages
 # and the game show the same number.
 set(END_VERSION_FILE "${CMAKE_CURRENT_SOURCE_DIR}/../end-version.txt")
 file(STRINGS "${END_VERSION_FILE}" END_VERSION LIMIT_COUNT 1)
@@ -16,7 +16,7 @@ set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${END_VERSION_FI
 configure_file(endversion/endversion.cpp.in "${CMAKE_CURRENT_BINARY_DIR}/endversion.cpp" @ONLY)
 message(STATUS "END version: ${END_VERSION}")
 
-# GeneralsX @build fnc12 10/12/2026 The Windows version resource (endversion/endversion.rc.in) for END's own programs:
+# END @build fnc12 10/12/2026 The Windows version resource (endversion/endversion.rc.in) for END's own programs:
 # ProductName "END", ProductVersion end-version.txt, as the code signing service requires of every file it signs.
 # end_add_version_resource(<target> <description> <original file name>) adds it to an executable or a DLL.
 string(REPLACE "." ";" END_VERSION_PARTS "${END_VERSION}")

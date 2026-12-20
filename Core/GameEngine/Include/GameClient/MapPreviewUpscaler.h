@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 16/12/2026 The map dialog's preview made sharp (the owner's report of 16/12/2026: "like a
+// END @feature fnc12 16/12/2026 The map dialog's preview made sharp (the owner's report of 16/12/2026: "like a
 // 64 x 64 picture blurred over a big area"). EA's previews (<map>.tga, WorldBuilder's MapPreview) are 128 x 128 and
 // already blurred over 3 x 3 pixels; the dialog draws them about 530 pixels wide at 1920 x 1080, so the card's bilinear
 // filter smeared each pixel over four. The game cannot render an EA map's preview again from its terrain (that needs

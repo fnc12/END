@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-# GeneralsX @build fnc12 14/12/2026 Prints the base commit the Woodpecker step "format" (.woodpecker/linux.yaml)
+# END @build fnc12 14/12/2026 Prints the base commit the Woodpecker step "format" (.woodpecker/linux.yaml)
 # checks against with scripts/format-changed.sh --check, so it checks exactly the C and C++ files this pipeline
 # brought in, never the history before the formatting rule.
 #   pull request: the target branch (fetched as refs/remotes/ci/base by the step).
+#   manual run on a feature branch (since 16/12/2026 the pull requests' CI is started by hand on their branch): dev,
+#                 fetched as refs/remotes/ci/base by the step, so the whole branch is checked, not its last commit.
 #   push, manual: the commit of the newest earlier pipeline of the branch whose "format" step passed. Pushes cancel
 #                 the pipelines still running (the repository's setting), so the previous pipeline's commit alone
 #                 would leave a cancelled push's files unchecked. Without such a pipeline (or without the server's
@@ -18,6 +20,7 @@ FORMAT_RULE_COMMIT = "40276e8d1f8f99601041b97b30a8ada0cbba5b56"
 WORKFLOW = "linux"
 STEP = "format"
 PIPELINES_LOOKED_AT = 40
+PROTECTED_BRANCHES = ("master", "dev")
 
 
 def git(*arguments):
@@ -64,7 +67,9 @@ def last_checked_commit():
 
 def main():
     event = os.environ.get("CI_PIPELINE_EVENT", "")
-    if event == "pull_request" and is_commit("refs/remotes/ci/base"):
+    branch = os.environ.get("CI_COMMIT_BRANCH", "")
+    feature_run = event == "manual" and branch not in PROTECTED_BRANCHES
+    if (event == "pull_request" or feature_run) and is_commit("refs/remotes/ci/base"):
         print("refs/remotes/ci/base")
         return
     base = None

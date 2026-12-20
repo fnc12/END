@@ -18,7 +18,7 @@
 
 #pragma once
 
-// GeneralsX @bugfix fnc12 07/12/2026 FLOAT_RETURN_IN_SSE: the calling convention of game logic functions that return a
+// END @bugfix fnc12 07/12/2026 FLOAT_RETURN_IN_SSE: the calling convention of game logic functions that return a
 // Real, so a 32-bit MSVC build computes with what they return in SSE registers, never on the x87 stack.
 //
 // The 32-bit x86 convention returns a float in the x87 register ST0, and MSVC (even with /arch:SSE2 /fp:precise) goes on

@@ -1,6 +1,6 @@
-# GeneralsX @build fnc12 11/12/2026 END's own CI (Woodpecker, https://ci.endrts.com): Windows on the owner's gaming PC.
-# Unit tests and the editor core (x64) on every push to master and every pull request; the game (MSVC x86, the flags of
-# the GitHub replay workflow) and, with the game data (push to master and manual runs only), the END test maps, the
+# END @build fnc12 11/12/2026 END's own CI (Woodpecker, https://ci.endrts.com): Windows on the owner's gaming PC.
+# Unit tests and the editor core (x64) on every push to master or dev and every manual run; the game (MSVC x86, the flags of
+# the GitHub replay workflow) and, with the game data (pushes to master or dev and manual runs), the END test maps, the
 # replays and the campaign smoke test. GitHub shows the result as "ci/woodpecker/<event>/windows". Until the PC's agent
 # is installed (scripts/ci/woodpecker/windows/), this workflow waits in the queue.
 #
@@ -10,11 +10,12 @@
 # gives END_CI_ROOT (persistent checkout), END_CI_BUILD_DIR (a short path for the game's build tree), the game data
 # paths and GENERALSX_VCPKG_ROOT / _BINARY_CACHE / _DOWNLOADS. No clone step: the checkout is kept between runs.
 
+# END @build fnc12 16/12/2026 Since END 0.1.5: pushes to master and dev run by themselves; a pull request runs
+# nothing by itself (it may be a stranger's code on our machines), its CI is a manual run on its branch
+# (docs/HOWTO/END-RELEASE.md, "Branches and pull requests").
 when:
   - event: push
-    branch: master
-  - event: pull_request
-    branch: master
+    branch: [master, dev]
   - event: manual
 
 labels:
@@ -67,6 +68,10 @@ steps:
       - cmake -S Tests\Catch2 -B build\wp-unit-tests -G Ninja -DCMAKE_MAKE_PROGRAM="%NINJA%" -DCMAKE_BUILD_TYPE=Release
       - cmake --build build\wp-unit-tests --parallel 2
       - ctest --test-dir build\wp-unit-tests --output-on-failure
+      # The map delivery's removal of user copies of END's official maps (one map is one copy).
+      - powershell -NoProfile -ExecutionPolicy Bypass -File scripts\qa\maps\test_remove_official_map_copies.ps1 || exit /b 1
+      # The time limit of every game run (scripts\ci\Wait-ProcessWithTimeout.ps1): a hung process fails the step.
+      - powershell -NoProfile -ExecutionPolicy Bypass -File scripts\ci\tests\test-wait-process-with-timeout.ps1 || exit /b 1
 
   - name: editor-core
     image: cmd
@@ -88,8 +93,19 @@ steps:
       - set "VCPKG_ROOT=%GENERALSX_VCPKG_ROOT%"
       - set "VCPKG_DOWNLOADS=%GENERALSX_VCPKG_DOWNLOADS%"
       - set "VCPKG_BINARY_SOURCES=clear;files,%GENERALSX_VCPKG_BINARY_CACHE%,readwrite"
-      - cmake --preset win32-vcpkg -B "%END_CI_BUILD_DIR%" -DCMAKE_MAKE_PROGRAM="%NINJA%" -DRTS_BUILD_GENERALS=OFF -DRTS_BUILD_ZEROHOUR=ON -DRTS_BUILD_CORE_TOOLS=OFF -DRTS_BUILD_ZEROHOUR_TOOLS=OFF -DRTS_BUILD_GENERALS_TOOLS=OFF -DRTS_BUILD_OPTION_SAGE_PATCH=OFF -DSAGE_USE_DX8=ON > "%END_CI_ROOT%\tmp\configure.log" 2>&1 || (powershell -NoProfile -Command "Get-Content $$env:END_CI_ROOT\tmp\configure.log -Tail 50" & exit /b 2)
+      - cmake --preset win32-vcpkg -B "%END_CI_BUILD_DIR%" -DCMAKE_MAKE_PROGRAM="%NINJA%" -DRTS_BUILD_GENERALS=OFF -DRTS_BUILD_ZEROHOUR=ON -DRTS_BUILD_CORE_TOOLS=OFF -DRTS_BUILD_ZEROHOUR_TOOLS=OFF -DRTS_BUILD_GENERALS_TOOLS=OFF -DRTS_BUILD_OPTION_SAGE_PATCH=OFF -DSAGE_USE_DX8=ON -DEND_BUILD_ENGINE_TESTS=ON > "%END_CI_ROOT%\tmp\configure.log" 2>&1 || (powershell -NoProfile -Command "Get-Content $$env:END_CI_ROOT\tmp\configure.log -Tail 50" & exit /b 2)
       - cmake --build "%END_CI_BUILD_DIR%" --config Release --target z_generals --parallel 2
+
+  # END @build fnc12 17/12/2026 The engine unit tests (Tests/Engine, TESTING.md) as on Linux and macOS: the game's logic
+  # library (MSVC x86, the build step's tree) linked into a test program with fakes; no window, GPU, audio or game data.
+  - name: engine-unit-tests
+    image: cmd
+    environment: *vs_env
+    commands:
+      - cd /d "%END_CI_ROOT%\END"
+      - call "%VCVARSALL%" x86 >nul
+      - cmake --build "%END_CI_BUILD_DIR%" --config Release --target z_engine_tests --parallel 2
+      - '"%END_CI_BUILD_DIR%\Tests\Engine\Release\z_engine_tests.exe"'
 
   # The END test maps some replays play on, made from the game's own maps (never committed).
   - name: test-maps
@@ -119,6 +135,16 @@ steps:
     commands:
       - Set-Location "$$env:END_CI_ROOT\END"
       - '& python -I scripts\qa\maps\check_list_maps.py "$$env:END_CI_BUILD_DIR\GeneralsMD\Release\END.exe" build\replay-maps\HormuzTest\HormuzTest.endmap "$$env:END_CI_ROOT\tmp"; exit $$LASTEXITCODE'
+    when: *game_data_events
+
+  # A game runs its objects' updates in the same order after the shell map as alone (the owner's Bay of Pigs game,
+  # 17/12/2026, desynced from its replay): scripts/qa/maps/run-update-order-test-windows.ps1.
+  - name: update-order
+    image: powershell
+    commands:
+      - Set-Location "$$env:END_CI_ROOT\END"
+      - if (-not (Test-Path "$$env:END_CI_BUILD_DIR\GeneralsMD\Release\END.exe")) { Write-Host 'no game build, skipped'; exit 0 }
+      - '& powershell -NoProfile -ExecutionPolicy Bypass -File scripts\qa\maps\run-update-order-test-windows.ps1 -Game "$$env:END_CI_BUILD_DIR\GeneralsMD\Release\END.exe" -WorkDir "$$env:END_CI_ROOT\tmp"; exit $$LASTEXITCODE'
     when: *game_data_events
 
   # Every Zero Hour campaign played through, one process per campaign (scripts/qa/campaign/).

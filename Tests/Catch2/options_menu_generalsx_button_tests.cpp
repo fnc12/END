@@ -1,4 +1,4 @@
-// GeneralsX @feature fnc12 10/12/2026 The Options menu's GENERALSX OPTIONS button
+// END @feature fnc12 10/12/2026 The Options menu's GENERALSX OPTIONS button
 // (Core/GameEngine/Include/GameClient/OptionsMenuGeneralsXButton.h): the owner's decision of 10/12/2026, GeneralsX's
 // settings open from OPTIONS, not from a button of their own in the main menu.
 #include <catch2/catch_all.hpp>
@@ -19,9 +19,13 @@ namespace {
         double horizontalScale;
         double verticalScale;
 
-        int pixelX(int units) const { return static_cast<int>(units * this->horizontalScale + 0.5); }
+        int pixelX(int units) const {
+            return static_cast<int>(units * this->horizontalScale + 0.5);
+        }
 
-        int pixelY(int units) const { return static_cast<int>(units * this->verticalScale + 0.5); }
+        int pixelY(int units) const {
+            return static_cast<int>(units * this->verticalScale + 0.5);
+        }
 
         WindowRectangle place(int left, int top, int right, int bottom, int parentLeft, int parentTop) const {
             WindowRectangle rectangle;
@@ -33,10 +37,14 @@ namespace {
         }
 
         // OptionsMenuParentOld, (135, 19)-(650, 586).
-        WindowRectangle parent() const { return this->place(135, 19, 650, 586, 0, 0); }
+        WindowRectangle parent() const {
+            return this->place(135, 19, 650, 586, 0, 0);
+        }
 
         // ButtonBack in it, (476, 528)-(635, 560).
-        WindowRectangle backButton() const { return this->place(476, 528, 635, 560, 135, 19); }
+        WindowRectangle backButton() const {
+            return this->place(476, 528, 635, 560, 135, 19);
+        }
     };
 }
 
@@ -58,9 +66,13 @@ TEST_CASE("GENERALSX OPTIONS button: scaled with the menu and right-aligned with
     const OptionsMenuGeneralsXButton optionsMenuGeneralsXButton;
     // 1024x768, 1920x1080 (EA stretches the 800x600 layout), 2560x1440, 1366x768 and a small 640x480.
     const std::vector<ScaledLayout> layouts = {
-        {1.28, 1.28}, {2.4, 1.8}, {3.2, 2.4}, {1.7075, 1.28}, {0.8, 0.8},
+        {1.28, 1.28},
+        {2.4, 1.8},
+        {3.2, 2.4},
+        {1.7075, 1.28},
+        {0.8, 0.8},
     };
-    for (const ScaledLayout &layout : layouts) {
+    for (const ScaledLayout& layout: layouts) {
         CAPTURE(layout.horizontalScale, layout.verticalScale);
         const WindowRectangle back = layout.backButton();
         const WindowRectangle button = optionsMenuGeneralsXButton.rectangle(layout.parent(), back);
@@ -109,8 +121,8 @@ TEST_CASE("GeneralsX settings: the button, the title and the credit line in Engl
     CHECK(endMenuText.generalsXOptions(false) == L"GENERALSX OPTIONS");
     // "НАСТРОЙКИ GENERALSX", in capitals like EA's Russian buttons.
     CHECK(endMenuText.generalsXOptions(true) ==
-        std::wstring_view(L"\x041D\x0410\x0421\x0422\x0420\x041E\x0419\x041A\x0418 GENERALSX"));
-    for (const bool russian : {false, true}) {
+          std::wstring_view(L"\x041D\x0410\x0421\x0422\x0420\x041E\x0419\x041A\x0418 GENERALSX"));
+    for (const bool russian: {false, true}) {
         CAPTURE(russian);
         CHECK(endMenuText.isMenuCase(endMenuText.generalsXOptions(russian)));
         CHECK(endMenuText.isRussianText(endMenuText.generalsXOptions(russian)) == russian);
@@ -126,5 +138,5 @@ TEST_CASE("GeneralsX settings: the button, the title and the credit line in Engl
         CHECK(credit.find(L'\x2014') == std::wstring_view::npos);
     }
     CHECK(endMenuText.generalsXCredit(false) ==
-        L"From GeneralsX, a fork by Felipe Braz (fbraz3) and contributors (ultrawide: dorinand), plus END additions");
+          L"From GeneralsX, a fork by Felipe Braz (fbraz3) and contributors (ultrawide: dorinand), plus END additions");
 }

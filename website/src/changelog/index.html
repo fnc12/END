@@ -21,6 +21,7 @@
 			<a href="/download/">Download</a>
 			<a href="/go/github">GitHub</a>
 			<a href="/go/patreon">Patreon</a>
+			<a href="/go/discord">Discord</a>
 			<a class="lang" href="/ru/changelog/" hreflang="ru" lang="ru">RU</a>
 		</nav>
 	</div>
@@ -37,6 +38,40 @@
 	The next release's notes, not on the site yet (build_site.py leaves this block out). At the release they go into
 	its section below (docs/HOWTO/END-RELEASE.md, "The changelog").
 -->
+
+<section class="release" id="v0.1.6">
+	<div class="wrap">
+		<h2>END 0.1.6 <span class="release-date">20 December 2026</span></h2>
+
+		<h3>New</h3>
+		<ul>
+			<li>New map in END Maps: Bay of Pigs by fnc12 (6 players). Tech shipyards on the coast, derricks pay a fixed $200.</li>
+			<li>A map made for a newer END says which version it needs. The lobby won't start a game with a player on a different build.</li>
+		</ul>
+
+		<h3>Engine</h3>
+		<ul>
+			<li>For mappers: a map can carry its own W3D animations and add them to existing units via map.ini.</li>
+		</ul>
+
+		<h3>Editor</h3>
+		<ul>
+			<li>The editor now lists END's official maps (Straight to Hormuz, Pripyat V3, Bay of Pigs). They used to be missing.</li>
+			<li>Official maps open read-only: the editor offers to save as "&lt;name&gt; (my edit)". Your own map is saved over its own file.</li>
+			<li>Two maps with the same name are shown as "(Official)" and "(My map)".</li>
+			<li>Windows and Linux: one download with the game and the editor side by side.</li>
+		</ul>
+
+		<h3>Fixes</h3>
+		<ul>
+			<li>Fixed a desync between Windows and Mac in multiplayer and replays.</li>
+			<li>An upgrade defined by a map now shows its picture in the production queue instead of a placeholder.</li>
+			<li>After you leave a loaded save, the Save folder no longer keeps temporary END map files.</li>
+		</ul>
+
+		<p class="commits"><a href="https://github.com/fnc12/END/compare/7ba20ad8c...5ca865433">Commits of 0.1.6</a></p>
+	</div>
+</section>
 
 <section class="release" id="v0.1.5">
 	<div class="wrap">
@@ -275,10 +310,11 @@
 
 <footer class="foot">
 	<div class="wrap">
+		{{socials}}
 		<p>END is a fan project. It is not made, endorsed or supported by Electronic Arts and is not affiliated with EA.
 		Command &amp; Conquer is a trademark of Electronic Arts. No game assets are included or distributed:
 		you need your own copy of Zero Hour.</p>
-		<p>Engine code: GPL v3. <a href="/go/github">github.com/fnc12/END</a>. Support END on <a href="/go/patreon">Patreon</a>.
+		<p>Engine code: GPL v3. <a href="/go/github">github.com/fnc12/END</a>.
 		<a href="/code-signing/">Code signing policy</a>. <a href="/privacy/">Privacy policy</a>. <a href="/changelog/">Changelog</a>. This site has no cookies and no trackers.</p>
 	</div>
 </footer>

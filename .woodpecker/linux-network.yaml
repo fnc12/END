@@ -1,4 +1,4 @@
-# GeneralsX @build fnc12 11/12/2026 END's own CI: the network games on casablanca, moved from GitHub's Linux replay job
+# END @build fnc12 11/12/2026 END's own CI: the network games on casablanca, moved from GitHub's Linux replay job
 # (GitHub Actions runs no Linux or macOS job any more). These tests start Docker containers of their own (one game
 # instance each, on networks of their own) and an END relay server on the host, so they run on casablanca's second
 # agent, the local backend (steps on the host as the CI user, label platform=linux-host; docs/WORKDIR/support/
@@ -10,11 +10,14 @@
 #     its private checkout in /mnt/data/ci/end-server): 2 players, 4 players with 150 ms between them (run-ahead and
 #     frame rate checked), 3 players on a bad network with a stranger sending malformed packets
 #   - the first mission of each campaign without frame stalls (scripts/qa/smoke/run-campaign-hitch-test-linux.sh)
-# Push to master and manual runs only (game data). Each test container has its own CPU and memory limits (2-4 CPUs).
+# Pushes to master or dev and manual runs (game data). Each test container has its own CPU and memory limits (2-4 CPUs).
 
+# END @build fnc12 16/12/2026 Since END 0.1.5: pushes to master and dev run by themselves; a pull request runs
+# nothing by itself (it may be a stranger's code on our machines), its CI is a manual run on its branch
+# (docs/HOWTO/END-RELEASE.md, "Branches and pull requests").
 when:
   - event: push
-    branch: master
+    branch: [master, dev]
   - event: manual
 
 labels:

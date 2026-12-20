@@ -31,38 +31,27 @@
 
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
 #include "Common/Snapshot.h"
-#include "Common/SubsystemInterface.h"
 
 // FORWARD REFERENCES /////////////////////////////////////////////////////////////////////////////
 class Xfer;
 
 // ------------------------------------------------------------------------------------------------
+// END @refactor fnc12 17/12/2026 No longer a subsystem and no longer a global (TheGameStateMap): its init, reset and
+// update did nothing. GameState, its only user, owns it as a field.
 // ------------------------------------------------------------------------------------------------
-class GameStateMap : public SubsystemInterface,
-										 public Snapshot
-{
+class GameStateMap : public Snapshot {
 
-public:
+  public:
+    GameStateMap();
 
-	GameStateMap();
-	virtual ~GameStateMap() override;
+    // snapshot methods
+    virtual void crc(Xfer* xfer) override {}
+    virtual void xfer(Xfer* xfer) override;
+    virtual void loadPostProcess() override {}
 
-	// subsystem interface methods
-	virtual void init() override { }
-	virtual void reset() override { }
-	virtual void update() override { }
+    // END @refactor fnc12 17/12/2026 The save directory is passed in (it read TheGameState), so the cleanup does not
+    // depend on the GameState singleton being alive.
+    void clearScratchPadMaps(const AsciiString& saveDirectory);  ///< clear any scratch pad maps from the save directory
 
-	// snapshot methods
-	virtual void crc( Xfer *xfer ) override { }
-	virtual void xfer( Xfer *xfer ) override;
-	virtual void loadPostProcess() override { }
-
-	void clearScratchPadMaps();		///< clear any scratch pad maps from the save directory
-
-protected:
-
-
+  protected:
 };
-
-// EXTERNALS //////////////////////////////////////////////////////////////////////////////////////
-extern GameStateMap *TheGameStateMap;

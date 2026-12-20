@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 10/12/2026 Map links from the web: a link that starts the game (a cold start) opens its map
+// END @feature fnc12 10/12/2026 Map links from the web: a link that starts the game (a cold start) opens its map
 // the way a click on the map's page would, at once: no EA logo, no intro movie, no main menu; the game opens on the
 // Skirmish screen with the map (after the box that checks and fetches it). The main menu is still under that screen,
 // so Back there shows it as usual. A link while the game already runs (a warm start: the menu was up once) keeps
@@ -31,26 +31,25 @@
 
 #pragma once
 
-class MapLinkStartFlow
-{
-public:
-	// A map link came in for the menu (not one noted in a battle).
-	void linkArrived();
+class MapLinkStartFlow {
+  public:
+    // A map link came in for the menu (not one noted in a battle).
+    void linkArrived();
 
-	// The main menu showed itself to the player without a cold link waiting.
-	void mainMenuShown();
+    // The main menu showed itself to the player without a cold link waiting.
+    void mainMenuShown();
 
-	// The cold link is done: its Skirmish screen opened, or its map could not be had (then the menu shows).
-	void linkFinished();
+    // The cold link is done: its Skirmish screen opened, or its map could not be had (then the menu shows).
+    void linkFinished();
 
-	// The EA logo and the intro movie are skipped: a link started the game and waits.
-	bool skipsIntro() const;
+    // The EA logo and the intro movie are skipped: a link started the game and waits.
+    bool skipsIntro() const;
 
-	// The main menu stays hidden and the link opens at once, without waiting for the menu's transitions.
-	bool hidesMainMenu() const;
+    // The main menu stays hidden and the link opens at once, without waiting for the menu's transitions.
+    bool hidesMainMenu() const;
 
-private:
-	bool mainMenuWasShown = false;
+  private:
+    bool mainMenuWasShown = false;
 
-	bool coldLinkWaiting = false;
+    bool coldLinkWaiting = false;
 };

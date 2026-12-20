@@ -22,6 +22,7 @@
 			<a href="/ru/download/">Скачать</a>
 			<a href="/go/github">GitHub</a>
 			<a href="/go/patreon">Patreon</a>
+			<a href="/go/discord">Discord</a>
 			<a class="lang" href="/editor/" hreflang="en" lang="en">EN</a>
 		</nav>
 	</div>
@@ -45,7 +46,8 @@
 		<h2>Скачать END Editor {{version}}</h2>
 		<p>Бесплатно и с открытым кодом, как END. Игры в редакторе нет: он читает вашу собственную
 		Command &amp; Conquer Generals Zero Hour, которая должна быть установлена, например из <a href="https://store.steampowered.com/app/2732960/">Steam</a>.
-		Чтобы играть на своих картах, скачайте и <a href="/ru/download/">END</a>.</p>
+		В Windows и Linux редактор уже есть в <a href="/ru/download/">загрузке END</a>, рядом с игрой; здесь - только
+		редактор, для уже установленной END. На macOS нужен ещё END.app.</p>
 		<div class="downloads">
 			<div class="card {{editor_windows.state}}">
 				<h3>Windows</h3>
@@ -85,14 +87,15 @@
 
 		<h3>Установка</h3>
 		<ul>
-			<li><strong>Windows</strong>: распакуйте архив куда угодно (не в папку игры) и дважды щёлкните <strong>END Editor.exe</strong>. Редактор пока не подписан, поэтому Windows может написать «Система Windows защитила ваш компьютер»: нажмите <strong>Подробнее</strong>, затем <strong>Выполнить в любом случае</strong>.</li>
+			<li><strong>Windows</strong>: распакуйте архив рядом с папкой <strong>Game</strong> от END и назовите папку <strong>Editor</strong> (как в загрузке END), затем дважды щёлкните <strong>END Editor.exe</strong>. Редактор пока не подписан, поэтому Windows может написать «Система Windows защитила ваш компьютер»: нажмите <strong>Подробнее</strong>, затем <strong>Выполнить в любом случае</strong>.</li>
 			<li><strong>macOS</strong>: откройте образ диска и перетащите <strong>END Editor.app</strong> в «Программы». Он подписан Developer ID END и заверен Apple (нотаризация): при первом запуске macOS спросит, открыть ли его. Нажмите <strong>Открыть</strong>.</li>
 			<li><strong>Linux</strong>: <code>tar -xzf {{editor_linux.file}}</code>, затем <code>./install.sh</code> в его папке (Flatpak для вашего пользователя). Запускайте <strong>END Editor</strong> из меню приложений.</li>
 		</ul>
 		<p>Редактор сам находит Zero Hour: папку, которую запомнила END (запустите END один раз, и редактор откроет
 		ту же папку), папку из установщика игры, Steam. Если не нашёл, он спросит <strong>Where is Zero Hour?</strong>:
 		выберите папку игры, ту, где лежит <code>INIZH.big</code>. Кнопка Play запускает END на карте, которую вы правите:
-		в Windows один раз выберите END.exe в Play Settings. В каждом архиве есть README.txt с этими шагами (на английском).</p>
+		END рядом с редактором (на macOS END.app рядом или в «Программах»), иначе ту, что выбрана в Play Settings.
+		В списке карт - официальные карты этой END. В каждом архиве есть README.txt с этими шагами (на английском).</p>
 	</div>
 </section>
 
@@ -201,10 +204,11 @@
 
 <footer class="foot">
 	<div class="wrap">
+		{{socials}}
 		<p>END - фанатский проект. Его не делает, не одобряет и не поддерживает Electronic Arts, и он не связан с EA.
 		Command &amp; Conquer - торговая марка Electronic Arts. Файлы игры не входят в END и не распространяются:
 		нужна своя копия Zero Hour.</p>
-		<p>Код движка: GPL v3. <a href="/go/github">github.com/fnc12/END</a>. Поддержать END: <a href="/go/patreon">Patreon</a>.
+		<p>Код движка: GPL v3. <a href="/go/github">github.com/fnc12/END</a>.
 		<a href="/ru/code-signing/">Политика подписи кода (Code signing policy)</a>. <a href="/ru/privacy/">Политика конфиденциальности</a>. <a href="/ru/changelog/">Что нового</a>. На сайте нет cookies и трекеров. Единственный маленький скрипт увеличивает скриншоты.</p>
 	</div>
 </footer>

@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 14/12/2026 Where the map dialog (GameClient/MapSelectDialog.h) puts its parts, in pixels on
+// END @feature fnc12 14/12/2026 Where the map dialog (GameClient/MapSelectDialog.h) puts its parts, in pixels on
 // the screen (the dialog covers the whole screen at 0, 0, so its parts' places in it are their places on the screen).
 
 #pragma once
@@ -35,7 +35,7 @@ struct MapSelectDialogPlaces {
     WindowRectangle mapList;
     // Square, right of the list.
     WindowRectangle preview;
-    // GeneralsX @feature fnc12 16/12/2026 Under the preview, as wide as its column: the map's name, players, author
+    // END @feature fnc12 16/12/2026 Under the preview, as wide as its column: the map's name, players, author
     // and description (GameClient/MapInfoText.h).
     WindowRectangle mapInfo;
     WindowRectangle acceptButton;

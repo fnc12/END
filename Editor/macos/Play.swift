@@ -212,7 +212,7 @@ struct SaveMapSheet: View {
         }
         .padding(16)
         .onAppear {
-            name = editor.mapScene.name.isEmpty ? "New Map" : editor.mapScene.name
+            name = editor.saveMapName
         }
         // Saved (a new note, the map's saved path is the target, nothing in the way): done.
         .onChange(of: editor.mapEditor.noteSerial) {

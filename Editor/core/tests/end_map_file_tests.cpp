@@ -9,6 +9,7 @@
 #include "end_map/end_map_reader.h"
 #include "end_map/end_map_writer.h"
 #include "end_map/engine_crc.h"
+#include "end_map/format_version_rule.h"
 #include "end_map/sha256.h"
 #include "schema.h"
 #include "temporary_folder.h"
@@ -156,7 +157,7 @@ TEST_CASE("EndMap: written canonically, read back as the same content") {
     CHECK(std::uint8_t(bytes.at(17)) == 0x00);
     CHECK(bytes.size() % 4096 == 0);
     CHECK(std::uint8_t(bytes.at(18)) == 1);  // rollback journal, not WAL
-    CHECK(bigEndian(bytes, 60) == std::uint32_t(Format::version));
+    CHECK(bigEndian(bytes, 60) == std::uint32_t(Format::firstVersion));
     CHECK(bytes.substr(68, 4) == "ENDM");
 
     CHECK(valueOf<MapContent>(endMapReader.read(bytes)) == mapContent);
@@ -166,7 +167,7 @@ TEST_CASE("EndMap: written canonically, read back as the same content") {
 
     // The smallest map: no rows but the two required ones.
     MapContent smallest;
-    smallest.mapInfo.formatVersion = Format::version;
+    smallest.mapInfo.formatVersion = Format::firstVersion;
     smallest.mapInfo.game = std::int64_t(Game::generals);
     CHECK(valueOf<MapContent>(endMapReader.read(written(smallest))) == smallest);
 }
@@ -229,7 +230,7 @@ TEST_CASE("EndMap: the digest is of the content, not of the file's bytes") {
     before.mapChunks.bytes = everyByte(10);
     const auto path = writtenFile("edited.endmap", before);
     {
-        auto storage = makeWritingStorage(path.string(), {}, sqlite_orm::on_open({}));
+        auto storage = makeWritingStorage(firstVersionMapInfoTable(), path.string(), {}, sqlite_orm::on_open({}));
         storage.remove<MapStringRow>(9);
         storage.replace(mapContent.mapFiles.at(1));
         storage.replace(mapContent.mapChunks);
@@ -299,9 +300,17 @@ TEST_CASE("EndMap: files that are not END maps of this version are refused") {
     auto applicationId = bytes;
     setBigEndian(applicationId, 68, 0x12345678);
     CHECK(refusal(applicationId).readErrorKind == ReadErrorKind::wrongApplicationId);
+    // A map of a newer END (FormatVersionRule): refused by its header, before SQLite.
     auto version = bytes;
-    setBigEndian(version, 60, 2);
+    setBigEndian(version, 60, std::uint32_t(Format::version + 1));
     CHECK(refusal(version).readErrorKind == ReadErrorKind::unsupportedVersion);
+    auto versionZero = bytes;
+    setBigEndian(versionZero, 60, 0);
+    CHECK(refusal(versionZero).readErrorKind == ReadErrorKind::unsupportedVersion);
+    // A header version the reader knows but map_info does not say: the file is not what it claims.
+    auto otherKnownVersion = bytes;
+    setBigEndian(otherKnownVersion, 60, std::uint32_t(FormatVersionRule::mapAnimationsVersion));
+    CHECK(refusal(otherKnownVersion).readErrorKind == ReadErrorKind::badValue);
 
     // Another program's SQLite database.
     const auto other = temporaryFile("other.sqlite");
@@ -327,7 +336,7 @@ TEST_CASE("EndMap: a schema other than the format's is refused") {
     {
         auto storage = make_storage(
             extraTable.string(),
-            schemaTables(),
+            schemaTables(firstVersionMapInfoTable()),
             make_table("extra", make_column("id", &ExtraRow::id, primary_key()), make_column("note", &ExtraRow::note)));
         storage.sync_schema();
     }
@@ -335,8 +344,9 @@ TEST_CASE("EndMap: a schema other than the format's is refused") {
 
     const auto extraIndex = writtenFile("extra-index.endmap", mapContent);
     {
-        auto storage =
-            make_storage(extraIndex.string(), make_index("strings_label", &MapStringRow::label), schemaTables());
+        auto storage = make_storage(extraIndex.string(),
+                                    make_index("strings_label", &MapStringRow::label),
+                                    schemaTables(firstVersionMapInfoTable()));
         storage.sync_schema();
     }
     CHECK(refusal(readFile(extraIndex)).readErrorKind == ReadErrorKind::schemaMismatch);
@@ -357,7 +367,7 @@ TEST_CASE("EndMap: a schema other than the format's is refused") {
 
     const auto missingTable = writtenFile("missing-table.endmap", mapContent);
     {
-        auto storage = makeWritingStorage(missingTable.string(), {}, on_open({}));
+        auto storage = makeWritingStorage(firstVersionMapInfoTable(), missingTable.string(), {}, on_open({}));
         storage.drop_table("triggers");
     }
     CHECK(refusal(readFile(missingTable)).readErrorKind == ReadErrorKind::schemaMismatch);
@@ -376,27 +386,27 @@ TEST_CASE("EndMap: values of the wrong type or size are refused") {
                                     make_column("format_version", &MapInfoWithTextGameRow::formatVersion),
                                     make_column("game", &MapInfoWithTextGameRow::game),
                                     make_column("converter_version", &MapInfoWithTextGameRow::converterVersion)));
-        storage.replace(MapInfoWithTextGameRow{1, Format::version, "zero hour", 1});
+        storage.replace(MapInfoWithTextGameRow{1, Format::firstVersion, "zero hour", 1});
     }
     CHECK(refusal(readFile(textGame)).readErrorKind == ReadErrorKind::badValue);
 
     const auto twoInfos = writtenFile("two-infos.endmap", mapContent);
     {
-        auto storage = makeWritingStorage(twoInfos.string(), {}, on_open({}));
-        storage.replace(MapInfoRow{2, Format::version, 1, 1});
+        auto storage = makeWritingStorage(firstVersionMapInfoTable(), twoInfos.string(), {}, on_open({}));
+        storage.replace(MapInfoRow{2, Format::firstVersion, 1, 1});
     }
     CHECK(refusal(readFile(twoInfos)).readErrorKind == ReadErrorKind::badValue);
 
     const auto badFlag = writtenFile("bad-flag.endmap", mapContent);
     {
-        auto storage = makeWritingStorage(badFlag.string(), {}, on_open({}));
+        auto storage = makeWritingStorage(firstVersionMapInfoTable(), badFlag.string(), {}, on_open({}));
         storage.update_all(set(c(&TriggerRow::enabled) = 5), where(c(&TriggerRow::position) == 0));
     }
     CHECK(refusal(readFile(badFlag)).readErrorKind == ReadErrorKind::badValue);
 
     const auto badText = writtenFile("bad-text.endmap", mapContent);
     {
-        auto storage = makeWritingStorage(badText.string(), {}, on_open({}));
+        auto storage = makeWritingStorage(firstVersionMapInfoTable(), badText.string(), {}, on_open({}));
         storage.replace(MapStringRow{0,
                                      "MAP:Name",
                                      "Stra\xDF"
@@ -406,7 +416,7 @@ TEST_CASE("EndMap: values of the wrong type or size are refused") {
 
     const auto unknownFile = writtenFile("unknown-file.endmap", mapContent);
     {
-        auto storage = makeWritingStorage(unknownFile.string(), {}, on_open({}));
+        auto storage = makeWritingStorage(firstVersionMapInfoTable(), unknownFile.string(), {}, on_open({}));
         storage.replace(MapFileRow{"autorun.inf", bytesOf("[autorun]")});
     }
     CHECK(refusal(readFile(unknownFile)).readErrorKind == ReadErrorKind::badValue);

@@ -12,11 +12,14 @@ WHAT YOU NEED
 - Command & Conquer Generals Zero Hour, installed: from Steam (app 2732960),
   the EA App, Origin, The First Decade or the original discs.
 - Nothing else: .NET is inside this folder.
-- END itself, to play the maps you make (the Play button starts it).
+- END itself, to play the maps you make (the Play button starts it). END's
+  download for Windows has this editor already, in its Editor folder.
 
 START
-1. Unzip this folder anywhere, for example to Documents\END Editor.
-   Do not put it inside the game's folder.
+1. Unzip this folder next to END's Game folder and name it Editor (END\Game
+   and END\Editor side by side, as END's download has them): the editor then
+   finds END, its Play and END's own maps. Do not put it inside the game's
+   folder.
 2. Double-click "END Editor.exe".
 3. Windows may say "Windows protected your PC" because the editor is not
    signed. Click "More info", then "Run anyway". This is asked only once.
@@ -33,8 +36,10 @@ Steam; else choose it with
 File > Base Generals Folder...
 
 PLAY
-Play (Ctrl+R) starts END on the map you are editing. The first time, open
-Play Settings, click "Choose..." next to "Game app" and pick END.exe.
+Play (Ctrl+R) starts END on the map you are editing: the END in the Game
+folder next to the editor. If END is somewhere else, open Play Settings, click
+"Choose..." next to "Game app" and pick END.exe. The map list shows END's own
+maps (Straight to Hormuz and others) of that END.
 
 YOUR MAPS
 Save As puts a map into the game's Maps folder, where END lists it:

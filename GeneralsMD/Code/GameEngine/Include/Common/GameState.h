@@ -30,7 +30,9 @@
 #pragma once
 
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
+#include "Common/GameStateMap.h"
 #include "Common/LoadGamePurpose.h"
+#include "Common/SaveLoadLayoutType.h"
 #include "Common/STLTypedefs.h"
 #include "Common/Snapshot.h"
 #include "Common/SubsystemInterface.h"
@@ -40,9 +42,9 @@
 // Platform compatibility //////////////////////////////////////////////////////////////////////////
 // TheSuperHackers @build fighter19 11/02/2026 Use time_compat.h for SYSTEMTIME on Linux
 #ifdef _WIN32
-	#include <windows.h>
+#include <windows.h>
 #else
-	#include "time_compat.h"
+#include "time_compat.h"
 #endif
 
 // FORWARD REFERENCES /////////////////////////////////////////////////////////////////////////////
@@ -50,214 +52,201 @@ class GameWindow;
 class WindowLayout;
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
-typedef void (*IterateSaveFileCallback)( AsciiString filename, void *userData );
+typedef void (*IterateSaveFileCallback)(AsciiString filename, void* userData);
 
 // ------------------------------------------------------------------------------------------------
-/** The save/load window is used for a variety of formats, using this type during the
-	* save/load menu initialization you can make that menu allow loading only, or allow
-	* both saving and loading from the same menu */
 // ------------------------------------------------------------------------------------------------
-enum SaveLoadLayoutType CPP_11(: Int)
-{
-	SLLT_INVALID = 0,
-	SLLT_SAVE_AND_LOAD,
-	SLLT_LOAD_ONLY,
-	SLLT_SAVE_ONLY,
+struct SaveDate {
+
+    SaveDate() {
+        year = month = day = dayOfWeek = hour = minute = second = milliseconds = 0;
+    }
+    Bool isNewerThan(SaveDate* other);
+
+    UnsignedShort year;
+    UnsignedShort month;
+    UnsignedShort day;
+    UnsignedShort dayOfWeek;
+    UnsignedShort hour;
+    UnsignedShort minute;
+    UnsignedShort second;
+    UnsignedShort milliseconds;
 };
 
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
-struct SaveDate
-{
-
-	SaveDate() { year = month = day = dayOfWeek = hour = minute = second = milliseconds = 0; }
-	Bool isNewerThan( SaveDate *other );
-
-	UnsignedShort year;
-	UnsignedShort month;
-	UnsignedShort day;
-	UnsignedShort dayOfWeek;
-	UnsignedShort hour;
-	UnsignedShort minute;
-	UnsignedShort second;
-	UnsignedShort milliseconds;
-
+enum SaveFileType CPP_11( : Int){
+    SAVE_FILE_TYPE_NORMAL,  ///< a regular save game at any arbitrary point in the game
+    SAVE_FILE_TYPE_MISSION,  ///< a save game in between missions (a mission save)
 };
 
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
-enum SaveFileType CPP_11(: Int)
-{
-	SAVE_FILE_TYPE_NORMAL,		///< a regular save game at any arbitrary point in the game
-	SAVE_FILE_TYPE_MISSION,		///< a save game in between missions (a mission save)
+class SaveGameInfo {
+
+  public:
+    SaveGameInfo();
+    ~SaveGameInfo();
+
+    AsciiString saveGameMapName;  // map name of the "scratch pad" map extracted from save file
+    AsciiString pristineMapName;  // pristine map in the map or user maps directory
+    AsciiString mapLabel;  // pretty name of this level set in the editor
+    SaveDate date;  // date of file save
+    AsciiString campaignSide;  // which campaign side we're playing
+    Int missionNumber;  // mission number in campaign
+    UnicodeString description;  // user description for save game file
+    SaveFileType saveFileType;  // type of save file we're dealing with
+    AsciiString missionMapName;  // used for mission saves
+    // END @feature fnc12 08/12/2026 The END build that wrote the save, "END 0.1.0 (<commit>)" (Version::
+    // getAsciiEndVersion); empty for a save of a build before the first END release (game state version 2). Later
+    // releases migrate older saves by it.
+    AsciiString endVersion;
 };
 
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
-class SaveGameInfo
-{
+struct AvailableGameInfo {
 
-public:
-
-	SaveGameInfo();
-	~SaveGameInfo();
-
-	AsciiString saveGameMapName;			// map name of the "scratch pad" map extracted from save file
-	AsciiString pristineMapName;			// pristine map in the map or user maps directory
-	AsciiString mapLabel;							// pretty name of this level set in the editor
-	SaveDate date;										// date of file save
-	AsciiString campaignSide;					// which campaign side we're playing
-	Int missionNumber;								// mission number in campaign
-	UnicodeString description;				// user description for save game file
-	SaveFileType saveFileType;				// type of save file we're dealing with
-	AsciiString missionMapName;				// used for mission saves
-	// GeneralsX @feature fnc12 08/12/2026 The END build that wrote the save, "END 0.1.0 (<commit>)" (Version::
-	// getAsciiEndVersion); empty for a save of a build before the first END release (game state version 2). Later
-	// releases migrate older saves by it.
-	AsciiString endVersion;
-
+    AsciiString filename;
+    SaveGameInfo saveGameInfo;
+    AvailableGameInfo* next;
+    AvailableGameInfo* prev;
 };
 
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
-struct AvailableGameInfo
-{
-
-	AsciiString filename;
-	SaveGameInfo saveGameInfo;
-	AvailableGameInfo *next;
-	AvailableGameInfo *prev;
-
+enum SaveCode CPP_11( : Int){
+    SC_INVALID = -1,
+    SC_OK,
+    SC_NO_FILE_AVAILABLE,
+    SC_FILE_NOT_FOUND,
+    SC_UNABLE_TO_OPEN_FILE,
+    SC_INVALID_XFER,
+    SC_UNKNOWN_BLOCK,
+    SC_INVALID_DATA,
+    SC_ERROR,
 };
+
+struct SaveResult {
+    explicit SaveResult(SaveCode code) : saveCode(code) {}
+    SaveResult(SaveCode code, const AsciiString& file) : saveCode(code), filename(file) {}
+
+    SaveCode saveCode;
+    AsciiString filename;  ///< the file that was written, empty when no filename could be found
+};
+
+enum SnapshotType CPP_11( : Int){SNAPSHOT_SAVELOAD, SNAPSHOT_DEEPCRC_LOGICONLY, SNAPSHOT_DEEPCRC, SNAPSHOT_MAX};
 
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
-enum SaveCode CPP_11(: Int)
-{
-	SC_INVALID = -1,
-	SC_OK,
-	SC_NO_FILE_AVAILABLE,
-	SC_FILE_NOT_FOUND,
-	SC_UNABLE_TO_OPEN_FILE,
-	SC_INVALID_XFER,
-	SC_UNKNOWN_BLOCK,
-	SC_INVALID_DATA,
-	SC_ERROR,
-};
+class GameState : public SubsystemInterface, public Snapshot {
 
-struct SaveResult
-{
-	explicit SaveResult( SaveCode code ) : saveCode(code) { }
-	SaveResult( SaveCode code, const AsciiString &file ) : saveCode(code), filename(file) { }
+  public:
+    GameState();
+    virtual ~GameState() override;
 
-	SaveCode saveCode;
-	AsciiString filename;	///< the file that was written, empty when no filename could be found
-};
+    // subsystem interface
+    virtual void init() override;
+    virtual void reset() override;
+    virtual void update() override {}
 
-enum SnapshotType CPP_11(: Int) {
-	SNAPSHOT_SAVELOAD,
-	SNAPSHOT_DEEPCRC_LOGICONLY,
-	SNAPSHOT_DEEPCRC,
-	SNAPSHOT_MAX
-};
+    // save game methods
+    SaveResult saveGame(AsciiString filename,
+                        UnicodeString desc,
+                        SaveFileType saveType,
+                        SnapshotType which = SNAPSHOT_SAVELOAD);  ///< save a game
+    SaveResult missionSave();  ///< do a in between mission save
+    SaveCode loadGame(AvailableGameInfo gameInfo,
+                      LoadGamePurpose loadGamePurpose = LoadGamePurpose::Play);  ///< load a save file
+    void loadQueuedSaveGame();  ///< load the save file requested on startup
+    SaveGameInfo* getSaveGameInfo() {
+        return &m_gameInfo;
+    }
 
-// ------------------------------------------------------------------------------------------------
-// ------------------------------------------------------------------------------------------------
-class GameState : public SubsystemInterface,
-									public Snapshot
-{
+    // snapshot interaction
+    void addPostProcessSnapshot(Snapshot* snapshot);  ///< add snapshot to post process load
 
-public:
+    // manipulating files
+    Bool doesSaveGameExist(AsciiString filename);  ///< does the save file exist
+    void populateSaveGameListbox(GameWindow* listbox,
+                                 SaveLoadLayoutType layoutType);  ///< populate listbox with available save games
+    void getSaveGameInfoFromFile(AsciiString filename, SaveGameInfo* saveGameInfo);  ///< get save game info from file
 
-	GameState();
-	virtual ~GameState() override;
+    void friend_xferSaveDataForCRC(Xfer* xfer,
+                                   SnapshotType which);  ///< This should only be called to DeepCRC sanity checking
 
-	// subsystem interface
-	virtual void init() override;
-	virtual void reset() override;
-	virtual void update() override { }
+    Bool isInLoadGame() {
+        return m_isInLoadGame;
+    }  // Brutal hack to allow bone pos validation while loading games
 
-	// save game methods
-	SaveResult saveGame( AsciiString filename,
-										 UnicodeString desc,
-										 SaveFileType saveType,
-										 SnapshotType which = SNAPSHOT_SAVELOAD );  ///< save a game
-	SaveResult missionSave();																 ///< do a in between mission save
-	SaveCode loadGame( AvailableGameInfo gameInfo, LoadGamePurpose loadGamePurpose = LoadGamePurpose::Play ); ///< load a save file
-	void loadQueuedSaveGame();																 ///< load the save file requested on startup
-	SaveGameInfo *getSaveGameInfo() { return &m_gameInfo; }
+    void setPristineMapName(AsciiString name) {
+        m_gameInfo.pristineMapName = name;
+    }
+    AsciiString getPristineMapName() {
+        return m_gameInfo.pristineMapName;
+    }
 
-	// snapshot interaction
-	void addPostProcessSnapshot( Snapshot *snapshot );					///< add snapshot to post process load
+    AsciiString getSaveDirectory() const;
+    AsciiString getFilePathInSaveDirectory(const AsciiString& leaf) const;
+    AsciiString getSaveGamePathForRead(const AsciiString& filenameOrPath) const;
+    Bool isInSaveDirectory(const AsciiString& path) const;
 
-	// manipulating files
-	Bool doesSaveGameExist( AsciiString filename );							///< does the save file exist
-	void populateSaveGameListbox( GameWindow *listbox, SaveLoadLayoutType layoutType );	///< populate listbox with available save games
-	void getSaveGameInfoFromFile( AsciiString filename, SaveGameInfo *saveGameInfo );		///< get save game info from file
+    AsciiString realMapPathToPortableMapPath(const AsciiString& in) const;
+    AsciiString portableMapPathToRealMapPath(const AsciiString& in) const;
 
-	void friend_xferSaveDataForCRC( Xfer *xfer, SnapshotType which );		///< This should only be called to DeepCRC sanity checking
+    AsciiString getMapLeafName(const AsciiString& in) const;
 
-	Bool isInLoadGame() { return m_isInLoadGame; } // Brutal hack to allow bone pos validation while loading games
+  protected:
+    // snapshot methods
+    virtual void crc(Xfer* xfer) override {}
+    virtual void xfer(Xfer* xfer) override;
+    virtual void loadPostProcess() override {}
 
-	void setPristineMapName( AsciiString name ) { m_gameInfo.pristineMapName = name; }
-	AsciiString getPristineMapName() { return m_gameInfo.pristineMapName; }
+  private:
+    AsciiString findNextSaveFilename(UnicodeString desc);  ///< find next acceptable filename for a new save game
+    void iterateSaveFiles(IterateSaveFileCallback callback, void* userData);  ///< iterate save files on disk
 
-	AsciiString getSaveDirectory() const;
-	AsciiString getFilePathInSaveDirectory(const AsciiString& leaf) const;
-	AsciiString getSaveGamePathForRead(const AsciiString& filenameOrPath) const;
-	Bool isInSaveDirectory(const AsciiString& path) const;
+    void xferSaveData(Xfer* xfer, SnapshotType which);  ///< save/load the file data
 
-	AsciiString realMapPathToPortableMapPath(const AsciiString& in) const;
-	AsciiString portableMapPathToRealMapPath(const AsciiString& in) const;
+    void gameStatePostProcessLoad();  ///< post process entry point after a game load
 
-	AsciiString getMapLeafName(const AsciiString& in) const;
+    void clearAvailableGames();  ///< clear any available games resources we got in our list
 
-protected:
+    struct SnapshotBlock {
+        Snapshot* snapshot;  ///< the snapshot object that handles this block
+        AsciiString blockName;  ///< the block name
+    };
+    // END @refactor fnc12 04/12/2026 using, not typedef.
+    using SnapshotBlockList = std::list<SnapshotBlock>;
+    using SnapshotBlockListIterator = SnapshotBlockList::iterator;
+    void addSnapshotBlock(AsciiString blockName, Snapshot* snapshot, SnapshotType which);
+    SnapshotBlock* findBlockInfoByToken(AsciiString token, SnapshotType which);
 
-	// snapshot methods
-	virtual void crc( Xfer *xfer ) override { }
-	virtual void xfer( Xfer *xfer ) override;
-	virtual void loadPostProcess() override { }
+    SnapshotBlockList m_snapshotBlockList[SNAPSHOT_MAX];  ///< list of snapshot blocks of save file data
+    SaveGameInfo m_gameInfo;  ///< save game info struct
 
-private:
+    // END @refactor fnc12 08/12/2026 using, not typedef.
+    using SnapshotList = std::list<Snapshot*>;
+    using SnapshotListIterator = SnapshotList::iterator;
+    using SnapshotListReverseIterator = SnapshotList::reverse_iterator;
+    SnapshotList m_snapshotPostProcessList;
 
-	AsciiString findNextSaveFilename( UnicodeString desc );			///< find next acceptable filename for a new save game
-	void iterateSaveFiles( IterateSaveFileCallback callback, void *userData );	///< iterate save files on disk
+    AvailableGameInfo* m_availableGames;  ///< list of available games we can save over or load from
 
-	void xferSaveData( Xfer *xfer, SnapshotType which );				///< save/load the file data
+    Bool m_isInLoadGame;  // Brutal hack to allow bone pos validation while loading games
 
-	void gameStatePostProcessLoad();											///< post process entry point after a game load
+    // END @refactor fnc12 17/12/2026 The map chunk of the save file, owned here (it was the global TheGameStateMap;
+    // GameState was its only user).
+    GameStateMap gameStateMap;
 
-	void clearAvailableGames();		///< clear any available games resources we got in our list
-
-	struct SnapshotBlock
-	{
-		Snapshot *snapshot;								///< the snapshot object that handles this block
-		AsciiString blockName;						///< the block name
-	};
-	// GeneralsX @refactor fnc12 04/12/2026 using, not typedef.
-	using SnapshotBlockList = std::list< SnapshotBlock >;
-	using SnapshotBlockListIterator = SnapshotBlockList::iterator;
-	void addSnapshotBlock( AsciiString blockName, Snapshot *snapshot, SnapshotType which );
-	SnapshotBlock *findBlockInfoByToken( AsciiString token, SnapshotType which );
-
-	SnapshotBlockList m_snapshotBlockList[SNAPSHOT_MAX];	///< list of snapshot blocks of save file data
-	SaveGameInfo m_gameInfo;						///< save game info struct
-
-	// GeneralsX @refactor fnc12 08/12/2026 using, not typedef.
-	using SnapshotList = std::list< Snapshot * >;
-	using SnapshotListIterator = SnapshotList::iterator;
-	using SnapshotListReverseIterator = SnapshotList::reverse_iterator;
-	SnapshotList m_snapshotPostProcessList;
-
-	AvailableGameInfo *m_availableGames;		///< list of available games we can save over or load from
-
-	Bool m_isInLoadGame; // Brutal hack to allow bone pos validation while loading games
+    // END @refactor fnc12 17/12/2026 True once init() ran, i.e. for the engine's GameState only: its destructor then
+    // clears the scratch pad maps from the save folder (GameStateMap's destructor did that). A GameState made only to
+    // read a save file's header is never initialized and must not delete the maps of the game in progress.
+    bool clearsScratchPadMapsOnDestruction = false;
 };
 
 // EXTERNALS //////////////////////////////////////////////////////////////////////////////////////
-extern GameState *TheGameState;
-
+extern GameState* TheGameState;
 
 UnicodeString getUnicodeTimeBuffer(SYSTEMTIME timeVal);
 UnicodeString getUnicodeDateBuffer(SYSTEMTIME timeVal);

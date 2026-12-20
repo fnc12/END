@@ -19,12 +19,14 @@ namespace end_online {
 
         std::string portUnbinding(std::uint16_t port) const;
 
-        std::string datagram(std::uint16_t sourcePort, std::uint32_t destinationAddress, std::uint16_t destinationPort,
+        std::string datagram(std::uint16_t sourcePort,
+                             std::uint32_t destinationAddress,
+                             std::uint16_t destinationPort,
                              std::string_view payload) const;
 
         std::string ping(std::string_view token) const;
 
-        // GeneralsX @feature fnc12 13/12/2026 0x06, only to a server whose features take it (RelayFeatures).
+        // END @feature fnc12 13/12/2026 0x06, only to a server whose features take it (RelayFeatures).
         std::string gameReport(const GameReport& gameReport) const;
     };
 

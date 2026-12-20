@@ -14,13 +14,31 @@
 
 namespace end_map {
 
-    inline auto schemaTables() {
+    // map_info of a file of a format version above Format::firstVersion: minimum_end_version is its last column.
+    inline auto mapInfoTable() {
         using namespace sqlite_orm;
-        return std::make_tuple(make_table("map_info",
-                                          make_column("id", &MapInfoRow::id, primary_key()),
-                                          make_column("format_version", &MapInfoRow::formatVersion),
-                                          make_column("game", &MapInfoRow::game),
-                                          make_column("converter_version", &MapInfoRow::converterVersion)),
+        return make_table("map_info",
+                          make_column("id", &MapInfoRow::id, primary_key()),
+                          make_column("format_version", &MapInfoRow::formatVersion),
+                          make_column("game", &MapInfoRow::game),
+                          make_column("converter_version", &MapInfoRow::converterVersion),
+                          make_column("minimum_end_version", &MapInfoRow::minimumEndVersion, default_value("")));
+    }
+
+    // map_info of a version 1 file: without minimum_end_version, so a version 1 file stays byte for byte as before.
+    inline auto firstVersionMapInfoTable() {
+        using namespace sqlite_orm;
+        return make_table("map_info",
+                          make_column("id", &MapInfoRow::id, primary_key()),
+                          make_column("format_version", &MapInfoRow::formatVersion),
+                          make_column("game", &MapInfoRow::game),
+                          make_column("converter_version", &MapInfoRow::converterVersion));
+    }
+
+    template<class MapInfoTable>
+    auto schemaTables(MapInfoTable mapInfoTable) {
+        using namespace sqlite_orm;
+        return std::make_tuple(std::move(mapInfoTable),
                                make_table("map_chunks",
                                           make_column("id", &MapChunksRow::id, primary_key()),
                                           make_column("bytes", &MapChunksRow::bytes)),
@@ -56,8 +74,10 @@ namespace end_map {
                                           make_column("value", &PredefinedInitialRow::value)));
     }
 
-    // The tables plus SQLite's schema table (sqlite_master), which the reader reads to check the
-    // file. Never synced: a storage of these only reads.
+    // The tables (map_info with minimum_end_version) plus SQLite's schema table (sqlite_master), which the reader
+    // reads to check the file. Never synced: a storage of these only reads. A file without minimum_end_version (version
+    // 1, or a version 2 file of before 18/12/2026) is read with queries that do not name that column
+    // (MinimumEndVersionColumn says whether the file has it).
     inline auto makeReadingStorage(std::string path,
                                    sqlite_orm::connection_control connectionControl,
                                    sqlite_orm::internal::on_open_spec onOpenSpec) {
@@ -65,15 +85,22 @@ namespace end_map {
                                         std::move(connectionControl),
                                         std::move(onOpenSpec),
                                         sqlite_orm::make_sqlite_schema_table(),
-                                        schemaTables());
+                                        schemaTables(mapInfoTable()));
     }
 
-    inline auto makeWritingStorage(std::string path,
-                                   sqlite_orm::connection_control connectionControl,
-                                   sqlite_orm::internal::on_open_spec onOpenSpec) {
+    using ReadingStorage = decltype(makeReadingStorage(std::string(),
+                                                       sqlite_orm::connection_control{},
+                                                       sqlite_orm::internal::on_open_spec{}));
+
+    // The tables of a new file, map_info as mapInfoTable or firstVersionMapInfoTable; sync_schema creates them.
+    template<class MapInfoTable>
+    auto makeWritingStorage(MapInfoTable mapInfoTable,
+                            std::string path,
+                            sqlite_orm::connection_control connectionControl,
+                            sqlite_orm::internal::on_open_spec onOpenSpec) {
         return sqlite_orm::make_storage(std::move(path),
                                         std::move(connectionControl),
                                         std::move(onOpenSpec),
-                                        schemaTables());
+                                        schemaTables(std::move(mapInfoTable)));
     }
 }

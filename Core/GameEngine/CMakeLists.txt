@@ -79,11 +79,13 @@ set(GAMEENGINE_SRC
     Include/Common/MapReaderWriterInfo.h
     Include/Common/CachedFileInputStream.h
     Include/Common/EndMap.h
+    Include/Common/MountedMapFiles.h
     Include/Common/SaveLoadFailureReason.h
     Include/Common/EndMapCache.h
     Include/Common/MapLinkInbox.h
     Include/Common/UpdateCheck.h
     Include/Common/MapLinkStartFlow.h
+    Include/Common/ScratchPadMapFiles.h
     Include/Common/EndMapSource.h
     Include/Common/MessageStream.h
     Include/Common/MiniLog.h
@@ -617,9 +619,12 @@ set(GAMEENGINE_SRC
      Include/GameLogic/Pathfinder/PathfindCellInfo.h
      Include/GameLogic/Pathfinder/PathfindCellList.h
      Include/GameLogic/Pathfinder/PathfindConstants.h
+     Include/GameLogic/Pathfinder/PathfinderDebugDisplay.h
      Include/GameLogic/Pathfinder/PathfindLayer.h
+     Include/GameLogic/Pathfinder/PassableZonesScope.h
      Include/GameLogic/Pathfinder/PathfindZoneManager.h
      Include/GameLogic/Pathfinder/PathNode.h
+     Include/GameLogic/Pathfinder/PathfindRequestQueue.h
      Include/GameLogic/Pathfinder/ShoreDistances.h
      Include/GameLogic/Pathfinder/TCheckMovementInfo.h
      Include/GameLogic/Pathfinder/ZoneBlock.h
@@ -653,6 +658,7 @@ set(GAMEENGINE_SRC
     Include/GameNetwork/FrameMetrics.h
     Include/GameNetwork/GameInfo.h
     Include/GameNetwork/GameOptionsEntry.h
+    Include/GameNetwork/EndLobbyBuild.h
     Include/GameNetwork/GameOptionsReader.h
     Include/GameNetwork/GameOptionsReading.h
     Include/GameNetwork/GameMessageParser.h
@@ -799,6 +805,7 @@ set(GAMEENGINE_SRC
     Source/Common/MapLinkInbox.cpp
     Source/Common/UpdateCheck.cpp
     Source/Common/MapLinkStartFlow.cpp
+    Source/Common/ScratchPadMapFiles.cpp
     Source/Common/EndMapSource.cpp
     Source/Common/SaveLoadFailureReason.cpp
     Source/Common/RTS/AcademyStats.cpp
@@ -834,6 +841,7 @@ set(GAMEENGINE_SRC
 #    Source/Common/System/encrypt.cpp
     Source/Common/System/File.cpp
     Source/Common/System/FileSystem.cpp
+    Source/Common/System/MountedMapFiles.cpp
 #    Source/Common/System/FunctionLexicon.cpp
     Source/Common/System/GameCommon.cpp
     Source/Common/System/GameMemory.cpp
@@ -1071,9 +1079,11 @@ set(GAMEENGINE_SRC
     Source/GameLogic/AI/Pathfinder/PathfindCellInfo.cpp
     Source/GameLogic/AI/Pathfinder/PathfindCellList.cpp
     Source/GameLogic/AI/Pathfinder/PathfindConstants.cpp
+    Source/GameLogic/AI/Pathfinder/PathfinderDebugDisplay.cpp
     Source/GameLogic/AI/Pathfinder/PathfindLayer.cpp
     Source/GameLogic/AI/Pathfinder/PathfindZoneManager.cpp
     Source/GameLogic/AI/Pathfinder/PathNode.cpp
+    Source/GameLogic/AI/Pathfinder/PathfindRequestQueue.cpp
     Source/GameLogic/AI/Pathfinder/ShoreDistances.cpp
     Source/GameLogic/AI/Pathfinder/ZoneBlock.cpp
 #    Source/GameLogic/AI/Squad.cpp
@@ -1337,6 +1347,7 @@ set(GAMEENGINE_SRC
     Source/GameNetwork/FrameDataManager.cpp
     Source/GameNetwork/FrameMetrics.cpp
     Source/GameNetwork/GameInfo.cpp
+    Source/GameNetwork/EndLobbyBuild.cpp
     Source/GameNetwork/GameOptionsReader.cpp
     Source/GameNetwork/GameMessageParser.cpp
     #Source/GameNetwork/GameSpyChat.cpp # unused
@@ -1419,11 +1430,11 @@ target_include_directories(corei_gameengine_public INTERFACE
 
 target_link_libraries(corei_gameengine_public INTERFACE
     core_compression
-    # GeneralsX @feature fnc12 01/12/2026 The END map file (Core/Libraries/Source/EndMap).
+    # END @feature fnc12 01/12/2026 The END map file (Core/Libraries/Source/EndMap).
     end_map
-    # GeneralsX @feature fnc12 02/12/2026 The END trigger system (Core/Libraries/Source/EndTriggers).
+    # END @feature fnc12 02/12/2026 The END trigger system (Core/Libraries/Source/EndTriggers).
     end_triggers
-    # GeneralsX @feature fnc12 07/12/2026 The game's models without the engine: the cameo renderer (Core/Libraries/Source/EndModel).
+    # END @feature fnc12 07/12/2026 The game's models without the engine: the cameo renderer (Core/Libraries/Source/EndModel).
     end_model
     core_minidumper
     #core_wwvegas
@@ -1433,14 +1444,14 @@ target_link_libraries(corei_gameengine_public INTERFACE
     $<$<BOOL:${SAGE_USE_GAMESPY}>:gamespy::gamespy>
     stlport
 )
-# GeneralsX @bugfix fnc12 07/12/2026 Windows: the user data of builds before the UTF-8 code page
+# END @bugfix fnc12 07/12/2026 Windows: the user data of builds before the UTF-8 code page
 # (GlobalData::BuildUserDataPathFromRegistry, Core/Libraries/Source/UserDataFolder).
 if(WIN32)
     target_link_libraries(corei_gameengine_public INTERFACE core_user_data_folder)
 endif()
-# GeneralsX @feature fnc12 07/12/2026 END online: the relay connection (Core/Libraries/Source/EndOnline) behind
+# END @feature fnc12 07/12/2026 END online: the relay connection (Core/Libraries/Source/EndOnline) behind
 # GameNetwork/OnlineRelay.h. Builds without libcurl (iOS, the browser) compile OnlineRelay without it.
-# GeneralsX @feature fnc12 09/12/2026 Map links from the web (Core/Libraries/Source/EndLinks; Common/MapLinkInbox.h).
+# END @feature fnc12 09/12/2026 Map links from the web (Core/Libraries/Source/EndLinks; Common/MapLinkInbox.h).
 target_link_libraries(corei_gameengine_public INTERFACE end_links)
 if(TARGET end_online)
     target_link_libraries(corei_gameengine_public INTERFACE end_online)
@@ -1449,7 +1460,7 @@ else()
     target_compile_definitions(corei_gameengine_public INTERFACE END_ONLINE_RELAY=0)
 endif()
 
-# GeneralsX @build fnc12 15/12/2026 SDL3 for the engine's own SDL calls (SDL_OpenURL through Platform/PlatformBrowser.h),
+# END @build fnc12 15/12/2026 SDL3 for the engine's own SDL calls (SDL_OpenURL through Platform/PlatformBrowser.h),
 # which came along with GeneralsX's update checker before (removed: END has its own, Common/UpdateCheck.h).
 if(SAGE_USE_SDL3 AND TARGET SDL3::SDL3)
     target_link_libraries(corei_gameengine_public INTERFACE SDL3::SDL3)

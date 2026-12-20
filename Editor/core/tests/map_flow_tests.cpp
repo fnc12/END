@@ -711,6 +711,35 @@ TEST_CASE("Map preview: tile colors lit by height, water areas blue") {
     CHECK(std::uint8_t(tga[20]) == pixel(0, 0)[0]);
 }
 
+TEST_CASE("Map preview: a picture for people keeps the map's shape") {
+    // 16/12/2026: the website showed a wide map's preview squashed into a square. 25 x 13 samples with a border of
+    // 2: a playable area of 21 x 9, wider than tall.
+    ChunkWriter w;
+    w.open("HeightMapData", 4);
+    w.body.u32(25).u32(13).u32(2).u32(1).u32(20).u32(8).u32(25 * 13);
+    for (int i = 0; i < 25 * 13; ++i) {
+        w.body.u8(std::uint8_t(i % 25 < 12 ? 0 : 40));  // the east is higher
+    }
+    w.close();
+    auto map = parsed(w.file());
+    map.terrain.tileIndexes.assign(std::size_t(25 * 13), 0);
+    const auto shape = mapPreviewShape(map.terrain, 1024);
+    CHECK(shape[0] == 1024);
+    CHECK(shape[1] == 439);  // 1024 * 9 / 21
+    const auto tall = mapPreviewShape(MapTerrain{.width = 13, .height = 25, .border = 2}, 1024);
+    CHECK(tall[0] == 439);
+    CHECK(tall[1] == 1024);
+    const std::vector<std::array<float, 3>> colors(1, {0.5f, 0.4f, 0.3f});
+    const auto rgba = renderMapPreview(map, colors, shape[0], shape[1]);
+    REQUIRE(rgba.size() == std::size_t(1024) * 439 * 4);
+    const auto red = [&](int x, int y) {
+        return rgba.at((std::size_t(y) * 1024 + std::size_t(x)) * 4);
+    };
+    // The higher east is lighter than the west, on every row.
+    CHECK(red(1000, 0) > red(20, 0));
+    CHECK(red(1000, 438) > red(20, 438));
+}
+
 TEST_CASE("Map preview: slopes facing the north-west light are brighter") {
     // A ramp of 9 x 9 samples up to the east, and the same ramp up to the west: the same heights and colors, only
     // the side the slope faces differs.

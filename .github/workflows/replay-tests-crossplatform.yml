@@ -1,16 +1,16 @@
 name: Cross-platform Replay Tests
 
-# GeneralsX @build fnc12 26/11/2026 Plays the test replays (Tests/replays/macos) headless on the
+# END @build fnc12 26/11/2026 Plays the test replays (Tests/replays/macos) headless on the
 # owner's self-hosted machines, then checks that every platform computed the same logic CRCs and
 # the same name key table (cross-play needs both).
-# GeneralsX @build fnc12 11/12/2026 Windows only now (the owner's decision: no Linux or macOS job on GitHub). The macOS
+# END @build fnc12 11/12/2026 Windows only now (the owner's decision: no Linux or macOS job on GitHub). The macOS
 # and Linux jobs (replays, map tests, LAN and online games, the release package check, the campaign tests) and the
 # cross-platform comparison moved to END's own CI (Woodpecker: .woodpecker/, docs/WORKDIR/support/WOODPECKER-CI.md).
 # This job still uploads its CRCs, name key summaries and result lines as replay-results-windows-x86.
 #
 # Security: this repository is public, and these jobs run on private machines that hold the game
-# data. So there is NO pull_request / pull_request_target trigger: only pushes to master (owner
-# only) and manual dispatch (write access). Never add a PR trigger here.
+# data. So there is NO pull_request / pull_request_target trigger: only pushes to master and dev
+# (merged pull requests and releases, write access only) and manual dispatch (write access). Never add a PR trigger here.
 #
 # Game data: the paths come from the runner's own .env on each machine (CNC_GENERALS_ZH_PATH,
 # CNC_GENERALS_PATH), never from this repository. The END test maps some replays play on are built
@@ -22,9 +22,8 @@ name: Cross-platform Replay Tests
 # Machine config (.env of the runner), besides the game data paths:
 #   Windows: GENERALSX_VCPKG_ROOT, GENERALSX_VCPKG_BINARY_CACHE, GENERALSX_VCPKG_DOWNLOADS, GENERALSX_BUILD_DIR
 
+# Manual only: the checks of every push to dev and master run in END's own CI (.woodpecker/, ci.endrts.com).
 on:
-  push:
-    branches: [master]
   workflow_dispatch:
 
 permissions:
@@ -51,7 +50,7 @@ jobs:
           # Keep build\ between runs (incremental build); ignored files survive.
           clean: false
 
-      # The owner plays on this PC: the job's runner process goes to idle CPU, very low I/O and memory priority, so
+      # The owner plays on this PC: the job's runner process goes to idle CPU, low I/O and very low memory priority, so
       # everything the later steps start (the compiler, the editor CLI, the test games) runs below his game.
       # The test script also lowers each game it starts (scripts/qa/windows-low-priority.ps1).
       - name: Run this job at low priority
@@ -116,6 +115,17 @@ jobs:
           & powershell -NoProfile -ExecutionPolicy Bypass -File scripts\qa\replays\run-replay-tests-windows.ps1 `
             -Game $env:GAME_EXE -ReplayDir Tests\replays\macos -WorkDir $env:RUNNER_TEMP |
             Tee-Object -FilePath "$env:RUNNER_TEMP\results.txt"
+          exit $LASTEXITCODE
+
+      # A game runs its objects' updates in the same order after the shell map as alone
+      # (the owner's Bay of Pigs game desynced from its replay): scripts/qa/maps/run-update-order-test-windows.ps1.
+      - name: Update order test
+        if: success() || failure()
+        shell: powershell
+        run: |
+          $env:PATH = "C:\Python312;$env:PATH"
+          & powershell -NoProfile -ExecutionPolicy Bypass -File scripts\qa\maps\run-update-order-test-windows.ps1 `
+            -Game $env:GAME_EXE -WorkDir $env:RUNNER_TEMP
           exit $LASTEXITCODE
 
       # Every Zero Hour campaign played through in one process per campaign (-campaignTest, scripts/qa/campaign/):

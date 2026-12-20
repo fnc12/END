@@ -118,6 +118,12 @@ int end_editor_agent_port(void) {
     return core ? int(core->agentPort()) : 0;
 }
 
+void end_editor_allow_official_map_saves(void) {
+    if (core) {
+        core->allowOfficialMapSaves();
+    }
+}
+
 int end_editor_trigger_tokens(const char* text, int length, EndEditorTriggerToken* tokens, int capacity) {
     if (!text || length <= 0) {
         return 0;

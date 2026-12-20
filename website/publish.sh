@@ -4,9 +4,12 @@
 # site's folder (no sudo).
 #
 #   website/publish.sh --version 0.1.0 --release <dist> --map "<.../Straight to Hormuz.endmap>" [--dry-run]
+#   website/publish.sh --version 0.1.5 --release <dist> --map "<.../Straight to Hormuz.endmap>" --map "<.../Pripyat V3.endmap>"
 #   website/publish.sh --version 0.1.0                      # pages only, every download "Coming soon"
 #
 # <dist> is the folder of scripts/release/package_release.py: END-<version>-*.zip/.dmg/.tar.gz and SHA256SUMS.txt.
+# The maps are the release's own: the .endmap files inside its EndMaps.big (Maps\<name>\<name>.endmap), unchanged, so the
+# site's files have the same SHA-256 as the copies the game ships with (the game then uses its own copy for a map link).
 # Environment: END_SITE_HOST (ssh host, default "generals"), END_SITE_ROOT (default /var/www/endrts),
 # END_SITE_URL (default https://endrts.com, only for the check at the end).
 #
@@ -27,16 +30,16 @@ ROOT="${END_SITE_ROOT:-/var/www/endrts}"
 URL="${END_SITE_URL:-https://endrts.com}"
 VERSION=""
 RELEASE=""
-MAP=""
+MAPS=()
 DRY_RUN=0
 
 while [ $# -gt 0 ]; do
 	case "$1" in
 		--version) VERSION="$2"; shift 2 ;;
 		--release) RELEASE="$2"; shift 2 ;;
-		--map) MAP="$2"; shift 2 ;;
+		--map) MAPS+=("$2"); shift 2 ;;
 		--dry-run) DRY_RUN=1; shift ;;
-		-h|--help) sed -n '2,16p' "$0"; exit 0 ;;
+		-h|--help) sed -n '2,19p' "$0"; exit 0 ;;
 		*) echo "publish.sh: unknown argument $1" >&2; exit 2 ;;
 	esac
 done
@@ -47,7 +50,11 @@ trap 'rm -rf "$STAGE"' EXIT
 
 BUILD_ARGS=(--version "$VERSION" --out "$STAGE/site")
 [ -n "$RELEASE" ] && BUILD_ARGS+=(--release "$RELEASE")
-[ -n "$MAP" ] && BUILD_ARGS+=(--map "$MAP")
+# Every --map goes to the build (since 16/12/2026 two: Hormuz and Pripyat V3; before, a second --map replaced the first
+# and the guard below stopped the publish because Hormuz was missing).
+for map in ${MAPS[@]+"${MAPS[@]}"}; do
+	BUILD_ARGS+=(--map "$map")
+done
 python3 -I "$HERE/build_site.py" "${BUILD_ARGS[@]}"
 
 SUMS="END-${VERSION}-SHA256SUMS.txt"

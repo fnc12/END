@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @bugfix fnc12 11/12/2026 W3DShaderManager's device resources across a device reset. W3DShaderManager::init
+// END @bugfix fnc12 11/12/2026 W3DShaderManager's device resources across a device reset. W3DShaderManager::init
 // (W3DDisplay::init) makes a D3DPOOL_DEFAULT render target and holds the back buffer and the depth buffer; only the
 // terrain (BaseHeightMapRenderObjClass, the cleanup hook of EA's) let go of them for a reset and took them again after.
 // With no terrain (the main menu without the shell map) they stayed, and on Windows every reset failed (D3D8 refuses
@@ -27,10 +27,9 @@
 
 #include "WW3D2/dx8wrapper.h"
 
-class W3DShaderManagerResetHook : public DX8_CleanupHook
-{
-public:
-	void ReleaseResources() override;
+class W3DShaderManagerResetHook : public DX8_CleanupHook {
+  public:
+    void ReleaseResources() override;
 
-	void ReAcquireResources() override;
+    void ReAcquireResources() override;
 };

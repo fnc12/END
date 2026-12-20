@@ -44,6 +44,14 @@
 #      mouth of the bay between bases 1 and 2 hunts; the local player's targets are an indestructible tank inland of
 #      that bay's end (out of the gunboat's reach from any water) and an indestructible gunboat on the open sea. It goes
 #      for the gunboat and never sails into the bay. Before: it sailed to the bay's end towards the tank and waited.
+#    - BayOfPigsShoreAttack (a test copy, check_map.py scripts shore-attack; the owner's playtest of 17/12/2026): a
+#      computer gunboat in the creek south of base 6 ordered once to attack a held, indestructible tank inland of it,
+#      in its reach only from the sea west of the island: it sails round and fires at it, never staying 10 s out of
+#      reach; a computer soldier on the shore of base 1 ordered to walk to base 6 across the bay (the long way round,
+#      by the middle) leaves the shore and never stands still 10 s far from his goal. Before: the gunboat sailed to
+#      the creek's end (2005,2815) and stayed there for good (its attack path search had no room for the way round,
+#      and the fallback went to the water nearest the tank); the soldier stood on the shore (a ground unit's
+#      hierarchical path always failed, its cell by cell search ran out of cells, findClosestPath took the shore).
 #    - BayOfPigsSix (five computer players and the idle local player, AI_FRAMES frames; the local player may be beaten by
 #      then): the game runs without a crash,
 #      the computers capture shipyards and build ships (../shipyard/ai_additions.py, as on Hormuz).
@@ -112,11 +120,21 @@ ferry() {  # run, extra arguments...
     echo "${output}" | grep -q -E '^(PASS|FAIL)' || failed "${run}: check_ferry.py printed no check"
 }
 
-python3 -I "${HERE}/build_bay_of_pigs_map.py" "${CLI}" "${ZH_DATA}" "${GEN_DATA}" "${USER_MAPS}" > "${LOG_DIR}/build.log" 2>&1
-built=$?
+# The map and every test copy of the runs below (check_map.py's scripts of each kind) in one editor session
+# (build_bay_of_pigs_map.py --copy: the copies are the files a session of their own makes, one map build instead of
+# eight), each copy into a Maps folder of its own (test_copy below puts it under its run's name).
+COPIES=()
+for kind in sail sail-direct capture ally-capture coast-sail ship-hunt shore-attack; do
+    python3 -I "${HERE}/check_map.py" scripts "${kind}" "${PROFILE}/${kind}-test.json"
+    COPIES+=(--copy "${PROFILE}/${kind}-maps" "${PROFILE}/${kind}-test.json")
+done
+"${PROJECT_ROOT}/scripts/ci/run-with-timeout.sh" "${EDITOR_TIMEOUT:-1800}" python3 -I "${HERE}/build_bay_of_pigs_map.py" "${CLI}" "${ZH_DATA}" "${GEN_DATA}" "${USER_MAPS}" "${COPIES[@]}" \
+    > "${LOG_DIR}/build.log" 2>&1
+# The map itself saved (a copy that fails fails its own run below).
+built="$(grep -q -x -F "saved ${MAP}" "${LOG_DIR}/build.log"; echo $?)"
 check "the map made with the editor's agent commands" "$([[ "${built}" == 0 && -f "${MAP}" ]]; echo $?)"
 [[ "${built}" == 0 && -f "${MAP}" ]] || { tail -20 "${LOG_DIR}/build.log"; exit "${fail}"; }
-python3 -I "${PROJECT_ROOT}/scripts/qa/maps/hormuz/check_base_areas.py" "${CLI}" "${ZH_DATA}" "${GEN_DATA}" "${MAP}" \
+"${PROJECT_ROOT}/scripts/ci/run-with-timeout.sh" "${EDITOR_TIMEOUT:-900}" python3 -I "${PROJECT_ROOT}/scripts/qa/maps/hormuz/check_base_areas.py" "${CLI}" "${ZH_DATA}" "${GEN_DATA}" "${MAP}" \
     > "${LOG_DIR}/base-areas.log" 2>&1
 check "every start's base area is buildable: nothing in it blocks a building, the ground flat enough (check_base_areas.py)" \
     "$(grep -q '^-- 0 failed$' "${LOG_DIR}/base-areas.log"; echo $?)"
@@ -146,7 +164,7 @@ play() {  # name, frames, ai count, extra arguments...
     shift 3
     ( cd "${APP}/Contents/MacOS" && \
       CNC_GENERALS_ZH_PATH="${ZH_DATA}" CNC_GENERALS_PATH="${GEN_DATA}" HOME="${PROFILE}" \
-      perl -e "alarm ${TIMEOUT_SECONDS}; exec @ARGV" ./run.sh -headless -noaudio -testMap "${PLAY_MAP:-${MAP}}" \
+      "${PROJECT_ROOT}/scripts/ci/run-with-timeout.sh" "${TIMEOUT_SECONDS}" ./run.sh -headless -noaudio -testMap "${PLAY_MAP:-${MAP}}" \
           -testMapFrames "${frames}" -testMapSeed 1 -testMapStart 1 -testMapAI "${ai}" "$@" ) > "${LOG_DIR}/${name}.log" 2>&1
     echo "exit $?" >> "${LOG_DIR}/${name}.log"
     grep -a -E "^TEST_MAP (ok|error|start|logic_crc)" "${LOG_DIR}/${name}.log" | sed "s/^/  ${name}: /" | cut -c1-300
@@ -161,11 +179,9 @@ play() {  # name, frames, ai count, extra arguments...
     fi
 }
 
-# A test copy of the map with check_map.py's scripts of that kind, under a name of its own in the user Maps folder.
+# A test copy of the map with check_map.py's scripts of that kind (made with the map at the start), under a name of
+# its own in the user Maps folder.
 test_copy() {  # kind, map name
-    python3 -I "${HERE}/check_map.py" scripts "$1" "${PROFILE}/$1-test.json"
-    python3 -I "${HERE}/build_bay_of_pigs_map.py" "${CLI}" "${ZH_DATA}" "${GEN_DATA}" "${PROFILE}/$1-maps" \
-        "${PROFILE}/$1-test.json" > "${LOG_DIR}/build-$1.log" 2>&1
     mkdir -p "${USER_MAPS}/$2"
     cp "${PROFILE}/$1-maps/${NAME}/${NAME}.endmap" "${USER_MAPS}/$2/$2.endmap"
 }
@@ -218,6 +234,14 @@ PLAY_MAP="${USER_MAPS}/BayOfPigsShipHunt/BayOfPigsShipHunt.endmap" play BayOfPig
     -testMapStart 4 -testMapFaction FactionAmerica -testMapAIStart 6 -testMapAIDifficulty easy \
     -testMapTrackObjects 15 -testMapListObjects EndShipGunboat
 checks ship-hunt BayOfPigsShipHunt
+
+# The owner's playtest of 17/12/2026: a ship attacking a target inland stayed at the end of a creek out of range, and
+# infantry ordered across a bay stood on the shore.
+test_copy shore-attack BayOfPigsShoreAttack
+PLAY_MAP="${USER_MAPS}/BayOfPigsShoreAttack/BayOfPigsShoreAttack.endmap" play BayOfPigsShoreAttack 3600 1 \
+    -testMapStart 6 -testMapFaction FactionAmerica -testMapAIStart 3 -testMapAIDifficulty easy \
+    -testMapTrackObjects 30 -testMapListObjects "EndShipGunboat;AmericaInfantryMissileDefender"
+checks shore-attack BayOfPigsShoreAttack
 
 LOCAL_MAY_LOSE=1 play BayOfPigsSix "${AI_FRAMES}" 5 -testMapFaction FactionAmerica \
     -testMapListObjects "EndTechShipyard;EndShipTransport;EndShipGunboat;EndShipTank;EndShipBattleship"

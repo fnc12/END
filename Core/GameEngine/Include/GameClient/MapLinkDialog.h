@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 09/12/2026 Map links from the web: the main menu's side of a link (Common/MapLinkInbox.h).
+// END @feature fnc12 09/12/2026 Map links from the web: the main menu's side of a link (Common/MapLinkInbox.h).
 // The map's map.json from endrts.com says its version, size and SHA-256 (end_links::MapManifest). The map is used as
 // it is when the player's copy (Maps/<install name>/<install name>.endmap in the user folder) or the copy shipped with
 // the game has that SHA-256; otherwise the file is downloaded, checked against map.json and written over the player's
@@ -37,59 +37,57 @@
 
 class GameWindow;
 
-class MapLinkDialog
-{
-public:
-	void open(const end_links::MapLink &mapLink);
+class MapLinkDialog {
+  public:
+    void open(const end_links::MapLink& mapLink);
 
-	Bool isOpen() const;
+    Bool isOpen() const;
 
-	// Every frame of the main menu: the map's MapCache key once it is installed and listed, else empty.
-	AsciiString update();
+    // Every frame of the main menu: the map's MapCache key once it is installed and listed, else empty.
+    AsciiString update();
 
-	// The link's map is wanted in the online lobby (?mode=online); the Skirmish screen opens for now.
-	Bool wantsOnline() const;
+    // The link's map is wanted in the online lobby (?mode=online); the Skirmish screen opens for now.
+    Bool wantsOnline() const;
 
-private:
-	enum class Stage
-	{
-		manifest,
-		file,
-	};
+  private:
+    enum class Stage {
+        manifest,
+        file,
+    };
 
-	void followManifest();
+    void followManifest();
 
-	void followFile();
+    void followFile();
 
-	// The MapCache key of an installed copy with the manifest's bytes: the player's copy first, then the shipped one.
-	AsciiString installedKey(Bool onlyPlayerCopy) const;
+    // The MapCache key of an installed copy with the manifest's bytes: the player's copy first, then the shipped one.
+    AsciiString installedKey(Bool onlyPlayerCopy) const;
 
-	// The player's copy: <user data>Maps/<install name>/<install name>.endmap.
-	std::string playerCopyFolder() const;
+    // The player's copy: <user data>Maps/<install name>/<install name>.endmap.
+    std::string playerCopyFolder() const;
 
-	std::string playerCopyPath() const;
+    std::string playerCopyPath() const;
 
-	Bool writePlayerCopy(const std::string &bytes) const;
+    Bool writePlayerCopy(const std::string& bytes) const;
 
-	void showBox(const std::wstring &text);
+    void showBox(const std::wstring& text);
 
-	void setBoxText(const std::wstring &text);
+    void setBoxText(const std::wstring& text);
 
-	void fail(MapLinkFailure mapLinkFailure);
+    void fail(MapLinkFailure mapLinkFailure);
 
-	void close();
+    void close();
 
-	GameWindow *box = nullptr;
+    GameWindow* box = nullptr;
 
-	Bool opened = FALSE;
+    Bool opened = FALSE;
 
-	Stage stage = Stage::manifest;
+    Stage stage = Stage::manifest;
 
-	end_links::MapLink mapLink;
+    end_links::MapLink mapLink;
 
-	std::optional<end_links::MapManifest> mapManifest;
+    std::optional<end_links::MapManifest> mapManifest;
 
-	std::uint64_t shownPercent = 101;
+    std::uint64_t shownPercent = 101;
 
-	AsciiString finishedKey;
+    AsciiString finishedKey;
 };

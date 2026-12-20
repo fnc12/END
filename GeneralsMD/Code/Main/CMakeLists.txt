@@ -3,7 +3,7 @@ add_executable(z_generals WIN32)
 # Use a binary name that doesn't conflict with original game.
 # GeneralsX @build BenderAI 15/02/2026 Linux branding update
 # GeneralsX @build fbraz3 19/08/2026 Standardize executable name across all platforms
-# GeneralsX @build fnc12 10/12/2026 The game is END in every build (END.exe on Windows, END on macOS and Linux,
+# END @build fnc12 10/12/2026 The game is END in every build (END.exe on Windows, END on macOS and Linux,
 # END.js/.wasm/.data in the browser), not only in the release packages. The target stays z_generals.
 set_target_properties(z_generals PROPERTIES OUTPUT_NAME END)
 
@@ -23,7 +23,7 @@ if(WIN32)
     )
 endif()
 
-# GeneralsX @bugfix fnc12 07/12/2026 The 32-bit Windows game may use 4 GB of address space on a 64-bit Windows
+# END @bugfix fnc12 07/12/2026 The 32-bit Windows game may use 4 GB of address space on a 64-bit Windows
 # instead of 2 GB. Since the HD terrain (256 px tiles, an 8192 px wide atlas) one map's terrain textures alone take
 # hundreds of MB, and after a campaign mission the second one's atlas no longer found a free block: its D3D texture
 # was not made and the game crashed in TerrainTextureClass::update (07/12/2026). The engine already runs with
@@ -163,7 +163,7 @@ target_include_directories(z_generals PRIVATE
 target_sources(z_generals PRIVATE
     $<$<BOOL:${WIN32}>:WinMain.cpp>
     $<$<BOOL:${WIN32}>:WinMain.h>
-    # GeneralsX @feature fnc12 10/12/2026 The "Where is Zero Hour?" dialog (Common/GameDataPrompt.h).
+    # END @feature fnc12 10/12/2026 The "Where is Zero Hour?" dialog (Common/GameDataPrompt.h).
     $<$<BOOL:${WIN32}>:WindowsGameDataPrompt.cpp>
     $<$<BOOL:${WIN32}>:WindowsGameDataPrompt.h>
     # Linux SDL3 entry point (Phase 1.5 - TheSuperHackers @build 10/02/2026)
@@ -174,7 +174,7 @@ target_sources(z_generals PRIVATE
     $<$<NOT:$<BOOL:${WIN32}>>:LinuxStubs.cpp>
 )
 
-# GeneralsX @feature fnc12 10/12/2026 END's own icon "A1" on the game's window on macOS and Linux (SdlWindowIcon.h):
+# END @feature fnc12 10/12/2026 END's own icon "A1" on the game's window on macOS and Linux (SdlWindowIcon.h):
 # the PNG is built into the program as EndWindowIconImage.h. macOS takes the rounded macOS shape (SDL makes it the Dock
 # icon), Linux the plain shield. Windows has it in RTS.RC; iOS and the browser have no window icon.
 if(SAGE_USE_SDL3 AND NOT WIN32 AND NOT SAGE_USE_WEBGPU AND NOT CMAKE_SYSTEM_NAME STREQUAL "iOS")
@@ -215,7 +215,7 @@ if(MSVC)
     )
 endif()
 
-# GeneralsX @build fnc12 10/12/2026 Product name "END" and version end-version.txt in the exe's version resource
+# END @build fnc12 10/12/2026 Product name "END" and version end-version.txt in the exe's version resource
 # (resources/CMakeLists.txt): the release packages ship it as END.exe, signed by SignPath (.signpath/).
 end_add_version_resource(z_generals "END - Empires Never Die" "END.exe")
 

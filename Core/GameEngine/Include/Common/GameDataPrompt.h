@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 10/12/2026 The system's dialog that asks the player where Zero Hour is, before the engine
+// END @feature fnc12 10/12/2026 The system's dialog that asks the player where Zero Hour is, before the engine
 // starts (GameDataStartupFlow): a message with "Choose folder..." (the default, Enter), "Open Steam page" when the
 // question has a store page (opens it in the browser, the question stays) and "Quit" (Esc), then the system's folder
 // picker. The game's are SdlGameDataPrompt (macOS, Linux) and WindowsGameDataPrompt
@@ -29,15 +29,14 @@
 
 #include "Common/GameDataQuestion.h"
 
-class GameDataPrompt
-{
-public:
-	virtual ~GameDataPrompt() = default;
+class GameDataPrompt {
+  public:
+    virtual ~GameDataPrompt() = default;
 
-	// The folder the player picked; an empty text when the player closed the picker without one (the question is
-	// asked again); nullopt for Quit.
-	virtual std::optional<std::string> askForFolder(const GameDataQuestion &gameDataQuestion) = 0;
+    // The folder the player picked; an empty text when the player closed the picker without one (the question is
+    // asked again); nullopt for Quit.
+    virtual std::optional<std::string> askForFolder(const GameDataQuestion& gameDataQuestion) = 0;
 
-	// The system's language for END's own words ("ru", "ru-RU", "en_US.UTF-8"); empty when unknown.
-	virtual std::string systemLanguage() const = 0;
+    // The system's language for END's own words ("ru", "ru-RU", "en_US.UTF-8"); empty when unknown.
+    virtual std::string systemLanguage() const = 0;
 };

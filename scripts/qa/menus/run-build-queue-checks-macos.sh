@@ -23,6 +23,7 @@
 # macos.sh MENU_CHECKS_DATA=<the map's parent> run-map-dialog-checks-gui-sandbox.sh), never on someone's desktop.
 # Game data: CNC_GENERALS_ZH_PATH (default ~/GeneralsX/GeneralsZH). Exit code: the number of failed checks.
 set -uo pipefail
+RUN_WITH_TIMEOUT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../ci" && pwd)/run-with-timeout.sh"  # the game run with a time limit
 
 APP="${1:?usage: run-build-queue-checks-macos.sh <app> <out dir> [width height]}"
 OUT="${2:?usage: run-build-queue-checks-macos.sh <app> <out dir> [width height]}"
@@ -48,7 +49,7 @@ play() {  # play <name> <build orders> <clicks> [game arguments]: the test map w
     cp -R "${MAP_DIR}" "${user}/Maps/"
     printf 'Resolution = %s %s\n' "${WIDTH}" "${HEIGHT}" >"${user}/Options.ini"
     CNC_GENERALS_ZH_PATH="${ZH_DATA}" GENERALSX_USER_DATA_DIR="${user}" \
-        perl -e 'alarm shift; exec @ARGV' "${TIMEOUT_SECONDS}" "${APP}/Contents/MacOS/run.sh" -win -noaudio \
+        "${RUN_WITH_TIMEOUT}" "${TIMEOUT_SECONDS}" "${APP}/Contents/MacOS/run.sh" -win -noaudio \
         -testMap "${user}/Maps/BuildQueueTest/BuildQueueTest.map" -testMapFaction FactionAmerica -testMapAI 1 \
         -testMapSeed 1 -testMapBuild "$2" -shellClicks "$3" "${@:4}" >"${OUT}/${name}.log" 2>&1
     find "${user}" -name 'FrameHitches.log' -exec cp {} "${OUT}/${name}-FrameHitches.log" \;
@@ -168,7 +169,7 @@ user="${WORK}/order"
 mkdir -p "${user}/Maps"
 cp -R "${MAP_DIR}" "${user}/Maps/"
 CNC_GENERALS_ZH_PATH="${ZH_DATA}" GENERALSX_USER_DATA_DIR="${user}" \
-    perl -e 'alarm shift; exec @ARGV' "${TIMEOUT_SECONDS}" "${APP}/Contents/MacOS/run.sh" -headless -noaudio \
+    "${RUN_WITH_TIMEOUT}" "${TIMEOUT_SECONDS}" "${APP}/Contents/MacOS/run.sh" -headless -noaudio \
     -testMap "${user}/Maps/BuildQueueTest/BuildQueueTest.map" -testMapFaction FactionAmerica -testMapAI 1 \
     -testMapAIFaction FactionChina -testMapSeed 1 -testMapFrames 11000 -testMapBuild "${mixed}" \
     -testMapListObjects "AmericaTankCrusader;AmericaVehicleHumvee" >"${OUT}/order.log" 2>&1

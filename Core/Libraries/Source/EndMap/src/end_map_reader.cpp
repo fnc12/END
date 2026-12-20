@@ -4,11 +4,15 @@
 #include "end_map/content_checker.h"
 #include "end_map/end_map_writer.h"
 #include "end_map/format.h"
+#include "end_map/format_version_rule.h"
 #include "end_map/game.h"
+#include "end_map/map_file_names.h"
 #include "file_header_checker.h"
+#include "minimum_end_version_column.h"
 #include "schema_description.h"
 
 #include <algorithm>
+#include <tuple>
 #include <exception>
 #include <stdexcept>
 #include <string_view>
@@ -38,11 +42,21 @@ namespace end_map {
         }
 
         // The schema EndMapWriter makes, read back from an empty map it wrote: the reference every
-        // file is compared with.
-        SchemaDescription writerSchema() {
+        // file is compared with. Of a version 1 file, or (withMinimumEndVersion) of a newer one, whose map_info has
+        // the column minimum_end_version too (MinimumEndVersionColumn): a map whose map.ini has ExtendModule, the
+        // smallest content of version 2.
+        SchemaDescription writerSchema(bool withMinimumEndVersion) {
             MapContent mapContent;
-            mapContent.mapInfo.formatVersion = Format::version;
+            mapContent.mapInfo.formatVersion = Format::firstVersion;
             mapContent.mapInfo.game = std::int64_t(Game::zeroHour);
+            if (withMinimumEndVersion) {
+                constexpr std::string_view extendModule = "ExtendModule";
+                mapContent.mapIni.push_back(MapIniRow{0,
+                                                      std::string(MapFileNames::mapIni),
+                                                      std::vector<char>(extendModule.begin(), extendModule.end())});
+                const FormatVersionRule formatVersionRule;
+                formatVersionRule.applyTo(mapContent);
+            }
             const EndMapWriter endMapWriter;
             auto written = endMapWriter.write(mapContent);
             auto* bytes = std::get_if<std::string>(&written);
@@ -50,7 +64,7 @@ namespace end_map {
                 throw std::logic_error("the END map writer failed: " + std::get<WriteError>(written).message);
             }
             SchemaDescription schemaDescription;
-            const auto readError = openDeserializedDatabase(*bytes, ReadLimits{}, [&](auto& storage) {
+            const auto readError = openDeserializedDatabase(*bytes, ReadLimits{}, [&](ReadingStorage& storage) {
                 schemaDescription.objects = schemaObjects(storage);
                 for (const auto& object: schemaDescription.objects) {
                     if (object.type == "table") {
@@ -67,14 +81,15 @@ namespace end_map {
             return schemaDescription;
         }
 
-        const SchemaDescription& referenceSchema() {
-            static const SchemaDescription schemaDescription = writerSchema();
-            return schemaDescription;
+        const SchemaDescription& referenceSchema(bool withMinimumEndVersion) {
+            static const SchemaDescription firstVersionSchema = writerSchema(false);
+            static const SchemaDescription newerVersionSchema = writerSchema(true);
+            return withMinimumEndVersion ? newerVersionSchema : firstVersionSchema;
         }
 
         template<class Storage>
-        std::optional<ReadError> checkSchema(Storage& storage) {
-            const auto& reference = referenceSchema();
+        std::optional<ReadError> checkSchema(Storage& storage, bool withMinimumEndVersion) {
+            const auto& reference = referenceSchema(withMinimumEndVersion);
             const auto objects = schemaObjects(storage);
             for (const auto& object: objects) {
                 const auto found = std::find_if(reference.objects.begin(),
@@ -123,9 +138,10 @@ namespace end_map {
         }
 
         template<class Storage>
-        std::optional<ReadError> checkStorageTypes(Storage& storage) {
+        std::optional<ReadError> checkStorageTypes(Storage& storage, bool withMinimumEndVersion) {
             using namespace sqlite_orm;
             const bool typed =
+                (!withMinimumEndVersion || holdsOnly(storage, &MapInfoRow::minimumEndVersion, "text")) &&
                 holdsOnly(storage, &MapInfoRow::formatVersion, "integer") &&
                 holdsOnly(storage, &MapInfoRow::game, "integer") &&
                 holdsOnly(storage, &MapInfoRow::converterVersion, "integer") &&
@@ -157,11 +173,31 @@ namespace end_map {
             return std::nullopt;
         }
 
+        // map_info's row, named column by column: a file without minimum_end_version has only the others.
         template<class Storage>
-        MapContent readContent(Storage& storage) {
+        MapInfoRow readMapInfo(Storage& storage, bool withMinimumEndVersion) {
+            using namespace sqlite_orm;
+            const auto rows = storage.select(
+                columns(&MapInfoRow::id, &MapInfoRow::formatVersion, &MapInfoRow::game, &MapInfoRow::converterVersion));
+            MapInfoRow mapInfoRow;
+            std::tie(mapInfoRow.id, mapInfoRow.formatVersion, mapInfoRow.game, mapInfoRow.converterVersion) =
+                rows.at(0);
+            if (withMinimumEndVersion) {
+                mapInfoRow.minimumEndVersion = storage.select(&MapInfoRow::minimumEndVersion).at(0);
+            } else {
+                // The file does not say it (version 1, or a version 2 file of before 18/12/2026): its version's.
+                const FormatVersionRule formatVersionRule;
+                mapInfoRow.minimumEndVersion =
+                    std::string(formatVersionRule.minimumEndVersion(mapInfoRow.formatVersion));
+            }
+            return mapInfoRow;
+        }
+
+        template<class Storage>
+        MapContent readContent(Storage& storage, bool withMinimumEndVersion) {
             using namespace sqlite_orm;
             MapContent mapContent;
-            mapContent.mapInfo = storage.template get_all<MapInfoRow>().at(0);
+            mapContent.mapInfo = readMapInfo(storage, withMinimumEndVersion);
             mapContent.mapChunks = storage.template get_all<MapChunksRow>().at(0);
             mapContent.mapIni = storage.template get_all<MapIniRow>(order_by(&MapIniRow::position));
             mapContent.mapStrings = storage.template get_all<MapStringRow>(order_by(&MapStringRow::position));
@@ -194,24 +230,38 @@ namespace end_map {
         MapContent mapContent;
         try {
             auto readError =
-                openDeserializedDatabase(bytes, readLimits, [&](auto& storage) -> std::optional<ReadError> {
+                openDeserializedDatabase(bytes, readLimits, [&](ReadingStorage& storage) -> std::optional<ReadError> {
                     const auto quickCheck = storage.pragma.quick_check();
                     if (quickCheck.size() != 1 || quickCheck.at(0) != "ok") {
                         return ReadError{ReadErrorKind::corrupt,
                                          "SQLite quick_check: " +
                                              (quickCheck.empty() ? std::string() : quickCheck.at(0))};
                     }
+                    const int userVersion = storage.pragma.user_version();
                     if (storage.pragma.application_id() != Format::applicationId ||
-                        storage.pragma.user_version() != Format::version) {
+                        userVersion < Format::firstVersion || userVersion > Format::version) {
                         return ReadError{ReadErrorKind::corrupt, "the header changed while it was read"};
                     }
-                    if (auto schemaError = checkSchema(storage)) {
+                    // A version 1 file has no minimum_end_version; a newer one has it, or not when an END build of
+                    // before 18/12/2026 wrote it (version 2 was not released then).
+                    const MinimumEndVersionColumn minimumEndVersionColumn;
+                    const bool withMinimumEndVersion =
+                        userVersion > Format::firstVersion && minimumEndVersionColumn.isIn(storage);
+                    if (auto schemaError = checkSchema(storage, withMinimumEndVersion)) {
                         return schemaError;
                     }
-                    if (auto typeError = checkStorageTypes(storage)) {
+                    if (auto typeError = checkStorageTypes(storage, withMinimumEndVersion)) {
                         return typeError;
                     }
-                    mapContent = readContent(storage);
+                    mapContent = readContent(storage, withMinimumEndVersion);
+                    // The header's version is the content's (EndMapWriter writes both).
+                    if (std::int64_t(userVersion) != mapContent.mapInfo.formatVersion) {
+                        return ReadError{ReadErrorKind::badValue,
+                                         "map_info: format_version " +
+                                             std::to_string(mapContent.mapInfo.formatVersion) +
+                                             ", the file's header says " + std::to_string(userVersion)};
+                    }
+                    // The version's own release, no other: one content, one file (ContentChecker below).
                     return std::nullopt;
                 });
             if (readError) {

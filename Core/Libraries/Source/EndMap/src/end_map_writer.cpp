@@ -2,6 +2,7 @@
 
 #include "end_map/content_checker.h"
 #include "end_map/format.h"
+#include "database_image.h"
 #include "schema.h"
 
 #include <fstream>
@@ -9,57 +10,71 @@
 
 namespace end_map {
 
+    template<class Storage>
+    std::variant<std::string, WriteError> EndMapWriter::writeStorage(Storage& storage,
+                                                                     const DatabaseImage& databaseImage,
+                                                                     const MapContent& mapContent) const {
+        storage.sync_schema();
+        storage.pragma.application_id(Format::applicationId);
+        // The content's own version (FormatVersionRule), checked by ContentChecker.
+        storage.pragma.user_version(int(mapContent.mapInfo.formatVersion));
+        storage.transaction([&] {
+            storage.replace(mapContent.mapInfo);
+            storage.replace(mapContent.mapChunks);
+            for (const auto& mapIniRow: mapContent.mapIni) {
+                storage.replace(mapIniRow);
+            }
+            for (const auto& mapStringRow: mapContent.mapStrings) {
+                storage.replace(mapStringRow);
+            }
+            for (const auto& mapFileRow: mapContent.mapFiles) {
+                storage.replace(mapFileRow);
+            }
+            for (const auto& triggerCategoryRow: mapContent.triggerCategories) {
+                storage.replace(triggerCategoryRow);
+            }
+            for (const auto& triggerVariableRow: mapContent.triggerVariables) {
+                storage.replace(triggerVariableRow);
+            }
+            for (const auto& triggerRow: mapContent.triggers) {
+                storage.replace(triggerRow);
+            }
+            for (const auto& predefinedInitialRow: mapContent.predefinedInitials) {
+                storage.replace(predefinedInitialRow);
+            }
+            return true;
+        });
+        storage.vacuum();
+        std::optional<std::string> bytes = databaseImage.save();
+        if (!bytes) {
+            return WriteError{"not written: SQLite could not serialize the database"};
+        }
+        return std::move(*bytes);
+    }
+
     std::variant<std::string, WriteError> EndMapWriter::write(const MapContent& mapContent) const {
         const ContentChecker contentChecker;
         if (auto problem = contentChecker.check(mapContent)) {
             return WriteError{"not written: " + *problem};
         }
         try {
-            sqlite3* connection = nullptr;
-            auto storage = makeWritingStorage(":memory:",
-                                              sqlite_orm::connection_control{.open_forever = true},
-                                              sqlite_orm::on_open([&connection](sqlite3* database) {
-                                                  connection = database;
-                                              }));
-            storage.sync_schema();
-            storage.pragma.application_id(Format::applicationId);
-            storage.pragma.user_version(Format::version);
-            storage.transaction([&] {
-                storage.replace(mapContent.mapInfo);
-                storage.replace(mapContent.mapChunks);
-                for (const auto& mapIniRow: mapContent.mapIni) {
-                    storage.replace(mapIniRow);
-                }
-                for (const auto& mapStringRow: mapContent.mapStrings) {
-                    storage.replace(mapStringRow);
-                }
-                for (const auto& mapFileRow: mapContent.mapFiles) {
-                    storage.replace(mapFileRow);
-                }
-                for (const auto& triggerCategoryRow: mapContent.triggerCategories) {
-                    storage.replace(triggerCategoryRow);
-                }
-                for (const auto& triggerVariableRow: mapContent.triggerVariables) {
-                    storage.replace(triggerVariableRow);
-                }
-                for (const auto& triggerRow: mapContent.triggers) {
-                    storage.replace(triggerRow);
-                }
-                for (const auto& predefinedInitialRow: mapContent.predefinedInitials) {
-                    storage.replace(predefinedInitialRow);
-                }
-                return true;
+            DatabaseImage databaseImage;
+            const auto onOpen = sqlite_orm::on_open([&databaseImage](sqlite3* database) {
+                databaseImage.attach(database);
             });
-            storage.vacuum();
-            // sqlite_orm has no serialize: the one C API call of the writer.
-            sqlite3_int64 size = 0;
-            auto* image = sqlite3_serialize(connection, "main", &size, 0);
-            if (!image) {
-                return WriteError{"not written: SQLite could not serialize the database"};
+            // A version 1 file has no minimum_end_version: byte for byte as before the column.
+            if (mapContent.mapInfo.formatVersion == Format::firstVersion) {
+                auto storage = makeWritingStorage(firstVersionMapInfoTable(),
+                                                  ":memory:",
+                                                  sqlite_orm::connection_control{.open_forever = true},
+                                                  onOpen);
+                return this->writeStorage(storage, databaseImage, mapContent);
             }
-            std::string bytes(reinterpret_cast<const char*>(image), std::size_t(size));
-            sqlite3_free(image);
-            return bytes;
+            auto storage = makeWritingStorage(mapInfoTable(),
+                                              ":memory:",
+                                              sqlite_orm::connection_control{.open_forever = true},
+                                              onOpen);
+            return this->writeStorage(storage, databaseImage, mapContent);
         } catch (const std::system_error& systemError) {
             return WriteError{std::string("not written: ") + systemError.what()};
         }

@@ -1,4 +1,4 @@
-// GeneralsX @performance fnc12 14/12/2026 How many cells of a footprint matter to a path search
+// END @performance fnc12 14/12/2026 How many cells of a footprint matter to a path search
 // (Core/GameEngine/Include/GameLogic/Pathfinder/FootprintCellCounts.h). A wrong count would let a unit through cells
 // with units on them, so every rectangle's count must equal counting the cells one by one.
 #include <catch2/catch_all.hpp>

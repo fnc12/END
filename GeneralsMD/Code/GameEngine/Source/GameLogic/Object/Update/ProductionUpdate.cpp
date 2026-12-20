@@ -59,7 +59,7 @@
 
 // PUBLIC /////////////////////////////////////////////////////////////////////////////////////////
 
-// GeneralsX @refactor fnc12 16/12/2026 std::array, not a C array.
+// END @refactor fnc12 16/12/2026 std::array, not a C array.
 static const std::array<ModelConditionFlagType, DOOR_COUNT_MAX> theOpeningFlags = {MODELCONDITION_DOOR_1_OPENING,
                                                                                    MODELCONDITION_DOOR_2_OPENING,
                                                                                    MODELCONDITION_DOOR_3_OPENING,
@@ -93,11 +93,11 @@ ProductionUpdateModuleData::ProductionUpdateModuleData() {
     m_doorClosingTime = 0;
     m_constructionCompleteDuration = 0;
     m_quantityModifiers.clear();
-    // GeneralsX @feature fnc12 16/12/2026 A factory's queue is limited by money only (owner, 16/12/2026; each entry is paid
+    // END @feature fnc12 16/12/2026 A factory's queue is limited by money only (owner, 16/12/2026; each entry is paid
     // for when it is queued, as EA did). EA's 9 entries are gone: the default is only a guard against garbage orders
     // from the network or a replay, the most a save holds (xfer writes the queue's length as an UnsignedShort). Objects
     // whose INI sets MaxQueueEntries (1 or 2 in the retail data, for their upgrades) keep their limit.
-    m_maxQueueEntries = productionQueueEntriesGuard;
+    this->maxQueueEntries = productionQueueEntriesGuard;
     m_disabledTypesToProcess = MAKE_DISABLED_MASK(DISABLED_HELD);
 }
 
@@ -123,7 +123,7 @@ ProductionUpdateModuleData::ProductionUpdateModuleData() {
     UpdateModuleData::buildFieldParse(p);
 
     static const FieldParse dataFieldParse[] = {
-        {"MaxQueueEntries", INI::parseInt, nullptr, offsetof(ProductionUpdateModuleData, m_maxQueueEntries)},
+        {"MaxQueueEntries", INI::parseInt, nullptr, offsetof(ProductionUpdateModuleData, maxQueueEntries)},
         {"NumDoorAnimations", INI::parseInt, nullptr, offsetof(ProductionUpdateModuleData, m_numDoorAnimations)},
         {"DoorOpeningTime",
          INI::parseDurationUnsignedInt,
@@ -220,8 +220,9 @@ ProductionUpdate::~ProductionUpdate() {
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
 CanMakeType ProductionUpdate::canQueueUpgrade(const UpgradeTemplate* upgrade) const {
-    if (m_productionCount >= getProductionUpdateModuleData()->m_maxQueueEntries)
+    if (m_productionCount >= getProductionUpdateModuleData()->maxQueueEntries) {
         return CANMAKE_QUEUE_FULL;
+    }
 
     return CANMAKE_OK;
 }
@@ -235,13 +236,15 @@ CanMakeType ProductionUpdate::canQueueCreateUnit(const ThingTemplate* unitType) 
     ParkingPlaceBehaviorInterface* pp = nullptr;
     for (BehaviorModule** i = getObject()->getBehaviorModules(); *i; ++i) {
         if ((pp = (*i)->getParkingPlaceBehaviorInterface()) != nullptr) {
-            if (pp->shouldReserveDoorWhenQueued(unitType) && !pp->hasAvailableSpaceFor(unitType))
+            if (pp->shouldReserveDoorWhenQueued(unitType) && !pp->hasAvailableSpaceFor(unitType)) {
                 return CANMAKE_PARKING_PLACES_FULL;
+            }
         }
     }
 
-    if (m_productionCount >= getProductionUpdateModuleData()->m_maxQueueEntries)
+    if (m_productionCount >= getProductionUpdateModuleData()->maxQueueEntries) {
         return CANMAKE_QUEUE_FULL;
+    }
 
     return CANMAKE_OK;
 }
@@ -252,37 +255,42 @@ CanMakeType ProductionUpdate::canQueueCreateUnit(const ThingTemplate* unitType) 
 Bool ProductionUpdate::queueUpgrade(const UpgradeTemplate* upgrade) {
 
     // sanity
-    if (upgrade == nullptr)
+    if (upgrade == nullptr) {
         return FALSE;
+    }
 
     // get the player
     Player* player = getObject()->getControllingPlayer();
 
     // sanity check to make sure we can build this upgrade
     if (upgrade->getUpgradeType() == UPGRADE_TYPE_PLAYER &&
-        TheUpgradeCenter->canAffordUpgrade(player, upgrade) == FALSE)
+        TheUpgradeCenter->canAffordUpgrade(player, upgrade) == FALSE) {
         return FALSE;
-    else if (upgrade->getUpgradeType() == UPGRADE_TYPE_OBJECT &&
-             (getObject()->hasUpgrade(upgrade) == TRUE || getObject()->affectedByUpgrade(upgrade) == FALSE))
+    } else if (upgrade->getUpgradeType() == UPGRADE_TYPE_OBJECT &&
+               (getObject()->hasUpgrade(upgrade) == TRUE || getObject()->affectedByUpgrade(upgrade) == FALSE)) {
         return FALSE;
+    }
 
     // you cannot queue the production of an upgrade twice in this queue
-    if (isUpgradeInQueue(upgrade) == TRUE)
+    if (isUpgradeInQueue(upgrade) == TRUE) {
         return FALSE;
+    }
 
     // STOP cheaters by making sure they can actually build this
-    if (!getObject()->canProduceUpgrade(upgrade))
+    if (!getObject()->canProduceUpgrade(upgrade)) {
         return FALSE;
+    }
 
     //
     // you cannot queue a player upgrade production if you are producing one already somewhere else
     // (or that somewhere else could even possibly be here)
     //
     if (upgrade->getUpgradeType() == UPGRADE_TYPE_PLAYER &&
-        (player->hasUpgradeComplete(upgrade) || player->hasUpgradeInProduction(upgrade)))
+        (player->hasUpgradeComplete(upgrade) || player->hasUpgradeInProduction(upgrade))) {
         return FALSE;
+    }
 
-    if (m_productionCount >= getProductionUpdateModuleData()->m_maxQueueEntries) {
+    if (m_productionCount >= getProductionUpdateModuleData()->maxQueueEntries) {
         DEBUG_CRASH(("Production Queue is full... how did we get here?"));
         return FALSE;
     }
@@ -314,8 +322,9 @@ Bool ProductionUpdate::queueUpgrade(const UpgradeTemplate* upgrade) {
 //-------------------------------------------------------------------------------------------------
 Bool ProductionUpdate::cancelUpgrade(const UpgradeTemplate* upgrade) {
     // sanity
-    if (upgrade == nullptr)
+    if (upgrade == nullptr) {
         return FALSE;
+    }
 
     //
     // find the production entry for this upgrade in the queue here, there can only be one
@@ -339,8 +348,9 @@ Bool ProductionUpdate::queueCreateUnit(const ThingTemplate* unitType, Production
     const ProductionUpdateModuleData* data = getProductionUpdateModuleData();
 
     // if we can't create the unit do nothing
-    if (TheBuildAssistant->canMakeUnit(getObject(), unitType) != CANMAKE_OK)
+    if (TheBuildAssistant->canMakeUnit(getObject(), unitType) != CANMAKE_OK) {
         return FALSE;
+    }
 
     ExitDoorType exitDoor = DOOR_NONE_AVAILABLE;
 
@@ -363,7 +373,7 @@ Bool ProductionUpdate::queueCreateUnit(const ThingTemplate* unitType, Production
         }
     }
 
-    if (m_productionCount >= getProductionUpdateModuleData()->m_maxQueueEntries) {
+    if (m_productionCount >= getProductionUpdateModuleData()->maxQueueEntries) {
         DEBUG_CRASH(("Production Queue is full... how did we get here?"));
         return FALSE;
     }
@@ -519,8 +529,9 @@ UpdateSleepTime ProductionUpdate::update() {
     Object* us = getObject();
 
     // update the door behaviors
-    if (d->m_numDoorAnimations > 0)
+    if (d->m_numDoorAnimations > 0) {
         updateDoors();
+    }
 
     //
     // if we're in the construction complete state ... we need to check frame
@@ -544,8 +555,9 @@ UpdateSleepTime ProductionUpdate::update() {
     if (m_flagsDirty == TRUE) {
         Drawable* draw = us->getDrawable();
 
-        if (draw)
+        if (draw) {
             draw->clearAndSetModelConditionFlags(m_clearFlags, m_setFlags);
+        }
 
         // clear the things we just set and turn off our dirty flag
         m_clearFlags.clear();
@@ -554,8 +566,9 @@ UpdateSleepTime ProductionUpdate::update() {
     }
 
     // if nothing in the queue get outta here
-    if (production == nullptr)
+    if (production == nullptr) {
         return UPDATE_SLEEP_NONE;
+    }
 
     //
     // if we've become OBJECT_STATUS_SOLD, halt all production ... leave things in the
@@ -564,8 +577,9 @@ UpdateSleepTime ProductionUpdate::update() {
     // Actually, there will usually be nothing in the queue since everything gets cancel/refunded
     // at the start of sell, but we still don't want to do anything here.
     //
-    if (us->getStatusBits().test(OBJECT_STATUS_SOLD))
+    if (us->getStatusBits().test(OBJECT_STATUS_SOLD)) {
         return UPDATE_SLEEP_NONE;
+    }
 
     // get the player that is building this thing
     Player* player = us->getControllingPlayer();
@@ -591,8 +605,9 @@ UpdateSleepTime ProductionUpdate::update() {
 
         // Don't cancel dozers in the queue.  jba.
         if (!production->getProductionObject()->isKindOf(KINDOF_DOZER)) {
-            if (cancelUnitCreate(production))
+            if (cancelUnitCreate(production)) {
                 return UPDATE_SLEEP_NONE;
+            }
         }
     }
 
@@ -601,10 +616,11 @@ UpdateSleepTime ProductionUpdate::update() {
 
     // how many total logic frames does it take to produce this unit
     Int totalProductionFrames;
-    if (production->m_type == PRODUCTION_UNIT)
+    if (production->m_type == PRODUCTION_UNIT) {
         totalProductionFrames = production->m_objectToProduce->calcTimeToBuild(player);
-    else
+    } else {
         totalProductionFrames = production->m_upgradeToResearch->calcTimeToBuild(player);
+    }
 
     // figure out our percent complete
     production->m_percentComplete =
@@ -719,8 +735,9 @@ UpdateSleepTime ProductionUpdate::update() {
                             // so now is the time to call the game side of CreateModules
                             for (BehaviorModule** m = newObj->getBehaviorModules(); *m; ++m) {
                                 CreateModuleInterface* create = (*m)->getCreate();
-                                if (!create)
+                                if (!create) {
                                     continue;
+                                }
                                 create->onBuildComplete();
                             }
 
@@ -846,8 +863,9 @@ UpdateSleepTime ProductionUpdate::update() {
 void ProductionUpdate::addToProductionQueue(ProductionEntry* production) {
 
     // check for empty list
-    if (m_productionQueue == nullptr)
+    if (m_productionQueue == nullptr) {
         m_productionQueue = production;
+    }
 
     // make any existing tail pointer now point to us, and we point back to them
     if (m_productionQueueTail) {
@@ -887,16 +905,18 @@ void ProductionUpdate::removeFromProductionQueue(ProductionEntry* production) {
     }
 
     // detach prev pointer, keep head pointer to the whole queue in tact
-    if (production->m_prev)
+    if (production->m_prev) {
         production->m_prev->m_next = production->m_next;
-    else
+    } else {
         m_productionQueue = production->m_next;
+    }
 
     // detach next pointer, keep tail pointer to the whole queue in tact
-    if (production->m_next)
+    if (production->m_next) {
         production->m_next->m_prev = production->m_prev;
-    else
+    } else {
         m_productionQueueTail = production->m_prev;
+    }
 
     // we now have one less production item
     --m_productionCount;
@@ -940,8 +960,9 @@ Bool ProductionUpdate::cancelUpgrade(ProductionEntry* production) {
     const UpgradeTemplate* upgrade = production->getProductionUpgrade();
 
     // sanity, you can't cancel it if the player isn't actually building one
-    if (upgrade->getUpgradeType() == UPGRADE_TYPE_PLAYER && player->hasUpgradeInProduction(upgrade) == FALSE)
+    if (upgrade->getUpgradeType() == UPGRADE_TYPE_PLAYER && player->hasUpgradeInProduction(upgrade) == FALSE) {
         return FALSE;
+    }
 
     // refund money back to the player
     Money* money = player->getMoney();
@@ -957,8 +978,9 @@ Bool ProductionUpdate::cancelUpgrade(ProductionEntry* production) {
     // remove the IN_PRODUCTION status of this upgrade from the player, object upgrades don't
     // have any other IN_PRODUCTION status other than their existence in the build queue
     //
-    if (upgrade->getUpgradeType() == UPGRADE_TYPE_PLAYER)
+    if (upgrade->getUpgradeType() == UPGRADE_TYPE_PLAYER) {
         player->removeUpgrade(upgrade);
+    }
 
     return TRUE;
 }
@@ -972,8 +994,9 @@ Bool ProductionUpdate::cancelUnitCreate(ProductionEntry* production) {
 
 #if !RETAIL_COMPATIBLE_CRC
     // TheSuperHackers @bugfix arcticdolphin 07/09/2026 No cancel once the batch has started producing.
-    if (production->getProductionQuantityRemaining() < production->getProductionQuantity())
+    if (production->getProductionQuantityRemaining() < production->getProductionQuantity()) {
         return FALSE;
+    }
 #endif
 
     // give the player the cost of the object back
@@ -996,9 +1019,11 @@ Bool ProductionUpdate::cancelUnitCreate(ProductionEntry* production) {
 Bool ProductionUpdate::isUpgradeInQueue(const UpgradeTemplate* upgrade) const {
     const ProductionEntry* production;
 
-    for (production = firstProduction(); production; production = nextProduction(production))
-        if (production->getProductionType() == PRODUCTION_UPGRADE && production->getProductionUpgrade() == upgrade)
+    for (production = firstProduction(); production; production = nextProduction(production)) {
+        if (production->getProductionType() == PRODUCTION_UPGRADE && production->getProductionUpgrade() == upgrade) {
             return TRUE;
+        }
+    }
 
     return FALSE;  // not in queue
 }
@@ -1010,9 +1035,11 @@ UnsignedInt ProductionUpdate::countUnitTypeInQueue(const ThingTemplate* unitType
     UnsignedInt count = 0;
     const ProductionEntry* production;
 
-    for (production = firstProduction(); production; production = nextProduction(production))
-        if (production->getProductionType() == PRODUCTION_UNIT && production->getProductionObject() == unitType)
+    for (production = firstProduction(); production; production = nextProduction(production)) {
+        if (production->getProductionType() == PRODUCTION_UNIT && production->getProductionObject() == unitType) {
             count++;
+        }
+    }
 
     return count;
 }
@@ -1084,16 +1111,18 @@ void ProductionUpdate::setHoldDoorOpen(ExitDoorType exitDoor, Bool holdIt) {
 /*static*/ ProductionUpdateInterface* ProductionUpdate::getProductionUpdateInterfaceFromObject(Object* obj) {
 
     // sanity
-    if (obj == nullptr)
+    if (obj == nullptr) {
         return nullptr;
+    }
 
     BehaviorModule** bmi;
     ProductionUpdateInterface* pui = nullptr;
     for (bmi = obj->getBehaviorModules(); *bmi; ++bmi) {
 
         pui = (*bmi)->getProductionUpdateInterface();
-        if (pui)
+        if (pui) {
             return pui;
+        }
     }
 
     // interface not found
@@ -1127,8 +1156,9 @@ void ProductionUpdate::xfer(Xfer* xfer) {
     // production queue count
     ProductionEntry* production;
     UnsignedShort productionCount = 0;
-    for (production = m_productionQueue; production; production = production->m_next)
+    for (production = m_productionQueue; production; production = production->m_next) {
         productionCount++;
+    }
     xfer->xferUnsignedShort(&productionCount);
 
     // production queue data
@@ -1142,10 +1172,11 @@ void ProductionUpdate::xfer(Xfer* xfer) {
             xfer->xferUser(&production->m_type, sizeof(ProductionType));
 
             // thing/upgrade template name
-            if (production->m_type == PRODUCTION_UNIT)
+            if (production->m_type == PRODUCTION_UNIT) {
                 name = production->m_objectToProduce->getName();
-            else
+            } else {
                 name = production->m_upgradeToResearch->getUpgradeName();
+            }
             xfer->xferAsciiString(&name);
 
             // production ID
@@ -1184,8 +1215,9 @@ void ProductionUpdate::xfer(Xfer* xfer) {
             production = newInstance(ProductionEntry);
 
             // tie to list at end
-            if (m_productionQueue == nullptr)
+            if (m_productionQueue == nullptr) {
                 m_productionQueue = production;
+            }
 
             // make any existing tail pointer now point to us, and we point back to them
             if (m_productionQueueTail) {

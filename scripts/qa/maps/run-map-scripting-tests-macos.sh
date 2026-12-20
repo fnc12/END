@@ -78,7 +78,7 @@ play() {  # map name [frames [more game arguments]] -> log
     shift || true
     ( cd "${APP}/Contents/MacOS" && \
       CNC_GENERALS_ZH_PATH="${ZH_DATA}" CNC_GENERALS_PATH="${GEN_DATA}" HOME="${PROFILE}" \
-      perl -e "alarm ${TIMEOUT_SECONDS}; exec @ARGV" ./run.sh -headless -testMap "${map}" -testMapFrames "${frames}" -testMapSeed 1 "$@" ) \
+      "${PROJECT_ROOT}/scripts/ci/run-with-timeout.sh" "${TIMEOUT_SECONDS}" ./run.sh -headless -testMap "${map}" -testMapFrames "${frames}" -testMapSeed 1 "$@" ) \
       > "${log}" 2>&1
     echo "exit $?" >> "${log}"
 }

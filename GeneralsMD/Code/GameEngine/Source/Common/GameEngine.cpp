@@ -58,7 +58,6 @@
 #include "Common/ModuleFactory.h"
 #include "Common/Debug.h"
 #include "Common/GameState.h"
-#include "Common/GameStateMap.h"
 #include "Common/Science.h"
 #include "Common/FunctionLexicon.h"
 #include "Common/CommandLine.h"
@@ -198,13 +197,14 @@ static void updateWindowTitle() {
         title.concat(str);
     }
 
-    // GeneralsX @feature fnc12 08/12/2026 The END version, not GeneralsX's product string: that one named the author of
+    // END @feature fnc12 08/12/2026 The END version, not GeneralsX's product string: that one named the author of
     // the last commit ("GeneralsX ~3384 By <name>") in every player's title bar.
     UnicodeString productString = TheVersion->getUnicodeEndVersion();
 
     if (!productString.isEmpty()) {
-        if (!title.isEmpty())
+        if (!title.isEmpty()) {
             title.concat(L" ");
+        }
         title.concat(productString);
     }
 
@@ -227,8 +227,9 @@ static void updateWindowTitle() {
             gameTitleFinal.format(gameTitleFormat.str(), gameTitle.str());
         }
 
-        if (!title.isEmpty())
+        if (!title.isEmpty()) {
             title.concat(L" ");
+        }
         title.concat(gameTitleFinal.str());
         title.concat(L" ");
         title.concat(gameVersion.str());
@@ -329,17 +330,20 @@ GameEngine::~GameEngine() {
 //-------------------------------------------------------------------------------------------------
 Bool GameEngine::isTimeFrozen() {
     // TheSuperHackers @fix The time can no longer be frozen in Network games. It would disconnect the player.
-    if (TheNetwork != nullptr)
+    if (TheNetwork != nullptr) {
         return false;
+    }
 
     if (TheTacticalView != nullptr) {
-        if (TheTacticalView->isTimeFrozen() && !TheTacticalView->isCameraMovementFinished())
+        if (TheTacticalView->isTimeFrozen() && !TheTacticalView->isCameraMovementFinished()) {
             return true;
+        }
     }
 
     if (TheScriptEngine != nullptr) {
-        if (TheScriptEngine->isTimeFrozenDebug() || TheScriptEngine->isTimeFrozenScript())
+        if (TheScriptEngine->isTimeFrozenDebug() || TheScriptEngine->isTimeFrozenScript()) {
             return true;
+        }
     }
 
     return false;
@@ -348,11 +352,13 @@ Bool GameEngine::isTimeFrozen() {
 //-------------------------------------------------------------------------------------------------
 Bool GameEngine::isGameHalted() {
     if (TheNetwork != nullptr) {
-        if (TheNetwork->isStalling())
+        if (TheNetwork->isStalling()) {
             return true;
+        }
     } else {
-        if (TheGameLogic != nullptr && TheGameLogic->isGamePaused())
+        if (TheGameLogic != nullptr && TheGameLogic->isGamePaused()) {
             return true;
+        }
     }
 
     return false;
@@ -494,7 +500,7 @@ void GameEngine::init() {
             AsciiString sagePatchPath = TheWritableGlobalData->getPath_UserData();
             sagePatchPath.concat("SagePatch.ini");
 
-            // GeneralsX @refactor fnc12 09/12/2026 Style: no one-letter names (AGENTS.md).
+            // END @refactor fnc12 09/12/2026 Style: no one-letter names (AGENTS.md).
             if (!TheLocalFileSystem->doesFileExist(sagePatchPath.str())) {
                 FILE* sagePatchFile = fopen(sagePatchPath.str(), "w");
                 if (sagePatchFile) {
@@ -534,7 +540,7 @@ void GameEngine::init() {
                     fseek(f, 0, SEEK_END);
                     long size = ftell(f);
                     fseek(f, 0, SEEK_SET);
-                    // GeneralsX @refactor fnc12 07/12/2026 A std::string, not new[] / delete[].
+                    // END @refactor fnc12 07/12/2026 A std::string, not new[] / delete[].
                     std::string buffer(size > 0 ? static_cast<size_t>(size) : 0u, '\0');
                     buffer.resize(fread(buffer.data(), 1, buffer.size(), f));
                     fclose(f);
@@ -628,8 +634,9 @@ void GameEngine::init() {
 #endif  /////////////////////////////////////////////////////////////////////////////////////////////
 
 #if RETAIL_COMPATIBLE_CRC
-        if (xferCRC.getCRC() == 0xA1E7F8E6)
+        if (xferCRC.getCRC() == 0xA1E7F8E6) {
             TheNameKeyGenerator->verifyNameKeyID(1);
+        }
 #endif
 
         initSubsystem(TheScienceStore,
@@ -670,8 +677,9 @@ void GameEngine::init() {
         startTime64 = endTime64;  //Reset the clock ////////////////////////////////////////////////////////
 #endif  /////////////////////////////////////////////////////////////////////////////////////////////
         initSubsystem(TheAudio, "TheAudio", createAudioManager(TheGlobalData->m_headless), nullptr);
-        if (!TheAudio->isMusicAlreadyLoaded())
+        if (!TheAudio->isMusicAlreadyLoaded()) {
             setQuitting(TRUE);
+        }
 
 #if RTS_ZEROHOUR && RETAIL_COMPATIBLE_CRC
         TheNameKeyGenerator->syncNameKeyID();
@@ -802,8 +810,9 @@ void GameEngine::init() {
 #endif  /////////////////////////////////////////////////////////////////////////////////////////////
 
 #if RETAIL_COMPATIBLE_CRC
-        if (xferCRC.getCRC() == 0x6209AF6E)
+        if (xferCRC.getCRC() == 0x6209AF6E) {
             TheNameKeyGenerator->verifyNameKeyID(2265);
+        }
 #endif
 
         initSubsystem(TheUpgradeCenter,
@@ -881,7 +890,8 @@ void GameEngine::init() {
         TheMetaMap->verifyMetaMap();
 
         initSubsystem(TheActionManager, "TheActionManager", MSGNEW("GameEngineSubsystem") ActionManager(), nullptr);
-        initSubsystem(TheGameStateMap, "TheGameStateMap", MSGNEW("GameEngineSubsystem") GameStateMap, nullptr);
+        // END @refactor fnc12 17/12/2026 GameStateMap is no subsystem (its init, reset and update were empty) and no
+        // global: GameState owns it.
         initSubsystem(TheGameState, "TheGameState", MSGNEW("GameEngineSubsystem") GameState, nullptr);
 
 #if defined(SAGE_USE_GAMESPY)
@@ -907,7 +917,7 @@ void GameEngine::init() {
 
         TheSubsystemList->postProcessLoadAll();
 
-        // GeneralsX @bugfix Claude 22/11/2026 Name keys of GeneralsX-only callbacks come after all
+        // END @bugfix Claude 22/11/2026 Name keys of GeneralsX-only callbacks come after all
         // game data, so the game data keys stay the same as in the original game (see FunctionLexicon.cpp).
         TheFunctionLexicon->loadLateTables();
         TheNameKeyGenerator->reportNameKeys("init");
@@ -984,8 +994,8 @@ void GameEngine::init() {
             }
         }
 
-        // GeneralsX @feature fnc12 27/11/2026 -testMap starts its map once the client runs: no shell map.
-        // GeneralsX @feature fnc12 07/12/2026 So does -campaignTest (Common/CampaignTest.h).
+        // END @feature fnc12 27/11/2026 -testMap starts its map once the client runs: no shell map.
+        // END @feature fnc12 07/12/2026 So does -campaignTest (Common/CampaignTest.h).
         if (TestMap::isRequested() || TheCampaignTest.isRequested()) {
             TheWritableGlobalData->m_shellMapOn = FALSE;
         }
@@ -1007,10 +1017,11 @@ void GameEngine::init() {
             RELEASE_CRASHLOCALIZED("ERROR:D3DFailurePrompt", "ERROR:D3DFailureMessage");
         }
     } catch (INIException e) {
-        if (e.mFailureMessage)
+        if (e.mFailureMessage) {
             RELEASE_CRASH((e.mFailureMessage));
-        else
+        } else {
             RELEASE_CRASH(("Uncaught Exception during initialization."));
+        }
 
     } catch (...) {
         RELEASE_CRASH(("Uncaught Exception during initialization."));
@@ -1032,15 +1043,17 @@ void GameEngine::reset() {
     background->bringForward();
     background->getFirstWindow()->winClearStatus(WIN_STATUS_IMAGE);
     Bool deleteNetwork = false;
-    if (TheGameLogic->isInMultiplayerGame())
+    if (TheGameLogic->isInMultiplayerGame()) {
         deleteNetwork = true;
+    }
 
-    // GeneralsX @bugfix fnc12 03/12/2026 A game can end without the recorder seeing MSG_CLEAR_GAME_DATA:
+    // END @bugfix fnc12 03/12/2026 A game can end without the recorder seeing MSG_CLEAR_GAME_DATA:
     // a save loaded during the match, or the window closed (Cmd+Q, SDL quit) while it runs. Finish the
     // recording here, while the logic frame is still the game's, so the replay gets its end time and
     // frame count and is archived like any other; resetting the recorder alone would only close the file.
-    if (TheRecorder && TheRecorder->isRecording())
+    if (TheRecorder && TheRecorder->isRecording()) {
         TheRecorder->stopRecording();
+    }
 
     resetSubsystems();
 
@@ -1146,13 +1159,13 @@ void GameEngine::update() {
             /// @todo Move audio init, update, etc, into GameClient update
 
             TheAudio->UPDATE();
-            // GeneralsX @feature fnc12 07/12/2026 A windowed -testMap game's orders and camera of this frame (TestMap.h).
+            // END @feature fnc12 07/12/2026 A windowed -testMap game's orders and camera of this frame (TestMap.h).
             TestMap::updateOrders();
-            // GeneralsX @feature fnc12 07/12/2026 A windowed -lanTest game: the lobby clicks and the game's output (LanTest.h).
+            // END @feature fnc12 07/12/2026 A windowed -lanTest game: the lobby clicks and the game's output (LanTest.h).
             TheLanTest.updateWindowed();
-            // GeneralsX @feature fnc12 07/12/2026 A windowed -campaignTest: the end of a mission, the next one (CampaignTest.h).
+            // END @feature fnc12 07/12/2026 A windowed -campaignTest: the end of a mission, the next one (CampaignTest.h).
             TheCampaignTest.updateWindowed();
-            // GeneralsX @feature fnc12 09/12/2026 Map links from later starts of the game; a note in a battle (MapLinkInbox.h).
+            // END @feature fnc12 09/12/2026 Map links from later starts of the game; a note in a battle (MapLinkInbox.h).
             TheMapLinkInbox.update();
             TheGameClient->UPDATE();
             {
@@ -1184,16 +1197,18 @@ void GameEngine::update() {
     }
 }
 
-// GeneralsX @feature fnc12 07/12/2026 A headless network game (-lanTest): the client is not drawn (as in the
+// END @feature fnc12 07/12/2026 A headless network game (-lanTest): the client is not drawn (as in the
 // headless replay and -testMap runs), the messages go to the network and the logic runs when the network
 // has the next frame's commands of every player.
 Bool GameEngine::updateHeadlessNetworkGame() {
     TheGameClient->updateHeadless();
     TheMessageStream->propagateMessages();
-    if (TheNetwork != nullptr)
+    if (TheNetwork != nullptr) {
         TheNetwork->UPDATE();
-    if (!canUpdateGameLogic(FramePacer::IgnoreFrozenTime))
+    }
+    if (!canUpdateGameLogic(FramePacer::IgnoreFrozenTime)) {
         return FALSE;
+    }
     TheGameLogic->UPDATE();
     return TRUE;
 }
@@ -1237,7 +1252,7 @@ void GameEngine::executeFrame() {
         }
 #endif
 
-        // GeneralsX @feature fnc12 07/12/2026 The frame hitch log times the frame (Common/FrameHitchLog.h).
+        // END @feature fnc12 07/12/2026 The frame hitch log times the frame (Common/FrameHitchLog.h).
         TheFrameHitchLog.beginFrame();
 
         {
@@ -1245,19 +1260,21 @@ void GameEngine::executeFrame() {
                 // compute a frame
                 update();
             }
-            // GeneralsX @refactor fnc12 07/12/2026 Caught by reference, not copied.
+            // END @refactor fnc12 07/12/2026 Caught by reference, not copied.
             catch (const INIException& e) {
                 // Release CRASH doesn't return, so don't worry about executing additional code.
-                if (e.mFailureMessage)
+                if (e.mFailureMessage) {
                     RELEASE_CRASH((e.mFailureMessage));
-                else
+                } else {
                     RELEASE_CRASH(("Uncaught Exception in GameEngine::update"));
+                }
             } catch (...) {
                 // try to save info off
                 try {
                     if (TheRecorder && TheRecorder->getMode() == RECORDERMODETYPE_RECORD &&
-                        TheRecorder->isMultiplayer())
+                        TheRecorder->isMultiplayer()) {
                         TheRecorder->cleanUpReplayFile();
+                    }
                 } catch (...) {
                 }
                 RELEASE_CRASH(("Uncaught Exception in GameEngine::update"));

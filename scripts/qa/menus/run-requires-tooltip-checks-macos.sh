@@ -15,6 +15,7 @@
 # MENU_CHECKS_DATA=<the map's parent> run-map-dialog-checks-gui-sandbox.sh), never on someone's desktop.
 # Game data: CNC_GENERALS_ZH_PATH (default ~/GeneralsX/GeneralsZH). Exit code: the number of failed checks.
 set -uo pipefail
+RUN_WITH_TIMEOUT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../ci" && pwd)/run-with-timeout.sh"  # the game run with a time limit
 
 APP="${1:?usage: run-requires-tooltip-checks-macos.sh <app> <out dir> [width height]}"
 OUT="${2:?usage: run-requires-tooltip-checks-macos.sh <app> <out dir> [width height]}"
@@ -49,7 +50,7 @@ cp -R "${MAP_DIR}" "${user}/Maps/"
 printf 'Resolution = %s %s\n' "${WIDTH}" "${HEIGHT}" >"${user}/Options.ini"
 log="${OUT}/requires.log"
 CNC_GENERALS_ZH_PATH="${ZH_DATA}" GENERALSX_USER_DATA_DIR="${user}" \
-    perl -e 'alarm shift; exec @ARGV' "${TIMEOUT_SECONDS}" "${APP}/Contents/MacOS/run.sh" -win -noaudio \
+    "${RUN_WITH_TIMEOUT}" "${TIMEOUT_SECONDS}" "${APP}/Contents/MacOS/run.sh" -win -noaudio \
     -testMap "${user}/Maps/RequiresTooltipTest/RequiresTooltipTest.map" -testMapFaction FactionGLA -testMapAI 1 \
     -testMapSeed 1 -testMapSelect "ShipyardW1,30" \
     -shellClicks "@game,3;@state:${GUNBOAT},5;@hover:${GUNBOAT},0.5;@state:${DESCRIPTION},2;@screenshot,0.2;@quit,1" \

@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 15/12/2026 The control bar's build queue stacks the same unit (GameClient/BuildQueueStacking.h).
+// END @feature fnc12 15/12/2026 The control bar's build queue stacks the same unit (GameClient/BuildQueueStacking.h).
 
 #include "GameClient/BuildQueueStacking.h"
 
@@ -35,7 +35,8 @@ std::size_t BuildQueueStacking::add(std::vector<BuildQueueStack>& stacks,
 }
 
 std::wstring BuildQueueStacking::countText(int count) const {
-    if (count <= 1)
+    if (count <= 1) {
         return std::wstring();
+    }
     return L"x" + std::to_wstring(count);
 }

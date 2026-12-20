@@ -10,6 +10,7 @@
 <link rel="icon" href="/favicon-96.png" type="image/png" sizes="96x96">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <script src="/gallery.js" defer></script>
+<script src="/map-open.js" defer></script>
 <link rel="alternate" hreflang="ru" href="https://endrts.com/ru/map/{{page.owner}}/{{page.name}}/">
 <meta property="og:title" content="{{page.title}} - a map for END">
 <meta property="og:description" content="{{page.summary}}">
@@ -25,6 +26,7 @@
 			<a href="/download/">Download</a>
 			<a href="/go/github">GitHub</a>
 			<a href="/go/patreon">Patreon</a>
+			<a href="/go/discord">Discord</a>
 			<a class="lang" href="/ru/map/{{page.owner}}/{{page.name}}/" hreflang="ru" lang="ru">RU</a>
 		</nav>
 	</div>
@@ -34,7 +36,7 @@
 <div class="wrap map-page {{page.state}}">
 	<p class="map-path"><span>{{page.owner}}</span> / <strong>{{page.name}}</strong></p>
 	<h1>{{page.title}}</h1>
-	<p class="map-facts">Version {{page.version}}<span class="size"> &middot; {{page.size}} MB</span> &middot; by {{page.owner}}</p>
+	<p class="map-facts">Version {{page.version}}<span class="size"> &middot; {{page.size}} MB</span> &middot; Map by {{page.author}}</p>
 	<p class="lead">{{page.summary}}</p>
 
 	<div class="map-pictures">
@@ -42,13 +44,14 @@
 			<a href="{{page.screenshot}}" data-zoom><img src="{{page.screenshot}}" width="{{page.screenshot_width}}" height="{{page.screenshot_height}}" alt="{{page.screenshot_alt}}"></a>
 		</figure>
 		<figure class="minimap">
-			<img src="/map/{{page.owner}}/{{page.name}}/minimap.png" width="128" height="128" alt="The map from above, as the game's map list shows it">
+			<a href="{{page.whole_map}}" data-zoom><img src="{{page.whole_map}}" width="{{page.whole_map_width}}" height="{{page.whole_map_height}}" alt="The whole map from above, with its own shape"></a>
 			<figcaption>The whole map</figcaption>
 		</figure>
 	</div>
 
 	<div class="map-actions">
 		<a class="btn open-game" href="{{page.link}}">OPEN IN YOUR GAME</a>
+		<p class="open-fallback" data-open-fallback hidden>Nothing opened? <a href="/download/">Install END first</a>.</p>
 		<span class="soon-note">Coming soon</span>
 		<p class="download-link"><a href="/map/{{page.owner}}/{{page.name}}/{{page.file}}" download>Download {{page.file}}</a> ({{page.size}} MB)
 		<span class="sha">SHA-256 <code>{{page.sha256}}</code></span></p>
@@ -82,9 +85,10 @@
 
 <footer class="foot">
 	<div class="wrap">
+		{{socials}}
 		<p>END is a fan project. It is not made, endorsed or supported by Electronic Arts and is not affiliated with EA.
 		Command &amp; Conquer is a trademark of Electronic Arts. You need your own copy of Zero Hour.</p>
-		<p><a href="/code-signing/">Code signing policy</a>. <a href="/changelog/">Changelog</a>. Support END on <a href="/go/patreon">Patreon</a>.</p>
+		<p><a href="/code-signing/">Code signing policy</a>. <a href="/changelog/">Changelog</a>.</p>
 	</div>
 </footer>
 </body>

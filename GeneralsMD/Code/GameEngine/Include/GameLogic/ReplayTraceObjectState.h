@@ -18,17 +18,16 @@
 
 #pragma once
 
-// GeneralsX @feature fnc12 03/12/2026 What the replay trace knows of an object (GameLogic/ReplayTrace.h).
-enum class ReplayTraceObjectState : unsigned char
-{
-	// Not seen (created before the trace started, or not an object of this game).
-	unknown,
-	// Created in this frame; its "new" line is written at its first mention or at the end of the frame.
-	pending,
-	// Not traced (a projectile without -replayTraceAll).
-	skipped,
-	// Its "new" line is written.
-	introduced,
-	// Its "die" line is written.
-	dead
+// END @feature fnc12 03/12/2026 What the replay trace knows of an object (GameLogic/ReplayTrace.h).
+enum class ReplayTraceObjectState : unsigned char {
+    // Not seen (created before the trace started, or not an object of this game).
+    unknown,
+    // Created in this frame; its "new" line is written at its first mention or at the end of the frame.
+    pending,
+    // Not traced (a projectile without -replayTraceAll).
+    skipped,
+    // Its "new" line is written.
+    introduced,
+    // Its "die" line is written.
+    dead
 };

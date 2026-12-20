@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# GeneralsX @build fnc12 10/12/2026 The END Editor's Flatpak (flatpak/studio.fnc.END.Editor.yml): the Linux editor
+# END @build fnc12 10/12/2026 The END Editor's Flatpak (flatpak/studio.fnc.END.Editor.yml): the Linux editor
 # (Editor/linux) on the GNOME runtime, as a bundle file.
 #
 #   ./scripts/build/linux/build-editor-flatpak.sh [out.flatpak]

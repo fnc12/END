@@ -28,7 +28,7 @@
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
-#include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
+#include "PreRTS.h"  // This must go first in EVERY cpp file in the GameEngine
 
 #include "Common/CustomMatchPreferences.h"
 #include "Common/GameEngine.h"
@@ -49,504 +49,439 @@
 static NameKeyType buttonBack = NAMEKEY_INVALID;
 static NameKeyType buttonOK = NAMEKEY_INVALID;
 static NameKeyType listboxMap = NAMEKEY_INVALID;
-static GameWindow *parent = nullptr;
+static GameWindow* parent = nullptr;
 static Bool raiseMessageBoxes = FALSE;
-static GameWindow *winMapPreview = nullptr;
+static GameWindow* winMapPreview = nullptr;
 static NameKeyType winMapPreviewID = NAMEKEY_INVALID;
 
 static NameKeyType radioButtonSystemMapsID = NAMEKEY_INVALID;
 static NameKeyType radioButtonUserMapsID = NAMEKEY_INVALID;
 
-extern WindowLayout *WOLMapSelectLayout;			///< Map selection overlay
-static GameWindow *mapList = nullptr;
+extern WindowLayout* WOLMapSelectLayout;  ///< Map selection overlay
+static GameWindow* mapList = nullptr;
 
-static GameWindow *buttonMapStartPosition[MAX_SLOTS] = {0};
-static NameKeyType buttonMapStartPositionID[MAX_SLOTS] = { NAMEKEY_INVALID,NAMEKEY_INVALID,
-																									NAMEKEY_INVALID,NAMEKEY_INVALID,
-																										NAMEKEY_INVALID,NAMEKEY_INVALID,
-																										NAMEKEY_INVALID,NAMEKEY_INVALID };
+static GameWindow* buttonMapStartPosition[MAX_SLOTS] = {0};
+static NameKeyType buttonMapStartPositionID[MAX_SLOTS] = {NAMEKEY_INVALID,
+                                                          NAMEKEY_INVALID,
+                                                          NAMEKEY_INVALID,
+                                                          NAMEKEY_INVALID,
+                                                          NAMEKEY_INVALID,
+                                                          NAMEKEY_INVALID,
+                                                          NAMEKEY_INVALID,
+                                                          NAMEKEY_INVALID};
 
-static GameWindow *winMapWindow = nullptr;
+static GameWindow* winMapWindow = nullptr;
 
 #include "GameNetwork/GeneralsOnline/NGMP_interfaces.h"
 
-static void NullifyControls(void)
-{
-	parent = nullptr;
-	mapList = nullptr;
-	if (winMapPreview)
-	{
-		winMapPreview->winSetUserData(nullptr);
-		winMapPreview = nullptr;
-	}
-	for (Int i=0; i<MAX_SLOTS; ++i)
-	{
-		buttonMapStartPosition[i] = nullptr;
-	}
+static void NullifyControls(void) {
+    parent = nullptr;
+    mapList = nullptr;
+    if (winMapPreview) {
+        winMapPreview->winSetUserData(nullptr);
+        winMapPreview = nullptr;
+    }
+    for (Int i = 0; i < MAX_SLOTS; ++i) {
+        buttonMapStartPosition[i] = nullptr;
+    }
 }
 
-static const char *layoutFilename = "GameSpyGameOptionsMenu.wnd";
-static const char *parentName = "GameSpyGameOptionsMenuParent";
-static const char *gadgetsToHide[] =
-{
-	"MapWindow",
-	//"StaticTextGameName",
-	"StaticTextTeam",
-	"StaticTextFaction",
-	"StaticTextColor",
-	"TextEntryMapDisplay",
-	"ButtonSelectMap",
-	"ButtonStart",
-	"StaticTextMapPreview",
+static const char* layoutFilename = "GameSpyGameOptionsMenu.wnd";
+static const char* parentName = "GameSpyGameOptionsMenuParent";
+static const char* gadgetsToHide[] = {"MapWindow",
+                                      //"StaticTextGameName",
+                                      "StaticTextTeam",
+                                      "StaticTextFaction",
+                                      "StaticTextColor",
+                                      "TextEntryMapDisplay",
+                                      "ButtonSelectMap",
+                                      "ButtonStart",
+                                      "StaticTextMapPreview",
 
-	nullptr
-};
-static const char *perPlayerGadgetsToHide[] =
-{
-	"ComboBoxTeam",
-	"ComboBoxColor",
-	"ComboBoxPlayerTemplate",
-	//"ButtonStartPosition",
-	nullptr
-};
-void positionStartSpots( AsciiString mapName, GameWindow *buttonMapStartPositions[], GameWindow *mapWindow);
+                                      nullptr};
+static const char* perPlayerGadgetsToHide[] = {"ComboBoxTeam",
+                                               "ComboBoxColor",
+                                               "ComboBoxPlayerTemplate",
+                                               //"ButtonStartPosition",
+                                               nullptr};
+void positionStartSpots(AsciiString mapName, GameWindow* buttonMapStartPositions[], GameWindow* mapWindow);
 
-static void showGameSpyGameOptionsUnderlyingGUIElements( Bool show )
-{
-	ShowUnderlyingGUIElements( show, layoutFilename, parentName, gadgetsToHide, perPlayerGadgetsToHide );
-	GameWindow *win	= TheWindowManager->winGetWindowFromId( nullptr, TheNameKeyGenerator->nameToKey("GameSpyGameOptionsMenu.wnd:ButtonBack") );
-	if(win)
-		win->winEnable( show );
+static void showGameSpyGameOptionsUnderlyingGUIElements(Bool show) {
+    ShowUnderlyingGUIElements(show, layoutFilename, parentName, gadgetsToHide, perPlayerGadgetsToHide);
+    GameWindow* win =
+        TheWindowManager->winGetWindowFromId(nullptr,
+                                             TheNameKeyGenerator->nameToKey("GameSpyGameOptionsMenu.wnd:ButtonBack"));
+    if (win) {
+        win->winEnable(show);
+    }
 }
 
 // PUBLIC FUNCTIONS ///////////////////////////////////////////////////////////////////////////////
 
-
 //-------------------------------------------------------------------------------------------------
 /** Initialize the MapSelect menu */
 //-------------------------------------------------------------------------------------------------
-void WOLMapSelectMenuInit( WindowLayout *layout, void *userData )
-{
+void WOLMapSelectMenuInit(WindowLayout* layout, void* userData) {
 
-	// set keyboard focus to main parent
-	NameKeyType parentID = TheNameKeyGenerator->nameToKey( "WOLMapSelectMenu.wnd:WOLMapSelectMenuParent" );
-	parent = TheWindowManager->winGetWindowFromId( nullptr, parentID );
+    // set keyboard focus to main parent
+    NameKeyType parentID = TheNameKeyGenerator->nameToKey("WOLMapSelectMenu.wnd:WOLMapSelectMenuParent");
+    parent = TheWindowManager->winGetWindowFromId(nullptr, parentID);
 
-	TheWindowManager->winSetFocus( parent );
+    TheWindowManager->winSetFocus(parent);
 
-	CustomMatchPreferences pref;
-	Bool usesSystemMapDir = pref.usesSystemMapDir();
-	winMapPreviewID = TheNameKeyGenerator->nameToKey( "WOLMapSelectMenu.wnd:WinMapPreview" );
-	winMapPreview = TheWindowManager->winGetWindowFromId(parent, winMapPreviewID);
+    CustomMatchPreferences pref;
+    Bool usesSystemMapDir = pref.usesSystemMapDir();
+    winMapPreviewID = TheNameKeyGenerator->nameToKey("WOLMapSelectMenu.wnd:WinMapPreview");
+    winMapPreview = TheWindowManager->winGetWindowFromId(parent, winMapPreviewID);
 
-	const MapMetaData *mmd = TheMapCache ? TheMapCache->findMap(TheNGMPGame ? TheNGMPGame->getMap() : AsciiString::TheEmptyString) : nullptr;
-	if (mmd)
-	{
-		usesSystemMapDir = mmd->m_isOfficial;
-	}
-
-#if !defined(GENERALS_ONLINE_ALLOW_ALL_SETTINGS_FOR_STATS_MATCHES)
-	bool bUseStats = TheNGMPGame ? TheNGMPGame->getUseStats() : false;
-	//if stats are enabled, only official maps can be used
-	if(bUseStats)
-		usesSystemMapDir = true;
-#endif
-
-	buttonBack = TheNameKeyGenerator->nameToKey( "WOLMapSelectMenu.wnd:ButtonBack" );
-	buttonOK = TheNameKeyGenerator->nameToKey( "WOLMapSelectMenu.wnd:ButtonOK" );
-	listboxMap = TheNameKeyGenerator->nameToKey( "WOLMapSelectMenu.wnd:ListboxMap" );
-	radioButtonSystemMapsID = TheNameKeyGenerator->nameToKey( "WOLMapSelectMenu.wnd:RadioButtonSystemMaps" );
-	radioButtonUserMapsID = TheNameKeyGenerator->nameToKey( "WOLMapSelectMenu.wnd:RadioButtonUserMaps" );
-	mapList = TheWindowManager->winGetWindowFromId( parent, listboxMap );
-	winMapWindow = mapList;
+    const MapMetaData* mmd =
+        TheMapCache ? TheMapCache->findMap(TheNGMPGame ? TheNGMPGame->getMap() : AsciiString::TheEmptyString) : nullptr;
+    if (mmd) {
+        usesSystemMapDir = mmd->m_isOfficial;
+    }
 
 #if !defined(GENERALS_ONLINE_ALLOW_ALL_SETTINGS_FOR_STATS_MATCHES)
-	GameWindow* radioButtonSystemMaps = TheWindowManager->winGetWindowFromId(parent, radioButtonSystemMapsID);
-	GameWindow* radioButtonUserMaps = TheWindowManager->winGetWindowFromId(parent, radioButtonUserMapsID);
-
-	if (bUseStats)
-	{	//disable unofficial maps if stats are being recorded
-		GadgetRadioSetSelection( radioButtonSystemMaps, FALSE );
-		if (radioButtonUserMaps) radioButtonUserMaps->winEnable( FALSE );
-	}
-	else if (usesSystemMapDir)
-		GadgetRadioSetSelection( radioButtonSystemMaps, FALSE );
-	else
-		GadgetRadioSetSelection( radioButtonUserMaps, FALSE );
+    bool bUseStats = TheNGMPGame ? TheNGMPGame->getUseStats() : false;
+    //if stats are enabled, only official maps can be used
+    if (bUseStats) {
+        usesSystemMapDir = true;
+    }
 #endif
-	AsciiString tmpString;
-	for (Int i = 0; i < MAX_SLOTS; i++)
-	{
-		tmpString.format("WOLMapSelectMenu.wnd:ButtonMapStartPosition%d", i);
-		buttonMapStartPositionID[i] = TheNameKeyGenerator->nameToKey( tmpString );
-		buttonMapStartPosition[i] = TheWindowManager->winGetWindowFromId( winMapPreview, buttonMapStartPositionID[i] );
-		DEBUG_ASSERTCRASH(buttonMapStartPosition[i], ("Could not find the ButtonMapStartPosition[%d]",i ));
-		if (buttonMapStartPosition[i])
-		{
-			buttonMapStartPosition[i]->winHide(TRUE);
-			buttonMapStartPosition[i]->winEnable(FALSE);
-		}
-	}
 
-	raiseMessageBoxes = TRUE;
-	showGameSpyGameOptionsUnderlyingGUIElements( FALSE );
+    buttonBack = TheNameKeyGenerator->nameToKey("WOLMapSelectMenu.wnd:ButtonBack");
+    buttonOK = TheNameKeyGenerator->nameToKey("WOLMapSelectMenu.wnd:ButtonOK");
+    listboxMap = TheNameKeyGenerator->nameToKey("WOLMapSelectMenu.wnd:ListboxMap");
+    radioButtonSystemMapsID = TheNameKeyGenerator->nameToKey("WOLMapSelectMenu.wnd:RadioButtonSystemMaps");
+    radioButtonUserMapsID = TheNameKeyGenerator->nameToKey("WOLMapSelectMenu.wnd:RadioButtonUserMaps");
+    mapList = TheWindowManager->winGetWindowFromId(parent, listboxMap);
+    winMapWindow = mapList;
 
-	if( mapList )
-	{
-		if (TheMapCache)
-		{
-			TheMapCache->updateCache();
-			if (TheMapCache->size() > 0)
-			{
-				GadgetListBoxSetListLength(mapList, TheMapCache->size());
-			}
-		}
-		populateMapListbox( mapList, usesSystemMapDir, TRUE, TheNGMPGame ? TheNGMPGame->getMap() : getDefaultMap(TRUE) );
-	}
+#if !defined(GENERALS_ONLINE_ALLOW_ALL_SETTINGS_FOR_STATS_MATCHES)
+    GameWindow* radioButtonSystemMaps = TheWindowManager->winGetWindowFromId(parent, radioButtonSystemMapsID);
+    GameWindow* radioButtonUserMaps = TheWindowManager->winGetWindowFromId(parent, radioButtonUserMapsID);
 
+    if (bUseStats) {  //disable unofficial maps if stats are being recorded
+        GadgetRadioSetSelection(radioButtonSystemMaps, FALSE);
+        if (radioButtonUserMaps) {
+            radioButtonUserMaps->winEnable(FALSE);
+        }
+    } else if (usesSystemMapDir) {
+        GadgetRadioSetSelection(radioButtonSystemMaps, FALSE);
+    } else {
+        GadgetRadioSetSelection(radioButtonUserMaps, FALSE);
+    }
+#endif
+    AsciiString tmpString;
+    for (Int i = 0; i < MAX_SLOTS; i++) {
+        tmpString.format("WOLMapSelectMenu.wnd:ButtonMapStartPosition%d", i);
+        buttonMapStartPositionID[i] = TheNameKeyGenerator->nameToKey(tmpString);
+        buttonMapStartPosition[i] = TheWindowManager->winGetWindowFromId(winMapPreview, buttonMapStartPositionID[i]);
+        DEBUG_ASSERTCRASH(buttonMapStartPosition[i], ("Could not find the ButtonMapStartPosition[%d]", i));
+        if (buttonMapStartPosition[i]) {
+            buttonMapStartPosition[i]->winHide(TRUE);
+            buttonMapStartPosition[i]->winEnable(FALSE);
+        }
+    }
+
+    raiseMessageBoxes = TRUE;
+    showGameSpyGameOptionsUnderlyingGUIElements(FALSE);
+
+    if (mapList) {
+        if (TheMapCache) {
+            TheMapCache->updateCache();
+            if (TheMapCache->size() > 0) {
+                GadgetListBoxSetListLength(mapList, TheMapCache->size());
+            }
+        }
+        populateMapListbox(mapList, usesSystemMapDir, TRUE, TheNGMPGame ? TheNGMPGame->getMap() : getDefaultMap(TRUE));
+    }
 }
 
 //-------------------------------------------------------------------------------------------------
 /** MapSelect menu shutdown method */
 //-------------------------------------------------------------------------------------------------
-void WOLMapSelectMenuShutdown( WindowLayout *layout, void *userData )
-{
-	NullifyControls();
+void WOLMapSelectMenuShutdown(WindowLayout* layout, void* userData) {
+    NullifyControls();
 
-	// hide menu
-	layout->hide( TRUE );
+    // hide menu
+    layout->hide(TRUE);
 
-	// our shutdown is complete
-	TheShell->shutdownComplete( layout );
-
+    // our shutdown is complete
+    TheShell->shutdownComplete(layout);
 }
 
 //-------------------------------------------------------------------------------------------------
 /** MapSelect menu update method */
 //-------------------------------------------------------------------------------------------------
-void WOLMapSelectMenuUpdate( WindowLayout *layout, void *userData )
-{
+void WOLMapSelectMenuUpdate(WindowLayout* layout, void* userData) {
 
-	if (raiseMessageBoxes)
-	{
-		RaiseGSMessageBox();
-		raiseMessageBoxes = false;
-	}
+    if (raiseMessageBoxes) {
+        RaiseGSMessageBox();
+        raiseMessageBoxes = false;
+    }
 
-	// No update because the game setup screen is up at the same
-	// time and it does the update for us...
+    // No update because the game setup screen is up at the same
+    // time and it does the update for us...
 }
 
 //-------------------------------------------------------------------------------------------------
 /** Map select menu input callback */
 //-------------------------------------------------------------------------------------------------
-WindowMsgHandledType WOLMapSelectMenuInput( GameWindow *window, UnsignedInt msg,
-																				 WindowMsgData mData1, WindowMsgData mData2 )
-{
+WindowMsgHandledType
+WOLMapSelectMenuInput(GameWindow* window, UnsignedInt msg, WindowMsgData mData1, WindowMsgData mData2) {
 
-	switch( msg )
-	{
+    switch (msg) {
 
-		// --------------------------------------------------------------------------------------------
-		case GWM_CHAR:
-		{
-			UnsignedByte key = mData1;
-			UnsignedByte state = mData2;
+        // --------------------------------------------------------------------------------------------
+        case GWM_CHAR: {
+            UnsignedByte key = mData1;
+            UnsignedByte state = mData2;
 
-			switch( key )
-			{
+            switch (key) {
 
-				// ----------------------------------------------------------------------------------------
-				case KEY_ESC:
-				{
+                // ----------------------------------------------------------------------------------------
+                case KEY_ESC: {
 
-					//
-					// send a simulated selected event to the parent window of the
-					// back/exit button
-					//
-					if( BitIsSet( state, KEY_STATE_UP ) )
-					{
-						NameKeyType buttonID = TheNameKeyGenerator->nameToKey( "WOLMapSelectMenu.wnd:ButtonBack" );
-						GameWindow *button = TheWindowManager->winGetWindowFromId( window, buttonID );
+                    //
+                    // send a simulated selected event to the parent window of the
+                    // back/exit button
+                    //
+                    if (BitIsSet(state, KEY_STATE_UP)) {
+                        NameKeyType buttonID = TheNameKeyGenerator->nameToKey("WOLMapSelectMenu.wnd:ButtonBack");
+                        GameWindow* button = TheWindowManager->winGetWindowFromId(window, buttonID);
 
-						TheWindowManager->winSendSystemMsg( window, GBM_SELECTED,
-																								(WindowMsgData)button, buttonID );
+                        TheWindowManager->winSendSystemMsg(window, GBM_SELECTED, (WindowMsgData)button, buttonID);
+                    }
 
-					}
+                    // don't let key fall through anywhere else
+                    return MSG_HANDLED;
+                }
+            }
+        }
+    }
 
-					// don't let key fall through anywhere else
-					return MSG_HANDLED;
-
-				}
-
-			}
-
-		}
-
-	}
-
-	return MSG_IGNORED;
-
+    return MSG_IGNORED;
 }
 void WOLPositionStartSpots();
 
 //-------------------------------------------------------------------------------------------------
 /** MapSelect menu window system callback */
 //-------------------------------------------------------------------------------------------------
-WindowMsgHandledType WOLMapSelectMenuSystem( GameWindow *window, UnsignedInt msg,
-																				  WindowMsgData mData1, WindowMsgData mData2 )
-{
+WindowMsgHandledType
+WOLMapSelectMenuSystem(GameWindow* window, UnsignedInt msg, WindowMsgData mData1, WindowMsgData mData2) {
 
-	switch( msg )
-	{
+    switch (msg) {
 
-		// --------------------------------------------------------------------------------------------
-		case GWM_CREATE:
-		{
-			break;
+        // --------------------------------------------------------------------------------------------
+        case GWM_CREATE: {
+            break;
+        }
 
-		}
+        //---------------------------------------------------------------------------------------------
+        case GWM_DESTROY: {
+            NullifyControls();
+            break;
+        }
 
-		//---------------------------------------------------------------------------------------------
-		case GWM_DESTROY:
-		{
-			NullifyControls();
-			break;
+        // --------------------------------------------------------------------------------------------
+        case GWM_INPUT_FOCUS: {
 
-		}
+            // if we're givin the opportunity to take the keyboard focus we must say we want it
+            if (mData1 == TRUE) {
+                *(Bool*)mData2 = TRUE;
+            }
 
-		// --------------------------------------------------------------------------------------------
-		case GWM_INPUT_FOCUS:
-		{
+            return MSG_HANDLED;
+        }
 
-			// if we're givin the opportunity to take the keyboard focus we must say we want it
-			if( mData1 == TRUE )
-				*(Bool *)mData2 = TRUE;
+        //---------------------------------------------------------------------------------------------
+        case GLM_DOUBLE_CLICKED: {
+            GameWindow* control = (GameWindow*)mData1;
+            Int controlID = control->winGetWindowId();
+            if (controlID == listboxMap) {
+                int rowSelected = mData2;
 
-			return MSG_HANDLED;
+                if (rowSelected >= 0) {
+                    GadgetListBoxSetSelected(control, rowSelected);
+                    GameWindow* button = TheWindowManager->winGetWindowFromId(window, buttonOK);
 
-		}
+                    TheWindowManager->winSendSystemMsg(window, GBM_SELECTED, (WindowMsgData)button, buttonOK);
+                }
+            }
+            break;
+        }
+            //---------------------------------------------------------------------------------------------
 
-		//---------------------------------------------------------------------------------------------
-		case GLM_DOUBLE_CLICKED:
-			{
-				GameWindow *control = (GameWindow *)mData1;
-				Int controlID = control->winGetWindowId();
-				if( controlID == listboxMap )
-				{
-					int rowSelected = mData2;
+        case GLM_SELECTED: {
 
-					if (rowSelected >= 0)
-					{
-						GadgetListBoxSetSelected( control, rowSelected );
-						GameWindow *button = TheWindowManager->winGetWindowFromId( window, buttonOK );
+            GameWindow* control = (GameWindow*)mData1;
+            Int controlID = control->winGetWindowId();
+            if (controlID == listboxMap) {
+                int rowSelected = mData2;
+                if (rowSelected < 0) {
+                    positionStartSpots(AsciiString::TheEmptyString, buttonMapStartPosition, winMapPreview);
+                    break;
+                }
+                winMapPreview->winSetStatus(WIN_STATUS_IMAGE);
+                UnicodeString map;
+                // get text of the map to load
+                map = GadgetListBoxGetText(winMapWindow, rowSelected, 0);
 
-						TheWindowManager->winSendSystemMsg( window, GBM_SELECTED,
-																								(WindowMsgData)button, buttonOK );
-					}
-				}
-				break;
-			}
-		//---------------------------------------------------------------------------------------------
+                // set the map name in the global data map name
+                AsciiString asciiMap;
+                const char* mapFname = (const char*)GadgetListBoxGetItemData(winMapWindow, rowSelected);
+                DEBUG_ASSERTCRASH(mapFname, ("No map item data"));
+                if (mapFname) {
+                    asciiMap = mapFname;
+                } else {
+                    asciiMap.translate(map);
+                }
+                asciiMap.toLower();
+                Image* image = getMapPreviewImage(asciiMap);
+                winMapPreview->winSetUserData((void*)TheMapCache->findMap(asciiMap));
+                if (image) {
+                    winMapPreview->winSetEnabledImage(0, image);
+                } else {
+                    winMapPreview->winClearStatus(WIN_STATUS_IMAGE);
+                }
+                positionStartSpots(asciiMap, buttonMapStartPosition, winMapPreview);
+            }
+            break;
+        }
+        //---------------------------------------------------------------------------------------------
+        case GBM_SELECTED: {
+            GameWindow* control = (GameWindow*)mData1;
+            Int controlID = control->winGetWindowId();
 
+            if (controlID == buttonBack) {
+                showGameSpyGameOptionsUnderlyingGUIElements(TRUE);
 
+                if (WOLMapSelectLayout) {
+                    WOLMapSelectLayout->destroyWindows();
+                    deleteInstance(WOLMapSelectLayout);
+                    WOLMapSelectLayout = nullptr;
+                }
 
-			case GLM_SELECTED:
-			{
+                WOLPositionStartSpots();
+            } else if (controlID == radioButtonSystemMapsID) {
+                if (TheMapCache) {
+                    TheMapCache->updateCache();
+                    if (TheMapCache->size() > 0) {
+                        GadgetListBoxSetListLength(mapList, TheMapCache->size());
+                    }
+                }
+                populateMapListbox(mapList, TRUE, TRUE, TheNGMPGame ? TheNGMPGame->getMap() : getDefaultMap(TRUE));
+                CustomMatchPreferences pref;
+                pref.setUsesSystemMapDir(TRUE);
+                pref.write();
+            } else if (controlID == radioButtonUserMapsID) {
+                if (TheMapCache) {
+                    TheMapCache->updateCache();
+                    if (TheMapCache->size() > 0) {
+                        GadgetListBoxSetListLength(mapList, TheMapCache->size());
+                    }
+                }
+                populateMapListbox(mapList, FALSE, TRUE, TheNGMPGame ? TheNGMPGame->getMap() : getDefaultMap(TRUE));
+                CustomMatchPreferences pref;
+                pref.setUsesSystemMapDir(FALSE);
+                pref.write();
+            } else if (controlID == buttonOK) {
+                Int selected;
+                UnicodeString map;
 
-				GameWindow *control = (GameWindow *)mData1;
-				Int controlID = control->winGetWindowId();
-				if( controlID == listboxMap )
-				{
-					int rowSelected = mData2;
-					if( rowSelected < 0 )
-					{
-						positionStartSpots( AsciiString::TheEmptyString, buttonMapStartPosition, winMapPreview);
-						break;
-					}
-					winMapPreview->winSetStatus(WIN_STATUS_IMAGE);
-					UnicodeString map;
-					// get text of the map to load
-					map = GadgetListBoxGetText( winMapWindow, rowSelected, 0 );
+                // get the selected index
+                GadgetListBoxGetSelected(winMapWindow, &selected);
 
-					// set the map name in the global data map name
-					AsciiString asciiMap;
-					const char *mapFname = (const char *)GadgetListBoxGetItemData( winMapWindow, rowSelected );
-					DEBUG_ASSERTCRASH(mapFname, ("No map item data"));
-					if (mapFname)
-						asciiMap = mapFname;
-					else
-						asciiMap.translate( map );
-					asciiMap.toLower();
-					Image *image = getMapPreviewImage(asciiMap);
-					winMapPreview->winSetUserData((void *)TheMapCache->findMap(asciiMap));
-					if(image)
-					{
-						winMapPreview->winSetEnabledImage(0, image);
-					}
-					else
-					{
-						winMapPreview->winClearStatus(WIN_STATUS_IMAGE);
-					}
-					positionStartSpots( asciiMap, buttonMapStartPosition, winMapPreview);
-				}
-				break;
-			}
-		//---------------------------------------------------------------------------------------------
-		case GBM_SELECTED:
-		{
-			GameWindow *control = (GameWindow *)mData1;
-			Int controlID = control->winGetWindowId();
+                if (selected != -1) {
 
-			if( controlID == buttonBack )
-			{
-				showGameSpyGameOptionsUnderlyingGUIElements( TRUE );
+                    // get text of the map to load
+                    map = GadgetListBoxGetText(winMapWindow, selected, 0);
 
-				if (WOLMapSelectLayout)
-				{
-					WOLMapSelectLayout->destroyWindows();
-					deleteInstance(WOLMapSelectLayout);
-					WOLMapSelectLayout = nullptr;
-				}
+                    // set the map name in the global data map name
+                    AsciiString asciiMap;
+                    const char* mapFname = (const char*)GadgetListBoxGetItemData(winMapWindow, selected);
+                    DEBUG_ASSERTCRASH(mapFname, ("No map item data"));
+                    if (mapFname) {
+                        asciiMap = mapFname;
+                    } else {
+                        asciiMap.translate(map);
+                    }
 
-				WOLPositionStartSpots();
-			}
-			else if ( controlID == radioButtonSystemMapsID )
-			{
-				if (TheMapCache)
-				{
-					TheMapCache->updateCache();
-					if (TheMapCache->size() > 0)
-					{
-						GadgetListBoxSetListLength(mapList, TheMapCache->size());
-					}
-				}
-				populateMapListbox( mapList, TRUE, TRUE, TheNGMPGame ? TheNGMPGame->getMap() : getDefaultMap(TRUE) );
-				CustomMatchPreferences pref;
-				pref.setUsesSystemMapDir(TRUE);
-				pref.write();
-			}
-			else if ( controlID == radioButtonUserMapsID )
-			{
-				if (TheMapCache)
-				{
-					TheMapCache->updateCache();
-					if (TheMapCache->size() > 0)
-					{
-						GadgetListBoxSetListLength(mapList, TheMapCache->size());
-					}
-				}
-				populateMapListbox( mapList, FALSE, TRUE, TheNGMPGame ? TheNGMPGame->getMap() : getDefaultMap(TRUE) );
-				CustomMatchPreferences pref;
-				pref.setUsesSystemMapDir(FALSE);
-				pref.write();
-			}
-			else if( controlID == buttonOK )
-			{
-				Int selected;
-				UnicodeString map;
+                    // END @feature fnc12 17/12/2026 A map of a newer END is listed, not playable: OK keeps the dialog open.
+                    if (TheMapCache != nullptr && TheMapCache->findMapOfNewerEnd(asciiMap) != nullptr) {
+                        break;
+                    }
+                    int newMaxPlayers = -1;
+                    AsciiString strMapName;
+                    bool bOfficialMap = false;
 
-				// get the selected index
-				GadgetListBoxGetSelected( winMapWindow, &selected );
+                    if (TheNGMPGame) {
+                        TheNGMPGame->setMap(asciiMap);
+                    }
+                    if (TheGameSpyInfo && TheGameSpyInfo->getCurrentStagingRoom()) {
+                        TheGameSpyInfo->getCurrentStagingRoom()->setMap(asciiMap);
+                    }
+                    // GeneralsX @bugfix felipebraz 06/11/2026 Use findMap to handle mixed/normalized path separators on macOS/Linux (Issue #372).
+                    const MapMetaData* md = TheMapCache ? TheMapCache->findMap(asciiMap) : nullptr;
+                    if (md != nullptr && isMapPathMatching(asciiMap.str(), md->m_fileName.str())) {
+                        if (TheNGMPGame) {
+                            TheNGMPGame->getGameSpySlot(0)->setMapAvailability(TRUE);
+                            TheNGMPGame->setMapCRC(md->m_CRC);
+                            TheNGMPGame->setMapSize(md->m_filesize);
+                        }
+                        if (TheGameSpyInfo && TheGameSpyInfo->getCurrentStagingRoom()) {
+                            TheGameSpyInfo->getCurrentStagingRoom()->getGameSpySlot(0)->setMapAvailability(TRUE);
+                            TheGameSpyInfo->getCurrentStagingRoom()->setMapCRC(md->m_CRC);
+                            TheGameSpyInfo->getCurrentStagingRoom()->setMapSize(md->m_filesize);
+                        }
 
-				if( selected != -1 )
-				{
+                        newMaxPlayers = md->m_numPlayers;
+                        strMapName.translate(md->m_displayName);
+                        bOfficialMap = md->m_isOfficial;
+                    }
 
-					// get text of the map to load
-					map = GadgetListBoxGetText( winMapWindow, selected, 0 );
+                    if (TheNGMPGame) {
+                        TheNGMPGame->adjustSlotsForMap();
+                        TheNGMPGame->resetAccepted();
+                        TheNGMPGame->resetStartSpots();
+                    }
+                    if (TheGameSpyInfo && TheGameSpyInfo->getCurrentStagingRoom()) {
+                        TheGameSpyInfo->getCurrentStagingRoom()->adjustSlotsForMap();
+                        TheGameSpyInfo->getCurrentStagingRoom()->resetAccepted();
+                        TheGameSpyInfo->getCurrentStagingRoom()->resetStartSpots();
+                    }
 
+                    WOLDisplaySlotList();
+                    WOLDisplayGameOptions();
 
-					// set the map name in the global data map name
-					AsciiString asciiMap;
-					const char *mapFname = (const char *)GadgetListBoxGetItemData( winMapWindow, selected );
-					DEBUG_ASSERTCRASH(mapFname, ("No map item data"));
-					if (mapFname)
-						asciiMap = mapFname;
-					else
-						asciiMap.translate( map );
+                    // NGMP: Update lobby
+                    NGMP_OnlineServices_LobbyInterface* pLobbyInterface =
+                        NGMP_OnlineServicesManager::GetInterface<NGMP_OnlineServices_LobbyInterface>();
+                    if (pLobbyInterface != nullptr) {
+                        AsciiString mapPathToSend = (TheGameSpyInfo && TheGameSpyInfo->getCurrentStagingRoom())
+                                                        ? TheGameSpyInfo->getCurrentStagingRoom()->getMap()
+                                                        : (TheNGMPGame ? TheNGMPGame->getMap() : asciiMap);
+                        pLobbyInterface->UpdateCurrentLobby_Map(strMapName, mapPathToSend, bOfficialMap, newMaxPlayers);
+                    }
 
-					int newMaxPlayers = -1;
-					AsciiString strMapName;
-					bool bOfficialMap = false;
+                    if (WOLMapSelectLayout) {
+                        WOLMapSelectLayout->destroyWindows();
+                        deleteInstance(WOLMapSelectLayout);
+                        WOLMapSelectLayout = nullptr;
+                    }
 
-					if (TheNGMPGame)
-					{
-						TheNGMPGame->setMap(asciiMap);
-					}
-					if (TheGameSpyInfo && TheGameSpyInfo->getCurrentStagingRoom())
-					{
-						TheGameSpyInfo->getCurrentStagingRoom()->setMap(asciiMap);
-					}
-					// GeneralsX @bugfix felipebraz 06/11/2026 Use findMap to handle mixed/normalized path separators on macOS/Linux (Issue #372).
-					const MapMetaData *md = TheMapCache ? TheMapCache->findMap(asciiMap) : nullptr;
-					if (md != nullptr && isMapPathMatching(asciiMap.str(), md->m_fileName.str()))
-					{
-						if (TheNGMPGame)
-						{
-							TheNGMPGame->getGameSpySlot(0)->setMapAvailability(TRUE);
-							TheNGMPGame->setMapCRC( md->m_CRC );
-							TheNGMPGame->setMapSize( md->m_filesize );
-						}
-						if (TheGameSpyInfo && TheGameSpyInfo->getCurrentStagingRoom())
-						{
-							TheGameSpyInfo->getCurrentStagingRoom()->getGameSpySlot(0)->setMapAvailability(TRUE);
-							TheGameSpyInfo->getCurrentStagingRoom()->setMapCRC( md->m_CRC );
-							TheGameSpyInfo->getCurrentStagingRoom()->setMapSize( md->m_filesize );
-						}
+                    showGameSpyGameOptionsUnderlyingGUIElements(TRUE);
 
-						newMaxPlayers = md->m_numPlayers;
-						strMapName.translate(md->m_displayName);
-						bOfficialMap = md->m_isOfficial;
-					}
+                    WOLPositionStartSpots();
+                }
+            }
 
-					if (TheNGMPGame)
-					{
-						TheNGMPGame->adjustSlotsForMap();
-						TheNGMPGame->resetAccepted();
-						TheNGMPGame->resetStartSpots();
-					}
-					if (TheGameSpyInfo && TheGameSpyInfo->getCurrentStagingRoom())
-					{
-						TheGameSpyInfo->getCurrentStagingRoom()->adjustSlotsForMap();
-						TheGameSpyInfo->getCurrentStagingRoom()->resetAccepted();
-						TheGameSpyInfo->getCurrentStagingRoom()->resetStartSpots();
-					}
+            break;
+        }
 
-					WOLDisplaySlotList();
-					WOLDisplayGameOptions();
+        default:
+            return MSG_IGNORED;
+    }
 
-					// NGMP: Update lobby
-					NGMP_OnlineServices_LobbyInterface* pLobbyInterface = NGMP_OnlineServicesManager::GetInterface<NGMP_OnlineServices_LobbyInterface>();
-					if (pLobbyInterface != nullptr)
-					{
-						AsciiString mapPathToSend = (TheGameSpyInfo && TheGameSpyInfo->getCurrentStagingRoom()) ? TheGameSpyInfo->getCurrentStagingRoom()->getMap() : (TheNGMPGame ? TheNGMPGame->getMap() : asciiMap);
-						pLobbyInterface->UpdateCurrentLobby_Map(strMapName, mapPathToSend, bOfficialMap, newMaxPlayers);
-					}
-
-					if (WOLMapSelectLayout)
-					{
-						WOLMapSelectLayout->destroyWindows();
-						deleteInstance(WOLMapSelectLayout);
-						WOLMapSelectLayout = nullptr;
-					}
-
-					showGameSpyGameOptionsUnderlyingGUIElements( TRUE );
-
-					WOLPositionStartSpots();
-
-				}
-
-			}
-
-			break;
-
-		}
-
-		default:
-			return MSG_IGNORED;
-
-	}
-
-	return MSG_HANDLED;
-
+    return MSG_HANDLED;
 }

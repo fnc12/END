@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 10/12/2026 Paths as text, the way the Zero Hour data classes pass them (UTF-8, "/" or "\\"
+// END @feature fnc12 10/12/2026 Paths as text, the way the Zero Hour data classes pass them (UTF-8, "/" or "\\"
 // between folders, Common/GameDataSystem.h): joining, the folder a path is in, the last name. Standalone.
 
 #pragma once
@@ -24,18 +24,17 @@
 #include <string>
 #include <string_view>
 
-class GameDataPathText
-{
-public:
-	// folder + "/" + name ("\\" when the folder is written with "\\" only; no second separator when it ends with one).
-	std::string join(std::string_view folder, std::string_view name) const;
+class GameDataPathText {
+  public:
+    // folder + "/" + name ("\\" when the folder is written with "\\" only; no second separator when it ends with one).
+    std::string join(std::string_view folder, std::string_view name) const;
 
-	// Without the separators at the end ("/" itself stays).
-	std::string withoutTrailingSeparator(std::string_view path) const;
+    // Without the separators at the end ("/" itself stays).
+    std::string withoutTrailingSeparator(std::string_view path) const;
 
-	// The folder the path is in; empty when it has none ("/games" is in "/", "games" in nothing).
-	std::string parent(std::string_view path) const;
+    // The folder the path is in; empty when it has none ("/games" is in "/", "games" in nothing).
+    std::string parent(std::string_view path) const;
 
-	// The last name of the path ("/games/Zero Hour/" is "Zero Hour").
-	std::string name(std::string_view path) const;
+    // The last name of the path ("/games/Zero Hour/" is "Zero Hour").
+    std::string name(std::string_view path) const;
 };

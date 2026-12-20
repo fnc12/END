@@ -478,6 +478,7 @@ set(GAMEENGINE_SRC
     Include/GameLogic/ObjectScriptStatusBits.h
     Include/GameLogic/ObjectTypes.h
     Include/GameLogic/PartitionFilterReachableTarget.h
+    Include/GameLogic/FiringSpotSearch.h
     Include/GameLogic/PartitionManager.h
 #    Include/GameLogic/PolygonTrigger.h
     Include/GameLogic/Powers.h
@@ -839,6 +840,7 @@ set(GAMEENGINE_SRC
     Source/GameLogic/AI/AISkirmishPlayer.cpp
     Source/GameLogic/AI/AIStates.cpp
     Source/GameLogic/AI/PartitionFilterReachableTarget.cpp
+    Source/GameLogic/AI/FiringSpotSearch.cpp
     Source/GameLogic/AI/AITNGuard.cpp
     Source/GameLogic/AI/Squad.cpp
     Source/GameLogic/AI/TurretAI.cpp
@@ -1207,7 +1209,7 @@ target_include_directories(z_gameengine PRIVATE
 target_link_libraries(z_gameengine PRIVATE
     corei_gameengine_private
     zi_always
-    # GeneralsX @feature fnc12 03/12/2026 The replay trace database of -replayTrace (Core/Libraries/Source/ReplayTraceStore).
+    # END @feature fnc12 03/12/2026 The replay trace database of -replayTrace (Core/Libraries/Source/ReplayTraceStore).
     replay_trace_store
 )
 

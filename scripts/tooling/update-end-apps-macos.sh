@@ -1,32 +1,34 @@
 #!/bin/bash
 # Keeps /Applications/END.app (the game, Zero Hour) and /Applications/END Editor.app at the latest
-# fork master: master is what we signed as working, so this is the build to play and test on.
+# fork dev: dev holds every merged pull request (master only gets releases), so this is the build
+# to play and test on. END_APPS_BRANCH chooses another branch.
 #
 # The LaunchAgent studio.fnc.end-apps-update runs it every 10 minutes. Each run:
-#   - fetches master into its own clone ($WORK/src; never the developer's checkout) and returns at
+#   - fetches dev into its own clone ($WORK/src; never the developer's checkout) and returns at
 #     once when that commit was already handled;
 #   - rebuilds only what changed since the installed bundle's commit (the game for engine and build
 #     changes, the editor for Editor/ and the libraries it shares), incrementally, at low CPU and I/O
 #     priority with a few parallel jobs;
 #   - assembles the new bundle next to the old one and swaps them with rename; while the app runs,
 #     the new bundle stays staged and is swapped in by a later run once the app has quit;
-#   - keeps the installed app when a build fails, logs the error and retries only on a newer master.
+#   - keeps the installed app when a build fails, logs the error and retries only on a newer commit of the branch.
 # It shows no GUI, sends no notifications, opens and kills nothing.
 #
 # Usage:
 #   update-end-apps-macos.sh                    one update (what the LaunchAgent runs)
 #   update-end-apps-macos.sh --install-agent    clone if needed, write and load the LaunchAgent
 #   update-end-apps-macos.sh --uninstall-agent  unload and remove the LaunchAgent (apps stay)
-#   update-end-apps-macos.sh --status           installed and staged commits, last checked master
+#   update-end-apps-macos.sh --status           installed and staged commits, last checked commit
 #
 # Stop:   launchctl bootout gui/$(id -u)/studio.fnc.end-apps-update
 # Force:  launchctl kickstart -k gui/$(id -u)/studio.fnc.end-apps-update   (or --force: rebuild
-#         and reinstall the current master even when it was already handled)
+#         and reinstall the branch's current commit even when it was already handled)
 # Log:    ~/GeneralsX/var/end-apps-update.log (one build log per app and commit in $WORK/logs)
 #
 # Settings (environment, or ~/GeneralsX/var/end-apps-update.env, sourced when present):
 #   VCPKG_ROOT, VULKAN_SDK   what scripts/build/macos/build-macos-zh.sh needs (it also looks for
 #                            them itself in ~/vcpkg, Homebrew and ~/VulkanSDK)
+#   END_APPS_BRANCH          the branch to follow (default dev)
 #   END_APPS_JOBS            parallel build jobs (default 4)
 #   END_APPS_INSTALL_DIR     where the apps go (default /Applications)
 #   END_APPS_WORK            clone, build dirs, staged bundles (default
@@ -51,7 +53,7 @@ fi
 export PATH="/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:${PATH:-}"
 
 REMOTE_URL="${END_APPS_REMOTE_URL:-https://github.com/fnc12/END.git}"
-BRANCH="master"
+BRANCH="${END_APPS_BRANCH:-dev}"
 WORK="${END_APPS_WORK:-${VAR_DIR}/end-apps-build.noindex}"
 SRC="${WORK}/src"
 STATE="${END_APPS_STATE:-${WORK}/state}"
@@ -194,7 +196,7 @@ build_app() {
                 # (bash 3.2 calls an empty "${array[@]}" unbound under set -u.)
                 "${LOW_PRIORITY[@]}" ./scripts/build/macos/build-macos-zh.sh ${configure_args[@]+"${configure_args[@]}"} || exit 1
                 GX_BUNDLE_APP_OUTPUT="${out}" "${LOW_PRIORITY[@]}" ./scripts/build/macos/bundle-macos-zh.sh || exit 1
-                # GeneralsX @build fnc12 15/12/2026 END's official maps ("Straight to Hormuz") made from this commit,
+                # END @build fnc12 15/12/2026 END's official maps ("Straight to Hormuz") made from this commit,
                 # where the release puts them (Contents/Resources/EndMaps.big): before, the app had none and its END
                 # Maps tab was empty. Needs the Mac's game data (~/GeneralsX, as the map tests).
                 "${LOW_PRIORITY[@]}" cmake -S Editor/core -B build/editor-cli -DCMAKE_BUILD_TYPE=Release -DEND_EDITOR_BUILD_TESTS=OFF || exit 1
@@ -221,7 +223,7 @@ stamp_bundle() {
     plutil -replace CFBundleIdentifier -string "$(app_bundle_id "${app}")" "${plist}" || return 1
     plutil -replace CFBundleShortVersionString -string "${date}-${short}" "${plist}" || return 1
     plutil -replace CFBundleVersion -string "${date}.${short}" "${plist}" || return 1
-    plutil -replace CFBundleGetInfoString -string "master ${short} (${date})" "${plist}" || return 1
+    plutil -replace CFBundleGetInfoString -string "${BRANCH} ${short} (${date})" "${plist}" || return 1
     plutil -replace ENDCommit -string "${commit}" "${plist}" || return 1
     plutil -replace ENDBuildDate -string "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" "${plist}" || return 1
     codesign --force --sign - "${bundle}" >/dev/null 2>&1 || return 1
@@ -333,7 +335,8 @@ run_update() {
         log "error: cannot clone ${REMOTE_URL}"
         return 1
     fi
-    if ! git -C "${SRC}" fetch --quiet fork "${BRANCH}" 2>> "${LOG}"; then
+    # An explicit refspec: the clone may be single-branch on another branch (it followed master before 16/12/2026).
+    if ! git -C "${SRC}" fetch --quiet fork "+refs/heads/${BRANCH}:refs/remotes/fork/${BRANCH}" 2>> "${LOG}"; then
         log "error: git fetch failed (offline?), next try in 10 minutes"
         return 1
     fi
@@ -342,7 +345,7 @@ run_update() {
     if [[ "$(cat "${STATE}/checked" 2>/dev/null)" == "${target}" && "${FORCE}" -eq 0 && -z "${END_APPS_BASE_COMMIT:-}" ]]; then
         return 0
     fi
-    log "master is ${target:0:9}"
+    log "${BRANCH} is ${target:0:9}"
     if ! git -C "${SRC}" checkout --quiet --force --detach "${target}" 2>> "${LOG}"; then
         log "error: cannot check out ${target:0:9}"
         return 1
@@ -350,7 +353,7 @@ run_update() {
     local failed=0
     update_app game "${target}" || failed=1
     update_app editor "${target}" || failed=1
-    # Also a failed build: a broken commit is not rebuilt every 10 minutes, only a newer master is.
+    # Also a failed build: a broken commit is not rebuilt every 10 minutes, only a newer commit is.
     echo "${target}" > "${STATE}/checked"
     if (( failed )); then
         log "done with errors at ${target:0:9}"
@@ -366,7 +369,7 @@ print_status() {
         echo "${INSTALL_DIR}/${name}: $(bundle_commit "${INSTALL_DIR}/${name}" | cut -c1-9)" \
              "staged: $(bundle_commit "${STAGED}/${name}" | cut -c1-9)"
     done
-    echo "last checked master: $(cut -c1-9 "${STATE}/checked" 2>/dev/null)"
+    echo "last checked ${BRANCH}: $(cut -c1-9 "${STATE}/checked" 2>/dev/null)"
     local agent
     if agent="$(launchctl print "gui/$(id -u)/${LABEL}" 2>/dev/null)"; then
         grep -m 1 -E $'^\tstate = ' <<<"${agent}"
@@ -380,7 +383,7 @@ install_agent() {
     ensure_clone || { echo "cannot clone ${REMOTE_URL}" >&2; return 1; }
     local plist="${HOME}/Library/LaunchAgents/${LABEL}.plist"
     mkdir -p "${HOME}/Library/LaunchAgents" "${VAR_DIR}"
-    # The agent runs the script of the build clone, so it updates itself with master.
+    # The agent runs the script of the build clone, so it updates itself with the branch.
     cat > "${plist}" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

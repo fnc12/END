@@ -1,4 +1,4 @@
-// GeneralsX @bugfix fnc12 09/12/2026 END's main menu buttons are in capitals like EA's next to them
+// END @bugfix fnc12 09/12/2026 END's main menu buttons are in capitals like EA's next to them
 // (Core/GameEngine/Include/GameClient/EndMenuText.h): the owner's playtest of 09/12/2026 found "Online Lobby" next to NETWORK.
 #include <catch2/catch_all.hpp>
 
@@ -30,7 +30,7 @@ TEST_CASE("END menu text: EA's text in Russian makes END's buttons Russian") {
     CHECK_FALSE(endMenuText.isRussianText(L""));
 }
 
-// GeneralsX @bugfix fnc12 09/12/2026 The lobby's title: the owner found EA's Russian "LAN Lobby" absurd, and online the
+// END @bugfix fnc12 09/12/2026 The lobby's title: the owner found EA's Russian "LAN Lobby" absurd, and online the
 // lobby is END's ONLINE LOBBY, the main menu's button.
 TEST_CASE("END menu text: the lobby's title online and on the LAN, in English and Russian") {
     const EndMenuText endMenuText;
@@ -56,7 +56,7 @@ TEST_CASE("END menu text: the lobby's title online and on the LAN, in English an
     }
 }
 
-// GeneralsX @feature fnc12 14/12/2026 The map dialog's tab of END's maps, written like EA's tabs next to it.
+// END @feature fnc12 14/12/2026 The map dialog's tab of END's maps, written like EA's tabs next to it.
 TEST_CASE("END menu text: the END Maps tab in English and Russian") {
     const EndMenuText endMenuText;
     CHECK(endMenuText.endMaps(false) == L"END Maps");
@@ -65,7 +65,7 @@ TEST_CASE("END menu text: the END Maps tab in English and Russian") {
     CHECK(endMenuText.isRussianText(endMenuText.endMaps(true)));
 }
 
-// GeneralsX @feature fnc12 15/12/2026 The main menu's line about a newer END (GameClient/UpdateNoticeLine.h).
+// END @feature fnc12 15/12/2026 The main menu's line about a newer END (GameClient/UpdateNoticeLine.h).
 TEST_CASE("END menu text: the newer version line in English and Russian") {
     const EndMenuText endMenuText;
     CHECK(endMenuText.updateAvailable(L"0.1.5", false) == L"END 0.1.5 is available - download");
@@ -84,4 +84,22 @@ TEST_CASE("END menu text: the map dialog's Author label, like EA's Players: next
     CHECK(endMenuText.mapAuthor(false) == L"Author:");
     // "Автор:".
     CHECK(endMenuText.mapAuthor(true) == L"\x0410\x0432\x0442\x043E\x0440:");
+}
+
+// END @feature fnc12 17/12/2026 After the name of a map of a newer END in the map lists (GameClient/MapUtil.h).
+TEST_CASE("END menu text: a map of a newer END says so") {
+    const EndMenuText endMenuText;
+    CHECK(endMenuText.mapNeedsNewerEnd(false) == L"needs a newer END");
+    // "нужна новая версия END".
+    CHECK(endMenuText.mapNeedsNewerEnd(true) ==
+          L"\x043D\x0443\x0436\x043D\x0430 \x043D\x043E\x0432\x0430\x044F \x0432\x0435\x0440\x0441\x0438\x044F END");
+}
+
+// END @feature fnc12 18/12/2026 The same when the map's file says which END it needs.
+TEST_CASE("END menu text: a map of a newer END says which END it needs") {
+    const EndMenuText endMenuText;
+    CHECK(endMenuText.mapNeedsEnd(L"0.1.6", false) == L"needs END 0.1.6 or newer");
+    // "нужна END 0.1.6 или новее".
+    CHECK(endMenuText.mapNeedsEnd(L"0.1.6", true) ==
+          L"\x043D\x0443\x0436\x043D\x0430 END 0.1.6 \x0438\x043B\x0438 \x043D\x043E\x0432\x0435\x0435");
 }

@@ -46,6 +46,9 @@
 //                  test maps (tools/end_map_maker.h): the EA map (and its map.ini and map.str) converted, with the
 //                  trigger set of the text and, when given, one more trigger row exactly as the file
 //                  holds it (needs no game folder).
+// <game folder> [--base <folder>] --render-map-preview <map.endmap or .map> <long side> <out.png>  the map's
+//                  preview (heights, tile colors, water, lit slopes) as a PNG with the playable area's shape, <long
+//                  side> pixels on its longer side (tools/map_preview_maker.h; the website's map pages).
 // --serve <port>   opens the game and runs the agent server on 127.0.0.1:<port> (47800 the
 //                  default; README "Agent server") until it is stopped: a headless editor an agent
 //                  drives over HTTP. The loop ticks the core every 10 ms when it is idle.
@@ -63,6 +66,7 @@
 #include "new_map/new_map_size.h"
 #include "cameo_maker.h"
 #include "end_map_maker.h"
+#include "map_preview_maker.h"
 #include "script_template_source.h"
 #include "storage.h"
 #include "terrain/terrain_encoder.h"
@@ -71,6 +75,7 @@
 #include <array>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <chrono>
 #include <thread>
@@ -371,6 +376,7 @@ int main(int argc, char** argv) {
     std::optional<std::string> servePort;
     bool roundTripIni = false;
     bool reencodeTerrain = false;
+    bool buildOfficialMaps = false;
     std::string newMapSizesDir;
     for (int i = 1; i < argc; ++i) {
         const std::string arg = argv[i];
@@ -405,6 +411,9 @@ int main(int argc, char** argv) {
             reencodeTerrain = true;
         } else if (arg == "--roundtrip-map-ini") {
             roundTripIni = true;
+        } else if (arg == "--build-official-maps") {
+            // END's map builders (scripts/release/build-end-maps.sh): saves under official map names.
+            buildOfficialMaps = true;
         } else if (arg == "--serve") {
             servePort = next();
         } else if (arg == "--script-templates") {
@@ -434,6 +443,17 @@ int main(int argc, char** argv) {
                 folders.emplace_back(baseDir);
             }
             return end_editor_tools::CameoMaker().make(folders, iniPath, imageName, outputPath);
+        } else if (arg == "--render-map-preview") {
+            // <map.endmap or .map> <long side> <out.png>: the map's preview with its own shape (MapPreviewMaker; needs
+            // the game folder before it, and --base before it for the base game's files).
+            const std::string mapPath = next();
+            const std::string longSide = next();
+            const std::string outputPath = next();
+            std::vector<std::filesystem::path> folders{gameDir};
+            if (!baseDir.empty()) {
+                folders.emplace_back(baseDir);
+            }
+            return end_editor_tools::MapPreviewMaker().make(folders, mapPath, std::atoi(longSide.c_str()), outputPath);
         } else if (arg == "--only") {
             onlyMaps = next();  // --all-maps, --edit-maps: only maps whose path has this text
         } else {
@@ -453,6 +473,9 @@ int main(int argc, char** argv) {
     if (!end_editor_initialize(dbArg.empty() ? nullptr : dbArg.c_str())) {
         std::fprintf(stderr, "cannot open the store\n");
         return 1;
+    }
+    if (buildOfficialMaps) {
+        end_editor_allow_official_map_saves();
     }
     const std::string dbPath = end_editor_db_path();
     // Read the store like a client would, with its own connection.

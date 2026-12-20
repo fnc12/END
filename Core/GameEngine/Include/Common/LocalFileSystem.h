@@ -29,31 +29,37 @@
 #pragma once
 
 #include "Common/SubsystemInterface.h"
-#include "FileSystem.h" // for typedefs, etc.
+#include "FileSystem.h"  // for typedefs, etc.
 
-class LocalFileSystem : public SubsystemInterface
-{
-public:
-	virtual ~LocalFileSystem() override {}
+class LocalFileSystem : public SubsystemInterface {
+  public:
+    virtual ~LocalFileSystem() override {}
 
-	virtual File * openFile(const Char *filename, Int access = File::NONE, size_t bufferSize = File::BUFFERSIZE) = 0;
-	virtual Bool doesFileExist(const Char *filename) const = 0;
-	virtual void getFileListInDirectory(const AsciiString& currentDirectory, const AsciiString& originalDirectory, const AsciiString& searchName, FilenameList &filenameList, Bool searchSubdirectories) const = 0; ///< search the given directory for files matching the searchName (egs. *.ini, *.rep).  Possibly search subdirectories.
-	virtual Bool getFileInfo(const AsciiString& filename, FileInfo *fileInfo) const = 0; ///< see FileSystem.h
-	virtual Bool createDirectory(AsciiString directory) = 0; ///< see FileSystem.h
-	virtual AsciiString normalizePath(const AsciiString& filePath) const = 0;	///< see FileSystem.h
+    virtual File* openFile(const Char* filename, Int access = File::NONE, size_t bufferSize = File::BUFFERSIZE) = 0;
+    virtual Bool doesFileExist(const Char* filename) const = 0;
+    virtual void getFileListInDirectory(const AsciiString& currentDirectory,
+                                        const AsciiString& originalDirectory,
+                                        const AsciiString& searchName,
+                                        FilenameList& filenameList,
+                                        Bool searchSubdirectories)
+        const = 0;  ///< search the given directory for files matching the searchName (egs. *.ini, *.rep).  Possibly search subdirectories.
+    virtual Bool getFileInfo(const AsciiString& filename, FileInfo* fileInfo) const = 0;  ///< see FileSystem.h
+    virtual Bool createDirectory(AsciiString directory) = 0;  ///< see FileSystem.h
+    virtual AsciiString normalizePath(const AsciiString& filePath) const = 0;  ///< see FileSystem.h
 
-	// GeneralsX @bugfix felipebraz 23/03/2026 On Linux/macOS the binary cwd and the asset root (game data dir) are
-	// separate. Relative paths like "Data\Scripts\..." are resolved from cwd on Windows (where cwd == install dir)
-	// and must also be resolvable from the asset root (CNC_GENERALS_ZH_PATH) on Linux/macOS.
-	// This no-op default allows Win32LocalFileSystem to inherit it unchanged.
-	virtual void setAssetRootPath(const AsciiString& /*path*/) {}
+    // GeneralsX @bugfix felipebraz 23/03/2026 On Linux/macOS the binary cwd and the asset root (game data dir) are
+    // separate. Relative paths like "Data\Scripts\..." are resolved from cwd on Windows (where cwd == install dir)
+    // and must also be resolvable from the asset root (CNC_GENERALS_ZH_PATH) on Linux/macOS.
+    // This no-op default allows Win32LocalFileSystem to inherit it unchanged.
+    virtual void setAssetRootPath(const AsciiString& /*path*/) {}
 
-	// GeneralsX @bugfix fnc12 28/11/2026 The path to hand to an OS call that reads a loose file itself (such as
-	// LoadCursorFromFile): the working directory's, or the asset root's when only the asset root has the file.
-	virtual AsciiString resolveReadPath(const Char *filename) const { return AsciiString(filename); }
+    // END @bugfix fnc12 28/11/2026 The path to hand to an OS call that reads a loose file itself (such as
+    // LoadCursorFromFile): the working directory's, or the asset root's when only the asset root has the file.
+    virtual AsciiString resolveReadPath(const Char* filename) const {
+        return AsciiString(filename);
+    }
 
-protected:
+  protected:
 };
 
-extern LocalFileSystem *TheLocalFileSystem;
+extern LocalFileSystem* TheLocalFileSystem;

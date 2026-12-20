@@ -10,6 +10,7 @@
 <link rel="icon" href="/favicon-96.png" type="image/png" sizes="96x96">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <script src="/gallery.js" defer></script>
+<script src="/map-open.js" defer></script>
 <link rel="alternate" hreflang="en" href="https://endrts.com/map/{{page.owner}}/{{page.name}}/">
 <meta property="og:title" content="{{page.title}} - карта для END">
 <meta property="og:description" content="{{page.summary}}">
@@ -25,6 +26,7 @@
 			<a href="/ru/download/">Скачать</a>
 			<a href="/go/github">GitHub</a>
 			<a href="/go/patreon">Patreon</a>
+			<a href="/go/discord">Discord</a>
 			<a class="lang" href="/map/{{page.owner}}/{{page.name}}/" hreflang="en" lang="en">EN</a>
 		</nav>
 	</div>
@@ -34,7 +36,7 @@
 <div class="wrap map-page {{page.state}}">
 	<p class="map-path"><span>{{page.owner}}</span> / <strong>{{page.name}}</strong></p>
 	<h1>{{page.title}}</h1>
-	<p class="map-facts">Версия {{page.version}}<span class="size"> &middot; {{page.size}} МБ</span> &middot; автор {{page.owner}}</p>
+	<p class="map-facts">Версия {{page.version}}<span class="size"> &middot; {{page.size}} МБ</span> &middot; Автор карты: {{page.author}}</p>
 	<p class="lead">{{page.summary}}</p>
 
 	<div class="map-pictures">
@@ -42,13 +44,14 @@
 			<a href="{{page.screenshot}}" data-zoom><img src="{{page.screenshot}}" width="{{page.screenshot_width}}" height="{{page.screenshot_height}}" alt="{{page.screenshot_alt}}"></a>
 		</figure>
 		<figure class="minimap">
-			<img src="/map/{{page.owner}}/{{page.name}}/minimap.png" width="128" height="128" alt="Карта сверху, как в списке карт игры">
+			<a href="{{page.whole_map}}" data-zoom><img src="{{page.whole_map}}" width="{{page.whole_map_width}}" height="{{page.whole_map_height}}" alt="Вся карта сверху, в её настоящих пропорциях"></a>
 			<figcaption>Вся карта</figcaption>
 		</figure>
 	</div>
 
 	<div class="map-actions">
 		<a class="btn open-game" href="{{page.link}}">ОТКРЫТЬ В ИГРЕ</a>
+		<p class="open-fallback" data-open-fallback hidden>Ничего не открылось? <a href="/ru/download/">Сначала установите END</a>.</p>
 		<span class="soon-note">Скоро</span>
 		<p class="download-link"><a href="/map/{{page.owner}}/{{page.name}}/{{page.file}}" download>Скачать {{page.file}}</a> ({{page.size}} МБ)
 		<span class="sha">SHA-256 <code>{{page.sha256}}</code></span></p>
@@ -82,9 +85,10 @@
 
 <footer class="foot">
 	<div class="wrap">
+		{{socials}}
 		<p>END - фанатский проект. Его не делает, не одобряет и не поддерживает Electronic Arts, он не связан с EA.
 		Command &amp; Conquer - товарный знак Electronic Arts. Нужна ваша собственная копия Zero Hour.</p>
-		<p><a href="/ru/code-signing/">Политика подписи кода (Code signing policy)</a>. <a href="/ru/changelog/">Что нового</a>. Поддержать END: <a href="/go/patreon">Patreon</a>.</p>
+		<p><a href="/ru/code-signing/">Политика подписи кода (Code signing policy)</a>. <a href="/ru/changelog/">Что нового</a>.</p>
 	</div>
 </footer>
 </body>

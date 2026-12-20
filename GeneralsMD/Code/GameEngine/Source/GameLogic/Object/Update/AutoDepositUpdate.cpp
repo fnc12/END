@@ -50,7 +50,7 @@
 //-----------------------------------------------------------------------------
 // USER INCLUDES //////////////////////////////////////////////////////////////
 //-----------------------------------------------------------------------------
-#include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
+#include "PreRTS.h"  // This must go first in EVERY cpp file in the GameEngine
 
 #include "Common/BuildAssistant.h"
 #include "Common/Thing.h"
@@ -73,189 +73,172 @@
 #include "GameClient/GameText.h"
 
 //-------------------------------------------------------------------------------------------------
-void parseUpgradePair( INI *ini, void *instance, void *store, const void *userData )
-{
-	upgradePair info;
-	info.amount = 0;
+void parseUpgradePair(INI* ini, void* instance, void* store, const void* userData) {
+    upgradePair info;
+    info.amount = 0;
 
-	const char *token = ini->getNextToken( ini->getSepsColon() );
-	if ( stricmp(token, "UpgradeType") == 0 )
-	{
-		token = ini->getNextToken( ini->getSepsColon() );
-		info.type = token;
-	}
-	else
-		throw INI_INVALID_DATA;
+    const char* token = ini->getNextToken(ini->getSepsColon());
+    if (stricmp(token, "UpgradeType") == 0) {
+        token = ini->getNextToken(ini->getSepsColon());
+        info.type = token;
+    } else {
+        throw INI_INVALID_DATA;
+    }
 
+    token = ini->getNextToken(ini->getSepsColon());
+    if (stricmp(token, "Boost") == 0) {
+        info.amount = INI::scanInt(ini->getNextToken(ini->getSepsColon()));
+    } else {
+        throw INI_INVALID_DATA;
+    }
 
-	token = ini->getNextToken( ini->getSepsColon() );
-	if ( stricmp(token, "Boost") == 0 )
-		info.amount = INI::scanInt(ini->getNextToken( ini->getSepsColon() ));
-	else
-		throw INI_INVALID_DATA;
-
-	// Insert the info into the upgrade list
-	std::list<upgradePair> * theList = (std::list<upgradePair>*)store;
-	theList->push_back(info);
-
+    // Insert the info into the upgrade list
+    std::list<upgradePair>* theList = (std::list<upgradePair>*)store;
+    theList->push_back(info);
 }
 
 //-----------------------------------------------------------------------------
 // PUBLIC FUNCTIONS ///////////////////////////////////////////////////////////
 //-----------------------------------------------------------------------------
-AutoDepositUpdate::AutoDepositUpdate( Thing *thing, const ModuleData* moduleData ) : UpdateModule( thing, moduleData )
-{
-	m_depositOnFrame = TheGameLogic->getFrame() + getAutoDepositUpdateModuleData()->m_depositFrame;
-	m_awardInitialCaptureBonus = FALSE;
-	m_initialized = FALSE;
+AutoDepositUpdate::AutoDepositUpdate(Thing* thing, const ModuleData* moduleData) : UpdateModule(thing, moduleData) {
+    m_depositOnFrame = TheGameLogic->getFrame() + getAutoDepositUpdateModuleData()->m_depositFrame;
+    m_awardInitialCaptureBonus = FALSE;
+    m_initialized = FALSE;
 }
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
-AutoDepositUpdate::~AutoDepositUpdate()
-{
-
-}
+AutoDepositUpdate::~AutoDepositUpdate() {}
 
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
-void AutoDepositUpdate::awardInitialCaptureBonus( Player *player )
-{
-	m_depositOnFrame = TheGameLogic->getFrame() + getAutoDepositUpdateModuleData()->m_depositFrame;
-	if(!player || !m_awardInitialCaptureBonus || getAutoDepositUpdateModuleData()->m_initialCaptureBonus <= 0)
-		return;
+void AutoDepositUpdate::awardInitialCaptureBonus(Player* player) {
+    m_depositOnFrame = TheGameLogic->getFrame() + getAutoDepositUpdateModuleData()->m_depositFrame;
+    if (!player || !m_awardInitialCaptureBonus || getAutoDepositUpdateModuleData()->m_initialCaptureBonus <= 0) {
+        return;
+    }
 
-	player->getMoney()->deposit( getAutoDepositUpdateModuleData()->m_initialCaptureBonus );
-	player->getScoreKeeper()->addMoneyEarned( getAutoDepositUpdateModuleData()->m_initialCaptureBonus );
+    player->getMoney()->deposit(getAutoDepositUpdateModuleData()->m_initialCaptureBonus);
+    player->getScoreKeeper()->addMoneyEarned(getAutoDepositUpdateModuleData()->m_initialCaptureBonus);
 
-	//Display cash income floating over the blacklotus
-	if(getAutoDepositUpdateModuleData()->m_initialCaptureBonus > 0)
-	{
-		UnicodeString moneyString;
-		moneyString.format( TheGameText->fetch( "GUI:AddCash" ), getAutoDepositUpdateModuleData()->m_initialCaptureBonus );
-		Coord3D pos;
-		pos.set( *getObject()->getPosition() );
-		pos.z += 10.0f; //add a little z to make it show up above the unit.
-		Color color = player->getPlayerColor() | GameMakeColor( 0, 0, 0, 230 );
-		TheInGameUI->addFloatingText( moneyString, &pos, color );
-	}
+    //Display cash income floating over the blacklotus
+    if (getAutoDepositUpdateModuleData()->m_initialCaptureBonus > 0) {
+        UnicodeString moneyString;
+        moneyString.format(TheGameText->fetch("GUI:AddCash"), getAutoDepositUpdateModuleData()->m_initialCaptureBonus);
+        Coord3D pos;
+        pos.set(*getObject()->getPosition());
+        pos.z += 10.0f;  //add a little z to make it show up above the unit.
+        Color color = player->getPlayerColor() | GameMakeColor(0, 0, 0, 230);
+        TheInGameUI->addFloatingText(moneyString, &pos, color);
+    }
 
-	m_awardInitialCaptureBonus = FALSE;
+    m_awardInitialCaptureBonus = FALSE;
 }
 
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
-UpdateSleepTime AutoDepositUpdate::update()
-{
-	const AutoDepositUpdateModuleData *modData = getAutoDepositUpdateModuleData();
-/// @todo srj use SLEEPY_UPDATE here
-	if( TheGameLogic->getFrame() >= m_depositOnFrame)
-	{
-		if (!m_initialized) {
-			// Note - we have to set these in update, because during load the team is set,
-			// and we don't want to award initial bonus on load.  jba :)
-			m_awardInitialCaptureBonus = TRUE;
-			m_initialized = TRUE;
-		}
-		m_depositOnFrame = TheGameLogic->getFrame() + modData->m_depositFrame;
+UpdateSleepTime AutoDepositUpdate::update() {
+    const AutoDepositUpdateModuleData* modData = getAutoDepositUpdateModuleData();
+    /// @todo srj use SLEEPY_UPDATE here
+    if (TheGameLogic->getFrame() >= m_depositOnFrame) {
+        if (!m_initialized) {
+            // Note - we have to set these in update, because during load the team is set,
+            // and we don't want to award initial bonus on load.  jba :)
+            m_awardInitialCaptureBonus = TRUE;
+            m_initialized = TRUE;
+        }
+        m_depositOnFrame = TheGameLogic->getFrame() + modData->m_depositFrame;
 
-		// GeneralsX @feature fnc12 02/12/2026 The live deposit table's amount of the type (scripts and triggers may change it).
-		const Int income = getIncome();
-		if(getObject()->isNeutralControlled() || income <= 0 )
-			return UPDATE_SLEEP_NONE;
-
-		// makes sure that buildings under construction do not get a bonus CCB
-		if( getObject()->getConstructionPercent() != CONSTRUCTION_COMPLETE )
-			return UPDATE_SLEEP_NONE;
-
-		int moneyAmount = income + getUpgradedSupplyBoost();
-
-		if( modData->m_isActualMoney )
-		{
-			getObject()->getControllingPlayer()->getMoney()->deposit( moneyAmount );
-			getObject()->getControllingPlayer()->getScoreKeeper()->addMoneyEarned( income );
-		}
-
-		if (moneyAmount > 0 && getObject()->isLogicallyVisible())
-		{
-
-      const Object *owner = getObject();
-      if ( owner )
-      {
-
-			  // OY LOOK!  I AM USING LOCAL PLAYER.  Do not put anything other than TheInGameUI->addFloatingText in the block this controls!!!
-			  UnicodeString moneyString;
-			  moneyString.format( TheGameText->fetch( "GUI:AddCash" ), moneyAmount );
-			  Coord3D pos;
-			  pos.set( *getObject()->getPosition() );
-			  pos.z += 10.0f; //add a little z to make it show up above the unit.
-
-        if ( owner->isKindOf( KINDOF_STRUCTURE ) )
-        {
-          Real width = owner->getGeometryInfo().getMajorRadius() * 0.3f;
-          Real depth = owner->getGeometryInfo().getMinorRadius() * 0.3f;
-          pos.x += GameClientRandomValue(-width,width);
-          pos.y += GameClientRandomValue(-depth,depth);
+        // END @feature fnc12 02/12/2026 The live deposit table's amount of the type (scripts and triggers may change it).
+        const Int income = getIncome();
+        if (getObject()->isNeutralControlled() || income <= 0) {
+            return UPDATE_SLEEP_NONE;
         }
 
+        // makes sure that buildings under construction do not get a bonus CCB
+        if (getObject()->getConstructionPercent() != CONSTRUCTION_COMPLETE) {
+            return UPDATE_SLEEP_NONE;
+        }
 
-        Color color = getObject()->getControllingPlayer()->getPlayerColor() | GameMakeColor( 0, 0, 0, 230 );
-			  TheInGameUI->addFloatingText( moneyString, &pos, color );
-      }
-		}
-	}
+        int moneyAmount = income + getUpgradedSupplyBoost();
 
-	return UPDATE_SLEEP_NONE;
+        if (modData->m_isActualMoney) {
+            getObject()->getControllingPlayer()->getMoney()->deposit(moneyAmount);
+            getObject()->getControllingPlayer()->getScoreKeeper()->addMoneyEarned(income);
+        }
+
+        if (moneyAmount > 0 && getObject()->isLogicallyVisible()) {
+
+            const Object* owner = getObject();
+            if (owner) {
+
+                // OY LOOK!  I AM USING LOCAL PLAYER.  Do not put anything other than TheInGameUI->addFloatingText in the block this controls!!!
+                UnicodeString moneyString;
+                moneyString.format(TheGameText->fetch("GUI:AddCash"), moneyAmount);
+                Coord3D pos;
+                pos.set(*getObject()->getPosition());
+                pos.z += 10.0f;  //add a little z to make it show up above the unit.
+
+                if (owner->isKindOf(KINDOF_STRUCTURE)) {
+                    Real width = owner->getGeometryInfo().getMajorRadius() * 0.3f;
+                    Real depth = owner->getGeometryInfo().getMinorRadius() * 0.3f;
+                    pos.x += GameClientRandomValue(-width, width);
+                    pos.y += GameClientRandomValue(-depth, depth);
+                }
+
+                Color color = getObject()->getControllingPlayer()->getPlayerColor() | GameMakeColor(0, 0, 0, 230);
+                TheInGameUI->addFloatingText(moneyString, &pos, color);
+            }
+        }
+    }
+
+    return UPDATE_SLEEP_NONE;
 }
 
 //------------------------------------------------------------------------------------------------
-// GeneralsX @feature fnc12 02/12/2026 The live deposit table's amount of the object's type, whoever owns
+// END @feature fnc12 02/12/2026 The live deposit table's amount of the object's type, whoever owns
 // it (END-TRIGGERS-DESIGN.md 8.2). The table is built at every map load before any object exists, so
 // every type with an AutoDepositUpdate has its entry.
-Int AutoDepositUpdate::getIncome() const
-{
-	const std::optional<Int> amount = TheLiveDepositTable->amountOf(*getObject()->getTemplate());
-	DEBUG_ASSERTCRASH(amount.has_value(), ("AutoDepositUpdate::getIncome - '%s' is not in the live deposit table",
-		getObject()->getTemplate()->getName().str()));
-	return amount.value_or(getAutoDepositUpdateModuleData()->m_depositAmount);
+Int AutoDepositUpdate::getIncome() const {
+    const std::optional<Int> amount = TheLiveDepositTable->amountOf(*getObject()->getTemplate());
+    DEBUG_ASSERTCRASH(amount.has_value(),
+                      ("AutoDepositUpdate::getIncome - '%s' is not in the live deposit table",
+                       getObject()->getTemplate()->getName().str()));
+    return amount.value_or(getAutoDepositUpdateModuleData()->m_depositAmount);
 }
 
 //------------------------------------------------------------------------------------------------
-AutoDepositUpdate *AutoDepositUpdate::findOn( Object *obj )
-{
-	static const NameKeyType key_AutoDepositUpdate = NAMEKEY("AutoDepositUpdate");
-	return obj ? static_cast<AutoDepositUpdate *>(obj->findUpdateModule(key_AutoDepositUpdate)) : nullptr;
+AutoDepositUpdate* AutoDepositUpdate::findOn(Object* obj) {
+    static const NameKeyType key_AutoDepositUpdate = NAMEKEY("AutoDepositUpdate");
+    return obj ? static_cast<AutoDepositUpdate*>(obj->findUpdateModule(key_AutoDepositUpdate)) : nullptr;
 }
 
 //------------------------------------------------------------------------------------------------
-Int AutoDepositUpdate::getUpgradedSupplyBoost() const
-{
-	Player *player = getObject()->getControllingPlayer();
-	if (!player) return 0;
+Int AutoDepositUpdate::getUpgradedSupplyBoost() const {
+    Player* player = getObject()->getControllingPlayer();
+    if (!player) {
+        return 0;
+    }
 
-	// Loop through the upgrade pairs and see if an upgrade is present that adds supply boost
-	// GeneralsX @refactor fnc12 02/12/2026 A range for over references instead of copying each pair.
-	for (const upgradePair &info : getAutoDepositUpdateModuleData()->m_upgradeBoost)
-	{
-		// Check if the player has the desired upgrade. If so return the boost
-		static const UpgradeTemplate *upgradeTemplate = TheUpgradeCenter->findUpgrade( info.type.c_str() );
-		if (player && upgradeTemplate && player->hasUpgradeComplete(upgradeTemplate))
-		{
-			return info.amount;
-		}
-	}
+    // Loop through the upgrade pairs and see if an upgrade is present that adds supply boost
+    // END @refactor fnc12 02/12/2026 A range for over references instead of copying each pair.
+    for (const upgradePair& info: getAutoDepositUpdateModuleData()->m_upgradeBoost) {
+        // Check if the player has the desired upgrade. If so return the boost
+        static const UpgradeTemplate* upgradeTemplate = TheUpgradeCenter->findUpgrade(info.type.c_str());
+        if (player && upgradeTemplate && player->hasUpgradeComplete(upgradeTemplate)) {
+            return info.amount;
+        }
+    }
 
-	return 0;
+    return 0;
 }
 
 // ------------------------------------------------------------------------------------------------
 /** CRC */
 // ------------------------------------------------------------------------------------------------
-void AutoDepositUpdate::crc( Xfer *xfer )
-{
+void AutoDepositUpdate::crc(Xfer* xfer) {
 
-	// extend base class
-	UpdateModule::crc( xfer );
-
+    // extend base class
+    UpdateModule::crc(xfer);
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -263,91 +246,82 @@ void AutoDepositUpdate::crc( Xfer *xfer )
 	* Version Info:
 	* 1: Initial version
 	* 2: m_initialized
-	* 3: GeneralsX @feature fnc12 28/11/2026 the income set by scripts
-	* 4: GeneralsX @feature fnc12 02/12/2026 without them: the income is the live deposit table's
+	* 3: END @feature fnc12 28/11/2026 the income set by scripts
+	* 4: END @feature fnc12 02/12/2026 without them: the income is the live deposit table's
 	*    (LiveDepositTable, saved on its own); a version 3 save's two ints are read and dropped */
 // ------------------------------------------------------------------------------------------------
-void AutoDepositUpdate::xfer( Xfer *xfer )
-{
+void AutoDepositUpdate::xfer(Xfer* xfer) {
 
-	// version
-	XferVersion currentVersion = 4;
-	XferVersion version = currentVersion;
-	xfer->xferVersion( &version, currentVersion );
+    // version
+    XferVersion currentVersion = 4;
+    XferVersion version = currentVersion;
+    xfer->xferVersion(&version, currentVersion);
 
-	// extend base class
-	UpdateModule::xfer( xfer );
+    // extend base class
+    UpdateModule::xfer(xfer);
 
-	// deposit on frame
-	xfer->xferUnsignedInt( &m_depositOnFrame );
+    // deposit on frame
+    xfer->xferUnsignedInt(&m_depositOnFrame);
 
-	// award initial capture bonus
-	xfer->xferBool( &m_awardInitialCaptureBonus );
-	if (version>1) {
-		xfer->xferBool(&m_initialized);
-	}
+    // award initial capture bonus
+    xfer->xferBool(&m_awardInitialCaptureBonus);
+    if (version > 1) {
+        xfer->xferBool(&m_initialized);
+    }
 
-	if (version == 3)
-	{
-		// The per-object income of the 28/11/2026 scripts; the live deposit table replaces it.
-		Int scriptIncomeAmount = -1;
-		Int scriptIncomePercent = 100;
-		xfer->xferInt(&scriptIncomeAmount);
-		xfer->xferInt(&scriptIncomePercent);
-	}
-
+    if (version == 3) {
+        // The per-object income of the 28/11/2026 scripts; the live deposit table replaces it.
+        Int scriptIncomeAmount = -1;
+        Int scriptIncomePercent = 100;
+        xfer->xferInt(&scriptIncomeAmount);
+        xfer->xferInt(&scriptIncomePercent);
+    }
 }
 
 // ------------------------------------------------------------------------------------------------
 /** Load post process */
 // ------------------------------------------------------------------------------------------------
-void AutoDepositUpdate::loadPostProcess()
-{
+void AutoDepositUpdate::loadPostProcess() {
 
-	// extend base class
-	UpdateModule::loadPostProcess();
-
+    // extend base class
+    UpdateModule::loadPostProcess();
 }
 
 // ------------------------------------------------------------------------------------------------
-// GeneralsX @feature fnc12 28/11/2026 AutoDepositIncomeFilter (see AutoDepositUpdate.h)
+// END @feature fnc12 28/11/2026 AutoDepositIncomeFilter (see AutoDepositUpdate.h)
 // ------------------------------------------------------------------------------------------------
-AutoDepositIncomeFilter::AutoDepositIncomeFilter( const AsciiString& objectType ) :
-	m_anyType(objectType.isEmpty())
-{
-	if (m_anyType)
-		return;
-	if (const ObjectTypes *types = TheScriptEngine->getObjectTypes(objectType))
-	{
-		for (size_t i = 0; i < types->getListSize(); ++i)
-		{
-			if (const ThingTemplate *tmpl = TheThingFactory->findTemplate(types->getNthInList(i)))
-				m_templates.push_back(tmpl);
-		}
-	}
-	else if (const ThingTemplate *tmpl = TheThingFactory->findTemplate(objectType))
-	{
-		m_templates.push_back(tmpl);
-	}
+AutoDepositIncomeFilter::AutoDepositIncomeFilter(const AsciiString& objectType) : m_anyType(objectType.isEmpty()) {
+    if (m_anyType) {
+        return;
+    }
+    if (const ObjectTypes* types = TheScriptEngine->getObjectTypes(objectType)) {
+        for (size_t i = 0; i < types->getListSize(); ++i) {
+            if (const ThingTemplate* tmpl = TheThingFactory->findTemplate(types->getNthInList(i))) {
+                m_templates.push_back(tmpl);
+            }
+        }
+    } else if (const ThingTemplate* tmpl = TheThingFactory->findTemplate(objectType)) {
+        m_templates.push_back(tmpl);
+    }
 }
 
 // ------------------------------------------------------------------------------------------------
-AutoDepositUpdate *AutoDepositIncomeFilter::match( Object *obj ) const
-{
-	if (!matchesType(*obj->getTemplate()))
-		return nullptr;
-	return AutoDepositUpdate::findOn(obj);
+AutoDepositUpdate* AutoDepositIncomeFilter::match(Object* obj) const {
+    if (!matchesType(*obj->getTemplate())) {
+        return nullptr;
+    }
+    return AutoDepositUpdate::findOn(obj);
 }
 
 // ------------------------------------------------------------------------------------------------
-Bool AutoDepositIncomeFilter::matchesType( const ThingTemplate &thingTemplate ) const
-{
-	if (m_anyType)
-		return TRUE;
-	for (const ThingTemplate *filterTemplate : m_templates)
-	{
-		if (thingTemplate.isEquivalentTo(filterTemplate))
-			return TRUE;
-	}
-	return FALSE;
+Bool AutoDepositIncomeFilter::matchesType(const ThingTemplate& thingTemplate) const {
+    if (m_anyType) {
+        return TRUE;
+    }
+    for (const ThingTemplate* filterTemplate: m_templates) {
+        if (thingTemplate.isEquivalentTo(filterTemplate)) {
+            return TRUE;
+        }
+    }
+    return FALSE;
 }

@@ -11,7 +11,8 @@ WHAT YOU NEED
 - A 64-bit Linux with Flatpak and OpenGL 3.3 (Mesa or NVIDIA).
   The editor comes as a Flatpak, so it runs on any distribution.
 - Command & Conquer Generals Zero Hour from your own Steam account (app 2732960).
-- END itself (its Flatpak, studio.fnc.END), to play the maps you make.
+- END itself (its Flatpak, studio.fnc.END), to play the maps you make. END's
+  download for Linux has this editor already and installs both.
 
 INSTALL
     tar -xzf END-Editor-{VERSION}-linux-x86_64.tar.gz
@@ -36,7 +37,8 @@ Steam; else choose it with
 Base Generals Folder...
 
 PLAY
-Play (Ctrl+R) starts the END Flatpak on the map you are editing.
+Play (Ctrl+R) starts the END Flatpak on the map you are editing. The map list
+shows END's own maps (Straight to Hormuz and others) of that END.
 
 YOUR MAPS
 Save As puts a map into END's Maps folder, where END lists it:

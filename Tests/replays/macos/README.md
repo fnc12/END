@@ -14,6 +14,10 @@ Why: the original recordings were made by an old macOS build whose float trig
 particle handling differ from the current code, so they desync from frame 100 on.
 They are still needed: `GeneralsReplays/GeneralsXZH/Maps` holds the custom maps.
 
+Re-based again on 17/12/2026 (the owner's Bay of Pigs playtest): a unit on the ground gets hierarchical paths
+(`Pathfinder::processHierarchicalCell`), and updates due in the same frame run in the order of their objects' IDs
+(`GameLogic.cpp`, `isLowerPriority`), so that a game loaded from a save goes on as the saved one did.
+
 `scripts/qa/replays/run-replay-tests-macos.sh` uses a replay here instead of the
 one with the same name in `GeneralsReplays`. Re-base again only after a deliberate
 change of the simulation or of the CRC format: play the replay with

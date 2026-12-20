@@ -16,51 +16,44 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 08/12/2026 One entry of a Valve KeyValues text file (Common/ValveDataNode.h).
+// END @feature fnc12 08/12/2026 One entry of a Valve KeyValues text file (Common/ValveDataNode.h).
 
 #include "Common/ValveDataNode.h"
 
 #include <algorithm>
 #include <cctype>
 
-namespace
-{
-	bool equalsWithoutCase(std::string_view left, std::string_view right)
-	{
-		return left.size() == right.size() && std::equal(left.begin(), left.end(), right.begin(), [](char leftCharacter, char rightCharacter) {
-			return std::tolower(static_cast<unsigned char>(leftCharacter)) == std::tolower(static_cast<unsigned char>(rightCharacter));
-		});
-	}
+namespace {
+    bool equalsWithoutCase(std::string_view left, std::string_view right) {
+        return left.size() == right.size() &&
+               std::equal(left.begin(), left.end(), right.begin(), [](char leftCharacter, char rightCharacter) {
+                   return std::tolower(static_cast<unsigned char>(leftCharacter)) ==
+                          std::tolower(static_cast<unsigned char>(rightCharacter));
+               });
+    }
 
-	const std::vector<ValveDataNode> noChildren;
+    const std::vector<ValveDataNode> noChildren;
 }
 
-const ValveDataNode *ValveDataNode::child(std::string_view childKey) const
-{
-	for (const ValveDataNode &valveDataNode : this->children())
-	{
-		if (equalsWithoutCase(valveDataNode.key, childKey))
-		{
-			return &valveDataNode;
-		}
-	}
-	return nullptr;
+const ValveDataNode* ValveDataNode::child(std::string_view childKey) const {
+    for (const ValveDataNode& valveDataNode: this->children()) {
+        if (equalsWithoutCase(valveDataNode.key, childKey)) {
+            return &valveDataNode;
+        }
+    }
+    return nullptr;
 }
 
-const std::vector<ValveDataNode> &ValveDataNode::children() const
-{
-	if (const std::vector<ValveDataNode> *block = std::get_if<std::vector<ValveDataNode>>(&this->value))
-	{
-		return *block;
-	}
-	return noChildren;
+const std::vector<ValveDataNode>& ValveDataNode::children() const {
+    if (const std::vector<ValveDataNode>* block = std::get_if<std::vector<ValveDataNode>>(&this->value)) {
+        return *block;
+    }
+    return noChildren;
 }
 
-std::optional<std::string_view> ValveDataNode::text() const
-{
-	if (const std::string *string = std::get_if<std::string>(&this->value))
-	{
-		return std::string_view(*string);
-	}
-	return std::nullopt;
+std::optional<std::string_view> ValveDataNode::text() const {
+    if (const std::string* string = std::get_if<std::string>(&this->value)) {
+        return std::string_view(*string);
+    }
+    return std::nullopt;
 }

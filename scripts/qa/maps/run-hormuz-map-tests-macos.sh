@@ -92,20 +92,32 @@ check() {  # description, condition (0 = true)
     if [[ "$2" == 0 ]]; then pass "$1"; else failed "$1"; fi
 }
 
-python3 -I "${HERE}/build_hormuz_map.py" "${CLI}" "${ZH_DATA}" "${GEN_DATA}" "${USER_MAPS}" > "${LOG_DIR}/build.log" 2>&1
+# The map and every test copy of the runs below in one editor session (build_hormuz_map.py --copy: the copies are the
+# files a session of their own makes, one map build instead of thirteen), each copy into a Maps folder of its own.
+TEST_MAPS="${PROFILE}/test-maps"
+COPIES=(--copy "${TEST_MAPS}" "${HERE}/no-shipyard-test.json"
+        --copy "${PROFILE}/town-maps" "${HERE}/town-test.json"
+        --copy "${PROFILE}/tension-maps" "${HERE}/tension-test.json")
+for copy in HormuzFirstShot:first-shot HormuzFirstShotBase:first-shot-base HormuzFirstShotLevel:first-shot-level \
+            HormuzBattleshipArmor:battleship-armor HormuzHunt:hunt HormuzStranded:stranded HormuzFreshHunt:fresh-hunt \
+            HormuzFreshCapture:fresh-capture HormuzCaptureTeam:capture-team; do
+    COPIES+=(--copy "${PROFILE}/${copy%%:*}-maps" "${HERE}/${copy#*:}-test.json")
+done
+"${PROJECT_ROOT}/scripts/ci/run-with-timeout.sh" "${EDITOR_TIMEOUT:-1800}" python3 -I "${HERE}/build_hormuz_map.py" "${CLI}" "${ZH_DATA}" "${GEN_DATA}" "${USER_MAPS}" "${COPIES[@]}" \
+    > "${LOG_DIR}/build.log" 2>&1
 check "the map made with the editor's agent commands" "$([[ -f "${MAP}" ]]; echo $?)"
 [[ -f "${MAP}" ]] || { tail -20 "${LOG_DIR}/build.log"; exit "${fail}"; }
 # The dressing (09/12/2026, the owner: the map looked empty) leaves every start's base area buildable: no object in it
 # that stops a building (only shrubs and what a building clears), the ground under a building's footprint within the
 # game's height rule everywhere near the start and on at least 85 % of the area (check_base_areas.py, through the editor).
-python3 -I "${HERE}/check_base_areas.py" "${CLI}" "${ZH_DATA}" "${GEN_DATA}" "${MAP}" > "${LOG_DIR}/base-areas.log" 2>&1
+"${PROJECT_ROOT}/scripts/ci/run-with-timeout.sh" "${EDITOR_TIMEOUT:-900}" python3 -I "${HERE}/check_base_areas.py" "${CLI}" "${ZH_DATA}" "${GEN_DATA}" "${MAP}" > "${LOG_DIR}/base-areas.log" 2>&1
 check "every start's base area is buildable: nothing in it blocks a building, the ground flat enough (check_base_areas.py)" \
     "$(grep -q '^-- 0 failed$' "${LOG_DIR}/base-areas.log"; echo $?)"
 grep -E "^(objects|FAIL)" "${LOG_DIR}/base-areas.log" | sed 's/^/  /'
 # The owner's playtest of 15/12/2026: a light rectangle with hard edges next to every shipyard, the coast in steps (each
 # beach was a straight ramp with sheer sides and a painted rectangle). Every beach: no sheer side along the ramp's edges,
 # its sand no rectangle (check_beaches.py, through the editor).
-python3 -I "${HERE}/check_beaches.py" "${CLI}" "${ZH_DATA}" "${GEN_DATA}" "${MAP}" > "${LOG_DIR}/beaches.log" 2>&1
+"${PROJECT_ROOT}/scripts/ci/run-with-timeout.sh" "${EDITOR_TIMEOUT:-900}" python3 -I "${HERE}/check_beaches.py" "${CLI}" "${ZH_DATA}" "${GEN_DATA}" "${MAP}" > "${LOG_DIR}/beaches.log" 2>&1
 check "every beach slopes into the coast (no sheer sides) and its sand is no rectangle (check_beaches.py)" \
     "$(grep -q '^-- 0 failed$' "${LOG_DIR}/beaches.log"; echo $?)"
 grep -E "^(PASS|FAIL)" "${LOG_DIR}/beaches.log" | sed 's/^/  /'
@@ -187,7 +199,7 @@ play() {  # name, frames, ai count, seed, extra arguments...
     shift 4
     ( cd "${APP}/Contents/MacOS" && \
       CNC_GENERALS_ZH_PATH="${ZH_DATA}" CNC_GENERALS_PATH="${GEN_DATA}" HOME="${PROFILE}" \
-      perl -e "alarm ${TIMEOUT_SECONDS}; exec @ARGV" ./run.sh -headless -noaudio -testMap "${PLAY_MAP:-${MAP}}" \
+      "${PROJECT_ROOT}/scripts/ci/run-with-timeout.sh" "${TIMEOUT_SECONDS}" ./run.sh -headless -noaudio -testMap "${PLAY_MAP:-${MAP}}" \
           -testMapFrames "${frames}" -testMapSeed "${seed}" -testMapFaction FactionAmerica -testMapStart 1 \
           -testMapAI "${ai}" "$@" ) > "${LOG_DIR}/${name}.log" 2>&1
     echo "exit $?" >> "${LOG_DIR}/${name}.log"
@@ -369,9 +381,6 @@ expect HormuzAI "its infantry got out on the other shore (no land path: they cam
     'held and len([o for o in objects if o["player_name"] == "player1" and other_shore(o) and o["contained"] == "no" and o["template"] in infantry]) >= 1'
 # The computer that loses its shipyards (a test copy of the map whose script destroys the four at 8 minutes, built
 # into another Maps folder): it builds its superweapon (ai_additions.py; the stock scripts fire it when ready).
-TEST_MAPS="${PROFILE}/test-maps"
-python3 -I "${HERE}/build_hormuz_map.py" "${CLI}" "${ZH_DATA}" "${GEN_DATA}" "${TEST_MAPS}" "${HERE}/no-shipyard-test.json" \
-    > "${LOG_DIR}/build-no-shipyard.log" 2>&1
 SUPERWEAPONS="$(python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import ai_additions; print(";".join(sorted(set(ai_additions.SUPERWEAPONS.values()))))' "${PROJECT_ROOT}/scripts/qa/maps/shipyard")"
 # The game finds a map only in the user Maps folder (<name>/<name>.endmap): the copy goes there under a name of its own.
 mkdir -p "${USER_MAPS}/HormuzNoShipyard"
@@ -385,8 +394,6 @@ expect HormuzNoShipyard "its superweapon's countdown is shown, a power with a pu
     'any(l.startswith("TEST_MAP superweapon_timer player=") and " public_timer=yes " in l and l.endswith(" found=yes") for l in lines)'
 # The towns out of the battleship's reach (a test copy: two battleships of the local player on the strait, its Tunnel
 # Network in the north town's square and one on the north shore; the run's Ctrl clicks force the attacks).
-python3 -I "${HERE}/build_hormuz_map.py" "${CLI}" "${ZH_DATA}" "${GEN_DATA}" "${PROFILE}/town-maps" "${HERE}/town-test.json" \
-    > "${LOG_DIR}/build-town.log" 2>&1
 mkdir -p "${USER_MAPS}/HormuzTown"
 cp "${PROFILE}/town-maps/${NAME}/${NAME}.endmap" "${USER_MAPS}/HormuzTown/HormuzTown.endmap"
 PLAY_MAP="${USER_MAPS}/HormuzTown/HormuzTown.endmap" play HormuzTown 1500 1 1 \
@@ -431,8 +438,6 @@ expect HormuzShell "the shore's tunnel took the volley's damage: 3 x 133.333 = 4
     'abs(float([o for o in objects if o["name"] == "ShoreTunnel"][0]["health"]) - 600.0) < 0.1'
 # The tension counts deaths at the shore, not only on the water (a test copy: the local player's ships, shipyard, a Patriot
 # next to it and a Humvee in its base are killed by script at 2 and 3 s; the run ends at 4 s, before Calm first lowers it).
-python3 -I "${HERE}/build_hormuz_map.py" "${CLI}" "${ZH_DATA}" "${GEN_DATA}" "${PROFILE}/tension-maps" "${HERE}/tension-test.json" \
-    > "${LOG_DIR}/build-tension.log" 2>&1
 mkdir -p "${USER_MAPS}/HormuzTension"
 cp "${PROFILE}/tension-maps/${NAME}/${NAME}.endmap" "${USER_MAPS}/HormuzTension/HormuzTension.endmap"
 PLAY_MAP="${USER_MAPS}/HormuzTension/HormuzTension.endmap" play HormuzTension 120 1 1
@@ -443,9 +448,7 @@ expect HormuzTension "the tension rose by 140: 4 ships x 10 on the water, the sh
 # The first shot (the owner's design of 08/12/2026): the first hit between two players in a counted area raises the oil
 # price at once while the tension is at its minimum; not in a main base, not when the tension is already up. Three test
 # copies; each run ends at 4 s, before the first "Oil price" (every 5 s) and the first "Calm" (every 10 s).
-first_shot_map() {  # run name, test scripts
-    python3 -I "${HERE}/build_hormuz_map.py" "${CLI}" "${ZH_DATA}" "${GEN_DATA}" "${PROFILE}/$1-maps" "${HERE}/$2" \
-        > "${LOG_DIR}/build-$1.log" 2>&1
+first_shot_map() {  # run name, test scripts (made with the map at the start: build_hormuz_map.py --copy)
     mkdir -p "${USER_MAPS}/$1"
     cp "${PROFILE}/$1-maps/${NAME}/${NAME}.endmap" "${USER_MAPS}/$1/$1.endmap"
 }
@@ -507,12 +510,15 @@ expect HormuzHunt "Red Guards told to hunt with nothing they can reach stay in t
 first_shot_map HormuzStranded stranded-test.json
 PLAY_MAP="${USER_MAPS}/HormuzStranded/HormuzStranded.endmap" play HormuzStranded 12000 1 1 -testMapStart 3 \
     -testMapFaction FactionAmericaAirForceGeneral -testMapAIStart 1 -testMapAIFaction FactionChinaNukeGeneral \
-    -testMapAIDifficulty easy -testMapListObjects 'Nuke_ChinaInfantryRedguard;EndShipTransport'
+    -testMapAIDifficulty easy -testMapListObjects 'Nuke_ChinaInfantryRedguard;EndShipTransport;EndTechShipyard'
 expect HormuzStranded "the computer's invasions lost their transports on its own shore (2 or more died)" \
     'len([l for l in lines if l.startswith("TEST_MAP object_event event=object.did_die ") and " type=EndShipTransport " in l]) >= 2'
-# The south coast (build_hormuz_map.py's SOUTH_COAST): no Red Guard of the computer within 100 units of it, on land.
-expect HormuzStranded "no Red Guard of the computer stands at the water (all 100 or more inland of the south coast)" \
-    '(lambda coast: [o for o in objects if o["player_name"] == "player1" and o["template"] == "Nuke_ChinaInfantryRedguard"] and all(o["y"] < min(y0 + (y1 - y0) * (o["x"] - x0) / (x1 - x0) for (x0, y0), (x1, y1) in zip(coast, coast[1:]) if x0 <= o["x"] <= x1) - 100 for o in objects if o["player_name"] == "player1" and o["template"] == "Nuke_ChinaInfantryRedguard" and o["contained"] == "no"))([(-400, 1160), (0, 1160), (400, 1150), (800, 1190), (1150, 1250), (1450, 1360), (1750, 1420), (2050, 1360), (2350, 1250), (2700, 1190), (3100, 1150), (3500, 1160), (3900, 1160)])'
+# The south coast (build_hormuz_map.py's SOUTH_COAST): no Red Guard of the computer within 100 units of it, on land,
+# but its shipyard capture team beside a shipyard (within 250, as HormuzCaptureTeam): it captures the shipyard at the
+# shore and stays by it (since 17/12/2026 it walks there on a hierarchical path and stands about 60 units nearer the
+# water, at 2530,1141, than before).
+expect HormuzStranded "no Red Guard of the computer stands at the water (all 100 or more inland of the south coast, but the capture team beside its shipyard)" \
+    '(lambda yards, coast: [o for o in objects if o["player_name"] == "player1" and o["template"] == "Nuke_ChinaInfantryRedguard"] and all(o["y"] < min(y0 + (y1 - y0) * (o["x"] - x0) / (x1 - x0) for (x0, y0), (x1, y1) in zip(coast, coast[1:]) if x0 <= o["x"] <= x1) - 100 or ("END Shipyard Capture" in o["team"] and min(((o["x"] - y["x"]) ** 2 + (o["y"] - y["y"]) ** 2) ** 0.5 for y in yards) < 250) for o in objects if o["player_name"] == "player1" and o["template"] == "Nuke_ChinaInfantryRedguard" and o["contained"] == "no"))(of("EndTechShipyard"), [(-400, 1160), (0, 1160), (400, 1150), (800, 1190), (1150, 1250), (1450, 1360), (1750, 1420), (2050, 1360), (2350, 1250), (2700, 1190), (3100, 1150), (3500, 1160), (3900, 1160)])'
 # The owner's online game of 13/12/2026 (against a Hard China Tank General computer through the bot host): two Red Guards
 # of the computer's shipyard capture team walked to its shore and stood there for the rest of the game. Two causes, a test
 # each. 1. A structure placed or finished a moment ago has no pathfinder zone yet (its cells get one at the next zone

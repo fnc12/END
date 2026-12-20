@@ -69,7 +69,7 @@ class ScriptActions : public ScriptActionsInterface {
     ~ScriptActions() override;
 
   public:
-    // GeneralsX @refactor fnc12 02/12/2026 override without virtual.
+    // END @refactor fnc12 02/12/2026 override without virtual.
     void init() override;  ///< Init
     void reset() override;  ///< Reset
     void update() override;  ///< Update
@@ -242,7 +242,7 @@ class ScriptActions : public ScriptActionsInterface {
     void doDisplayCounter(const AsciiString& counterName, const AsciiString& counterText);
     void doHideCounter(const AsciiString& counterName);
 
-    // GeneralsX @feature fnc12 28/11/2026 Oil derrick income (see ScriptActions.cpp).
+    // END @feature fnc12 28/11/2026 Oil derrick income (see ScriptActions.cpp).
     void doSetOilDerrickIncome(const AsciiString& objectType, Int value, Bool isPercent);
     void doDisplayOilDerrickIncome(const AsciiString& objectType, const AsciiString& label);
     void doHideOilDerrickIncome(const AsciiString& objectType);

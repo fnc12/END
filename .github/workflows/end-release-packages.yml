@@ -1,11 +1,11 @@
 name: END Release Packages
 
-# GeneralsX @build fnc12 08/12/2026 The player packages of one commit for Windows, macOS and Linux, all with the same
+# The player packages of one commit for Windows, macOS and Linux, all with the same
 # version ("END <end-version.txt> (<commit>)"), kept as this run's artifacts with their SHA-256 sums
 # (docs/HOWTO/END-RELEASE.md). Manual only. It publishes nothing: no release, no tag, no upload anywhere else; the
 # owner decides when and where the packages go.
 #
-# GeneralsX @build fnc12 11/12/2026 Windows only now (the owner's decision: GitHub Actions runs no Linux or macOS job).
+# Windows only now (the owner's decision: GitHub Actions runs no Linux or macOS job).
 # The macOS (.dmg, Developer ID, notarized) and Linux (Flatpak) packages are not made here any more; their package
 # check runs in END's own CI (.woodpecker/macos.yaml, "release-package-check"). The maps are built on the gaming PC.
 #
@@ -17,13 +17,15 @@ name: END Release Packages
 #   only once the repository variable SIGNPATH_ORGANIZATION_ID and the secret SIGNPATH_API_TOKEN are set; without
 #   them the package is unsigned. SignPath signs open source builds only when every job before the signing request
 #   ran on a GitHub-hosted runner, so the self-hosted job (maps) waits until it is done.
-# - windows (GitHub-hosted): END-<v>-windows-x86.zip from the signed (or unsigned) runtime.
 # - editor-windows (GitHub-hosted): END-Editor-<v>-windows-x64.zip, the END Editor (Editor/windows/build.ps1:
 #   the C++ core with MSVC x64 and the WPF client published self-contained, no .NET install needed). Not signed yet:
-#   SignPath's artifact configuration signs END.exe only.
+#   SignPath's artifact configuration signs END.exe only. No maps of its own: it lists END's official maps of the game
+#   next to it, or of the one chosen for Play.
+# - windows (GitHub-hosted): END-<v>-windows.zip, the one download: END-<v>\Game with the signed (or unsigned)
+#   runtime and EndMaps.big, END-<v>\Editor with the editor package's folder beside it (it finds that END).
 # - sums: SHA256SUMS.txt over the packages (the game's and the editor's), and one artifact with everything.
 #
-# GeneralsX @build fnc12 14/12/2026 The END Editor's Windows package next to the game's (docs/HOWTO/END-RELEASE.md).
+# The END Editor's Windows package next to the game's (docs/HOWTO/END-RELEASE.md).
 #
 # windows_unsigned_only: a build check of the Windows game and editor alone (version, windows-build, editor-windows):
 # no maps, no signing request, no game package, no sums.
@@ -80,7 +82,9 @@ jobs:
     if: ${{ !cancelled() && needs.version.result == 'success' && !inputs.windows_unsigned_only && github.repository == 'fnc12/END' }}
     # The game data is on the gaming PC (its runner's .env: CNC_GENERALS_ZH_PATH, CNC_GENERALS_PATH).
     runs-on: [self-hosted, windows, gaming-pc]
-    timeout-minutes: 60
+    # 180 minutes since 17/12/2026: Bay of Pigs (6 players, eight shipyards) joined the archive, and at idle priority
+    # beside the owner's game the three maps took more than the hour two used to need (16 minutes for those two).
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v6
         with:
@@ -222,9 +226,9 @@ jobs:
           retention-days: 7
 
   windows:
-    name: Windows x86 (package)
-    needs: [version, windows-build, windows-sign, maps]
-    if: ${{ !cancelled() && needs.windows-build.result == 'success' && needs.maps.result == 'success' && needs.windows-sign.result != 'failure' && needs.windows-sign.result != 'cancelled' }}
+    name: Windows (package, the game and the editor)
+    needs: [version, windows-build, windows-sign, maps, editor-windows]
+    if: ${{ !cancelled() && needs.windows-build.result == 'success' && needs.maps.result == 'success' && needs.editor-windows.result == 'success' && needs.windows-sign.result != 'failure' && needs.windows-sign.result != 'cancelled' }}
     runs-on: windows-2022
     timeout-minutes: 30
     steps:
@@ -250,8 +254,12 @@ jobs:
           } else {
             Write-Output "::warning::END.exe is not signed (SignPath is not configured, or the run packages another commit than it started on)"
           }
+      - uses: actions/download-artifact@v7
+        with:
+          name: package-editor-windows
+          path: editor-dist
       - name: Package
-        run: python -I scripts/release/package_release.py --commit ${{ needs.version.outputs.sha }} windows --game game --end-maps ${{ env.END_MAPS }} --out dist
+        run: python -I scripts/release/package_release.py --commit ${{ needs.version.outputs.sha }} windows --game game --end-maps ${{ env.END_MAPS }} --editor-package editor-dist/END-Editor-${{ needs.version.outputs.version }}-windows-x64.zip --out dist
       - uses: actions/upload-artifact@v7
         with:
           name: package-windows

@@ -26,7 +26,7 @@ class Script;
 class ScriptList;
 class SidesList;
 
-// GeneralsX @bugfix fnc12 15/12/2026 The skirmish music plays the whole match, with short pauses between tracks.
+// END @bugfix fnc12 15/12/2026 The skirmish music plays the whole match, with short pauses between tracks.
 // EA's SkirmishScripts.scb plays each faction's tracks one after another on timers set when a track starts (200 to
 // 230 s, longer than most tracks), with Game_Silent filling the rest after a track has finished: 20 to 40 s of silence
 // between tracks. After the last track it should start again from the first, but the restart waits for the track

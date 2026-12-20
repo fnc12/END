@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @bugfix fnc12 15/12/2026 The alternatives of an "or" prerequisite, each name once
+// END @bugfix fnc12 15/12/2026 The alternatives of an "or" prerequisite, each name once
 // (GameClient/AlternativeRequirementNames.h).
 
 #include "GameClient/AlternativeRequirementNames.h"
@@ -24,8 +24,9 @@
 #include <algorithm>
 
 void AlternativeRequirementNames::add(std::wstring_view displayName) {
-    if (std::find(this->displayNames.begin(), this->displayNames.end(), displayName) != this->displayNames.end())
+    if (std::find(this->displayNames.begin(), this->displayNames.end(), displayName) != this->displayNames.end()) {
         return;
+    }
     this->displayNames.emplace_back(displayName);
 }
 

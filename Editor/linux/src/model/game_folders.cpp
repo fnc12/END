@@ -180,6 +180,14 @@ namespace end_editor::client {
         return !anyArchive;
     }
 
+    std::filesystem::path GameFolders::endNextToEditor(const std::filesystem::path& editorFolder) const {
+        std::error_code error;
+        const auto game = this->flatpak ? this->home / ".local" / "share" / "flatpak" / "app" / "studio.fnc.END" /
+                                              "current" / "active" / "files" / "bin"
+                                        : editorFolder.parent_path() / "Game";
+        return std::filesystem::is_directory(game, error) ? game : std::filesystem::path();
+    }
+
     std::filesystem::path GameFolders::userMapsFolder(const std::filesystem::path& gameDirectory) const {
         // GlobalData's user data folder on Linux: $XDG_DATA_HOME (or ~/.local/share)/GeneralsX/GeneralsZH. In the
         // editor's Flatpak $XDG_DATA_HOME is its own: the game's is the END Flatpak's data folder.

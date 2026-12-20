@@ -16,35 +16,32 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralsX @feature fnc12 10/12/2026 Map links: a link that starts the game skips the intro and the main menu
+// END @feature fnc12 10/12/2026 Map links: a link that starts the game skips the intro and the main menu
 // (Common/MapLinkStartFlow.h).
 
 #include "Common/MapLinkStartFlow.h"
 
-void MapLinkStartFlow::linkArrived()
-{
-	if (!this->mainMenuWasShown)
-		this->coldLinkWaiting = true;
+void MapLinkStartFlow::linkArrived() {
+    if (!this->mainMenuWasShown) {
+        this->coldLinkWaiting = true;
+    }
 }
 
-void MapLinkStartFlow::mainMenuShown()
-{
-	if (!this->coldLinkWaiting)
-		this->mainMenuWasShown = true;
+void MapLinkStartFlow::mainMenuShown() {
+    if (!this->coldLinkWaiting) {
+        this->mainMenuWasShown = true;
+    }
 }
 
-void MapLinkStartFlow::linkFinished()
-{
-	this->coldLinkWaiting = false;
-	this->mainMenuWasShown = true;
+void MapLinkStartFlow::linkFinished() {
+    this->coldLinkWaiting = false;
+    this->mainMenuWasShown = true;
 }
 
-bool MapLinkStartFlow::skipsIntro() const
-{
-	return this->coldLinkWaiting;
+bool MapLinkStartFlow::skipsIntro() const {
+    return this->coldLinkWaiting;
 }
 
-bool MapLinkStartFlow::hidesMainMenu() const
-{
-	return this->coldLinkWaiting;
+bool MapLinkStartFlow::hidesMainMenu() const {
+    return this->coldLinkWaiting;
 }

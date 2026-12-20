@@ -29,6 +29,8 @@ namespace end_editor::ini {
             std::string_view("Prerequisites"),
             std::string_view("AddModule"),
             std::string_view("ReplaceModule"),
+            // END @feature fnc12 17/12/2026 ExtendModule <tag>: fields on top of a Draw module (ThingTemplate.cpp).
+            std::string_view("ExtendModule"),
             std::string_view("InheritableModule"),
             std::string_view("OverrideableByLikeKind"),
             std::string_view("ConditionState"),

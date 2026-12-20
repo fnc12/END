@@ -12,9 +12,14 @@ WHAT YOU NEED
 START
 1. Unzip this folder anywhere, for example to Documents\END.
    Do not put it inside the game's folder.
-2. Double-click END.exe.
+2. Open the Game folder and double-click END.exe.
 3. Windows may say "Windows protected your PC" because END is not signed.
    Click "More info", then "Run anyway". This is asked only once.
+
+THE END EDITOR
+The Editor folder next to Game is the END Editor, to make maps: double-click
+"END Editor.exe" in it. It finds END in the Game folder next to it (its Play
+button and END's own maps), so keep the two folders together.
 
 END finds Zero Hour by itself: the folder the installer wrote in the registry,
 or any Steam library. You do not have to set anything.

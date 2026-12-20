@@ -7,6 +7,7 @@
 #include "temporary_folder.h"
 #include "test_commands.h"
 #include "test_big_writer.h"
+#include "test_fake_game.h"
 #include "test_map_writer.h"
 #include "test_w3d_writer.h"
 
@@ -292,6 +293,188 @@ TEST_CASE("Map scene: terrain, water, objects") {
     CHECK(placedTree.start == 0);
 }
 
+// The owner's playtest bug (19/12/2026): the editor's map list had none of END's official maps
+// ("Straight to Hormuz", "Pripyat V3" in the EndMaps.big of the game), only EA's .map files.
+// The release puts the editor next to the game (END\Game and END\Editor; END.app beside END
+// Editor.app): the client finds that END (end.game) and the core lists the official maps of its
+// EndMaps.big, else those of the game chosen for Play.
+TEST_CASE("EditorCore lists END's official maps of the game next to it and the user's .endmap files") {
+    const TemporaryFolder temporaryFolder("map-official");
+    const auto& folder = temporaryFolder.path();
+    makeMapGameFolder(folder);
+    // The user's maps and END outside the game folder (map.save never writes into it).
+    const TemporaryFolder outsideTemporaryFolder("map-official-outside");
+    const auto& outside = outsideTemporaryFolder.path();
+    const auto userMaps = outside / "User" / "Maps";
+    std::filesystem::create_directories(userMaps);
+    const auto gameFolder = outside / "END" / "Game";
+    std::filesystem::create_directories(gameFolder);
+    std::filesystem::create_directories(outside / "END" / "Editor");
+    const auto endApp = makeFakeGame(gameFolder);
+    // Where the release puts EndMaps.big: next to END.exe, in END.app's Contents/Resources.
+    const auto archiveFolder = [](const std::filesystem::path& app) {
+        const auto folder = std::filesystem::is_directory(app) ? app / "Contents" / "Resources" : app.parent_path();
+        std::filesystem::create_directories(folder);
+        return folder;
+    };
+    const auto dbPath = (folder / "store.sqlite").string();
+    EditorCore core(dbPath);
+    auto reader = makeStorage(dbPath);
+    const auto run = [&] {
+        while (core.hasPendingWork()) {
+            core.update();
+        }
+    };
+    const auto listed = [&](const std::string& name) {
+        using namespace sqlite_orm;
+        const auto rows = reader.get_all<MapListRow>(where(c(&MapListRow::name) == name));
+        return rows.size() == 1 ? rows.front() : MapListRow{};
+    };
+
+    // No END found and no game chosen (not the default one either, on macOS /Applications/END.app).
+    REQUIRE(core.send("play.app\t" + argument(outside / "no game")).empty());
+    REQUIRE(core.send("maps.user\t" + argument(userMaps)).empty());
+    REQUIRE(core.send("game.open\t" + argument(folder)).empty());
+    run();
+    REQUIRE(reader.get<StatusRow>(1).state == "ready");
+    // The client says why the list has none of END's official maps.
+    CHECK(reader.get<StatusRow>(1).endMapsNote.find("END was not found next to the editor") != std::string::npos);
+
+    // An END map, as the editor saves it, to be official and user maps below.
+    REQUIRE(core.send("map.open\tmaps/test map/test map.map").empty());
+    run();
+    REQUIRE(reader.get<MapRow>(1).state == "ready");
+    const auto saved = userMaps / "Bay of Pigs" / "Bay of Pigs.endmap";
+    REQUIRE(core.send("map.save\t" + argument(saved)).empty());
+    run();
+    INFO(reader.get<MapRow>(1).editMessage);
+    REQUIRE(std::filesystem::exists(saved));
+    std::ifstream savedFile(saved, std::ios::binary);
+    const std::string endMap{std::istreambuf_iterator<char>(savedFile), std::istreambuf_iterator<char>()};
+    savedFile.close();
+    writeBig(archiveFolder(endApp) / "EndMaps.big",
+             {{"Maps\\Straight to Hormuz\\Straight to Hormuz.endmap", endMap},
+              {"Maps\\Pripyat V3\\Pripyat V3.endmap", endMap}});
+
+    // END next to the editor, no game chosen: its official maps, and Play starts it.
+    REQUIRE(core.send("play.app\t").empty());
+    REQUIRE(core.send("end.game\t" + argument(endApp)).empty());
+    REQUIRE(core.send("game.open\t" + argument(folder)).empty());
+    run();
+    REQUIRE(reader.get<StatusRow>(1).state == "ready");
+    CHECK(reader.get<StatusRow>(1).endMapsNote.empty());
+    CHECK(reader.get<PlayRow>(1).appResolved == endApp.string());
+    const auto hormuz = listed("Straight to Hormuz");
+    CHECK(hormuz.source == "EndMaps.big");
+    CHECK(hormuz.path == "maps/straight to hormuz/straight to hormuz.endmap");
+    CHECK(listed("Pripyat V3").source == "EndMaps.big");
+    CHECK(listed("Test Map").source == "MapsZH.big");
+    const auto bayOfPigs = listed("Bay of Pigs");
+    CHECK(bayOfPigs.source == "User maps");
+    CHECK(bayOfPigs.path == saved.string());
+    CHECK(reader.count<MapListRow>() == 5);  // with the loose Loose.map
+
+    // An official map opens from the archive.
+    REQUIRE(core.send("map.open\t" + argument(hormuz.path)).empty());
+    run();
+    CHECK(reader.get<MapRow>(1).state == "ready");
+    CHECK(reader.get<MapRow>(1).name == "Straight to Hormuz");
+
+    // One map is one copy, as in WC3's editor: an official map opens read only. Save offers a new
+    // name, and neither Save As nor Save takes an official map's name.
+    CHECK(reader.get<MapRow>(1).savedPath.empty());
+    CHECK(reader.get<MapRow>(1).saveName == "Straight to Hormuz (my edit)");
+    const auto officialCopy = userMaps / "straight to HORMUZ" / "straight to HORMUZ.endmap";
+    REQUIRE(core.send("map.save_as\tstraight to HORMUZ").empty());
+    run();
+    CHECK(reader.get<MapRow>(1).editMessage.find("is one of END's official maps") != std::string::npos);
+    CHECK(reader.get<MapRow>(1).editMessage.find("\"Straight to Hormuz (my edit)\"") != std::string::npos);
+    REQUIRE(core.send("map.save\t" + argument(officialCopy)).empty());
+    run();
+    CHECK(reader.get<MapRow>(1).editMessage.find("is one of END's official maps") != std::string::npos);
+    CHECK_FALSE(std::filesystem::exists(officialCopy.parent_path()));
+    CHECK(reader.get<MapRow>(1).savedPath.empty());
+    // END's map builders (end-editor-cli --build-official-maps) save official maps: the archive
+    // EndMaps.big is made of them. Only that switch lets the save through.
+    {
+        const TemporaryFolder builderTemporaryFolder("map-official-builder");
+        const auto builderDbPath = (builderTemporaryFolder.path() / "store.sqlite").string();
+        EditorCore builderCore(builderDbPath);
+        auto builderReader = makeStorage(builderDbPath);
+        const auto runBuilder = [&] {
+            while (builderCore.hasPendingWork()) {
+                builderCore.update();
+            }
+        };
+        builderCore.allowOfficialMapSaves();
+        REQUIRE(builderCore.send("play.app\t").empty());
+        REQUIRE(builderCore.send("end.game\t" + argument(endApp)).empty());
+        REQUIRE(builderCore.send("game.open\t" + argument(folder)).empty());
+        runBuilder();
+        REQUIRE(builderCore.send("map.open\t" + argument(hormuz.path)).empty());
+        runBuilder();
+        REQUIRE(builderCore.send("map.save\t" + argument(officialCopy)).empty());
+        runBuilder();
+        CHECK(builderReader.get<MapRow>(1).editMessage.starts_with("Saved " + officialCopy.string()));
+        CHECK(std::filesystem::exists(officialCopy));
+        std::filesystem::remove_all(officialCopy.parent_path());
+    }
+    // Under the offered name it is the user's map, saved over from then on: one file.
+    REQUIRE(core.send("map.save_as\tStraight to Hormuz (my edit)").empty());
+    run();
+    const auto myEdit = userMaps / "Straight to Hormuz (my edit)" / "Straight to Hormuz (my edit).endmap";
+    CHECK(reader.get<MapRow>(1).savedPath == myEdit.string());
+    REQUIRE(core.send("map.save\t" + argument(myEdit)).empty());
+    run();
+    CHECK(reader.get<MapRow>(1).editMessage.starts_with("Saved " + myEdit.string()));
+    CHECK(std::distance(std::filesystem::directory_iterator(myEdit.parent_path()),
+                        std::filesystem::directory_iterator()) == 1);
+    // A user map opens as the file it is, and Save writes that file, no copy.
+    REQUIRE(core.send("map.open\t" + argument(saved)).empty());
+    run();
+    CHECK(reader.get<MapRow>(1).savedPath == saved.string());
+    CHECK(reader.get<MapRow>(1).saveName == "Bay of Pigs");
+    REQUIRE(core.send("map.save\t" + argument(saved)).empty());
+    run();
+    CHECK(reader.get<MapRow>(1).editMessage.starts_with("Saved " + saved.string()));
+    CHECK(std::distance(std::filesystem::directory_iterator(saved.parent_path()),
+                        std::filesystem::directory_iterator()) == 1);
+
+    // An old copy of an official map in the user Maps folder (from before the editor refused it):
+    // the list tells the two apart, never two "Pripyat V3".
+    const auto oldCopy = userMaps / "Pripyat V3" / "Pripyat V3.endmap";
+    std::filesystem::create_directories(oldCopy.parent_path());
+    std::filesystem::copy_file(saved, oldCopy);
+    REQUIRE(core.send("maps.user\t" + argument(userMaps)).empty());
+    run();
+    CHECK(listed("Pripyat V3").name.empty());
+    CHECK(listed("Pripyat V3 (Official)").source == "EndMaps.big");
+    CHECK(listed("Pripyat V3 (My map)").path == oldCopy.string());
+    std::filesystem::remove_all(oldCopy.parent_path());
+    std::filesystem::remove_all(myEdit.parent_path());
+    REQUIRE(core.send("maps.user\t" + argument(userMaps)).empty());
+    run();
+
+    // A game chosen for Play: its official maps first, then those of the END next to the editor.
+    const auto otherFolder = outside / "Other END";
+    std::filesystem::create_directories(otherFolder);
+    const auto otherApp = makeFakeGame(otherFolder);
+    writeBig(archiveFolder(otherApp) / "EndMaps.big", {{"Maps\\Pripyat V3\\Pripyat V3.endmap", endMap}});
+    REQUIRE(core.send("play.app\t" + argument(otherApp)).empty());
+    run();
+    CHECK(listed("Pripyat V3").source == "EndMaps.big");
+    CHECK(listed("Straight to Hormuz").source == "EndMaps.big");
+    CHECK(reader.get<StatusRow>(1).endMapsNote.empty());
+
+    // No END next to the editor and a chosen game without EndMaps.big: none, and the note again, at once.
+    REQUIRE(core.send("end.game\t").empty());
+    REQUIRE(core.send("play.app\t" + argument(outside / "no game")).empty());
+    run();
+    CHECK(listed("Straight to Hormuz").name.empty());
+    CHECK(listed("Bay of Pigs").source == "User maps");
+    CHECK_FALSE(reader.get<StatusRow>(1).endMapsNote.empty());
+}
+
 TEST_CASE("EditorCore lists and opens maps") {
     const TemporaryFolder temporaryFolder("map-core");
     const auto& folder = temporaryFolder.path();
@@ -301,6 +484,8 @@ TEST_CASE("EditorCore lists and opens maps") {
     auto reader = makeStorage(dbPath);
 
     CHECK(core.send("map.open\tmaps/test map/test map.map") == "error:no_game");
+    // No game app: the default one (on macOS /Applications/END.app) would add its official maps.
+    REQUIRE(core.send("play.app\t" + argument(folder / "no game")).empty());
     REQUIRE(core.send("game.open\t" + argument(folder)).empty());
     core.update();
     REQUIRE(reader.get<StatusRow>(1).state == "ready");

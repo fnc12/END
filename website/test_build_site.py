@@ -67,6 +67,92 @@ class BuildSiteMapTest(unittest.TestCase):
         # Nothing is written, so publish.sh (set -e) uploads nothing.
         self.assertFalse(os.path.exists(self.out) and os.listdir(self.out))
 
+    def build_maps(self, *map_names):
+        arguments = []
+        for map_name in map_names:
+            map_path = os.path.join(self.folder.name, map_name)
+            write_endmap(map_path)
+            arguments += ["--map", map_path]
+        return subprocess.run([sys.executable, "-I", BUILD_SITE, "--version", "0.1.0", "--out", self.out,
+                               "--no-avatars"] + arguments, capture_output=True, text=True)
+
+    def page(self, *parts):
+        with open(os.path.join(self.out, *parts), encoding="utf-8") as stream:
+            return stream.read()
+
+    def test_pripyat_has_its_download_card_and_its_map_page_with_its_author(self):
+        result = self.build_maps(MAP_SOURCE, "Pripyat V3.endmap")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("map      ready  Straight to Hormuz.endmap", result.stdout)
+        self.assertIn("pripyat  ready  Pripyat V3.endmap", result.stdout)
+        self.assertIn("page     ready  map/fnc12/pripyat-v3/", result.stdout)
+        sums = self.page("download", "files", "END-0.1.0-SHA256SUMS.txt")
+        self.assertIn("  Straight to Hormuz.endmap\n", sums)
+        self.assertIn("  Pripyat V3.endmap\n", sums)
+        folder = os.path.join(self.out, "map", "fnc12", "pripyat-v3")
+        with open(os.path.join(folder, "map.json"), encoding="utf-8") as stream:
+            manifest = json.load(stream)
+        self.assertEqual((manifest["file"], manifest["install_name"]), ("pripyat-v3.endmap", "Pripyat V3"))
+        self.assertTrue(os.path.isfile(os.path.join(folder, "pripyat-v3.endmap")))
+        for page, author, hormuz_author in ((("map", "fnc12", "pripyat-v3", "index.html"), "Map by belzebubukas", "Map by fnc12"),
+                                            (("ru", "map", "fnc12", "pripyat-v3", "index.html"), "Автор карты: belzebubukas",
+                                             "Автор карты: fnc12")):
+            text = self.page(*page)
+            self.assertIn(author, text)
+            self.assertIn('href="endrts://map/fnc12/pripyat-v3"', text)
+            self.assertIn("data-open-fallback hidden", text)
+            self.assertIn('src="/map-open.js', text)
+            hormuz = self.page(*(page[:-2] + ("hormuz", "index.html")))
+            self.assertIn(hormuz_author, hormuz)
+        for page, prefix in (("download/index.html", ""), ("ru/download/index.html", "/ru")):
+            text = self.page(page)
+            self.assertIn('href="/download/files/Pripyat%20V3.endmap"', text, page)
+            self.assertIn('href="/download/files/Straight%20to%20Hormuz.endmap"', text, page)
+            self.assertIn('href="%s/map/fnc12/hormuz/"' % prefix, text, page)
+            self.assertIn('href="%s/map/fnc12/pripyat-v3/"' % prefix, text, page)
+            self.assertIn('class="card map-card ready"', text, page)
+            self.assertNotIn('class="card map-card soon"', text, page)
+
+    def test_every_map_picture_has_the_width_and_height_of_its_file(self):
+        # 16/12/2026: Pripyat V3, wider than tall, was shown squashed into a square (a 128 x 128 box for its preview).
+        result = self.build_maps(MAP_SOURCE, "Pripyat V3.endmap")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        picture = re.compile(r'<img src="(/img/[^"?]+)(?:\?v=[0-9a-f]+)?" width="(\d+)" height="(\d+)"')
+        for page in (("map", "fnc12", "pripyat-v3", "index.html"), ("ru", "map", "fnc12", "pripyat-v3", "index.html"),
+                     ("map", "fnc12", "hormuz", "index.html"), ("ru", "map", "fnc12", "hormuz", "index.html")):
+            text = self.page(*page)
+            figures = text[text.index('<div class="map-pictures">'):text.index('<div class="map-actions">')]
+            found = picture.findall(figures)
+            self.assertEqual(len(found), 2, page)
+            self.assertEqual(len(re.findall(r"<img ", figures)), 2, page)
+            for link, width, height in found:
+                path = os.path.join(build_site.SOURCE, link.lstrip("/"))
+                self.assertEqual(build_site.image_size(path), (int(width), int(height)), (page, link))
+        # Pripyat V3's whole map is wider than tall, as in the game (260 x 200 playable samples); its main picture is
+        # a screenshot of the game.
+        whole_map = os.path.join(build_site.SOURCE, "img", "pripyat-whole-map.jpg")
+        width, height = build_site.image_size(whole_map)
+        self.assertEqual((width, round(width * 200 / 260)), (width, height))
+        self.assertGreaterEqual(width, 1024)
+        self.assertEqual(build_site.image_size(os.path.join(build_site.SOURCE, "img", "pripyat-city.jpg")), (1600, 900))
+
+    def test_the_map_pictures_keep_their_shape_in_the_stylesheet(self):
+        with open(os.path.join(build_site.SOURCE, "style.css"), encoding="utf-8") as stream:
+            css = stream.read()
+        rules = re.findall(r"\.map-pictures[^{]*\{[^}]*\}", css)
+        self.assertTrue(any("object-fit: contain" in rule and "height: auto" in rule for rule in rules), rules)
+        for rule in rules:
+            self.assertNotIn("aspect-ratio", rule)
+            self.assertNotIn("pixelated", rule)
+
+    def test_without_pripyat_its_card_says_coming_soon(self):
+        result = self.build_maps(MAP_SOURCE)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("pripyat  soon   Pripyat V3.endmap", result.stdout)
+        self.assertIn("page     soon   map/fnc12/pripyat-v3/", result.stdout)
+        self.assertNotIn("Pripyat V3.endmap", self.page("download", "files", "END-0.1.0-SHA256SUMS.txt"))
+        self.assertIn('class="card map-card soon"', self.page("download", "index.html"))
+
 
 sys.path.insert(0, HERE)
 import build_site  # noqa: E402
@@ -376,7 +462,7 @@ class BuiltSiteTest(unittest.TestCase):
                 self.assertTrue(source.startswith("/") and not source.startswith("//"), "%s: %s" % (page, source))
                 self.assertTrue(os.path.isfile(os.path.join(self.out, source.split("?")[0].lstrip("/"))), "%s: %s" % (page, source))
 
-    def test_patreon_and_github_links_go_through_the_counted_go_addresses(self):
+    def test_outbound_links_go_through_the_counted_go_addresses(self):
         # The server answers /go/<name> with a 302 and counts the click (end-server deploy/Caddyfile); deeper
         # GitHub links (a file, a compare) stay direct.
         go_links = set()
@@ -384,11 +470,29 @@ class BuiltSiteTest(unittest.TestCase):
             for anchor in Tags(text).all("a"):
                 href = anchor.get("href", "")
                 self.assertFalse(href.startswith("https://www.patreon.com"), "%s: %s" % (page, href))
+                self.assertFalse(href.startswith("https://discord.gg"), "%s: %s" % (page, href))
                 self.assertNotIn(href.rstrip("/"), ("https://github.com/fnc12/END", "http://github.com/fnc12/END"),
                                  page)
                 if href.startswith("/go/"):
                     go_links.add(href)
-        self.assertEqual(go_links, {"/go/github", "/go/patreon"})
+        self.assertEqual(go_links, {"/go/" + name for name, _ in load_build_site().SOCIAL_LINKS})
+
+    def test_every_page_links_every_social_page_with_its_icon(self):
+        # The row of {{socials}}: every page (the 404 page and the map pages too) links all of them, each with
+        # its own icon from the site.
+        expected = [("/go/" + name, "/img/social/%s.svg" % name, label) for name, label in load_build_site().SOCIAL_LINKS]
+        for page, text in self.pages.items():
+            row = text[text.index('<ul class="socials">'):]
+            row = row[:row.index("</ul>")]
+            found = []
+            for item in row.split("<li>")[1:]:
+                anchor = Tags(item).all("a")[0]
+                image = Tags(item).all("img")[0]
+                label = item[item.index(">", item.index("<img")) + 1:item.index("</a>")]
+                found.append((anchor["href"], image["src"].split("?")[0], label))
+                self.assertTrue(os.path.isfile(os.path.join(self.out, image["src"].split("?")[0].lstrip("/"))),
+                                "%s: %s" % (page, image["src"]))
+            self.assertEqual(found, expected, page)
 
     def test_every_page_shows_the_shield_icon(self):
         # Browsers, Google and YouTube's link cards take the icon from these links; the files must be on the site.
@@ -576,12 +680,20 @@ class BuiltSiteTest(unittest.TestCase):
     def test_the_next_release_notes_stay_off_the_site(self):
         # The notes of a release not out yet wait in the changelog sources between "<!-- unreleased" and "-->".
         sources = [os.path.join(HERE, "src", "changelog", "index.html"), os.path.join(HERE, "src", "ru", "changelog", "index.html")]
+        # The block's own lines, whatever it holds now (a fixed sentence went stale once its release was out: 16/12/2026,
+        # the update notice's note of 0.1.5).
+        waiting = []
         for source in sources:
             with open(source, encoding="utf-8") as stream:
-                self.assertLessEqual(stream.read().count("<!-- unreleased"), 1, source)
+                text = stream.read()
+            self.assertLessEqual(text.count("<!-- unreleased"), 1, source)
+            block = re.search(r"<!-- unreleased\n(.*?)\n-->", text, re.S)
+            if block:
+                waiting += [line.strip() for line in block.group(1).split("\n") if len(line.strip()) > 20]
         for page, text in self.pages.items():
             self.assertNotIn("<!-- unreleased", text, page)
-            self.assertNotIn("tells you in the main menu when a new version", text, page)
+            for line in waiting:
+                self.assertNotIn(line, text, page)
 
     def test_the_language_switcher_leads_to_the_same_page_in_the_other_language(self):
         twins = {"index.html": "ru/index.html", "editor/index.html": "ru/editor/index.html",

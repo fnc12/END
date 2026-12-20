@@ -200,7 +200,7 @@ th { color: var(--muted); font-weight: 600; }
 .hero h1.page-title { font-size: clamp(34px, 7vw, 52px); letter-spacing: 0.02em; }
 .after-table { margin-top: 14px; }
 .sums-note { font-size: 15px; }
-.map-card .map-card-note { margin: 8px 0 0; }
+.map-card .map-card-note, .map-card .map-card-page { margin: 8px 0 0; }
 .map-card .map-card-button { display: block; }
 .map-card .map-card-sha { margin-top: 10px; }
 .map-card .map-card-where { margin: 6px 0 0; }
@@ -219,7 +219,11 @@ th { color: var(--muted); font-weight: 600; }
 	align-items: start;
 	margin: 22px 0;
 }
-.map-pictures .minimap img { image-rendering: pixelated; aspect-ratio: 1; }
+/* Every map picture keeps its own shape: its width and height attributes are its file's (build_site.py image_size), the
+   height follows the width and object-fit: contain never stretches it into another box (16/12/2026: Pripyat V3, wider
+   than tall, was shown squashed into a square). A picture smaller than its column keeps its own size, not a blurry zoom. */
+.map-pictures img { width: auto; max-width: 100%; height: auto; object-fit: contain; }
+.map-pictures .minimap img { width: 100%; }
 .map-actions {
 	background: var(--panel);
 	border: 1px solid var(--line);
@@ -235,6 +239,9 @@ th { color: var(--muted); font-weight: 600; }
 	padding: 16px 20px;
 }
 .map-actions .download-link { margin: 12px 0 0; font-size: 15px; }
+/* map-open.js shows it when a click of the button opened nothing (END not installed). */
+.map-actions .open-fallback { margin: 10px 0 0; text-align: center; font-size: 15px; }
+.map-actions .open-fallback[hidden], .map-page.soon .open-fallback { display: none; }
 .map-actions .sha { display: block; color: var(--muted); font-size: 12px; margin-top: 4px; overflow-wrap: anywhere; }
 .map-actions .sha code { font-size: 12px; }
 .map-actions .soon-note {
@@ -253,6 +260,28 @@ th { color: var(--muted); font-weight: 600; }
 /* Footer */
 .foot { border-top: 1px solid var(--line); padding: 26px 0 40px; color: var(--muted); font-size: 14px; }
 .foot p { margin: 0 0 8px; }
+
+/* The project's pages elsewhere ({{socials}}, build_site.py): a row of icon buttons with the names. */
+.socials { list-style: none; display: flex; flex-wrap: wrap; gap: 10px; padding: 0; margin: 0 0 14px; }
+.socials li { margin: 0; }
+.socials a {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	padding: 7px 12px;
+	border: 1px solid var(--line);
+	border-radius: 6px;
+	background: var(--panel);
+	color: var(--text);
+	font-size: 15px;
+	text-decoration: none;
+}
+.socials a:hover { border-color: var(--muted); color: var(--text); }
+.socials img { width: 20px; height: 20px; flex: none; }
+.foot .socials { gap: 6px; margin-bottom: 16px; }
+.foot .socials a { gap: 6px; padding: 4px 8px; font-size: 14px; color: var(--muted); }
+.foot .socials a:hover { color: var(--text); }
+.foot .socials img { width: 16px; height: 16px; }
 
 @media (max-width: 820px) {
 	.features, .downloads { grid-template-columns: 1fr; }
