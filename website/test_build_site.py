@@ -81,7 +81,7 @@ class BuildSiteMapTest(unittest.TestCase):
             return stream.read()
 
     def test_pripyat_has_its_download_card_and_its_map_page_with_its_author(self):
-        result = self.build_maps(MAP_SOURCE, "Pripyat V3.endmap")
+        result = self.build_maps(MAP_SOURCE, "Pripyat V3.endmap", "Bay of Pigs.endmap")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("map      ready  Straight to Hormuz.endmap", result.stdout)
         self.assertIn("pripyat  ready  Pripyat V3.endmap", result.stdout)
@@ -113,13 +113,41 @@ class BuildSiteMapTest(unittest.TestCase):
             self.assertIn('class="card map-card ready"', text, page)
             self.assertNotIn('class="card map-card soon"', text, page)
 
+    def test_bay_of_pigs_has_its_download_card_and_its_map_page(self):
+        # 20/12/2026: Bay of Pigs shipped with END 0.1.6 without a page or a card on the download page.
+        result = self.build_maps(MAP_SOURCE, "Pripyat V3.endmap", "Bay of Pigs.endmap")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("bay_of_pigs ready  Bay of Pigs.endmap", result.stdout)
+        self.assertIn("page     ready  map/fnc12/bay-of-pigs/", result.stdout)
+        self.assertIn("  Bay of Pigs.endmap\n", self.page("download", "files", "END-0.1.0-SHA256SUMS.txt"))
+        folder = os.path.join(self.out, "map", "fnc12", "bay-of-pigs")
+        with open(os.path.join(folder, "map.json"), encoding="utf-8") as stream:
+            manifest = json.load(stream)
+        self.assertEqual((manifest["file"], manifest["install_name"]), ("bay-of-pigs.endmap", "Bay of Pigs"))
+        self.assertTrue(os.path.isfile(os.path.join(folder, "bay-of-pigs.endmap")))
+        for page, author in ((("map", "fnc12", "bay-of-pigs", "index.html"), "Map by fnc12"),
+                             (("ru", "map", "fnc12", "bay-of-pigs", "index.html"), "Автор карты: fnc12")):
+            text = self.page(*page)
+            self.assertIn(author, text)
+            self.assertIn('href="endrts://map/fnc12/bay-of-pigs"', text)
+        for page, prefix in (("download/index.html", ""), ("ru/download/index.html", "/ru")):
+            text = self.page(page)
+            self.assertIn('href="/download/files/Bay%20of%20Pigs.endmap"', text, page)
+            self.assertIn('href="%s/map/fnc12/bay-of-pigs/"' % prefix, text, page)
+        # The whole map is square (600 x 600 playable samples); the main picture is the map's middle, 1600 x 900.
+        self.assertEqual(build_site.image_size(os.path.join(build_site.SOURCE, "img", "bay-of-pigs-whole-map.jpg")),
+                         (1024, 1024))
+        self.assertEqual(build_site.image_size(os.path.join(build_site.SOURCE, "img", "bay-of-pigs-centre.jpg")),
+                         (1600, 900))
+
     def test_every_map_picture_has_the_width_and_height_of_its_file(self):
         # 16/12/2026: Pripyat V3, wider than tall, was shown squashed into a square (a 128 x 128 box for its preview).
         result = self.build_maps(MAP_SOURCE, "Pripyat V3.endmap")
         self.assertEqual(result.returncode, 0, result.stderr)
         picture = re.compile(r'<img src="(/img/[^"?]+)(?:\?v=[0-9a-f]+)?" width="(\d+)" height="(\d+)"')
         for page in (("map", "fnc12", "pripyat-v3", "index.html"), ("ru", "map", "fnc12", "pripyat-v3", "index.html"),
-                     ("map", "fnc12", "hormuz", "index.html"), ("ru", "map", "fnc12", "hormuz", "index.html")):
+                     ("map", "fnc12", "hormuz", "index.html"), ("ru", "map", "fnc12", "hormuz", "index.html"),
+                     ("map", "fnc12", "bay-of-pigs", "index.html"), ("ru", "map", "fnc12", "bay-of-pigs", "index.html")):
             text = self.page(*page)
             figures = text[text.index('<div class="map-pictures">'):text.index('<div class="map-actions">')]
             found = picture.findall(figures)
@@ -149,6 +177,8 @@ class BuildSiteMapTest(unittest.TestCase):
         result = self.build_maps(MAP_SOURCE)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("pripyat  soon   Pripyat V3.endmap", result.stdout)
+        self.assertIn("bay_of_pigs soon   Bay of Pigs.endmap", result.stdout)
+        self.assertIn("page     soon   map/fnc12/bay-of-pigs/", result.stdout)
         self.assertIn("page     soon   map/fnc12/pripyat-v3/", result.stdout)
         self.assertNotIn("Pripyat V3.endmap", self.page("download", "files", "END-0.1.0-SHA256SUMS.txt"))
         self.assertIn('class="card map-card soon"', self.page("download", "index.html"))

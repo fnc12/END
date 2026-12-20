@@ -4,7 +4,8 @@
 # site's folder (no sudo).
 #
 #   website/publish.sh --version 0.1.0 --release <dist> --map "<.../Straight to Hormuz.endmap>" [--dry-run]
-#   website/publish.sh --version 0.1.5 --release <dist> --map "<.../Straight to Hormuz.endmap>" --map "<.../Pripyat V3.endmap>"
+#   website/publish.sh --version 0.1.6 --release <dist> --map "<.../Straight to Hormuz.endmap>" --map "<.../Pripyat V3.endmap>" \
+#       --map "<.../Bay of Pigs.endmap>"
 #   website/publish.sh --version 0.1.0                      # pages only, every download "Coming soon"
 #
 # <dist> is the folder of scripts/release/package_release.py: END-<version>-*.zip/.dmg/.tar.gz and SHA256SUMS.txt.
@@ -39,7 +40,7 @@ while [ $# -gt 0 ]; do
 		--release) RELEASE="$2"; shift 2 ;;
 		--map) MAPS+=("$2"); shift 2 ;;
 		--dry-run) DRY_RUN=1; shift ;;
-		-h|--help) sed -n '2,19p' "$0"; exit 0 ;;
+		-h|--help) sed -n '2,20p' "$0"; exit 0 ;;
 		*) echo "publish.sh: unknown argument $1" >&2; exit 2 ;;
 	esac
 done

@@ -1,0 +1,18 @@
+{
+	"title": "Bay of Pigs",
+	"version": "3",
+	"install_name": "Bay of Pigs",
+	"source": "Bay of Pigs.endmap",
+	"screenshot": "/img/bay-of-pigs-centre.jpg",
+	"whole_map": "/img/bay-of-pigs-whole-map.jpg",
+	"en": {
+		"summary": "A 6-player island map: three bases on each half, a city in the middle, eight tech shipyards on the coasts and derricks that pay a fixed $200.",
+		"screenshot_alt": "The middle of Bay of Pigs in the END Editor: two tech shipyards with red cranes on the bays at both sides, a monument and two reinforcement pads between palm trees, city plateaus behind",
+		"description": "<p>Six players on one island, three bases on each half. A city stands in the middle, on plateaus with ramps, and bays reach deep into the land between the bases.</p><p>Eight tech shipyards stand on the coasts: capture one and build ships. A destroyed shipyard cannot be rebuilt. Every oil derrick pays a fixed $200. The computer players build and use ships too.</p><p>Bay of Pigs is also bundled with END 0.1.6: it is on the END Maps tab of the game's map list.</p>"
+	},
+	"ru": {
+		"summary": "Остров на 6 игроков: по три базы на каждой половине, город посередине, восемь технических верфей на берегах и вышки, которые дают фиксированные $200.",
+		"screenshot_alt": "Середина карты Bay of Pigs в END Editor: по бокам две технические верфи с красными кранами в бухтах, между пальмами памятник и две площадки подкреплений, позади городские плато",
+		"description": "<p>«Залив Свиней»: шесть игроков на одном острове, по три базы на каждой половине. Посередине город на плато с пандусами, а между базами глубоко в сушу заходят бухты.</p><p>На берегах стоят восемь технических верфей: захватите верфь и стройте корабли. Разрушенную верфь не отстроить заново. Каждая нефтяная вышка приносит фиксированные $200. Компьютерные игроки тоже строят корабли и воюют ими.</p><p>Bay of Pigs также входит в END 0.1.6: она есть в списке карт игры, на вкладке END Maps («Карты END» в русской версии).</p>"
+	}
+}

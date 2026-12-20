@@ -79,10 +79,11 @@ SOURCE = os.path.join(HERE, "src")
 FILES_PATH = "download/files"
 FILES_URL = "/" + FILES_PATH + "/"
 # END @feature fnc12 16/12/2026 The maps of the download pages, each a card of its own: (field key, file name).
-# Since END 0.1.5 also Pripyat V3, the community map shipped with the game.
+# Since END 0.1.5 also Pripyat V3, the community map shipped with the game; since 0.1.6 Bay of Pigs.
 DOWNLOAD_MAPS = (
     ("map", "Straight to Hormuz.endmap"),
     ("pripyat", "Pripyat V3.endmap"),
+    ("bay_of_pigs", "Bay of Pigs.endmap"),
 )
 DOWNLOAD_MAP_KEYS = tuple(key for key, _ in DOWNLOAD_MAPS)
 # Each system's package names, the first the current form: a release folder may hold an older form (0.1.0 shipped the
