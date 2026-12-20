@@ -31,6 +31,8 @@
 // Need fprintf for debug logging
 #include <stdio.h>
 
+#include <memory>
+
 #include "Common/SubsystemInterface.h"
 #include "Common/GameType.h"
 #include "Common/OSDisplay.h"
@@ -39,6 +41,7 @@
 class AudioManager;
 class GameLogic;
 class GameClient;
+class GameStateFoldersImpl;
 class MessageStream;  ///< @todo Create a MessageStreamInterface abstract class
 class FileSystem;
 class Keyboard;
@@ -124,6 +127,10 @@ class GameEngine : public SubsystemInterface {
     Bool m_quitting;  ///< true when we need to quit the game
     Bool m_isActive;  ///< app has OS focus.
     Bool isInitializedForMapListsOnly = FALSE;
+
+    // The folders GameState saves to; it gets them in its constructor and they outlive it (the subsystems are
+    // deleted in the destructor's body).
+    std::unique_ptr<GameStateFoldersImpl> gameStateFoldersImpl;
 };
 
 inline void GameEngine::setQuitting(Bool quitting) {

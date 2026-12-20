@@ -49,6 +49,8 @@ set(GAMEENGINE_SRC
 #    Include/Common/GameSounds.h
     Include/Common/GameSpyMiscPreferences.h
     Include/Common/GameState.h
+    Include/Common/GameStateFolders.h
+    Include/Common/GameStateFoldersImpl.h
     Include/Common/GameStateMap.h
 #    Include/Common/GameType.h
     Include/Common/Geometry.h
@@ -662,6 +664,7 @@ set(GAMEENGINE_SRC
 #    Source/Common/System/RAMFile.cpp
     Source/Common/System/registry.cpp
     Source/Common/System/SaveGame/GameState.cpp
+    Source/Common/System/SaveGame/GameStateFoldersImpl.cpp
     Source/Common/System/SaveGame/GameStateMap.cpp
 #    Source/Common/System/Snapshot.cpp
     Source/Common/System/StackDump.cpp

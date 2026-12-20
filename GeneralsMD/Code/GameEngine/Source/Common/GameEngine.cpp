@@ -58,6 +58,7 @@
 #include "Common/ModuleFactory.h"
 #include "Common/Debug.h"
 #include "Common/GameState.h"
+#include "Common/GameStateFoldersImpl.h"
 #include "Common/Science.h"
 #include "Common/FunctionLexicon.h"
 #include "Common/CommandLine.h"
@@ -888,9 +889,11 @@ void GameEngine::init() {
         TheMetaMap->verifyMetaMap();
 
         initSubsystem(TheActionManager, "TheActionManager", MSGNEW("GameEngineSubsystem") ActionManager(), nullptr);
-        // GameStateMap is no subsystem (its init, reset and update were empty) and no
-        // global: GameState owns it.
-        initSubsystem(TheGameState, "TheGameState", MSGNEW("GameEngineSubsystem") GameState, nullptr);
+        this->gameStateFoldersImpl = std::make_unique<GameStateFoldersImpl>();
+        initSubsystem(TheGameState,
+                      "TheGameState",
+                      MSGNEW("GameEngineSubsystem") GameState(*this->gameStateFoldersImpl),
+                      nullptr);
 
 #if defined(SAGE_USE_GAMESPY)
         // Create the interface for sending game results

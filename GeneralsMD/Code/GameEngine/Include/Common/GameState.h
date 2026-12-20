@@ -48,6 +48,7 @@
 #endif
 
 // FORWARD REFERENCES /////////////////////////////////////////////////////////////////////////////
+class GameStateFolders;
 class GameWindow;
 class WindowLayout;
 
@@ -142,7 +143,8 @@ enum SnapshotType CPP_11( : Int){SNAPSHOT_SAVELOAD, SNAPSHOT_DEEPCRC_LOGICONLY, 
 class GameState : public SubsystemInterface, public Snapshot {
 
   public:
-    GameState();
+    // The folders it saves to and makes map paths portable against; they must outlive this object.
+    explicit GameState(const GameStateFolders& gameStateFolders);
     ~GameState() override;
 
     // subsystem interface
@@ -233,8 +235,9 @@ class GameState : public SubsystemInterface, public Snapshot {
 
     Bool m_isInLoadGame;  // Brutal hack to allow bone pos validation while loading games
 
-    // The map chunk of the save file, owned here (it was the global TheGameStateMap;
-    // GameState was its only user).
+    const GameStateFolders& gameStateFolders;
+
+    // The map chunk of the save file, owned here (GameState is its only user).
     GameStateMap gameStateMap;
 
     // True once init() ran, i.e. for the engine's GameState only: its destructor then

@@ -36,11 +36,11 @@
 #include "socket_compat.h"  // CreateDirectory stub for Linux
 #endif
 #include "Common/file.h"
-#include "Common/FileSystem.h"
 #include "Lib/PathUtil.h"
 #include "Common/FramePacer.h"
 #include "Common/GameEngine.h"
 #include "Common/GameState.h"
+#include "Common/GameStateFolders.h"
 #include "Common/GameStateMap.h"
 #include "Common/LatchRestore.h"
 #include "Common/MapObject.h"
@@ -263,7 +263,7 @@ UnicodeString getUnicodeTimeBuffer(SYSTEMTIME timeVal) {
 }
 
 // ------------------------------------------------------------------------------------------------
-GameState::GameState() {
+GameState::GameState(const GameStateFolders& gameStateFolders) : gameStateFolders(gameStateFolders) {
 
     m_availableGames = nullptr;
     m_isInLoadGame = FALSE;
@@ -796,14 +796,7 @@ void GameState::loadQueuedSaveGame() {
 
 //-------------------------------------------------------------------------------------------------
 AsciiString GameState::getSaveDirectory() const {
-    AsciiString tmp = TheGlobalData->getPath_UserData();
-    // Use POSIX separator on non-Windows so saves are created inside a real Save directory.
-#ifdef _WIN32
-    tmp.concat("Save\\");
-#else
-    tmp.concat("Save/");
-#endif
-    return tmp;
+    return this->gameStateFolders.getSaveDirectory();
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -824,7 +817,7 @@ AsciiString GameState::getSaveGamePathForRead(const AsciiString& filenameOrPath)
 
 //-------------------------------------------------------------------------------------------------
 Bool GameState::isInSaveDirectory(const AsciiString& path) const {
-    return FileSystem::isPathInDirectory(path, getSaveDirectory());
+    return this->gameStateFolders.isPathInDirectory(path, getSaveDirectory());
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -891,10 +884,10 @@ AsciiString GameState::realMapPathToPortableMapPath(const AsciiString& in) const
     if (in.startsWithNoCase(getSaveDirectory())) {
         prefix = PORTABLE_SAVE;
         prefix.concat(getMapLeafName(in));
-    } else if (in.startsWithNoCase(TheMapCache->getMapDir())) {
+    } else if (in.startsWithNoCase(this->gameStateFolders.getMapDirectory())) {
         prefix = PORTABLE_MAPS;
         prefix.concat(getMapLeafAndDirName(in));
-    } else if (in.startsWithNoCase(TheMapCache->getUserMapDir())) {
+    } else if (in.startsWithNoCase(this->gameStateFolders.getUserMapDirectory())) {
         prefix = PORTABLE_USER_MAPS;
         prefix.concat(getMapLeafAndDirName(in));
     } else {
@@ -922,13 +915,13 @@ AsciiString GameState::portableMapPathToRealMapPath(const AsciiString& in) const
         prefix.concat(getMapLeafName(in));
     } else if (in.startsWithNoCase(PORTABLE_MAPS)) {
         // the map dir DOES NOT end with "\\", must add it
-        prefix = TheMapCache->getMapDir();
+        prefix = this->gameStateFolders.getMapDirectory();
         prefix.concat(getNativePathSeparator());
         containingBasePath = prefix;
         prefix.concat(getMapLeafAndDirName(in));
     } else if (in.startsWithNoCase(PORTABLE_USER_MAPS)) {
         // the map dir DOES NOT end with "\\", must add it
-        prefix = TheMapCache->getUserMapDir();
+        prefix = this->gameStateFolders.getUserMapDirectory();
         prefix.concat(getNativePathSeparator());
         containingBasePath = prefix;
         prefix.concat(getMapLeafAndDirName(in));
@@ -938,7 +931,7 @@ AsciiString GameState::portableMapPathToRealMapPath(const AsciiString& in) const
         return AsciiString::TheEmptyString;
     }
 
-    if (!FileSystem::isPathInDirectory(prefix, containingBasePath)) {
+    if (!this->gameStateFolders.isPathInDirectory(prefix, containingBasePath)) {
         DEBUG_LOG(("Normalized file path for '%s' was outside the expected base path of '%s'.",
                    prefix.str(),
                    containingBasePath.str()));
@@ -1033,7 +1026,7 @@ void GameState::getSaveGameInfoFromFile(AsciiString filename, SaveGameInfo* save
 
             // is this the block of game info data
             if (stricmp(token.str(), GAME_STATE_BLOCK_STRING) == 0) {
-                GameState tempGameState;
+                GameState tempGameState(this->gameStateFolders);
 
                 // parse this data
                 try {
