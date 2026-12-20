@@ -109,6 +109,7 @@ void XferLoad::close()
 	// close the file
 	fclose( m_fileFP );
 	m_fileFP = nullptr;
+	this->blockEnds.clear();
 
 	// erase the filename
 	m_identifier.clear();
@@ -135,16 +136,43 @@ Int XferLoad::beginBlock()
 
 	}
 
+	// remember where the block ends, for endBlock
+	this->blockEnds.push_back( ftell( m_fileFP ) + blockSize );
+
 	// return the block size
 	return blockSize;
 
 }
 
 // ------------------------------------------------------------------------------------------------
-/** End block ... this does nothing when reading */
+/** End block: go on from the end of the block, also when its reader stopped before it */
 // ------------------------------------------------------------------------------------------------
 void XferLoad::endBlock()
 {
+
+	// sanity
+	DEBUG_ASSERTCRASH( m_fileFP != nullptr, ("Xfer end block - file pointer for '%s' is null",
+										 m_identifier.str()) );
+
+	const long position = ftell( m_fileFP );
+
+	// A block skipped whole with skip() (an unknown block, object or module) is never ended: it ends before the
+	// current position, so it is dropped here.
+	while( !this->blockEnds.empty() && this->blockEnds.back() < position )
+	{
+		this->blockEnds.pop_back();
+	}
+	if( this->blockEnds.empty() )
+	{
+		return;
+	}
+
+	const long blockEnd = this->blockEnds.back();
+	this->blockEnds.pop_back();
+	if( blockEnd > position && fseek( m_fileFP, blockEnd, SEEK_SET ) != 0 )
+	{
+		throw XFER_SKIP_ERROR;
+	}
 
 }
 
@@ -228,7 +256,7 @@ void XferLoad::xferUnicodeString( UnicodeString *unicodeStringData )
 	const Int MAX_XFER_LOAD_STRING_BUFFER = 1024;
 	static WideChar buffer[ MAX_XFER_LOAD_STRING_BUFFER ];
 
-	// GeneralsX @bugfix alviss7 22/11/2026 Reads unicode strings as 2 byte UTF-16 code units
+	// Reads unicode strings as 2 byte UTF-16 code units
 	// instead of the native WideChar. wchar_t is 2 bytes on Windows but 4 bytes on Linux and macOS,
 	// so reading sizeof( WideChar ) consumed twice the bytes the string occupies, which truncated
 	// the text to every second character and desynchronized every following read in the file.

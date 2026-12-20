@@ -46,72 +46,72 @@ class W3DTerrainVisual : public TerrainVisual {
 
   public:
     W3DTerrainVisual();
-    virtual ~W3DTerrainVisual() override;
+    ~W3DTerrainVisual() override;
 
-    virtual void init() override;
-    virtual void reset() override;
-    virtual void update() override;
+    void init() override;
+    void reset() override;
+    void update() override;
 
-    virtual Bool load(AsciiString filename) override;
+    Bool load(AsciiString filename) override;
 
-    virtual void getTerrainColorAt(Real x, Real y, RGBColor* pColor) override;
+    void getTerrainColorAt(Real x, Real y, RGBColor* pColor) override;
 
     /// get the terrain tile type at the world location in the (x,y) plane ignoring Z
-    virtual TerrainType* getTerrainTile(Real x, Real y) override;
+    TerrainType* getTerrainTile(Real x, Real y) override;
 
     /** intersect the ray with the terrain, if a hit occurs TRUE is returned
 	and the result point on the terrain is returned in "result" */
-    virtual Bool intersectTerrain(Coord3D* rayStart, Coord3D* rayEnd, Coord3D* result) override;
+    Bool intersectTerrain(Coord3D* rayStart, Coord3D* rayEnd, Coord3D* result) override;
 
     //
     // water methods
     //
     /// enable/disable the water grid
-    virtual void enableWaterGrid(Bool enable) override;
+    void enableWaterGrid(Bool enable) override;
     /// set min/max height values allowed in water grid pointed to by waterTable
-    virtual void setWaterGridHeightClamps(const WaterHandle* waterTable, Real minZ, Real maxZ) override;
+    void setWaterGridHeightClamps(const WaterHandle* waterTable, Real minZ, Real maxZ) override;
     /// adjust fallof parameters for grid change method
-    virtual void setWaterAttenuationFactors(const WaterHandle* waterTable, Real a, Real b, Real c, Real range) override;
+    void setWaterAttenuationFactors(const WaterHandle* waterTable, Real a, Real b, Real c, Real range) override;
     /// set the water table position and orientation in world space
-    virtual void setWaterTransform(const WaterHandle* waterTable, Real angle, Real x, Real y, Real z) override;
-    virtual void setWaterTransform(const Matrix3D* transform) override;
-    virtual void getWaterTransform(const WaterHandle* waterTable, Matrix3D* transform) override;
+    void setWaterTransform(const WaterHandle* waterTable, Real angle, Real x, Real y, Real z) override;
+    void setWaterTransform(const Matrix3D* transform) override;
+    void getWaterTransform(const WaterHandle* waterTable, Matrix3D* transform) override;
     /// water grid resolution spacing
     virtual void
     setWaterGridResolution(const WaterHandle* waterTable, Real gridCellsX, Real gridCellsY, Real cellSize) override;
     virtual void
     getWaterGridResolution(const WaterHandle* waterTable, Real* gridCellsX, Real* gridCellsY, Real* cellSize) override;
     /// adjust the water grid in world coords by the delta
-    virtual void changeWaterHeight(Real x, Real y, Real delta) override;
+    void changeWaterHeight(Real x, Real y, Real delta) override;
     /// adjust the velocity at a water grid point corresponding to the world x,y
-    virtual void addWaterVelocity(Real worldX, Real worldY, Real velocity, Real preferredHeight) override;
-    virtual Bool getWaterGridHeight(Real worldX, Real worldY, Real* height) override;
+    void addWaterVelocity(Real worldX, Real worldY, Real velocity, Real preferredHeight) override;
+    Bool getWaterGridHeight(Real worldX, Real worldY, Real* height) override;
 
-    virtual void setTerrainTracksDetail() override;
-    virtual void setShoreLineDetail() override;
-
-    /// Add a bib at location.
-    virtual void addFactionBib(Object* factionBuilding, Bool highlight, Real extra = 0) override;
-    /// Remove a bib.
-    virtual void removeFactionBib(Object* factionBuilding) override;
+    void setTerrainTracksDetail() override;
+    void setShoreLineDetail() override;
 
     /// Add a bib at location.
-    virtual void addFactionBibDrawable(Drawable* factionBuilding, Bool highlight, Real extra = 0) override;
+    void addFactionBib(Object* factionBuilding, Bool highlight, Real extra = 0) override;
     /// Remove a bib.
-    virtual void removeFactionBibDrawable(Drawable* factionBuilding) override;
+    void removeFactionBib(Object* factionBuilding) override;
 
-    virtual void removeAllBibs() override;
-    virtual void removeBibHighlighting() override;
+    /// Add a bib at location.
+    void addFactionBibDrawable(Drawable* factionBuilding, Bool highlight, Real extra = 0) override;
+    /// Remove a bib.
+    void removeFactionBibDrawable(Drawable* factionBuilding) override;
 
-    virtual void addProp(const ThingTemplate* tt, const Coord3D* pos, Real angle) override;
+    void removeAllBibs() override;
+    void removeBibHighlighting() override;
 
-    virtual void removeTreesAndPropsForConstruction(const Coord3D* pos, const GeometryInfo& geom, Real angle) override;
+    void addProp(const ThingTemplate* tt, const Coord3D* pos, Real angle) override;
+
+    void removeTreesAndPropsForConstruction(const Coord3D* pos, const GeometryInfo& geom, Real angle) override;
 
     //
     // Modify height.
     //
-    virtual void setRawMapHeight(const ICoord2D* gridPos, Int height) override;
-    virtual Int getRawMapHeight(const ICoord2D* gridPos) override;
+    void setRawMapHeight(const ICoord2D* gridPos, Int height) override;
+    Int getRawMapHeight(const ICoord2D* gridPos) override;
 
     /// Replace the skybox texture
     virtual void replaceSkyboxTextures(const AsciiString* oldTexName[NumSkyboxTextures],
@@ -123,11 +123,11 @@ class W3DTerrainVisual : public TerrainVisual {
 #ifdef DO_SEISMIC_SIMULATIONS
     virtual void addSeismicSimulation(const SeismicSimulationNode& sim);
 #endif
-    virtual WorldHeightMap* getLogicHeightMap() override {
+    WorldHeightMap* getLogicHeightMap() override {
         return m_logicHeightMap;
     };
-    virtual Bool getMisplacedRoadSegments(Int* segments, Int* misplaced, Real* farthest) override;
-    virtual WorldHeightMap* getClientHeightMap() override {
+    Bool getMisplacedRoadSegments(Int* segments, Int* misplaced, Real* farthest) override;
+    WorldHeightMap* getClientHeightMap() override {
 #ifdef DO_SEISMIC_SIMULATIONS
         return m_clientHeightMap;
 #else
@@ -140,10 +140,9 @@ class W3DTerrainVisual : public TerrainVisual {
 
   protected:
     // snapshot methods
-    virtual Bool isXferEnabled() const override;
-    virtual void crc(Xfer* xfer) override;
-    virtual void xfer(Xfer* xfer) override;
-    virtual void loadPostProcess() override;
+    void crc(Xfer* xfer) override;
+    void xfer(Xfer* xfer) override;
+    void loadPostProcess() override;
 
 #ifdef DO_SEISMIC_SIMULATIONS
     ////////////////////////////////////////////////////
@@ -172,6 +171,6 @@ class W3DTerrainVisual : public TerrainVisual {
     AsciiString m_currentSkyboxTexNames[NumSkyboxTextures];  ///<store current texture names applied to skybox.
     AsciiString m_initialSkyboxTexNames[NumSkyboxTextures];  ///<store starting texture/default skybox textures.
 
-    // END @bugfix fnc12 11/12/2026 The water, tracks, smudges and snow across a device reset, with or without terrain.
+    // The water, tracks, smudges and snow across a device reset, with or without terrain.
     W3DTerrainVisualResetHook terrainVisualResetHook;
 };
