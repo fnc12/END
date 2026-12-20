@@ -504,31 +504,30 @@ void GameEngine::init() {
             if (!TheLocalFileSystem->doesFileExist(sagePatchPath.str())) {
                 FILE* sagePatchFile = fopen(sagePatchPath.str(), "w");
                 if (sagePatchFile) {
-                    fprintf(
-                        sagePatchFile,
-                        "; -----------------------------------------------------------------------------\n"
-                        "; SagePatch - Casual QoL overrides for GeneralsX\n"
-                        ";\n"
-                        "; Loaded by the engine after the BIG-archived Data/INI/GameData.ini, so values here\n"
-                        "; override (not append to) the originals. A loose Data/INI/GameData.ini that you author\n"
-                        "; yourself is applied after this file and therefore still wins over it.\n"
-                        "; -----------------------------------------------------------------------------\n"
-                        "\n"
-                        "GameData\n"
-                        "  ; Slightly higher than vanilla (310); further out without seeing past the map border.\n"
-                        "  MaxCameraHeight = 350.0\n"
-                        "  ; Slightly lower than vanilla (120) so casual zoom-in feels useful.\n"
-                        "  MinCameraHeight = 100.0\n"
-                        "  ; Still soft-disabled so the user can push past max without a hard clamp.\n"
-                        "  EnforceMaxCameraHeight = No\n"
-                        "  ; Keyboard scroll - vanilla 0.5 is sluggish, double it.\n"
-                        "  KeyboardScrollSpeedFactor = 1.0\n"
-                        "  ; ~5%% more terrain drawn at max zoom to fix terrain pop-in.\n"
-                        "  TerrainDrawDistanceScale = 1.05\n"
-                        // Default render FPS limit to 60 FPS in SagePatch.ini
-                        "  UseFPSLimit = Yes\n"
-                        "  FramesPerSecondLimit = 60\n"
-                        "End\n");
+                    fprintf(sagePatchFile,
+                            "; -----------------------------------------------------------------------------\n"
+                            "; SagePatch - Casual QoL overrides for GeneralsX\n"
+                            ";\n"
+                            "; Loaded by the engine after the BIG-archived Data/INI/GameData.ini, so values here\n"
+                            "; override (not append to) the originals. A loose Data/INI/GameData.ini that you author\n"
+                            "; yourself is applied after this file and therefore still wins over it.\n"
+                            "; -----------------------------------------------------------------------------\n"
+                            "\n"
+                            "GameData\n"
+                            "  ; Slightly higher than vanilla (310); further out without seeing past the map border.\n"
+                            "  MaxCameraHeight = 350.0\n"
+                            "  ; Slightly lower than vanilla (120) so casual zoom-in feels useful.\n"
+                            "  MinCameraHeight = 100.0\n"
+                            "  ; Still soft-disabled so the user can push past max without a hard clamp.\n"
+                            "  EnforceMaxCameraHeight = No\n"
+                            "  ; Keyboard scroll - vanilla 0.5 is sluggish, double it.\n"
+                            "  KeyboardScrollSpeedFactor = 1.0\n"
+                            "  ; ~5%% more terrain drawn at max zoom to fix terrain pop-in.\n"
+                            "  TerrainDrawDistanceScale = 1.05\n"
+                            // Default render FPS limit to 60 FPS in SagePatch.ini
+                            "  UseFPSLimit = Yes\n"
+                            "  FramesPerSecondLimit = 60\n"
+                            "End\n");
                     fclose(sagePatchFile);
                 }
             }
@@ -1260,8 +1259,7 @@ void GameEngine::executeFrame() {
             try {
                 // compute a frame
                 update();
-            }
-            catch (const INIException& e) {
+            } catch (const INIException& e) {
                 // Release CRASH doesn't return, so don't worry about executing additional code.
                 if (e.mFailureMessage) {
                     RELEASE_CRASH((e.mFailureMessage));

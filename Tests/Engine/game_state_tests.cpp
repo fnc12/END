@@ -36,7 +36,8 @@ TEST_CASE("GameState tells a file in its save folder from one outside it", "[eng
 
     CHECK(gameState.isInSaveDirectory(FakeGameStateFolders::nativePath({"userdata", "save", "00000001.sav"})));
     CHECK_FALSE(gameState.isInSaveDirectory(FakeGameStateFolders::nativePath({"maps", "alpine", "alpine.map"})));
-    CHECK_FALSE(gameState.isInSaveDirectory(FakeGameStateFolders::nativePath({"userdata", "save", "..", "options.ini"})));
+    CHECK_FALSE(
+        gameState.isInSaveDirectory(FakeGameStateFolders::nativePath({"userdata", "save", "..", "options.ini"})));
 }
 
 TEST_CASE("A map in the save folder has a portable path under save and back", "[engine][gamestate]") {
