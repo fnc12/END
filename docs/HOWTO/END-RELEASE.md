@@ -45,7 +45,14 @@ Since END 0.1.5 (the owner's decision of 16/12/2026):
 5. The changelog's "Commits of X.Y.Z" link ends at the release commit (`build_site.py` takes `latest.json`'s
    `commit` from it); when it can only be written after the merge, that fix goes into `dev` by a pull request.
    Publish (`website/publish.sh --release dist`).
-6. Never push to `master` directly, never move or delete a release tag.
+6. Deploy the release's commit to the bot pool, or the online lobby shows its players no bot rooms:
+   [END-BOT-POOL.md](END-BOT-POOL.md), "On every release" (the Linux build of the release commit, packed with the
+   release's own `EndMaps.big`, `deploy-bot-runtime.sh`).
+7. Upload the release to END's ModDB page, the same 6 files as on endrts.com: the game and the editor for Windows,
+   macOS and Linux (`END-<v>-windows.zip`, `END-<v>-macos-arm64.dmg`, `END-<v>-linux-x86_64.tar.gz`,
+   `END-Editor-<v>-windows-x64.zip`, `END-Editor-<v>-macos-arm64.dmg`, `END-Editor-<v>-linux-x86_64.tar.gz`), each in
+   the category Full Version and with the mod's logo (ModDB requires it).
+8. Never push to `master` directly, never move or delete a release tag.
 
 ## What a player gets
 
