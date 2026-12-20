@@ -40,37 +40,32 @@ class Snapshot;
 
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
-class XferLoad : public Xfer
-{
+class XferLoad : public Xfer {
 
-public:
+  public:
+    XferLoad();
+    ~XferLoad() override;
 
-	XferLoad();
-	~XferLoad() override;
+    void open(AsciiString identifier) override;  ///< open file for writing
+    void close() override;  ///< close file
+    Int beginBlock() override;  ///< read the block size and remember where the block ends
+    void endBlock() override;  ///< go to the end of the block, past what its reader left unread
+    void skip(Int dataSize) override;  ///< skip forward dataSize bytes in file
 
-	void open( AsciiString identifier ) override;				///< open file for writing
-	void close() override;													///< close file
-	Int beginBlock() override;														///< read the block size and remember where the block ends
-	void endBlock() override;											///< go to the end of the block, past what its reader left unread
-	void skip( Int dataSize ) override;									///< skip forward dataSize bytes in file
+    void xferSnapshot(Snapshot* snapshot) override;  ///< entry point for xfering a snapshot
 
-	void xferSnapshot( Snapshot *snapshot ) override;		///< entry point for xfering a snapshot
+    // xfer methods
+    void xferAsciiString(AsciiString* asciiStringData) override;  ///< xfer ascii string (need our own)
+    void xferUnicodeString(UnicodeString* unicodeStringData) override;  ///< xfer unicode string (need our own);
 
-	// xfer methods
-	void xferAsciiString( AsciiString *asciiStringData ) override;  ///< xfer ascii string (need our own)
-	void xferUnicodeString( UnicodeString *unicodeStringData ) override;	///< xfer unicode string (need our own);
+  protected:
+    void xferImplementation(void* data, Int dataSize) override;  ///< the xfer implementation
 
-protected:
+    FILE* m_fileFP;  ///< pointer to file
 
-	void xferImplementation( void *data, Int dataSize ) override;		///< the xfer implementation
-
-	FILE * m_fileFP;																					///< pointer to file
-
-private:
-
-	/// The file positions where the blocks begun with beginBlock end, the innermost last. A reader may read only the
-	/// start of its block (a headless game reads only the logic part of the terrain visual's block): endBlock goes on
-	/// from the block's end, so the next block is read from its start.
-	std::vector<long> blockEnds;
-
+  private:
+    /// The file positions where the blocks begun with beginBlock end, the innermost last. A reader may read only the
+    /// start of its block (a headless game reads only the logic part of the terrain visual's block): endBlock goes on
+    /// from the block's end, so the next block is read from its start.
+    std::vector<long> blockEnds;
 };

@@ -1106,7 +1106,8 @@ void W3DTerrainVisual::xfer(Xfer* xfer) {
         if (gridEnabled) {
             // The water grid's data comes before the heights and a headless game has no water grid to read it
             // into: the map's own heights stay.
-            DEBUG_LOG(("W3DTerrainVisual::xfer - a headless game cannot read the water grid, the heights are not loaded"));
+            DEBUG_LOG(
+                ("W3DTerrainVisual::xfer - a headless game cannot read the water grid, the heights are not loaded"));
             return;
         }
     } else {

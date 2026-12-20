@@ -28,7 +28,7 @@
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 
 // USER INCLUDES //////////////////////////////////////////////////////////////////////////////////
-#include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
+#include "PreRTS.h"  // This must go first in EVERY cpp file in the GameEngine
 #include "Common/Debug.h"
 #include "Common/GameState.h"
 #include "Common/Snapshot.h"
@@ -36,283 +36,233 @@
 
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
-XferLoad::XferLoad()
-{
+XferLoad::XferLoad() {
 
-	m_xferMode = XFER_LOAD;
-	m_fileFP = nullptr;
-
+    m_xferMode = XFER_LOAD;
+    m_fileFP = nullptr;
 }
 
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
-XferLoad::~XferLoad()
-{
+XferLoad::~XferLoad() {
 
-	// warn the user if a file was left open
-	if( m_fileFP != nullptr )
-	{
+    // warn the user if a file was left open
+    if (m_fileFP != nullptr) {
 
-		DEBUG_CRASH(( "Warning: Xfer file '%s' was left open", m_identifier.str() ));
-		close();
-
-	}
-
+        DEBUG_CRASH(("Warning: Xfer file '%s' was left open", m_identifier.str()));
+        close();
+    }
 }
 
 //-------------------------------------------------------------------------------------------------
 /** Open file 'identifier' for reading */
 //-------------------------------------------------------------------------------------------------
-void XferLoad::open( AsciiString identifier )
-{
+void XferLoad::open(AsciiString identifier) {
 
-	// sanity, check to see if we're already open
-	if( m_fileFP != nullptr )
-	{
+    // sanity, check to see if we're already open
+    if (m_fileFP != nullptr) {
 
-		DEBUG_CRASH(( "Cannot open file '%s' cause we've already got '%s' open",
-									identifier.str(), m_identifier.str() ));
-		throw XFER_FILE_ALREADY_OPEN;
+        DEBUG_CRASH(("Cannot open file '%s' cause we've already got '%s' open", identifier.str(), m_identifier.str()));
+        throw XFER_FILE_ALREADY_OPEN;
+    }
 
-	}
+    // call base class
+    Xfer::open(identifier);
 
-	// call base class
-	Xfer::open( identifier );
+    // open the file
+    m_fileFP = fopen(identifier.str(), "rb");
+    if (m_fileFP == nullptr) {
 
-	// open the file
-	m_fileFP = fopen( identifier.str(), "rb" );
-	if( m_fileFP == nullptr )
-	{
-
-		DEBUG_CRASH(( "File '%s' not found", identifier.str() ));
-		throw XFER_FILE_NOT_FOUND;
-
-	}
-
+        DEBUG_CRASH(("File '%s' not found", identifier.str()));
+        throw XFER_FILE_NOT_FOUND;
+    }
 }
 
 //-------------------------------------------------------------------------------------------------
 /** Close our current file */
 //-------------------------------------------------------------------------------------------------
-void XferLoad::close()
-{
+void XferLoad::close() {
 
-	// sanity, if we don't have an open file we can do nothing
-	if( m_fileFP == nullptr )
-	{
+    // sanity, if we don't have an open file we can do nothing
+    if (m_fileFP == nullptr) {
 
-		DEBUG_CRASH(( "Xfer close called, but no file was open" ));
-		throw XFER_FILE_NOT_OPEN;
+        DEBUG_CRASH(("Xfer close called, but no file was open"));
+        throw XFER_FILE_NOT_OPEN;
+    }
 
-	}
+    // close the file
+    fclose(m_fileFP);
+    m_fileFP = nullptr;
+    this->blockEnds.clear();
 
-	// close the file
-	fclose( m_fileFP );
-	m_fileFP = nullptr;
-	this->blockEnds.clear();
-
-	// erase the filename
-	m_identifier.clear();
-
+    // erase the filename
+    m_identifier.clear();
 }
 
 //-------------------------------------------------------------------------------------------------
 /** Read a block size descriptor from the file at the current position */
 //-------------------------------------------------------------------------------------------------
-Int XferLoad::beginBlock()
-{
+Int XferLoad::beginBlock() {
 
-	// sanity
-	DEBUG_ASSERTCRASH( m_fileFP != nullptr, ("Xfer begin block - file pointer for '%s' is null",
-										 m_identifier.str()) );
+    // sanity
+    DEBUG_ASSERTCRASH(m_fileFP != nullptr, ("Xfer begin block - file pointer for '%s' is null", m_identifier.str()));
 
-	// read block size
-	XferBlockSize blockSize;
-	if( fread( &blockSize, sizeof( XferBlockSize ), 1, m_fileFP ) != 1 )
-	{
+    // read block size
+    XferBlockSize blockSize;
+    if (fread(&blockSize, sizeof(XferBlockSize), 1, m_fileFP) != 1) {
 
-		DEBUG_CRASH(( "Xfer - Error reading block size for '%s'", m_identifier.str() ));
-		return 0;
+        DEBUG_CRASH(("Xfer - Error reading block size for '%s'", m_identifier.str()));
+        return 0;
+    }
 
-	}
+    // remember where the block ends, for endBlock
+    this->blockEnds.push_back(ftell(m_fileFP) + blockSize);
 
-	// remember where the block ends, for endBlock
-	this->blockEnds.push_back( ftell( m_fileFP ) + blockSize );
-
-	// return the block size
-	return blockSize;
-
+    // return the block size
+    return blockSize;
 }
 
 // ------------------------------------------------------------------------------------------------
 /** End block: go on from the end of the block, also when its reader stopped before it */
 // ------------------------------------------------------------------------------------------------
-void XferLoad::endBlock()
-{
+void XferLoad::endBlock() {
 
-	// sanity
-	DEBUG_ASSERTCRASH( m_fileFP != nullptr, ("Xfer end block - file pointer for '%s' is null",
-										 m_identifier.str()) );
+    // sanity
+    DEBUG_ASSERTCRASH(m_fileFP != nullptr, ("Xfer end block - file pointer for '%s' is null", m_identifier.str()));
 
-	const long position = ftell( m_fileFP );
+    const long position = ftell(m_fileFP);
 
-	// A block skipped whole with skip() (an unknown block, object or module) is never ended: it ends before the
-	// current position, so it is dropped here.
-	while( !this->blockEnds.empty() && this->blockEnds.back() < position )
-	{
-		this->blockEnds.pop_back();
-	}
-	if( this->blockEnds.empty() )
-	{
-		return;
-	}
+    // A block skipped whole with skip() (an unknown block, object or module) is never ended: it ends before the
+    // current position, so it is dropped here.
+    while (!this->blockEnds.empty() && this->blockEnds.back() < position) {
+        this->blockEnds.pop_back();
+    }
+    if (this->blockEnds.empty()) {
+        return;
+    }
 
-	const long blockEnd = this->blockEnds.back();
-	this->blockEnds.pop_back();
-	if( blockEnd > position && fseek( m_fileFP, blockEnd, SEEK_SET ) != 0 )
-	{
-		throw XFER_SKIP_ERROR;
-	}
-
+    const long blockEnd = this->blockEnds.back();
+    this->blockEnds.pop_back();
+    if (blockEnd > position && fseek(m_fileFP, blockEnd, SEEK_SET) != 0) {
+        throw XFER_SKIP_ERROR;
+    }
 }
 
 //-------------------------------------------------------------------------------------------------
 /** Skip forward 'dataSize' bytes in the file */
 //-------------------------------------------------------------------------------------------------
-void XferLoad::skip( Int dataSize )
-{
+void XferLoad::skip(Int dataSize) {
 
-	// sanity
-	DEBUG_ASSERTCRASH( m_fileFP != nullptr, ("XferLoad::skip - file pointer for '%s' is null",
-										 m_identifier.str()) );
+    // sanity
+    DEBUG_ASSERTCRASH(m_fileFP != nullptr, ("XferLoad::skip - file pointer for '%s' is null", m_identifier.str()));
 
-	// sanity
-	DEBUG_ASSERTCRASH( dataSize >=0, ("XferLoad::skip - dataSize '%d' must be greater than 0",
-										 dataSize) );
+    // sanity
+    DEBUG_ASSERTCRASH(dataSize >= 0, ("XferLoad::skip - dataSize '%d' must be greater than 0", dataSize));
 
-	// skip datasize in the file from the current position
-	if( fseek( m_fileFP, dataSize, SEEK_CUR ) != 0 )
-		throw XFER_SKIP_ERROR;
-
+    // skip datasize in the file from the current position
+    if (fseek(m_fileFP, dataSize, SEEK_CUR) != 0) {
+        throw XFER_SKIP_ERROR;
+    }
 }
 
 // ------------------------------------------------------------------------------------------------
 /** Entry point for xfering a snapshot */
 // ------------------------------------------------------------------------------------------------
-void XferLoad::xferSnapshot( Snapshot *snapshot )
-{
+void XferLoad::xferSnapshot(Snapshot* snapshot) {
 
-	if( snapshot == nullptr )
-	{
+    if (snapshot == nullptr) {
 
-		DEBUG_CRASH(( "XferLoad::xferSnapshot - Invalid parameters" ));
-		throw XFER_INVALID_PARAMETERS;
+        DEBUG_CRASH(("XferLoad::xferSnapshot - Invalid parameters"));
+        throw XFER_INVALID_PARAMETERS;
+    }
 
-	}
+    // run the xfer function of the snapshot
+    snapshot->xfer(this);
 
-	// run the xfer function of the snapshot
-	snapshot->xfer( this );
-
-	// add this snapshot to the game state for later post processing if not restricted
-	if( BitIsSet( getOptions(), XO_NO_POST_PROCESSING ) == FALSE )
-		TheGameState->addPostProcessSnapshot( snapshot );
-
+    // add this snapshot to the game state for later post processing if not restricted
+    if (BitIsSet(getOptions(), XO_NO_POST_PROCESSING) == FALSE) {
+        TheGameState->addPostProcessSnapshot(snapshot);
+    }
 }
 
 // ------------------------------------------------------------------------------------------------
 /** Read string from file and store in ascii string */
 // ------------------------------------------------------------------------------------------------
-void XferLoad::xferAsciiString( AsciiString *asciiStringData )
-{
+void XferLoad::xferAsciiString(AsciiString* asciiStringData) {
 
-	// read bytes of string length to follow
-	UnsignedByte len;
-	xferUnsignedByte( &len );
+    // read bytes of string length to follow
+    UnsignedByte len;
+    xferUnsignedByte(&len);
 
-	// read all the string data
-	const Int MAX_XFER_LOAD_STRING_BUFFER = 1024;
-	static Char buffer[ MAX_XFER_LOAD_STRING_BUFFER ];
+    // read all the string data
+    const Int MAX_XFER_LOAD_STRING_BUFFER = 1024;
+    static Char buffer[MAX_XFER_LOAD_STRING_BUFFER];
 
-	if( len > 0 )
-		xferUser( buffer, sizeof( Byte ) * len );
-	buffer[ len ] = 0;  // terminate
+    if (len > 0) {
+        xferUser(buffer, sizeof(Byte) * len);
+    }
+    buffer[len] = 0;  // terminate
 
-	// save into ascii string
-	asciiStringData->set( buffer );
-
+    // save into ascii string
+    asciiStringData->set(buffer);
 }
 
 // ------------------------------------------------------------------------------------------------
 /** Read string from file and store in unicode string */
 // ------------------------------------------------------------------------------------------------
-void XferLoad::xferUnicodeString( UnicodeString *unicodeStringData )
-{
+void XferLoad::xferUnicodeString(UnicodeString* unicodeStringData) {
 
-	// read bytes of string length to follow
-	UnsignedByte len;
-	xferUnsignedByte( &len );
+    // read bytes of string length to follow
+    UnsignedByte len;
+    xferUnsignedByte(&len);
 
-	// read all the string data
-	const Int MAX_XFER_LOAD_STRING_BUFFER = 1024;
-	static WideChar buffer[ MAX_XFER_LOAD_STRING_BUFFER ];
+    // read all the string data
+    const Int MAX_XFER_LOAD_STRING_BUFFER = 1024;
+    static WideChar buffer[MAX_XFER_LOAD_STRING_BUFFER];
 
-	// Reads unicode strings as 2 byte UTF-16 code units
-	// instead of the native WideChar. wchar_t is 2 bytes on Windows but 4 bytes on Linux and macOS,
-	// so reading sizeof( WideChar ) consumed twice the bytes the string occupies, which truncated
-	// the text to every second character and desynchronized every following read in the file.
-	// Where WideChar holds whole code points, a surrogate pair in the file is one character, so the
-	// length header counts code units and the string ends up shorter than the header says.
-	Int charCount = 0;
-	if( len > 0 )
-	{
+    // Reads unicode strings as 2 byte UTF-16 code units
+    // instead of the native WideChar. wchar_t is 2 bytes on Windows but 4 bytes on Linux and macOS,
+    // so reading sizeof( WideChar ) consumed twice the bytes the string occupies, which truncated
+    // the text to every second character and desynchronized every following read in the file.
+    // Where WideChar holds whole code points, a surrogate pair in the file is one character, so the
+    // length header counts code units and the string ends up shorter than the header says.
+    Int charCount = 0;
+    if (len > 0) {
 
-		UnsignedShort fileBuffer[ MAX_XFER_UNICODE_STRING_LEN ];
-		xferUser( fileBuffer, sizeof( UnsignedShort ) * len );
-		for( Int i = 0; i < len; ++i )
-		{
+        UnsignedShort fileBuffer[MAX_XFER_UNICODE_STRING_LEN];
+        xferUser(fileBuffer, sizeof(UnsignedShort) * len);
+        for (Int i = 0; i < len; ++i) {
 
-			UnsignedInt codePoint = fileBuffer[ i ];
+            UnsignedInt codePoint = fileBuffer[i];
 
-			if( sizeof( WideChar ) > 2 &&
-					codePoint >= 0xD800 && codePoint <= 0xDBFF && i + 1 < len &&
-					fileBuffer[ i + 1 ] >= 0xDC00 && fileBuffer[ i + 1 ] <= 0xDFFF )
-			{
+            if (sizeof(WideChar) > 2 && codePoint >= 0xD800 && codePoint <= 0xDBFF && i + 1 < len &&
+                fileBuffer[i + 1] >= 0xDC00 && fileBuffer[i + 1] <= 0xDFFF) {
 
-				codePoint = 0x10000 + ((codePoint - 0xD800) << 10) + (fileBuffer[ i + 1 ] - 0xDC00);
-				++i;
+                codePoint = 0x10000 + ((codePoint - 0xD800) << 10) + (fileBuffer[i + 1] - 0xDC00);
+                ++i;
+            }
 
-			}
+            buffer[charCount++] = (WideChar)codePoint;
+        }
+    }
+    buffer[charCount] = 0;  // terminate
 
-			buffer[ charCount++ ] = (WideChar)codePoint;
-
-		}
-
-	}
-	buffer[ charCount ] = 0;  // terminate
-
-	// save into unicode string
-	unicodeStringData->set( buffer );
-
+    // save into unicode string
+    unicodeStringData->set(buffer);
 }
 
 //-------------------------------------------------------------------------------------------------
 /** Perform the read operation */
 //-------------------------------------------------------------------------------------------------
-void XferLoad::xferImplementation( void *data, Int dataSize )
-{
+void XferLoad::xferImplementation(void* data, Int dataSize) {
 
-	// sanity
-	DEBUG_ASSERTCRASH( m_fileFP != nullptr, ("XferLoad - file pointer for '%s' is null",
-										 m_identifier.str()) );
+    // sanity
+    DEBUG_ASSERTCRASH(m_fileFP != nullptr, ("XferLoad - file pointer for '%s' is null", m_identifier.str()));
 
-	// read data from file
-	if( fread( data, dataSize, 1, m_fileFP ) != 1 )
-	{
+    // read data from file
+    if (fread(data, dataSize, 1, m_fileFP) != 1) {
 
-		DEBUG_CRASH(( "XferLoad - Error reading from file '%s'", m_identifier.str() ));
-		throw XFER_READ_ERROR;
-
-	}
-
+        DEBUG_CRASH(("XferLoad - Error reading from file '%s'", m_identifier.str()));
+        throw XFER_READ_ERROR;
+    }
 }
-
