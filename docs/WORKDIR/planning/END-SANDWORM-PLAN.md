@@ -49,7 +49,7 @@ What is content and what is engine:
 | The owner's alert | the map's triggers; a "unit swallowed" sound and a radar event kind in the map's INI | `object.will_announce_loss` with `event.prevent_default()` (5.6), `sound.play_for`, `radar.create_event_for`, radar event kinds in INI (4.5) |
 | Art and sound | files inside the `.endmap` | models, textures and sounds carried by a map (8, phase 3) |
 
-## 2. Its player, and why there is no built-in "neutral hostile"
+## 2. Its player: a built-in Neutral Hostile (owner, 21/12/2026)
 
 **The owner asked**: why a separate player; is there no neutral-hostile player like Warcraft III's?
 
@@ -73,20 +73,61 @@ is everyone's enemy without any setup.
 - **No hostile-to-all player exists.** EA's own campaign and challenge maps that need hostile neutrals define their own
   sides with enemies lists.
 
-So the Generals way to get Warcraft III's Neutral Hostile is a side of the map:
-- named for the creature (for example `PlyrDesert`), faction `FactionCivilian`, so it survives into a tournament game and
-  is not a playable side;
-- `playerEnemies = player0 player1 player2 player3 player4 player5 player6 player7`: the slot players are named so
-  (`GameLogic.cpp:1518`), and a name with no player in this game is only logged (`PlayerList.cpp:196-198`), so one list
-  fits every number of players;
-- one team holding the creature.
+**The owner's decision (21/12/2026): END gets a built-in Neutral Hostile player, as Warcraft III has.** The creature
+belongs to it. A map side of faction `FactionCivilian` with `playerEnemies = player0 .. player7` (the earlier draft) is
+dropped as the main path: the spike below shows that list never reaches the game, and every map author would have to
+know the trick. The two bugs that spike found stay as general fixes of their own (2.2); the creature does not depend on
+them.
 
-Not `PlyrCivilian` itself (its cars and buildings would turn hostile too), not the neutral player (above). It costs one
-side in the map file and nothing in the engine. The editor gets a "Neutral hostile" preset that makes such a side in one
-click (9.3), so map authors get Warcraft III's convenience without a new engine player.
+### 2.1 The Neutral Hostile player in the engine
 
-The relationship matters for the engine's bookkeeping (`Object::scoreTheKill` asks it) and for any auto-acquire; the
-attack itself (`object.attack`, a forced attack like EA's `NAMED_ATTACK_NAMED`, `ScriptActions.cpp:1029`) does not need it.
+- **What it is.** A second built-in extra player next to the neutral player: fixed name `PlyrNeutralHostile` (name to
+  confirm; shown as "Neutral Hostile"), faction `FactionCivilian`, not human, one default team `teamPlyrNeutralHostile`,
+  no build list, no scripts of its own. A map places objects in it as in the neutral player: the object's team is
+  `teamPlyrNeutralHostile`.
+- **Relationships, both ways.** In `PlayerList::newGame`, after the map's lists are applied: every player but the neutral
+  player, the observer and itself is ENEMIES toward it and it is ENEMIES toward each of them. This is set by the engine,
+  not by a list in the map, so the slot players' names and their number do not matter (the trap of 2.2, item 1). The
+  neutral player stays NEUTRAL to it as to everyone.
+- **No computer player behaviour.** It is a plain `AIPlayer` like any non-skirmish side; the spike saw such a player
+  never move its units or build. Its units act only on their own (`AutoAcquireEnemiesWhenIdle`) or by triggers.
+- **Out of the game's bookkeeping** by its faction, as the civilians are: not a playable side (`Player::isPlayableSide`),
+  not counted for victory (`VictoryConditions`, `VictoryConditions.cpp:347-356`, skips `FactionCivilian`), no score
+  screen line. One change is needed: the skirmish computer player picks its main enemy among all ENEMIES with objects
+  (`AISkirmishPlayer::acquireEnemy`, `AISkirmishPlayer.cpp:494-495`), so it would send its army at the Neutral Hostile
+  player; `acquireEnemy` skips it (Warcraft III's computer players do not make the creeps their enemy either). Its units
+  still shoot creeps they meet, as any unit does at an enemy.
+- **When it exists: only when the map asks, by a map flag.** The world dict (the map's `WorldInfo`, read by
+  `WorldHeightMap`, `WorldHeightMap.cpp:786`) gets a bool `endNeutralHostile`. When it is true,
+  `GameLogic::startNewGame` adds the side and its team right after the observer (`GameLogic.cpp:1602-1624`), in every
+  game mode, before `validateSides` and `ThePlayerList->newGame()`. A flag, not "an object is placed in it", because:
+  a map may give it objects only later, by triggers (a creep camp that spawns); the player then exists from the first
+  frame on every client, decided by the map file alone; and deleting the last placed object does not silently change the
+  player count. The editor sets the flag itself when the map saves with anything that uses the player (an object in its
+  team, a trigger naming it) and clears it otherwise, so the author never sees it. An object that names its team on a map
+  without the flag goes to the neutral player, as today for any unknown team (`PlayerList::validateTeam`), and the log
+  says so.
+- **Old maps, replays and saves stay byte-identical.** Without the flag no side, team or player is added:
+  `PlayerList::crc` writes `m_playerCount` and every player (`PlayerList.cpp:406-412`), so the logic CRC is the same
+  bytes, and `PlayerList::xfer` writes the same count and players (`:419-444`). With the flag every client adds the same
+  player at the same index, so the CRCs agree; a save of such a map stores one more player, and its load rebuilds the
+  players from the same map (flag included), so `PlayerList::xfer`'s check that the saved count equals the map's
+  (`:434-438`) holds. No new save version is needed. Tests (phase 1): a replay of an EA map played before and after the
+  change, the same CRCs; the same headless map with and without the flag, identical CRCs and player lists except for the
+  added player; a save and load in the middle of a game of a flagged map; a LAN game of it (the CRC check of the LAN
+  harness).
+- **Room in `MAX_PLAYER_COUNT` (16).** A game has the neutral side (side 0 of every map), the map's `FactionCivilian`
+  sides (EA's multiplayer maps: one, `PlyrCivilian`), up to 8 slot players (`MAX_SLOTS`) and the always-added
+  `ReplayObserver`: 11 for a usual map, 12 with Neutral Hostile, so 4 more civilian sides fit. Past 16,
+  `SidesList::addSide` drops the side silently in a release build (`SidesList.cpp:712-717`, only a debug assert). So the
+  editor's checker counts: map civilian sides + 8 + neutral + observer + (Neutral Hostile) must be at most 16, else an
+  error on save; and the engine logs an error when `addSide` drops a side.
+- **Editor**: the players list shows "Neutral" and "Neutral Hostile" first, both fixed (not deletable, not renamable);
+  placing an object offers both. The "Neutral hostile" preset of 9.3 is dropped.
+- **Its other teams.** In version 1 the player has only its default team; extra teams for it (creep camps as teams)
+  come with 2.2, item 2.
+
+### 2.2 The map-side experiment and the two general bugs it found
 
 **Spike (phase 0):** the side with its team and pre-placed creature survives a 4-player skirmish and a LAN game; what the
 engine's computer player of a `FactionCivilian` side does with its units on its own (nothing is expected).
@@ -118,20 +159,23 @@ to them, a 4-player skirmish (three computer players), 1800 frames. Found:
   owns the two Humvees of its default team, the neutral player the one of the second team, the slot player's two Rangers
   next to the side's Humvee were alive at the end, and the logic CRCs of both instances were equal.
 
-The general fixes, planned:
-1. **Enemies and allies naming slot players** (engine, `SidesList::validateAllyEnemyList`): when the map's sides are read,
-   a name of the slot players' form (`player0` .. `player7`, the names `GameLogic` gives the slots, `GameLogic.cpp:1476`)
-   is kept; `PlayerList::newGame` already skips, and logs, a name with no player in this game (`PlayerList.cpp:196-198`).
-   Any map side may then be hostile or allied to the slot players, whatever their number. EA's maps cannot name them
-   (WorldBuilder offers only the map's own sides), so they load as before and no replay changes. Tests: a headless map
-   test where the side's unit auto-acquires a slot player's unit, and the same map with two slot players (names up to
-   `player7` with nobody behind them) loads and plays.
-2. **The creature in the side's default team** (content rule, no engine change): it is placed in `team<SideName>`
-   (`teamPlyrDesert`), which survives. The editor's "Neutral hostile" preset (9.3) makes only that team, and the editor's
-   checker warns about an object in another team of a `FactionCivilian` side on a multiplayer map ("in a skirmish or a
-   multiplayer game this object becomes the neutral player's"). Keeping such teams in the engine would change who owns
-   objects on EA maps that have them (their CRCs and replays), so it is not planned now (tentative; if a map needs it,
-   behind the END map format version, 7).
+These are bugs for any map that defines its own sides, not only for the creature, so they keep their own general fixes
+(tentative, after the Neutral Hostile player; the creature does not need them):
+1. **Enemies and allies naming slot players are erased at load** (engine, `SidesList::validateAllyEnemyList`): when the
+   map's sides are read, a name of the slot players' form (`player0` .. `player7`, the names `GameLogic` gives the slots,
+   `GameLogic.cpp:1476`) is kept; `PlayerList::newGame` already skips, and logs, a name with no player in this game
+   (`PlayerList.cpp:196-198`). Any map side may then be hostile or allied to the slot players, whatever their number.
+   EA's maps cannot name them (WorldBuilder offers only the map's own sides), so they load as before and no replay
+   changes. Tests: a headless map test where the side's unit auto-acquires a slot player's unit, and the same map with
+   two slot players (names up to `player7` with nobody behind them) loads and plays.
+2. **A second team of a kept side goes to the neutral player** in a skirmish or a multiplayer game (engine,
+   `SidesList::prepareForMP_or_Skirmish`): the teams of the sides it keeps (the `FactionCivilian` sides, and the Neutral
+   Hostile player's teams once it has more than one) are kept with them instead of only the default teams coming back.
+   On EA maps that would change who owns such objects (their CRCs and replays), so it applies only to END map files (the
+   END map format version, 7); EA's maps keep today's behaviour. Until then the editor's checker warns about an object in
+   another team of a `FactionCivilian` side on a multiplayer map ("in a skirmish or a multiplayer game this object
+   becomes the neutral player's"). Tests: a headless skirmish of an END map, the second team's object stays its side's;
+   the same with an EA map, it goes to the neutral player as before.
 
 ## 3. The creature in the engine
 
@@ -1029,16 +1073,16 @@ Following the design's rules (9, 7.8, 9.12, 9.13):
   flag does not shift older ones, and an unknown name refuses the load. `W3DModelDraw::xfer` version 2 keeps the current
   animation's frame too, except during a transition state (`W3DModelDraw.cpp:4432-4438`: EA does not save the frame of a
   transition, so a load in the middle of a transition animation does not resume it at that frame; look only). So a
-  flag set by `object.set_model_condition` survives a save and a load. No problem; read in the code (`run-end-trigger-save-migration-tests-macos.sh` covers the trigger side, the
-  creature's own save test is in 10).
+  flag set by `object.set_model_condition` survives a save and a load. No problem; read in the code
+  (`run-end-trigger-save-migration-tests-macos.sh` covers the trigger side, the creature's own save test is in 10).
 - **Format versions.** The trigger text format goes to 2 with phase 1 (object, position and fixed variables, decimal
   literals, loops, `wait`, `trigger.run`). The END map format version is "the oldest END that can play the map"
   (`end_map::FormatVersionRule`, design 7.2): a map that needs a newer trigger format, a newer function, the `SWALLOWED`
-  name in its INI or carried art (8) gets the next END map format number, so older builds show it as "needs a newer END"
-  instead of failing at load. For that a function table entry gets the first map format that has it, and the rule takes
-  the largest over what the map uses.
-- **Multiplayer.** The creature's side, object and art are map data, the same on every client (the map's digest covers
-  every table, design 7.3); the lobby already refuses another build (design 7.2).
+  name in its INI, the Neutral Hostile flag (2.1) or carried art (8) gets the next END map format number, so older
+  builds show it as "needs a newer END" instead of failing at load. For that a function table entry gets the first map
+  format that has it, and the rule takes the largest over what the map uses.
+- **Multiplayer.** The Neutral Hostile flag, the creature's object and art are map data, the same on every client (the
+  map's digest covers every table, design 7.3); the lobby already refuses another build (design 7.2).
 
 ## 8. Art and sound inside the map file
 
@@ -1101,8 +1145,9 @@ the licence. A creature of our own design stays possible later without changing 
 ### 9.3 Players (sides), object properties, map files
 
 - The editor has no sides editing yet (only the new map writer writes sides). Needed, and general: add a side, its
-  faction, its enemies and allies lists, its team; a **"Neutral hostile" preset** that makes a `FactionCivilian` side with
-  every slot player as enemy (section 2), with a "?" that says why.
+  faction, its enemies and allies lists, its team. The built-in "Neutral" and "Neutral Hostile" players are listed first,
+  fixed (2.1); the map's Neutral Hostile flag follows from use, the author never sets it. The checker counts the sides
+  against `MAX_PLAYER_COUNT` (2.1) and warns about an object in a second team of a `FactionCivilian` side (2.2).
 - A placed object's name and its Indestructible property, if the editor does not have them yet.
 - The "Map files" list of section 8.
 
@@ -1178,7 +1223,7 @@ Per the owner's rules (`end-plans/agent-code-rules.md`, 20.12):
 | Phase | Content | Done when |
 |---|---|---|
 | 0. Spikes | Answers, no product code: the `FactionCivilian` side in a skirmish and a LAN game (2); the pathfinder and the hump (3.2); every die module class sorted into remains and bookkeeping (4.2); which special powers land through weapons (6.1); a map's `AudioEvent` of `Type = ui voice player` heard by its player only, and a `RadarEvent` kind in a map's INI (4.5); which INI blocks a map may define (3.6); IDs never reused (5.1); model conditions in Drawable's xfer (7) | done 21/12/2026: the answers are next to each spike (2, 3.2, 3.6, 4.2, 4.5, 5.1, 6.1, 7); the problems and their planned general fixes are listed in phase 1 |
-| 1. Playable prototype on placeholder art | the `SWALLOWED` death type with its rule, riders and voice (4); the language (object, position and fixed variables, decimal literals, both loops, `wait`, `trigger.run`, `time.seconds`); `object.will_announce_loss` with `event.prevent_default()` (5.6), `sound.play_for`, radar event kinds in INI with their fallback (4.5); stock sounds as placeholders for the crunch and the "unit swallowed" line until phase 3; the functions of phase 1 (6); the creature as map INI over stock EA models and particles (a mound or rock model for the hump, a stock model for the surfaced body); its side; the triggers of 6.6; a first map with a desert area and a home waypoint; library and headless tests; the new replay; the general fixes phase 0 found: slot player names kept in a side's enemies and allies (2), the creature in its side's default team and the editor's warning (2), the KindOf the pathfinder skips (3.2), the map layer of the stores a map's INI writes into today (3.6), the `SWALLOWED` rule in `Object::onDie` with `namesDeathType` (4.2), the link check of `sound.play_for`'s sound and the radar kinds as 4.5's answer has them, the strike landing notice and `damage.did_land`, EMP Pulse and Leaflet Drop included (6.1) | the owner plays it: everything on the sand draws it at once, shots and bombs too, it keeps its target, pauses and takes the nearest next, it swallows with no remains, the infantry's own voice or a vehicle's crunch, "unit swallowed" and the mark for the owner, buildings get grazed, a Humvee escapes, infantry does not, flying aircraft are never touched, it never leaves the desert |
+| 1. Playable prototype on placeholder art | the `SWALLOWED` death type with its rule, riders and voice (4); the language (object, position and fixed variables, decimal literals, both loops, `wait`, `trigger.run`, `time.seconds`); `object.will_announce_loss` with `event.prevent_default()` (5.6), `sound.play_for`, radar event kinds in INI with their fallback (4.5); stock sounds as placeholders for the crunch and the "unit swallowed" line until phase 3; the functions of phase 1 (6); the creature as map INI over stock EA models and particles (a mound or rock model for the hump, a stock model for the surfaced body); the built-in Neutral Hostile player with its map flag, the skirmish computer player's `acquireEnemy` skipping it and the editor's two fixed players (2.1); the triggers of 6.6; a first map with a desert area and a home waypoint; library and headless tests; the new replay; the general fixes phase 0 found: the KindOf the pathfinder skips (3.2), the map layer of the stores a map's INI writes into today (3.6), the `SWALLOWED` rule in `Object::onDie` with `namesDeathType` (4.2), the link check of `sound.play_for`'s sound and the radar kinds as 4.5's answer has them, the strike landing notice and `damage.did_land`, EMP Pulse and Leaflet Drop included (6.1) | the owner plays it: everything on the sand draws it at once, shots and bombs too, it keeps its target, pauses and takes the nearest next, it swallows with no remains, the infantry's own voice or a vehicle's crunch, "unit swallowed" and the mark for the owner, buildings get grazed, a Humvee escapes, infantry does not, flying aircraft are never touched, it never leaves the desert |
 | 2. The sequence | `model_condition` and `object.set_model_condition`, `random`; the creature stays up after the bite, dives, prowls | the owner's playtest of the sequence |
 | 3. The art, inside the map | models, textures and sounds carried by the `.endmap` with their checkers and the editor's map files (8); the crunch, the "unit swallowed" line and the radar kind's sound as the map's sounds; the "Modular Driller" converted with OpenSAGE.BlenderPlugin and animated (crawl, rise, jaws, dive), sand particles, its sounds; SeismicSimulation as an optional client layer for the hump | "looks beautiful" by the owner's eye, checked with game screenshots before it is reported |
 
