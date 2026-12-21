@@ -1,6 +1,7 @@
 # The sandworm map: engine features through content (plan)
 
-Status: plan, 21/12/2026, revised the same day twice with the owner's answers (section 12). No engine
+Status: plan, 21/12/2026, revised the same day twice with the owner's answers (section 12); phase 0 (the spikes) done
+the same day, its answers next to each spike ("Phase 0 answer", line numbers from dev `854df52cd`). No engine
 code yet. The map idea is the owner's of 20.12/2026; it sits in Later, after Hormuz. Owner decisions are marked
 **(owner)**; everything else is a proposal to confirm. Engine line numbers are from dev `62c45f71c`. The trigger system
 this builds on is `END-TRIGGERS-DESIGN.md` (called "the design" below; section numbers like 9.10 are its sections).
@@ -40,15 +41,15 @@ What is content and what is engine:
 | Its player | a side of the map (section 2) | nothing new; editor support for sides (9.3) |
 | Invincible, not a target, never air | map object properties, KindOf and weapon flags (3.2, 3.3) | nothing new |
 | Hump, surfacing, bite | `W3DModelDraw` condition states, `PreAttackDelay`, particle systems | nothing new |
-| What draws it | the map's triggers | area events, a fire event, a damage-landed event, positions, object variables, loops, game time (5, 6) |
+| What draws it | the map's triggers | area events, a fire event, the impact events, positions, object variables, loops, game time (5, 6) |
 | Hunting, thinking, turning back | the map's triggers | `object.attack`, `object.stop`, `object.move_to`, `object.position`, `distance`, `wait`, `trigger.run` (5, 6) |
 | Swallowing | the creature's weapon (`DeathType = SWALLOWED`) | a new death type that leaves no remains (4) |
-| The swallow's sound | infantry: their own death FX; vehicles: a crunch sound of the map | the sounds-only death FX, `sound.play_at` (4.2) |
+| The swallow's sound | a die module for `SWALLOWED` in the units' INI: infantry their own voice, vehicles a crunch | nothing new: `FXListDie` and `DestroyDie` with `DeathTypes = NONE +SWALLOWED`; die modules obey their `DeathTypes` (4.2) |
 | Grazing buildings | the map's triggers | a loop around an object, `object.is_moving`, `object.damage` (6) |
 | The owner's alert | the map's triggers; a "unit swallowed" sound and a radar event kind in the map's INI | `object.will_announce_loss` with `event.prevent_default()` (5.6), `sound.play_for`, `radar.create_event_for`, radar event kinds in INI (4.5) |
 | Art and sound | files inside the `.endmap` | models, textures and sounds carried by a map (8, phase 3) |
 
-## 2. Its player, and why there is no built-in "neutral hostile"
+## 2. Its player: a built-in Neutral Hostile (owner, 21/12/2026)
 
 **The owner asked**: why a separate player; is there no neutral-hostile player like Warcraft III's?
 
@@ -72,23 +73,109 @@ is everyone's enemy without any setup.
 - **No hostile-to-all player exists.** EA's own campaign and challenge maps that need hostile neutrals define their own
   sides with enemies lists.
 
-So the Generals way to get Warcraft III's Neutral Hostile is a side of the map:
-- named for the creature (for example `PlyrDesert`), faction `FactionCivilian`, so it survives into a tournament game and
-  is not a playable side;
-- `playerEnemies = player0 player1 player2 player3 player4 player5 player6 player7`: the slot players are named so
-  (`GameLogic.cpp:1518`), and a name with no player in this game is only logged (`PlayerList.cpp:196-198`), so one list
-  fits every number of players;
-- one team holding the creature.
+**The owner's decision (21/12/2026): END gets a built-in Neutral Hostile player, as Warcraft III has.** The creature
+belongs to it. A map side of faction `FactionCivilian` with `playerEnemies = player0 .. player7` (the earlier draft) is
+dropped as the main path: the spike below shows that list never reaches the game, and every map author would have to
+know the trick. The two bugs that spike found stay as general fixes of their own (2.2); the creature does not depend on
+them.
 
-Not `PlyrCivilian` itself (its cars and buildings would turn hostile too), not the neutral player (above). It costs one
-side in the map file and nothing in the engine. The editor gets a "Neutral hostile" preset that makes such a side in one
-click (9.3), so map authors get Warcraft III's convenience without a new engine player.
+### 2.1 The Neutral Hostile player in the engine
 
-The relationship matters for the engine's bookkeeping (`Object::scoreTheKill` asks it) and for any auto-acquire; the
-attack itself (`object.attack`, a forced attack like EA's `NAMED_ATTACK_NAMED`, `ScriptActions.cpp:1029`) does not need it.
+- **What it is.** A second built-in extra player next to the neutral player: fixed name `PlyrNeutralHostile` (name to
+  confirm; shown as "Neutral Hostile"), faction `FactionCivilian`, not human, one default team `teamPlyrNeutralHostile`,
+  no build list, no scripts of its own. A map places objects in it as in the neutral player: the object's team is
+  `teamPlyrNeutralHostile`.
+- **Relationships, both ways.** In `PlayerList::newGame`, after the map's lists are applied: every player but the neutral
+  player, the observer and itself is ENEMIES toward it and it is ENEMIES toward each of them. This is set by the engine,
+  not by a list in the map, so the slot players' names and their number do not matter (the trap of 2.2, item 1). The
+  neutral player stays NEUTRAL to it as to everyone.
+- **No computer player behaviour.** It is a plain `AIPlayer` like any non-skirmish side; the spike saw such a player
+  never move its units or build. Its units act only on their own (`AutoAcquireEnemiesWhenIdle`) or by triggers.
+- **Out of the game's bookkeeping** by its faction, as the civilians are: not a playable side (`Player::isPlayableSide`),
+  not counted for victory (`VictoryConditions`, `VictoryConditions.cpp:347-356`, skips `FactionCivilian`), no score
+  screen line. One change is needed: the skirmish computer player picks its main enemy among all ENEMIES with objects
+  (`AISkirmishPlayer::acquireEnemy`, `AISkirmishPlayer.cpp:494-495`), so it would send its army at the Neutral Hostile
+  player; `acquireEnemy` skips it (Warcraft III's computer players do not make the creeps their enemy either). Its units
+  still shoot creeps they meet, as any unit does at an enemy.
+- **When it exists: only when the map asks, by a map flag.** The world dict (the map's `WorldInfo`, read by
+  `WorldHeightMap`, `WorldHeightMap.cpp:786`) gets a bool `endNeutralHostile`. When it is true,
+  `GameLogic::startNewGame` adds the side and its team right after the observer (`GameLogic.cpp:1602-1624`), in every
+  game mode, before `validateSides` and `ThePlayerList->newGame()`. A flag, not "an object is placed in it", because:
+  a map may give it objects only later, by triggers (a creep camp that spawns); the player then exists from the first
+  frame on every client, decided by the map file alone; and deleting the last placed object does not silently change the
+  player count. The editor sets the flag itself when the map saves with anything that uses the player (an object in its
+  team, a trigger naming it) and clears it otherwise, so the author never sees it. An object that names its team on a map
+  without the flag goes to the neutral player, as today for any unknown team (`PlayerList::validateTeam`), and the log
+  says so.
+- **Old maps, replays and saves stay byte-identical.** Without the flag no side, team or player is added:
+  `PlayerList::crc` writes `m_playerCount` and every player (`PlayerList.cpp:406-412`), so the logic CRC is the same
+  bytes, and `PlayerList::xfer` writes the same count and players (`:419-444`). With the flag every client adds the same
+  player at the same index, so the CRCs agree; a save of such a map stores one more player, and its load rebuilds the
+  players from the same map (flag included), so `PlayerList::xfer`'s check that the saved count equals the map's
+  (`:434-438`) holds. No new save version is needed. Tests (phase 1): a replay of an EA map played before and after the
+  change, the same CRCs; the same headless map with and without the flag, identical CRCs and player lists except for the
+  added player; a save and load in the middle of a game of a flagged map; a LAN game of it (the CRC check of the LAN
+  harness).
+- **Room in `MAX_PLAYER_COUNT` (16).** A game has the neutral side (side 0 of every map), the map's `FactionCivilian`
+  sides (EA's multiplayer maps: one, `PlyrCivilian`), up to 8 slot players (`MAX_SLOTS`) and the always-added
+  `ReplayObserver`: 11 for a usual map, 12 with Neutral Hostile, so 4 more civilian sides fit. Past 16,
+  `SidesList::addSide` drops the side silently in a release build (`SidesList.cpp:712-717`, only a debug assert). So the
+  editor's checker counts: map civilian sides + 8 + neutral + observer + (Neutral Hostile) must be at most 16, else an
+  error on save; and the engine logs an error when `addSide` drops a side.
+- **Editor**: the players list shows "Neutral" and "Neutral Hostile" first, both fixed (not deletable, not renamable);
+  placing an object offers both. The "Neutral hostile" preset of 9.3 is dropped.
+- **Its other teams.** In version 1 the player has only its default team; extra teams for it (creep camps as teams)
+  come with 2.2, item 2.
+
+### 2.2 The map-side experiment and the two general bugs it found
 
 **Spike (phase 0):** the side with its team and pre-placed creature survives a 4-player skirmish and a LAN game; what the
 engine's computer player of a `FactionCivilian` side does with its units on its own (nothing is expected).
+
+**Phase 0 answer (21/12/2026).** Tried headless on macOS (dev `854df52cd`, -noaudio): a copy of TournamentB with a side
+`PlyrDesert` (faction `FactionCivilian`, not human, `playerEnemies = player0 .. player7`), its default team
+`teamPlyrDesert` and a second team `DesertHunters`, Humvees as stand-ins for the creature and a slot player's Rangers next
+to them, a 4-player skirmish (three computer players), 1800 frames. Found:
+- **The side survives**: the game has a player `PlyrDesert`, and the objects of its default team `teamPlyrDesert` are its.
+- **A second team of the side does not survive**: its object became the neutral player's. In a skirmish or a
+  multiplayer game `SidesList::prepareForMP_or_Skirmish` clears the map's teams (`m_teamrec.clear()`, `SidesList.cpp:477`)
+  and only the default teams come back (`SidesList::validateSides`); `PlayerList::validateTeam` then gives an object of a
+  missing team to the neutral player (`PlayerList.cpp:274-281`).
+- **The enemies list is lost**: the side is NEUTRAL to every slot player. `SidesList::validateSides` already runs when the
+  map's sides are read (`SidesList.cpp:299`), before `GameLogic` adds the slot players, and `validateAllyEnemyList`
+  (`SidesList.cpp:755-784`) drops every name that is no side yet, so `player0` .. `player7` are gone before
+  `PlayerList::newGame` applies the list. Seen: the side's Humvee (`AutoAcquireEnemiesWhenIdle = Yes`) stood 36 units
+  from a slot player's Ranger for 900 frames without a shot, and an EA `NAMED_HUNT` on another one left it standing; a
+  forced `NAMED_ATTACK_NAMED` killed the Ranger (a forced attack needs no relationship, as said above). So the text above
+  ("a name with no player in this game is only logged") holds for `PlayerList::newGame` only; the list never gets there.
+- **Its computer player does nothing**: a plain `AIPlayer` (the side is not a skirmish side, `Player::setPlayerType`); none
+  of its units moved in 1800 frames, and with `AutoAcquireEnemiesWhenIdle = No` (3.6) the creature acquires nothing itself.
+- **The relationship is one way**: a side's list sets only its own view (`PlayerList.cpp:191-209`); the slot players stay
+  NEUTRAL to it, so their units never auto-fire at it (fits `UNATTACKABLE`, 3.2).
+- **A LAN game** takes the same path (`GameLogic` calls `prepareForMP_or_Skirmish` for a multiplayer session and a
+  skirmish alike, `GameLogic.cpp:1455`), and behaves the same: run with the LAN harness
+  (`scripts/qa/network/run-lan-test-linux.sh`, a Linux build of the same dev on casablanca, two human instances in
+  their own containers and two computer players, 900 frames, the joiner received the map by transfer): the side's player
+  owns the two Humvees of its default team, the neutral player the one of the second team, the slot player's two Rangers
+  next to the side's Humvee were alive at the end, and the logic CRCs of both instances were equal.
+
+These are bugs for any map that defines its own sides, not only for the creature, so they keep their own general fixes
+(tentative, after the Neutral Hostile player; the creature does not need them):
+1. **Enemies and allies naming slot players are erased at load** (engine, `SidesList::validateAllyEnemyList`): when the
+   map's sides are read, a name of the slot players' form (`player0` .. `player7`, the names `GameLogic` gives the slots,
+   `GameLogic.cpp:1476`) is kept; `PlayerList::newGame` already skips, and logs, a name with no player in this game
+   (`PlayerList.cpp:196-198`). Any map side may then be hostile or allied to the slot players, whatever their number.
+   EA's maps cannot name them (WorldBuilder offers only the map's own sides), so they load as before and no replay
+   changes. Tests: a headless map test where the side's unit auto-acquires a slot player's unit, and the same map with
+   two slot players (names up to `player7` with nobody behind them) loads and plays.
+2. **A second team of a kept side goes to the neutral player** in a skirmish or a multiplayer game (engine,
+   `SidesList::prepareForMP_or_Skirmish`): the teams of the sides it keeps (the `FactionCivilian` sides, and the Neutral
+   Hostile player's teams once it has more than one) are kept with them instead of only the default teams coming back.
+   On EA maps that would change who owns such objects (their CRCs and replays), so it applies only to END map files (the
+   END map format version, 7); EA's maps keep today's behaviour. Until then the editor's checker warns about an object in
+   another team of a `FactionCivilian` side on a multiplayer map ("in a skirmish or a multiplayer game this object
+   becomes the neutral player's"). Tests: a headless skirmish of an END map, the second team's object stays its side's;
+   the same with an EA map, it goes to the neutral player as before.
 
 ## 3. The creature in the engine
 
@@ -116,6 +203,25 @@ find it with `object_named` (6.2).
 - **Not in the way**: KindOf `NO_COLLIDE`, no crushing. **Spike (phase 0):** whether the pathfinder still reserves cells
   for it (`TheAI->pathfinder()->updatePos`, `Object.cpp:2452`), so units would walk around the hump; if so, the fix is
   general (a KindOf the pathfinder skips), not creature code.
+
+  **Phase 0 answer (21/12/2026): yes, it reserves them; a problem.** `Object::setTriggerAreaFlagsForChangeInPosition`
+  calls `Pathfinder::updatePos` for every object with an AI (`Object.cpp:2452`), and `updatePos`
+  (`AIPathfind.cpp:6590`) skips only `KINDOF_IMMOBILE` objects and objects not moving on the ground; `updateGoal`
+  (`AIPathfind.cpp:6364`) reserves its goal cells the same way. Neither tests `NO_COLLIDE`. Its cells then carry its ID
+  (`PathfindCell::setPosUnit`): while it stands (`UNIT_PRESENT_FIXED`) other ground units neither path into them nor take
+  a goal there (`AIPathfind.cpp:1320`, `:1396`), and while it moves they are a moving obstacle. `NO_COLLIDE` only turns off
+  physics collisions (`PartitionManager.cpp:1920`) and the object's own "get out of my way" to others (`moveAllies`,
+  `AIUpdate.cpp:1681`). So units would walk around the still creature under the sand, which nobody sees. The code is
+  unambiguous; not run.
+
+  **The general fix, planned**: a new KindOf, `IGNORED_BY_PATHFINDER` (name to confirm), appended before `KINDOF_COUNT`:
+  `Pathfinder::updatePos`, `updateGoal`, `removePos` and `removeGoal` do nothing for such an object, so it never enters a
+  cell, while it still finds its own paths like any unit. Not `NO_COLLIDE` itself: EA's Angry Mob members (GLA and its
+  generals) and the Firestorm wall segments are `NO_COLLIDE` objects with an AI and a ground locomotor, and changing what
+  `NO_COLLIDE` means would change how every unit paths around them, so replays with a mob would change. KindOfs are saved
+  by name (`BitFlags::xfer`), and with one more the KindOfs (about 120 in Zero Hour) still fit the mask's two 64-bit
+  words, so saves and the template CRCs stay as they are. Tests: a headless map test where a unit's path crosses the
+  still creature (no detour) and passes a still unit of the same template without the KindOf (a detour, as today).
 
 The earlier draft's `object.set_status` and the "attackable while surfaced" branch are dropped.
 
@@ -180,6 +286,39 @@ The placed object has `objectIndestructible` set (3.2). **Spike (phase 0):** whi
 accepts as new definitions (`Object` and `Weapon` are used by the shipyard map already; `Locomotor`, `ParticleSystem`,
 `AudioEvent` to check).
 
+**Phase 0 answer (21/12/2026).** The map's INI rows go through the engine's own parser (`GameLogic::loadMapINI`,
+`INI::loadText` with `INI_LOAD_CREATE_OVERRIDES`), so every block of the engine's block table (`theTypeTable`,
+`INI.cpp:94-158`) is read; a block name not in it ends the map load (`INI_UNKNOWN_TOKEN`, `INI.cpp:481-485`). Tried
+headless on macOS: one map INI with new `Locomotor`, `ParticleSystem`, two `AudioEvent`s (`Type = world shrouded
+everyone` and `Type = ui voice player`), `FXList`, `ObjectCreationList`, `Armor`, `Weapon` (`DamageType = UNRESISTABLE`,
+a spare death type) and an `ObjectReskin` completed by an `Object` block with that armor and weapon: the map loads and the
+object exists (`TEST_MAP object SpikeCreature template=yes`). Every block of the sketch above is accepted. Two rules
+found on the way: an `ObjectReskin` takes only the fields of its reskin table (a `Locomotor` line there fails the load:
+it goes in a following `Object` block of the same name), and a name another block refers to must be defined above it
+(`INI::parseFXList`, `parseArmorTemplate` and the like look it up while parsing and keep null for an unknown name).
+
+**A problem found: some blocks outlive the map.** Only some stores keep a map's definitions as overrides that
+`GameLogic::reset` removes at the end of the game: `Object` / `ObjectReskin` (`ThingFactory`), `Weapon`, `Locomotor`,
+`SpecialPower`, `Science`, `CommandButton`, `CommandSet`. The others write into the game's own data and nothing undoes
+it: `Armor`, `ObjectCreationList`, `FXList` (their `reset()` is empty, `Armor.h:105`, `ObjectCreationList.h:193`,
+`FXList.h:198`), `DamageFX` (`DamageFX.cpp:306`), `Upgrade` (`UpgradeCenter::parseUpgradeDefinition` writes into the
+existing or a new entry), `ParticleSystem` (parsed into the existing template) and `AudioEvent` (`AudioManager::reset`
+keeps the event list). So a map that defines one of those under a name the game has (say `Armor HumveeArmor`) changes it
+for every later game of that process, on any map, and only on the clients that played the map: `Armor`, `ObjectCreationList`,
+`Upgrade` and `DamageFX` are logic, so a later multiplayer game would desync. A new name stays too, and a second map
+defining the same name inherits the first map's fields (a `ParticleSystem` is not cleared before it is parsed again).
+Read in the code, not run (a headless run prints none of these stores; `-testMapThen` plays two maps in one process, but
+nothing it prints reads them).
+
+**The general fix, planned**: a map layer for every store of the second list, the same idea as `Overridable`: before
+the map's INI is read, the store starts recording; the first time a map block touches a name, the store keeps the
+entry as it was (a copy, or "absent"); `GameLogic::reset` restores them in reverse order and ends the layer. One small
+class per store, or one template over the store's map type (`MapIniLayer`, name to choose), with a unit test per store
+(define, redefine, restore) and a headless `-testMapThen` test: map A redefines an `Armor`, an `ObjectCreationList` and
+an `Upgrade` of the game, map B (no INI) plays with the game's own, and its logic CRC equals that of B played alone. Until
+then the creature's map defines only new names, which is safe for logic as long as no other map uses the same names.
+The editor's INI help says both rules above (the reskin table, defined above use).
+
 ## 4. The swallow: a real death that leaves nothing
 
 **(owner)** A swallowed unit must count as dead: death counters, `did_die`-style events and score losses see it, but
@@ -209,45 +348,83 @@ they leave the same remains. **The death voice is in the same modules**: Zero Ho
 Ranger's `FX = INITIAL FX_RangerDie` in its slow death); the base game's `SoundDie` code in `onDie` is compiled only for
 that game (4449-4473).
 
-### 4.2 The choice: a new death type, `SWALLOWED`, that remains modules ignore
+### 4.2 The swallow: a die module in content, and die modules that obey their `DeathTypes`
 
-Two ways were offered: a death type every unit's die modules ignore except a dedicated one, or a flag on the kill that
-suppresses the die modules' spawns. Both come down to the same question, which module may run, and the clean answer is
-the death type with one rule in one place:
+**(owner, 21/12/2026)** The swallow is content: a dedicated die module for `SWALLOWED` in the units' INI. The engine's
+only part is that every existing die module obeys its `DeathTypes`. The two are separate below.
 
+**The death type** (engine, small):
 - **`DEATH_SWALLOWED`**, appended after `DEATH_POISONED_GAMMA` (every existing number stays, so saves and data keep their
   meaning; `DEATH_NUM_TYPES` stays far below the 32 bits of `DeathTypeFlags`, `Damage.h:239`). INI name `SWALLOWED`; the
-  library's `death_type_names.h` gets it too (the game compares the names at load, design 9.10).
-- **`ALL` does not include it.** `ALL` in a `DeathTypes` line keeps meaning "every way to die that existed", so no
-  module of the game's or a mod's INI matches it by accident; a module matches it only when its line names it
-  (`DeathTypes = NONE +SWALLOWED`): the "dedicated one" a map or a mod may add (a special effect for a swallowed unit).
-- **Die modules are of two kinds**, and the kind is a property of the module class (what its code does), not INI data:
-  - *remains modules* put something into the world or change how the body leaves: `SlowDeathBehavior` and its
-    subclasses (wrecks, bodies, sinking, their FX and OCLs), `InstantDeathBehavior`, `CreateObjectDie`, `EjectPilotDie`,
-    `CreateCrateDie`, `FXListDie`, `CrushDie`, `DestroyDie`, `FireWeaponWhenDeadBehavior`, `KeepObjectDie`,
-    `RebuildHoleExposeDie`, `StructureCollapseUpdate`, `StructureToppleUpdate`, and `UndeadBody`'s second life. For
-    `SWALLOWED` they run only when their `DeathTypes` names it;
-  - *bookkeeping modules* update other engine state and run for `SWALLOWED` wherever they would run for `NORMAL`:
-    `UpgradeDie`, `SpecialPowerCompletionDie`, `DamDie`, `SpawnBehavior` (its spawns), `ProductionUpdate`, the
-    containers (`OpenContain` and its subclasses, 4.3), flight decks and parking places, tech building and bridge
-    behaviours.
-  The interface gets one question (for example `DieModuleInterface::leavesRemains()`), answered by each class, and
-  `DieMuxData::isDieApplicable` applies the rule above. **Phase 0** walks every class that implements a die interface
-  (the list above is the first pass from the code) and settles each one; a class nobody can place is a remains module.
-- **The engine finishes the death.** After the die modules, an object that died `SWALLOWED` and is not destroyed yet is
-  destroyed at once (`GameLogic::destroyObject`), the job `DestroyDie` or a slow death does for other deaths. Its
-  `will_destroy` and `did_destroy` follow (design 9.10).
-- **The death voice.** For a `SWALLOWED` death the engine plays only the **sounds** of the death FX the unit's normal death
-  would play first: the first remains module, in module order, that applies to `DEATH_NORMAL`, its `INITIAL` FX list,
-  only its sound nuggets (a sounds-only mode of `FXList::doFXPos`, a small general capability). No particles, no
-  explosion, no logic random (the first module is taken, not the slow death's probability pick). The Ranger says its own
-  death line. Client output only, like every FXList.
-- **Vehicles: a crunch.** **(owner)** Vehicles usually have no death voice (a vehicle's normal death starts with debris
-  and ends with an explosion, which a swallow must not play), so a swallowed vehicle gets a swallow or crunch sound
-  instead: the map's "Swallowed" trigger plays it for victims of KindOf `VEHICLE` with a new action
-  `sound.play_at(object, audio_event("CreatureCrunch"))` (6.3, 6.6). It is an `AudioEvent` of the map's INI whose file the
-  map carries (8). Client output only. Infantry get only their own voice. (A map or mod that wants it in data can give
-  units a module with `DeathTypes = NONE +SWALLOWED` instead; the trigger does every vehicle at once.)
+  library's `death_type_names.h` gets it too (the game compares the names at load, design 9.10). The creature's bite
+  weapon has `DeathType = SWALLOWED` (3.6).
+- **`ALL` does not include it.** `ALL` in a `DeathTypes` line keeps meaning "every way to die that existed", so the
+  game's and every mod's existing INI stays as it is and no existing module matches a swallow by accident. A module
+  matches it only when its line names it: `DeathTypes = NONE +SWALLOWED`.
+
+**The content part: this IS the content path.** A swallowed unit's look and sound are its own die modules for
+`SWALLOWED`, in INI, with module classes that exist today; no engine code is written for them:
+- every infantry and vehicle object of END's data gets a `DestroyDie` with `DeathTypes = NONE +SWALLOWED`: the body is
+  removed at once, nothing is left (the module that does nothing visible);
+- infantry also get an `FXListDie` with `DeathTypes = NONE +SWALLOWED` naming an FX list that holds only the unit's own
+  death voice (one sound-only FX list per voice set, `FX_SwallowedRanger` and the like): the Ranger says its own line;
+- vehicles get an `FXListDie` with `DeathTypes = NONE +SWALLOWED` naming one shared FX list with the crunch sound
+  (`FX_SwallowedVehicle`, its `AudioEvent` and file in END's data; until phase 3 a stock sound as placeholder).
+  **(owner)** Vehicles usually have no death voice, so they get the crunch;
+- a map or a mod may give its own units other `SWALLOWED` modules (a dust puff, a scream) in the same way.
+A content test (headless, phase 1) lists every object of KindOf `INFANTRY` or `VEHICLE` that can be built or placed and
+fails for one without a `DestroyDie` for `SWALLOWED`, so a new unit cannot forget it. The earlier draft's engine pieces
+for this (a sounds-only mode of `FXList::doFXPos`, the engine destroying a swallowed object itself, the trigger's
+`sound.play_at` crunch) are dropped.
+
+**The engine part: every die module obeys its `DeathTypes`.** Today a die module's `DeathTypes` is only a promise:
+`Object::onDie` calls every die interface, and each class decides whether to look at its `DeathTypes`. 22 of the 44
+classes never do (the table below), so a `SWALLOWED` death would still run, for example, `NeutronBlastBehavior`'s blast,
+`GenerateMinefieldBehavior`'s mines or a landed jet's wreck. The change, general for every death type:
+1. **The test moves into `Object::onDie`'s module loop** (`Object.cpp:4413`): a remains module whose death types do not
+   include the death is not called. The die interface gets `appliesToDeath(DeathType)`: a class with `DieMuxData`
+   answers from it (its `DeathTypes`, `VeterancyLevels`, `ExemptStatus`, `RequiredStatus`, as `isDieApplicable` does
+   today); a class with its own fields answers from them; a class with no death types at all answers as `ALL`. Old
+   death types therefore reach every module exactly as today, and only `SWALLOWED` is held back, except where a module
+   names it.
+2. **Bookkeeping modules** (the table) are not remains: they keep other engine state right (an upgrade removed from its
+   producer, production refunded, a container's riders, 4.3, parked aircraft, a tech building given back, slaves told),
+   so they run for every death, `SWALLOWED` included; for them `appliesToDeath` is what it is today, and a `SWALLOWED`
+   death counts as inside `ALL`. The kind is a property of the class (what its code does), not INI data.
+3. **Classes that already test** keep their own test (it gives the same answer), so nothing else changes for them.
+4. **`JetSlowDeathBehavior`'s ground path** runs today for every death type, its `DeathTypes` ignored
+   (`JetSlowDeathBehavior.cpp:147-165`). With rule 1 it obeys them for every death type, which is the bug fixed; it could
+   change an EA replay where a jet dies on the ground by a type its slow death does not list. Tentative: the replay check
+   of the CI's replays decides; if one changes, rule 1 applies to `SWALLOWED` only for this class.
+Tests: unit tests of `appliesToDeath` per kind of class; headless map tests: a swallowed Ranger, Humvee, loaded
+transport, Overlord with a turret and a landed jet leave no object, no crate, no pilot, no wreck; a normal death of each
+still does what it did; the CI's replays keep their CRCs.
+
+**Phase 0 answer (21/12/2026): every class with a die interface, sorted.** `Object::onDie` (`Object.cpp:4413`) calls
+`onDie` of every module that has a die interface and never asks `isDieApplicable` itself; each class decides. 44 classes
+implement it in Zero Hour (nothing under `Core/`); paths under `GeneralsMD/Code/GameEngine/Source/GameLogic/Object/`:
+
+| Kind for `SWALLOWED` | Classes | What their death does | Ask `isDieApplicable` |
+|---|---|---|---|
+| remains | `CreateCrateDie`, `CreateObjectDie`, `EjectPilotDie`, `FXListDie`, `CrushDie`, `DestroyDie`, `KeepObjectDie`, `RebuildHoleExposeDie` (`Die/`) | crates, an OCL, a pilot, an FX list, the crushed look, removal, keeping the husk, a rebuild hole | yes |
+| remains | `InstantDeathBehavior`, `SlowDeathBehavior` and its `HelicopterSlowDeathBehavior`, `NeutronMissileSlowDeathBehavior`, `BattleBusSlowDeathBehavior`, `JetSlowDeathBehavior` | FX, OCLs, weapons, sinking, the fall, the wreck; the slow death's weighted roll | yes, except `JetSlowDeathBehavior` on the ground or a deck (`JetSlowDeathBehavior.cpp:147-165`: FX, OCL and removal for every death type) |
+| remains | `FireWeaponWhenDeadBehavior`, `StructureCollapseUpdate`, `StructureToppleUpdate` | the death weapon, the collapse, the topple | yes (own fields) |
+| remains | `GenerateMinefieldBehavior`, `MinefieldBehavior`, `RebuildHoleBehavior`, `NeutronBlastBehavior`, `BunkerBusterBehavior`, `LeafletDropBehavior` (in `EMPUpdate.cpp`) | mines laid or removed, the hole and its worker removed, a blast, a detonation in a building, a disable pulse | no |
+| bookkeeping | `UpgradeDie`, `SpecialPowerCompletionDie`, `DamDie` (`Die/`) | the producer's upgrade removed, the script engine told, the flood started | yes |
+| bookkeeping | `SpawnBehavior` | its slaves told (and killed with a normal death when they need a master) | yes (own fields) |
+| bookkeeping | `ProductionUpdate`, `ParkingPlaceBehavior`, `FlightDeckBehavior`, `TechBuildingBehavior`, `BridgeBehavior`, `BridgeTowerBehavior`, `PropagandaTowerBehavior`, `NeutronMissileUpdate` | production refunded, parked aircraft killed, the building given back to neutral, the bridge and its towers, an aura removed, a decal cleared | no |
+| containers (4.3) | `OpenContain` and its `TransportContain`, `GarrisonContain`, `HealContain`, `MobNexusContain`, `InternetHackContain`, `RailedTransportContain`, `RiderChangeContain`, `HelixContain`, `OverlordContain`, `ParachuteContain`, `TunnelContain`, `CaveContain` | riders not free to exit killed (`BURNED` or `NORMAL`), `DamagePercentToUnits` (default 0) dealt, the rest released alive; `HelixContain` and `OverlordContain` first kill their carried structure or turret; `ParachuteContain` drops its rider in free fall; tunnels and caves unregister | yes (own fields), the three extra steps before it |
+
+`UndeadBody` (the Battle Bus's second life) is a body, not a die module: it caps a killing hit at 1 health and starts the
+second life, but not for `UNRESISTABLE` damage, so the bite (3.4) kills a Battle Bus in one go.
+
+What the table means for the two parts above:
+1. Every "remains" class is held back for `SWALLOWED` by the engine part's rule 1, whether it tests today or not.
+2. **The containers** are bookkeeping, with 4.3's change in `OpenContain::onDie`: for `SWALLOWED` every rider dies
+   `SWALLOWED`; `HelixContain`'s and `OverlordContain`'s carried structure or turret is killed `SWALLOWED` too (else it
+   leaves a wreck); `ParachuteContain` is never on the ground, so its free fall stays.
+3. **Slaves and parked aircraft** a bookkeeping module kills die their own normal deaths where they are: they were not
+   swallowed.
 
 Everything else of a death stays as it is: `object.did_die` with `event.death_type() == death_type("SWALLOWED")` and
 `event.killer()` (the creature), the kill scored (the victim's player loses a unit), EVA's "unit lost" for its owner
@@ -288,8 +465,8 @@ changes what is left on the ground, not what is announced.
 - **Why not also a "will play death sound" event.** In Zero Hour there is no single engine moment for a death sound: the
   voice is a sound nugget inside the FX list of whichever die module runs (the Ranger's `FX_RangerDie` in its slow death,
   4.1), and the base-game `SoundDie` code is not compiled for Zero Hour. An event there would fire for some deaths and
-  not others, so none is added. The infantry's own voice on a swallow stays the death type's definition (4.2): a death
-  that leaves no remains still sounds like the unit.
+  not others, so none is added. The infantry's own voice on a swallow is its `SWALLOWED` die module's FX list (4.2): a
+  death that leaves no remains still sounds like the unit.
 - **The map's line**: a new action **`sound.play_for(player, audio_event)`** plays an `AudioEvent` of the map's INI
   for one player: its player index is set to that player, and an event of `Type = ui voice player` is heard only on the
   client whose local player it is (the audio system's own test, `ST_PLAYER`, `GameAudio.cpp:1001`). Its file is carried by
@@ -319,6 +496,39 @@ changes what is left on the ground, not what is announced.
     engine's kinds, used when the map defines no such kind; so the creature's triggers can be copied to a map that does
     not carry the kind and still mark the radar. The one-name form stays strict (an unknown name is a checker error).
 
+**Phase 0 answer (21/12/2026), the sound for one player: yes, with two conditions.** `AudioManager::addAudioEvent` drops
+an event that is not for the local client (`GameAudio.cpp:430-434`), and `AudioManager::shouldPlayLocally`
+(`GameAudio.cpp:953-1015`) decides by the event's `Type`: with `player` it plays only where the event's player is the
+local player (`:1001-1003`). A map's `AudioEvent` with `Type = ui voice player` is parsed like the game's (3.6's run
+loaded one). The conditions, both for `sound.play_for`:
+- it must set the event's player index: a `ui` + `player` event with no player plays on **every** client (`:979-984`,
+  EA's rule for UI sounds started outside the logic);
+- the `Type` must name `player` and not `everyone` (`everyone` wins, `:973-975`). Planned: `audio_event(name)` used in
+  `sound.play_for` is checked when the map's triggers are linked; an event without `player` in its `Type` is a link error
+  ("this sound would be heard by every player").
+A defeated player who watches that player also hears it (`:955-959`, the observer's look-at player), as EVA's lines.
+Only uninterruptible script speech bypasses the test (`ScriptActions.cpp:2660`), not used here. In END builds audio is
+outside the logic CRC (`RETAIL_COMPATIBLE_CRC` 0, `:425-431`). Read in the code: headless runs are `-noaudio`, and a unit
+test of `shouldPlayLocally` needs `ThePlayerList` and `TheControlBar` injected first (it gets its `TEST_CASE` then).
+
+**Phase 0 answer (21/12/2026), a radar event kind in a map's INI: not possible today.** There is no `RadarEvent` block in
+the engine's block table (`INI.cpp:94-158`). Tried: a map whose INI has `RadarEvent CreatureSwallowed` fails to load
+("exception caught at line 1: 'RadarEvent'"); the editor's converter wrote the map without a word. What is missing, all of
+it the planned feature above, now with what the code already offers:
+- the block and its store (`Color1`, `Color2`, `SecondsToLive`, `Sound`), kinds numbered after `RADAR_EVENT_NUM_EVENTS`,
+  a map's kinds removed at the end of the game (the map layer of 3.6's answer);
+- `Radar::createEvent` taking an INI kind's colours: today the colours come from the fixed table
+  (`Radar.cpp:870-884`, an unknown kind falls back to white with a `DEBUG_CRASH`, `:914-923`), but every event already
+  stores its own two colours (`internalCreateEvent`, `:995-996`) and the drawing reads those, so only the lookup changes;
+- a sound per kind in `W3DRadar::drawEvents` (today one `"RadarEvent"` for every kind but the beacon,
+  `W3DRadar.cpp:585-590`);
+- the save: `Radar::xfer` already writes each event's colours, position and "sound played" (`Radar.cpp:1419-1428`) and
+  the kind as its number; the number of an INI kind is the same in a load of the same map (the same INI in the same
+  order), and a number past the known kinds is drawn as a generic event with its saved colours. So the plan's "kinds by
+  name in the save, a new radar xfer version" is not needed;
+- the editor: its INI reader knows the engine's block names (`Editor/core/src/ini_text.cpp:45-108`); a block name not in
+  that list becomes a checker warning when the map is saved, so a map that the game cannot load is caught in the editor.
+
 ## 5. The trigger language: what it needs
 
 The design's version 1 has no loops, no waits, variables of integer, boolean and player only, no arrays (design 1, 6.4).
@@ -331,6 +541,15 @@ remembering a point need the following general parts.
   object that died or left resolves to "no object" and every function treats it so. IDs are not reused within a game
   (`GameLogic` counts them up; to confirm in the spike). Equality on objects already type-checks
   (`check_pass.cpp:741-747`).
+
+  **Phase 0 answer (21/12/2026): confirmed, never reused within a game.** Every object gets its ID once, in its
+  constructor (`Object.cpp:260`, `GameLogic::allocateObjectID`, `GameLogic.cpp:4206-4211`): a counter that starts at 1
+  for a new game (`GameLogic.cpp:500`, `:1286`) and only counts up; the "find an unused value" of EA's `@todo` was never
+  written. Only a save game's load sets an ID (`Object::xfer`, `Object.cpp:3812`), and the counter is saved early in the
+  map block (`GameStateMap.cpp:387-393`) and after the load is never set below the saved counter
+  (`GameLogic::loadPostProcess`, END's fix of 04/12/2026, `GameLogic.cpp:5574-5581`), so an ID handed out before a save is
+  not handed out again after the load. `ObjectID` is a 32-bit signed enum (`GameType.h:36`): a wrap would need 2
+  billion objects in one game. No problem; read in the code.
 - A new value type **`position`**: a point on the map in whole world units, x and y each a signed 16-bit number packed in
   the VM's one cell (the playable area of the largest maps fits; a border point too). The language does no arithmetic on
   it; `==` compares. Made by `waypoint("Name")` (constant), `object.position(object)` and `event.position()` (6.2).
@@ -440,16 +659,63 @@ In the design's text syntax. "Phase" is when it is needed (11). Every entry is a
 | `object.did_exit_area(area)` | `event.object()`, `event.area()` | the same function, when it sets `exited` | 1 |
 | `object.did_fire_weapon(area)` | `event.object()` (shooter), `event.target()` (victim, or no object for a shot at the ground) | `Object::fireCurrentWeapon` (`Object.cpp:1408`, `:1433`), after `Weapon::fireWeapon`, when the shooter's position is inside the area | 1 |
 | `object.will_announce_loss()` | `event.object()`, `event.player()` (the owner), `event.death_type()`, `event.killer()`; preventable (5.6) | `Object::onDie`, where it chooses EVA's "building lost" or "unit lost" for the owner, before the `isLocallyViewed()` test, so on every client (4.5) | 1 |
-| `weapon.did_deal_damage(area)` | `event.position()`, `event.attacker()`, `event.attacking_player()` | `WeaponTemplate::dealDamageInternal` (`Weapon.cpp:1311`), the one place every weapon's damage lands (instant shots, projectiles, bombs, the weapons of special powers), when that position is inside the area; the attacker and its player as `object.did_take_damage` gives them (design 13.4) | 1 |
+| `weapon.did_impact(area)` | `event.position()`, `event.attacker()`, `event.attacking_player()` | `WeaponTemplate::dealDamageInternal` (`Weapon.cpp:1311`), where a shot or a projectile's detonation lands (the branch at `Weapon.cpp:1339`), before the victims are looked up and whatever the damage: instant shots, projectiles, bombs, the weapons of special powers, a weapon with `PrimaryDamage = 0`, a landing with no victim; when that position is inside the area; the attacker and its player as `object.did_take_damage` gives them (design 13.4). Launching a projectile does not raise it, its detonation does | 1 |
+| `particle_cannon.did_pulse(area)` | the same three | `ParticleUplinkCannonUpdate`, once per damage pulse of the beam (`ParticleUplinkCannonUpdate.cpp:731` deals it with `attemptDamage`, no weapon), at the pulse's position; the attacker is the uplink building | 1 |
+| `nuclear_missile.did_blast(area)` | the same three | `NeutronMissileSlowDeathBehavior`, once per blast ring it sets off (`NeutronMissileSlowDeathUpdate.cpp:438`): China's and SupW's nuclear missiles, the campaign's nuke truck and Baikonur rocket; the attacker is the missile | 1 |
+| `neutron_blast.did_blast(area)` | the same three | `NeutronBlastBehavior`, when it goes off (`NeutonBlastBehavior.cpp:119`, `:135`): the Nuke Cannon's neutron shells; the attacker is the shell | 1 |
+| `emp.did_pulse(area)` | the same three | `EMPUpdate`, once when its pulse goes off (`EMPUpdate.cpp:282`, not once per object it disables): EMP Pulse; no damage | 1 |
+| `leaflets.did_drop(area)` | the same three | `LeafletDropBehavior`, once when its leaflets go off (`EMPUpdate.cpp:530`): Leaflet Drop; no damage | 1 |
 
-Rules for all four:
+Rules for all of them:
 - The parameter is a constant (like `time.every`'s seconds); the engine raises the event only for that area, and only
-  when a trigger of the map listens to it, as for `object.did_take_damage`. The two weapon events are frequent, so the
-  area test runs in the engine before the virtual machine.
+  when a trigger of the map listens to it, as for `object.did_take_damage`. `object.did_fire_weapon` and
+  `weapon.did_impact` are frequent, so the area test runs in the engine before the virtual machine.
+- **One engine moment, one event; one trigger may list several.** The impacts have six different engine paths, so they
+  are six events, each named for its own moment (`did`: raised after the engine did it), not one event that pretends
+  they are one. A trigger that reacts to all of them lists them all in its `events` block: the language allows several
+  events per trigger (`events = "events" "{" { call | comment } "}"`, design 6.2), the trigger runs when any of them is
+  raised, and the accessors it may use are those every listed event gives (`CheckPass::responsesOfEvents`,
+  `check_pass.cpp:262-276`). So the six impact events give the same three (`event.position()`, `event.attacker()`,
+  `event.attacking_player()`; the attacker is the object that caused it, "no object" if it is gone). Later, when the
+  language gets functions of its own, a map may instead write one function and call it from separate triggers (a
+  future option, not phase 1).
 - The engine tracks at most 5 areas an object is inside at once (`MAX_TRIGGER_AREA_INFOS`, `Object.h:1008`); projectiles
   and inert objects enter no area (`Object.cpp:2434-2438`). The "?" help says both.
-- An effect that is not a weapon (a pure FX, a fire field that burns by its own update) raises no `weapon.did_deal_damage`.
-  The "?" help says it; phase 0 lists which special powers of Zero Hour land through weapons.
+- An effect that is not a weapon and not one of the five other paths (a pure FX, burn or poison ticks) raises none of
+  them. The "?" help of `weapon.did_impact` says which special powers land through it and points to the other five.
+
+  **Phase 0 answer (21/12/2026): most do; the particle cannon and the nukes' main blasts do not.** Traced from every
+  `SpecialPower` of Zero Hour's `SpecialPower.ini` (the patch changes none) to the module that deals the damage:
+  - **Through weapons** (reach `WeaponTemplate::dealDamageInternal`): Daisy Cutter, MOAB, both carpet bombs (USA, China,
+    Nuke), A-10 strike, Spectre gunship (gun and howitzer, `SpectreGunshipUpdate.cpp:602`), napalm strike, artillery
+    barrage, Scud Storm, Anthrax bomb, the GLA nuke of the campaign, SupW's cruise missile, cluster mines (when a mine
+    goes off, `MinefieldBehavior.cpp:276`), the campaign's battleship bombardment, and the fields they leave (fire,
+    radiation, poison: `FireWeaponUpdate`). Bombs and shells land through `FireWeaponWhenDeadBehavior`, a slow death's
+    weapons, `MissileAIUpdate` and `DumbProjectileBehavior` detonations.
+  - **Not through weapons**: the particle cannon's beam (`ParticleUplinkCannonUpdate.cpp:731` calls `attemptDamage` for
+    each victim of a pulse; only its trail remnant is a `FireWeaponUpdate`); the blast rings of China's nuclear missile,
+    SupW's nuclear missile and the dirty nuke truck (`NeutronMissileSlowDeathUpdate.cpp:438`, and
+    `NeutonBlastBehavior.cpp:119`, `:135`); EMP Pulse (it disables by `setDisabledUntil`, `EMPUpdate.cpp:282`, and kills flying aircraft with
+    `Object::kill`, `:262`). Also not: burn and poison ticks after a hit (`FlammableUpdate.cpp:240`,
+    `PoisonedBehavior.cpp:125`), which only follow a weapon hit that has raised the event already.
+  - **No damage at all** (nothing lands): paradrops, Rebel Ambush, Sneak Attack, Leaflet Drop (it disables,
+    `EMPUpdate.cpp:530`), Frenzy, GPS Scrambler, Cash Hack, Spy Satellite, Spy Drone, radar scan, CIA Intelligence,
+    Emergency Repair, crate drop, Cash Bounty, battle plans.
+
+  So a weapon-only event misses the particle cannon and the nuclear missiles, two of the most visible strikes. **The
+  general fix, planned**: an event for each engine path, raised where that path lands, once per landing (not once per
+  victim): `weapon.did_impact`, `particle_cannon.did_pulse`, `nuclear_missile.did_blast`, `neutron_blast.did_blast`,
+  `emp.did_pulse` and `leaflets.did_drop` (the table above). Burn and poison ticks, mines draining themselves, falls and
+  script kills raise none. The earlier idea of one `damage.did_land` raised from all of them is dropped **(owner)**: an
+  event is one moment of the engine.
+
+  **EMP Pulse and Leaflet Drop draw it (owner, 21/12/2026)**: the pulse travels on the ground and the leaflets fall to
+  the ground, so each draws the creature once, like any other impact on the sand, though neither deals damage; hence
+  `emp.did_pulse` and `leaflets.did_drop`. In the same way `weapon.did_impact` never looks at the damage: a weapon with
+  `PrimaryDamage = 0`, one that only disables or marks, and a landing with no victim raise it all the same.
+  Tests: a headless map test per event: a weapon with zero damage landing on empty sand, the particle cannon (once per
+  pulse), a nuclear missile (once per ring), a neutron shell, EMP Pulse and Leaflet Drop on the sand, each raising its
+  event the expected number of times; and the trigger below, listing all six, running once per raise.
 - **Not raised during the map load**: the map's objects are created after `link()` (`GameLogic.cpp:1645` vs `:1854`) and
   placing them sets their area flags; the area events are raised only once the first pass (map.init) has run, and a map
   initializes what is already in its desert with a loop at map.init (6.6). Not raised while a save game loads (as every
@@ -492,7 +758,7 @@ Rules for all four:
 | `object.stop(object)` | the object's AI goes idle (`aiIdle(CMD_FROM_SCRIPT)`), as `NAMED_STOP` (`Scripts.h:405`) | 1 |
 | `object.move_to(object, position)` | the object's AI: a move to the point, as `MOVE_NAMED_UNIT_TO` does for a waypoint (`ScriptActions::doNamedMoveToWaypoint`, `:408`) | 1 |
 | `object.damage(object, amount, damage_type, source)` | `Object::attemptDamage` with that amount and damage type, `DEATH_NORMAL`, the source as the damage's source (so a death by it is the source's kill); `amount` 1 .. a range in the table; nothing for an object that does not resolve or is dead | 1 |
-| `sound.play_at(object, audio_event)` | nothing of the logic: `TheAudio->addAudioEvent` of a copy of the event at the object's position, as the engine plays a death sound; client output | 1 |
+| `sound.play_at(object, audio_event)` | nothing of the logic: `TheAudio->addAudioEvent` of a copy of the event at the object's position, as the engine plays a death sound; client output. Not needed by the creature any more (its crunch is a die module, 4.2); kept only if a map asks for it | later |
 | `trigger.run(trigger)` | the process: runs the trigger's conditions and, if they hold, its actions now, nested in this run (the 8-run limit and `event_depth` of design 9.1 bound any cycle, as design 5.4 foresaw); the started run has no event responses, so the checker allows `event.*` only in triggers with events, and a trigger with no events runs only this way | 1 |
 | `radar.create_event_for(player, object, radar_event_type)` | `Radar::createEvent` at the object's position on the client whose local player is that player only; client display (4.5) | 1 |
 | `object.set_model_condition(object, model_condition, on)` | the drawable's model condition flags, as END's `NAMED_SET_MODEL_CONDITION` (`ScriptActions.cpp:3894-3935`); look only, outside the logic CRC | 2 |
@@ -527,7 +793,7 @@ design 12.5).
   `Responses` gains `area`, `target`, `position`; `RuntimeErrorKind` gains `too_many_waits`.
 - `virtualMachineVersion` 5 for phase 1 (phase 2 only adds table entries; the program's hash changes either way; saves
   are restored by name, design 9.12).
-- Engine, not trigger functions: the `SWALLOWED` death type and its rule (4.2, 4.3), the sounds-only FXList mode (4.2),
+- Engine, not trigger functions: the `SWALLOWED` death type, die modules obeying their `DeathTypes` (4.2, 4.3),
   map-carried art (8).
 
 ### 6.6 Choosing a target, and the creature's triggers
@@ -657,9 +923,14 @@ trigger "Hears a shot" category "Desert creature" {
 }
 
 trigger "Feels a blast" category "Desert creature" {
-  // A bomb or a fire strike on the sand: once, as if a unit had appeared there.
+  // A bomb, a fire strike, a beam, a nuke, an EMP or leaflets on the sand: once, as if a unit had appeared there.
   events {
-    weapon.did_deal_damage(area("Desert"))
+    weapon.did_impact(area("Desert"))
+    particle_cannon.did_pulse(area("Desert"))
+    nuclear_missile.did_blast(area("Desert"))
+    neutron_blast.did_blast(area("Desert"))
+    emp.did_pulse(area("Desert"))
+    leaflets.did_drop(area("Desert"))
   }
   conditions {
     event.attacker() != Creature
@@ -693,9 +964,6 @@ trigger "Swallowed" category "Desert creature" {
     event.death_type() == death_type("SWALLOWED")
   }
   actions {
-    if object.is_kind_of(event.object(), kind_of("VEHICLE")) {
-      sound.play_at(event.object(), audio_event("CreatureCrunch"))
-    }
     radar.create_event_for(object.controlling_player(event.object()), event.object(), radar_event_type("CreatureSwallowed", "INFORMATION"))
   }
 }
@@ -782,7 +1050,7 @@ Phase 2 adds the staged bite (it stays up a moment, dives) with model conditions
 
 Following the design's rules (9, 7.8, 9.12, 9.13):
 
-- **Where things run.** The four events run when the engine raises them, inside logic code every client runs in the same
+- **Where things run.** The new events run when the engine raises them, inside logic code every client runs in the same
   order on the same state (movement, weapon fire, damage under `GameLogic::update`), like `object.did_die` (design 9.1).
   Resumed waits run in the END pass at a fixed place.
 - **Order.** Loops walk object IDs ascending; suspended runs resume in suspension order; `trigger.run` runs at once,
@@ -795,8 +1063,8 @@ Following the design's rules (9, 7.8, 9.12, 9.13):
 - **Will-events raised everywhere.** `object.will_announce_loss` is raised on every client before the engine's
   local-player test, so its triggers and their logic effects are the same everywhere; only the client-side use of the
   answer differs (4.5).
-- **No client state in logic.** The death voice, the crunch (`sound.play_at`), the announcer line (`sound.play_for`), the
-  engine's own "unit lost", `radar.create_event_for` and `object.set_model_condition` change only
+- **No client state in logic.** The death voice and the crunch (FX lists of die modules, 4.2), the announcer line
+  (`sound.play_for`), the engine's own "unit lost", `radar.create_event_for` and `object.set_model_condition` change only
   what one client draws or plays; no logic reads them. A per-player radar mark is like the local player's EVA line:
   client output. `object_named`, `waypoint`, `damage_type` read map and INI data every client has.
 - **The new death type.** No existing data names `SWALLOWED` and `ALL` excludes it, so every existing game, map and mod
@@ -816,14 +1084,23 @@ Following the design's rules (9, 7.8, 9.12, 9.13):
   exists refuses the save with the "does not fit" sentence. The engine side (the creature's AI state and target, its
   indestructible body, model conditions, a pending death) is kept by the engine's own xfer (to confirm for model
   conditions in the spike). A `SWALLOWED` death in flight is not a state: it happens within one frame.
+
+  **Phase 0 answer (21/12/2026): model conditions are kept.** `Drawable::xfer` (version 2 and later, the current is 9)
+  writes `m_conditionState` and on load applies it with `replaceModelConditionFlags(m_conditionState, TRUE)`
+  (`Drawable.cpp:4920-4927`); the flags are written by name (`BitFlags::xfer`, `BitFlagsIO.h:156-216`), so an appended
+  flag does not shift older ones, and an unknown name refuses the load. `W3DModelDraw::xfer` version 2 keeps the current
+  animation's frame too, except during a transition state (`W3DModelDraw.cpp:4432-4438`: EA does not save the frame of a
+  transition, so a load in the middle of a transition animation does not resume it at that frame; look only). So a
+  flag set by `object.set_model_condition` survives a save and a load. No problem; read in the code
+  (`run-end-trigger-save-migration-tests-macos.sh` covers the trigger side, the creature's own save test is in 10).
 - **Format versions.** The trigger text format goes to 2 with phase 1 (object, position and fixed variables, decimal
   literals, loops, `wait`, `trigger.run`). The END map format version is "the oldest END that can play the map"
   (`end_map::FormatVersionRule`, design 7.2): a map that needs a newer trigger format, a newer function, the `SWALLOWED`
-  name in its INI or carried art (8) gets the next END map format number, so older builds show it as "needs a newer END"
-  instead of failing at load. For that a function table entry gets the first map format that has it, and the rule takes
-  the largest over what the map uses.
-- **Multiplayer.** The creature's side, object and art are map data, the same on every client (the map's digest covers
-  every table, design 7.3); the lobby already refuses another build (design 7.2).
+  name in its INI, the Neutral Hostile flag (2.1) or carried art (8) gets the next END map format number, so older
+  builds show it as "needs a newer END" instead of failing at load. For that a function table entry gets the first map
+  format that has it, and the rule takes the largest over what the map uses.
+- **Multiplayer.** The Neutral Hostile flag, the creature's object and art are map data, the same on every client (the
+  map's digest covers every table, design 7.3); the lobby already refuses another build (design 7.2).
 
 ## 8. Art and sound inside the map file
 
@@ -886,8 +1163,9 @@ the licence. A creature of our own design stays possible later without changing 
 ### 9.3 Players (sides), object properties, map files
 
 - The editor has no sides editing yet (only the new map writer writes sides). Needed, and general: add a side, its
-  faction, its enemies and allies lists, its team; a **"Neutral hostile" preset** that makes a `FactionCivilian` side with
-  every slot player as enemy (section 2), with a "?" that says why.
+  faction, its enemies and allies lists, its team. The built-in "Neutral" and "Neutral Hostile" players are listed first,
+  fixed (2.1); the map's Neutral Hostile flag follows from use, the author never sets it. The checker counts the sides
+  against `MAX_PLAYER_COUNT` (2.1) and warns about an object in a second team of a `FactionCivilian` side (2.2).
 - A placed object's name and its Indestructible property, if the editor does not have them yet.
 - The "Map files" list of section 8.
 
@@ -962,8 +1240,8 @@ Per the owner's rules (`end-plans/agent-code-rules.md`, 20.12):
 
 | Phase | Content | Done when |
 |---|---|---|
-| 0. Spikes | Answers, no product code: the `FactionCivilian` side in a skirmish and a LAN game (2); the pathfinder and the hump (3.2); every die module class sorted into remains and bookkeeping (4.2); which special powers land through weapons (6.1); a map's `AudioEvent` of `Type = ui voice player` heard by its player only, and a `RadarEvent` kind in a map's INI (4.5); which INI blocks a map may define (3.6); IDs never reused (5.1); model conditions in Drawable's xfer (7) | a short note per answer in this file; every answer that shows a problem gets its general fix planned here |
-| 1. Playable prototype on placeholder art | the `SWALLOWED` death type with its rule, riders and voice (4); the language (object, position and fixed variables, decimal literals, both loops, `wait`, `trigger.run`, `time.seconds`); `object.will_announce_loss` with `event.prevent_default()` (5.6), `sound.play_for`, radar event kinds in INI with their fallback (4.5); stock sounds as placeholders for the crunch and the "unit swallowed" line until phase 3; the functions of phase 1 (6); the creature as map INI over stock EA models and particles (a mound or rock model for the hump, a stock model for the surfaced body); its side; the triggers of 6.6; a first map with a desert area and a home waypoint; library and headless tests; the new replay | the owner plays it: everything on the sand draws it at once, shots and bombs too, it keeps its target, pauses and takes the nearest next, it swallows with no remains, the infantry's own voice or a vehicle's crunch, "unit swallowed" and the mark for the owner, buildings get grazed, a Humvee escapes, infantry does not, flying aircraft are never touched, it never leaves the desert |
+| 0. Spikes | Answers, no product code: the `FactionCivilian` side in a skirmish and a LAN game (2); the pathfinder and the hump (3.2); every die module class sorted into remains and bookkeeping (4.2); which special powers land through weapons (6.1); a map's `AudioEvent` of `Type = ui voice player` heard by its player only, and a `RadarEvent` kind in a map's INI (4.5); which INI blocks a map may define (3.6); IDs never reused (5.1); model conditions in Drawable's xfer (7) | done 21/12/2026: the answers are next to each spike (2, 3.2, 3.6, 4.2, 4.5, 5.1, 6.1, 7); the problems and their planned general fixes are listed in phase 1 |
+| 1. Playable prototype on placeholder art | the `SWALLOWED` death type with its rule, riders and voice (4); the language (object, position and fixed variables, decimal literals, both loops, `wait`, `trigger.run`, `time.seconds`); `object.will_announce_loss` with `event.prevent_default()` (5.6), `sound.play_for`, radar event kinds in INI with their fallback (4.5); stock sounds as placeholders for the crunch and the "unit swallowed" line until phase 3; the functions of phase 1 (6); the creature as map INI over stock EA models and particles (a mound or rock model for the hump, a stock model for the surfaced body); the built-in Neutral Hostile player with its map flag, the skirmish computer player's `acquireEnemy` skipping it and the editor's two fixed players (2.1); the triggers of 6.6; a first map with a desert area and a home waypoint; library and headless tests; the new replay; the general fixes phase 0 found: the KindOf the pathfinder skips (3.2), the map layer of the stores a map's INI writes into today (3.6), die modules obeying their `DeathTypes` in `Object::onDie` with `appliesToDeath`, and the units' `SWALLOWED` modules in END's data with their content test (4.2), the link check of `sound.play_for`'s sound and the radar kinds as 4.5's answer has them, the six impact events, EMP Pulse and Leaflet Drop included (6.1) | the owner plays it: everything on the sand draws it at once, shots and bombs too, it keeps its target, pauses and takes the nearest next, it swallows with no remains, the infantry's own voice or a vehicle's crunch, "unit swallowed" and the mark for the owner, buildings get grazed, a Humvee escapes, infantry does not, flying aircraft are never touched, it never leaves the desert |
 | 2. The sequence | `model_condition` and `object.set_model_condition`, `random`; the creature stays up after the bite, dives, prowls | the owner's playtest of the sequence |
 | 3. The art, inside the map | models, textures and sounds carried by the `.endmap` with their checkers and the editor's map files (8); the crunch, the "unit swallowed" line and the radar kind's sound as the map's sounds; the "Modular Driller" converted with OpenSAGE.BlenderPlugin and animated (crawl, rise, jaws, dive), sand particles, its sounds; SeismicSimulation as an optional client layer for the hump | "looks beautiful" by the owner's eye, checked with game screenshots before it is reported |
 
