@@ -32,6 +32,7 @@
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
 #include "Common/GameStateMap.h"
 #include "Common/LoadGamePurpose.h"
+#include "Common/SaveFileType.h"
 #include "Common/SaveLoadLayoutType.h"
 #include "Common/STLTypedefs.h"
 #include "Common/Snapshot.h"
@@ -72,13 +73,6 @@ struct SaveDate {
     UnsignedShort minute;
     UnsignedShort second;
     UnsignedShort milliseconds;
-};
-
-// ------------------------------------------------------------------------------------------------
-// ------------------------------------------------------------------------------------------------
-enum SaveFileType CPP_11( : Int){
-    SAVE_FILE_TYPE_NORMAL,  ///< a regular save game at any arbitrary point in the game
-    SAVE_FILE_TYPE_MISSION,  ///< a save game in between missions (a mission save)
 };
 
 // ------------------------------------------------------------------------------------------------

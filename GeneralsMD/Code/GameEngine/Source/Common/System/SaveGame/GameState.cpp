@@ -98,7 +98,7 @@ SaveGameInfo::SaveGameInfo() {
     date.second = 0;
     date.year = 0;
     missionNumber = 0;
-    saveFileType = SAVE_FILE_TYPE_NORMAL;
+    saveFileType = SaveFileType::normal;
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -557,7 +557,7 @@ SaveResult GameState::saveGame(AsciiString filename, UnicodeString desc, SaveFil
     gameInfo->saveFileType = saveType;
 
     // save our mission map name if applicable
-    if (saveType == SAVE_FILE_TYPE_MISSION) {
+    if (saveType == SaveFileType::mission) {
         gameInfo->missionMapName = TheCampaignManager->getCurrentMap();
     } else {
         gameInfo->missionMapName.clear();
@@ -603,7 +603,7 @@ SaveResult GameState::missionSave() {
     desc.format(format, TheGameText->fetch(campaign->m_campaignNameLabel).str(), missionNumber);
 
     // do an automatic mission save
-    return saveGame("", desc, SAVE_FILE_TYPE_MISSION);
+    return saveGame("", desc, SaveFileType::mission);
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -619,7 +619,7 @@ SaveCode GameState::loadGame(AvailableGameInfo gameInfo, LoadGamePurpose loadGam
     }
 
     // clear game data just like loading from the debug map load screen for mission saves
-    if (gameInfo.saveGameInfo.saveFileType == SAVE_FILE_TYPE_MISSION) {
+    if (gameInfo.saveGameInfo.saveFileType == SaveFileType::mission) {
 
         if (TheGameLogic->isInGame()) {
             TheGameLogic->clearGameData(FALSE);
@@ -704,7 +704,7 @@ SaveCode GameState::loadGame(AvailableGameInfo gameInfo, LoadGamePurpose loadGam
     // can cause we don't have any real save game data to load other than the
     // game state map info and campaign manager stuff
     //
-    if (getSaveGameInfo()->saveFileType == SAVE_FILE_TYPE_MISSION) {
+    if (getSaveGameInfo()->saveFileType == SaveFileType::mission) {
 
         InitRandom(0);
 
@@ -716,7 +716,7 @@ SaveCode GameState::loadGame(AvailableGameInfo gameInfo, LoadGamePurpose loadGam
 
         // remove the mission save data, we've got all we need and have started the load
         SaveGameInfo* gameInfo = getSaveGameInfo();
-        gameInfo->saveFileType = SAVE_FILE_TYPE_NORMAL;
+        gameInfo->saveFileType = SaveFileType::normal;
         gameInfo->missionMapName.clear();
 
     }
@@ -874,9 +874,9 @@ static AsciiString getMapLeafAndDirName(const AsciiString& in) {
 }
 
 // ------------------------------------------------------------------------------------------------
-const char* PORTABLE_SAVE = "Save\\";
-const char* PORTABLE_MAPS = "Maps\\";
-const char* PORTABLE_USER_MAPS = "UserData\\Maps\\";
+constexpr char PORTABLE_SAVE[] = "Save\\";
+constexpr char PORTABLE_MAPS[] = "Maps\\";
+constexpr char PORTABLE_USER_MAPS[] = "UserData\\Maps\\";
 
 // ------------------------------------------------------------------------------------------------
 AsciiString GameState::realMapPathToPortableMapPath(const AsciiString& in) const {
@@ -1195,7 +1195,7 @@ void GameState::populateSaveGameListbox(GameWindow* listbox, SaveLoadLayoutType 
 
         // pick color for text (we alternate it each game)
         Color color;
-        if (saveGameInfo->saveFileType == SAVE_FILE_TYPE_MISSION) {
+        if (saveGameInfo->saveFileType == SaveFileType::mission) {
             color = GameMakeColor(200, 255, 200, 255);
         } else if (count & 0x1) {
 #if RTS_GENERALS
@@ -1362,7 +1362,7 @@ void GameState::friend_xferSaveDataForCRC(Xfer* xfer, SnapshotType which) {
     DEBUG_LOG(("GameState::friend_xferSaveDataForCRC() - SnapshotType %d", which));
     SaveGameInfo* gameInfo = getSaveGameInfo();
     gameInfo->description.clear();
-    gameInfo->saveFileType = SAVE_FILE_TYPE_NORMAL;
+    gameInfo->saveFileType = SaveFileType::normal;
     gameInfo->missionMapName.clear();
     gameInfo->pristineMapName.clear();
 
@@ -1401,7 +1401,7 @@ void GameState::xferSaveData(Xfer* xfer, SnapshotType which) {
             // for mission save files, we only save the game state block and campaign manager
             // because anything else is not needed.
             //
-            if (getSaveGameInfo()->saveFileType != SAVE_FILE_TYPE_MISSION ||
+            if (getSaveGameInfo()->saveFileType != SaveFileType::mission ||
                 (blockName.compareNoCase(GAME_STATE_BLOCK_STRING) == 0 ||
                  blockName.compareNoCase(CAMPAIGN_BLOCK_STRING) == 0)) {
 
@@ -1585,7 +1585,8 @@ void GameState::xfer(Xfer* xfer) {
     // version 2
     if (version >= 2) {
 
-        // file type
+        // file type: the 4 bytes of its Int value, as every save holds it
+        static_assert(sizeof(SaveFileType) == sizeof(Int), "a save holds the file type as an Int");
         xfer->xferUser(&saveGameInfo->saveFileType, sizeof(SaveFileType));
 
         // mission map name
