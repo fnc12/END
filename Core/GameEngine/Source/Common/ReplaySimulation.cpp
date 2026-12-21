@@ -30,7 +30,7 @@
 #include "GameLogic/GameLogic.h"
 #include "GameClient/GameClient.h"
 
-// GeneralsX @build BenderAI 12/02/2026 Cross-platform executable path retrieval
+// Cross-platform executable path retrieval
 #ifndef _WIN32
 #ifdef __linux__
 #include <unistd.h>  // readlink
@@ -66,7 +66,7 @@ void ReplaySimulation::setSaveFrame(UnsignedInt frame) {
     s_saveFrame = frame;
 }
 
-// END @feature fnc12 03/12/2026 The save of -replaySaveFrame, made where a player's save from the
+// The save of -replaySaveFrame, made where a player's save from the
 // menu is made: between two logic frames, outside GameLogic::update.
 void ReplaySimulation::saveAtFrame() {
     const UnsignedInt frame = TheGameLogic->getFrame();
@@ -86,7 +86,7 @@ int ReplaySimulation::simulateReplaysInThisProcess(const std::vector<AsciiString
 
         // If we are not in headless mode, we need to run the replay in the engine.
         for (; s_replayIndex < s_replayCount; ++s_replayIndex) {
-            // GeneralsX @bugfix fbraz3 31/10/2026 Don't execute engine if replay playback failed to initialize (prevents black screen hang)
+            // Don't execute engine if replay playback failed to initialize (prevents black screen hang)
             if (!TheRecorder->playbackFile(filenames[s_replayIndex])) {
                 numErrors++;
                 continue;
@@ -177,7 +177,7 @@ int ReplaySimulation::simulateReplaysInThisProcess(const std::vector<AsciiString
 int ReplaySimulation::simulateReplaysInWorkerProcesses(const std::vector<AsciiString>& filenames, int maxProcesses) {
     DWORD totalStartTimeMillis = GetTickCount();
 
-    // GeneralsX @build BenderAI 12/02/2026 Cross-platform executable path retrieval
+    // Cross-platform executable path retrieval
 #ifdef _WIN32
     WideChar exePath[1024];
     GetModuleFileNameW(nullptr, exePath, ARRAY_SIZE(exePath));

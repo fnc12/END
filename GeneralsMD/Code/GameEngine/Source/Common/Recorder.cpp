@@ -66,7 +66,7 @@
 #include <string>
 #include <vector>
 
-// GeneralsX @feature fbraz3 04/10/2026 Upload replay to NGMP storage on game end
+// Upload replay to NGMP storage on game end
 #if defined(SAGE_USE_NGMP)
 #if defined(min)
 #undef min
@@ -82,12 +82,12 @@ extern NGMPGame* TheNGMPGame;
 constexpr const char s_genrep[] = "GENREP";
 constexpr const UnsignedInt replayBufferBytes = 8192;
 
-// END @feature fnc12 04/12/2026 A replay of a game continued from a save (Common/ReplayStart.h) begins
+// A replay of a game continued from a save (Common/ReplayStart.h) begins
 // with this tag instead of GENREP, so a build that does not know it refuses the file as not a replay. The
 // header after the tag is the one of GENREP up to the local player index; then comes the start save section
 // (replayStartSaveVersion, the start frame, in version 1 the logic random state, the save file's size, CRC and
 // bytes), then the difficulty, game mode, rank points and FPS limit and the commands, as in GENREP.
-// END @bugfix fnc12 04/12/2026 Version 2: the save holds the logic random state (GameLogic::xfer version 12),
+// Version 2: the save holds the logic random state (GameLogic::xfer version 12),
 // so the section no longer does. A retail compatible save does not hold it, so such a build writes version 1.
 constexpr std::string_view saveGameReplayTag = "GENSAV";
 static_assert(saveGameReplayTag.size() == sizeof(s_genrep) - 1,
@@ -113,11 +113,11 @@ const char* lastReplayFileName =
 // Note that this will overflow on January 18, 2038. @todo Upgrade to 64 bits when we break compatibility.
 using replay_time_t = int32_t;
 
-// GeneralsX @bugfix GitHubCopilot 16/08/2026 Keep replay wide characters compatible with the retail UTF-16 layout on every platform.
+// Keep replay wide characters compatible with the retail UTF-16 layout on every platform.
 using replay_wide_char_t = uint16_t;
 
 static time_t startTime;
-// END @refactor fnc12 03/12/2026 The replay header offsets as constexpr constants.
+// The replay header offsets as constexpr constants.
 constexpr UnsignedInt startTimeOffset = 6;
 constexpr UnsignedInt endTimeOffset = startTimeOffset + sizeof(replay_time_t);
 constexpr UnsignedInt frameCountOffset = endTimeOffset + sizeof(replay_time_t);
@@ -136,14 +136,14 @@ static void writeAtOffset(File* file, Int offset, const void* data, Int dataSize
     DEBUG_ASSERTCRASH(res == fileSize, ("Could not seek to end of file!"));
 }
 
-// END @refactor fnc12 04/12/2026 The game modes a game is recorded in: a new game and a game continued
+// The game modes a game is recorded in: a new game and a game continued
 // from a save alike. A save made while a replay played back is not a game of its own.
 static Bool isRecordedGameMode(GameMode gameMode) {
     // Due to the massive amount of scripts that use <local player> in GC and single player, replays have been cut for them.
     return gameMode != GAME_SHELL && gameMode != GAME_SINGLE_PLAYER && gameMode != GAME_NONE && gameMode != GAME_REPLAY;
 }
 
-// END @feature fnc12 04/12/2026 The bytes of a file (the save a replay starts from); false if it cannot be read.
+// The bytes of a file (the save a replay starts from); false if it cannot be read.
 static Bool readWholeFile(std::string_view path, std::vector<char>& bytes) {
     const std::string pathText(path);
     File* file = TheFileSystem->openFile(pathText.c_str(), File::READ | File::BINARY);
@@ -337,7 +337,7 @@ void RecorderClass::cleanUpReplayFile() {
             FILE* ofp = fopen(debugFname.str(), "wb");
             if (ifp && ofp) {
                 fseek(ifp, fileSize - MAX_DEBUG_SIZE, SEEK_SET);
-                // END @refactor fnc12 08/12/2026 std::array, not a C array.
+                // std::array, not a C array.
                 std::array<char, 4096> buf;
                 Int len;
                 while ((len = fread(buf.data(), 1, buf.size(), ifp)) > 0) {
@@ -453,7 +453,7 @@ void RecorderClass::updatePlayback() {
     // executed during playback.
     CullBadCommandsResult result = cullBadCommands();
 
-    // GeneralsX @bugfix fbraz3 22/09/2026 Defer queuing frame 0 replay commands while MSG_NEW_GAME is pending (#315).
+    // Defer queuing frame 0 replay commands while MSG_NEW_GAME is pending (#315).
     // When playback starts, MSG_NEW_GAME sits in TheCommandList. Appending frame 0 commands behind it causes
     // them to execute in processCommandList before the map script engine updates, which corrupts initial AIGroup IDs.
     // Also stop appending more commands if MSG_CLEAR_GAME_DATA is pending at match completion.
@@ -472,7 +472,7 @@ void RecorderClass::updatePlayback() {
 
     // While there are commands to be queued up for this frame, do it.
     while (m_nextFrame == curFrame) {
-        // GeneralsX @bugfix fbraz 04/05/2026 Guard replay loop against invalidated file handle.
+        // Guard replay loop against invalidated file handle.
         // Replay teardown paths can null m_file while this frame loop is still executing.
         if (m_file == nullptr) {
             m_nextFrame = -1;
@@ -489,14 +489,14 @@ void RecorderClass::updatePlayback() {
  * reaching the end of the playback file.
  */
 void RecorderClass::stopPlayback() {
-    // END @feature fnc12 03/12/2026 -replayTrace: the replay is over.
+    // -replayTrace: the replay is over.
     if (TheReplayTrace->isOn()) {
         TheReplayTrace->finish();
     }
-    // END @feature fnc12 14/12/2026 -logicProfile: the summary of the replay's frames.
+    // -logicProfile: the summary of the replay's frames.
     TheLogicFrameProfiler.printSummary();
 
-    // GeneralsX @bugfix fbraz3 22/09/2026 Reset playback frame state and mode on termination (#315, #325)
+    // Reset playback frame state and mode on termination (#315, #325)
     m_nextFrame = -1;
     m_mode = RECORDERMODETYPE_NONE;
     if (m_file != nullptr) {
@@ -632,7 +632,7 @@ void RecorderClass::startRecording(GameDifficulty diff,
 
     // write out version info
     UnicodeString versionString = TheVersion->getUnicodeVersion();
-    // END @feature fnc12 08/12/2026 The build time and the END version ("END 0.1.0 (<commit>)"): a replay names
+    // The build time and the END version ("END 0.1.0 (<commit>)"): a replay names
     // the END build that recorded it. The field is a free text in EA's header, so the format stays the same.
     UnicodeString versionTimeString = TheVersion->getUnicodeReplayBuildString();
     UnsignedInt versionNumber = TheVersion->getVersionNumber();
@@ -741,7 +741,7 @@ void RecorderClass::startRecording(GameDifficulty diff,
     /// @todo Need to write game options when there are some to be written.
 }
 
-// END @feature fnc12 04/12/2026 A game continued from a save is recorded like a new game, its replay
+// A game continued from a save is recorded like a new game, its replay
 // holding the save (GameState::loadGame calls this when a player loads a save, from the menu or in a game).
 void RecorderClass::startRecordingFromSave(std::string_view saveFilePath) {
     const GameMode gameMode = TheGameLogic->getGameMode();
@@ -766,7 +766,7 @@ void RecorderClass::startRecordingFromSave(std::string_view saveFilePath) {
                    startSave);
 }
 
-// END @feature fnc12 04/12/2026 The start save section, written right after the save was loaded: the
+// The start save section, written right after the save was loaded: the
 // logic frame (and in version 1 the logic random state) are the ones the first recorded frame starts from.
 void RecorderClass::writeStartSave(std::span<const char> startSave) {
     const UnsignedInt version = replayStartSaveVersion;
@@ -815,7 +815,7 @@ void RecorderClass::stopRecording() {
             archiveReplay(m_fileName);
         }
 
-        // GeneralsX @feature fbraz3 04/10/2026 Upload replay to NGMP storage on game end
+        // Upload replay to NGMP storage on game end
 #if defined(SAGE_USE_NGMP)
         if (TheNGMPGame != nullptr) {
             AsciiString absoluteReplayPath = getReplayDir();
@@ -978,8 +978,8 @@ Bool RecorderClass::readReplayHeader(ReplayHeader& header, const AsciiString& fi
     }
 
     // Read the GENREP header.
-    // END @refactor fnc12 04/12/2026 The tag as a std::array, not a C array.
-    // END @feature fnc12 04/12/2026 Or the GENSAV header of a replay that starts from a save.
+    // The tag as a std::array, not a C array.
+    // Or the GENSAV header of a replay that starts from a save.
     std::array<char, sizeof(s_genrep) - 1> tag{};
     m_file->read(tag.data(), static_cast<Int>(tag.size()));
     const std::string_view tagText(tag.data(), tag.size());
@@ -1014,7 +1014,7 @@ Bool RecorderClass::readReplayHeader(ReplayHeader& header, const AsciiString& fi
         m_file->read(&(header.playerDiscons[i]), sizeof(Bool));
     }
 
-    // GeneralsX @bugfix GitHubCopilot 16/08/2026 Read legacy Unix UTF-32 replays while using fixed UTF-16 for new cross-platform replays.
+    // Read legacy Unix UTF-32 replays while using fixed UTF-16 for new cross-platform replays.
     const Int wideCharOffset = m_file->seek(0, File::CURRENT);
     uint32_t firstReplayCharacter = 0;
     const Int probeBytes = m_file->read(&firstReplayCharacter, sizeof(firstReplayCharacter));
@@ -1086,7 +1086,7 @@ Bool RecorderClass::readReplayHeader(ReplayHeader& header, const AsciiString& fi
     return TRUE;
 }
 
-// END @feature fnc12 04/12/2026 The start save section of a GENSAV replay (see saveGameReplayTag).
+// The start save section of a GENSAV replay (see saveGameReplayTag).
 Bool RecorderClass::readStartSave(ReplayHeader& header) {
     UnsignedInt version = 0;
     if (m_file->read(&version, sizeof(version)) != sizeof(version) || version < replayStartSaveVersionWithRandomState ||
@@ -1169,7 +1169,7 @@ void RecorderClass::handleCRCMessage(UnsignedInt newCRC, Int playerIndex, Bool f
                                               ? (TheGameLogic->getFrame() - m_crcInfo.GetQueueSize() - 1)
                                               : 0;
 
-        // GeneralsX @tweak Meeseeks 19/11/2026 Emit Frame 100 CRC checkpoint in headless mode regardless of match/mismatch.
+        // Emit Frame 100 CRC checkpoint in headless mode regardless of match/mismatch.
         if (TheGlobalData && TheGlobalData->m_headless && mismatchFrame == 100) {
             fprintf(stderr,
                     "[GeneralsX] REPLAY_CRC_CHECKPOINT frame=%u inGame=0x%08X replay=0x%08X\n",
@@ -1179,7 +1179,7 @@ void RecorderClass::handleCRCMessage(UnsignedInt newCRC, Int playerIndex, Bool f
             fflush(stderr);
         }
 
-        // END @tweak fnc12 26/11/2026 Log every compared CRC in headless mode, so replay tests can
+        // Log every compared CRC in headless mode, so replay tests can
         // count the compares and the CRC sequences of two platforms can be diffed.
         if (TheGlobalData && TheGlobalData->m_headless && mismatchFrame > 0) {
             fprintf(stderr,
@@ -1191,12 +1191,12 @@ void RecorderClass::handleCRCMessage(UnsignedInt newCRC, Int playerIndex, Bool f
             fflush(stderr);
         }
 
-        // END @feature fnc12 03/12/2026 -replayTrace: a "crc" line.
+        // -replayTrace: a "crc" line.
         if (TheReplayTrace->isOn() && mismatchFrame > 0) {
             TheReplayTrace->crcCompared(mismatchFrame, playbackCRC, newCRC);
         }
 
-        // GeneralsX @bugfix fbraz3 22/09/2026 Require mismatchFrame > 0 to report desync (#315).
+        // Require mismatchFrame > 0 to report desync (#315).
         // Frame 0 CRC compares uninitialized pre-simulation state where subtle mode differences
         // (e.g. GAME_SKIRMISH vs GAME_REPLAY AIGroup allocation order) cause false positive mismatches.
         if (mismatchFrame > 0 && newCRC != playbackCRC && !m_crcInfo.sawCRCMismatch()) {
@@ -1220,7 +1220,7 @@ void RecorderClass::handleCRCMessage(UnsignedInt newCRC, Int playerIndex, Bool f
             //
             // TheSuperHackers @tweak helmutbuhler 03/04/2025
             // More than 20 years later, but finally fixed and re-enabled!
-            // GeneralsX @bugfix Copilot 20/09/2026 Replay CRC failures are not live multiplayer connection failures.
+            // Replay CRC failures are not live multiplayer connection failures.
             TheInGameUI->messageNoFormat(TheGameText->FETCH_OR_SUBSTITUTE(
                 "GUI:ReplayCRCMismatch",
                 L"This replay is out of sync with the recorded game. Playback may no longer match the original."));
@@ -1235,7 +1235,7 @@ void RecorderClass::handleCRCMessage(UnsignedInt newCRC, Int playerIndex, Bool f
                        newCRC,
                        mismatchFrame));
 
-            // GeneralsX @bugfix fbraz 05/05/2026 Print detailed mismatch info for headless replay diagnostics; distinguishes game-state desync from map-not-found failures.
+            // Print detailed mismatch info for headless replay diagnostics; distinguishes game-state desync from map-not-found failures.
             // Print Mismatch in case we are simulating replays from console.
             printf("CRC Mismatch in Frame %d\n", mismatchFrame);
             fprintf(stderr,
@@ -1334,7 +1334,7 @@ void RecorderClass::loadQueuedReplay() {
         return;
     }
 
-    // END @feature fnc12 04/12/2026 A replay that starts from a save has its map in the save.
+    // A replay that starts from a save has its map in the save.
     if (header.replayStart == ReplayStart::NewGame &&
         (TheMapCache == nullptr || TheMapCache->findMap(gameInfo.getMap()) == nullptr)) {
         DEBUG_LOG(("Replay '%s' requires unavailable map '%s'", filename.str(), gameInfo.getMap().str()));
@@ -1365,7 +1365,7 @@ Bool RecorderClass::playbackFile(AsciiString filename) {
         return FALSE;
     }
 
-    // END @feature fnc12 04/12/2026 A replay that starts from a save: the save is loaded first, as a
+    // A replay that starts from a save: the save is loaded first, as a
     // player loads it from the main menu; m_file is then open again after the save.
     if (header.replayStart == ReplayStart::SaveGame && !m_doingAnalysis && !loadStartSave(header, filename)) {
         return FALSE;
@@ -1449,7 +1449,7 @@ Bool RecorderClass::playbackFile(AsciiString filename) {
     // Otherwise a crc message remains and messes up the crc calculation on the restarted replay.
     TheCommandList->reset();
 
-    // END @feature fnc12 04/12/2026 The commands of a replay that starts from a save begin at its start frame.
+    // The commands of a replay that starts from a save begin at its start frame.
     m_nextFrame = header.startFrame;
     readNextFrame();
     // readNextFrame() closes m_file via stopPlayback() if the first frame cannot be read.
@@ -1492,7 +1492,7 @@ Bool RecorderClass::playbackFile(AsciiString filename) {
     return TRUE;
 }
 
-// END @feature fnc12 04/12/2026 The save a replay starts from is written to a file of its own and loaded as
+// The save a replay starts from is written to a file of its own and loaded as
 // a player loads a save from the main menu (PopupSaveLoad.cpp doLoadGame), so the game is set up exactly as the
 // recorded one was. Loading resets the engine and with it this recorder, so the replay is read again after it.
 Bool RecorderClass::loadStartSave(const ReplayHeader& header, const AsciiString& filename) {
@@ -1688,7 +1688,7 @@ AsciiString RecorderClass::readAsciiString() {
  * is stopped and the next frame is said to be -1.
  */
 void RecorderClass::readNextFrame() {
-    // GeneralsX @bugfix fbraz 04/05/2026 Prevent null dereference when playback file was closed asynchronously.
+    // Prevent null dereference when playback file was closed asynchronously.
     if (m_file == nullptr) {
         m_nextFrame = -1;
         stopPlayback();
@@ -1723,7 +1723,7 @@ void RecorderClass::readNextFrame() {
  * This reads the next command from the replay file and appends it to TheCommandList.
  */
 void RecorderClass::appendNextCommand() {
-    // GeneralsX @bugfix fbraz 04/05/2026 Prevent null dereference when playback file was closed asynchronously.
+    // Prevent null dereference when playback file was closed asynchronously.
     if (m_file == nullptr) {
         m_nextFrame = -1;
         stopPlayback();
@@ -1979,7 +1979,7 @@ RecorderClass::CullBadCommandsResult RecorderClass::cullBadCommands() {
         } else if (msg->getType() == GameMessage::MSG_CLEAR_GAME_DATA) {
             result.hasClearGameDataMessage = true;
         }
-        // GeneralsX @bugfix fbraz3 22/09/2026 Track pending MSG_NEW_GAME to defer frame 0 replay commands (#315, #325)
+        // Track pending MSG_NEW_GAME to defer frame 0 replay commands (#315, #325)
         else if (msg->getType() == GameMessage::MSG_NEW_GAME) {
             result.hasNewGameMessage = true;
         }
@@ -1995,7 +1995,7 @@ RecorderClass::CullBadCommandsResult RecorderClass::cullBadCommands() {
  */
 AsciiString RecorderClass::getReplayDir() {
     AsciiString tmp = TheGlobalData->getPath_UserData();
-    // GeneralsX @bugfix copilot 12/03/2026 Use POSIX separator on non-Windows so replay files are stored in the actual Replays directory.
+    // Use POSIX separator on non-Windows so replay files are stored in the actual Replays directory.
 #ifdef _WIN32
     tmp.concat("Replays\\");
 #else
@@ -2012,7 +2012,7 @@ AsciiString RecorderClass::getReplayPathForRead(const AsciiString& filenameOrPat
         return filenameOrPath;
     }
 
-    // GeneralsX @bugfix BenderAI 20/02/2026 Distinguish between CWD-relative paths (with directories) and bare filenames
+    // Distinguish between CWD-relative paths (with directories) and bare filenames
     if (strchr(filenameOrPath.str(), '/') != nullptr || strchr(filenameOrPath.str(), '\\') != nullptr) {
         return filenameOrPath;
     }
@@ -2027,7 +2027,7 @@ AsciiString RecorderClass::getReplayPathForRead(const AsciiString& filenameOrPat
  */
 AsciiString RecorderClass::getReplayArchiveDir() {
     AsciiString tmp = TheGlobalData->getPath_UserData();
-    // GeneralsX @bugfix copilot 12/03/2026 Use POSIX separator on non-Windows so archived replays are stored in the actual directory.
+    // Use POSIX separator on non-Windows so archived replays are stored in the actual directory.
 #ifdef _WIN32
     tmp.concat("ArchivedReplays\\");
 #else

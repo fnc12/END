@@ -374,7 +374,7 @@ static void doLoadGame() {
     // get selected game info
     AvailableGameInfo* selectedGameInfo = getSelectedSaveFileInfo(listboxGames);
     DEBUG_ASSERTCRASH(selectedGameInfo, ("doLoadGame: No selected game info found"));
-    // GeneralsX @bugfix Copilot 02/04/2026 Avoid null dereference on inconsistent list selection states.
+    // Avoid null dereference on inconsistent list selection states.
     if (selectedGameInfo == nullptr) {
         return;
     }
@@ -383,7 +383,7 @@ static void doLoadGame() {
     SaveCode result = SC_INVALID;
 
     // when loading a game we also close the quit/esc menu for the user when in-game
-    // GeneralsX @bugfix fbraz 22/07/2026 Use isPopup to correctly identify if the load menu was invoked from the in-game popup menu or the main menu shell. TheShell->isShellActive() might have already been mutated to FALSE by a prior call to closeSaveMenu().
+    // Use isPopup to correctly identify if the load menu was invoked from the in-game popup menu or the main menu shell. TheShell->isShellActive() might have already been mutated to FALSE by a prior call to closeSaveMenu().
     if (isPopup) {
         destroyQuitMenu();
         //		ToggleQuitMenu();
