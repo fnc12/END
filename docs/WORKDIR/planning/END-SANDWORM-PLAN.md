@@ -398,6 +398,13 @@ it and for every later will-event of that kind:
 - **`event.prevent_default()`** is an action that marks the event being handled as prevented;
   **`event.is_default_prevented()`** is a call that reads it. Both are allowed only in a trigger whose every event is
   preventable (the checker, as for event responses, design 5.4).
+- **Several listeners, written out** **(owner)**:
+  1. every enabled trigger that listens to the event runs, in trigger-list order (the run order, design 9.11), each with
+     its conditions and all of its actions;
+  2. the event counts as prevented if any one of them prevented it;
+  3. a prevention cannot be undone: there is no "allow" action, and a later listener can only read it
+     (`event.is_default_prevented()`).
+  So two triggers on one event that both play a sound play two sounds, and the engine's default is skipped once.
 - **How the answer is combined**: every trigger listening to the event runs, in run order (design 9.11); the default is
   prevented if any of them prevented it; nobody can undo it, and a later trigger can read it. The engine reads the answer
   when `VirtualMachine::raiseEvent` returns (it returns the event's outcome), then does or skips its default.
@@ -406,6 +413,15 @@ it and for every later will-event of that kind:
   rule to combine them. "Any trigger prevents" is that rule, the one web pages use (`preventDefault`), and it reads as
   an action like every other line of the editor. A trigger that fails with a runtime error before the line has not
   prevented anything: the engine's default happens.
+- **The editor warns** when two or more enabled triggers listen to the same preventable event (for example
+  `object.will_announce_loss`): a checker **warning**, not an error. Text: "N triggers listen to object.will_announce_loss:
+  they all run in trigger-list order, the engine's default is skipped if any of them prevents it, and all their own
+  actions run, so two sounds can play." It is shown with the other checker messages of the Triggers tab (both clients) and
+  in the agent server's answer, on each trigger's event line, and lists the triggers involved as links that select them.
+  It does not block saving or Play. The library: the checker's result gets warnings next to its errors (a severity on
+  the diagnostic, one kind `sharedPreventableEvent` with the indices of every trigger involved); the editor core stores
+  them with their severity, and only errors refuse Play (design 12.3). A disabled trigger and a commented-out event line
+  do not count.
 - **No prevent after a wait.** A run resumed after a `wait` is no longer inside its event; the checker refuses
   `event.prevent_default()` that comes after a `wait` in the trigger's actions (in text order).
 - **Nesting**: an event raised inside a run has its own mark. The mark lives only during the raise: it is not saved and
@@ -863,6 +879,8 @@ the licence. A creature of our own design stays possible later without changing 
 - Variables list: types `object`, `position` and `fixed`.
 - The checker's new errors at their lines (`loop.object()` outside a loop, a loop inside a loop, a wait inside a loop, a
   non-constant event parameter, `event.*` in a trigger without events, a decimal literal that does not fit).
+- The warning of 5.6 when several enabled triggers listen to one preventable event: shown in the checker's messages with
+  links to every trigger involved; saving and Play go on.
 - The new runtime error kind in the test play's error list (design 10.4).
 
 ### 9.3 Players (sides), object properties, map files
@@ -888,6 +906,10 @@ Per the owner's rules (`end-plans/agent-code-rules.md`, 20.12):
     per format;
   - `TEST_CASE("Printer", "[print]")`: canonical text of the new forms, byte-exact round trips;
   - `TEST_CASE("Checker", "[check]")`: every new error (5.3, 5.5, 6.1, 9.2);
+    a `SECTION` for the shared preventable event warning: two enabled listeners give one warning with both trigger
+    indices and no error; one listener, or a second one disabled or with its event commented out, gives none; the
+    editor core's test (`editor_triggers_tests.cpp`) checks the stored warning, its links, and that save and Play are
+    not refused;
   - `TEST_CASE("Compiler", "[compile]")`: the new instructions; the bytecode hash equal on the three platforms (design 9.4);
   - `TEST_CASE("VirtualMachine", "[raiseEvent]")`, `"[runPass]"`, `"[resumeSuspendedRuns]"`: loop order by ID and the
     snapshot rule, `trigger.run` and its depth limit, a wait inside a run started by `trigger.run`, waits resumed in
