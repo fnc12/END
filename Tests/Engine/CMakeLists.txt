@@ -30,6 +30,7 @@ add_executable(z_engine_tests
     game_state_tests.cpp
     pathfind_request_queue_tests.cpp
     pathfind_zone_manager_tests.cpp
+    xfer_load_block_tests.cpp
 )
 
 target_link_libraries(z_engine_tests PRIVATE

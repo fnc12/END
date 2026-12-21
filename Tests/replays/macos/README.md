@@ -39,6 +39,15 @@ game itself (the player gives no orders; the map's EA scripts and the AI play):
 with HOME at a throwaway profile; the replay is the one file in `<profile>/Replays`. Record it again
 (rather than re-base it) when the test map's recipe or the triggers change on purpose.
 
+`macos_2p_pripyat_gui_save_start.rep` (the owner's game of 18/12/2026, recorded on Windows with END 0.1.5,
+7e8e17091; not from GeneralsXReplays): Pripyat V3, the owner against a hard AI, continued from a save made in the
+windowed game (a replay that starts from a save, see below). Cut after frame 30500 (`frameCount` and the commands
+after it), 18 CRC checks from the load at frame 28619. A windowed game's save holds the logic height map (the
+terrain flattened under every structure) in the terrain visual's block; before 20/12/2026 a headless game skipped
+that block, played on the map's own heights and desynced from frame 28800. The game does not depend on the
+platform: Windows and macOS compute the same CRCs. Later frames of the game are not kept: the simulation changed
+after 0.1.5 on purpose (for example the update order of PR #22), so they no longer match.
+
 ## Save games
 
 `Tests/replays/save-games.json` lists replays that are also played with a save in the middle:

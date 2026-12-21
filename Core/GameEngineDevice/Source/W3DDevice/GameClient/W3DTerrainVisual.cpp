@@ -146,7 +146,7 @@ class TestSeismicFilter : public SeismicSimulationFilterBase {
         }
     }
 
-    virtual Real applyGravityCallback(Real velocityIn) override {
+    Real applyGravityCallback(Real velocityIn) override {
         Real velocityOut = velocityIn;
         velocityOut -= 1.5f;
         return velocityOut;
@@ -211,7 +211,7 @@ void W3DTerrainVisual::init() {
     TheTerrainRenderObject = m_terrainRenderObject;
 
     if (!TheGlobalData->m_headless) {
-        // END @bugfix fnc12 11/12/2026 The device resources of what is made below, across a reset
+        // The device resources of what is made below, across a reset
         // (W3DTerrainVisualResetHook.h); the hook skips what does not exist yet.
         DX8Wrapper::AddCleanupHook(&this->terrainVisualResetHook);
 
@@ -323,7 +323,7 @@ void W3DTerrainVisual::reset() {
 #endif
 }
 
-// END @feature fnc12 16/12/2026 The terrain render object's misplaced road segments (-testMapRoads).
+// The terrain render object's misplaced road segments (-testMapRoads).
 Bool W3DTerrainVisual::getMisplacedRoadSegments(Int* segments, Int* misplaced, Real* farthest) {
     return m_terrainRenderObject != nullptr &&
            m_terrainRenderObject->getMisplacedRoadSegments(segments, misplaced, farthest);
@@ -717,7 +717,7 @@ TerrainType* W3DTerrainVisual::getTerrainTile(Real x, Real y) {
     }
 #else
     if (m_logicHeightMap) {
-        // END @performance fnc12 14/12/2026 No copies of the name (findTerrain takes it by reference).
+        // No copies of the name (findTerrain takes it by reference).
         const AsciiString& tileName = m_logicHeightMap->getTerrainNameAt(x, y);
         tile = TheTerrainTypes->findTerrain(tileName);
     }
@@ -1062,13 +1062,6 @@ void W3DTerrainVisual::replaceSkyboxTextures(const AsciiString* oldTexName[5], c
 }
 
 // ------------------------------------------------------------------------------------------------
-/** Terrain visual state is only partially initialized in headless mode, so it is excluded from save game data */
-// ------------------------------------------------------------------------------------------------
-Bool W3DTerrainVisual::isXferEnabled() const {
-    return TheGlobalData->m_headless == FALSE;
-}
-
-// ------------------------------------------------------------------------------------------------
 /** CRC */
 // ------------------------------------------------------------------------------------------------
 void W3DTerrainVisual::crc(Xfer* xfer) {
@@ -1083,6 +1076,11 @@ void W3DTerrainVisual::crc(Xfer* xfer) {
 	* 1: Initial version
 	* 2: Add height map heights.
 	* 3: Add client side trees & props. jba. (Added for Zero Hour)
+	*
+	* The logic height map is game logic (TerrainLogic::flattenTerrain lowers it under every new structure), so a
+	* headless game saves and loads it too. It has no water grid, trees or props (W3DTerrainVisual::init,
+	* BaseHeightMapRenderObjClass): it saves version 2, and of a version 3 save it reads the heights only,
+	* XferLoad::endBlock goes past the trees and props.
 */
 // ------------------------------------------------------------------------------------------------
 void W3DTerrainVisual::xfer(Xfer* xfer) {
@@ -1093,24 +1091,36 @@ void W3DTerrainVisual::xfer(Xfer* xfer) {
 #else
     XferVersion currentVersion = 3;
 #endif
-    XferVersion version = currentVersion;
+    const Bool headless = TheGlobalData->m_headless;
+    constexpr XferVersion headlessVersion = 2;
+    XferVersion version = headless ? headlessVersion : currentVersion;
     xfer->xferVersion(&version, currentVersion);
 
     // extend base class
     TerrainVisual::xfer(xfer);
 
     // flag for whether or not the water grid is enabled
-    Bool gridEnabled = m_isWaterGridRenderingEnabled;
+    Bool gridEnabled = headless ? FALSE : m_isWaterGridRenderingEnabled;
     xfer->xferBool(&gridEnabled);
-    if (gridEnabled != m_isWaterGridRenderingEnabled) {
+    if (headless) {
+        if (gridEnabled) {
+            // The water grid's data comes before the heights and a headless game has no water grid to read it
+            // into: the map's own heights stay.
+            DEBUG_LOG(
+                ("W3DTerrainVisual::xfer - a headless game cannot read the water grid, the heights are not loaded"));
+            return;
+        }
+    } else {
+        if (gridEnabled != m_isWaterGridRenderingEnabled) {
 
-        DEBUG_CRASH(("W3DTerrainVisual::xfer - m_isWaterGridRenderingEnabled mismatch"));
-        throw SC_INVALID_DATA;
-    }
+            DEBUG_CRASH(("W3DTerrainVisual::xfer - m_isWaterGridRenderingEnabled mismatch"));
+            throw SC_INVALID_DATA;
+        }
 
-    // xfer grid data if enabled
-    if (gridEnabled) {
-        xfer->xferSnapshot(m_waterRenderObject);
+        // xfer grid data if enabled
+        if (gridEnabled) {
+            xfer->xferSnapshot(m_waterRenderObject);
+        }
     }
 
     /*
@@ -1162,7 +1172,7 @@ void W3DTerrainVisual::xfer(Xfer* xfer) {
         }
     }
 
-    if (version >= 3) {
+    if (version >= 3 && !headless) {
         xfer->xferSnapshot(m_terrainRenderObject);
     }
 
