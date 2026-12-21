@@ -5,6 +5,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
+#include <catch2/generators/catch_generators_range.hpp>
 
 #include "Common/DeathTypeFlagsParser.h"
 #include "Common/INI.h"
@@ -63,13 +64,15 @@ TEST_CASE("DeathTypeFlagsParser", "[applyToken]") {
     SECTION("a name after + or - that is no death type: an INI error") {
         const std::string token = GENERATE("+EATEN", "-EATEN", "+", "-");
 
-        CHECK_THROWS_AS(deathTypeFlagsParser.applyToken(DEATH_TYPE_FLAGS_ALL, token), decltype(INI_INVALID_DATA));
+        // INI's errors are enumerators of an unnamed enum: its type is another one in every translation unit, so the
+        // test cannot catch it by type (the engine catches them with catch (...)).
+        CHECK_THROWS(deathTypeFlagsParser.applyToken(DEATH_TYPE_FLAGS_ALL, token));
     }
 
     SECTION("a token of no form: an INI error") {
         const std::string token = GENERATE("SWALLOWED", "ALLX", "");
 
-        CHECK_THROWS_AS(deathTypeFlagsParser.applyToken(DEATH_TYPE_FLAGS_ALL, token), decltype(INI_UNKNOWN_TOKEN));
+        CHECK_THROWS(deathTypeFlagsParser.applyToken(DEATH_TYPE_FLAGS_ALL, token));
     }
 }
 
