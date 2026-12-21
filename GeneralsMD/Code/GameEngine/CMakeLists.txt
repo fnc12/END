@@ -49,6 +49,8 @@ set(GAMEENGINE_SRC
 #    Include/Common/GameSounds.h
     Include/Common/GameSpyMiscPreferences.h
     Include/Common/GameState.h
+    Include/Common/GameStateFolders.h
+    Include/Common/GameStateFoldersImpl.h
     Include/Common/GameStateMap.h
 #    Include/Common/GameType.h
     Include/Common/Geometry.h
@@ -662,6 +664,7 @@ set(GAMEENGINE_SRC
 #    Source/Common/System/RAMFile.cpp
     Source/Common/System/registry.cpp
     Source/Common/System/SaveGame/GameState.cpp
+    Source/Common/System/SaveGame/GameStateFoldersImpl.cpp
     Source/Common/System/SaveGame/GameStateMap.cpp
 #    Source/Common/System/Snapshot.cpp
     Source/Common/System/StackDump.cpp
@@ -1209,7 +1212,7 @@ target_include_directories(z_gameengine PRIVATE
 target_link_libraries(z_gameengine PRIVATE
     corei_gameengine_private
     zi_always
-    # END @feature fnc12 03/12/2026 The replay trace database of -replayTrace (Core/Libraries/Source/ReplayTraceStore).
+    # The replay trace database of -replayTrace (Core/Libraries/Source/ReplayTraceStore).
     replay_trace_store
 )
 

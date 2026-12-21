@@ -36,11 +36,11 @@
 #include "socket_compat.h"  // CreateDirectory stub for Linux
 #endif
 #include "Common/file.h"
-#include "Common/FileSystem.h"
 #include "Lib/PathUtil.h"
 #include "Common/FramePacer.h"
 #include "Common/GameEngine.h"
 #include "Common/GameState.h"
+#include "Common/GameStateFolders.h"
 #include "Common/GameStateMap.h"
 #include "Common/LatchRestore.h"
 #include "Common/MapObject.h"
@@ -76,14 +76,12 @@
 GameState* TheGameState = nullptr;
 
 // PRIVATE DATA ///////////////////////////////////////////////////////////////////////////////////
-// END @refactor fnc12 08/12/2026 A constant array, as the block names below.
 constexpr char SAVE_FILE_EOF[] = "SG_EOF";
 static const Char* SAVE_GAME_EXTENSION = ".sav";
 static const Char* ZERO_NAME_ONLY = "00000000";
 static const Int MAX_SAVE_FILE_NUMBER = 99999999;
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
-// END @refactor fnc12 02/12/2026 Constants, not macros.
 constexpr char GAME_STATE_BLOCK_STRING[] = "CHUNK_GameState";  // block of save game data with game info data
 constexpr char CAMPAIGN_BLOCK_STRING[] = "CHUNK_Campaign";  // block of game data that has campaign info
 
@@ -222,7 +220,6 @@ UnicodeString getUnicodeDateBuffer(SYSTEMTIME timeVal) {
 #else
     // Linux: Use simple ISO 8601 date format (YYYY-MM-DD)
     UnicodeString displayDateBuffer;
-    // END @refactor fnc12 04/12/2026 std::array, not a C array.
     std::array<char, DATE_BUFFER_SIZE> dateBuffer;
     snprintf(dateBuffer.data(), dateBuffer.size(), "%04d-%02d-%02d", timeVal.wYear, timeVal.wMonth, timeVal.wDay);
     displayDateBuffer.translate(dateBuffer.data());
@@ -266,7 +263,7 @@ UnicodeString getUnicodeTimeBuffer(SYSTEMTIME timeVal) {
 }
 
 // ------------------------------------------------------------------------------------------------
-GameState::GameState() {
+GameState::GameState(const GameStateFolders& gameStateFolders) : gameStateFolders(gameStateFolders) {
 
     m_availableGames = nullptr;
     m_isInLoadGame = FALSE;
@@ -276,7 +273,7 @@ GameState::GameState() {
 // ------------------------------------------------------------------------------------------------
 GameState::~GameState() {
 
-    // END @refactor fnc12 17/12/2026 The engine's GameState clears the scratch pad maps extracted from loaded save
+    // The engine's GameState clears the scratch pad maps extracted from loaded save
     // files (GameStateMap's destructor did, through TheGameState). Done here while this object and its map are alive.
     if (this->clearsScratchPadMapsOnDestruction) {
         this->gameStateMap.clearScratchPadMaps(this->getSaveDirectory());
@@ -299,7 +296,7 @@ GameState::~GameState() {
 // ------------------------------------------------------------------------------------------------
 void GameState::init() {
 
-    // END @refactor fnc12 17/12/2026 Only the engine's GameState is initialized (see the field).
+    // Only the engine's GameState is initialized (see the field).
     this->clearsScratchPadMapsOnDestruction = true;
 
     // add all the snapshot objects to our list of data blocks for save game files
@@ -312,9 +309,9 @@ void GameState::init() {
     addSnapshotBlock("CHUNK_GameLogic", TheGameLogic, SNAPSHOT_SAVELOAD);
     addSnapshotBlock("CHUNK_Radar", TheRadar, SNAPSHOT_SAVELOAD);
     addSnapshotBlock("CHUNK_ScriptEngine", TheScriptEngine, SNAPSHOT_SAVELOAD);
-    // END @feature fnc12 02/12/2026 The live deposit table (built at the map load, CHUNK_GameStateMap).
+    // The live deposit table (built at the map load, CHUNK_GameStateMap).
     addSnapshotBlock("CHUNK_LiveDepositTable", TheLiveDepositTable, SNAPSHOT_SAVELOAD);
-    // END @feature fnc12 02/12/2026 The END triggers' process (compiled and linked at the map load).
+    // The END triggers' process (compiled and linked at the map load).
     addSnapshotBlock("CHUNK_EndTriggers", TheEndTriggers, SNAPSHOT_SAVELOAD);
     addSnapshotBlock("CHUNK_SidesList", TheSidesList, SNAPSHOT_SAVELOAD);
     addSnapshotBlock("CHUNK_TacticalView", TheTacticalView, SNAPSHOT_SAVELOAD);
@@ -613,7 +610,7 @@ SaveResult GameState::missionSave() {
 /** Load the save game pointed to by filename */
 // ------------------------------------------------------------------------------------------------
 SaveCode GameState::loadGame(AvailableGameInfo gameInfo, LoadGamePurpose loadGamePurpose) {
-    // END @feature fnc12 08/12/2026 No reason of an earlier load is left for this one.
+    // No reason of an earlier load is left for this one.
     SaveLoadFailureReason::clear();
 
     // sanity check for file
@@ -673,7 +670,7 @@ SaveCode GameState::loadGame(AvailableGameInfo gameInfo, LoadGamePurpose loadGam
         error = TRUE;
     }
 
-    // GeneralsX @bugfix Moortu 02/11/2026 Re-evaluate the logic time scale after the engine reset (#334)
+    // Re-evaluate the logic time scale after the engine reset (#334)
     // TheGameEngine->reset() runs ScriptEngine::reset(), which restores the global render FPS limit
     // (for example 30 -> 60) but leaves the logic time scale flag untouched. A Skirmish started with the
     // game speed slider at the tick rate (30) has the scale disabled (30 < 30 is false), so after an
@@ -723,7 +720,7 @@ SaveCode GameState::loadGame(AvailableGameInfo gameInfo, LoadGamePurpose loadGam
         gameInfo->missionMapName.clear();
 
     }
-    // END @feature fnc12 04/12/2026 A game continued from a save is recorded too: its replay holds
+    // A game continued from a save is recorded too: its replay holds
     // this save and starts from it (Common/ReplayStart.h). The recorder records the game modes a new game
     // is recorded in. The previous game's recording was finished by TheGameEngine->reset() above.
     else if (loadGamePurpose == LoadGamePurpose::Play && TheRecorder != nullptr) {
@@ -745,7 +742,7 @@ static void showQueuedSaveGameLoadFailure(void) {
 // ------------------------------------------------------------------------------------------------
 /** Load the save game requested on startup, after the shell has been initialized */
 // ------------------------------------------------------------------------------------------------
-// GeneralsX @feature bobtista 28/08/2026 Import queued save loading and release-visible failure diagnostics.
+// Queued save loading and release-visible failure diagnostics.
 // Upstream PR: https://github.com/TheSuperHackers/GeneralsGameCode/pull/3001
 void GameState::loadQueuedSaveGame() {
     AvailableGameInfo gameInfo;
@@ -784,7 +781,7 @@ void GameState::loadQueuedSaveGame() {
 
     if (loadGame(gameInfo) != SC_OK) {
         std::fprintf(stderr, "Failed to load save game '%s'\n", gameInfo.filename.str());
-        // END @feature fnc12 08/12/2026 The player's reason, when a part of the game gave one.
+        // The player's reason, when a part of the game gave one.
         if (!SaveLoadFailureReason::get().empty()) {
             std::fprintf(stderr, "Cannot load save game: %s\n", SaveLoadFailureReason::get().c_str());
         }
@@ -799,14 +796,7 @@ void GameState::loadQueuedSaveGame() {
 
 //-------------------------------------------------------------------------------------------------
 AsciiString GameState::getSaveDirectory() const {
-    AsciiString tmp = TheGlobalData->getPath_UserData();
-    // GeneralsX @bugfix copilot 12/03/2026 Use POSIX separator on non-Windows so saves are created inside a real Save directory.
-#ifdef _WIN32
-    tmp.concat("Save\\");
-#else
-    tmp.concat("Save/");
-#endif
-    return tmp;
+    return this->gameStateFolders.getSaveDirectory();
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -827,7 +817,7 @@ AsciiString GameState::getSaveGamePathForRead(const AsciiString& filenameOrPath)
 
 //-------------------------------------------------------------------------------------------------
 Bool GameState::isInSaveDirectory(const AsciiString& path) const {
-    return FileSystem::isPathInDirectory(path, getSaveDirectory());
+    return this->gameStateFolders.isPathInDirectory(path, getSaveDirectory());
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -894,10 +884,10 @@ AsciiString GameState::realMapPathToPortableMapPath(const AsciiString& in) const
     if (in.startsWithNoCase(getSaveDirectory())) {
         prefix = PORTABLE_SAVE;
         prefix.concat(getMapLeafName(in));
-    } else if (in.startsWithNoCase(TheMapCache->getMapDir())) {
+    } else if (in.startsWithNoCase(this->gameStateFolders.getMapDirectory())) {
         prefix = PORTABLE_MAPS;
         prefix.concat(getMapLeafAndDirName(in));
-    } else if (in.startsWithNoCase(TheMapCache->getUserMapDir())) {
+    } else if (in.startsWithNoCase(this->gameStateFolders.getUserMapDirectory())) {
         prefix = PORTABLE_USER_MAPS;
         prefix.concat(getMapLeafAndDirName(in));
     } else {
@@ -907,7 +897,7 @@ AsciiString GameState::realMapPathToPortableMapPath(const AsciiString& in) const
         prefix = in;
     }
     prefix.toLower();
-    // GeneralsX @bugfix felipebraz 07/11/2026 Canonical portable network format uses backslashes for cross-platform LAN CRC match.
+    // Canonical portable network format uses backslashes for cross-platform LAN CRC match.
     std::string portableStr = prefix.str();
     normalizePathSeparatorsToPortable(portableStr);
     return AsciiString(portableStr.c_str());
@@ -925,13 +915,13 @@ AsciiString GameState::portableMapPathToRealMapPath(const AsciiString& in) const
         prefix.concat(getMapLeafName(in));
     } else if (in.startsWithNoCase(PORTABLE_MAPS)) {
         // the map dir DOES NOT end with "\\", must add it
-        prefix = TheMapCache->getMapDir();
+        prefix = this->gameStateFolders.getMapDirectory();
         prefix.concat(getNativePathSeparator());
         containingBasePath = prefix;
         prefix.concat(getMapLeafAndDirName(in));
     } else if (in.startsWithNoCase(PORTABLE_USER_MAPS)) {
         // the map dir DOES NOT end with "\\", must add it
-        prefix = TheMapCache->getUserMapDir();
+        prefix = this->gameStateFolders.getUserMapDirectory();
         prefix.concat(getNativePathSeparator());
         containingBasePath = prefix;
         prefix.concat(getMapLeafAndDirName(in));
@@ -941,13 +931,13 @@ AsciiString GameState::portableMapPathToRealMapPath(const AsciiString& in) const
         return AsciiString::TheEmptyString;
     }
 
-    if (!FileSystem::isPathInDirectory(prefix, containingBasePath)) {
+    if (!this->gameStateFolders.isPathInDirectory(prefix, containingBasePath)) {
         DEBUG_LOG(("Normalized file path for '%s' was outside the expected base path of '%s'.",
                    prefix.str(),
                    containingBasePath.str()));
         return AsciiString::TheEmptyString;
     }
-    // GeneralsX @bugfix felipebraz 07/11/2026 Normalize path separators to host platform format via PathUtil.
+    // Normalize path separators to host platform format via PathUtil.
     std::string normalizedStr = prefix.str();
     normalizePathSeparatorsToNative(normalizedStr, containingBasePath.getLength());
     prefix = normalizedStr.c_str();
@@ -1036,7 +1026,7 @@ void GameState::getSaveGameInfoFromFile(AsciiString filename, SaveGameInfo* save
 
             // is this the block of game info data
             if (stricmp(token.str(), GAME_STATE_BLOCK_STRING) == 0) {
-                GameState tempGameState;
+                GameState tempGameState(this->gameStateFolders);
 
                 // parse this data
                 try {
@@ -1260,7 +1250,7 @@ void GameState::iterateSaveFiles(IterateSaveFileCallback callback, void* userDat
     WIN32_FIND_DATA item;  // search item
     HANDLE hFile = INVALID_HANDLE_VALUE;  // handle for search resources
 #else
-    // GeneralsX @bugfix Copilot 02/04/2026 Guard save-directory iteration against filesystem exceptions and invalid path lifetimes on macOS/Linux
+    // Guard save-directory iteration against filesystem exceptions and invalid path lifetimes on macOS/Linux
     std::filesystem::path currentDirectory;
     Bool changedDirectory = FALSE;
     AsciiString saveDirPath = getSaveDirectory();
@@ -1316,7 +1306,7 @@ void GameState::iterateSaveFiles(IterateSaveFileCallback callback, void* userDat
     return;
 #endif
 
-// GeneralsX @build BenderAI 11/02/2026 - Windows file iteration (protected for Linux build)
+// Windows file iteration (protected for Linux build)
 #ifdef _WIN32
     Bool done = FALSE;
     Bool first = TRUE;
@@ -1566,7 +1556,7 @@ void GameState::gameStatePostProcessLoad() {
     m_snapshotPostProcessList.clear();
 
     // evil... must ensure this is updated prior to the script engine running the first time.
-    // END @bugfix fnc12 04/12/2026 Not when the save held the partition state (PartitionManager::xfer
+    // Not when the save held the partition state (PartitionManager::xfer
     // version 3): the objects touch their saved cells already, and the ones that waited for an update when the game
     // was saved get it at the end of the next frame, as in the saved game (an update here checked collisions the
     // saved game never checked).
@@ -1580,7 +1570,7 @@ void GameState::gameStatePostProcessLoad() {
 	* Version Info:
 	* 1: Initial version
 	* 2: Added save file type and mission map name (regular save vs automatic mission save)
-	* 3: Added the END version that wrote the save (END @feature fnc12 08/12/2026) */
+	* 3: Added the END version that wrote the save */
 // ------------------------------------------------------------------------------------------------
 void GameState::xfer(Xfer* xfer) {
 
@@ -1664,7 +1654,7 @@ void GameState::xfer(Xfer* xfer) {
         xfer->xferInt(&saveGameInfo->missionNumber);
     }
 
-    // END @feature fnc12 08/12/2026 Version 3: the END build that wrote the save, last in the block so a
+    // Version 3: the END build that wrote the save, last in the block so a
     // version 2 save (before the first END release) reads as before and gets an empty END version.
     if (xfer->getXferMode() == XFER_SAVE) {
         saveGameInfo->endVersion = TheVersion->getAsciiEndVersion();

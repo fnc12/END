@@ -58,6 +58,7 @@
 #include "Common/ModuleFactory.h"
 #include "Common/Debug.h"
 #include "Common/GameState.h"
+#include "Common/GameStateFoldersImpl.h"
 #include "Common/Science.h"
 #include "Common/FunctionLexicon.h"
 #include "Common/CommandLine.h"
@@ -197,7 +198,7 @@ static void updateWindowTitle() {
         title.concat(str);
     }
 
-    // END @feature fnc12 08/12/2026 The END version, not GeneralsX's product string: that one named the author of
+    // The END version, not GeneralsX's product string: that one named the author of
     // the last commit ("GeneralsX ~3384 By <name>") in every player's title bar.
     UnicodeString productString = TheVersion->getUnicodeEndVersion();
 
@@ -492,7 +493,7 @@ void GameEngine::init() {
                       "Data\\INI\\GameData");
         TheWritableGlobalData->parseCustomDefinition();
 
-        // GeneralsX @feature felipebraz 08/06/2026 Auto-create SagePatch.ini in user data dir with defaults.
+        // Auto-create SagePatch.ini in user data dir with defaults.
         // This replaces the run.sh copy approach with engine-managed defaults.
         {
             static const char* const USER_GAME_DATA_INI_PATH = "Data\\INI\\GameData.ini";
@@ -500,35 +501,33 @@ void GameEngine::init() {
             AsciiString sagePatchPath = TheWritableGlobalData->getPath_UserData();
             sagePatchPath.concat("SagePatch.ini");
 
-            // END @refactor fnc12 09/12/2026 Style: no one-letter names (AGENTS.md).
             if (!TheLocalFileSystem->doesFileExist(sagePatchPath.str())) {
                 FILE* sagePatchFile = fopen(sagePatchPath.str(), "w");
                 if (sagePatchFile) {
-                    fprintf(
-                        sagePatchFile,
-                        "; -----------------------------------------------------------------------------\n"
-                        "; SagePatch - Casual QoL overrides for GeneralsX\n"
-                        ";\n"
-                        "; Loaded by the engine after the BIG-archived Data/INI/GameData.ini, so values here\n"
-                        "; override (not append to) the originals. A loose Data/INI/GameData.ini that you author\n"
-                        "; yourself is applied after this file and therefore still wins over it.\n"
-                        "; -----------------------------------------------------------------------------\n"
-                        "\n"
-                        "GameData\n"
-                        "  ; Slightly higher than vanilla (310); further out without seeing past the map border.\n"
-                        "  MaxCameraHeight = 350.0\n"
-                        "  ; Slightly lower than vanilla (120) so casual zoom-in feels useful.\n"
-                        "  MinCameraHeight = 100.0\n"
-                        "  ; Still soft-disabled so the user can push past max without a hard clamp.\n"
-                        "  EnforceMaxCameraHeight = No\n"
-                        "  ; Keyboard scroll - vanilla 0.5 is sluggish, double it.\n"
-                        "  KeyboardScrollSpeedFactor = 1.0\n"
-                        "  ; ~5%% more terrain drawn at max zoom to fix terrain pop-in.\n"
-                        "  TerrainDrawDistanceScale = 1.05\n"
-                        // GeneralsX @tweak felipebraz 20/06/2026 Default render FPS limit to 60 FPS in SagePatch.ini
-                        "  UseFPSLimit = Yes\n"
-                        "  FramesPerSecondLimit = 60\n"
-                        "End\n");
+                    fprintf(sagePatchFile,
+                            "; -----------------------------------------------------------------------------\n"
+                            "; SagePatch - Casual QoL overrides for GeneralsX\n"
+                            ";\n"
+                            "; Loaded by the engine after the BIG-archived Data/INI/GameData.ini, so values here\n"
+                            "; override (not append to) the originals. A loose Data/INI/GameData.ini that you author\n"
+                            "; yourself is applied after this file and therefore still wins over it.\n"
+                            "; -----------------------------------------------------------------------------\n"
+                            "\n"
+                            "GameData\n"
+                            "  ; Slightly higher than vanilla (310); further out without seeing past the map border.\n"
+                            "  MaxCameraHeight = 350.0\n"
+                            "  ; Slightly lower than vanilla (120) so casual zoom-in feels useful.\n"
+                            "  MinCameraHeight = 100.0\n"
+                            "  ; Still soft-disabled so the user can push past max without a hard clamp.\n"
+                            "  EnforceMaxCameraHeight = No\n"
+                            "  ; Keyboard scroll - vanilla 0.5 is sluggish, double it.\n"
+                            "  KeyboardScrollSpeedFactor = 1.0\n"
+                            "  ; ~5%% more terrain drawn at max zoom to fix terrain pop-in.\n"
+                            "  TerrainDrawDistanceScale = 1.05\n"
+                            // Default render FPS limit to 60 FPS in SagePatch.ini
+                            "  UseFPSLimit = Yes\n"
+                            "  FramesPerSecondLimit = 60\n"
+                            "End\n");
                     fclose(sagePatchFile);
                 }
             }
@@ -540,7 +539,6 @@ void GameEngine::init() {
                     fseek(f, 0, SEEK_END);
                     long size = ftell(f);
                     fseek(f, 0, SEEK_SET);
-                    // END @refactor fnc12 07/12/2026 A std::string, not new[] / delete[].
                     std::string buffer(size > 0 ? static_cast<size_t>(size) : 0u, '\0');
                     buffer.resize(fread(buffer.data(), 1, buffer.size(), f));
                     fclose(f);
@@ -563,7 +561,7 @@ void GameEngine::init() {
 
                 ini.load(sagePatchPath, INI_LOAD_OVERWRITE, nullptr);
 
-                // GeneralsX @bugfix kumait 13/08/2026 SagePatch defaults must not clobber a user-authored
+                // SagePatch defaults must not clobber a user-authored
                 // Data/INI/GameData.ini. That loose file shadows the BIG-archived one when the engine loads
                 // GameData above, so replaying it here restores user precedence over SagePatch. Installs
                 // without a loose GameData.ini are unaffected, and the archived original is never reloaded.
@@ -731,7 +729,7 @@ void GameEngine::init() {
                       &xferCRC,
                       "Data\\INI\\Default\\FXList",
                       "Data\\INI\\FXList");
-        // GeneralsX @feature fbraz3 08/10/2026 Load dynamic light pulses for explosions & superweapons without altering multiplayer CRC
+        // Load dynamic light pulses for explosions & superweapons without altering multiplayer CRC
         if (TheFileSystem && TheFileSystem->doesFileExist("Data\\INI\\FXListGeneralsX.ini")) {
             try {
                 INI iniGeneralsX;
@@ -890,9 +888,11 @@ void GameEngine::init() {
         TheMetaMap->verifyMetaMap();
 
         initSubsystem(TheActionManager, "TheActionManager", MSGNEW("GameEngineSubsystem") ActionManager(), nullptr);
-        // END @refactor fnc12 17/12/2026 GameStateMap is no subsystem (its init, reset and update were empty) and no
-        // global: GameState owns it.
-        initSubsystem(TheGameState, "TheGameState", MSGNEW("GameEngineSubsystem") GameState, nullptr);
+        this->gameStateFoldersImpl = std::make_unique<GameStateFoldersImpl>();
+        initSubsystem(TheGameState,
+                      "TheGameState",
+                      MSGNEW("GameEngineSubsystem") GameState(*this->gameStateFoldersImpl),
+                      nullptr);
 
 #if defined(SAGE_USE_GAMESPY)
         // Create the interface for sending game results
@@ -917,12 +917,12 @@ void GameEngine::init() {
 
         TheSubsystemList->postProcessLoadAll();
 
-        // END @bugfix Claude 22/11/2026 Name keys of GeneralsX-only callbacks come after all
+        // Name keys of GeneralsX-only callbacks come after all
         // game data, so the game data keys stay the same as in the original game (see FunctionLexicon.cpp).
         TheFunctionLexicon->loadLateTables();
         TheNameKeyGenerator->reportNameKeys("init");
 
-        // GeneralsX @bugfix Copilot 11/05/2026 Prevent uncapped render when FPS limiter is enabled but no valid limit value was loaded.
+        // Prevent uncapped render when FPS limiter is enabled but no valid limit value was loaded.
         if (TheGlobalData->m_useFpsLimit && TheGlobalData->m_framesPerSecondLimit <= 0) {
             TheWritableGlobalData->m_framesPerSecondLimit = BaseFps;
         }
@@ -965,7 +965,7 @@ void GameEngine::init() {
             m_quitting = TRUE;
         }
 
-        // GeneralsX @bugfix elmeriniemela 17/10/2026 Do not start the shell map during the intro.
+        // Do not start the shell map during the intro.
         // The main menu is not pushed here, as in the original code. MainMenuInit() calls
         // showShellMap(TRUE), which would start the shell map (and its music and sounds)
         // while the intro movies are still playing. GameClient::update() starts the shell map
@@ -994,20 +994,20 @@ void GameEngine::init() {
             }
         }
 
-        // END @feature fnc12 27/11/2026 -testMap starts its map once the client runs: no shell map.
-        // END @feature fnc12 07/12/2026 So does -campaignTest (Common/CampaignTest.h).
+        // -testMap starts its map once the client runs: no shell map.
+        // So does -campaignTest (Common/CampaignTest.h).
         if (TestMap::isRequested() || TheCampaignTest.isRequested()) {
             TheWritableGlobalData->m_shellMapOn = FALSE;
         }
 
         //
         if (TheMapCache && TheGlobalData->m_shellMapOn) {
-            // GeneralsX @bugfix felipebraz 06/11/2026 Use findMap to handle mixed/normalized path separators on macOS/Linux (Issue #372).
+            // Use findMap to handle mixed/normalized path separators on macOS/Linux (Issue #372).
             const MapMetaData* shellMapData = TheMapCache->findMap(TheGlobalData->m_shellMapName);
             if (shellMapData == nullptr) {
                 TheWritableGlobalData->m_shellMapOn = FALSE;
             } else {
-                // GeneralsX @bugfix felipebraz 07/11/2026 Ensure shell map name aligns with the resolved local file path.
+                // Ensure shell map name aligns with the resolved local file path.
                 TheWritableGlobalData->m_shellMapName = shellMapData->m_fileName;
             }
         }
@@ -1047,7 +1047,7 @@ void GameEngine::reset() {
         deleteNetwork = true;
     }
 
-    // END @bugfix fnc12 03/12/2026 A game can end without the recorder seeing MSG_CLEAR_GAME_DATA:
+    // A game can end without the recorder seeing MSG_CLEAR_GAME_DATA:
     // a save loaded during the match, or the window closed (Cmd+Q, SDL quit) while it runs. Finish the
     // recording here, while the logic frame is still the game's, so the replay gets its end time and
     // frame count and is archived like any other; resetting the recorder alone would only close the file.
@@ -1159,13 +1159,13 @@ void GameEngine::update() {
             /// @todo Move audio init, update, etc, into GameClient update
 
             TheAudio->UPDATE();
-            // END @feature fnc12 07/12/2026 A windowed -testMap game's orders and camera of this frame (TestMap.h).
+            // A windowed -testMap game's orders and camera of this frame (TestMap.h).
             TestMap::updateOrders();
-            // END @feature fnc12 07/12/2026 A windowed -lanTest game: the lobby clicks and the game's output (LanTest.h).
+            // A windowed -lanTest game: the lobby clicks and the game's output (LanTest.h).
             TheLanTest.updateWindowed();
-            // END @feature fnc12 07/12/2026 A windowed -campaignTest: the end of a mission, the next one (CampaignTest.h).
+            // A windowed -campaignTest: the end of a mission, the next one (CampaignTest.h).
             TheCampaignTest.updateWindowed();
-            // END @feature fnc12 09/12/2026 Map links from later starts of the game; a note in a battle (MapLinkInbox.h).
+            // Map links from later starts of the game; a note in a battle (MapLinkInbox.h).
             TheMapLinkInbox.update();
             TheGameClient->UPDATE();
             {
@@ -1197,7 +1197,7 @@ void GameEngine::update() {
     }
 }
 
-// END @feature fnc12 07/12/2026 A headless network game (-lanTest): the client is not drawn (as in the
+// A headless network game (-lanTest): the client is not drawn (as in the
 // headless replay and -testMap runs), the messages go to the network and the logic runs when the network
 // has the next frame's commands of every player.
 Bool GameEngine::updateHeadlessNetworkGame() {
@@ -1252,16 +1252,14 @@ void GameEngine::executeFrame() {
         }
 #endif
 
-        // END @feature fnc12 07/12/2026 The frame hitch log times the frame (Common/FrameHitchLog.h).
+        // The frame hitch log times the frame (Common/FrameHitchLog.h).
         TheFrameHitchLog.beginFrame();
 
         {
             try {
                 // compute a frame
                 update();
-            }
-            // END @refactor fnc12 07/12/2026 Caught by reference, not copied.
-            catch (const INIException& e) {
+            } catch (const INIException& e) {
                 // Release CRASH doesn't return, so don't worry about executing additional code.
                 if (e.mFailureMessage) {
                     RELEASE_CRASH((e.mFailureMessage));
