@@ -45,7 +45,7 @@ What is content and what is engine:
 | Swallowing | the creature's weapon (`DeathType = SWALLOWED`) | a new death type that leaves no remains (4) |
 | The swallow's sound | infantry: their own death FX; vehicles: a crunch sound of the map | the sounds-only death FX, `sound.play_at` (4.2) |
 | Grazing buildings | the map's triggers | a loop around an object, `object.is_moving`, `object.damage` (6) |
-| The owner's alert | an `EvaEvent` and its sound in the map; the map's triggers | the EVA line `UNITSWALLOWED` chosen by the death type, `radar.create_event_for` (4.5) |
+| The owner's alert | the map's triggers; a "unit swallowed" sound and a radar event kind in the map's INI | `object.will_announce_loss` with `event.prevent_default()` (5.6), `sound.play_for`, `radar.create_event_for`, radar event kinds in INI (4.5) |
 | Art and sound | files inside the `.endmap` | models, textures and sounds carried by a map (8, phase 3) |
 
 ## 2. Its player, and why there is no built-in "neutral hostile"
@@ -250,8 +250,9 @@ the death type with one rule in one place:
   units a module with `DeathTypes = NONE +SWALLOWED` instead; the trigger does every vehicle at once.)
 
 Everything else of a death stays as it is: `object.did_die` with `event.death_type() == death_type("SWALLOWED")` and
-`event.killer()` (the creature), the kill scored (the victim's player loses a unit), the EVA line for its owner
-("unit swallowed" instead of "unit lost", 4.5) and the space bar place, the team's death notice.
+`event.killer()` (the creature), the kill scored (the victim's player loses a unit), EVA's "unit lost" for its owner
+(which the map's content replaces with its own line, 4.5) and the space bar place, the team's death notice. The death type
+changes what is left on the ground, not what is announced.
 
 ### 4.3 A transport's riders die with it
 
@@ -270,24 +271,53 @@ Everything else of a death stays as it is: `object.did_die` with `event.death_ty
 | Every playable side | no kill: nobody "killed" a unit the desert ate |
 | `event.kill_scored()` | true: the engine's score did count it (design 9.10's rule) |
 
-### 4.5 The owner's alert: "unit swallowed" plus a radar mark
+### 4.5 The owner's alert: "unit swallowed" plus its own radar mark, by content
 
-- **"Unit swallowed" instead of "unit lost"** **(owner)**. The switch is the death type, at the one place the engine picks
-  the line: `Object::onDie` plays `EVA_UnitLost` for a lost infantry or vehicle of the watching player
-  (`Object.cpp:4476-4483`); for a `SWALLOWED` death it plays a new `EVA_UnitSwallowed` instead, and the space bar place
-  stays. The EVA lines are an engine list kept in step with their names and handlers (`Eva.h:38`, `EVA_UnitLost` at
-  `:82`; `TheEvaMessageNames` and `Eva::s_shouldPlayFuncs` in `Eva.cpp`): the new line is appended before `EVA_COUNT`
-  with the name `UNITSWALLOWED` and the generic handler, so every existing number stays. What it says is data: an
-  `EvaEvent UNITSWALLOWED` block with its `SideSounds` per faction in the map's INI, its sound files carried by the map
-  (8). A game or map with no sound for it plays `UNITLOST` as before, so no other map changes. EVA is client output
-  (`GameClient`), outside the logic CRC. **Spike (phase 0):** that a map's INI may define an `EvaEvent` (the block is in
-  the INI table, `INI.cpp:115`) and that a map's sound plays through it.
-- **A radar mark only on its owner's radar**: a new action `radar.create_event_for(player, object, radar_event_type)`.
-  The existing `radar.create_event` (design 13.2) marks every player's radar; the new one creates the event only on the
-  client whose local player is that player. Radar events are client display (`Radar::crc` is empty, no logic reads
-  them, they are saved by `Radar::xfer`), so a mark one client shows and the others do not changes nothing of the game.
-  The map's trigger on `object.did_die` with a `SWALLOWED` death and the creature as killer makes it (6.6); the event type
-  is the map's choice (`UNDER_ATTACK` reads as an alarm; by eye).
+**(owner)** The "unit swallowed" line is content, not an engine rule tied to `SWALLOWED`: the engine keeps playing its own
+"unit lost" (`EVA_UnitLost`) as for any death, and offers the map a general way to replace it.
+
+- **The engine moment.** `Object::onDie` decides to announce a loss to its owner: `EVA_BuldingLost` for a structure that
+  counts for victory, `EVA_UnitLost` for an infantry or vehicle that is announced (`isAnnouncedAsLostUnit`), not when
+  the death is self-inflicted (`Object.cpp:4476-4483`). Today that test is wrapped in `isLocallyViewed()`, so only the
+  owner's client even gets there. The new event **`object.will_announce_loss()`** is raised at that decision, **before
+  and outside** the `isLocallyViewed()` test: on every client, for every such death, whoever watches. Its responses:
+  `event.object()` (who dies), `event.player()` (its owner, the player the line is for), `event.death_type()`,
+  `event.killer()`. Its default is the engine's line; a trigger may prevent it with `event.prevent_default()` (5.6).
+  After the raise the engine plays its line only if the default was not prevented **and** the client is the owner's
+  (the existing `isLocallyViewed()` test, unchanged). The space bar place (`RADAR_EVENT_FAKE`) stays either way.
+- **Why not also a "will play death sound" event.** In Zero Hour there is no single engine moment for a death sound: the
+  voice is a sound nugget inside the FX list of whichever die module runs (the Ranger's `FX_RangerDie` in its slow death,
+  4.1), and the base-game `SoundDie` code is not compiled for Zero Hour. An event there would fire for some deaths and
+  not others, so none is added. The infantry's own voice on a swallow stays the death type's definition (4.2): a death
+  that leaves no remains still sounds like the unit.
+- **The map's line**: a new action **`sound.play_for(player, audio_event)`** plays an `AudioEvent` of the map's INI
+  for one player: its player index is set to that player, and an event of `Type = ui voice player` is heard only on the
+  client whose local player it is (the audio system's own test, `ST_PLAYER`, `GameAudio.cpp:1001`). Its file is carried by
+  the map (8). The map's trigger: on `object.will_announce_loss`, if the death type is `SWALLOWED`, play "unit swallowed"
+  for `event.player()` and prevent the default (6.6). One line for every faction at first; a line per faction later
+  needs a "faction of a player" call, not planned now.
+- **Determinism when one player hears it and another does not.** The event is raised on every client in the same logic
+  frame, at the same point of `onDie`, for the same deaths, because the test for "is this my unit" comes after it. The
+  triggers that run are the same on every client, read only logic state (the language has no local-player function,
+  design 9.4) and so take the same branches, make the same logic writes and reach the same `prevent_default` answer. The
+  only things that differ between clients are what the engine does with that answer afterwards (play "unit lost" here,
+  nothing there) and what the audio and radar systems do with `sound.play_for` and `radar.create_event_for` (heard or
+  shown here, ignored there); no logic reads either (`Radar::crc` is empty, audio is client only). The logic CRC never
+  sees the difference, and a replay plays the same triggers whoever's view it is played from.
+- **A radar mark of its own kind** **(owner)**, only on its owner's radar:
+  - the action `radar.create_event_for(player, object, radar_event_type)`: `Radar::createEvent` at the object's
+    position on the client whose local player is that player (the existing `radar.create_event`, design 13.2, marks
+    every player's radar);
+  - **radar event kinds defined in INI, by content.** Today the kinds are an engine list with a fixed colour table
+    (`RadarEventType`, `Radar.h:61`; `radarColorLookupTable`, `Radar.cpp:870-884`) and one shared sound (`"RadarEvent"`,
+    `W3DRadar.cpp:587`). A new INI block, for example `RadarEvent CreatureSwallowed` with `Color1`, `Color2`,
+    `SecondsToLive` and `Sound`, defines a kind in the game's or the map's INI. The engine's own kinds stay as they are;
+    an INI kind gets an index after them, and the radar keeps it by name in its save (`Radar::xfer` writes events by their
+    enumerator today; its version goes up and INI kinds are written by name). Client display, outside the logic CRC.
+  - `radar_event_type("CreatureSwallowed")` finds an engine kind or an INI kind by name (a constant, checked at load as
+    today). **The fallback**: `radar_event_type("CreatureSwallowed", "INFORMATION")` with a second name, one of the
+    engine's kinds, used when the map defines no such kind; so the creature's triggers can be copied to a map that does
+    not carry the kind and still mark the radar. The one-name form stays strict (an unknown name is a checker error).
 
 ## 5. The trigger language: what it needs
 
@@ -358,6 +388,29 @@ if thinking" after a target is gone (6.6). The design kept the room (6.4).
 - Several suspended runs per trigger are allowed; `trigger.enable` stops new runs, not suspended ones; a fixed technical
   limit per map (a value for the implementation, not a balance number), beyond it the runtime error `too_many_waits`.
 
+### 5.6 Will-events that can prevent the engine's default
+
+`object.will_announce_loss` is the first event whose triggers may change what the engine does next. The general rule, for
+it and for every later will-event of that kind:
+
+- **An event entry is marked preventable** in the function table (a `Responses` flag, like the responses it gives),
+  and its "?" help says what its default is ("the engine plays its unit lost line").
+- **`event.prevent_default()`** is an action that marks the event being handled as prevented;
+  **`event.is_default_prevented()`** is a call that reads it. Both are allowed only in a trigger whose every event is
+  preventable (the checker, as for event responses, design 5.4).
+- **How the answer is combined**: every trigger listening to the event runs, in run order (design 9.11); the default is
+  prevented if any of them prevented it; nobody can undo it, and a later trigger can read it. The engine reads the answer
+  when `VirtualMachine::raiseEvent` returns (it returns the event's outcome), then does or skips its default.
+- **Why a one-way mark and not a return value.** A trigger is a list of actions, not a function: several triggers listen
+  to one event, each may stop early (a failed condition, a runtime error), and a value "returned" by each would need a
+  rule to combine them. "Any trigger prevents" is that rule, the one web pages use (`preventDefault`), and it reads as
+  an action like every other line of the editor. A trigger that fails with a runtime error before the line has not
+  prevented anything: the engine's default happens.
+- **No prevent after a wait.** A run resumed after a `wait` is no longer inside its event; the checker refuses
+  `event.prevent_default()` that comes after a `wait` in the trigger's actions (in text order).
+- **Nesting**: an event raised inside a run has its own mark. The mark lives only during the raise: it is not saved and
+  not in the logic CRC (its effect, when it has one on logic in a later event, is).
+
 ## 6. The new functions
 
 In the design's text syntax. "Phase" is when it is needed (11). Every entry is appended at the end of the function table
@@ -370,6 +423,7 @@ In the design's text syntax. "Phase" is when it is needed (11). Every entry is a
 | `object.did_enter_area(area)` | `event.object()`, `event.area()` | `Object::setTriggerAreaFlagsForChangeInPosition` (`Object.cpp:2432`), when it sets an area's `entered` flag in the object's `m_triggerInfo` (the engine's own per-object area tracking, which EA's "team entered area" conditions read) | 1 |
 | `object.did_exit_area(area)` | `event.object()`, `event.area()` | the same function, when it sets `exited` | 1 |
 | `object.did_fire_weapon(area)` | `event.object()` (shooter), `event.target()` (victim, or no object for a shot at the ground) | `Object::fireCurrentWeapon` (`Object.cpp:1408`, `:1433`), after `Weapon::fireWeapon`, when the shooter's position is inside the area | 1 |
+| `object.will_announce_loss()` | `event.object()`, `event.player()` (the owner), `event.death_type()`, `event.killer()`; preventable (5.6) | `Object::onDie`, where it chooses EVA's "building lost" or "unit lost" for the owner, before the `isLocallyViewed()` test, so on every client (4.5) | 1 |
 | `weapon.did_deal_damage(area)` | `event.position()`, `event.attacker()`, `event.attacking_player()` | `WeaponTemplate::dealDamageInternal` (`Weapon.cpp:1311`), the one place every weapon's damage lands (instant shots, projectiles, bombs, the weapons of special powers), when that position is inside the area; the attacker and its player as `object.did_take_damage` gives them (design 13.4) | 1 |
 
 Rules for all four:
@@ -393,6 +447,9 @@ Rules for all four:
 | `event.area()` | area | the area of the event (response) | 1 |
 | `event.target()` | object | the victim of the shot (response) | 1 |
 | `event.position()` | position | where the damage landed (response) | 1 |
+| `event.player()` | player | the player the loss is announced to (response) | 1 |
+| `event.is_default_prevented()` | boolean | whether a trigger has prevented the event's default (5.6) | 1 |
+| `radar_event_type(name, fallback)` | radar_event_type | constant: an engine or INI radar event kind; the second name, an engine kind, when the map defines no kind of the first (4.5) | 1 |
 | `loop.object()` | object | the current turn of a loop (5.3) | 1 |
 | `distance(position, position)` | integer | the 2D distance in whole world units, computed by the library as the exact integer square root of `dx * dx + dy * dy` in `int64`: no floats, the same on every platform | 1 |
 | `no_object()` | object | constant: the ID that names no object | 1 |
@@ -414,6 +471,8 @@ Rules for all four:
 | Signature | Engine data written | Phase |
 |---|---|---|
 | `object.attack(object, target)` | the object's AI: `leaveGroup`, `chooseLocomotorSet(LOCOMOTORSET_NORMAL)`, `aiForceAttackObject(target, NO_MAX_SHOTS_LIMIT, CMD_FROM_SCRIPT)`, as `NAMED_ATTACK_NAMED` (`ScriptActions.cpp:1011-1031`). Nothing when either does not resolve, is dead, or the object has no AI | 1 |
+| `event.prevent_default()` | the event's outcome: the engine skips its default when the raise returns (5.6) | 1 |
+| `sound.play_for(player, audio_event)` | nothing of the logic: the audio event with that player's index, heard where the event's `Type` allows (`player`: that player only); client output (4.5) | 1 |
 | `object.stop(object)` | the object's AI goes idle (`aiIdle(CMD_FROM_SCRIPT)`), as `NAMED_STOP` (`Scripts.h:405`) | 1 |
 | `object.move_to(object, position)` | the object's AI: a move to the point, as `MOVE_NAMED_UNIT_TO` does for a waypoint (`ScriptActions::doNamedMoveToWaypoint`, `:408`) | 1 |
 | `object.damage(object, amount, damage_type, source)` | `Object::attemptDamage` with that amount and damage type, `DEATH_NORMAL`, the source as the damage's source (so a death by it is the source's kill); `amount` 1 .. a range in the table; nothing for an object that does not resolve or is dead | 1 |
@@ -462,8 +521,8 @@ design 12.5).
 1. **Candidates**: every object inside the desert area that is of a playable side, of KindOf `INFANTRY` or `VEHICLE`,
    alive and not an airborne target (a landed helicopter is a candidate, a flying one is not). Nothing has to linger. Besides
    them, at most one **noise point**: the latest shot fired from the sand or blast landed in it (6.1), "as if a unit had
-   appeared there for a moment": it is a candidate once, and is forgotten if it is not taken within `<by playtest>`
-   seconds.
+   appeared there for a moment": it is a candidate once, at that moment, and is forgotten if it is not taken right
+   away **(owner, confirmed)**.
 2. **Which one**: the candidate **nearest to the creature** (2D, `distance`). A tie goes to the lower object ID (the
    loop's order); a noise point loses a tie to a unit. "Nearest" is my proposal, because it reads as "it goes for what
    is close" and gives players a rule they can see; alternatives to try: the one that has been on the sand longest, the
@@ -491,7 +550,6 @@ variable object CreatureTarget = no_object()
 variable boolean ChasingNoise = false
 variable boolean HasNoise = false
 variable position Noise = waypoint("Creature home")
-variable integer NoiseAt = 0
 variable boolean Thinking = false
 variable position LastInside = waypoint("Creature home")
 variable object Chosen = no_object()
@@ -525,9 +583,6 @@ trigger "Chooses" category "Desert creature" {
           set ChosenDistance = distance(object.position(Creature), object.position(loop.object()))
         }
       }
-    }
-    if HasNoise and time.seconds() - NoiseAt > <by playtest> {
-      set HasNoise = false
     }
     if HasNoise and (Chosen == no_object() or distance(object.position(Creature), Noise) < ChosenDistance) {
       set HasNoise = false
@@ -579,8 +634,9 @@ trigger "Hears a shot" category "Desert creature" {
   actions {
     set Noise = object.position(event.object())
     set HasNoise = true
-    set NoiseAt = time.seconds()
     trigger.run(trigger("Chooses"))
+    // Not taken right away: forgotten.
+    set HasNoise = false
   }
 }
 
@@ -595,8 +651,8 @@ trigger "Feels a blast" category "Desert creature" {
   actions {
     set Noise = event.position()
     set HasNoise = true
-    set NoiseAt = time.seconds()
     trigger.run(trigger("Chooses"))
+    set HasNoise = false
   }
 }
 
@@ -624,7 +680,21 @@ trigger "Swallowed" category "Desert creature" {
     if object.is_kind_of(event.object(), kind_of("VEHICLE")) {
       sound.play_at(event.object(), audio_event("CreatureCrunch"))
     }
-    radar.create_event_for(object.controlling_player(event.object()), event.object(), radar_event_type("UNDER_ATTACK"))
+    radar.create_event_for(object.controlling_player(event.object()), event.object(), radar_event_type("CreatureSwallowed", "INFORMATION"))
+  }
+}
+
+trigger "Announces a swallow" category "Desert creature" {
+  // The owner hears "unit swallowed" instead of the engine's "unit lost".
+  events {
+    object.will_announce_loss()
+  }
+  conditions {
+    event.death_type() == death_type("SWALLOWED")
+  }
+  actions {
+    sound.play_for(event.player(), audio_event("CreatureUnitSwallowed"))
+    event.prevent_default()
   }
 }
 
@@ -706,8 +776,11 @@ Following the design's rules (9, 7.8, 9.12, 9.13):
   random pick, so it draws nothing from the logic generator.
 - **Arithmetic.** `fixed` follows the design's 9.2 table (Q16.16, trap and wrap); `distance` is an integer square root:
   no floats in the VM.
-- **No client state in logic.** The death voice, the crunch (`sound.play_at`), the EVA line, `radar.create_event_for`
-  and `object.set_model_condition` change only
+- **Will-events raised everywhere.** `object.will_announce_loss` is raised on every client before the engine's
+  local-player test, so its triggers and their logic effects are the same everywhere; only the client-side use of the
+  answer differs (4.5).
+- **No client state in logic.** The death voice, the crunch (`sound.play_at`), the announcer line (`sound.play_for`), the
+  engine's own "unit lost", `radar.create_event_for` and `object.set_model_condition` change only
   what one client draws or plays; no logic reads them. A per-player radar mark is like the local player's EVA line:
   client output. `object_named`, `waypoint`, `damage_type` read map and INI data every client has.
 - **The new death type.** No existing data names `SWALLOWED` and `ALL` excludes it, so every existing game, map and mod
@@ -753,8 +826,8 @@ Today a map carries only W3D animation clips (`map_files` rows `art/w3d/<clip>.w
   header (dimensions, mip counts, sizes that fit the bytes, a size limit); sounds by header and length limit. A file that
   fails is a format error of the map (design 10.1), refused on every client alike.
 - **The INI layer refers to them by name**: the creature's `Model =`, particle systems' textures, `AudioEvent` blocks in the
-  map's INI whose `Sounds` are the map's files (the vehicles' crunch, 4.2), and the `EvaEvent UNITSWALLOWED` line's
-  sounds per faction (4.5).
+  map's INI whose `Sounds` are the map's files (the vehicles' crunch, 4.2), the "unit swallowed" line (an
+  `AudioEvent` of `Type = ui voice player`, 4.5), and the `RadarEvent` kind with its colours and sound (4.5).
 - **Size**: a map file with art is bigger; the map transfer (design 7.7) sends one file already; phase 3 measures the
   transfer of a map with the creature and sets a limit if needed.
 - **The editor** keeps the files through open and save (as it keeps clips, `MapSideFiles`), shows them in a "Map files"
@@ -775,7 +848,9 @@ the licence. A creature of our own design stays possible later without changing 
   12.6): where each event is raised in the engine (`setTriggerAreaFlagsForChangeInPosition`, `fireCurrentWeapon`,
   `dealDamageInternal`), the 5-areas limit, which effects are not weapons, what an airborne target is (a landed helicopter
   is not), that `object.attack` is a forced attack like `NAMED_ATTACK_NAMED`, that `object.damage` credits its source,
-  that `radar.create_event_for` shows on one player's radar only, what a position is, the `SWALLOWED` death type (no
+  that `radar.create_event_for` shows on one player's radar only and what an INI radar kind and its fallback are, what
+  a preventable event's default is and how `event.prevent_default()` combines (5.6), that `sound.play_for` is heard by
+  one player when its sound's `Type` says `player`, what a position is, the `SWALLOWED` death type (no
   remains, the unit's own voice, the riders die with it).
 - `valueTypeHelp` for `position`, `damage_type`, `model_condition`.
 
@@ -840,8 +915,14 @@ Per the owner's rules (`end-plans/agent-code-rules.md`, 20.12):
   - the target rules (6.6): of two units it takes the nearer, a tie the lower ID; a unit entering does not take it off
     its target, near or far; after a swallow, a death, an exit or a take-off it stops, waits the pause, then takes the
     next; with nothing on the sand it stays still and the next entrant is taken at once;
-  - the owner is told `UNITSWALLOWED` for a swallowed unit and `UNITLOST` for a normal death (a `TEST_MAP` line of the EVA
-    message the client was told to play), and `UNITLOST` when the map has no sound for the new line;
+  - `object.will_announce_loss` is raised for the same deaths on every client (two headless clients of one replay
+    print the same `TEST_MAP` lines), with the dying object, its owner and the death type; a swallowed unit's owner gets
+    the map's line and not `UNITLOST`, a normal death `UNITLOST` as before, a map without the trigger `UNITLOST` for
+    both (the sounds and EVA messages the client was asked to play, in `TEST_MAP` lines);
+  - `prevent_default`: any of two listening triggers prevents, a later one reads it, a run failing before the line does
+    not prevent, a prevent after a wait is a checker error (library tests, `TEST_CASE("VirtualMachine", "[raiseEvent]")`);
+  - the radar: an INI kind shows with its colours on the owner's radar only, the fallback kind on a map without it, and a
+    save with an INI kind's event loads;
   - a swallowed vehicle plays the crunch, a swallowed infantry unit its own voice and no crunch (the sounds the client
     was asked to play, in `TEST_MAP` lines);
   - a building next to its path loses health only while it moves;
@@ -859,10 +940,10 @@ Per the owner's rules (`end-plans/agent-code-rules.md`, 20.12):
 
 | Phase | Content | Done when |
 |---|---|---|
-| 0. Spikes | Answers, no product code: the `FactionCivilian` side in a skirmish and a LAN game (2); the pathfinder and the hump (3.2); every die module class sorted into remains and bookkeeping (4.2); which special powers land through weapons (6.1); a map's `EvaEvent` (4.5); which INI blocks a map may define (3.6); IDs never reused (5.1); model conditions in Drawable's xfer (7) | a short note per answer in this file; every answer that shows a problem gets its general fix planned here |
-| 1. Playable prototype on placeholder art | the `SWALLOWED` death type with its rule, riders and voice (4); the language (object, position and fixed variables, decimal literals, both loops, `wait`, `trigger.run`, `time.seconds`); the EVA line `UNITSWALLOWED` (4.5); stock sounds as placeholders for the crunch and the EVA line until phase 3; the functions of phase 1 (6); the creature as map INI over stock EA models and particles (a mound or rock model for the hump, a stock model for the surfaced body); its side; the triggers of 6.6; a first map with a desert area and a home waypoint; library and headless tests; the new replay | the owner plays it: everything on the sand draws it at once, shots and bombs too, it keeps its target, pauses and takes the nearest next, it swallows with no remains, the infantry's own voice or a vehicle's crunch, "unit swallowed" and the mark for the owner, buildings get grazed, a Humvee escapes, infantry does not, flying aircraft are never touched, it never leaves the desert |
+| 0. Spikes | Answers, no product code: the `FactionCivilian` side in a skirmish and a LAN game (2); the pathfinder and the hump (3.2); every die module class sorted into remains and bookkeeping (4.2); which special powers land through weapons (6.1); a map's `AudioEvent` of `Type = ui voice player` heard by its player only, and a `RadarEvent` kind in a map's INI (4.5); which INI blocks a map may define (3.6); IDs never reused (5.1); model conditions in Drawable's xfer (7) | a short note per answer in this file; every answer that shows a problem gets its general fix planned here |
+| 1. Playable prototype on placeholder art | the `SWALLOWED` death type with its rule, riders and voice (4); the language (object, position and fixed variables, decimal literals, both loops, `wait`, `trigger.run`, `time.seconds`); `object.will_announce_loss` with `event.prevent_default()` (5.6), `sound.play_for`, radar event kinds in INI with their fallback (4.5); stock sounds as placeholders for the crunch and the "unit swallowed" line until phase 3; the functions of phase 1 (6); the creature as map INI over stock EA models and particles (a mound or rock model for the hump, a stock model for the surfaced body); its side; the triggers of 6.6; a first map with a desert area and a home waypoint; library and headless tests; the new replay | the owner plays it: everything on the sand draws it at once, shots and bombs too, it keeps its target, pauses and takes the nearest next, it swallows with no remains, the infantry's own voice or a vehicle's crunch, "unit swallowed" and the mark for the owner, buildings get grazed, a Humvee escapes, infantry does not, flying aircraft are never touched, it never leaves the desert |
 | 2. The sequence | `model_condition` and `object.set_model_condition`, `random`; the creature stays up after the bite, dives, prowls | the owner's playtest of the sequence |
-| 3. The art, inside the map | models, textures and sounds carried by the `.endmap` with their checkers and the editor's map files (8); the crunch and the `UNITSWALLOWED` lines as the map's sounds; the "Modular Driller" converted with OpenSAGE.BlenderPlugin and animated (crawl, rise, jaws, dive), sand particles, its sounds; SeismicSimulation as an optional client layer for the hump | "looks beautiful" by the owner's eye, checked with game screenshots before it is reported |
+| 3. The art, inside the map | models, textures and sounds carried by the `.endmap` with their checkers and the editor's map files (8); the crunch, the "unit swallowed" line and the radar kind's sound as the map's sounds; the "Modular Driller" converted with OpenSAGE.BlenderPlugin and animated (crawl, rise, jaws, dive), sand particles, its sounds; SeismicSimulation as an optional client layer for the hump | "looks beautiful" by the owner's eye, checked with game screenshots before it is reported |
 
 The map itself (the symmetric layout, the size and shape of the desert, the bases) is drawn in the editor alongside
 phase 1; its numbers come from playtests.
@@ -893,10 +974,17 @@ Second answers (21/12/2026):
 | 15 | Target rule | keep the target while it is valid, no switch to anyone entering, near or far; when it is gone, stop about a second as if thinking (by playtest), then pick; the pick written out: the nearest (by playtest) | 6.6 |
 | 16 | `wait` | seconds, Warcraft III style: `wait(1.5)`; so the design's `fixed` numbers come now | 5.5 |
 | 17 | Swallow sound | infantry keep their own death voice; vehicles get a swallow or crunch sound | 4.2 |
-| 18 | Announcer | "unit swallowed" instead of "unit lost" for the owner; the sound carried by the map | 4.5, 8 |
+| 18 | Announcer | "unit swallowed" instead of "unit lost" for the owner; the sound carried by the map; done by content (21) | 4.5, 8 |
 
-Left to confirm (small, my reading of the answers): a noise point (a shot or a blast) is one candidate like a unit, taken
-once, kept until reached and forgotten if not taken soon; the radar mark's type (`UNDER_ATTACK` in the sketch) by eye.
+Third answers (21/12/2026):
 
-By playtest, not questions: its speed, its weapon's range and surfacing time, the thinking pause, how long a noise point is
-remembered and how close counts as reached, the target pick, the graze's reach and damage, the size and shape of the desert.
+| # | Question | Answer | Where |
+|---|---|---|---|
+| 19 | How "unit swallowed" is made | by content, not an engine rule on `SWALLOWED`: a general will-event before the engine's announcement, whose triggers may prevent the default; the map plays its own line and prevents "unit lost"; deterministic although only the owner hears it | 4.5, 5.6 |
+| 20 | Noise point | one candidate at that moment, forgotten if not taken right away: confirmed | 6.6 |
+| 21 | The owner's radar mark | a kind of its own, preferably by content: radar event kinds defined in INI, with a fallback to an engine kind for maps that do not define it | 4.5 |
+
+Nothing is left to confirm from these answers.
+
+By playtest, not questions: its speed, its weapon's range and surfacing time, the thinking pause, how close to a noise point
+counts as reached, the target pick, the graze's reach and damage, the size and shape of the desert.
