@@ -97,13 +97,6 @@ struct SaveDate {
 
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
-// The base game's names of the shared SaveFileType (Core, Common/SaveFileType.h): Core's code names its values
-// SaveFileType::normal and SaveFileType::mission, this game's code still uses these.
-constexpr SaveFileType SAVE_FILE_TYPE_NORMAL = SaveFileType::normal;
-constexpr SaveFileType SAVE_FILE_TYPE_MISSION = SaveFileType::mission;
-
-// ------------------------------------------------------------------------------------------------
-// ------------------------------------------------------------------------------------------------
 class SaveGameInfo {
 
   public:

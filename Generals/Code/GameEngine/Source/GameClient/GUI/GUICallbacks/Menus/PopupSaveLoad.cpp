@@ -770,9 +770,9 @@ WindowMsgHandledType SaveLoadMenuSystem( GameWindow *window, UnsignedInt msg,
 					//
 					SaveFileType fileType;
 					if( currentLayoutType == SLLT_SAVE_AND_LOAD )
-						fileType = SAVE_FILE_TYPE_NORMAL;
+						fileType = SaveFileType::normal;
 					else
-						fileType = SAVE_FILE_TYPE_MISSION;
+						fileType = SaveFileType::mission;
 
 					// save the game
 					AsciiString filename;
@@ -833,9 +833,9 @@ WindowMsgHandledType SaveLoadMenuSystem( GameWindow *window, UnsignedInt msg,
 				//
 				SaveFileType fileType;
 				if( currentLayoutType == SLLT_SAVE_AND_LOAD )
-					fileType = SAVE_FILE_TYPE_NORMAL;
+					fileType = SaveFileType::normal;
 				else
-					fileType = SAVE_FILE_TYPE_MISSION;
+					fileType = SaveFileType::mission;
 
 				// save the game
 				AsciiString filename;
