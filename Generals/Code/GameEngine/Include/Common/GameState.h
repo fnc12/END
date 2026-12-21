@@ -154,12 +154,12 @@ class GameState : public SubsystemInterface, public Snapshot {
 
   public:
     GameState();
-    virtual ~GameState() override;
+    ~GameState() override;
 
     // subsystem interface
-    virtual void init() override;
-    virtual void reset() override;
-    virtual void update() override {}
+    void init() override;
+    void reset() override;
+    void update() override {}
 
     // save game methods
     SaveResult saveGame(AsciiString filename,
@@ -208,9 +208,9 @@ class GameState : public SubsystemInterface, public Snapshot {
 
   protected:
     // snapshot methods
-    virtual void crc(Xfer* xfer) override {}
-    virtual void xfer(Xfer* xfer) override;
-    virtual void loadPostProcess() override {}
+    void crc(Xfer* xfer) override {}
+    void xfer(Xfer* xfer) override;
+    void loadPostProcess() override {}
 
   private:
     AsciiString findNextSaveFilename(UnicodeString desc);  ///< find next acceptable filename for a new save game

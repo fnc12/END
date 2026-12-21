@@ -384,7 +384,7 @@ static void doLoadGame()
 	// get selected game info
 	AvailableGameInfo *selectedGameInfo = getSelectedSaveFileInfo( listboxGames );
 	DEBUG_ASSERTCRASH( selectedGameInfo, ("doLoadGame: No selected game info found") );
-	// GeneralsX @bugfix Copilot 02/04/2026 Avoid null dereference on inconsistent list selection states.
+	// Avoid null dereference on inconsistent list selection states.
 	if( selectedGameInfo == nullptr )
 		return;
 
@@ -392,7 +392,7 @@ static void doLoadGame()
 	SaveCode result = SC_INVALID;
 
 	// when loading a game we also close the quit/esc menu for the user when in-game
-	// GeneralsX @bugfix fbraz 22/07/2026 Use isPopup because closeSaveMenu() may already have changed shell state.
+	// Use isPopup because closeSaveMenu() may already have changed shell state.
 	if( isPopup )
 	{
 		destroyQuitMenu();
@@ -768,11 +768,8 @@ WindowMsgHandledType SaveLoadMenuSystem( GameWindow *window, UnsignedInt msg,
 					// mode it means that the save is a mission save between maps because you can only
 					// save the game between maps and can of course not load one
 					//
-					SaveFileType fileType;
-					if( currentLayoutType == SLLT_SAVE_AND_LOAD )
-						fileType = SaveFileType::normal;
-					else
-						fileType = SaveFileType::mission;
+					const SaveFileType fileType =
+						currentLayoutType == SLLT_SAVE_AND_LOAD ? SaveFileType::normal : SaveFileType::mission;
 
 					// save the game
 					AsciiString filename;
@@ -831,11 +828,8 @@ WindowMsgHandledType SaveLoadMenuSystem( GameWindow *window, UnsignedInt msg,
 				// mode it means that the save is a mission save between maps because you can only
 				// save the game between maps and can of course not load one
 				//
-				SaveFileType fileType;
-				if( currentLayoutType == SLLT_SAVE_AND_LOAD )
-					fileType = SaveFileType::normal;
-				else
-					fileType = SaveFileType::mission;
+				const SaveFileType fileType =
+					currentLayoutType == SLLT_SAVE_AND_LOAD ? SaveFileType::normal : SaveFileType::mission;
 
 				// save the game
 				AsciiString filename;

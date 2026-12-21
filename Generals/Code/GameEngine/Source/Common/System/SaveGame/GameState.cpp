@@ -599,18 +599,18 @@ SaveResult GameState::saveGame( AsciiString filename, UnicodeString desc,
 	}
 
 	// save our save file type
-	SaveGameInfo *gameInfo = getSaveGameInfo();
-	gameInfo->saveFileType = saveType;
+	SaveGameInfo *saveGameInfo = getSaveGameInfo();
+	saveGameInfo->saveFileType = saveType;
 
 	// save our mission map name if applicable
 	if( saveType == SaveFileType::mission )
-		gameInfo->missionMapName = TheCampaignManager->getCurrentMap();
+		saveGameInfo->missionMapName = TheCampaignManager->getCurrentMap();
 	else
-		gameInfo->missionMapName.clear();
+		saveGameInfo->missionMapName.clear();
 
 	// set the pristine map to the current campaign map
 	// this is now done during startNewGame()
-//	gameInfo->pristineMapName = TheCampaignManager->getCurrentMap();
+//	saveGameInfo->pristineMapName = TheCampaignManager->getCurrentMap();
 
 	// write the save file
 	try
@@ -727,7 +727,7 @@ SaveCode GameState::loadGame( AvailableGameInfo gameInfo )
 		error = TRUE;
 	}
 
-	// GeneralsX @bugfix Moortu 02/11/2026 Re-evaluate the logic time scale after the engine reset (#334)
+	// Re-evaluate the logic time scale after the engine reset (#334)
 	// TheGameEngine->reset() runs ScriptEngine::reset(), which restores the global render FPS limit
 	// (for example 30 -> 60) but leaves the logic time scale flag untouched. A Skirmish started with the
 	// game speed slider at the tick rate (30) has the scale disabled (30 < 30 is false), so after an
@@ -794,7 +794,7 @@ static void showQueuedSaveGameLoadFailure( void )
 // ------------------------------------------------------------------------------------------------
 /** Load the save game requested on startup, after the shell has been initialized */
 // ------------------------------------------------------------------------------------------------
-// GeneralsX @feature bobtista 28/08/2026 Import queued save loading and release-visible failure diagnostics.
+// Import queued save loading and release-visible failure diagnostics.
 // Upstream PR: https://github.com/TheSuperHackers/GeneralsGameCode/pull/3001
 void GameState::loadQueuedSaveGame()
 {
@@ -852,7 +852,7 @@ void GameState::loadQueuedSaveGame()
 AsciiString GameState::getSaveDirectory() const
 {
 	AsciiString tmp = TheGlobalData->getPath_UserData();
-	// GeneralsX @bugfix copilot 12/03/2026 Use POSIX separator on non-Windows so saves are created inside a real Save directory.
+	// Use POSIX separator on non-Windows so saves are created inside a real Save directory.
 #ifdef _WIN32
 	tmp.concat("Save\\");
 #else
@@ -983,7 +983,7 @@ AsciiString GameState::realMapPathToPortableMapPath(const AsciiString& in) const
 		prefix = in;
 	}
 	prefix.toLower();
-	// GeneralsX @bugfix felipebraz 07/11/2026 Canonical portable network format uses backslashes for cross-platform LAN CRC match.
+	// Canonical portable network format uses backslashes for cross-platform LAN CRC match.
 	std::string portableStr = prefix.str();
 	normalizePathSeparatorsToPortable(portableStr);
 	return AsciiString(portableStr.c_str());
@@ -1030,7 +1030,7 @@ AsciiString GameState::portableMapPathToRealMapPath(const AsciiString& in) const
 		DEBUG_LOG(("Normalized file path for '%s' was outside the expected base path of '%s'.", prefix.str(), containingBasePath.str()));
 		return AsciiString::TheEmptyString;
 	}
-	// GeneralsX @bugfix felipebraz 07/11/2026 Normalize path separators to host platform format via PathUtil.
+	// Normalize path separators to host platform format via PathUtil.
 	std::string normalizedStr = prefix.str();
 	normalizePathSeparatorsToNative(normalizedStr, containingBasePath.getLength());
 	prefix = normalizedStr.c_str();
@@ -1385,7 +1385,7 @@ void GameState::iterateSaveFiles( IterateSaveFileCallback callback, void *userDa
 	WIN32_FIND_DATA item;  // search item
 	HANDLE hFile = INVALID_HANDLE_VALUE;  // handle for search resources
 #else
-	// GeneralsX @bugfix Copilot 02/04/2026 Add robust save-file iteration on macOS/Linux.
+	// Add robust save-file iteration on macOS/Linux.
 	std::filesystem::path currentDirectory;
 	Bool changedDirectory = FALSE;
 	AsciiString saveDirPath = getSaveDirectory();
