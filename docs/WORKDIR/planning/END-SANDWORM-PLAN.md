@@ -1,9 +1,9 @@
 # The sandworm map: engine features through content (plan)
 
 Status: plan, 21/12/2026, revised the same day twice with the owner's answers (section 12); phase 0 (the spikes) done
-the same day, its answers next to each spike ("Phase 0 answer", line numbers from dev `854df52cd`). No engine
-code yet. The map idea is the owner's of 20.12/2026; it sits in Later, after Hormuz. Owner decisions are marked
-**(owner)**; everything else is a proposal to confirm. Engine line numbers are from dev `62c45f71c`. The trigger system
+the same day, its answers next to each spike ("Phase 0 answer", line numbers from dev `854df52cd`); phase 1 is
+split into pull requests in 11.1. The map idea is the owner's of 20.12/2026; it sits in Later, after Hormuz. Owner
+decisions are marked **(owner)**; everything else is a proposal to confirm. Engine line numbers are from dev `62c45f71c`. The trigger system
 this builds on is `END-TRIGGERS-DESIGN.md` (called "the design" below; section numbers like 9.10 are its sections).
 
 ## 1. Goal and the rule it follows
@@ -1247,6 +1247,59 @@ Per the owner's rules (`end-plans/agent-code-rules.md`, 20.12):
 
 The map itself (the symmetric layout, the size and shape of the desert, the bases) is drawn in the editor alongside
 phase 1; its numbers come from playtests.
+
+### 11.1 Phase 1 PRs
+
+Phase 1 split into small pull requests, in the order to make them. Each is one reviewable feature with its own tests
+(unit tests by the 20.12 rules, headless map tests where the engine's singletons are in the way, the CI's replays
+unchanged unless the PR says why). "After" lists the PRs it needs merged first; "-" means none, so it can start at
+once. A trigger function's PR carries everything for it: its function table entry and "?" help, the checker, the
+compiler and VM where needed, its engine implementation in `EndTriggerFunctions`, and the editor's picker for a new
+value type when there is one.
+
+| # | PR | After |
+|---|---|---|
+| 1 | **The `SWALLOWED` death type**: `DEATH_SWALLOWED` appended (21), its INI name, the library's `deathTypeNames`; `ALL` and a die module's default death types leave it out (`DEATH_TYPE_FLAGS_ALL`), read through a new `DeathTypeFlagsParser` with its unit tests (4.2) | - |
+| 2 | **Die modules obey their `DeathTypes`**: `appliesToDeath(DeathType)` on the die interface, the test in `Object::onDie`'s module loop, every class of 4.2's table as remains or bookkeeping, `JetSlowDeathBehavior`'s ground path decided by the CI's replays (4.2, rules 1-4) | 1 |
+| 3 | **A swallowed container's riders are swallowed too**: `OpenContain::onDie` kills every rider `SWALLOWED`, `HelixContain`'s and `OverlordContain`'s carried object too (4.3) | 2 |
+| 4 | **END's units get their `SWALLOWED` modules**: a `DestroyDie` and an `FXListDie` for `NONE +SWALLOWED` on every infantry and vehicle of END's data, the sound-only FX lists (each infantry voice set, the vehicles' crunch on a stock placeholder sound), the content test that fails for a unit without them, and the headless swallow tests of 10 (Ranger, Humvee with riders, landed helicopter, Overlord, landed jet: no remains; a normal death unchanged) | 3 |
+| 5 | **The built-in Neutral Hostile player**: the map flag `endNeutralHostile`, its side and team added in `GameLogic::startNewGame`, ENEMIES both ways in `PlayerList::newGame`, outside victory and the score screen; tests: replays unchanged, one map with and without the flag (CRCs, player lists), a save and load, a LAN game (2.1) | - |
+| 6 | **The skirmish computer player leaves Neutral Hostile alone**: `AISkirmishPlayer::acquireEnemy` skips it as its main enemy (2.1) | 5 |
+| 7 | **`SidesList::addSide` logs a side it drops** past `MAX_PLAYER_COUNT` in a release build (2.1) | - |
+| 8 | **Editor: the two built-in players**: "Neutral" and "Neutral Hostile" first and fixed in the players list (both clients), objects placed in either, the flag set on save from use, the side count check (2.1, 9.3) | 5 |
+| 9 | **KindOf `IGNORED_BY_PATHFINDER`**: `Pathfinder::updatePos`, `updateGoal`, `removePos`, `removeGoal` skip such an object; a headless path test with and without it (3.2) | - |
+| 10 | **The map INI layer, first store**: the class that records what a map's INI changes in a store and restores it in `GameLogic::reset`, with `Armor`; unit tests and the `-testMapThen` test (3.6) | - |
+| 11 | **The map INI layer for `ObjectCreationList`, `FXList` and `DamageFX`** (3.6) | 10 |
+| 12 | **The map INI layer for `Upgrade`, `ParticleSystem` and `AudioEvent`** (3.6) | 10 |
+| 13 | **`EngineFunctionsMock`** by the 20.12 rule, replacing `MockEngine` of `end_triggers_machine_tests.cpp` (10) | - |
+| 14 | **Object variables**: `variable object`, `no_object()`, `object_named(name)` with its `NameKind`; trigger text format 2, `virtualMachineVersion` 5, save records by type name (5.1, 6.2) | 13 |
+| 15 | **Positions**: the `position` type and variables, `waypoint(name)`, `object.position`, `distance` (exact integer square root) (5.1, 6.2) | 14 |
+| 16 | **Decimal numbers**: the `fixed` type, decimal literals, its arithmetic and comparisons by design 9.2, `fixed(integer)`, `fixed` variables (5.5) | 14 |
+| 17 | **Object state calls**: `object.is_alive`, `object.is_moving`, `object.is_airborne`, and `time.seconds()` (5.4, 6.2) | 14 |
+| 18 | **Orders**: `object.attack`, `object.stop`, `object.move_to` (6.3) | 15 |
+| 19 | **Damage by triggers**: the `damage_type` type and `damage_type(name)`, `object.damage` crediting its source (6.2, 6.3) | 14 |
+| 20 | **`trigger.run(trigger)`** and triggers with an empty `events { }` block, nested runs under the 8-run limit (6.3) | 13 |
+| 21 | **Loops over objects**: `for each object in <area>`, `for each object near <object> within <integer>`, `loop.object()`, `EngineFunctions::objectsInArea` and `objectsNear`, the checker's loop errors (5.3) | 14 |
+| 22 | **`wait(seconds)`**: suspended runs, their resume in the END pass, the `suspended_run` save record, the logic CRC only when there are any, `too_many_waits` (5.5, 7) | 16, 20 |
+| 23 | **Area events**: `object.did_enter_area`, `object.did_exit_area`, `event.area()`, not raised during the map load (6.1) | 14 |
+| 24 | **`object.did_fire_weapon(area)`** and `event.target()` (6.1) | 14 |
+| 25 | **`weapon.did_impact(area)`**, `event.position()`, `event.attacker()` and `event.attacking_player()` for it, whatever the damage (6.1) | 15 |
+| 26 | **The particle cannon and nuclear impact events**: `particle_cannon.did_pulse`, `nuclear_missile.did_blast`, `neutron_blast.did_blast` (6.1) | 25 |
+| 27 | **The impact events without damage**: `emp.did_pulse`, `leaflets.did_drop` (6.1) | 25 |
+| 28 | **Checker warnings**: a severity on the checker's diagnostics, stored by the editor core with it, shown by both clients; only errors refuse Play (5.6) | - |
+| 29 | **Preventable will-events and `object.will_announce_loss`**: `event.prevent_default()`, `event.is_default_prevented()`, the raise's outcome, `event.player()`, the event raised in `Object::onDie` on every client, the warning for several listeners (4.5, 5.6) | 14, 28 |
+| 30 | **`sound.play_for(player, audio_event)`**: the `audio_event` type, its link check (`Type` must name `player`) (4.5) | 13 |
+| 31 | **Radar event kinds in INI**: the `RadarEvent` block and its store (`Color1`, `Color2`, `SecondsToLive`, `Sound`), a map's kinds in the map INI layer, `Radar::createEvent` with an INI kind's colours, its sound in `W3DRadar::drawEvents`, the editor's INI block names (4.5) | 10 |
+| 32 | **`radar_event_type(name, fallback)` and `radar.create_event_for`**: an engine or INI kind by name, the fallback, the mark on one player's radar (4.5) | 31 |
+| 33 | **The END map format version follows what a map uses**: a function table entry's first map format, the Neutral Hostile flag and `SWALLOWED` in the map's INI raise it (7) | 1, 5, 14 |
+| 34 | **Editor: the new statements and values**: the loops and `wait` as lines (both clients), `fixed` values, `object`, `position` and `fixed` variables, the agent server's `body` paths (9.2, 9.4) | 16, 21, 22 |
+| 35 | **Editor: the new pickers and object properties**: waypoints, object names, damage types; a placed object's name and Indestructible (9.2, 9.3) | 15, 19 |
+| 36 | **The creature on placeholder art**: its map INI over stock models and particles, stock sounds for the crunch and the "unit swallowed" line, a generated headless test map with the desert area and the home waypoint, the triggers of 6.6, `run-sandworm-map-tests-macos.sh` with the engine tests of 10 | 4, 5, 9, 12, 17, 18, 19, 22, 23, 24, 26, 27, 29, 30, 32 |
+| 37 | **The creature's replay** recorded headless and added to `Tests/replays` (7) | 36 |
+| 38 | **The first playable map**: drawn in the editor, symmetric, bases in the corners, the desert, for the owner's playtest | 8, 35, 36 |
+
+Not in phase 1: the two general fixes of 2.2 (enemies naming slot players, a kept side's second team), tentative and
+after the Neutral Hostile player.
 
 ## 12. The owner's answers (21/12/2026)
 
