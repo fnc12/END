@@ -41,7 +41,7 @@ What is content and what is engine:
 | Its player | a side of the map (section 2) | nothing new; editor support for sides (9.3) |
 | Invincible, not a target, never air | map object properties, KindOf and weapon flags (3.2, 3.3) | nothing new |
 | Hump, surfacing, bite | `W3DModelDraw` condition states, `PreAttackDelay`, particle systems | nothing new |
-| What draws it | the map's triggers | area events, a fire event, a damage-landed event, positions, object variables, loops, game time (5, 6) |
+| What draws it | the map's triggers | area events, a fire event, the impact events, positions, object variables, loops, game time (5, 6) |
 | Hunting, thinking, turning back | the map's triggers | `object.attack`, `object.stop`, `object.move_to`, `object.position`, `distance`, `wait`, `trigger.run` (5, 6) |
 | Swallowing | the creature's weapon (`DeathType = SWALLOWED`) | a new death type that leaves no remains (4) |
 | The swallow's sound | a die module for `SWALLOWED` in the units' INI: infantry their own voice, vehicles a crunch | nothing new: `FXListDie` and `DestroyDie` with `DeathTypes = NONE +SWALLOWED`; die modules obey their `DeathTypes` (4.2) |
@@ -659,16 +659,30 @@ In the design's text syntax. "Phase" is when it is needed (11). Every entry is a
 | `object.did_exit_area(area)` | `event.object()`, `event.area()` | the same function, when it sets `exited` | 1 |
 | `object.did_fire_weapon(area)` | `event.object()` (shooter), `event.target()` (victim, or no object for a shot at the ground) | `Object::fireCurrentWeapon` (`Object.cpp:1408`, `:1433`), after `Weapon::fireWeapon`, when the shooter's position is inside the area | 1 |
 | `object.will_announce_loss()` | `event.object()`, `event.player()` (the owner), `event.death_type()`, `event.killer()`; preventable (5.6) | `Object::onDie`, where it chooses EVA's "building lost" or "unit lost" for the owner, before the `isLocallyViewed()` test, so on every client (4.5) | 1 |
-| `weapon.did_deal_damage(area)` | `event.position()`, `event.attacker()`, `event.attacking_player()` | `WeaponTemplate::dealDamageInternal` (`Weapon.cpp:1311`), the one place every weapon's damage lands (instant shots, projectiles, bombs, the weapons of special powers), when that position is inside the area; the attacker and its player as `object.did_take_damage` gives them (design 13.4). Phase 0: renamed `damage.did_land(area)` and raised from the strike landing notice, so the particle cannon and the nuclear blasts raise it too (the answer below); the triggers of 6.6 take the new name | 1 |
+| `weapon.did_impact(area)` | `event.position()`, `event.attacker()`, `event.attacking_player()` | `WeaponTemplate::dealDamageInternal` (`Weapon.cpp:1311`), where a shot or a projectile's detonation lands (the branch at `Weapon.cpp:1339`), before the victims are looked up and whatever the damage: instant shots, projectiles, bombs, the weapons of special powers, a weapon with `PrimaryDamage = 0`, a landing with no victim; when that position is inside the area; the attacker and its player as `object.did_take_damage` gives them (design 13.4). Launching a projectile does not raise it, its detonation does | 1 |
+| `particle_cannon.did_pulse(area)` | the same three | `ParticleUplinkCannonUpdate`, once per damage pulse of the beam (`ParticleUplinkCannonUpdate.cpp:731` deals it with `attemptDamage`, no weapon), at the pulse's position; the attacker is the uplink building | 1 |
+| `nuclear_missile.did_blast(area)` | the same three | `NeutronMissileSlowDeathBehavior`, once per blast ring it sets off (`NeutronMissileSlowDeathUpdate.cpp:438`): China's and SupW's nuclear missiles, the campaign's nuke truck and Baikonur rocket; the attacker is the missile | 1 |
+| `neutron_blast.did_blast(area)` | the same three | `NeutronBlastBehavior`, when it goes off (`NeutonBlastBehavior.cpp:119`, `:135`): the Nuke Cannon's neutron shells; the attacker is the shell | 1 |
+| `emp.did_pulse(area)` | the same three | `EMPUpdate`, once when its pulse goes off (`EMPUpdate.cpp:282`, not once per object it disables): EMP Pulse; no damage | 1 |
+| `leaflets.did_drop(area)` | the same three | `LeafletDropBehavior`, once when its leaflets go off (`EMPUpdate.cpp:530`): Leaflet Drop; no damage | 1 |
 
-Rules for all four:
+Rules for all of them:
 - The parameter is a constant (like `time.every`'s seconds); the engine raises the event only for that area, and only
-  when a trigger of the map listens to it, as for `object.did_take_damage`. The two weapon events are frequent, so the
-  area test runs in the engine before the virtual machine.
+  when a trigger of the map listens to it, as for `object.did_take_damage`. `object.did_fire_weapon` and
+  `weapon.did_impact` are frequent, so the area test runs in the engine before the virtual machine.
+- **One engine moment, one event; one trigger may list several.** The impacts have six different engine paths, so they
+  are six events, each named for its own moment (`did`: raised after the engine did it), not one event that pretends
+  they are one. A trigger that reacts to all of them lists them all in its `events` block: the language allows several
+  events per trigger (`events = "events" "{" { call | comment } "}"`, design 6.2), the trigger runs when any of them is
+  raised, and the accessors it may use are those every listed event gives (`CheckPass::responsesOfEvents`,
+  `check_pass.cpp:262-276`). So the six impact events give the same three (`event.position()`, `event.attacker()`,
+  `event.attacking_player()`; the attacker is the object that caused it, "no object" if it is gone). Later, when the
+  language gets functions of its own, a map may instead write one function and call it from separate triggers (a
+  future option, not phase 1).
 - The engine tracks at most 5 areas an object is inside at once (`MAX_TRIGGER_AREA_INFOS`, `Object.h:1008`); projectiles
   and inert objects enter no area (`Object.cpp:2434-2438`). The "?" help says both.
-- An effect that is not a weapon (a pure FX, a fire field that burns by its own update) raises no `weapon.did_deal_damage`.
-  The "?" help says it; phase 0 lists which special powers of Zero Hour land through weapons.
+- An effect that is not a weapon and not one of the five other paths (a pure FX, burn or poison ticks) raises none of
+  them. The "?" help of `weapon.did_impact` says which special powers land through it and points to the other five.
 
   **Phase 0 answer (21/12/2026): most do; the particle cannon and the nukes' main blasts do not.** Traced from every
   `SpecialPower` of Zero Hour's `SpecialPower.ini` (the patch changes none) to the module that deals the damage:
@@ -689,25 +703,19 @@ Rules for all four:
     Emergency Repair, crate drop, Cash Bounty, battle plans.
 
   So a weapon-only event misses the particle cannon and the nuclear missiles, two of the most visible strikes. **The
-  general fix, planned**: the event is raised from one engine notice that every area strike reaches, not from
-  `dealDamageInternal` alone: a small class (`StrikeLandingNotice`, name to choose) with one method, called once per
-  landing with its position and attacker: from `dealDamageInternal`, once per particle cannon pulse and once per nuclear
-  blast ring (not once per victim). The event is then named for what it is, `damage.did_land(area)` instead of
-  `weapon.did_deal_damage(area)` (nothing is built yet, so the name is free). Burn and poison ticks, mines draining
-  themselves, falls and script kills stay out.
+  general fix, planned**: an event for each engine path, raised where that path lands, once per landing (not once per
+  victim): `weapon.did_impact`, `particle_cannon.did_pulse`, `nuclear_missile.did_blast`, `neutron_blast.did_blast`,
+  `emp.did_pulse` and `leaflets.did_drop` (the table above). Burn and poison ticks, mines draining themselves, falls and
+  script kills raise none. The earlier idea of one `damage.did_land` raised from all of them is dropped **(owner)**: an
+  event is one moment of the engine.
 
   **EMP Pulse and Leaflet Drop draw it (owner, 21/12/2026)**: the pulse travels on the ground and the leaflets fall to
-  the ground, so each draws the creature once, like any other impact on the sand, though neither deals damage. So
-  `damage.did_land` means "something landed here", not "damage was dealt", and the notice never looks at the damage:
-  - in `dealDamageInternal` it is raised once per landing, where the shot or the projectile's detonation lands (the
-    branch at `Weapon.cpp:1339`), before the victims are looked up and whatever the weapon's damage: a weapon with
-    `PrimaryDamage = 0`, one that only disables or marks, and a landing with no victim in its radius raise it all the same;
-    launching a projectile does not (its detonation does);
-  - `EMPUpdate` raises it once, when its pulse goes off (`EMPUpdate.cpp:282`, not once per object it disables), and
-    `LeafletDropBehavior` once, when its leaflets go off (`EMPUpdate.cpp:530`);
-  - any other effect object that lands with no weapon reports the same way, one call where it lands.
-  Tests: a headless map test per kind: a weapon with zero damage landing on empty sand, EMP Pulse and Leaflet Drop on the
-  sand, each raising `damage.did_land` exactly once, and the particle cannon's pulses once per pulse.
+  the ground, so each draws the creature once, like any other impact on the sand, though neither deals damage; hence
+  `emp.did_pulse` and `leaflets.did_drop`. In the same way `weapon.did_impact` never looks at the damage: a weapon with
+  `PrimaryDamage = 0`, one that only disables or marks, and a landing with no victim raise it all the same.
+  Tests: a headless map test per event: a weapon with zero damage landing on empty sand, the particle cannon (once per
+  pulse), a nuclear missile (once per ring), a neutron shell, EMP Pulse and Leaflet Drop on the sand, each raising its
+  event the expected number of times; and the trigger below, listing all six, running once per raise.
 - **Not raised during the map load**: the map's objects are created after `link()` (`GameLogic.cpp:1645` vs `:1854`) and
   placing them sets their area flags; the area events are raised only once the first pass (map.init) has run, and a map
   initializes what is already in its desert with a loop at map.init (6.6). Not raised while a save game loads (as every
@@ -915,9 +923,14 @@ trigger "Hears a shot" category "Desert creature" {
 }
 
 trigger "Feels a blast" category "Desert creature" {
-  // A bomb or a fire strike on the sand: once, as if a unit had appeared there.
+  // A bomb, a fire strike, a beam, a nuke, an EMP or leaflets on the sand: once, as if a unit had appeared there.
   events {
-    weapon.did_deal_damage(area("Desert"))
+    weapon.did_impact(area("Desert"))
+    particle_cannon.did_pulse(area("Desert"))
+    nuclear_missile.did_blast(area("Desert"))
+    neutron_blast.did_blast(area("Desert"))
+    emp.did_pulse(area("Desert"))
+    leaflets.did_drop(area("Desert"))
   }
   conditions {
     event.attacker() != Creature
@@ -1037,7 +1050,7 @@ Phase 2 adds the staged bite (it stays up a moment, dives) with model conditions
 
 Following the design's rules (9, 7.8, 9.12, 9.13):
 
-- **Where things run.** The four events run when the engine raises them, inside logic code every client runs in the same
+- **Where things run.** The new events run when the engine raises them, inside logic code every client runs in the same
   order on the same state (movement, weapon fire, damage under `GameLogic::update`), like `object.did_die` (design 9.1).
   Resumed waits run in the END pass at a fixed place.
 - **Order.** Loops walk object IDs ascending; suspended runs resume in suspension order; `trigger.run` runs at once,
@@ -1228,7 +1241,7 @@ Per the owner's rules (`end-plans/agent-code-rules.md`, 20.12):
 | Phase | Content | Done when |
 |---|---|---|
 | 0. Spikes | Answers, no product code: the `FactionCivilian` side in a skirmish and a LAN game (2); the pathfinder and the hump (3.2); every die module class sorted into remains and bookkeeping (4.2); which special powers land through weapons (6.1); a map's `AudioEvent` of `Type = ui voice player` heard by its player only, and a `RadarEvent` kind in a map's INI (4.5); which INI blocks a map may define (3.6); IDs never reused (5.1); model conditions in Drawable's xfer (7) | done 21/12/2026: the answers are next to each spike (2, 3.2, 3.6, 4.2, 4.5, 5.1, 6.1, 7); the problems and their planned general fixes are listed in phase 1 |
-| 1. Playable prototype on placeholder art | the `SWALLOWED` death type with its rule, riders and voice (4); the language (object, position and fixed variables, decimal literals, both loops, `wait`, `trigger.run`, `time.seconds`); `object.will_announce_loss` with `event.prevent_default()` (5.6), `sound.play_for`, radar event kinds in INI with their fallback (4.5); stock sounds as placeholders for the crunch and the "unit swallowed" line until phase 3; the functions of phase 1 (6); the creature as map INI over stock EA models and particles (a mound or rock model for the hump, a stock model for the surfaced body); the built-in Neutral Hostile player with its map flag, the skirmish computer player's `acquireEnemy` skipping it and the editor's two fixed players (2.1); the triggers of 6.6; a first map with a desert area and a home waypoint; library and headless tests; the new replay; the general fixes phase 0 found: the KindOf the pathfinder skips (3.2), the map layer of the stores a map's INI writes into today (3.6), die modules obeying their `DeathTypes` in `Object::onDie` with `appliesToDeath`, and the units' `SWALLOWED` modules in END's data with their content test (4.2), the link check of `sound.play_for`'s sound and the radar kinds as 4.5's answer has them, the strike landing notice and `damage.did_land`, EMP Pulse and Leaflet Drop included (6.1) | the owner plays it: everything on the sand draws it at once, shots and bombs too, it keeps its target, pauses and takes the nearest next, it swallows with no remains, the infantry's own voice or a vehicle's crunch, "unit swallowed" and the mark for the owner, buildings get grazed, a Humvee escapes, infantry does not, flying aircraft are never touched, it never leaves the desert |
+| 1. Playable prototype on placeholder art | the `SWALLOWED` death type with its rule, riders and voice (4); the language (object, position and fixed variables, decimal literals, both loops, `wait`, `trigger.run`, `time.seconds`); `object.will_announce_loss` with `event.prevent_default()` (5.6), `sound.play_for`, radar event kinds in INI with their fallback (4.5); stock sounds as placeholders for the crunch and the "unit swallowed" line until phase 3; the functions of phase 1 (6); the creature as map INI over stock EA models and particles (a mound or rock model for the hump, a stock model for the surfaced body); the built-in Neutral Hostile player with its map flag, the skirmish computer player's `acquireEnemy` skipping it and the editor's two fixed players (2.1); the triggers of 6.6; a first map with a desert area and a home waypoint; library and headless tests; the new replay; the general fixes phase 0 found: the KindOf the pathfinder skips (3.2), the map layer of the stores a map's INI writes into today (3.6), die modules obeying their `DeathTypes` in `Object::onDie` with `appliesToDeath`, and the units' `SWALLOWED` modules in END's data with their content test (4.2), the link check of `sound.play_for`'s sound and the radar kinds as 4.5's answer has them, the six impact events, EMP Pulse and Leaflet Drop included (6.1) | the owner plays it: everything on the sand draws it at once, shots and bombs too, it keeps its target, pauses and takes the nearest next, it swallows with no remains, the infantry's own voice or a vehicle's crunch, "unit swallowed" and the mark for the owner, buildings get grazed, a Humvee escapes, infantry does not, flying aircraft are never touched, it never leaves the desert |
 | 2. The sequence | `model_condition` and `object.set_model_condition`, `random`; the creature stays up after the bite, dives, prowls | the owner's playtest of the sequence |
 | 3. The art, inside the map | models, textures and sounds carried by the `.endmap` with their checkers and the editor's map files (8); the crunch, the "unit swallowed" line and the radar kind's sound as the map's sounds; the "Modular Driller" converted with OpenSAGE.BlenderPlugin and animated (crawl, rise, jaws, dive), sand particles, its sounds; SeismicSimulation as an optional client layer for the hump | "looks beautiful" by the owner's eye, checked with game screenshots before it is reported |
 
