@@ -71,7 +71,7 @@ void ReplaySimulation::setSaveFrame(UnsignedInt frame) {
 void ReplaySimulation::saveAtFrame() {
     const UnsignedInt frame = TheGameLogic->getFrame();
     const SaveResult saveResult =
-        TheGameState->saveGame("ReplaySimulation.sav", UnicodeString(L"Replay"), SAVE_FILE_TYPE_NORMAL);
+        TheGameState->saveGame("ReplaySimulation.sav", UnicodeString(L"Replay"), SaveFileType::normal);
     printf("REPLAY_SAVE frame=%u code=%d\n", frame, int(saveResult.saveCode));
     fflush(stdout);
 }

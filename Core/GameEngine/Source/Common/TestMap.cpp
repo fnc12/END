@@ -2078,7 +2078,7 @@ Bool TestMap::saveAndLoad() {
     AsciiString fileName = s_settings.loadFile;
     if (fileName.isEmpty()) {
         const SaveResult saveResult =
-            TheGameState->saveGame("TestMapSaveLoad.sav", UnicodeString(L"TestMap"), SAVE_FILE_TYPE_NORMAL);
+            TheGameState->saveGame("TestMapSaveLoad.sav", UnicodeString(L"TestMap"), SaveFileType::normal);
         if (saveResult.saveCode != SC_OK) {
             fprintf(stderr, "TEST_MAP error: the save at frame %u failed (code %d)\n", frame, int(saveResult.saveCode));
             fflush(stderr);

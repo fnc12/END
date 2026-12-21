@@ -1515,7 +1515,7 @@ Bool RecorderClass::loadStartSave(const ReplayHeader& header, const AsciiString&
 
     AvailableGameInfo availableGameInfo;
     availableGameInfo.filename = saveFilePath;
-    availableGameInfo.saveGameInfo.saveFileType = SAVE_FILE_TYPE_NORMAL;
+    availableGameInfo.saveGameInfo.saveFileType = SaveFileType::normal;
     availableGameInfo.next = nullptr;
     availableGameInfo.prev = nullptr;
     const SaveCode saveCode = TheGameState->loadGame(availableGameInfo, LoadGamePurpose::ReplayPlayback);

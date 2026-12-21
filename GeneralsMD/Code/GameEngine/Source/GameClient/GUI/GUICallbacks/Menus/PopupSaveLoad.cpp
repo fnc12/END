@@ -716,9 +716,9 @@ SaveLoadMenuSystem(GameWindow* window, UnsignedInt msg, WindowMsgData mData1, Wi
                     //
                     SaveFileType fileType;
                     if (currentLayoutType == SaveLoadLayoutType::saveAndLoad) {
-                        fileType = SAVE_FILE_TYPE_NORMAL;
+                        fileType = SaveFileType::normal;
                     } else {
-                        fileType = SAVE_FILE_TYPE_MISSION;
+                        fileType = SaveFileType::mission;
                     }
 
                     // save the game
@@ -776,9 +776,9 @@ SaveLoadMenuSystem(GameWindow* window, UnsignedInt msg, WindowMsgData mData1, Wi
                 //
                 SaveFileType fileType;
                 if (currentLayoutType == SaveLoadLayoutType::saveAndLoad) {
-                    fileType = SAVE_FILE_TYPE_NORMAL;
+                    fileType = SaveFileType::normal;
                 } else {
-                    fileType = SAVE_FILE_TYPE_MISSION;
+                    fileType = SaveFileType::mission;
                 }
 
                 // save the game
