@@ -30,6 +30,7 @@
 #pragma once
 
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
+#include "Common/SaveFileType.h"
 #include "Common/STLTypedefs.h"
 #include "Common/Snapshot.h"
 #include "Common/SubsystemInterface.h"
@@ -97,11 +98,10 @@ struct SaveDate
 
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
-enum SaveFileType CPP_11(: Int)
-{
-	SAVE_FILE_TYPE_NORMAL,		///< a regular save game at any arbitrary point in the game
-	SAVE_FILE_TYPE_MISSION,		///< a save game in between missions (a mission save)
-};
+// The base game's names of the shared SaveFileType (Core, Common/SaveFileType.h): Core's code names its values
+// SaveFileType::normal and SaveFileType::mission, this game's code still uses these.
+constexpr SaveFileType SAVE_FILE_TYPE_NORMAL = SaveFileType::normal;
+constexpr SaveFileType SAVE_FILE_TYPE_MISSION = SaveFileType::mission;
 
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
