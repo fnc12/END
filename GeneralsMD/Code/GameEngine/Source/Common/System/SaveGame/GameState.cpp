@@ -874,9 +874,9 @@ static AsciiString getMapLeafAndDirName(const AsciiString& in) {
 }
 
 // ------------------------------------------------------------------------------------------------
-const char* PORTABLE_SAVE = "Save\\";
-const char* PORTABLE_MAPS = "Maps\\";
-const char* PORTABLE_USER_MAPS = "UserData\\Maps\\";
+constexpr char PORTABLE_SAVE[] = "Save\\";
+constexpr char PORTABLE_MAPS[] = "Maps\\";
+constexpr char PORTABLE_USER_MAPS[] = "UserData\\Maps\\";
 
 // ------------------------------------------------------------------------------------------------
 AsciiString GameState::realMapPathToPortableMapPath(const AsciiString& in) const {

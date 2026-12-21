@@ -2080,7 +2080,7 @@ Bool TestMap::saveAndLoad() {
         const SaveResult saveResult =
             TheGameState->saveGame("TestMapSaveLoad.sav", UnicodeString(L"TestMap"), SaveFileType::normal);
         if (saveResult.saveCode != SC_OK) {
-            fprintf(stderr, "TEST_MAP error: the save at frame %u failed (code %d)\n", frame, int(saveResult.saveCode));
+            fprintf(stderr, "TEST_MAP error: the save at frame %u failed (code %d)\n", frame, static_cast<int>(saveResult.saveCode));
             fflush(stderr);
             return FALSE;
         }
@@ -2107,7 +2107,7 @@ Bool TestMap::saveAndLoad() {
         fprintf(stderr,
                 "TEST_MAP error: loading the save of frame %u failed (code %d) reason='%s'\n",
                 frame,
-                int(loadCode),
+                static_cast<int>(loadCode),
                 SaveLoadFailureReason::get().c_str());
         fflush(stderr);
         return FALSE;
