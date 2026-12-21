@@ -44,7 +44,7 @@ What is content and what is engine:
 | What draws it | the map's triggers | area events, a fire event, a damage-landed event, positions, object variables, loops, game time (5, 6) |
 | Hunting, thinking, turning back | the map's triggers | `object.attack`, `object.stop`, `object.move_to`, `object.position`, `distance`, `wait`, `trigger.run` (5, 6) |
 | Swallowing | the creature's weapon (`DeathType = SWALLOWED`) | a new death type that leaves no remains (4) |
-| The swallow's sound | infantry: their own death FX; vehicles: a crunch sound of the map | the sounds-only death FX, `sound.play_at` (4.2) |
+| The swallow's sound | a die module for `SWALLOWED` in the units' INI: infantry their own voice, vehicles a crunch | nothing new: `FXListDie` and `DestroyDie` with `DeathTypes = NONE +SWALLOWED`; die modules obey their `DeathTypes` (4.2) |
 | Grazing buildings | the map's triggers | a loop around an object, `object.is_moving`, `object.damage` (6) |
 | The owner's alert | the map's triggers; a "unit swallowed" sound and a radar event kind in the map's INI | `object.will_announce_loss` with `event.prevent_default()` (5.6), `sound.play_for`, `radar.create_event_for`, radar event kinds in INI (4.5) |
 | Art and sound | files inside the `.endmap` | models, textures and sounds carried by a map (8, phase 3) |
@@ -348,45 +348,57 @@ they leave the same remains. **The death voice is in the same modules**: Zero Ho
 Ranger's `FX = INITIAL FX_RangerDie` in its slow death); the base game's `SoundDie` code in `onDie` is compiled only for
 that game (4449-4473).
 
-### 4.2 The choice: a new death type, `SWALLOWED`, that remains modules ignore
+### 4.2 The swallow: a die module in content, and die modules that obey their `DeathTypes`
 
-Two ways were offered: a death type every unit's die modules ignore except a dedicated one, or a flag on the kill that
-suppresses the die modules' spawns. Both come down to the same question, which module may run, and the clean answer is
-the death type with one rule in one place:
+**(owner, 21/12/2026)** The swallow is content: a dedicated die module for `SWALLOWED` in the units' INI. The engine's
+only part is that every existing die module obeys its `DeathTypes`. The two are separate below.
 
+**The death type** (engine, small):
 - **`DEATH_SWALLOWED`**, appended after `DEATH_POISONED_GAMMA` (every existing number stays, so saves and data keep their
   meaning; `DEATH_NUM_TYPES` stays far below the 32 bits of `DeathTypeFlags`, `Damage.h:239`). INI name `SWALLOWED`; the
-  library's `death_type_names.h` gets it too (the game compares the names at load, design 9.10).
-- **`ALL` does not include it.** `ALL` in a `DeathTypes` line keeps meaning "every way to die that existed", so no
-  module of the game's or a mod's INI matches it by accident; a module matches it only when its line names it
-  (`DeathTypes = NONE +SWALLOWED`): the "dedicated one" a map or a mod may add (a special effect for a swallowed unit).
-- **Die modules are of two kinds**, and the kind is a property of the module class (what its code does), not INI data:
-  - *remains modules* put something into the world or change how the body leaves: `SlowDeathBehavior` and its
-    subclasses (wrecks, bodies, sinking, their FX and OCLs), `InstantDeathBehavior`, `CreateObjectDie`, `EjectPilotDie`,
-    `CreateCrateDie`, `FXListDie`, `CrushDie`, `DestroyDie`, `FireWeaponWhenDeadBehavior`, `KeepObjectDie`,
-    `RebuildHoleExposeDie`, `StructureCollapseUpdate`, `StructureToppleUpdate`, and `UndeadBody`'s second life. For
-    `SWALLOWED` they run only when their `DeathTypes` names it;
-  - *bookkeeping modules* update other engine state and run for `SWALLOWED` wherever they would run for `NORMAL`:
-    `UpgradeDie`, `SpecialPowerCompletionDie`, `DamDie`, `SpawnBehavior` (its spawns), `ProductionUpdate`, the
-    containers (`OpenContain` and its subclasses, 4.3), flight decks and parking places, tech building and bridge
-    behaviours.
-  The interface gets one question (for example `DieModuleInterface::leavesRemains()`), answered by each class, and
-  `DieMuxData::isDieApplicable` applies the rule above. **Phase 0** walks every class that implements a die interface
-  (the list above is the first pass from the code) and settles each one; a class nobody can place is a remains module.
-- **The engine finishes the death.** After the die modules, an object that died `SWALLOWED` and is not destroyed yet is
-  destroyed at once (`GameLogic::destroyObject`), the job `DestroyDie` or a slow death does for other deaths. Its
-  `will_destroy` and `did_destroy` follow (design 9.10).
-- **The death voice.** For a `SWALLOWED` death the engine plays only the **sounds** of the death FX the unit's normal death
-  would play first: the first remains module, in module order, that applies to `DEATH_NORMAL`, its `INITIAL` FX list,
-  only its sound nuggets (a sounds-only mode of `FXList::doFXPos`, a small general capability). No particles, no
-  explosion, no logic random (the first module is taken, not the slow death's probability pick). The Ranger says its own
-  death line. Client output only, like every FXList.
-- **Vehicles: a crunch.** **(owner)** Vehicles usually have no death voice (a vehicle's normal death starts with debris
-  and ends with an explosion, which a swallow must not play), so a swallowed vehicle gets a swallow or crunch sound
-  instead: the map's "Swallowed" trigger plays it for victims of KindOf `VEHICLE` with a new action
-  `sound.play_at(object, audio_event("CreatureCrunch"))` (6.3, 6.6). It is an `AudioEvent` of the map's INI whose file the
-  map carries (8). Client output only. Infantry get only their own voice. (A map or mod that wants it in data can give
-  units a module with `DeathTypes = NONE +SWALLOWED` instead; the trigger does every vehicle at once.)
+  library's `death_type_names.h` gets it too (the game compares the names at load, design 9.10). The creature's bite
+  weapon has `DeathType = SWALLOWED` (3.6).
+- **`ALL` does not include it.** `ALL` in a `DeathTypes` line keeps meaning "every way to die that existed", so the
+  game's and every mod's existing INI stays as it is and no existing module matches a swallow by accident. A module
+  matches it only when its line names it: `DeathTypes = NONE +SWALLOWED`.
+
+**The content part: this IS the content path.** A swallowed unit's look and sound are its own die modules for
+`SWALLOWED`, in INI, with module classes that exist today; no engine code is written for them:
+- every infantry and vehicle object of END's data gets a `DestroyDie` with `DeathTypes = NONE +SWALLOWED`: the body is
+  removed at once, nothing is left (the module that does nothing visible);
+- infantry also get an `FXListDie` with `DeathTypes = NONE +SWALLOWED` naming an FX list that holds only the unit's own
+  death voice (one sound-only FX list per voice set, `FX_SwallowedRanger` and the like): the Ranger says its own line;
+- vehicles get an `FXListDie` with `DeathTypes = NONE +SWALLOWED` naming one shared FX list with the crunch sound
+  (`FX_SwallowedVehicle`, its `AudioEvent` and file in END's data; until phase 3 a stock sound as placeholder).
+  **(owner)** Vehicles usually have no death voice, so they get the crunch;
+- a map or a mod may give its own units other `SWALLOWED` modules (a dust puff, a scream) in the same way.
+A content test (headless, phase 1) lists every object of KindOf `INFANTRY` or `VEHICLE` that can be built or placed and
+fails for one without a `DestroyDie` for `SWALLOWED`, so a new unit cannot forget it. The earlier draft's engine pieces
+for this (a sounds-only mode of `FXList::doFXPos`, the engine destroying a swallowed object itself, the trigger's
+`sound.play_at` crunch) are dropped.
+
+**The engine part: every die module obeys its `DeathTypes`.** Today a die module's `DeathTypes` is only a promise:
+`Object::onDie` calls every die interface, and each class decides whether to look at its `DeathTypes`. 22 of the 44
+classes never do (the table below), so a `SWALLOWED` death would still run, for example, `NeutronBlastBehavior`'s blast,
+`GenerateMinefieldBehavior`'s mines or a landed jet's wreck. The change, general for every death type:
+1. **The test moves into `Object::onDie`'s module loop** (`Object.cpp:4413`): a remains module whose death types do not
+   include the death is not called. The die interface gets `appliesToDeath(DeathType)`: a class with `DieMuxData`
+   answers from it (its `DeathTypes`, `VeterancyLevels`, `ExemptStatus`, `RequiredStatus`, as `isDieApplicable` does
+   today); a class with its own fields answers from them; a class with no death types at all answers as `ALL`. Old
+   death types therefore reach every module exactly as today, and only `SWALLOWED` is held back, except where a module
+   names it.
+2. **Bookkeeping modules** (the table) are not remains: they keep other engine state right (an upgrade removed from its
+   producer, production refunded, a container's riders, 4.3, parked aircraft, a tech building given back, slaves told),
+   so they run for every death, `SWALLOWED` included; for them `appliesToDeath` is what it is today, and a `SWALLOWED`
+   death counts as inside `ALL`. The kind is a property of the class (what its code does), not INI data.
+3. **Classes that already test** keep their own test (it gives the same answer), so nothing else changes for them.
+4. **`JetSlowDeathBehavior`'s ground path** runs today for every death type, its `DeathTypes` ignored
+   (`JetSlowDeathBehavior.cpp:147-165`). With rule 1 it obeys them for every death type, which is the bug fixed; it could
+   change an EA replay where a jet dies on the ground by a type its slow death does not list. Tentative: the replay check
+   of the CI's replays decides; if one changes, rule 1 applies to `SWALLOWED` only for this class.
+Tests: unit tests of `appliesToDeath` per kind of class; headless map tests: a swallowed Ranger, Humvee, loaded
+transport, Overlord with a turret and a landed jet leave no object, no crate, no pilot, no wreck; a normal death of each
+still does what it did; the CI's replays keep their CRCs.
 
 **Phase 0 answer (21/12/2026): every class with a die interface, sorted.** `Object::onDie` (`Object.cpp:4413`) calls
 `onDie` of every module that has a die interface and never asks `isDieApplicable` itself; each class decides. 44 classes
@@ -406,19 +418,15 @@ implement it in Zero Hour (nothing under `Core/`); paths under `GeneralsMD/Code/
 `UndeadBody` (the Battle Bus's second life) is a body, not a die module: it caps a killing hit at 1 health and starts the
 second life, but not for `UNRESISTABLE` damage, so the bite (3.4) kills a Battle Bus in one go.
 
-What this changes in 4.2's rule:
-1. **The rule moves to `Object::onDie`**, not `DieMuxData::isDieApplicable`: 22 of the 44 never call that, so a rule
-   there would let, for example, `NeutronBlastBehavior` or a landed jet's `JetSlowDeathBehavior` leave their remains. In
-   the module loop, for a `SWALLOWED` death a module runs only if its class is bookkeeping (`leavesRemains()` false) or it
-   names `SWALLOWED` in its own death types; the die interface gets `namesDeathType(DeathType)` next to `leavesRemains()`,
-   answered from its `DieMuxData` (or its own fields) and false for a class with none.
+What the table means for the two parts above:
+1. Every "remains" class is held back for `SWALLOWED` by the engine part's rule 1, whether it tests today or not.
 2. **The containers** are bookkeeping, with 4.3's change in `OpenContain::onDie`: for `SWALLOWED` every rider dies
    `SWALLOWED`; `HelixContain`'s and `OverlordContain`'s carried structure or turret is killed `SWALLOWED` too (else it
    leaves a wreck); `ParachuteContain` is never on the ground, so its free fall stays.
-3. **`JetSlowDeathBehavior`'s ground path ignoring `DeathTypes`** is EA's behaviour for every death; it is not changed (a
-   replay change), and rule 1 already keeps it out of a swallow.
-4. **Slaves and parked aircraft** a bookkeeping module kills die their own normal deaths where they are: they were not
-   swallowed. `object.did_die` with `event.death_type() == death_type("SWALLOWED")` and
+3. **Slaves and parked aircraft** a bookkeeping module kills die their own normal deaths where they are: they were not
+   swallowed.
+
+Everything else of a death stays as it is: `object.did_die` with `event.death_type() == death_type("SWALLOWED")` and
 `event.killer()` (the creature), the kill scored (the victim's player loses a unit), EVA's "unit lost" for its owner
 (which the map's content replaces with its own line, 4.5) and the space bar place, the team's death notice. The death type
 changes what is left on the ground, not what is announced.
@@ -457,8 +465,8 @@ changes what is left on the ground, not what is announced.
 - **Why not also a "will play death sound" event.** In Zero Hour there is no single engine moment for a death sound: the
   voice is a sound nugget inside the FX list of whichever die module runs (the Ranger's `FX_RangerDie` in its slow death,
   4.1), and the base-game `SoundDie` code is not compiled for Zero Hour. An event there would fire for some deaths and
-  not others, so none is added. The infantry's own voice on a swallow stays the death type's definition (4.2): a death
-  that leaves no remains still sounds like the unit.
+  not others, so none is added. The infantry's own voice on a swallow is its `SWALLOWED` die module's FX list (4.2): a
+  death that leaves no remains still sounds like the unit.
 - **The map's line**: a new action **`sound.play_for(player, audio_event)`** plays an `AudioEvent` of the map's INI
   for one player: its player index is set to that player, and an event of `Type = ui voice player` is heard only on the
   client whose local player it is (the audio system's own test, `ST_PLAYER`, `GameAudio.cpp:1001`). Its file is carried by
@@ -742,7 +750,7 @@ Rules for all four:
 | `object.stop(object)` | the object's AI goes idle (`aiIdle(CMD_FROM_SCRIPT)`), as `NAMED_STOP` (`Scripts.h:405`) | 1 |
 | `object.move_to(object, position)` | the object's AI: a move to the point, as `MOVE_NAMED_UNIT_TO` does for a waypoint (`ScriptActions::doNamedMoveToWaypoint`, `:408`) | 1 |
 | `object.damage(object, amount, damage_type, source)` | `Object::attemptDamage` with that amount and damage type, `DEATH_NORMAL`, the source as the damage's source (so a death by it is the source's kill); `amount` 1 .. a range in the table; nothing for an object that does not resolve or is dead | 1 |
-| `sound.play_at(object, audio_event)` | nothing of the logic: `TheAudio->addAudioEvent` of a copy of the event at the object's position, as the engine plays a death sound; client output | 1 |
+| `sound.play_at(object, audio_event)` | nothing of the logic: `TheAudio->addAudioEvent` of a copy of the event at the object's position, as the engine plays a death sound; client output. Not needed by the creature any more (its crunch is a die module, 4.2); kept only if a map asks for it | later |
 | `trigger.run(trigger)` | the process: runs the trigger's conditions and, if they hold, its actions now, nested in this run (the 8-run limit and `event_depth` of design 9.1 bound any cycle, as design 5.4 foresaw); the started run has no event responses, so the checker allows `event.*` only in triggers with events, and a trigger with no events runs only this way | 1 |
 | `radar.create_event_for(player, object, radar_event_type)` | `Radar::createEvent` at the object's position on the client whose local player is that player only; client display (4.5) | 1 |
 | `object.set_model_condition(object, model_condition, on)` | the drawable's model condition flags, as END's `NAMED_SET_MODEL_CONDITION` (`ScriptActions.cpp:3894-3935`); look only, outside the logic CRC | 2 |
@@ -777,7 +785,7 @@ design 12.5).
   `Responses` gains `area`, `target`, `position`; `RuntimeErrorKind` gains `too_many_waits`.
 - `virtualMachineVersion` 5 for phase 1 (phase 2 only adds table entries; the program's hash changes either way; saves
   are restored by name, design 9.12).
-- Engine, not trigger functions: the `SWALLOWED` death type and its rule (4.2, 4.3), the sounds-only FXList mode (4.2),
+- Engine, not trigger functions: the `SWALLOWED` death type, die modules obeying their `DeathTypes` (4.2, 4.3),
   map-carried art (8).
 
 ### 6.6 Choosing a target, and the creature's triggers
@@ -943,9 +951,6 @@ trigger "Swallowed" category "Desert creature" {
     event.death_type() == death_type("SWALLOWED")
   }
   actions {
-    if object.is_kind_of(event.object(), kind_of("VEHICLE")) {
-      sound.play_at(event.object(), audio_event("CreatureCrunch"))
-    }
     radar.create_event_for(object.controlling_player(event.object()), event.object(), radar_event_type("CreatureSwallowed", "INFORMATION"))
   }
 }
@@ -1045,8 +1050,8 @@ Following the design's rules (9, 7.8, 9.12, 9.13):
 - **Will-events raised everywhere.** `object.will_announce_loss` is raised on every client before the engine's
   local-player test, so its triggers and their logic effects are the same everywhere; only the client-side use of the
   answer differs (4.5).
-- **No client state in logic.** The death voice, the crunch (`sound.play_at`), the announcer line (`sound.play_for`), the
-  engine's own "unit lost", `radar.create_event_for` and `object.set_model_condition` change only
+- **No client state in logic.** The death voice and the crunch (FX lists of die modules, 4.2), the announcer line
+  (`sound.play_for`), the engine's own "unit lost", `radar.create_event_for` and `object.set_model_condition` change only
   what one client draws or plays; no logic reads them. A per-player radar mark is like the local player's EVA line:
   client output. `object_named`, `waypoint`, `damage_type` read map and INI data every client has.
 - **The new death type.** No existing data names `SWALLOWED` and `ALL` excludes it, so every existing game, map and mod
@@ -1223,7 +1228,7 @@ Per the owner's rules (`end-plans/agent-code-rules.md`, 20.12):
 | Phase | Content | Done when |
 |---|---|---|
 | 0. Spikes | Answers, no product code: the `FactionCivilian` side in a skirmish and a LAN game (2); the pathfinder and the hump (3.2); every die module class sorted into remains and bookkeeping (4.2); which special powers land through weapons (6.1); a map's `AudioEvent` of `Type = ui voice player` heard by its player only, and a `RadarEvent` kind in a map's INI (4.5); which INI blocks a map may define (3.6); IDs never reused (5.1); model conditions in Drawable's xfer (7) | done 21/12/2026: the answers are next to each spike (2, 3.2, 3.6, 4.2, 4.5, 5.1, 6.1, 7); the problems and their planned general fixes are listed in phase 1 |
-| 1. Playable prototype on placeholder art | the `SWALLOWED` death type with its rule, riders and voice (4); the language (object, position and fixed variables, decimal literals, both loops, `wait`, `trigger.run`, `time.seconds`); `object.will_announce_loss` with `event.prevent_default()` (5.6), `sound.play_for`, radar event kinds in INI with their fallback (4.5); stock sounds as placeholders for the crunch and the "unit swallowed" line until phase 3; the functions of phase 1 (6); the creature as map INI over stock EA models and particles (a mound or rock model for the hump, a stock model for the surfaced body); the built-in Neutral Hostile player with its map flag, the skirmish computer player's `acquireEnemy` skipping it and the editor's two fixed players (2.1); the triggers of 6.6; a first map with a desert area and a home waypoint; library and headless tests; the new replay; the general fixes phase 0 found: the KindOf the pathfinder skips (3.2), the map layer of the stores a map's INI writes into today (3.6), the `SWALLOWED` rule in `Object::onDie` with `namesDeathType` (4.2), the link check of `sound.play_for`'s sound and the radar kinds as 4.5's answer has them, the strike landing notice and `damage.did_land`, EMP Pulse and Leaflet Drop included (6.1) | the owner plays it: everything on the sand draws it at once, shots and bombs too, it keeps its target, pauses and takes the nearest next, it swallows with no remains, the infantry's own voice or a vehicle's crunch, "unit swallowed" and the mark for the owner, buildings get grazed, a Humvee escapes, infantry does not, flying aircraft are never touched, it never leaves the desert |
+| 1. Playable prototype on placeholder art | the `SWALLOWED` death type with its rule, riders and voice (4); the language (object, position and fixed variables, decimal literals, both loops, `wait`, `trigger.run`, `time.seconds`); `object.will_announce_loss` with `event.prevent_default()` (5.6), `sound.play_for`, radar event kinds in INI with their fallback (4.5); stock sounds as placeholders for the crunch and the "unit swallowed" line until phase 3; the functions of phase 1 (6); the creature as map INI over stock EA models and particles (a mound or rock model for the hump, a stock model for the surfaced body); the built-in Neutral Hostile player with its map flag, the skirmish computer player's `acquireEnemy` skipping it and the editor's two fixed players (2.1); the triggers of 6.6; a first map with a desert area and a home waypoint; library and headless tests; the new replay; the general fixes phase 0 found: the KindOf the pathfinder skips (3.2), the map layer of the stores a map's INI writes into today (3.6), die modules obeying their `DeathTypes` in `Object::onDie` with `appliesToDeath`, and the units' `SWALLOWED` modules in END's data with their content test (4.2), the link check of `sound.play_for`'s sound and the radar kinds as 4.5's answer has them, the strike landing notice and `damage.did_land`, EMP Pulse and Leaflet Drop included (6.1) | the owner plays it: everything on the sand draws it at once, shots and bombs too, it keeps its target, pauses and takes the nearest next, it swallows with no remains, the infantry's own voice or a vehicle's crunch, "unit swallowed" and the mark for the owner, buildings get grazed, a Humvee escapes, infantry does not, flying aircraft are never touched, it never leaves the desert |
 | 2. The sequence | `model_condition` and `object.set_model_condition`, `random`; the creature stays up after the bite, dives, prowls | the owner's playtest of the sequence |
 | 3. The art, inside the map | models, textures and sounds carried by the `.endmap` with their checkers and the editor's map files (8); the crunch, the "unit swallowed" line and the radar kind's sound as the map's sounds; the "Modular Driller" converted with OpenSAGE.BlenderPlugin and animated (crawl, rise, jaws, dive), sand particles, its sounds; SeismicSimulation as an optional client layer for the hump | "looks beautiful" by the owner's eye, checked with game screenshots before it is reported |
 
