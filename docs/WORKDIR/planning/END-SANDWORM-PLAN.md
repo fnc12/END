@@ -112,11 +112,15 @@ to them, a 4-player skirmish (three computer players), 1800 frames. Found:
 - **The relationship is one way**: a side's list sets only its own view (`PlayerList.cpp:191-209`); the slot players stay
   NEUTRAL to it, so their units never auto-fire at it (fits `UNATTACKABLE`, 3.2).
 - **A LAN game** takes the same path (`GameLogic` calls `prepareForMP_or_Skirmish` for a multiplayer session and a
-  skirmish alike, `GameLogic.cpp:1455`); the run is noted below.
+  skirmish alike, `GameLogic.cpp:1455`), and behaves the same: run with the LAN harness
+  (`scripts/qa/network/run-lan-test-linux.sh`, a Linux build of the same dev on casablanca, two human instances in
+  their own containers and two computer players, 900 frames, the joiner received the map by transfer): the side's player
+  owns the two Humvees of its default team, the neutral player the one of the second team, the slot player's two Rangers
+  next to the side's Humvee were alive at the end, and the logic CRCs of both instances were equal.
 
 The general fixes, planned:
 1. **Enemies and allies naming slot players** (engine, `SidesList::validateAllyEnemyList`): when the map's sides are read,
-   a name of the slot players' form (`player0` .. `player7`, the names `GameLogic` gives the slots, `GameLogic.cpp:1518`)
+   a name of the slot players' form (`player0` .. `player7`, the names `GameLogic` gives the slots, `GameLogic.cpp:1476`)
    is kept; `PlayerList::newGame` already skips, and logs, a name with no player in this game (`PlayerList.cpp:196-198`).
    Any map side may then be hostile or allied to the slot players, whatever their number. EA's maps cannot name them
    (WorldBuilder offers only the map's own sides), so they load as before and no replay changes. Tests: a headless map
