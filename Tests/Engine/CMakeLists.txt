@@ -27,6 +27,7 @@ add_executable(z_engine_tests
     FakePathfindServices.cpp
     SyntheticPathfindGrid.cpp
     PathfindRequestQueueXfer.cpp
+    death_type_flags_parser_tests.cpp
     game_state_tests.cpp
     save_file_type_tests.cpp
     pathfind_request_queue_tests.cpp

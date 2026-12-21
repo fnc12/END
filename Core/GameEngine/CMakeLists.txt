@@ -27,6 +27,7 @@ set(GAMEENGINE_SRC
 #    Include/Common/CriticalSection.h
 #    Include/Common/CustomMatchPreferences.h
     Include/Common/DamageFX.h
+    Include/Common/DeathTypeFlagsParser.h
 #    Include/Common/DataChunk.h
     Include/Common/Debug.h
     Include/Common/Diagnostic/SimulationMathCrc.h
@@ -735,6 +736,7 @@ set(GAMEENGINE_SRC
 #    Source/Common/GameMain.cpp
     Source/Common/GameUtility.cpp
 #    Source/Common/GlobalData.cpp
+    Source/Common/INI/DeathTypeFlagsParser.cpp
     Source/Common/INI/INI.cpp
     Source/Common/INI/INIAiData.cpp
     Source/Common/INI/INIAnimation.cpp

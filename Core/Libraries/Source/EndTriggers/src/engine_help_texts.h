@@ -13,8 +13,7 @@ namespace etg {
         "An object has died: Object::onDie, before anything else in it. The engine already counts the "
         "object as dead (its health reached 0 or it was killed outright, it is marked effectively dead) "
         "and, when it has a killer, the kill is already counted for it (Object::scoreTheKill ran). The "
-        "object is still "
-        "whole and on the map: its position, owner, container and modules are as they were. Its die "
+        "object is still whole and on the map: its position, owner, container and modules are as they were. Its die "
         "modules (the Die blocks of its INI: rubble, debris, slow death) run right after the triggers; "
         "the object leaves the world later, at object.will_destroy. "
         "It fires for every object, not only infantry and vehicles: buildings, and also debris - the pieces a dying "
@@ -88,7 +87,9 @@ namespace etg {
         "DeathType: how an object died - the death type of the damage that killed it (DamageInfo's death "
         "type: the DeathType of the weapon, NORMAL for a plain kill). Die modules choose by it (their "
         "DeathTypes field in the INI), so a vehicle that is CRUSHED and one that EXPLODED can leave "
-        "different remains. The names are the engine's own (TheDeathNames).";
+        "different remains. The names are the engine's own (TheDeathNames). SWALLOWED is not part of ALL "
+        "in a DeathTypes line: a die module matches a swallowed object only when its line names it "
+        "(DeathTypes = NONE +SWALLOWED).";
 
     inline constexpr std::string_view killScoredHelp =
         "Whether the killer's player counted this death in its score as an object destroyed, exactly as "

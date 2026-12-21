@@ -36,6 +36,7 @@
 #include "Common/INIException.h"
 
 #include "Common/DamageFX.h"
+#include "Common/DeathTypeFlagsParser.h"
 #include "Common/file.h"
 #include "Common/FileSystem.h"
 #include "Common/GameAudio.h"
@@ -1921,29 +1922,12 @@ void INI::parseDamageTypeFlags(INI* ini, void* /*instance*/, void* store, const 
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
 void INI::parseDeathTypeFlags(INI* ini, void* /*instance*/, void* store, const void* /*userData*/) {
+    const DeathTypeFlagsParser deathTypeFlagsParser;
     DeathTypeFlags flags = DEATH_TYPE_FLAGS_ALL;
     for (const char* token = ini->getNextToken(); token; token = ini->getNextTokenOrNull()) {
-        if (stricmp(token, "ALL") == 0) {
-            flags = DEATH_TYPE_FLAGS_ALL;
-            continue;
-        }
-        if (stricmp(token, "NONE") == 0) {
-            flags = DEATH_TYPE_FLAGS_NONE;
-            continue;
-        }
-        if (token[0] == '+') {
-            DeathType dt = (DeathType)INI::scanIndexList(token + 1, TheDeathNames);
-            flags = setDeathTypeFlag(flags, dt);
-            continue;
-        }
-        if (token[0] == '-') {
-            DeathType dt = (DeathType)INI::scanIndexList(token + 1, TheDeathNames);
-            flags = clearDeathTypeFlag(flags, dt);
-            continue;
-        }
-        throw INI_UNKNOWN_TOKEN;
+        flags = deathTypeFlagsParser.applyToken(flags, token);
     }
-    *(DeathTypeFlags*)store = flags;
+    *static_cast<DeathTypeFlags*>(store) = flags;
 }
 
 //-------------------------------------------------------------------------------------------------

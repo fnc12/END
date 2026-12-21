@@ -193,6 +193,9 @@ enum DeathType CPP_11(: Int)
 	DEATH_EXTRA_7		= 18,
 	DEATH_EXTRA_8		= 19,
 	DEATH_POISONED_GAMMA = 20,
+	// Swallowed whole: the object dies and leaves nothing. Outside ALL (DEATH_TYPE_FLAGS_ALL), so a die module
+	// matches it only when its DeathTypes line names it ("NONE +SWALLOWED").
+	DEATH_SWALLOWED = 21,
 
 	DEATH_NUM_TYPES
 };
@@ -221,6 +224,7 @@ static const char *const TheDeathNames[] =
 	"EXTRA_7",
 	"EXTRA_8",
 	"POISONED_GAMMA",
+	"SWALLOWED",
 
 	nullptr
 };
@@ -231,10 +235,12 @@ static_assert(ARRAY_SIZE(TheDeathNames) == DEATH_NUM_TYPES + 1, "Incorrect array
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
 
-typedef UnsignedInt DeathTypeFlags;
+using DeathTypeFlags = UnsignedInt;
 
-const DeathTypeFlags DEATH_TYPE_FLAGS_ALL = 0xffffffff;
-const DeathTypeFlags DEATH_TYPE_FLAGS_NONE = 0x00000000;
+// ALL in a DeathTypes line, and a die module's death types when its INI gives none: every death type but
+// SWALLOWED, so the game's and every mod's existing INI matches the same deaths as before SWALLOWED existed.
+constexpr DeathTypeFlags DEATH_TYPE_FLAGS_ALL = 0xffffffffU & ~(1U << DEATH_SWALLOWED);
+constexpr DeathTypeFlags DEATH_TYPE_FLAGS_NONE = 0x00000000U;
 
 static_assert(DEATH_NUM_TYPES <= 32, "DeathTypeFlags has 32 bits");
 
