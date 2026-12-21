@@ -124,7 +124,7 @@ static const BlockParse theTypeTable[] = {
     {"MapCache", INI::parseMapCacheDefinition},
     {"MapData", INI::parseMapDataDefinition},
     {"MappedImage", INI::parseMappedImageDefinition},
-    // END @feature fnc12 07/12/2026 A MappedImage drawn from models (GameClient/ModelCameoCollection.h).
+    // A MappedImage drawn from models (GameClient/ModelCameoCollection.h).
     {"ModelCameo", INI::parseModelCameoDefinition},
     {"MiscAudio", INI::parseMiscAudio},
     {"Mouse", INI::parseMouseDefinition},
@@ -192,7 +192,7 @@ INI::INI() {
 
 //-------------------------------------------------------------------------------------------------
 UnsignedInt INI::loadFileDirectory(AsciiString fileDirName, INILoadType loadType, Xfer* pXfer, LoadFlags loadFlags) {
-    // GeneralsX @feature BenderAI 20/02/2026 Debug hang investigation
+    // Debug hang investigation
     fprintf(stderr, "[INI] loadFileDirectory('%s') START\n", fileDirName.str());
     fflush(stderr);
 
@@ -248,7 +248,7 @@ UnsignedInt INI::loadFileDirectory(AsciiString fileDirName, INILoadType loadType
 	* files in the current directory */
 //-------------------------------------------------------------------------------------------------
 UnsignedInt INI::loadDirectory(AsciiString dirName, INILoadType loadType, Xfer* pXfer, LoadFlags loadFlags) {
-    // GeneralsX @feature BenderAI 20/02/2026 Debug hang investigation
+    // Debug hang investigation
     fprintf(stderr, "[INI] loadDirectory('%s') START\n", dirName.str());
     fflush(stderr);
 
@@ -329,7 +329,7 @@ void INI::prepFile(AsciiString filename, INILoadType loadType) {
 }
 
 //-------------------------------------------------------------------------------------------------
-// END @feature fnc12 01/12/2026 The text in memory, like prepFile's file of that text.
+// The text in memory, like prepFile's file of that text.
 //-------------------------------------------------------------------------------------------------
 void INI::prepText(AsciiString sourceName, std::string_view text, INILoadType loadType) {
     if (m_readBuffer != nullptr) {
@@ -398,7 +398,7 @@ findFieldParse(const FieldParse* parseTable, const char* token, int& offset, con
 /** Load and parse an INI file */
 //-------------------------------------------------------------------------------------------------
 UnsignedInt INI::load(AsciiString filename, INILoadType loadType, Xfer* pXfer) {
-    // GeneralsX @feature BenderAI 20/02/2026 Debug hang investigation
+    // Debug hang investigation
     fprintf(stderr, "[INI] load('%s') START\n", filename.str());
     fflush(stderr);
 
@@ -415,7 +415,7 @@ UnsignedInt INI::load(AsciiString filename, INILoadType loadType, Xfer* pXfer) {
 }
 
 //-------------------------------------------------------------------------------------------------
-// END @feature fnc12 01/12/2026 Load and parse INI text held in memory
+// Load and parse INI text held in memory
 //-------------------------------------------------------------------------------------------------
 UnsignedInt INI::loadText(AsciiString sourceName, std::string_view text, INILoadType loadType, Xfer* pXfer) {
     fprintf(stderr, "[INI] loadText('%s') START\n", sourceName.str());
@@ -430,7 +430,7 @@ UnsignedInt INI::loadText(AsciiString sourceName, std::string_view text, INILoad
 }
 
 //-------------------------------------------------------------------------------------------------
-// END @refactor fnc12 01/12/2026 The parse of load, shared with loadText.
+// The parse of load, shared with loadText.
 //-------------------------------------------------------------------------------------------------
 UnsignedInt INI::parsePrepared(AsciiString filename) {
     try {
@@ -462,7 +462,7 @@ UnsignedInt INI::parsePrepared(AsciiString filename) {
                     try {
                         (*parse)(this);
 
-                        // GeneralsX @bugfix Copilot 20/09/2026 Preserve the innermost INI field diagnostic.
+                        // Preserve the innermost INI field diagnostic.
                     } catch (const INIException&) {
                         throw;
                     } catch (...) {
@@ -489,7 +489,7 @@ UnsignedInt INI::parsePrepared(AsciiString filename) {
         fprintf(stderr, "[INI] load - processed total %d lines\n", lineCount);
         fflush(stderr);
     } catch (...) {
-        // END @tweak fnc12 04/12/2026 The line the error is on, so a log tells what was wrong with the file.
+        // The line the error is on, so a log tells what was wrong with the file.
         fprintf(stderr,
                 "[INI] ERROR in load('%s') - exception caught at line %u: '%s'\n",
                 filename.str(),
@@ -876,7 +876,6 @@ void INI::parseMappedImage(INI* ini, void* /*instance*/, void* store, const void
     const char* token = ini->getNextToken();
 
     if (TheMappedImageCollection) {
-        // END @refactor fnc12 07/12/2026 using, not typedef.
         using ConstImagePtr = const Image*;
         *(ConstImagePtr*)store = TheMappedImageCollection->findImageByName(token);
     }
@@ -1459,7 +1458,7 @@ void INI::initFromINIMulti(void* what, const MultiIniFieldParse& parseTableList)
                                      (char*)what + offset + parseTableList.getNthExtraOffset(ptIdx),
                                      userData);
 
-                            // GeneralsX @bugfix Copilot 20/09/2026 Do not replace nested field errors with an enclosing module.
+                            // Do not replace nested field errors with an enclosing module.
                         } catch (const INIException&) {
                             throw;
                         } catch (...) {
@@ -1611,7 +1610,7 @@ Type scanType(const char* tokenString) {
 
         if (ec != std::errc{}) {
             if (ec == std::errc::result_out_of_range) {
-                // GeneralsX @bugfix fbraz 25/09/2026 Saturate overflowing integers to field limits to match retail behavior for mods (#297).
+                // Saturate overflowing integers to field limits to match retail behavior for mods (#297).
                 fprintf(stderr,
                         "[INI] Numeric token '%.*s' out of range, saturating to limit\n",
                         static_cast<int>(token.size()),
@@ -1624,7 +1623,7 @@ Type scanType(const char* tokenString) {
                 return std::numeric_limits<Type>::max();
             }
 
-            // GeneralsX @bugfix Copilot 20/09/2026 Keep numeric conversion failures visible in release builds.
+            // Keep numeric conversion failures visible in release builds.
             fprintf(stderr,
                     "[INI] Cannot parse numeric token '%.*s': %s\n",
                     static_cast<int>(token.size()),
@@ -1638,7 +1637,7 @@ Type scanType(const char* tokenString) {
             // For unsigned integers, negative values like -1 are sentinels (~0U) and should wrap via static_cast.
             // Positive values exceeding Type's range saturate to max.
             if (result > static_cast<Int64>(std::numeric_limits<Type>::max())) {
-                // GeneralsX @bugfix fbraz 25/09/2026 Saturate overflowing integers to field limits to match retail behavior for mods (#297).
+                // Saturate overflowing integers to field limits to match retail behavior for mods (#297).
                 fprintf(stderr,
                         "[INI] Numeric token '%.*s' exceeds max value, saturating to limit\n",
                         static_cast<int>(token.size()),
@@ -1648,7 +1647,7 @@ Type scanType(const char* tokenString) {
             }
         } else if constexpr (std::is_signed_v<Type>) {
             if (result > static_cast<Int64>(std::numeric_limits<Type>::max())) {
-                // GeneralsX @bugfix fbraz 25/09/2026 Saturate overflowing integers to field limits to match retail behavior for mods (#297).
+                // Saturate overflowing integers to field limits to match retail behavior for mods (#297).
                 fprintf(stderr,
                         "[INI] Numeric token '%.*s' exceeds max value, saturating to limit\n",
                         static_cast<int>(token.size()),
@@ -1657,7 +1656,7 @@ Type scanType(const char* tokenString) {
                 return std::numeric_limits<Type>::max();
             }
             if (result < static_cast<Int64>(std::numeric_limits<Type>::min())) {
-                // GeneralsX @bugfix fbraz 25/09/2026 Saturate overflowing integers to field limits to match retail behavior for mods (#297).
+                // Saturate overflowing integers to field limits to match retail behavior for mods (#297).
                 fprintf(stderr,
                         "[INI] Numeric token '%.*s' exceeds min value, saturating to limit\n",
                         static_cast<int>(token.size()),
