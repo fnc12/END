@@ -34,9 +34,9 @@
 #include "GameLogic/Module/DieModule.h"
 #include "GameLogic/Module/AIUpdate.h"
 
-#define MAX_RUNWAYS                                                                                                    \
-    2  //***NOTE: If you change this, make sure you update the parsing section!                                        \
-        //And also do a search for MAX_RUNWAYS and evaluate any special case comments!
+//***NOTE: If you change MAX_RUNWAYS, make sure you update the parsing section!
+// And also do a search for MAX_RUNWAYS and evaluate any special case comments!
+#define MAX_RUNWAYS 2
 
 enum {
     RUNWAY_START_BONE,
