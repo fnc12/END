@@ -841,8 +841,7 @@ void OpenContain::onCollide(Object* other, const Coord3D* loc, const Coord3D* no
             if (rider->getAI()) {
                 if (rider->isKindOf(KINDOF_STEALTH_GARRISON)) {
                     // aiExit is needed to walk away from the building well, but it doesn't take the Unstealth flag
-                    StealthUpdate* stealth = rider->getStealth();
-                    if (stealth) {
+                    if (StealthUpdate*stealth = rider->getStealth()) {
                         stealth->markAsDetected();
                     }
                 }

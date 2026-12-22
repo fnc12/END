@@ -111,10 +111,9 @@ void OverlordContain::onObjectCreated()
 
 void OverlordContain::syncPortablePosition()
 {
-	Object* portable = (m_containListSize > 0) ? m_containList.front() : nullptr;
-	if (portable && portable->isKindOf(KINDOF_PORTABLE_STRUCTURE))
+	if (Object*portable = (m_containListSize > 0) ? m_containList.front() : nullptr; portable && portable->isKindOf(KINDOF_PORTABLE_STRUCTURE))
 	{
-		// GeneralsX @bugfix copilot 19/04/2026 Keep Overlord portable structures spatially synced with the host tank.
+		// Keep Overlord portable structures spatially synced with the host tank.
 		portable->setPosition(getObject()->getPosition());
 		portable->setOrientation(getObject()->getOrientation());
 	}
@@ -130,12 +129,12 @@ void OverlordContain::containReactToTransformChange()
 {
 	// Let the base class run redeployOccupants() (bone-based placement).
 	OpenContain::containReactToTransformChange();
-	// GeneralsX @bugfix copilot 19/04/2026 Immediately correct portable position after transform;
+	// Immediately correct portable position after transform;
 	// bone queries return wrong world coords on POSIX, so override with the host tank's position.
 	syncPortablePosition();
 }
 
-// GeneralsX @bugfix copilot 19/04/2026 Prevent portable structures from ever exiting the Overlord.
+// Prevent portable structures from ever exiting the Overlord.
 // On Windows/VC6, DISABLED_HELD caused getCurLocomotor() to return null, blocking exit naturally.
 // On POSIX the locomotor is still present even when HELD, so portables could exit when commanded
 // (e.g., force-attack). Portables are permanent upgrades and must never leave the Overlord.
@@ -146,13 +145,13 @@ Bool OverlordContain::isSpecificRiderFreeToExit(Object* obj)
 	return TransportContain::isSpecificRiderFreeToExit(obj);
 }
 
-// GeneralsX @bugfix copilot 19/04/2026 Block instant-exit path for portable structures.
+// Block instant-exit path for portable structures.
 // AIExitInstantlyState::onEnter() calls exitObjectViaDoor(obj, DOOR_1) directly, bypassing
 // reserveDoorForExit and isSpecificRiderFreeToExit entirely. The Gatling Cannon enters
 // AI_EXIT_INSTANTLY because it has attack weapons and its attack state machine transitions
 // through CHASE_TARGET (ContinueState) -> EXIT_MACHINE_WITH_FAILURE -> AI_EXIT_INSTANTLY
 // when force-attacking empty terrain. Propaganda Tower never hits this path (no weapons).
-// GeneralsX @bugfix copilot 20/04/2026 Issue #95: redeployOccupants calls putObjAtNextFirePoint on
+// Issue #95: redeployOccupants calls putObjAtNextFirePoint on
 // PORTABLE_STRUCTURE riders which triggers Object::reactToTransformChange and destroys them.
 // The portable position is managed exclusively by syncPortablePosition().
 // Non-portable occupants (if any) are still redeployed via the parent.
@@ -164,8 +163,7 @@ void OverlordContain::redeployOccupants()
 	const ContainedItemsList& list = getContainList();
 	for (ContainedItemsList::const_iterator it = list.begin(); it != list.end(); ++it)
 	{
-		Object* obj = *it;
-		if (obj && !obj->isKindOf(KINDOF_PORTABLE_STRUCTURE))
+		if (Object*obj = *it; obj && !obj->isKindOf(KINDOF_PORTABLE_STRUCTURE))
 		{
 			hasNonPortable = true;
 			break;
@@ -183,7 +181,7 @@ void OverlordContain::exitObjectViaDoor(Object* exitObj, ExitDoorType exitDoor)
 	TransportContain::exitObjectViaDoor(exitObj, exitDoor);
 }
 
-// GeneralsX @bugfix UnicodeApocalypse 12/09/2026 Without this, exit/evacuate silently no-ops.
+// Without this, exit/evacuate silently no-ops.
 ExitInterface* OverlordContain::getContainExitInterface()
 {
 	if( getRedirectedContain() == nullptr )
@@ -201,8 +199,7 @@ void OverlordContain::createPayload()
 
   // Any number of different passengers can be loaded here at init time
 	Object* object = getObject();
-	ContainModuleInterface *contain = object->getContain();
-	if( contain )
+	if (ContainModuleInterface *contain = object->getContain())
   {
 		contain->enableLoadSounds( FALSE );
 
@@ -210,8 +207,7 @@ void OverlordContain::createPayload()
 	  TemplateNameIterator iter = list.begin();
 	  while ( iter != list.end() )
 	  {
-		  const ThingTemplate* temp = TheThingFactory->findTemplate( *iter );
-		  if (temp)
+		  if (const ThingTemplate*temp = TheThingFactory->findTemplate( *iter ))
 		  {
 			  Object* payload = TheThingFactory->newObject( temp, object->getTeam() );
 
@@ -269,8 +265,7 @@ ContainModuleInterface *OverlordContain::getRedirectedContain() const
 		return nullptr;// Shut off early to allow death to happen without my bunker having
 	// trouble finding me to say goodbye as messages get sucked up the pipe to him.
 
-	Object *myGuy = m_containList.front();
-	if( myGuy )
+	if (Object *myGuy = m_containList.front())
 		return myGuy->getContain();
 
 	return nullptr;// Or say no if they have no contain.
@@ -465,8 +460,7 @@ void OverlordContain::onContaining( Object *obj, Bool wasSelected )
 
       if ( obj->isKindOf( KINDOF_PORTABLE_STRUCTURE ) && getObject()->testStatus( OBJECT_STATUS_STEALTHED ) )
       {
-        StealthUpdate *myStealth =  obj->getStealth();
-        if ( myStealth )
+        if (StealthUpdate *myStealth = obj->getStealth())
         {
           myStealth->receiveGrant( true );
           // note to anyone... once stealth is granted to this gattlingcannon ( or such )
@@ -526,7 +520,7 @@ Bool OverlordContain::isValidContainerFor(const Object* obj, Bool checkCapacity)
 	return getRedirectedContain()->isValidContainerFor( obj, checkCapacity );
 }
 
-// GeneralsX @bugfix UnicodeApocalypse 12/09/2026 Without this, privateExit's isContained() guard blocks all exits.
+// Without this, privateExit's isContained() guard blocks all exits.
 Bool OverlordContain::isContained( const Object *obj ) const
 {
 	if( getRedirectedContain() == nullptr )
@@ -650,11 +644,9 @@ void OverlordContain::clientVisibleContainedFlashAsSelected()
 
 		while( it != items->end() )
 		{
-			Object *object = *it;
-			if ( object && object->isKindOf( KINDOF_PORTABLE_STRUCTURE ) )
+			if (Object *object = *it; object && object->isKindOf( KINDOF_PORTABLE_STRUCTURE ))
 			{
-				Drawable *draw = object->getDrawable();
-				if ( draw )
+				if (Drawable *draw = object->getDrawable())
 				{
 					draw->flashAsSelected(); //WOW!
 				}

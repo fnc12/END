@@ -119,8 +119,7 @@ void HelixContain::onObjectCreated()
 UpdateSleepTime HelixContain::update()
 {
 
-  Object *portable = getPortableStructure();
-  if ( portable )
+  if (Object *portable = getPortableStructure())
   {
     portable->setPosition( getObject()->getPosition());
     portable->setOrientation( getObject()->getOrientation());
@@ -138,8 +137,7 @@ void HelixContain::redeployOccupants()
 
 	for (ContainedItemsList::iterator it = m_containList.begin(); it != m_containList.end(); ++it)
   {
-    Object* rider = *it;
-    if (rider)
+    if (Object*rider = *it)
       rider->setPosition( &firePos );
   }
 }
@@ -154,8 +152,7 @@ void HelixContain::createPayload()
 
   // Any number of different passengers can be loaded here at init time
 	Object* object = getObject();
-	ContainModuleInterface *contain = object->getContain();
-	if( contain )
+	if (ContainModuleInterface *contain = object->getContain())
   {
 		contain->enableLoadSounds( FALSE );
 
@@ -163,8 +160,7 @@ void HelixContain::createPayload()
 	  TemplateNameIterator iter = list.begin();
 	  while ( iter != list.end() )
 	  {
-		  const ThingTemplate* temp = TheThingFactory->findTemplate( *iter );
-		  if (temp)
+		  if (const ThingTemplate*temp = TheThingFactory->findTemplate( *iter ))
 		  {
 			  Object* payload = TheThingFactory->newObject( temp, object->getTeam() );
 
@@ -197,8 +193,7 @@ void HelixContain::onBodyDamageStateChange( const DamageInfo* damageInfo,
 																				BodyDamageType newState)  ///< state change callback
 {
   // Need to apply state change to the portable structure
-  Object *portable = getPortableStructure();
-  if ( newState != BODY_RUBBLE  && portable )
+  if (Object *portable = getPortableStructure(); newState != BODY_RUBBLE  && portable)
   {
 		portable->getBodyModule()->setDamageState( newState );
   }
@@ -235,8 +230,7 @@ void HelixContain::onDie( const DamageInfo *damageInfo )
 //-------------------------------------------------------------------------------------------------
 void HelixContain::onDelete()
 {
-  Object *portable = getPortableStructure();
-  if ( portable )
+  if (Object *portable = getPortableStructure())
     TheGameLogic->destroyObject( portable );
 
   TransportContain::onDelete();
@@ -246,8 +240,7 @@ void HelixContain::onDelete()
 void HelixContain::onCapture( Player *oldOwner, Player *newOwner )
 {
 //  Need to setteam() the portable structure, that's all;
-  Object *portable = getPortableStructure();
-  if ( portable )
+  if (Object *portable = getPortableStructure())
 	  portable->setTeam( newOwner->getDefaultTeam() );
 }
 
@@ -357,11 +350,9 @@ void HelixContain::clientVisibleContainedFlashAsSelected()
 {
   if ( m_portableStructureID != INVALID_ID)
   {
-    Object *portable = getPortableStructure();
-    if ( portable && portable->isKindOf(KINDOF_PORTABLE_STRUCTURE) )
+    if (Object *portable = getPortableStructure(); portable && portable->isKindOf(KINDOF_PORTABLE_STRUCTURE))
     {
-			Drawable *draw = portable->getDrawable();
-			if ( draw )
+			if (Drawable *draw = portable->getDrawable())
 			{
 				draw->flashAsSelected(); //WOW!
 			}
@@ -383,8 +374,7 @@ Bool HelixContain::isPassengerAllowedToFire( ObjectID id ) const
     return TRUE;
   else
   {
-    const Object *rider = TheGameLogic->findObjectByID( id );
-    if ( rider && rider->isKindOf( KINDOF_INFANTRY ))
+    if (const Object *rider = TheGameLogic->findObjectByID( id ); rider && rider->isKindOf( KINDOF_INFANTRY ))
       return TransportContain::isPassengerAllowedToFire( id );//extend
   }
 
@@ -410,8 +400,7 @@ void HelixContain::onContaining( Object *obj, Bool wasSelected )
 
   if ( obj->isKindOf( KINDOF_PORTABLE_STRUCTURE ) && getObject()->testStatus( OBJECT_STATUS_STEALTHED ) )
   {
-    StealthUpdate *myStealth =  obj->getStealth();
-    if ( myStealth )
+    if (StealthUpdate *myStealth = obj->getStealth())
     {
       myStealth->receiveGrant( true );
       // note to anyone... once stealth is granted to this gattlingcannon ( or such )
