@@ -486,7 +486,8 @@ void OpenContain::swallowAllContained(const DamageInfo& containerDeath) {
 //-------------------------------------------------------------------------------------------------
 void OpenContain::swallowObject(Object& swallowedObject, const DamageInfo& containerDeath) const {
     DamageInfo damageInfo;
-    damageInfo.in = ContainerSwallowRule().contentsDeath(containerDeath.in, swallowedObject.getBodyModule()->getMaxHealth());
+    damageInfo.in =
+        ContainerSwallowRule().contentsDeath(containerDeath.in, swallowedObject.getBodyModule()->getMaxHealth());
     swallowedObject.attemptDamage(&damageInfo);
 }
 
@@ -841,7 +842,7 @@ void OpenContain::onCollide(Object* other, const Coord3D* loc, const Coord3D* no
             if (rider->getAI()) {
                 if (rider->isKindOf(KINDOF_STEALTH_GARRISON)) {
                     // aiExit is needed to walk away from the building well, but it doesn't take the Unstealth flag
-                    if (StealthUpdate*stealth = rider->getStealth()) {
+                    if (StealthUpdate* stealth = rider->getStealth()) {
                         stealth->markAsDetected();
                     }
                 }

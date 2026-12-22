@@ -32,7 +32,7 @@
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 
 // USER INCLUDES //////////////////////////////////////////////////////////////////////////////////
-#include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
+#include "PreRTS.h"  // This must go first in EVERY cpp file in the GameEngine
 #include "Common/Player.h"
 #include "Common/Xfer.h"
 #include "Common/ThingTemplate.h"
@@ -48,32 +48,27 @@
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/Weapon.h"
 
-
-
-
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
-HelixContainModuleData::HelixContainModuleData()
-{
-//	m_initialPayload.count = 0;
-  m_drawPips = TRUE;
-
+HelixContainModuleData::HelixContainModuleData() {
+    //	m_initialPayload.count = 0;
+    m_drawPips = TRUE;
 }
 
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
-void HelixContainModuleData::buildFieldParse(MultiIniFieldParse& p)
-{
-  TransportContainModuleData::buildFieldParse(p);
+void HelixContainModuleData::buildFieldParse(MultiIniFieldParse& p) {
+    TransportContainModuleData::buildFieldParse(p);
 
-	static const FieldParse dataFieldParse[] =
-	{
-    { "PayloadTemplateName",  INI::parseAsciiStringVectorAppend, nullptr, offsetof(HelixContainModuleData, m_payloadTemplateNameData) },
-    {"ShouldDrawPips",  INI::parseBool, nullptr, offsetof(HelixContainModuleData, m_drawPips) },
+    static const FieldParse dataFieldParse[] = {
+        {"PayloadTemplateName",
+         INI::parseAsciiStringVectorAppend,
+         nullptr,
+         offsetof(HelixContainModuleData, m_payloadTemplateNameData)},
+        {"ShouldDrawPips", INI::parseBool, nullptr, offsetof(HelixContainModuleData, m_drawPips)},
 
-		{ nullptr, nullptr, nullptr, 0 }
-	};
-  p.add(dataFieldParse);
+        {nullptr, nullptr, nullptr, 0}};
+    p.add(dataFieldParse);
 }
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
@@ -90,359 +85,276 @@ void HelixContainModuleData::buildFieldParse(MultiIniFieldParse& p)
 
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
-HelixContain::HelixContain( Thing *thing, const ModuleData *moduleData ) :
-								 TransportContain( thing, moduleData )
-{
+HelixContain::HelixContain(Thing* thing, const ModuleData* moduleData) : TransportContain(thing, moduleData) {
 
-  m_payloadCreated = FALSE;
-  m_portableStructureID = INVALID_ID;
-
-}
-
-//-------------------------------------------------------------------------------------------------
-//-------------------------------------------------------------------------------------------------
-HelixContain::~HelixContain()
-{
-
-}
-
-
-void HelixContain::onObjectCreated()
-{
-  HelixContain::createPayload();
-}
-
-
-
-// ------------------------------------------------------------------------------------------------
-// ------------------------------------------------------------------------------------------------
-UpdateSleepTime HelixContain::update()
-{
-
-  if (Object *portable = getPortableStructure())
-  {
-    portable->setPosition( getObject()->getPosition());
-    portable->setOrientation( getObject()->getOrientation());
-  }
-
-  return TransportContain::update(); // extend base
-}
-
-
-void HelixContain::redeployOccupants()
-{
-  Coord3D firePos = *getObject()->getPosition();
-  firePos.z += 8;
-
-
-	for (ContainedItemsList::iterator it = m_containList.begin(); it != m_containList.end(); ++it)
-  {
-    if (Object*rider = *it)
-      rider->setPosition( &firePos );
-  }
-}
-
-
-//-------------------------------------------------------------------------------------------------
-// ------------------------------------------------------------------------------------------------
-void HelixContain::createPayload()
-{
-	HelixContainModuleData* self = (HelixContainModuleData*)getHelixContainModuleData();
-
-
-  // Any number of different passengers can be loaded here at init time
-	Object* object = getObject();
-	if (ContainModuleInterface *contain = object->getContain())
-  {
-		contain->enableLoadSounds( FALSE );
-
-	  TemplateNameList list = self->m_payloadTemplateNameData;
-	  TemplateNameIterator iter = list.begin();
-	  while ( iter != list.end() )
-	  {
-		  if (const ThingTemplate*temp = TheThingFactory->findTemplate( *iter ))
-		  {
-			  Object* payload = TheThingFactory->newObject( temp, object->getTeam() );
-
-			  if( contain->isValidContainerFor( payload, true ) )
-			  {
-				  contain->addToContain( payload );
-			  }
-			  else
-			  {
-				  DEBUG_CRASH( ( "HelixContain::createPayload: %s is full, or not valid for the payload %s!", object->getName().str(), self->m_initialPayload.name.str() ) );
-			  }
-
-      }
-
-      ++iter;
-    }
-
-		contain->enableLoadSounds( TRUE );
-
-  }
-
-	m_payloadCreated = TRUE;
-
-}
-
-// ------------------------------------------------------------------------------------------------
-//-------------------------------------------------------------------------------------------------
-void HelixContain::onBodyDamageStateChange( const DamageInfo* damageInfo,
-																				BodyDamageType oldState,
-																				BodyDamageType newState)  ///< state change callback
-{
-  // Need to apply state change to the portable structure
-  if (Object *portable = getPortableStructure(); newState != BODY_RUBBLE  && portable)
-  {
-		portable->getBodyModule()->setDamageState( newState );
-  }
-
-}
-
-//-------------------------------------------------------------------------------------------------
-//-------------------------------------------------------------------------------------------------
-Object* HelixContain::getPortableStructure()
-{
-  return TheGameLogic->findObjectByID( m_portableStructureID );
-}
-
-
-
-//-------------------------------------------------------------------------------------------------
-void HelixContain::onDie( const DamageInfo *damageInfo )
-{
-  if ( Object *portable = getPortableStructure() )
-  {
-    if ( ContainerSwallowRule().swallowsContents( damageInfo->in ) )
-    {
-      swallowObject( *portable, *damageInfo );
-    }
-    else
-    {
-      portable->kill();
-    }
-  }
-
-	TransportContain::onDie( damageInfo );//extend base class
-}
-
-//-------------------------------------------------------------------------------------------------
-void HelixContain::onDelete()
-{
-  if (Object *portable = getPortableStructure())
-    TheGameLogic->destroyObject( portable );
-
-  TransportContain::onDelete();
-}
-
-// ------------------------------------------------------------------------------------------------
-void HelixContain::onCapture( Player *oldOwner, Player *newOwner )
-{
-//  Need to setteam() the portable structure, that's all;
-  if (Object *portable = getPortableStructure())
-	  portable->setTeam( newOwner->getDefaultTeam() );
-}
-
-//-------------------------------------------------------------------------------------------------
-void HelixContain::addToContainList( Object *obj )
-{
-  if ( obj->isKindOf( KINDOF_PORTABLE_STRUCTURE ) && m_portableStructureID == INVALID_ID)
-  {
-    m_portableStructureID = obj->getID();
-    obj->friend_setContainedBy( getObject() );//fool portable into thinking my object is his container
-
-    DEBUG_ASSERTCRASH(getObject() == nullptr || !getObject()->isDestroyed(),
-      ("HelixContain::addToContainList - Adding to a destroyed container"));
-  }
-  else
-  {
-    TransportContain::addToContainList( obj );
-  }
-}
-
-//-------------------------------------------------------------------------------------------------
-void HelixContain::addToContain( Object *obj )
-{
-  if ( obj->isKindOf( KINDOF_PORTABLE_STRUCTURE ) && m_portableStructureID == INVALID_ID)
-  {
-    m_portableStructureID = obj->getID();
-    obj->friend_setContainedBy( getObject() );//fool portable into thinking my object is his container
-
-#if !(RETAIL_COMPATIBLE_CRC || PRESERVE_NO_XP_FROM_HELIX_ATTACHMENT_KILLS)
-    // TheSuperHackers @bugfix arcticdolphin 13/09/2026 Portable structures bypass onContaining(), so route their kill experience to the Helix here.
-    if ( obj->getExperienceTracker() )
-      obj->getExperienceTracker()->setExperienceSink( getObject()->getID() );
-#endif
-
-    DEBUG_ASSERTCRASH(getObject() == nullptr || !getObject()->isDestroyed(),
-      ("HelixContain::addToContain - Adding to a destroyed container"));
-  }
-  else
-  {
-    TransportContain::addToContain( obj );
-  }
-}
-
-//-------------------------------------------------------------------------------------------------
-void HelixContain::removeFromContain( Object *obj, Bool exposeStealthUnits )
-{
-  if ( obj->isKindOf( KINDOF_PORTABLE_STRUCTURE ) && obj->getID() == m_portableStructureID )
-	{
-#if !RETAIL_COMPATIBLE_CRC
-    obj->friend_setContainedBy(nullptr);
-#endif
-
-#if !(RETAIL_COMPATIBLE_CRC || PRESERVE_NO_XP_FROM_HELIX_ATTACHMENT_KILLS)
-    if ( obj->getExperienceTracker() )
-      obj->getExperienceTracker()->setExperienceSink( INVALID_ID );
-#endif
-
+    m_payloadCreated = FALSE;
     m_portableStructureID = INVALID_ID;
-  }
-  else
-  {
-		TransportContain::removeFromContain( obj, exposeStealthUnits );
-	}
-}
-
-
-//-------------------------------------------------------------------------------------------------
-Bool HelixContain::isValidContainerFor(const Object* obj, Bool checkCapacity) const
-{
-  if ( obj->isKindOf( KINDOF_PORTABLE_STRUCTURE ) && INVALID_ID == m_portableStructureID )
-    return TRUE;
-
-	return TransportContain::isValidContainerFor( obj, checkCapacity );
-}
-
-
-//-------------------------------------------------------------------------------------------------
-const Object *HelixContain::friend_getRider() const
-{
-// The draw order dependency bug for riders means that our draw module needs to cheat to get around it.
-
-  if ( m_portableStructureID != INVALID_ID )
-  {
-    const Object *portableAsRider = TheGameLogic->findObjectByID( m_portableStructureID );
-    return portableAsRider;
-  }
-
-	return nullptr;
 }
 
 //-------------------------------------------------------------------------------------------------
-Bool HelixContain::isEnclosingContainerFor( const Object *obj ) const
-{
-  if ( m_portableStructureID != INVALID_ID && m_portableStructureID == obj->getID() )
-    return FALSE;
+//-------------------------------------------------------------------------------------------------
+HelixContain::~HelixContain() {}
 
-
-  return TransportContain::isEnclosingContainerFor( obj );
+void HelixContain::onObjectCreated() {
+    HelixContain::createPayload();
 }
 
+// ------------------------------------------------------------------------------------------------
+// ------------------------------------------------------------------------------------------------
+UpdateSleepTime HelixContain::update() {
+
+    if (Object* portable = getPortableStructure()) {
+        portable->setPosition(getObject()->getPosition());
+        portable->setOrientation(getObject()->getOrientation());
+    }
+
+    return TransportContain::update();  // extend base
+}
+
+void HelixContain::redeployOccupants() {
+    Coord3D firePos = *getObject()->getPosition();
+    firePos.z += 8;
+
+    for (ContainedItemsList::iterator it = m_containList.begin(); it != m_containList.end(); ++it) {
+        if (Object* rider = *it) {
+            rider->setPosition(&firePos);
+        }
+    }
+}
+
+//-------------------------------------------------------------------------------------------------
+// ------------------------------------------------------------------------------------------------
+void HelixContain::createPayload() {
+    HelixContainModuleData* self = (HelixContainModuleData*)getHelixContainModuleData();
+
+    // Any number of different passengers can be loaded here at init time
+    Object* object = getObject();
+    if (ContainModuleInterface* contain = object->getContain()) {
+        contain->enableLoadSounds(FALSE);
+
+        TemplateNameList list = self->m_payloadTemplateNameData;
+        TemplateNameIterator iter = list.begin();
+        while (iter != list.end()) {
+            if (const ThingTemplate* temp = TheThingFactory->findTemplate(*iter)) {
+                Object* payload = TheThingFactory->newObject(temp, object->getTeam());
+
+                if (contain->isValidContainerFor(payload, true)) {
+                    contain->addToContain(payload);
+                } else {
+                    DEBUG_CRASH(("HelixContain::createPayload: %s is full, or not valid for the payload %s!",
+                                 object->getName().str(),
+                                 self->m_initialPayload.name.str()));
+                }
+            }
+
+            ++iter;
+        }
+
+        contain->enableLoadSounds(TRUE);
+    }
+
+    m_payloadCreated = TRUE;
+}
+
+// ------------------------------------------------------------------------------------------------
+//-------------------------------------------------------------------------------------------------
+void HelixContain::onBodyDamageStateChange(const DamageInfo* damageInfo,
+                                           BodyDamageType oldState,
+                                           BodyDamageType newState)  ///< state change callback
+{
+    // Need to apply state change to the portable structure
+    if (Object* portable = getPortableStructure(); newState != BODY_RUBBLE && portable) {
+        portable->getBodyModule()->setDamageState(newState);
+    }
+}
+
+//-------------------------------------------------------------------------------------------------
+//-------------------------------------------------------------------------------------------------
+Object* HelixContain::getPortableStructure() {
+    return TheGameLogic->findObjectByID(m_portableStructureID);
+}
+
+//-------------------------------------------------------------------------------------------------
+void HelixContain::onDie(const DamageInfo* damageInfo) {
+    if (Object* portable = getPortableStructure()) {
+        if (ContainerSwallowRule().swallowsContents(damageInfo->in)) {
+            swallowObject(*portable, *damageInfo);
+        } else {
+            portable->kill();
+        }
+    }
+
+    TransportContain::onDie(damageInfo);  //extend base class
+}
+
+//-------------------------------------------------------------------------------------------------
+void HelixContain::onDelete() {
+    if (Object* portable = getPortableStructure()) {
+        TheGameLogic->destroyObject(portable);
+    }
+
+    TransportContain::onDelete();
+}
+
+// ------------------------------------------------------------------------------------------------
+void HelixContain::onCapture(Player* oldOwner, Player* newOwner) {
+    //  Need to setteam() the portable structure, that's all;
+    if (Object* portable = getPortableStructure()) {
+        portable->setTeam(newOwner->getDefaultTeam());
+    }
+}
+
+//-------------------------------------------------------------------------------------------------
+void HelixContain::addToContainList(Object* obj) {
+    if (obj->isKindOf(KINDOF_PORTABLE_STRUCTURE) && m_portableStructureID == INVALID_ID) {
+        m_portableStructureID = obj->getID();
+        obj->friend_setContainedBy(getObject());  //fool portable into thinking my object is his container
+
+        DEBUG_ASSERTCRASH(getObject() == nullptr || !getObject()->isDestroyed(),
+                          ("HelixContain::addToContainList - Adding to a destroyed container"));
+    } else {
+        TransportContain::addToContainList(obj);
+    }
+}
+
+//-------------------------------------------------------------------------------------------------
+void HelixContain::addToContain(Object* obj) {
+    if (obj->isKindOf(KINDOF_PORTABLE_STRUCTURE) && m_portableStructureID == INVALID_ID) {
+        m_portableStructureID = obj->getID();
+        obj->friend_setContainedBy(getObject());  //fool portable into thinking my object is his container
+
+#if !(RETAIL_COMPATIBLE_CRC || PRESERVE_NO_XP_FROM_HELIX_ATTACHMENT_KILLS)
+        // TheSuperHackers @bugfix arcticdolphin 13/09/2026 Portable structures bypass onContaining(), so route their kill experience to the Helix here.
+        if (obj->getExperienceTracker()) {
+            obj->getExperienceTracker()->setExperienceSink(getObject()->getID());
+        }
+#endif
+
+        DEBUG_ASSERTCRASH(getObject() == nullptr || !getObject()->isDestroyed(),
+                          ("HelixContain::addToContain - Adding to a destroyed container"));
+    } else {
+        TransportContain::addToContain(obj);
+    }
+}
+
+//-------------------------------------------------------------------------------------------------
+void HelixContain::removeFromContain(Object* obj, Bool exposeStealthUnits) {
+    if (obj->isKindOf(KINDOF_PORTABLE_STRUCTURE) && obj->getID() == m_portableStructureID) {
+#if !RETAIL_COMPATIBLE_CRC
+        obj->friend_setContainedBy(nullptr);
+#endif
+
+#if !(RETAIL_COMPATIBLE_CRC || PRESERVE_NO_XP_FROM_HELIX_ATTACHMENT_KILLS)
+        if (obj->getExperienceTracker()) {
+            obj->getExperienceTracker()->setExperienceSink(INVALID_ID);
+        }
+#endif
+
+        m_portableStructureID = INVALID_ID;
+    } else {
+        TransportContain::removeFromContain(obj, exposeStealthUnits);
+    }
+}
+
+//-------------------------------------------------------------------------------------------------
+Bool HelixContain::isValidContainerFor(const Object* obj, Bool checkCapacity) const {
+    if (obj->isKindOf(KINDOF_PORTABLE_STRUCTURE) && INVALID_ID == m_portableStructureID) {
+        return TRUE;
+    }
+
+    return TransportContain::isValidContainerFor(obj, checkCapacity);
+}
+
+//-------------------------------------------------------------------------------------------------
+const Object* HelixContain::friend_getRider() const {
+    // The draw order dependency bug for riders means that our draw module needs to cheat to get around it.
+
+    if (m_portableStructureID != INVALID_ID) {
+        const Object* portableAsRider = TheGameLogic->findObjectByID(m_portableStructureID);
+        return portableAsRider;
+    }
+
+    return nullptr;
+}
+
+//-------------------------------------------------------------------------------------------------
+Bool HelixContain::isEnclosingContainerFor(const Object* obj) const {
+    if (m_portableStructureID != INVALID_ID && m_portableStructureID == obj->getID()) {
+        return FALSE;
+    }
+
+    return TransportContain::isEnclosingContainerFor(obj);
+}
 
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
 // if my object gets selected, then my visible passengers should, too
 // this gets called from
-void HelixContain::clientVisibleContainedFlashAsSelected()
-{
-  if ( m_portableStructureID != INVALID_ID)
-  {
-    if (Object *portable = getPortableStructure(); portable && portable->isKindOf(KINDOF_PORTABLE_STRUCTURE))
-    {
-			if (Drawable *draw = portable->getDrawable())
-			{
-				draw->flashAsSelected(); //WOW!
-			}
-		}
-  }
+void HelixContain::clientVisibleContainedFlashAsSelected() {
+    if (m_portableStructureID != INVALID_ID) {
+        if (Object* portable = getPortableStructure(); portable && portable->isKindOf(KINDOF_PORTABLE_STRUCTURE)) {
+            if (Drawable* draw = portable->getDrawable()) {
+                draw->flashAsSelected();  //WOW!
+            }
+        }
+    }
 }
 
+Bool HelixContain::isPassengerAllowedToFire(ObjectID id) const {
+    // WHETHER WE ARE ALLOWED TO FIRE DEPENDS ON WHO WE ARE
+    // PASSENGERS (PROPER) MAY ONLY IF THE FLAG IS TRUE
+    // RIDERS ARE ALWAYS ALLOWED TO FIRE (GATTLING CANNONS)
 
-Bool HelixContain::isPassengerAllowedToFire( ObjectID id ) const
-{
-  // WHETHER WE ARE ALLOWED TO FIRE DEPENDS ON WHO WE ARE
-  // PASSENGERS (PROPER) MAY ONLY IF THE FLAG IS TRUE
-  // RIDERS ARE ALWAYS ALLOWED TO FIRE (GATTLING CANNONS)
+    if (getObject() && getObject()->getContainedBy()) {  // nested containment voids firing, always
+        return FALSE;
+    }
 
-  if ( getObject() && getObject()->getContainedBy() ) // nested containment voids firing, always
+    if (m_portableStructureID != INVALID_ID && m_portableStructureID == id) {
+        return TRUE;
+    } else {
+        if (const Object* rider = TheGameLogic->findObjectByID(id); rider && rider->isKindOf(KINDOF_INFANTRY)) {
+            return TransportContain::isPassengerAllowedToFire(id);  //extend
+        }
+    }
+
     return FALSE;
-
-  if ( m_portableStructureID != INVALID_ID && m_portableStructureID == id )
-    return TRUE;
-  else
-  {
-    if (const Object *rider = TheGameLogic->findObjectByID( id ); rider && rider->isKindOf( KINDOF_INFANTRY ))
-      return TransportContain::isPassengerAllowedToFire( id );//extend
-  }
-
-  return FALSE;
-
 }
-
-
-
-
-
 
 //-------------------------------------------------------------------------------------------------
-void HelixContain::onContaining( Object *obj, Bool wasSelected )
-{
-	// extend base class
-	TransportContain::onContaining( obj, wasSelected );
+void HelixContain::onContaining(Object* obj, Bool wasSelected) {
+    // extend base class
+    TransportContain::onContaining(obj, wasSelected);
 
-	// give the object a garrisoned version of its weapon
-	obj->setWeaponBonusCondition( WEAPONBONUSCONDITION_GARRISONED );
-  obj->setDisabled( DISABLED_HELD );
+    // give the object a garrisoned version of its weapon
+    obj->setWeaponBonusCondition(WEAPONBONUSCONDITION_GARRISONED);
+    obj->setDisabled(DISABLED_HELD);
 
-
-  if ( obj->isKindOf( KINDOF_PORTABLE_STRUCTURE ) && getObject()->testStatus( OBJECT_STATUS_STEALTHED ) )
-  {
-    if (StealthUpdate *myStealth = obj->getStealth())
-    {
-      myStealth->receiveGrant( true );
-      // note to anyone... once stealth is granted to this gattlingcannon ( or such )
-      // let its own stealthupdate govern the allowedtostealth cases
-      // a portable structure never gets removed, so...
+    if (obj->isKindOf(KINDOF_PORTABLE_STRUCTURE) && getObject()->testStatus(OBJECT_STATUS_STEALTHED)) {
+        if (StealthUpdate* myStealth = obj->getStealth()) {
+            myStealth->receiveGrant(true);
+            // note to anyone... once stealth is granted to this gattlingcannon ( or such )
+            // let its own stealthupdate govern the allowedtostealth cases
+            // a portable structure never gets removed, so...
+        }
     }
-  }
-
-
-
-
 }
 
-void HelixContain::onRemoving( Object *obj )
-{
-	// extend base class
-	TransportContain::onRemoving(obj);
+void HelixContain::onRemoving(Object* obj) {
+    // extend base class
+    TransportContain::onRemoving(obj);
 
-	// give the object back a regular weapon
-	obj->clearWeaponBonusCondition( WEAPONBONUSCONDITION_GARRISONED );
-  obj->clearDisabled( DISABLED_HELD );
-
+    // give the object back a regular weapon
+    obj->clearWeaponBonusCondition(WEAPONBONUSCONDITION_GARRISONED);
+    obj->clearDisabled(DISABLED_HELD);
 }
-
-
-
-
-
-
-
-
-
 
 // ------------------------------------------------------------------------------------------------
 /** CRC */
 // ------------------------------------------------------------------------------------------------
-void HelixContain::crc( Xfer *xfer )
-{
+void HelixContain::crc(Xfer* xfer) {
 
-	// extend base class
-	TransportContain::crc( xfer );
-
+    // extend base class
+    TransportContain::crc(xfer);
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -450,30 +362,26 @@ void HelixContain::crc( Xfer *xfer )
 	* Version Info:
 	* 1: Initial version */
 // ------------------------------------------------------------------------------------------------
-void HelixContain::xfer( Xfer *xfer )
-{
+void HelixContain::xfer(Xfer* xfer) {
 
-	// version
-	XferVersion currentVersion = 2;
-	XferVersion version = currentVersion;
-	xfer->xferVersion( &version, currentVersion );
+    // version
+    XferVersion currentVersion = 2;
+    XferVersion version = currentVersion;
+    xfer->xferVersion(&version, currentVersion);
 
-  if (version >= 2)
-    xfer->xferObjectID( &m_portableStructureID );
+    if (version >= 2) {
+        xfer->xferObjectID(&m_portableStructureID);
+    }
 
-	// extend base class
-  	TransportContain::xfer( xfer );
-
-
+    // extend base class
+    TransportContain::xfer(xfer);
 }
 
 // ------------------------------------------------------------------------------------------------
 /** Load post process */
 // ------------------------------------------------------------------------------------------------
-void HelixContain::loadPostProcess()
-{
+void HelixContain::loadPostProcess() {
 
-	// extend base class
-	TransportContain::loadPostProcess();
-
+    // extend base class
+    TransportContain::loadPostProcess();
 }
