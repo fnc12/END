@@ -285,6 +285,7 @@ set(GAMEENGINE_SRC
     Include/GameLogic/Module/CommandButtonHuntUpdate.h
     Include/GameLogic/Module/CommandSetUpgrade.h
     Include/GameLogic/Module/ContainModule.h
+    Include/GameLogic/Module/ContainerSwallowRule.h
     Include/GameLogic/Module/ConvertToCarBombCrateCollide.h
     Include/GameLogic/Module/ConvertToHijackedVehicleCrateCollide.h
     Include/GameLogic/Module/CostModifierUpgrade.h
@@ -911,6 +912,7 @@ set(GAMEENGINE_SRC
     Source/GameLogic/Object/Collide/FireWeaponCollide.cpp
     Source/GameLogic/Object/Collide/SquishCollide.cpp
     Source/GameLogic/Object/Contain/CaveContain.cpp
+    Source/GameLogic/Object/Contain/ContainerSwallowRule.cpp
     Source/GameLogic/Object/Contain/GarrisonContain.cpp
     Source/GameLogic/Object/Contain/HealContain.cpp
     Source/GameLogic/Object/Contain/HelixContain.cpp

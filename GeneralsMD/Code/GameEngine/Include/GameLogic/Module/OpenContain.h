@@ -344,6 +344,11 @@ class OpenContain : public UpdateModule,
     // exists primarily for TransportContain to override
     virtual void killRidersWhoAreNotFreeToExit() {}
 
+    // A swallowed container's death (ContainerSwallowRule): every rider still alive dies SWALLOWED from the same killer.
+    void swallowAllContained(const DamageInfo& containerDeath);
+    // One held object (a rider, a carried structure or turret) dies SWALLOWED from the container's killer.
+    void swallowObject(Object& swallowedObject, const DamageInfo& containerDeath) const;
+
     void pruneDeadWanters();
 
     ContainedItemsList m_containList;  ///< the list of contained objects

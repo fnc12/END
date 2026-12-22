@@ -53,6 +53,7 @@
 #include "GameLogic/Module/PhysicsUpdate.h"
 #include "GameLogic/Module/StealthUpdate.h"
 #include "GameLogic/Module/BodyModule.h"
+#include "GameLogic/Module/ContainerSwallowRule.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/PartitionManager.h"
 #include "GameLogic/Weapon.h"
@@ -455,6 +456,41 @@ void OpenContain::removeAllContained(Bool exposeStealthUnits) {
 }
 
 //-------------------------------------------------------------------------------------------------
+void OpenContain::swallowAllContained(const DamageInfo& containerDeath) {
+    // As killAllContained: each rider leaves the list before its death, because a death may change the list.
+    ContainedItemsList::iterator it = m_containList.begin();
+    while (it != m_containList.end()) {
+        Object* rider = *it;
+
+        DEBUG_ASSERTCRASH(rider, ("Contain list must not contain null element"));
+        if (rider) {
+            m_containList.erase(it);
+            --m_containListSize;
+
+            onRemoving(rider);
+            rider->onRemovedFrom(getObject());
+            if (!rider->isEffectivelyDead()) {
+                swallowObject(*rider, containerDeath);
+            }
+
+            it = m_containList.begin();
+        } else {
+            ++it;
+        }
+    }
+
+    m_containList.clear();
+    m_containListSize = 0;
+}
+
+//-------------------------------------------------------------------------------------------------
+void OpenContain::swallowObject(Object& swallowedObject, const DamageInfo& containerDeath) const {
+    DamageInfo damageInfo;
+    damageInfo.in = ContainerSwallowRule().contentsDeath(containerDeath.in, swallowedObject.getBodyModule()->getMaxHealth());
+    swallowedObject.attemptDamage(&damageInfo);
+}
+
+//-------------------------------------------------------------------------------------------------
 /** Kill all contained objects in the contained list */
 //-------------------------------------------------------------------------------------------------
 void OpenContain::killAllContained() {
@@ -847,6 +883,12 @@ Bool OpenContain::appliesToDeath(const DamageInfo& /*damageInfo*/) const {
 //-------------------------------------------------------------------------------------------------
 void OpenContain::onDie(const DamageInfo* damageInfo) {
     if (!getOpenContainModuleData()->m_dieMuxData.isBookkeepingApplicable(*getObject(), *damageInfo)) {
+        return;
+    }
+
+    if (ContainerSwallowRule().swallowsContents(damageInfo->in)) {
+        swallowAllContained(*damageInfo);
+        removeAllContained();
         return;
     }
 

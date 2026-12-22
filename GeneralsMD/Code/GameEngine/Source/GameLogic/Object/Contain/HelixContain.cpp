@@ -41,6 +41,7 @@
 #include "GameClient/Drawable.h"
 #include "GameLogic/ExperienceTracker.h"
 #include "GameLogic/Module/BodyModule.h"
+#include "GameLogic/Module/ContainerSwallowRule.h"
 #include "GameLogic/Module/HelixContain.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/PartitionManager.h"
@@ -216,9 +217,17 @@ Object* HelixContain::getPortableStructure()
 //-------------------------------------------------------------------------------------------------
 void HelixContain::onDie( const DamageInfo *damageInfo )
 {
-  Object *portable = getPortableStructure();
-  if ( portable )
-    portable->kill();
+  if ( Object *portable = getPortableStructure() )
+  {
+    if ( ContainerSwallowRule().swallowsContents( damageInfo->in ) )
+    {
+      swallowObject( *portable, *damageInfo );
+    }
+    else
+    {
+      portable->kill();
+    }
+  }
 
 	TransportContain::onDie( damageInfo );//extend base class
 }

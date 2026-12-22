@@ -42,6 +42,7 @@
 #include "GameClient/Drawable.h"
 #include "GameLogic/ExperienceTracker.h"
 #include "GameLogic/Module/BodyModule.h"
+#include "GameLogic/Module/ContainerSwallowRule.h"
 #include "GameLogic/Module/OverlordContain.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/PartitionManager.h"
@@ -300,7 +301,14 @@ void OverlordContain::onDie( const DamageInfo *damageInfo )
 
 	deactivateRedirectedContain();
 	Object *myGuy = m_containList.front();
-	myGuy->kill();
+	if( ContainerSwallowRule().swallowsContents( damageInfo->in ) )
+	{
+		swallowObject( *myGuy, *damageInfo );
+	}
+	else
+	{
+		myGuy->kill();
+	}
 
 	TransportContain::onDie( damageInfo );
 }
