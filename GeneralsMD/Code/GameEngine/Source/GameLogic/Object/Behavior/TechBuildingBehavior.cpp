@@ -118,6 +118,12 @@ UpdateSleepTime TechBuildingBehavior::update()
 }
 
 // ------------------------------------------------------------------------------------------------
+Bool TechBuildingBehavior::appliesToDeath(const DamageInfo& /*damageInfo*/) const
+{
+	return true;
+}
+
+// ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
 void TechBuildingBehavior::onDie( const DamageInfo *damageInfo )
 {

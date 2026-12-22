@@ -100,6 +100,8 @@ public:
 	static Int getInterfaceMask() { return UpdateModule::getInterfaceMask() | (MODULEINTERFACE_CONTAIN) | (MODULEINTERFACE_COLLIDE) | (MODULEINTERFACE_DIE) | (MODULEINTERFACE_DAMAGE); }
 
 	virtual void onDie( const DamageInfo *damageInfo ) override;  ///< the die callback
+	// A bookkeeping module (DieModuleDeathRule): every death reaches it, SWALLOWED included.
+	Bool appliesToDeath(const DamageInfo& damageInfo) const override;
 	virtual void onDelete() override;	///< Last possible moment cleanup
 	virtual void onCapture( Player *oldOwner, Player *newOwner ) override {}
 

@@ -417,7 +417,7 @@ void TunnelContain::scatterToNearbyPosition(Object* obj)
 void TunnelContain::onDie( const DamageInfo * damageInfo )
 {
 	// override the onDie we inherit from OpenContain. no super call.
-	if (!getTunnelContainModuleData()->m_dieMuxData.isDieApplicable(getObject(), damageInfo))
+	if (!getTunnelContainModuleData()->m_dieMuxData.isBookkeepingApplicable(*getObject(), *damageInfo))
 		return;
 
 	if( !m_isCurrentlyRegistered )

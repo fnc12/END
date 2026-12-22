@@ -470,6 +470,12 @@ UpdateSleepTime SlowDeathBehavior::update()
 	return UPDATE_SLEEP_NONE;
 }
 
+// ------------------------------------------------------------------------------------------------
+Bool SlowDeathBehavior::appliesToDeath(const DamageInfo& damageInfo) const
+{
+	return getSlowDeathBehaviorModuleData()->m_dieMuxData.appliesToDeathOfRemains(*getObject(), damageInfo);
+}
+
 //-------------------------------------------------------------------------------------------------
 void SlowDeathBehavior::onDie( const DamageInfo *damageInfo )
 {

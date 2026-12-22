@@ -920,11 +920,17 @@ void OpenContain::onDelete()	///< Last possible moment cleanup
 }
 
 //-------------------------------------------------------------------------------------------------
+Bool OpenContain::appliesToDeath(const DamageInfo& /*damageInfo*/) const
+{
+	return true;
+}
+
+// ------------------------------------------------------------------------------------------------
 /** The die callback. */
 //-------------------------------------------------------------------------------------------------
 void OpenContain::onDie( const DamageInfo * damageInfo )
 {
-	if (!getOpenContainModuleData()->m_dieMuxData.isDieApplicable(getObject(), damageInfo))
+	if (!getOpenContainModuleData()->m_dieMuxData.isBookkeepingApplicable(*getObject(), *damageInfo))
 		return;
 
 #if !RETAIL_COMPATIBLE_CRC

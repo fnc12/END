@@ -73,6 +73,12 @@ FireWeaponWhenDeadBehavior::~FireWeaponWhenDeadBehavior()
 }
 
 //-------------------------------------------------------------------------------------------------
+Bool FireWeaponWhenDeadBehavior::appliesToDeath(const DamageInfo& damageInfo) const
+{
+	return getFireWeaponWhenDeadBehaviorModuleData()->m_dieMuxData.appliesToDeathOfRemains(*getObject(), damageInfo);
+}
+
+// ------------------------------------------------------------------------------------------------
 /** The die callback. */
 //-------------------------------------------------------------------------------------------------
 void FireWeaponWhenDeadBehavior::onDie( const DamageInfo *damageInfo )
@@ -84,7 +90,7 @@ void FireWeaponWhenDeadBehavior::onDie( const DamageInfo *damageInfo )
 		return;
 
 	// right type?
-	if (!d->m_dieMuxData.isDieApplicable(getObject(), damageInfo))
+	if (!d->m_dieMuxData.isDieApplicable(*getObject(), *damageInfo))
 		return;
 
 	// This will never apply until built.  Otherwise canceling construction sets it off, and killing

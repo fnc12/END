@@ -178,12 +178,18 @@ void StructureToppleUpdate::beginStructureTopple(const DamageInfo *damageInfo)
 	}
 }
 
+// ------------------------------------------------------------------------------------------------
+Bool StructureToppleUpdate::appliesToDeath(const DamageInfo& damageInfo) const
+{
+	return getStructureToppleUpdateModuleData()->m_dieMuxData.appliesToDeathOfRemains(*getObject(), damageInfo);
+}
+
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
 void StructureToppleUpdate::onDie( const DamageInfo *damageInfo )
 {
 	const StructureToppleUpdateModuleData* d = getStructureToppleUpdateModuleData();
-	if (!d->m_dieMuxData.isDieApplicable(getObject(), damageInfo))
+	if (!d->m_dieMuxData.isDieApplicable(*getObject(), *damageInfo))
 		return;
 
 	AIUpdateInterface *ai = getObject()->getAIUpdateInterface();

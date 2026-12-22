@@ -53,11 +53,17 @@ UpgradeDie::~UpgradeDie()
 }
 
 //-------------------------------------------------------------------------------------------------
+Bool UpgradeDie::appliesToDeath(const DamageInfo& /*damageInfo*/) const
+{
+	return true;
+}
+
+// ------------------------------------------------------------------------------------------------
 /** The die callback. */
 //-------------------------------------------------------------------------------------------------
 void UpgradeDie::onDie( const DamageInfo *damageInfo )
 {
-	if (!isDieApplicable(damageInfo))
+	if (!isBookkeepingApplicable(damageInfo))
 		return;
 	//Look for the object that created me.
 	Object *producer = TheGameLogic->findObjectByID( getObject()->getProducerID() );

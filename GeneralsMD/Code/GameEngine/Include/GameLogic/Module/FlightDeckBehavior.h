@@ -125,6 +125,8 @@ public:
 
 	// DieModule
 	virtual void onDie( const DamageInfo *damageInfo ) override;
+	// A bookkeeping module (DieModuleDeathRule): every death reaches it, SWALLOWED included.
+	Bool appliesToDeath(const DamageInfo& damageInfo) const override;
 
 	// ParkingPlaceBehaviorInterface
 	virtual Bool shouldReserveDoorWhenQueued(const ThingTemplate* thing) const override;

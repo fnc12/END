@@ -86,10 +86,16 @@ DamDie::~DamDie()
 }
 
 // ------------------------------------------------------------------------------------------------
+Bool DamDie::appliesToDeath(const DamageInfo& /*damageInfo*/) const
+{
+	return true;
+}
+
+// ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
 void DamDie::onDie( const DamageInfo *damageInfo )
 {
-	if (!isDieApplicable(damageInfo))
+	if (!isBookkeepingApplicable(damageInfo))
 		return;
 
 	// enable all the water wave objects on the map

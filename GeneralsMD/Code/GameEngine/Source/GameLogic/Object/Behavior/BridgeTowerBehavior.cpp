@@ -247,6 +247,12 @@ void BridgeTowerBehavior::onBodyDamageStateChange( const DamageInfo* damageInfo,
 }
 
 // ------------------------------------------------------------------------------------------------
+Bool BridgeTowerBehavior::appliesToDeath(const DamageInfo& /*damageInfo*/) const
+{
+	return true;
+}
+
+// ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
 void BridgeTowerBehavior::onDie( const DamageInfo *damageInfo )
 {

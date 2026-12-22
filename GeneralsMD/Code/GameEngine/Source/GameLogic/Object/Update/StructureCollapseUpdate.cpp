@@ -145,12 +145,18 @@ void StructureCollapseUpdate::beginStructureCollapse(const DamageInfo *damageInf
 	setWakeFrame(getObject(), UPDATE_SLEEP_NONE);
 }
 
+// ------------------------------------------------------------------------------------------------
+Bool StructureCollapseUpdate::appliesToDeath(const DamageInfo& damageInfo) const
+{
+	return getStructureCollapseUpdateModuleData()->m_dieMuxData.appliesToDeathOfRemains(*getObject(), damageInfo);
+}
+
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
 void StructureCollapseUpdate::onDie( const DamageInfo *damageInfo )
 {
 	const StructureCollapseUpdateModuleData* d = getStructureCollapseUpdateModuleData();
-	if (!d->m_dieMuxData.isDieApplicable(getObject(), damageInfo))
+	if (!d->m_dieMuxData.isDieApplicable(*getObject(), *damageInfo))
 		return;
 
 	AIUpdateInterface *ai = getObject()->getAIUpdateInterface();

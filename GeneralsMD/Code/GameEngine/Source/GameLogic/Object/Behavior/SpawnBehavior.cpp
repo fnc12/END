@@ -131,12 +131,18 @@ void SpawnBehavior::onDelete()
 }
 
 // ------------------------------------------------------------------------------------------------
+Bool SpawnBehavior::appliesToDeath(const DamageInfo& /*damageInfo*/) const
+{
+	return true;
+}
+
+// ------------------------------------------------------------------------------------------------
 void SpawnBehavior::onDie( const DamageInfo *damageInfo )
 {
 	const SpawnBehaviorModuleData *modData = getSpawnBehaviorModuleData();
 
 	///@todo isDieApplicable should be called outside of the onDie call
-	if( modData->m_dieMuxData.isDieApplicable( getObject(), damageInfo ) == FALSE )
+	if( !modData->m_dieMuxData.isBookkeepingApplicable( *getObject(), *damageInfo ) )
 		return;
 
 	for( objectIDListIterator iter = m_spawnIDs.begin();

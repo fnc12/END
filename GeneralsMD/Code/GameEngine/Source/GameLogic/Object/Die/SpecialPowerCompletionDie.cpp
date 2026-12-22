@@ -51,11 +51,17 @@ SpecialPowerCompletionDie::~SpecialPowerCompletionDie()
 
 }
 
+// ------------------------------------------------------------------------------------------------
+Bool SpecialPowerCompletionDie::appliesToDeath(const DamageInfo& /*damageInfo*/) const
+{
+	return true;
+}
+
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
 void SpecialPowerCompletionDie::onDie( const DamageInfo *damageInfo )
 {
-	if (!isDieApplicable(damageInfo))
+	if (!isBookkeepingApplicable(damageInfo))
 		return;
 	notifyScriptEngine();
 }

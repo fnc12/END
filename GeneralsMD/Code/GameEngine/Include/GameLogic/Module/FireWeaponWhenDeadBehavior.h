@@ -91,6 +91,8 @@ public:
 
 	// DamageModuleInterface
 	virtual void onDie( const DamageInfo *damageInfo ) override;
+	// A remains module (DieModuleDeathRule): its DieMuxData decides a SWALLOWED death.
+	Bool appliesToDeath(const DamageInfo& damageInfo) const override;
 
 protected:
 

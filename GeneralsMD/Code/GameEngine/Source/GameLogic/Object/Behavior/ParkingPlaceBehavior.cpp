@@ -705,6 +705,12 @@ void ParkingPlaceBehavior::killAllParkedUnits()
 	purgeDead();
 }
 
+// ------------------------------------------------------------------------------------------------
+Bool ParkingPlaceBehavior::appliesToDeath(const DamageInfo& /*damageInfo*/) const
+{
+	return true;
+}
+
 //-------------------------------------------------------------------------------------------------
 void ParkingPlaceBehavior::onDie( const DamageInfo *damageInfo )
 {

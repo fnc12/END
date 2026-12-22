@@ -233,7 +233,7 @@ const ContainedItemsList* CaveContain::getContainedItemsList() const
 void CaveContain::onDie( const DamageInfo * damageInfo )
 {
 	// override the onDie we inherit from OpenContain. no super call.
-	if (!getCaveContainModuleData()->m_dieMuxData.isDieApplicable(getObject(), damageInfo))
+	if (!getCaveContainModuleData()->m_dieMuxData.isBookkeepingApplicable(*getObject(), *damageInfo))
 		return;
 
 	if( getObject()->getStatusBits().test( OBJECT_STATUS_UNDER_CONSTRUCTION ) )

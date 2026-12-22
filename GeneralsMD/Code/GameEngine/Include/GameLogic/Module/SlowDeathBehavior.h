@@ -147,11 +147,13 @@ public:
 
 	// DieModuleInterface
 	virtual void onDie( const DamageInfo *damageInfo ) override;
+	// A remains module (DieModuleDeathRule): its DieMuxData decides a SWALLOWED death.
+	Bool appliesToDeath(const DamageInfo& damageInfo) const override;
 
 	// SlowDeathBehaviorInterface
 	virtual void beginSlowDeath( const DamageInfo *damageInfo ) override;
 	virtual Int getProbabilityModifier( const DamageInfo *damageInfo ) const override;
-	virtual Bool isDieApplicable(const DamageInfo *damageInfo) const override { return getSlowDeathBehaviorModuleData()->m_dieMuxData.isDieApplicable(getObject(), damageInfo); }
+	virtual Bool isDieApplicable(const DamageInfo *damageInfo) const override { return getSlowDeathBehaviorModuleData()->m_dieMuxData.isDieApplicable(*getObject(), *damageInfo); }
 
 protected:
 

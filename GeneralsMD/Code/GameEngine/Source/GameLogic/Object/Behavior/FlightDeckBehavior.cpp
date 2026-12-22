@@ -1083,6 +1083,12 @@ void FlightDeckBehavior::killAllParkedUnits()
 	purgeDead();
 }
 
+// ------------------------------------------------------------------------------------------------
+Bool FlightDeckBehavior::appliesToDeath(const DamageInfo& /*damageInfo*/) const
+{
+	return true;
+}
+
 //-------------------------------------------------------------------------------------------------
 void FlightDeckBehavior::onDie( const DamageInfo *damageInfo )
 {

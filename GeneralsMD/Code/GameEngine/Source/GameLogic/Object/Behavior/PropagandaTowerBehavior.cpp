@@ -272,6 +272,12 @@ UpdateSleepTime PropagandaTowerBehavior::update()
 }
 
 // ------------------------------------------------------------------------------------------------
+Bool PropagandaTowerBehavior::appliesToDeath(const DamageInfo& /*damageInfo*/) const
+{
+	return true;
+}
+
+// ------------------------------------------------------------------------------------------------
 /** The death callback */
 // ------------------------------------------------------------------------------------------------
 void PropagandaTowerBehavior::onDie( const DamageInfo *damageInfo )

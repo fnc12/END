@@ -842,6 +842,12 @@ UpdateSleepTime BridgeBehavior::update()
 }
 
 // ------------------------------------------------------------------------------------------------
+Bool BridgeBehavior::appliesToDeath(const DamageInfo& /*damageInfo*/) const
+{
+	return true;
+}
+
+// ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
 void BridgeBehavior::onDie( const DamageInfo *damageInfo )
 {

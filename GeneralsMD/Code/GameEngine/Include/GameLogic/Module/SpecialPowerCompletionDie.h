@@ -78,6 +78,8 @@ public:
 	void notifyScriptEngine();
 
 	virtual void onDie( const DamageInfo *damageInfo ) override;
+	// A bookkeeping module (DieModuleDeathRule): every death reaches it, SWALLOWED included.
+	Bool appliesToDeath(const DamageInfo& damageInfo) const override;
 
 protected:
 

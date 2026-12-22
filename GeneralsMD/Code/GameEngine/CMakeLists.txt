@@ -306,6 +306,7 @@ set(GAMEENGINE_SRC
     Include/GameLogic/Module/DestroyDie.h
     Include/GameLogic/Module/DestroyModule.h
     Include/GameLogic/Module/DieModule.h
+    Include/GameLogic/Module/DieModuleDeathRule.h
     Include/GameLogic/Module/DockUpdate.h
     Include/GameLogic/Module/DozerAIUpdate.h
     Include/GameLogic/Module/DumbProjectileBehavior.h
@@ -940,6 +941,7 @@ set(GAMEENGINE_SRC
     Source/GameLogic/Object/Die/DamDie.cpp
     Source/GameLogic/Object/Die/DestroyDie.cpp
     Source/GameLogic/Object/Die/DieModule.cpp
+    Source/GameLogic/Object/Die/DieModuleDeathRule.cpp
     Source/GameLogic/Object/Die/EjectPilotDie.cpp
     Source/GameLogic/Object/Die/FXListDie.cpp
     Source/GameLogic/Object/Die/KeepObjectDie.cpp

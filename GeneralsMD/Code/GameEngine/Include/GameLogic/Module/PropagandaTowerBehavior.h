@@ -87,6 +87,8 @@ public:
 	// die module methods
 	virtual DieModuleInterface *getDie() override { return this; }
 	virtual void onDie( const DamageInfo *damageInfo ) override;
+	// A bookkeeping module (DieModuleDeathRule): every death reaches it, SWALLOWED included.
+	Bool appliesToDeath(const DamageInfo& damageInfo) const override;
 	virtual void onCapture( Player *oldOwner, Player *newOwner ) override;
 
 	// Disabled conditions to process. Need to process when disabled, because our update needs to actively let go

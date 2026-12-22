@@ -1045,6 +1045,12 @@ UnsignedInt ProductionUpdate::countUnitTypeInQueue(const ThingTemplate* unitType
 }
 
 // ------------------------------------------------------------------------------------------------
+Bool ProductionUpdate::appliesToDeath(const DamageInfo& /*damageInfo*/) const
+{
+	return true;
+}
+
+// ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
 void ProductionUpdate::onDie(const DamageInfo* damageInfo) {
     // we need to cancel all of our production on death

@@ -4409,12 +4409,11 @@ void Object::onDie(DamageInfo* damageInfo) {
 
     Bool selfInflicted = (damageInfo->in.m_sourceID == getID());
 
-    // FIRST, call our die modules.
-    // END @refactor fnc12 02/12/2026 The loop variable without an abbreviation.
+    // FIRST, call our die modules: those this death reaches (DieModuleDeathRule: a SWALLOWED death reaches only the
+    // remains modules whose DeathTypes name it, and every bookkeeping module).
     for (BehaviorModule** behaviorModule = m_behaviors; *behaviorModule; ++behaviorModule) {
-        DieModuleInterface* die = (*behaviorModule)->getDie();
-        if (die) {
-            die->onDie(damageInfo);
+        if (DieModuleInterface* dieModule = (*behaviorModule)->getDie(); dieModule && dieModule->appliesToDeath(*damageInfo)) {
+            dieModule->onDie(damageInfo);
         }
     }
 

@@ -447,6 +447,12 @@ Bool NeutronMissileUpdate::projectileHandleCollision( Object *other )
 	return true;
 }
 
+// ------------------------------------------------------------------------------------------------
+Bool NeutronMissileUpdate::appliesToDeath(const DamageInfo& /*damageInfo*/) const
+{
+	return true;
+}
+
 //-------------------------------------------------------------------------------------------------
 void NeutronMissileUpdate::onDie( const DamageInfo *damageInfo )
 {
