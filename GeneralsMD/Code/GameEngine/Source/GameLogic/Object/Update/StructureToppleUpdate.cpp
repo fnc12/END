@@ -188,12 +188,10 @@ Bool StructureToppleUpdate::appliesToDeath(const DamageInfo& damageInfo) const
 //-------------------------------------------------------------------------------------------------
 void StructureToppleUpdate::onDie( const DamageInfo *damageInfo )
 {
-	const StructureToppleUpdateModuleData* d = getStructureToppleUpdateModuleData();
-	if (!d->m_dieMuxData.isDieApplicable(*getObject(), *damageInfo))
+	if (const StructureToppleUpdateModuleData*d = getStructureToppleUpdateModuleData(); !d->m_dieMuxData.isDieApplicable(*getObject(), *damageInfo))
 		return;
 
-	AIUpdateInterface *ai = getObject()->getAIUpdateInterface();
-	if (ai)
+	if (AIUpdateInterface *ai = getObject()->getAIUpdateInterface())
 		ai->markAsDead();
 
 	// Deselect the object for all players.
@@ -315,8 +313,7 @@ UpdateSleepTime StructureToppleUpdate::update()
 void StructureToppleUpdate::doToppleDoneStuff()
 {
 	static NameKeyType key_BoneFXUpdate = NAMEKEY("BoneFXUpdate");
-	BoneFXUpdate *bfxu = (BoneFXUpdate *)getObject()->findUpdateModule(key_BoneFXUpdate);
-	if (bfxu != nullptr) {
+	if (BoneFXUpdate *bfxu = (BoneFXUpdate *)getObject()->findUpdateModule(key_BoneFXUpdate); bfxu != nullptr) {
 		bfxu->stopAllBoneFX();
 	}
 
@@ -492,8 +489,7 @@ void StructureToppleUpdate::doToppleDelayBurstFX()
 
 		for (std::vector<FXBoneInfo>::const_iterator it = d->fxbones.begin(); it != d->fxbones.end(); ++it)
 		{
-			ParticleSystem *sys = TheParticleSystemManager->createParticleSystem(it->particleSystemTemplate);
-			if (sys != nullptr)
+			if (ParticleSystem *sys = TheParticleSystemManager->createParticleSystem(it->particleSystemTemplate); sys != nullptr)
 			{
 				Coord3D pos;
 				if (drawable->getPristineBonePositions(it->boneName.str(), 0, &pos, nullptr, 1) == 1)

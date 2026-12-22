@@ -66,8 +66,7 @@ void UpgradeDie::onDie( const DamageInfo *damageInfo )
 	if (!isBookkeepingApplicable(damageInfo))
 		return;
 	//Look for the object that created me.
-	Object *producer = TheGameLogic->findObjectByID( getObject()->getProducerID() );
-	if( producer )
+	if (Object *producer = TheGameLogic->findObjectByID( getObject()->getProducerID() ))
 	{
 		//Okay, we found our parent... now look for the upgrade.
 		const UpgradeTemplate *upgrade = TheUpgradeCenter->findUpgrade( getUpgradeDieModuleData()->m_upgradeName );

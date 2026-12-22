@@ -131,9 +131,9 @@ void TechBuildingBehavior::onDie( const DamageInfo *damageInfo )
 	//
 	// put us on the team of the neutral player so no player has any bonus from us
 	//
-	Object *us = getObject();
-	us->clearModelConditionState( MODELCONDITION_CAPTURED );
-	us->setTeam( ThePlayerList->getNeutralPlayer()->getDefaultTeam() );
+	Object& us = *getObject();
+	us.clearModelConditionState( MODELCONDITION_CAPTURED );
+	us.setTeam( ThePlayerList->getNeutralPlayer()->getDefaultTeam() );
 
 }
 

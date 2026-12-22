@@ -137,23 +137,23 @@ public:
 	static Int getInterfaceMask() { return UpdateModule::getInterfaceMask() | (MODULEINTERFACE_DIE); }
 
 	// BehaviorModule
-	virtual DieModuleInterface* getDie() override { return this; }
+	DieModuleInterface* getDie() override { return this; }
 
 	// UpdateModuleInterface
-	virtual UpdateSleepTime update() override;
-	virtual SlowDeathBehaviorInterface* getSlowDeathBehaviorInterface() override { return this; }
+	UpdateSleepTime update() override;
+	SlowDeathBehaviorInterface* getSlowDeathBehaviorInterface() override { return this; }
 	// Disabled conditions to process -- all
-	virtual DisabledMaskType getDisabledTypesToProcess() const override { return DISABLEDMASK_ALL; }
+	DisabledMaskType getDisabledTypesToProcess() const override { return DISABLEDMASK_ALL; }
 
 	// DieModuleInterface
-	virtual void onDie( const DamageInfo *damageInfo ) override;
+	void onDie( const DamageInfo *damageInfo ) override;
 	// A remains module (DieModuleDeathRule): its DieMuxData decides a SWALLOWED death.
 	Bool appliesToDeath(const DamageInfo& damageInfo) const override;
 
 	// SlowDeathBehaviorInterface
-	virtual void beginSlowDeath( const DamageInfo *damageInfo ) override;
-	virtual Int getProbabilityModifier( const DamageInfo *damageInfo ) const override;
-	virtual Bool isDieApplicable(const DamageInfo *damageInfo) const override { return getSlowDeathBehaviorModuleData()->m_dieMuxData.isDieApplicable(*getObject(), *damageInfo); }
+	void beginSlowDeath( const DamageInfo *damageInfo ) override;
+	Int getProbabilityModifier( const DamageInfo *damageInfo ) const override;
+	Bool isDieApplicable(const DamageInfo *damageInfo) const override { return getSlowDeathBehaviorModuleData()->m_dieMuxData.isDieApplicable(*getObject(), *damageInfo); }
 
 protected:
 

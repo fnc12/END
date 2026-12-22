@@ -58,7 +58,7 @@ class DieMuxData  // does NOT inherit from ModuleData.
     VeterancyLevelFlags m_veterancyLevels;
     ObjectStatusMaskType m_exemptStatus;  ///< die module is ignored if any of these status bits are set
     ObjectStatusMaskType m_requiredStatus;  ///< die module is ignored if any of these status bits are clear
-    // END @feature fnc12 15/12/2026 Surfaces: where the object must die for the module to run, in the
+    // Surfaces: where the object must die for the module to run, in the
     // locomotors' names (Locomotor's Surfaces): WATER when the ground under it is under water
     // (TerrainLogic::isUnderwater), GROUND elsewhere. All surfaces by default (EA's data never names it), so a ship's
     // death can sink it on the water and leave a wreck on a beach.
@@ -89,7 +89,7 @@ class DieModuleData : public BehaviorModuleData {
   public:
     DieMuxData m_dieMuxData;
 
-    // END @refactor fnc12 15/12/2026 Defined in DieModule.cpp, not in the header (member bodies in the .cpp).
+    // Defined in DieModule.cpp, not in the header (member bodies in the .cpp).
     static void buildFieldParse(MultiIniFieldParse& p);
 
     Bool isDieApplicable(const Object& object, const DamageInfo& damageInfo) const;

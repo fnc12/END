@@ -95,7 +95,7 @@ class BridgeBehaviorModuleData : public BehaviorModuleData
 public:
 
 	BridgeBehaviorModuleData();
-	virtual ~BridgeBehaviorModuleData() override;
+	~BridgeBehaviorModuleData() override;
 
 	static void buildFieldParse( MultiIniFieldParse &p );
 
@@ -129,35 +129,35 @@ public:
 	static Int getInterfaceMask() { return (MODULEINTERFACE_DAMAGE) |
 																							 (MODULEINTERFACE_DIE) |
 																							 (MODULEINTERFACE_UPDATE); }
-	virtual BridgeBehaviorInterface* getBridgeBehaviorInterface() override { return this; }
-	virtual void onDelete() override;
+	BridgeBehaviorInterface* getBridgeBehaviorInterface() override { return this; }
+	void onDelete() override;
 
 	// Damage methods
-	virtual DamageModuleInterface* getDamage() override { return this; }
-	virtual void onDamage( DamageInfo *damageInfo ) override;
-	virtual void onHealing( DamageInfo *damageInfo ) override;
-	virtual void onBodyDamageStateChange( const DamageInfo* damageInfo,
+	DamageModuleInterface* getDamage() override { return this; }
+	void onDamage( DamageInfo *damageInfo ) override;
+	void onHealing( DamageInfo *damageInfo ) override;
+	void onBodyDamageStateChange( const DamageInfo* damageInfo,
 																				BodyDamageType oldState,
 																				BodyDamageType newState ) override;
 
 	// Die methods
-	virtual DieModuleInterface* getDie() override { return this; }
-	virtual void onDie( const DamageInfo *damageInfo ) override;
+	DieModuleInterface* getDie() override { return this; }
+	void onDie( const DamageInfo *damageInfo ) override;
 	// A bookkeeping module (DieModuleDeathRule): every death reaches it, SWALLOWED included.
 	Bool appliesToDeath(const DamageInfo& damageInfo) const override;
 
 	// Update methods
-	virtual UpdateModuleInterface *getUpdate() override { return this; }
-	virtual UpdateSleepTime update() override;
+	UpdateModuleInterface *getUpdate() override { return this; }
+	UpdateSleepTime update() override;
 
 	// our own methods
 	static BridgeBehaviorInterface *getBridgeBehaviorInterfaceFromObject( Object *obj );
-	virtual void setTower( BridgeTowerType towerType, Object *tower ) override;	///< connect tower to us
-	virtual ObjectID getTowerID( BridgeTowerType towerType ) override;						///< retrieve one of our towers
-	virtual void createScaffolding() override;		///< create scaffolding around bridge
-	virtual void removeScaffolding() override;		///< remove scaffolding around bridge
-	virtual Bool isScaffoldInMotion() override;	///< is scaffold in motion
-	virtual Bool isScaffoldPresent() override { return m_scaffoldPresent; }
+	void setTower( BridgeTowerType towerType, Object *tower ) override;	///< connect tower to us
+	ObjectID getTowerID( BridgeTowerType towerType ) override;						///< retrieve one of our towers
+	void createScaffolding() override;		///< create scaffolding around bridge
+	void removeScaffolding() override;		///< remove scaffolding around bridge
+	Bool isScaffoldInMotion() override;	///< is scaffold in motion
+	Bool isScaffoldPresent() override { return m_scaffoldPresent; }
 
 protected:
 

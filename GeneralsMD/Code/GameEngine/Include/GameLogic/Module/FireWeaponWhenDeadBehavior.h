@@ -86,44 +86,44 @@ public:
 	static Int getInterfaceMask() { return BehaviorModule::getInterfaceMask() | (MODULEINTERFACE_UPGRADE) | (MODULEINTERFACE_DIE); }
 
 	// BehaviorModule
-	virtual UpgradeModuleInterface* getUpgrade() override { return this; }
-	virtual DieModuleInterface* getDie() override { return this; }
+	UpgradeModuleInterface* getUpgrade() override { return this; }
+	DieModuleInterface* getDie() override { return this; }
 
 	// DamageModuleInterface
-	virtual void onDie( const DamageInfo *damageInfo ) override;
+	void onDie( const DamageInfo *damageInfo ) override;
 	// A remains module (DieModuleDeathRule): its DieMuxData decides a SWALLOWED death.
 	Bool appliesToDeath(const DamageInfo& damageInfo) const override;
 
 protected:
 
-	virtual void upgradeImplementation() override
+	void upgradeImplementation() override
 	{
 		// nothing!
 	}
 
-	virtual void getUpgradeActivationMasks(UpgradeMaskType& activation, UpgradeMaskType& conflicting) const override
+	void getUpgradeActivationMasks(UpgradeMaskType& activation, UpgradeMaskType& conflicting) const override
 	{
 		getFireWeaponWhenDeadBehaviorModuleData()->m_upgradeMuxData.getUpgradeActivationMasks(activation, conflicting);
 	}
 
-	virtual void performUpgradeFX() override
+	void performUpgradeFX() override
 	{
 		getFireWeaponWhenDeadBehaviorModuleData()->m_upgradeMuxData.performUpgradeFX(getObject());
 	}
 
-	virtual void processUpgradeRemoval() override
+	void processUpgradeRemoval() override
 	{
 		// I can't take it any more.  Let the record show that I think the UpgradeMux multiple inheritance is CRAP.
 		getFireWeaponWhenDeadBehaviorModuleData()->m_upgradeMuxData.muxDataProcessUpgradeRemoval(getObject());
 	}
 
-	virtual Bool requiresAllActivationUpgrades() const override
+	Bool requiresAllActivationUpgrades() const override
 	{
 		return getFireWeaponWhenDeadBehaviorModuleData()->m_upgradeMuxData.m_requiresAllTriggers;
 	}
 
 	Bool isUpgradeActive() const { return isAlreadyUpgraded(); }
 
-	virtual Bool isSubObjectsUpgrade() override { return false; }
+	Bool isSubObjectsUpgrade() override { return false; }
 
 };

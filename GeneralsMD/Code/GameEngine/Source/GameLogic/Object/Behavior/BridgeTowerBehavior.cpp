@@ -258,8 +258,7 @@ void BridgeTowerBehavior::onDie( const DamageInfo *damageInfo )
 {
 
 	// kill the bridge object, this will kill all the towers
-	Object *bridge = TheGameLogic->findObjectByID( getBridgeID() );
-	if( bridge )
+	if (Object *bridge = TheGameLogic->findObjectByID( getBridgeID() ))
 		bridge->kill();
 
 }

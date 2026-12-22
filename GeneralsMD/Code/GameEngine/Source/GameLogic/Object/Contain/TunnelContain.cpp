@@ -285,7 +285,7 @@ void TunnelContain::onSelling()
 }
 
 //-------------------------------------------------------------------------------------------------
-// GeneralsX @bugfix Okladnoj 28/08/2026 Import shared tunnel-network passenger lookup from upstream PR #3136.
+// Import shared tunnel-network passenger lookup from upstream PR #3136.
 // https://github.com/TheSuperHackers/GeneralsGameCode/pull/3136
 // A whole network shares one passenger list, so a passenger is contained by
 // the endpoint it entered and not by the one that was ordered to unload.
@@ -301,8 +301,7 @@ Bool TunnelContain::isContained( const Object *obj ) const
 //-------------------------------------------------------------------------------------------------
 Bool TunnelContain::isValidContainerFor(const Object* obj, Bool checkCapacity) const
 {
-	Player *owningPlayer = getObject()->getControllingPlayer();
-	if( owningPlayer && owningPlayer->getTunnelSystem() )
+	if (Player *owningPlayer = getObject()->getControllingPlayer(); owningPlayer && owningPlayer->getTunnelSystem())
 	{
 		return owningPlayer->getTunnelSystem()->isValidContainerFor( obj, checkCapacity );
 	}
@@ -311,8 +310,7 @@ Bool TunnelContain::isValidContainerFor(const Object* obj, Bool checkCapacity) c
 
 UnsignedInt TunnelContain::getContainCount() const
 {
-	Player *owningPlayer = getObject()->getControllingPlayer();
-	if( owningPlayer && owningPlayer->getTunnelSystem() )
+	if (Player *owningPlayer = getObject()->getControllingPlayer(); owningPlayer && owningPlayer->getTunnelSystem())
 	{
 		return owningPlayer->getTunnelSystem()->getContainCount();
 	}
@@ -321,8 +319,7 @@ UnsignedInt TunnelContain::getContainCount() const
 
 UnsignedInt TunnelContain::getHeroUnitsContained() const
 {
-	Player *owningPlayer = getObject()->getControllingPlayer();
-	if( owningPlayer && owningPlayer->getTunnelSystem() )
+	if (Player *owningPlayer = getObject()->getControllingPlayer(); owningPlayer && owningPlayer->getTunnelSystem())
 	{
 		return owningPlayer->getTunnelSystem()->getHeroUnitsContained();
 	}
@@ -331,8 +328,7 @@ UnsignedInt TunnelContain::getHeroUnitsContained() const
 
 Int TunnelContain::getContainMax() const
 {
-	Player *owningPlayer = getObject()->getControllingPlayer();
-	if( owningPlayer && owningPlayer->getTunnelSystem() )
+	if (Player *owningPlayer = getObject()->getControllingPlayer(); owningPlayer && owningPlayer->getTunnelSystem())
 	{
 		return owningPlayer->getTunnelSystem()->getContainMax();
 	}
@@ -341,8 +337,7 @@ Int TunnelContain::getContainMax() const
 
 const ContainedItemsList* TunnelContain::getContainedItemsList() const
 {
-	Player *owningPlayer = getObject()->getControllingPlayer();
-	if( owningPlayer && owningPlayer->getTunnelSystem() )
+	if (Player *owningPlayer = getObject()->getControllingPlayer(); owningPlayer && owningPlayer->getTunnelSystem())
 	{
 		return owningPlayer->getTunnelSystem()->getContainedItemsList();
 	}
@@ -509,15 +504,13 @@ void TunnelContain::onCapture( Player *oldOwner, Player *newOwner )
 {
 	if( m_isCurrentlyRegistered )
 	{
-		TunnelTracker *oldTunnelTracker = oldOwner->getTunnelSystem();
-		if( oldTunnelTracker )
+		if (TunnelTracker *oldTunnelTracker = oldOwner->getTunnelSystem())
 		{
 			DEBUG_ASSERTCRASH( oldTunnelTracker->getContainCount() == 0, ("You shouldn't force a capture of a Tunnel with people in it. Future ExitFromContainer scripts will fail."));
 			oldTunnelTracker->onTunnelDestroyed(getObject());
 		}
 
-		TunnelTracker *newTunnelTracker = newOwner->getTunnelSystem();
-		if( newTunnelTracker )
+		if (TunnelTracker *newTunnelTracker = newOwner->getTunnelSystem())
 		{
 			newTunnelTracker->onTunnelCreated(getObject());
 		}
@@ -531,8 +524,7 @@ void TunnelContain::onCapture( Player *oldOwner, Player *newOwner )
 //-------------------------------------------------------------------------------------------------
 void TunnelContain::orderAllPassengersToExit( CommandSourceType commandSource, Bool instantly )
 {
-	Player *owningPlayer = getObject()->getControllingPlayer();
-	if( !owningPlayer || !owningPlayer->getTunnelSystem() )
+	if (Player *owningPlayer = getObject()->getControllingPlayer(); !owningPlayer || !owningPlayer->getTunnelSystem())
 		return;
 
 	OpenContain::orderAllPassengersToExit( commandSource, instantly );
@@ -541,8 +533,7 @@ void TunnelContain::orderAllPassengersToExit( CommandSourceType commandSource, B
 //-------------------------------------------------------------------------------------------------
 void TunnelContain::orderAllPassengersToIdle( CommandSourceType commandSource )
 {
-	Player *owningPlayer = getObject()->getControllingPlayer();
-	if( !owningPlayer || !owningPlayer->getTunnelSystem() )
+	if (Player *owningPlayer = getObject()->getControllingPlayer(); !owningPlayer || !owningPlayer->getTunnelSystem())
 		return;
 
 	OpenContain::orderAllPassengersToIdle( commandSource );
@@ -574,16 +565,12 @@ UpdateSleepTime TunnelContain::update()
 #endif
 
 		// check for attacked.
-		BodyModuleInterface *body = obj->getBodyModule();
-		if (body) {
-			const DamageInfo *info = body->getLastDamageInfo();
-			if (info) {
-				const UnsignedInt *lastDamageTimestamp = body->getLastDamageTimestamp();
-				if (lastDamageTimestamp && *lastDamageTimestamp + LOGICFRAMES_PER_SECOND > TheGameLogic->getFrame()) {
+		if (BodyModuleInterface *body = obj->getBodyModule()) {
+			if (const DamageInfo *info = body->getLastDamageInfo()) {
+				if (const UnsignedInt *lastDamageTimestamp = body->getLastDamageTimestamp(); lastDamageTimestamp && *lastDamageTimestamp + LOGICFRAMES_PER_SECOND > TheGameLogic->getFrame()) {
 					// winner.
 					ObjectID attackerID = info->in.m_sourceID;
-					Object *attacker = TheGameLogic->findObjectByID(attackerID);
-					if( attacker )
+					if (Object *attacker = TheGameLogic->findObjectByID(attackerID))
 					{
 						if (obj->getRelationship(attacker) == ENEMIES) {
 							tunnelSystem->updateNemesis(attacker);

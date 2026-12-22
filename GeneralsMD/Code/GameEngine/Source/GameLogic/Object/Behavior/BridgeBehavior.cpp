@@ -444,8 +444,7 @@ void BridgeBehavior::onDamage( DamageInfo *damageInfo )
 	// if the damage didn't come from a bridge tower, then we must propagate this damage
 	// to all our towers
 	//
-	Object *source = TheGameLogic->findObjectByID( damageInfo->in.m_sourceID );
-	if( source == nullptr || source->isKindOf( KINDOF_BRIDGE_TOWER ) == FALSE )
+	if (Object *source = TheGameLogic->findObjectByID( damageInfo->in.m_sourceID ); source == nullptr || source->isKindOf( KINDOF_BRIDGE_TOWER ) == FALSE)
 	{
 		Object *tower;
 
@@ -488,8 +487,7 @@ void BridgeBehavior::onHealing( DamageInfo *damageInfo )
 	// if the healing didn't come from a bridge tower, then we must propagate this healing
 	// to all our towers
 	//
-	Object *source = TheGameLogic->findObjectByID( damageInfo->in.m_sourceID );
-	if( source == nullptr || source->isKindOf( KINDOF_BRIDGE_TOWER ) == FALSE )
+	if (Object *source = TheGameLogic->findObjectByID( damageInfo->in.m_sourceID ); source == nullptr || source->isKindOf( KINDOF_BRIDGE_TOWER ) == FALSE)
 	{
 		Object *tower;
 
@@ -878,8 +876,7 @@ void BridgeBehavior::handleObjectsOnBridgeOnDie()
 	const Object *bridge = getObject();
 	const Coord3D *bridgePos = bridge->getPosition();
 
-	Bridge *terrainBridge = TheTerrainLogic->findBridgeAt( getObject()->getPosition() );
-	if( terrainBridge )
+	if (Bridge *terrainBridge = TheTerrainLogic->findBridgeAt( getObject()->getPosition() ))
 	{
 		PathfindLayerEnum bridgeLayer = terrainBridge->getLayer();
 

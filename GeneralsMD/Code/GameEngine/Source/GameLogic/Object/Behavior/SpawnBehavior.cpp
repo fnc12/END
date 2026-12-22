@@ -150,14 +150,12 @@ void SpawnBehavior::onDie( const DamageInfo *damageInfo )
 				iter++
 					)
 	{
-		Object *currentSpawn = TheGameLogic->findObjectByID( (*iter) );
-		if( currentSpawn )
+		if (Object *currentSpawn = TheGameLogic->findObjectByID( (*iter) ))
 		{
 			// Go through all my spawns and see if they have a SlavedUpdate I can tell I was killed to
 			for (BehaviorModule** update = currentSpawn->getBehaviorModules(); *update; ++update)
 			{
-				SlavedUpdateInterface* sdu = (*update)->getSlavedUpdateInterface();
-				if (sdu != nullptr)
+				if (SlavedUpdateInterface*sdu = (*update)->getSlavedUpdateInterface(); sdu != nullptr)
 				{
 					sdu->onSlaverDie( damageInfo );
 					break;
@@ -307,8 +305,7 @@ Object* SpawnBehavior::getClosestSlave( const Coord3D *pos )
 	Real closestDistance;
 	for( objectIDListIterator it = m_spawnIDs.begin(); it != m_spawnIDs.end(); ++it )
 	{
-		Object *obj = TheGameLogic->findObjectByID( *it );
-		if( obj )
+		if (Object *obj = TheGameLogic->findObjectByID( *it ))
 		{
 			Real distance = ThePartitionManager->getDistanceSquared( obj, pos, FROM_CENTER_2D );
 
@@ -327,11 +324,9 @@ void SpawnBehavior::orderSlavesToAttackTarget( Object *target, Int maxShotsToFir
 {
 	for( objectIDListIterator it = m_spawnIDs.begin(); it != m_spawnIDs.end(); ++it )
 	{
-		Object *obj = TheGameLogic->findObjectByID( *it );
-		if( obj )
+		if (Object *obj = TheGameLogic->findObjectByID( *it ))
 		{
-			AIUpdateInterface *ai = obj->getAI();
-			if( ai )
+			if (AIUpdateInterface *ai = obj->getAI())
 			{
 				ai->aiForceAttackObject( target, maxShotsToFire, cmdSource );
 			}
@@ -344,11 +339,9 @@ void SpawnBehavior::orderSlavesToAttackPosition( const Coord3D *pos, Int maxShot
 {
 	for( objectIDListIterator it = m_spawnIDs.begin(); it != m_spawnIDs.end(); ++it )
 	{
-		Object *obj = TheGameLogic->findObjectByID( *it );
-		if( obj )
+		if (Object *obj = TheGameLogic->findObjectByID( *it ))
 		{
-			AIUpdateInterface *ai = obj->getAI();
-			if( ai )
+			if (AIUpdateInterface *ai = obj->getAI())
 			{
 				ai->aiAttackPosition( pos, maxShotsToFire, cmdSource );
 			}
@@ -361,11 +354,9 @@ void SpawnBehavior::orderSlavesToGoIdle( CommandSourceType cmdSource )
 {
 	for( objectIDListIterator it = m_spawnIDs.begin(); it != m_spawnIDs.end(); ++it )
 	{
-		Object *obj = TheGameLogic->findObjectByID( *it );
-		if( obj )
+		if (Object *obj = TheGameLogic->findObjectByID( *it ))
 		{
-			AIUpdateInterface *ai = obj->getAI();
-			if( ai )
+			if (AIUpdateInterface *ai = obj->getAI())
 			{
 				ai->aiIdle( cmdSource );
 			}
@@ -378,11 +369,9 @@ void SpawnBehavior::orderSlavesDisabledUntil( DisabledType type, UnsignedInt fra
 {
 	for( objectIDListIterator it = m_spawnIDs.begin(); it != m_spawnIDs.end(); ++it )
 	{
-		Object *obj = TheGameLogic->findObjectByID( *it );
-		if( obj )
+		if (Object *obj = TheGameLogic->findObjectByID( *it ))
 		{
-			AIUpdateInterface *ai = obj->getAI();
-			if( ai )
+			if (AIUpdateInterface *ai = obj->getAI())
 			{
 				ai->aiIdle( CMD_FROM_AI );
 			}
@@ -396,8 +385,7 @@ void SpawnBehavior::orderSlavesToClearDisabled( DisabledType type )
 {
 	for( objectIDListIterator it = m_spawnIDs.begin(); it != m_spawnIDs.end(); ++it )
 	{
-		Object *obj = TheGameLogic->findObjectByID( *it );
-		if( obj )
+		if (Object *obj = TheGameLogic->findObjectByID( *it ))
 		{
 			obj->clearDisabled( type );
 		}
@@ -410,8 +398,7 @@ CanAttackResult SpawnBehavior::getCanAnySlavesAttackSpecificTarget( AbleToAttack
 	Bool invalidShot = FALSE;
 	for( objectIDListIterator it = m_spawnIDs.begin(); it != m_spawnIDs.end(); ++it )
 	{
-		Object *obj = TheGameLogic->findObjectByID( *it );
-		if( obj )
+		if (Object *obj = TheGameLogic->findObjectByID( *it ))
 		{
 			CanAttackResult result = obj->getAbleToAttackSpecificObject( attackType, target, cmdSource );
 
@@ -448,8 +435,7 @@ CanAttackResult SpawnBehavior::getCanAnySlavesUseWeaponAgainstTarget( AbleToAtta
 	Bool invalidShot = FALSE;
 	for( objectIDListIterator it = m_spawnIDs.begin(); it != m_spawnIDs.end(); ++it )
 	{
-		Object *obj = TheGameLogic->findObjectByID( *it );
-		if( obj )
+		if (Object *obj = TheGameLogic->findObjectByID( *it ))
 		{
 			CanAttackResult result = obj->getAbleToUseWeaponAgainstTarget( attackType, victim, pos, cmdSource );
 
@@ -485,8 +471,7 @@ void SpawnBehavior::giveSlavesStealthUpgrade( Bool grantStealth )
 {
 	for( objectIDListIterator it = m_spawnIDs.begin(); it != m_spawnIDs.end(); ++it )
 	{
-		Object *obj = TheGameLogic->findObjectByID( *it );
-		if( obj )
+		if (Object *obj = TheGameLogic->findObjectByID( *it ))
 		{
 			obj->setStatus( MAKE_OBJECT_STATUS_MASK( OBJECT_STATUS_CAN_STEALTH ), grantStealth );
 		}
@@ -498,8 +483,7 @@ Bool SpawnBehavior::canAnySlavesAttack()
 {
 	for( objectIDListIterator it = m_spawnIDs.begin(); it != m_spawnIDs.end(); ++it )
 	{
-		Object *obj = TheGameLogic->findObjectByID( *it );
-		if( obj )
+		if (Object *obj = TheGameLogic->findObjectByID( *it ))
 		{
 			if( obj->isAbleToAttack() )
 			{
@@ -663,8 +647,7 @@ Bool SpawnBehavior::createSpawn()
 	// If they have a SlavedUpdate, then I have to tell them who their daddy is from now on.
 	for (BehaviorModule** update = newSpawn->getBehaviorModules(); *update; ++update)
 	{
-		SlavedUpdateInterface* sdu = (*update)->getSlavedUpdateInterface();
-		if (sdu != nullptr)
+		if (SlavedUpdateInterface*sdu = (*update)->getSlavedUpdateInterface(); sdu != nullptr)
 		{
 			sdu->onEnslave( parent );
 			break;
@@ -682,11 +665,9 @@ Bool SpawnBehavior::createSpawn()
 
 			if ( m_initialBurstCountdown > 0 )
 			{
-				Object *barracks = TheGameLogic->findObjectByID( parent->getProducerID() );
-				if ( barracks && barracks->isKindOf( KINDOF_STRUCTURE ) )
+				if (Object *barracks = TheGameLogic->findObjectByID( parent->getProducerID() ); barracks && barracks->isKindOf( KINDOF_STRUCTURE ))
 				{
-					ExitInterface* barracksExitInterface = barracks->getObjectExitInterface();
-					if ( barracksExitInterface )
+					if (ExitInterface*barracksExitInterface = barracks->getObjectExitInterface())
 					{
 						ExitDoorType barracksDoor = barracksExitInterface->reserveDoorForExit(nullptr, nullptr);
 						barracksExitInterface->exitObjectViaDoor( newSpawn, barracksDoor );
@@ -777,8 +758,7 @@ void SpawnBehavior::onSpawnDeath( ObjectID deadSpawn, DamageInfo *damageInfo )
 
 	if ( (m_spawnCount == 0) && m_aggregateHealth) // I'm dead without my spawn
 	{
-		Object *killer = TheGameLogic->findObjectByID(damageInfo->in.m_sourceID);
-		if (killer != nullptr) {
+		if (Object *killer = TheGameLogic->findObjectByID(damageInfo->in.m_sourceID); killer != nullptr) {
 			killer->scoreTheKill(getObject());
 		}
 		TheGameLogic->destroyObject(getObject());
@@ -809,14 +789,12 @@ void SpawnBehavior::onDamage( DamageInfo *info )
 				iter++
 					)
 	{
-		Object *currentSpawn = TheGameLogic->findObjectByID( (*iter) );
-		if( currentSpawn )
+		if (Object *currentSpawn = TheGameLogic->findObjectByID( (*iter) ))
 		{
 			// Go through all my spawns and see if they have a SlavedUpdate I can tell I was hurt to
 			for (BehaviorModule** update = currentSpawn->getBehaviorModules(); *update; ++update)
 			{
-				SlavedUpdateInterface* sdu = (*update)->getSlavedUpdateInterface();
-				if (sdu != nullptr)
+				if (SlavedUpdateInterface*sdu = (*update)->getSlavedUpdateInterface(); sdu != nullptr)
 				{
 					sdu->onSlaverDamage( info );
 					break;
@@ -905,8 +883,7 @@ void SpawnBehavior::computeAggregateStates()
 
 			for (BehaviorModule** update = currentSpawn->getBehaviorModules(); *update; ++update)
 			{
-				SlavedUpdateInterface* sdu = (*update)->getSlavedUpdateInterface();
-				if (sdu != nullptr)
+				if (SlavedUpdateInterface*sdu = (*update)->getSlavedUpdateInterface(); sdu != nullptr)
 				{
 					m_selfTaskingSpawnCount += ( sdu->isSelfTasking());
 					break;
@@ -1056,8 +1033,7 @@ void SpawnBehavior::revealSlaves()
 		currentSpawn = TheGameLogic->findObjectByID( (*iter) );
 		if( currentSpawn )
 		{
-			StealthUpdate *stealthUpdate = currentSpawn->getStealth();
-			if( stealthUpdate )
+			if (StealthUpdate *stealthUpdate = currentSpawn->getStealth())
 			{
 				stealthUpdate->markAsDetected();
 			}

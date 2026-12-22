@@ -269,8 +269,7 @@ void OpenContain::addOrRemoveObjFromWorld(Object* obj, Bool add)
 	// enclosing container (eg, b52), we need to be able to show/hide the contained riders...
 	if( obj->getContain() )
 	{
-		const ContainedItemsList* items = obj->getContain()->getContainedItemsList();
-		if (items)
+		if (const ContainedItemsList*items = obj->getContain()->getContainedItemsList())
 		{
 			for(ContainedItemsList::const_iterator it = items->begin(); it != items->end(); ++it)
 			{
@@ -336,8 +335,7 @@ void OpenContain::addToContain( Object *rider )
 		if( rider->getContain() )
 		{
 			//Report the first thing inside it!
-			const ContainedItemsList *items = rider->getContain()->getContainedItemsList();
-			if( items )
+			if (const ContainedItemsList *items = rider->getContain()->getContainedItemsList())
 			{
 				reportObject = *items->begin();
 			}
@@ -432,8 +430,7 @@ void OpenContain::removeFromContain( Object *rider, Bool exposeStealthUnits )
 	// we can only remove this object from the contains list of this module if
 	// it is actually contained by this module
 	//
-	Object *containedBy = rider->getContainedBy();
-	if( containedBy != getObject() )
+	if (Object *containedBy = rider->getContainedBy(); containedBy != getObject())
 	{
 
 		DEBUG_LOG(( "'%s' is trying to un-contain '%s', but '%s' is really contained by '%s'",
@@ -709,8 +706,7 @@ void OpenContain::removeFromContainViaIterator( ContainedItemsList::iterator it,
 		m_stealthUnitsContained--;
 		if( exposeStealthUnits )
 		{
-			StealthUpdate* stealth = rider->getStealth();
-			if( stealth )
+			if (StealthUpdate*stealth = rider->getStealth())
 			{
 				stealth->markAsDetected();
 			}
@@ -838,8 +834,7 @@ Real OpenContain::getContainedItemsMass() const
 	Real mass = 0;
 	for(ContainedItemsList::const_iterator it = m_containList.begin(); it != m_containList.end(); ++it)
 	{
-		PhysicsBehavior* phys = (*it)->getPhysics();
-		if (phys)
+		if (PhysicsBehavior*phys = (*it)->getPhysics())
 			mass += phys->getMass();
 	}
 	return mass;
@@ -1437,8 +1432,7 @@ void OpenContain::markAllPassengersDetected()
 		// call it
 		if( rider->isKindOf( KINDOF_STEALTH_GARRISON ) )
 		{
-			StealthUpdate* stealth = rider->getStealth();
-			if( stealth )
+			if (StealthUpdate*stealth = rider->getStealth())
 			{
 				stealth->markAsDetected();
 			}
@@ -1506,8 +1500,7 @@ void OpenContain::orderAllPassengersToHackInternet( CommandSourceType commandSou
 
 		if( rider->isKindOf( KINDOF_MONEY_HACKER ) )
 		{
-			AIUpdateInterface *ai = rider->getAI();
-			if( ai )
+			if (AIUpdateInterface *ai = rider->getAI())
 			{
 				rider->getAI()->aiHackInternet( commandSource );
 			}
@@ -1565,7 +1558,7 @@ void OpenContain::processDamageToContained(Real percentDamage)
 	const size_t containCount = m_containList.size();
 	if (containCount < smallContainerSize)
 	{
-		// GeneralsX @bugfix Bender 01/04/2026 Use copied element count to avoid invalid reads in non-assert builds.
+		// Use copied element count to avoid invalid reads in non-assert builds.
 		Object* containCopy[smallContainerSize];
 		std::copy(m_containList.begin(), m_containList.end(), containCopy);
 
@@ -1616,7 +1609,7 @@ void OpenContain::processDamageToContained(Real percentDamage)
 		if( !object->isEffectivelyDead() && killContained )
 			object->kill(); // in case we are carrying flame proof troops we have been asked to kill
 
-		// GeneralsX @bugfix mreza0100 23/07/2026 A destroyed occupant cannot remove itself
+		// A destroyed occupant cannot remove itself
 		// while the contain list is temporarily detached. Do not restore a pending dangling pointer.
 		if ( object->isEffectivelyDead() || object->isDestroyed() )
 		{
@@ -1686,8 +1679,7 @@ const Coord3D *OpenContain::getRallyPoint() const
 	// TheSuperHackers @bugfix arcticdolphin 02/03/2026 Use primary exit interface rally point if available.
 	if (getObject())
 	{
-		ExitInterface *primaryExit = getObject()->getObjectExitInterface();
-		if (primaryExit && primaryExit != static_cast<const ExitInterface *>(this))
+		if (ExitInterface *primaryExit = getObject()->getObjectExitInterface(); primaryExit && primaryExit != static_cast<const ExitInterface *>(this))
 		{
 			return primaryExit->getRallyPoint();
 		}

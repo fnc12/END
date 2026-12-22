@@ -194,8 +194,7 @@ void CaveContain::onRemoving( Object *obj )
 		}
 
 		// change the state back from garrisoned
-		Drawable *draw = getObject()->getDrawable();
-		if( draw )
+		if (Drawable *draw = getObject()->getDrawable())
 		{
 			draw->clearModelConditionState( MODELCONDITION_GARRISONED );
 		}
@@ -320,8 +319,7 @@ void CaveContain::recalcApparentControllingPlayer()
 	}
 
 	// Handle the team color that is rendered
-	const Player* controller = getApparentControllingPlayer(ThePlayerList->getLocalPlayer());
-	if (controller)
+	if (const Player*controller = getApparentControllingPlayer(ThePlayerList->getLocalPlayer()))
 	{
 		if (TheGlobalData->m_timeOfDay == TIME_OF_DAY_NIGHT)
 			getObject()->getDrawable()->setIndicatorColor( controller->getPlayerNightColor() );
@@ -335,8 +333,7 @@ static CaveInterface* findCave(Object* obj)
 {
 	for (BehaviorModule** i = obj->getBehaviorModules(); *i; ++i)
 	{
-		CaveInterface* c = (*i)->getCaveInterface();
-		if (c != nullptr)
+		if (CaveInterface*c = (*i)->getCaveInterface(); c != nullptr)
 			return c;
 	}
 	return nullptr;
@@ -350,8 +347,7 @@ void CaveContain::changeTeamOnAllConnectedCaves( Team *newTeam, Bool setOriginal
 	for( std::list<ObjectID>::const_iterator iter = allCaves->begin(); iter != allCaves->end(); iter++ )
 	{
 		// For each ID, look it up and change its team.  We all get captured together.
-		Object *currentCave = TheGameLogic->findObjectByID( *iter );
-		if( currentCave )
+		if (Object *currentCave = TheGameLogic->findObjectByID( *iter ))
 		{
 			// This is a distributed Garrison in terms of capturing, so when one node
 			// triggers the change, he needs to tell everyone, so anyone can do the un-change.

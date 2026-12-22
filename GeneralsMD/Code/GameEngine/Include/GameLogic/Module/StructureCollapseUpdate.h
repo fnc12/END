@@ -109,13 +109,13 @@ public:
 	static Int getInterfaceMask() { return UpdateModule::getInterfaceMask() | (MODULEINTERFACE_DIE); }
 
 	// BehaviorModule
-	virtual DieModuleInterface* getDie() override { return this; }
+	DieModuleInterface* getDie() override { return this; }
 
 	// UpdateModuleInterface
-	virtual UpdateSleepTime update() override;
+	UpdateSleepTime update() override;
 
 	// DieModuleInterface
-	virtual void onDie( const DamageInfo *damageInfo ) override;
+	void onDie( const DamageInfo *damageInfo ) override;
 	// A remains module (DieModuleDeathRule): its DieMuxData decides a SWALLOWED death.
 	Bool appliesToDeath(const DamageInfo& damageInfo) const override;
 

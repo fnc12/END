@@ -72,7 +72,7 @@ public:
 	UpgradeDie( Thing *thing, const ModuleData* moduleData );
 	// virtual destructor prototype provided by memory pool declaration
 
-	virtual void onDie( const DamageInfo *damageInfo ) override;
+	void onDie( const DamageInfo *damageInfo ) override;
 	// A bookkeeping module (DieModuleDeathRule): every death reaches it, SWALLOWED included.
 	Bool appliesToDeath(const DamageInfo& damageInfo) const override;
 

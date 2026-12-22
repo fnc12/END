@@ -66,25 +66,25 @@ public:
 	// virtual destructor prototype provided by memory pool declaration
 
 	static Int getInterfaceMask() { return (MODULEINTERFACE_DAMAGE) | (MODULEINTERFACE_DIE); }
-	virtual BridgeTowerBehaviorInterface* getBridgeTowerBehaviorInterface() override { return this; }
+	BridgeTowerBehaviorInterface* getBridgeTowerBehaviorInterface() override { return this; }
 
-	virtual void setBridge( Object *bridge ) override;
-	virtual ObjectID getBridgeID() override;
-	virtual void setTowerType( BridgeTowerType type ) override;
+	void setBridge( Object *bridge ) override;
+	ObjectID getBridgeID() override;
+	void setTowerType( BridgeTowerType type ) override;
 
 	static BridgeTowerBehaviorInterface *getBridgeTowerBehaviorInterfaceFromObject( Object *obj );
 
 	// Damage methods
-	virtual DamageModuleInterface* getDamage() override { return this; }
-	virtual void onDamage( DamageInfo *damageInfo ) override;
-	virtual void onHealing( DamageInfo *damageInfo ) override;
-	virtual void onBodyDamageStateChange( const DamageInfo* damageInfo,
+	DamageModuleInterface* getDamage() override { return this; }
+	void onDamage( DamageInfo *damageInfo ) override;
+	void onHealing( DamageInfo *damageInfo ) override;
+	void onBodyDamageStateChange( const DamageInfo* damageInfo,
 																				BodyDamageType oldState,
 																				BodyDamageType newState ) override;
 
 	// Die methods
-	virtual DieModuleInterface* getDie() override { return this; }
-	virtual void onDie( const DamageInfo *damageInfo ) override;
+	DieModuleInterface* getDie() override { return this; }
+	void onDie( const DamageInfo *damageInfo ) override;
 	// A bookkeeping module (DieModuleDeathRule): every death reaches it, SWALLOWED included.
 	Bool appliesToDeath(const DamageInfo& damageInfo) const override;
 

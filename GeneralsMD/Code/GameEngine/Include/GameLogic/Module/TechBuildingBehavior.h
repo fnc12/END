@@ -64,15 +64,15 @@ public:
 	// virtual destructor prototype provided by memory pool object
 
 	// module methods
-	virtual void onCapture( Player *oldOwner, Player *newOwner ) override;
+	void onCapture( Player *oldOwner, Player *newOwner ) override;
 	static Int getInterfaceMask() { return UpdateModule::getInterfaceMask() | (MODULEINTERFACE_DIE); }
 
 	// update methods
-	virtual UpdateSleepTime update() override;
+	UpdateSleepTime update() override;
 
 	// die methods
-	virtual DieModuleInterface *getDie() override { return this; }
-	virtual void onDie( const DamageInfo *damageInfo ) override;
+	DieModuleInterface *getDie() override { return this; }
+	void onDie( const DamageInfo *damageInfo ) override;
 	// A bookkeeping module (DieModuleDeathRule): every death reaches it, SWALLOWED included.
 	Bool appliesToDeath(const DamageInfo& damageInfo) const override;
 

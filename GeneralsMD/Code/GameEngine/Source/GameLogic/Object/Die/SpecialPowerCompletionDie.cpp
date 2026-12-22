@@ -38,10 +38,9 @@
 
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
-SpecialPowerCompletionDie::SpecialPowerCompletionDie( Thing *thing, const ModuleData* moduleData ) : DieModule( thing, moduleData )
+SpecialPowerCompletionDie::SpecialPowerCompletionDie( Thing *thing, const ModuleData* moduleData ) :
+	DieModule( thing, moduleData ), m_creatorID( INVALID_ID ), m_creatorSet( FALSE )
 {
-	m_creatorID = INVALID_ID;
-	m_creatorSet = FALSE;
 }
 
 //-------------------------------------------------------------------------------------------------

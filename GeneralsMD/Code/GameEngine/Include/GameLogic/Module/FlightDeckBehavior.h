@@ -105,55 +105,55 @@ public:
 	static Int getInterfaceMask() { return UpdateModule::getInterfaceMask() | (MODULEINTERFACE_DIE); }
 
 	// BehaviorModule
-	virtual ParkingPlaceBehaviorInterface* getParkingPlaceBehaviorInterface() override { return this; }
-	virtual ExitInterface* getUpdateExitInterface() override { return this; }
-	virtual DieModuleInterface* getDie() override { return this; }
+	ParkingPlaceBehaviorInterface* getParkingPlaceBehaviorInterface() override { return this; }
+	ExitInterface* getUpdateExitInterface() override { return this; }
+	DieModuleInterface* getDie() override { return this; }
 
 	// ExitInterface
-	virtual Bool isExitBusy() const override {return FALSE;}	///< Contain style exiters are getting the ability to space out exits, so ask this before reserveDoor as a kind of no-commitment check.
-	virtual ExitDoorType reserveDoorForExit( const ThingTemplate* objType, Object *specificObject ) override;
-	virtual void exitObjectViaDoor( Object *newObj, ExitDoorType exitDoor ) override;
-	virtual void unreserveDoorForExit( ExitDoorType exitDoor ) override;
-	virtual void exitObjectByBudding( Object *newObj, Object *budHost ) override { return; }
-	virtual Bool getExitPosition( Coord3D& rallyPoint ) const override { return FALSE; }
-	virtual Bool getNaturalRallyPoint( Coord3D& rallyPoint, Bool offset = TRUE ) const override { return FALSE; }
-	virtual void setRallyPoint( const Coord3D *pos ) override {}
-	virtual const Coord3D *getRallyPoint() const override { return nullptr;}
+	Bool isExitBusy() const override {return FALSE;}	///< Contain style exiters are getting the ability to space out exits, so ask this before reserveDoor as a kind of no-commitment check.
+	ExitDoorType reserveDoorForExit( const ThingTemplate* objType, Object *specificObject ) override;
+	void exitObjectViaDoor( Object *newObj, ExitDoorType exitDoor ) override;
+	void unreserveDoorForExit( ExitDoorType exitDoor ) override;
+	void exitObjectByBudding( Object *newObj, Object *budHost ) override { return; }
+	Bool getExitPosition( Coord3D& rallyPoint ) const override { return FALSE; }
+	Bool getNaturalRallyPoint( Coord3D& rallyPoint, Bool offset = TRUE ) const override { return FALSE; }
+	void setRallyPoint( const Coord3D *pos ) override {}
+	const Coord3D *getRallyPoint() const override { return nullptr;}
 
 	// UpdateModule
-	virtual UpdateSleepTime update() override;
+	UpdateSleepTime update() override;
 
 	// DieModule
-	virtual void onDie( const DamageInfo *damageInfo ) override;
+	void onDie( const DamageInfo *damageInfo ) override;
 	// A bookkeeping module (DieModuleDeathRule): every death reaches it, SWALLOWED included.
 	Bool appliesToDeath(const DamageInfo& damageInfo) const override;
 
 	// ParkingPlaceBehaviorInterface
-	virtual Bool shouldReserveDoorWhenQueued(const ThingTemplate* thing) const override;
-	virtual Bool hasAvailableSpaceFor(const ThingTemplate* thing) const override;
-	virtual Bool hasReservedSpace(ObjectID id) const override;
-	virtual Int  getSpaceIndex( ObjectID id ) const override;
-	virtual Bool reserveSpace(ObjectID id, Real parkingOffset, PPInfo* info) override;
-	virtual void releaseSpace(ObjectID id) override;
-	virtual Bool reserveRunway(ObjectID id, Bool forLanding) override;
-	virtual void releaseRunway(ObjectID id) override;
-	virtual void calcPPInfo( ObjectID id, PPInfo *info ) override;
-	virtual Int getRunwayIndex(ObjectID id) override;
-	virtual Int getRunwayCount() const override { return m_runways.size(); }
-	virtual ObjectID getRunwayReservation( Int r, RunwayReservationType type ) override;
-	virtual void transferRunwayReservationToNextInLineForTakeoff(ObjectID id) override;
-	virtual Real getApproachHeight() const override { return getFlightDeckBehaviorModuleData()->m_approachHeight; }
-	virtual Real getLandingDeckHeightOffset() const override { return getFlightDeckBehaviorModuleData()->m_landingDeckHeightOffset; }
-	virtual void setHealee(Object* healee, Bool add) override;
-	virtual void killAllParkedUnits() override;
-	virtual void defectAllParkedUnits(Team* newTeam, UnsignedInt detectionTime) override;
-	virtual Bool calcBestParkingAssignment( ObjectID id, Coord3D *pos, Int *oldIndex = nullptr, Int *newIndex = nullptr ) override;
+	Bool shouldReserveDoorWhenQueued(const ThingTemplate* thing) const override;
+	Bool hasAvailableSpaceFor(const ThingTemplate* thing) const override;
+	Bool hasReservedSpace(ObjectID id) const override;
+	Int  getSpaceIndex( ObjectID id ) const override;
+	Bool reserveSpace(ObjectID id, Real parkingOffset, PPInfo* info) override;
+	void releaseSpace(ObjectID id) override;
+	Bool reserveRunway(ObjectID id, Bool forLanding) override;
+	void releaseRunway(ObjectID id) override;
+	void calcPPInfo( ObjectID id, PPInfo *info ) override;
+	Int getRunwayIndex(ObjectID id) override;
+	Int getRunwayCount() const override { return m_runways.size(); }
+	ObjectID getRunwayReservation( Int r, RunwayReservationType type ) override;
+	void transferRunwayReservationToNextInLineForTakeoff(ObjectID id) override;
+	Real getApproachHeight() const override { return getFlightDeckBehaviorModuleData()->m_approachHeight; }
+	Real getLandingDeckHeightOffset() const override { return getFlightDeckBehaviorModuleData()->m_landingDeckHeightOffset; }
+	void setHealee(Object* healee, Bool add) override;
+	void killAllParkedUnits() override;
+	void defectAllParkedUnits(Team* newTeam, UnsignedInt detectionTime) override;
+	Bool calcBestParkingAssignment( ObjectID id, Coord3D *pos, Int *oldIndex = nullptr, Int *newIndex = nullptr ) override;
 
 	// AIUpdateInterface
-	virtual void aiDoCommand(const AICommandParms* parms) override;
+	void aiDoCommand(const AICommandParms* parms) override;
 
-	virtual const std::vector<Coord3D>* getTaxiLocations( ObjectID id ) const override;
-	virtual const std::vector<Coord3D>* getCreationLocations( ObjectID id ) const override;
+	const std::vector<Coord3D>* getTaxiLocations( ObjectID id ) const override;
+	const std::vector<Coord3D>* getCreationLocations( ObjectID id ) const override;
 
 private:
 

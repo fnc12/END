@@ -319,8 +319,7 @@ void PropagandaTowerBehavior::effectLogic( Object *obj, Bool giving,
 
 
 		// grant health to this object as well
-		BodyModuleInterface *body = obj->getBodyModule();
-		if( body )
+		if (BodyModuleInterface *body = obj->getBodyModule())
 		{
 			Real healthPercent;
 			if(effectUpgraded)
@@ -436,8 +435,7 @@ void PropagandaTowerBehavior::doScan()
 
   Bool doFX = TRUE;
     // if it is us, or if it is he and we do see him
-  Object *overlord = us->getContainedBy();
-  if ( overlord )
+  if (Object *overlord = us->getContainedBy())
   {
 	  if ( us->getControllingPlayer() != rts::getObservedOrLocalPlayer() )// dealing with someone else's tower
     {
@@ -459,8 +457,7 @@ void PropagandaTowerBehavior::doScan()
       return; // proptowers that are riding IN things cannot do their scan!
 
     //okay this is wacky, but this proptower may be on an overlord thank that is riding in a helix... oy!
-    Object *helix = overlord->getContainedBy();
-    if ( helix )
+    if (Object *helix = overlord->getContainedBy())
       return; // proptowers that are riding ON things that are in-turn riding IN things cannot do their scan!
 
   }

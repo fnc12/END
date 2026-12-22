@@ -147,8 +147,7 @@ void ParkingPlaceBehavior::purgeDead()
 		{
 			if (it->m_objectInSpace != INVALID_ID)
 			{
-				Object* obj = TheGameLogic->findObjectByID(it->m_objectInSpace);
-				if (obj == nullptr || obj->isEffectivelyDead())
+				if (Object*obj = TheGameLogic->findObjectByID(it->m_objectInSpace); obj == nullptr || obj->isEffectivelyDead())
 				{
 					it->m_objectInSpace = INVALID_ID;
 					it->m_reservedForExit = false;
@@ -165,8 +164,7 @@ void ParkingPlaceBehavior::purgeDead()
 		{
 			if (it->m_inUseBy != INVALID_ID)
 			{
-				Object* obj = TheGameLogic->findObjectByID(it->m_inUseBy);
-				if (obj == nullptr || obj->isEffectivelyDead())
+				if (Object*obj = TheGameLogic->findObjectByID(it->m_inUseBy); obj == nullptr || obj->isEffectivelyDead())
 				{
 					it->m_inUseBy = INVALID_ID;
 					it->m_wasInLine = false;
@@ -174,8 +172,7 @@ void ParkingPlaceBehavior::purgeDead()
 			}
 			if (it->m_nextInLineForTakeoff != INVALID_ID)
 			{
-				Object* obj = TheGameLogic->findObjectByID(it->m_nextInLineForTakeoff);
-				if (obj == nullptr || obj->isEffectivelyDead())
+				if (Object*obj = TheGameLogic->findObjectByID(it->m_nextInLineForTakeoff); obj == nullptr || obj->isEffectivelyDead())
 				{
 					it->m_nextInLineForTakeoff = INVALID_ID;
 				}
@@ -302,8 +299,7 @@ Bool ParkingPlaceBehavior::hasAvailableSpaceFor(const ThingTemplate* thing) cons
 		// since this is const, and we can't purge the dead safely, just peek and see if we have a dead thing.
 		if (id != INVALID_ID)
 		{
-			Object* obj = TheGameLogic->findObjectByID(id);
-			if (obj == nullptr || obj->isEffectivelyDead())
+			if (Object*obj = TheGameLogic->findObjectByID(id); obj == nullptr || obj->isEffectivelyDead())
 			{
 				id = INVALID_ID;
 			}
@@ -342,8 +338,7 @@ Bool ParkingPlaceBehavior::reserveSpace(ObjectID id, Real parkingOffset, Parking
 
 	if( d->m_landingDeckHeightOffset )
 	{
-		Object *obj = TheGameLogic->findObjectByID( id );
-		if( obj )
+		if (Object *obj = TheGameLogic->findObjectByID( id ))
 		{
 			obj->setStatus( MAKE_OBJECT_STATUS_MASK( OBJECT_STATUS_DECK_HEIGHT_OFFSET ) );
 		}
@@ -359,8 +354,7 @@ Bool ParkingPlaceBehavior::reserveSpace(ObjectID id, Real parkingOffset, Parking
 		}
 	}
 
-	ProductionUpdateInterface* pu = getObject()->getProductionUpdateInterface();
-	if (pu)
+	if (ProductionUpdateInterface*pu = getObject()->getProductionUpdateInterface())
 		pu->setHoldDoorOpen(ppi->m_door, true);
 
 	return true;
@@ -435,8 +429,7 @@ void ParkingPlaceBehavior::releaseSpace(ObjectID id)
 		}
 	}
 
-	Object *obj = TheGameLogic->findObjectByID( id );
-	if( obj )
+	if (Object *obj = TheGameLogic->findObjectByID( id ))
 	{
 		obj->clearStatus( MAKE_OBJECT_STATUS_MASK( OBJECT_STATUS_DECK_HEIGHT_OFFSET ) );
 	}
@@ -776,8 +769,7 @@ ExitDoorType ParkingPlaceBehavior::reserveDoorForExit( const ThingTemplate* objT
 
 	// note that this never allocates a per-unit parking space, even if specificObject is null.
 	// this is by design and is assumed by exitObjectViaDoor.
-	ParkingPlaceInfo* ppi = findEmptyPPI();
-	if (ppi)
+	if (ParkingPlaceInfo*ppi = findEmptyPPI())
 	{
 		ppi->m_objectInSpace = INVALID_ID;
 		ppi->m_reservedForExit = true;
@@ -854,14 +846,12 @@ void ParkingPlaceBehavior::exitObjectViaDoor( Object *newObj, ExitDoorType exitD
 	newObj->setOrientation( ppinfo.hangarInternalOrient );
 	TheAI->pathfinder()->addObjectToPathfindMap( newObj );
 
-	AIUpdateInterface  *ai = newObj->getAIUpdateInterface();
-	if( ai )
+	if (AIUpdateInterface  *ai = newObj->getAIUpdateInterface())
 	{
 		Bool movedToRallyPoint = FALSE;
 		if( producedAtHelipad )
 		{
-			const Coord3D *rallyPoint = getRallyPoint();
-			if( rallyPoint )
+			if (const Coord3D *rallyPoint = getRallyPoint())
 			{
 				ai->aiMoveToPosition( rallyPoint, CMD_FROM_AI );
 				movedToRallyPoint = TRUE;

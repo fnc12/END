@@ -153,8 +153,7 @@ void NeutronMissileUpdate::projectileLaunchAtObjectOrPosition(const Object *vict
 	m_vel.zero();
 	if (launcher)
 	{
-		const PhysicsBehavior *phys = launcher->getPhysics();
-		if (phys)
+		if (const PhysicsBehavior *phys = launcher->getPhysics())
 			m_vel = *phys->getVelocity();
 	}
 

@@ -99,7 +99,8 @@ void FireWeaponWhenDeadBehavior::onDie( const DamageInfo *damageInfo )
 		return;
 
 
-	UpgradeMaskType activation, conflicting;
+	UpgradeMaskType activation;
+	UpgradeMaskType conflicting;
 	getUpgradeActivationMasks( activation, conflicting );
 
 	if( obj->getObjectCompletedUpgradeMask().testForAny( conflicting ) )

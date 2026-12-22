@@ -216,8 +216,7 @@ void SlowDeathBehavior::beginSlowDeath(const DamageInfo *damageInfo)
 		if (d->m_sinkRate && obj->isKindOf(KINDOF_INFANTRY))
 		{
 
-			Drawable *draw = getObject()->getDrawable();
-			if ( draw )
+			if (Drawable *draw = getObject()->getDrawable())
 			{
 				// this object sinks slowly after it dies so don't draw a
 				// floating shadow decal on the ground above it.
@@ -271,15 +270,13 @@ void SlowDeathBehavior::beginSlowDeath(const DamageInfo *damageInfo)
 			if( obj->isDisabledByType( DISABLED_HELD ) )
 			{
 				static NameKeyType key_SlavedUpdate = NAMEKEY( "SlavedUpdate" );
-				SlavedUpdate* slave = (SlavedUpdate*)obj->findUpdateModule( key_SlavedUpdate );
-				if( slave )
+				if (SlavedUpdate*slave = (SlavedUpdate*)obj->findUpdateModule( key_SlavedUpdate ))
 				{
 					slave->onSlaverDie( nullptr );
 				}
 			}
 
-			PhysicsBehavior* physics = obj->getPhysics();
-			if (physics)
+			if (PhysicsBehavior*physics = obj->getPhysics())
 			{
 				// make sure we are at least a bit above the ground
 				const Real MIN_ALTITUDE = 1.0f;
@@ -364,8 +361,7 @@ void SlowDeathBehavior::doPhaseStuff(SlowDeathPhaseType sdphase)
 		idx = GameLogicRandomValue(0, listSize-1);
 		const WeaponTemplateVec& v = d->m_weapons[sdphase];
 		DEBUG_ASSERTCRASH(idx>=0&&idx<v.size(),("bad idx"));
-		const WeaponTemplate* wt = v[idx];
-		if (wt)
+		if (const WeaponTemplate*wt = v[idx])
 		{
 			TheWeaponStore->createAndFireTempWeapon(wt, getObject(), getObject()->getPosition());
 		}
@@ -420,12 +416,10 @@ UpdateSleepTime SlowDeathBehavior::update()
 			}
 
 			// Here we want to make sure we die if we collide with a tree on the way down
-			PhysicsBehavior *phys = obj->getPhysics();
-			if ( phys )
+			if (PhysicsBehavior *phys = obj->getPhysics())
 			{
 				ObjectID treeID = phys->getLastCollidee();
-				Object *tree = TheGameLogic->findObjectByID( treeID );
-				if ( tree )
+				if (Object *tree = TheGameLogic->findObjectByID( treeID ))
 				{
 					if (tree->isKindOf( KINDOF_SHRUBBERY ) )
 					{
@@ -484,8 +478,7 @@ void SlowDeathBehavior::onDie( const DamageInfo *damageInfo )
 	if (!isDieApplicable(damageInfo))
 		return;
 
-	AIUpdateInterface *ai = obj->getAIUpdateInterface();
-	if (ai)
+	if (AIUpdateInterface *ai = obj->getAIUpdateInterface())
 	{
 		// has another AI already handled us. (hopefully another SlowDeathBehavior)
 		if (ai->isAiInDeadState())
@@ -500,8 +493,7 @@ void SlowDeathBehavior::onDie( const DamageInfo *damageInfo )
 	BehaviorModule** update = obj->getBehaviorModules();
 	for (; *update; ++update)
 	{
-		SlowDeathBehaviorInterface* sdu = (*update)->getSlowDeathBehaviorInterface();
-		if (sdu != nullptr && sdu->isDieApplicable(damageInfo))
+		if (SlowDeathBehaviorInterface*sdu = (*update)->getSlowDeathBehaviorInterface(); sdu != nullptr && sdu->isDieApplicable(damageInfo))
 		{
 			total += sdu->getProbabilityModifier( damageInfo );
 		}
@@ -514,8 +506,7 @@ void SlowDeathBehavior::onDie( const DamageInfo *damageInfo )
 
 	for (/* UpdateModuleInterface** */ update = obj->getBehaviorModules(); *update; ++update)
 	{
-		SlowDeathBehaviorInterface* sdu = (*update)->getSlowDeathBehaviorInterface();
-		if (sdu != nullptr && sdu->isDieApplicable(damageInfo))
+		if (SlowDeathBehaviorInterface*sdu = (*update)->getSlowDeathBehaviorInterface(); sdu != nullptr && sdu->isDieApplicable(damageInfo))
 		{
 			roll -= sdu->getProbabilityModifier( damageInfo );
 			if (roll <= 0)

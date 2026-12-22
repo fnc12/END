@@ -99,8 +99,7 @@ void DamDie::onDie( const DamageInfo *damageInfo )
 		return;
 
 	// enable all the water wave objects on the map
-	Object *obj;
-	for( obj = TheGameLogic->getFirstObject(); obj; obj = obj->getNextObject() )
+	for( Object *obj = TheGameLogic->getFirstObject(); obj; obj = obj->getNextObject() )
 	{
 
 		// only care about water waves

@@ -143,44 +143,44 @@ public:
 
 	// module methods
 	static Int getInterfaceMask() { return (MODULEINTERFACE_UPDATE) | (MODULEINTERFACE_DIE) | (MODULEINTERFACE_DAMAGE); }
-	virtual void onDelete() override;
-	virtual UpdateModuleInterface *getUpdate() override { return this; }
-	virtual DieModuleInterface *getDie() override { return this; }
-	virtual DamageModuleInterface *getDamage() override { return this; }
-	virtual SpawnBehaviorInterface* getSpawnBehaviorInterface() override { return this; }
+	void onDelete() override;
+	UpdateModuleInterface *getUpdate() override { return this; }
+	DieModuleInterface *getDie() override { return this; }
+	DamageModuleInterface *getDamage() override { return this; }
+	SpawnBehaviorInterface* getSpawnBehaviorInterface() override { return this; }
 
 	// update methods
-	virtual UpdateSleepTime update() override;
+	UpdateSleepTime update() override;
 
 	// die methods
-	virtual void onDie( const DamageInfo *damageInfo ) override;
+	void onDie( const DamageInfo *damageInfo ) override;
 	// A bookkeeping module (DieModuleDeathRule): every death reaches it, SWALLOWED included.
 	Bool appliesToDeath(const DamageInfo& damageInfo) const override;
 
 	// damage methods
-	virtual void onDamage( DamageInfo *damageInfo ) override;
-	virtual void onHealing( DamageInfo *damageInfo ) override { }
-	virtual void onBodyDamageStateChange( const DamageInfo* damageInfo,
+	void onDamage( DamageInfo *damageInfo ) override;
+	void onHealing( DamageInfo *damageInfo ) override { }
+	void onBodyDamageStateChange( const DamageInfo* damageInfo,
 																				BodyDamageType oldState,
 																				BodyDamageType newState) override { }
 
 	// SpawnBehaviorInterface methods
-	virtual Bool maySpawnSelfTaskAI( Real maxSelfTaskersRatio ) override;
-	virtual void onSpawnDeath( ObjectID deadSpawn, DamageInfo *damageInfo ) override;	///< Something we spawned and set up to tell us it died just died.
-	virtual Object* getClosestSlave( const Coord3D *pos ) override;
-	virtual void orderSlavesToAttackTarget( Object *target, Int maxShotsToFire, CommandSourceType cmdSource ) override;
-	virtual void orderSlavesToAttackPosition( const Coord3D *pos, Int maxShotsToFire, CommandSourceType cmdSource ) override;
-	virtual CanAttackResult getCanAnySlavesAttackSpecificTarget( AbleToAttackType attackType, const Object *target, CommandSourceType cmdSource ) override;
-	virtual CanAttackResult getCanAnySlavesUseWeaponAgainstTarget( AbleToAttackType attackType, const Object *victim, const Coord3D *pos, CommandSourceType cmdSource ) override;
-	virtual Bool canAnySlavesAttack() override;
-	virtual void orderSlavesToGoIdle( CommandSourceType cmdSource ) override;
-	virtual void orderSlavesDisabledUntil( DisabledType type, UnsignedInt frame ) override;
-	virtual void orderSlavesToClearDisabled( DisabledType type ) override;
-	virtual void giveSlavesStealthUpgrade( Bool grantStealth ) override;
-	virtual Bool areAllSlavesStealthed() const override;
-	virtual void revealSlaves() override;
-	virtual Bool doSlavesHaveFreedom() const override { return getSpawnBehaviorModuleData()->m_slavesHaveFreeWill; }
-	virtual Int getSlaveCount() const override { return m_spawnCount; }
+	Bool maySpawnSelfTaskAI( Real maxSelfTaskersRatio ) override;
+	void onSpawnDeath( ObjectID deadSpawn, DamageInfo *damageInfo ) override;	///< Something we spawned and set up to tell us it died just died.
+	Object* getClosestSlave( const Coord3D *pos ) override;
+	void orderSlavesToAttackTarget( Object *target, Int maxShotsToFire, CommandSourceType cmdSource ) override;
+	void orderSlavesToAttackPosition( const Coord3D *pos, Int maxShotsToFire, CommandSourceType cmdSource ) override;
+	CanAttackResult getCanAnySlavesAttackSpecificTarget( AbleToAttackType attackType, const Object *target, CommandSourceType cmdSource ) override;
+	CanAttackResult getCanAnySlavesUseWeaponAgainstTarget( AbleToAttackType attackType, const Object *victim, const Coord3D *pos, CommandSourceType cmdSource ) override;
+	Bool canAnySlavesAttack() override;
+	void orderSlavesToGoIdle( CommandSourceType cmdSource ) override;
+	void orderSlavesDisabledUntil( DisabledType type, UnsignedInt frame ) override;
+	void orderSlavesToClearDisabled( DisabledType type ) override;
+	void giveSlavesStealthUpgrade( Bool grantStealth ) override;
+	Bool areAllSlavesStealthed() const override;
+	void revealSlaves() override;
+	Bool doSlavesHaveFreedom() const override { return getSpawnBehaviorModuleData()->m_slavesHaveFreeWill; }
+	Int getSlaveCount() const override { return m_spawnCount; }
 
 	// **********************************************************************************************
 	// our own methods

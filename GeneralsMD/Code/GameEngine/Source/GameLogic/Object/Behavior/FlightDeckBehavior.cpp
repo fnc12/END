@@ -70,8 +70,7 @@ void FlightDeckBehaviorModuleData::parseRunwayStrip( INI* ini, void *instance, v
 {
 	AsciiString *runwayNames = (AsciiString*)store;
 
-	const char *token = ini->getNextTokenOrNull();
-	if( token )
+	if (const char *token = ini->getNextTokenOrNull())
 	{
 		runwayNames[ RUNWAY_START_BONE ].format( token );
 		token = ini->getNextTokenOrNull();
@@ -299,8 +298,7 @@ void FlightDeckBehavior::purgeDead()
 	{
 		if (it->m_objectInSpace != INVALID_ID)
 		{
-			Object* obj = TheGameLogic->findObjectByID(it->m_objectInSpace);
-			if (obj == nullptr || obj->isEffectivelyDead())
+			if (Object*obj = TheGameLogic->findObjectByID(it->m_objectInSpace); obj == nullptr || obj->isEffectivelyDead())
 			{
 				it->m_objectInSpace = INVALID_ID;
 			}
@@ -312,16 +310,14 @@ void FlightDeckBehavior::purgeDead()
 		{
 			if (it->m_inUseByForTakeoff != INVALID_ID)
 			{
-				Object* obj = TheGameLogic->findObjectByID(it->m_inUseByForTakeoff);
-				if (obj == nullptr || obj->isEffectivelyDead())
+				if (Object*obj = TheGameLogic->findObjectByID(it->m_inUseByForTakeoff); obj == nullptr || obj->isEffectivelyDead())
 				{
 					it->m_inUseByForTakeoff = INVALID_ID;
 				}
 			}
 			if (it->m_inUseByForLanding != INVALID_ID)
 			{
-				Object* obj = TheGameLogic->findObjectByID(it->m_inUseByForLanding);
-				if (obj == nullptr || obj->isEffectivelyDead())
+				if (Object*obj = TheGameLogic->findObjectByID(it->m_inUseByForLanding); obj == nullptr || obj->isEffectivelyDead())
 				{
 					it->m_inUseByForLanding = INVALID_ID;
 				}
@@ -442,8 +438,7 @@ Bool FlightDeckBehavior::hasAvailableSpaceFor(const ThingTemplate* thing) const
 		// since this is const, and we can't purge the dead safely, just peek and see if we have a dead thing.
 		if (id != INVALID_ID)
 		{
-			Object* obj = TheGameLogic->findObjectByID(id);
-			if (obj == nullptr || obj->isEffectivelyDead())
+			if (Object*obj = TheGameLogic->findObjectByID(id); obj == nullptr || obj->isEffectivelyDead())
 			{
 				id = INVALID_ID;
 			}
@@ -482,8 +477,7 @@ Bool FlightDeckBehavior::reserveSpace(ObjectID id, Real parkingOffset, ParkingPl
 
 	if( d->m_landingDeckHeightOffset )
 	{
-		Object *obj = TheGameLogic->findObjectByID( id );
-		if( obj )
+		if (Object *obj = TheGameLogic->findObjectByID( id ))
 		{
 			obj->setStatus( MAKE_OBJECT_STATUS_MASK( OBJECT_STATUS_DECK_HEIGHT_OFFSET ) );
 		}
@@ -591,8 +585,7 @@ void FlightDeckBehavior::releaseSpace(ObjectID id)
 		}
 	}
 
-	Object *obj = TheGameLogic->findObjectByID( id );
-	if( obj )
+	if (Object *obj = TheGameLogic->findObjectByID( id ))
 	{
 		obj->clearStatus( MAKE_OBJECT_STATUS_MASK( OBJECT_STATUS_DECK_HEIGHT_OFFSET ) );
 	}
@@ -777,8 +770,7 @@ Bool FlightDeckBehavior::isAbleToGiveUpParkingSpace( Object *jet )
 		return TRUE;
 	}
 
-	JetAIUpdate *ai = (JetAIUpdate*)jet->getAI();
-	if( ai )
+	if (JetAIUpdate *ai = (JetAIUpdate*)jet->getAI())
 	{
 		//If I'm not idle, I'm certainly not parked. But I could be on route to park in my space!
 		if( !ai->isIdle() && !ai->isTaxiingToParking() )
@@ -839,8 +831,7 @@ Bool FlightDeckBehavior::isInPositionToTakeoff( const Object &jet ) const
 //-------------------------------------------------------------------------------------------------
 Bool FlightDeckBehavior::isAbleToMoveForward( const Object &jet ) const
 {
-	JetAIUpdate *jetAI = (JetAIUpdate*)jet.getAI();
-	if( jetAI && !jet.isAirborneTarget() )
+	if (JetAIUpdate *jetAI = (JetAIUpdate*)jet.getAI(); jetAI && !jet.isAirborneTarget())
 	{
 		//We're not airborne.
 		if( jetAI->isIdle() )
@@ -1148,8 +1139,7 @@ UpdateSleepTime FlightDeckBehavior::update()
 		Bool complete[ MAX_RUNWAYS ] = { FALSE, FALSE };
 		for( std::vector<FlightDeckInfo>::iterator it = m_spaces.begin(); it != m_spaces.end(); it++, spaceID++ )
 		{
-			Object *nonIdleJet = TheGameLogic->findObjectByID( it->m_objectInSpace );
-			if( !nonIdleJet || isAbleToGiveUpParkingSpace( nonIdleJet ) )
+			if (Object *nonIdleJet = TheGameLogic->findObjectByID( it->m_objectInSpace ); !nonIdleJet || isAbleToGiveUpParkingSpace( nonIdleJet ))
 			{
 				//Either we don't have a jet, or the jet is busy (meaning it's not parked there). When a jet
 				//isn't in his spot, we will look for jets behind him to move up to take up his spot.
@@ -1172,8 +1162,7 @@ UpdateSleepTime FlightDeckBehavior::update()
 					}
 
 					//Now we have the correct runway. Check if that spot has an idle plane in it!
-					Object *parkedJet = TheGameLogic->findObjectByID( tempIt->m_objectInSpace );
-					if( parkedJet && isAbleToMoveForward( *parkedJet ) )
+					if (Object *parkedJet = TheGameLogic->findObjectByID( tempIt->m_objectInSpace ); parkedJet && isAbleToMoveForward( *parkedJet ))
 					{
 						//We have found the best candidate to replace our empty space. Now handle assignment swap.
 						it->m_objectInSpace = parkedJet->getID();
@@ -1256,8 +1245,7 @@ UpdateSleepTime FlightDeckBehavior::update()
 	//Check for timer expiry -- are we allowed to launch the next wave yet?
 	for( int i = 0; i < data->m_numCols; i++ )
 	{
-		Object *jet = TheGameLogic->findObjectByID( m_spaces[ i ].m_objectInSpace );
-		if( jet && !isAbleToGiveUpParkingSpace( jet ) && isInPositionToTakeoff( *jet ) && hasTakeoffOrders() )
+		if (Object *jet = TheGameLogic->findObjectByID( m_spaces[ i ].m_objectInSpace ); jet && !isAbleToGiveUpParkingSpace( jet ) && isInPositionToTakeoff( *jet ) && hasTakeoffOrders())
 		{
 			if( m_nextLaunchWaveFrame[ i ] <= now )
 			{
@@ -1277,8 +1265,7 @@ UpdateSleepTime FlightDeckBehavior::update()
 				//Handle launching the wave of fighters.
 				if( m_rampUp[ i ] && m_rampUpFrame[ i ] <= now )
 				{
-					AIUpdateInterface *jetAI = jet->getAI();
-					if( jetAI )
+					if (AIUpdateInterface *jetAI = jet->getAI())
 					{
 						propagateOrderToSpecificPlane( jet );
 						m_nextLaunchWaveFrame[ i ] = now + data->m_launchWaveFrames;
@@ -1377,8 +1364,7 @@ void FlightDeckBehavior::exitObjectViaDoor( Object *newObj, ExitDoorType exitDoo
 	newObj->setOrientation( m_runways[ ppi->m_runway ].m_startOrient );
 	TheAI->pathfinder()->addObjectToPathfindMap( newObj );
 
-	AIUpdateInterface  *ai = newObj->getAIUpdateInterface();
-	if( ai )
+	if (AIUpdateInterface  *ai = newObj->getAIUpdateInterface())
 	{
 		std::vector<Coord3D> exitPath;
 		//Doesn't matter what we push in now, the JetOrHeliTaxiState::onEnter() will nuke it
@@ -1454,8 +1440,7 @@ void FlightDeckBehavior::propagateOrdersToPlanes()
 	{
 		if( it->m_objectInSpace != INVALID_ID )
 		{
-			Object *jet = TheGameLogic->findObjectByID( it->m_objectInSpace );
-			if( jet && isAbleToGiveUpParkingSpace( jet ) )
+			if (Object *jet = TheGameLogic->findObjectByID( it->m_objectInSpace ); jet && isAbleToGiveUpParkingSpace( jet ))
 			{
 				propagateOrderToSpecificPlane( jet );
 			}
@@ -1501,8 +1486,7 @@ void FlightDeckBehavior::propagateOrderToSpecificPlane( Object *jet )
 {
 	if( jet )
 	{
-		AIUpdateInterface *ai = jet->getAI();
-		if( ai )
+		if (AIUpdateInterface *ai = jet->getAI())
 		{
 			Object *target = TheGameLogic->findObjectByID( m_designatedTarget );
 			switch( m_designatedCommand )
