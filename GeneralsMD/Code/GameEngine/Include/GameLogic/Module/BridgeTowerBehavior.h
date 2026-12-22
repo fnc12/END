@@ -38,57 +38,59 @@
 
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
-class BridgeTowerBehaviorInterface
-{
+class BridgeTowerBehaviorInterface {
 
-public:
-
-	virtual void setBridge( Object *bridge ) = 0;
-	virtual ObjectID getBridgeID() = 0;
-	virtual void setTowerType( BridgeTowerType type ) = 0;
-
+  public:
+    virtual void setBridge(Object* bridge) = 0;
+    virtual ObjectID getBridgeID() = 0;
+    virtual void setTowerType(BridgeTowerType type) = 0;
 };
 
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
 class BridgeTowerBehavior : public BehaviorModule,
-														public BridgeTowerBehaviorInterface,
-														public DieModuleInterface,
-														public DamageModuleInterface
-{
+                            public BridgeTowerBehaviorInterface,
+                            public DieModuleInterface,
+                            public DamageModuleInterface {
 
-	MAKE_STANDARD_MODULE_MACRO( BridgeTowerBehavior );
-	MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE( BridgeTowerBehavior, "BridgeTowerBehavior" )
+    MAKE_STANDARD_MODULE_MACRO(BridgeTowerBehavior);
+    MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(BridgeTowerBehavior, "BridgeTowerBehavior")
 
-public:
+  public:
+    BridgeTowerBehavior(Thing* thing, const ModuleData* moduleData);
+    // virtual destructor prototype provided by memory pool declaration
 
-	BridgeTowerBehavior( Thing *thing, const ModuleData* moduleData );
-	// virtual destructor prototype provided by memory pool declaration
+    static Int getInterfaceMask() {
+        return (MODULEINTERFACE_DAMAGE) | (MODULEINTERFACE_DIE);
+    }
+    BridgeTowerBehaviorInterface* getBridgeTowerBehaviorInterface() override {
+        return this;
+    }
 
-	static Int getInterfaceMask() { return (MODULEINTERFACE_DAMAGE) | (MODULEINTERFACE_DIE); }
-	virtual BridgeTowerBehaviorInterface* getBridgeTowerBehaviorInterface() override { return this; }
+    void setBridge(Object* bridge) override;
+    ObjectID getBridgeID() override;
+    void setTowerType(BridgeTowerType type) override;
 
-	virtual void setBridge( Object *bridge ) override;
-	virtual ObjectID getBridgeID() override;
-	virtual void setTowerType( BridgeTowerType type ) override;
+    static BridgeTowerBehaviorInterface* getBridgeTowerBehaviorInterfaceFromObject(Object* obj);
 
-	static BridgeTowerBehaviorInterface *getBridgeTowerBehaviorInterfaceFromObject( Object *obj );
+    // Damage methods
+    DamageModuleInterface* getDamage() override {
+        return this;
+    }
+    void onDamage(DamageInfo* damageInfo) override;
+    void onHealing(DamageInfo* damageInfo) override;
+    void
+    onBodyDamageStateChange(const DamageInfo* damageInfo, BodyDamageType oldState, BodyDamageType newState) override;
 
-	// Damage methods
-	virtual DamageModuleInterface* getDamage() override { return this; }
-	virtual void onDamage( DamageInfo *damageInfo ) override;
-	virtual void onHealing( DamageInfo *damageInfo ) override;
-	virtual void onBodyDamageStateChange( const DamageInfo* damageInfo,
-																				BodyDamageType oldState,
-																				BodyDamageType newState ) override;
+    // Die methods
+    DieModuleInterface* getDie() override {
+        return this;
+    }
+    void onDie(const DamageInfo* damageInfo) override;
+    // A bookkeeping module (DieModuleDeathRule): every death reaches it, SWALLOWED included.
+    Bool appliesToDeath(const DamageInfo& damageInfo) const override;
 
-	// Die methods
-	virtual DieModuleInterface* getDie() override { return this; }
-	virtual void onDie( const DamageInfo *damageInfo ) override;
-
-protected:
-
-	ObjectID m_bridgeID;					///< the bridge we're a part of
-	BridgeTowerType m_type;				///< type of tower (positioning) we are
-
+  protected:
+    ObjectID m_bridgeID;  ///< the bridge we're a part of
+    BridgeTowerType m_type;  ///< type of tower (positioning) we are
 };

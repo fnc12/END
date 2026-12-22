@@ -59,7 +59,7 @@
 
 // PUBLIC /////////////////////////////////////////////////////////////////////////////////////////
 
-// END @refactor fnc12 16/12/2026 std::array, not a C array.
+// Std::array, not a C array.
 static const std::array<ModelConditionFlagType, DOOR_COUNT_MAX> theOpeningFlags = {MODELCONDITION_DOOR_1_OPENING,
                                                                                    MODELCONDITION_DOOR_2_OPENING,
                                                                                    MODELCONDITION_DOOR_3_OPENING,
@@ -93,7 +93,7 @@ ProductionUpdateModuleData::ProductionUpdateModuleData() {
     m_doorClosingTime = 0;
     m_constructionCompleteDuration = 0;
     m_quantityModifiers.clear();
-    // END @feature fnc12 16/12/2026 A factory's queue is limited by money only (owner, 16/12/2026; each entry is paid
+    // A factory's queue is limited by money only (owner, 16/12/2026; each entry is paid
     // for when it is queued, as EA did). EA's 9 entries are gone: the default is only a guard against garbage orders
     // from the network or a replay, the most a save holds (xfer writes the queue's length as an UnsignedShort). Objects
     // whose INI sets MaxQueueEntries (1 or 2 in the retail data, for their upgrades) keep their limit.
@@ -361,8 +361,7 @@ Bool ProductionUpdate::queueCreateUnit(const ThingTemplate* unitType, Production
     for (BehaviorModule** i = getObject()->getBehaviorModules(); *i; ++i) {
         if ((pp = (*i)->getParkingPlaceBehaviorInterface()) != nullptr) {
             if (pp->shouldReserveDoorWhenQueued(unitType)) {
-                ExitInterface* exitInterface = getObject()->getObjectExitInterface();
-                if (exitInterface) {
+                if (ExitInterface* exitInterface = getObject()->getObjectExitInterface()) {
                     exitDoor = exitInterface->reserveDoorForExit(unitType, nullptr);
                 }
                 if (exitDoor == DOOR_NONE_AVAILABLE) {
@@ -395,8 +394,8 @@ Bool ProductionUpdate::queueCreateUnit(const ThingTemplate* unitType, Production
     for (std::vector<QuantityModifier>::const_iterator it = data->m_quantityModifiers.begin();
          it != data->m_quantityModifiers.end();
          ++it) {
-        const ThingTemplate* productionTemplate = TheThingFactory->findTemplate(it->m_templateName);
-        if (productionTemplate && productionTemplate->isEquivalentTo(unitType)) {
+        if (const ThingTemplate* productionTemplate = TheThingFactory->findTemplate(it->m_templateName);
+            productionTemplate && productionTemplate->isEquivalentTo(unitType)) {
             production->m_productionQuantityTotal = it->m_quantity;
             break;
         }
@@ -832,13 +831,12 @@ UpdateSleepTime ProductionUpdate::update() {
 
             //Also mark the UI dirty -- incase object with upgrade cameo is selected.
             Drawable* draw = TheInGameUI->getFirstSelectedDrawable();
-            Object* selectedObject = draw ? draw->getObject() : nullptr;
-            if (selectedObject) {
+            if (Object* selectedObject = draw ? draw->getObject() : nullptr) {
                 const ThingTemplate* thing = selectedObject->getTemplate();
                 for (Int i = 0; i < MAX_UPGRADE_CAMEO_UPGRADES; i++) {
                     AsciiString upgradeName = thing->getUpgradeCameoName(i);
-                    const UpgradeTemplate* testUpgrade = TheUpgradeCenter->findUpgrade(upgradeName);
-                    if (testUpgrade == upgrade) {
+                    if (const UpgradeTemplate* testUpgrade = TheUpgradeCenter->findUpgrade(upgradeName);
+                        testUpgrade == upgrade) {
                         //Our selected object has the upgrade
                         TheControlBar->markUIDirty();
                         break;
@@ -881,8 +879,7 @@ void ProductionUpdate::addToProductionQueue(ProductionEntry* production) {
     ++m_productionCount;
 
     // when something is in the queue ... we are in the actively constructing state
-    Drawable* draw = getObject()->getDrawable();
-    if (draw) {
+    if (Drawable* draw = getObject()->getDrawable()) {
         ModelConditionFlags condition = draw->getModelConditionFlags();
 
         if (condition.test(MODELCONDITION_ACTIVELY_CONSTRUCTING) == FALSE) {
@@ -898,8 +895,7 @@ void ProductionUpdate::addToProductionQueue(ProductionEntry* production) {
 //-------------------------------------------------------------------------------------------------
 void ProductionUpdate::removeFromProductionQueue(ProductionEntry* production) {
     if (production->m_type == PRODUCTION_UNIT && production->m_exitDoor != DOOR_NONE_AVAILABLE) {
-        ExitInterface* exitInterface = getObject()->getObjectExitInterface();
-        if (exitInterface) {
+        if (ExitInterface* exitInterface = getObject()->getObjectExitInterface()) {
             exitInterface->unreserveDoorForExit(production->m_exitDoor);
         }
     }
@@ -922,8 +918,7 @@ void ProductionUpdate::removeFromProductionQueue(ProductionEntry* production) {
     --m_productionCount;
 
     // when we go back to zero things in our queue, we clear the constructing state
-    Drawable* draw = getObject()->getDrawable();
-    if (draw) {
+    if (Drawable* draw = getObject()->getDrawable()) {
         ModelConditionFlags condition = draw->getModelConditionFlags();
 
         if (m_productionCount == 0 && condition.test(MODELCONDITION_ACTIVELY_CONSTRUCTING) == TRUE) {
@@ -1042,6 +1037,11 @@ UnsignedInt ProductionUpdate::countUnitTypeInQueue(const ThingTemplate* unitType
     }
 
     return count;
+}
+
+// ------------------------------------------------------------------------------------------------
+Bool ProductionUpdate::appliesToDeath(const DamageInfo& /*damageInfo*/) const {
+    return true;
 }
 
 // ------------------------------------------------------------------------------------------------

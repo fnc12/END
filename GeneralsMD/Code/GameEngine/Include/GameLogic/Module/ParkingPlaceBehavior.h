@@ -35,182 +35,197 @@
 #include "GameLogic/Module/UpdateModule.h"
 
 //-------------------------------------------------------------------------------------------------
-class ParkingPlaceBehaviorModuleData : public UpdateModuleData
-{
-public:
-	//UnsignedInt		m_framesForFullHeal;
-	Real					m_healAmount;
-//	Real					m_extraHealAmount4Helicopters;
-	Int						m_numRows;
-	Int						m_numCols;
-	Real					m_approachHeight;
-	Real					m_landingDeckHeightOffset;
-	Bool					m_hasRunways;			// if true, each col has a runway in front of it
-	Bool					m_parkInHangars;	// if true, park at the hangar production spot, not the "real" parking place
+class ParkingPlaceBehaviorModuleData : public UpdateModuleData {
+  public:
+    //UnsignedInt		m_framesForFullHeal;
+    Real m_healAmount;
+    //	Real					m_extraHealAmount4Helicopters;
+    Int m_numRows;
+    Int m_numCols;
+    Real m_approachHeight;
+    Real m_landingDeckHeightOffset;
+    Bool m_hasRunways;  // if true, each col has a runway in front of it
+    Bool m_parkInHangars;  // if true, park at the hangar production spot, not the "real" parking place
 
-	ParkingPlaceBehaviorModuleData()
-	{
-		//m_framesForFullHeal = 0;
-		m_healAmount = 0;
-//    m_extraHealAmount4Helicopters = 0;
-		m_numRows = 0;
-		m_numCols = 0;
-		m_approachHeight = 0.0f;
-		m_landingDeckHeightOffset = 0.0f;
-		m_hasRunways = false;
-		m_parkInHangars = false;
-	}
+    ParkingPlaceBehaviorModuleData() {
+        //m_framesForFullHeal = 0;
+        m_healAmount = 0;
+        //    m_extraHealAmount4Helicopters = 0;
+        m_numRows = 0;
+        m_numCols = 0;
+        m_approachHeight = 0.0f;
+        m_landingDeckHeightOffset = 0.0f;
+        m_hasRunways = false;
+        m_parkInHangars = false;
+    }
 
-	static void buildFieldParse(MultiIniFieldParse& p)
-	{
-		UpdateModuleData::buildFieldParse(p);
+    static void buildFieldParse(MultiIniFieldParse& p) {
+        UpdateModuleData::buildFieldParse(p);
 
-		static const FieldParse dataFieldParse[] =
-		{
-			{ "NumRows",						     INI::parseInt,	 nullptr, offsetof( ParkingPlaceBehaviorModuleData, m_numRows ) },
-			{ "NumCols",						     INI::parseInt,	 nullptr, offsetof( ParkingPlaceBehaviorModuleData, m_numCols ) },
-			{ "ApproachHeight",			     INI::parseReal, nullptr, offsetof( ParkingPlaceBehaviorModuleData, m_approachHeight ) },
-			{ "LandingDeckHeightOffset", INI::parseReal, nullptr, offsetof( ParkingPlaceBehaviorModuleData, m_landingDeckHeightOffset ) },
-			{ "HasRunways",					     INI::parseBool, nullptr, offsetof( ParkingPlaceBehaviorModuleData, m_hasRunways ) },
-			{ "ParkInHangars",			     INI::parseBool, nullptr, offsetof( ParkingPlaceBehaviorModuleData, m_parkInHangars ) },
-			{ "HealAmountPerSecond",     INI::parseReal, nullptr, offsetof( ParkingPlaceBehaviorModuleData, m_healAmount ) },
-//			{ "ExtraHealAmount4Helicopters",  INI::parseReal, nullptr, offsetof( ParkingPlaceBehaviorModuleData, m_extraHealAmount4Helicopters ) },
+        static const FieldParse dataFieldParse[] = {
+            {"NumRows", INI::parseInt, nullptr, offsetof(ParkingPlaceBehaviorModuleData, m_numRows)},
+            {"NumCols", INI::parseInt, nullptr, offsetof(ParkingPlaceBehaviorModuleData, m_numCols)},
+            {"ApproachHeight", INI::parseReal, nullptr, offsetof(ParkingPlaceBehaviorModuleData, m_approachHeight)},
+            {"LandingDeckHeightOffset",
+             INI::parseReal,
+             nullptr,
+             offsetof(ParkingPlaceBehaviorModuleData, m_landingDeckHeightOffset)},
+            {"HasRunways", INI::parseBool, nullptr, offsetof(ParkingPlaceBehaviorModuleData, m_hasRunways)},
+            {"ParkInHangars", INI::parseBool, nullptr, offsetof(ParkingPlaceBehaviorModuleData, m_parkInHangars)},
+            {"HealAmountPerSecond", INI::parseReal, nullptr, offsetof(ParkingPlaceBehaviorModuleData, m_healAmount)},
+            //			{ "ExtraHealAmount4Helicopters",  INI::parseReal, nullptr, offsetof( ParkingPlaceBehaviorModuleData, m_extraHealAmount4Helicopters ) },
 
+            //{ "TimeForFullHeal",	INI::parseDurationUnsignedInt,	nullptr, offsetof( ParkingPlaceBehaviorModuleData, m_framesForFullHeal ) },
+            {nullptr, nullptr, nullptr, 0}};
+        p.add(dataFieldParse);
+    }
 
-
-			//{ "TimeForFullHeal",	INI::parseDurationUnsignedInt,	nullptr, offsetof( ParkingPlaceBehaviorModuleData, m_framesForFullHeal ) },
-			{ nullptr, nullptr, nullptr, 0 }
-		};
-		p.add(dataFieldParse);
-	}
-
-private:
-
+  private:
 };
 
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
 class ParkingPlaceBehavior : public UpdateModule,
-														 public DieModuleInterface,
-														 public ParkingPlaceBehaviorInterface,
-														 public ExitInterface
-{
+                             public DieModuleInterface,
+                             public ParkingPlaceBehaviorInterface,
+                             public ExitInterface {
 
-	MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE( ParkingPlaceBehavior, "ParkingPlaceBehavior" )
-	MAKE_STANDARD_MODULE_MACRO_WITH_MODULE_DATA( ParkingPlaceBehavior, ParkingPlaceBehaviorModuleData )
+    MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(ParkingPlaceBehavior, "ParkingPlaceBehavior")
+    MAKE_STANDARD_MODULE_MACRO_WITH_MODULE_DATA(ParkingPlaceBehavior, ParkingPlaceBehaviorModuleData)
 
-public:
+  public:
+    ParkingPlaceBehavior(Thing* thing, const ModuleData* moduleData);
+    // virtual destructor prototype provided by memory pool declaration
 
-	ParkingPlaceBehavior( Thing *thing, const ModuleData* moduleData );
-	// virtual destructor prototype provided by memory pool declaration
+    static Int getInterfaceMask() {
+        return UpdateModule::getInterfaceMask() | (MODULEINTERFACE_DIE);
+    }
 
-	static Int getInterfaceMask() { return UpdateModule::getInterfaceMask() | (MODULEINTERFACE_DIE); }
+    // BehaviorModule
+    DieModuleInterface* getDie() override {
+        return this;
+    }
+    ParkingPlaceBehaviorInterface* getParkingPlaceBehaviorInterface() override {
+        return this;
+    }
+    ExitInterface* getUpdateExitInterface() override {
+        return this;
+    }
 
-	// BehaviorModule
-	virtual DieModuleInterface *getDie() override { return this; }
-	virtual ParkingPlaceBehaviorInterface* getParkingPlaceBehaviorInterface() override { return this; }
-	virtual ExitInterface* getUpdateExitInterface() override { return this; }
+    // ExitInterface
+    Bool isExitBusy() const override {
+        return FALSE;
+    }  ///< Contain style exiters are getting the ability to space out exits, so ask this before reserveDoor as a kind of no-commitment check.
+    ExitDoorType reserveDoorForExit(const ThingTemplate* objType, Object* specificObject) override;
+    void exitObjectViaDoor(Object* newObj, ExitDoorType exitDoor) override;
+    void unreserveDoorForExit(ExitDoorType exitDoor) override;
+    void exitObjectByBudding(Object* newObj, Object* budHost) override {
+        return;
+    }
 
-	// ExitInterface
-	virtual Bool isExitBusy() const override {return FALSE;}	///< Contain style exiters are getting the ability to space out exits, so ask this before reserveDoor as a kind of no-commitment check.
-	virtual ExitDoorType reserveDoorForExit( const ThingTemplate* objType, Object *specificObject ) override;
-	virtual void exitObjectViaDoor( Object *newObj, ExitDoorType exitDoor ) override;
-	virtual void unreserveDoorForExit( ExitDoorType exitDoor ) override;
-	virtual void exitObjectByBudding( Object *newObj, Object *budHost ) override { return; }
+    Bool getExitPosition(Coord3D& rallyPoint) const override;
+    Bool getNaturalRallyPoint(Coord3D& rallyPoint, Bool offset = TRUE) const override;
+    void setRallyPoint(const Coord3D* pos) override;  ///< define a "rally point" for units to move towards
+    const Coord3D* getRallyPoint() const override;  ///< define a "rally point" for units to move towards
 
-	virtual Bool getExitPosition( Coord3D& rallyPoint ) const override;
-	virtual Bool getNaturalRallyPoint( Coord3D& rallyPoint, Bool offset = TRUE ) const override;
-	virtual void setRallyPoint( const Coord3D *pos ) override;			///< define a "rally point" for units to move towards
-	virtual const Coord3D *getRallyPoint() const override;			///< define a "rally point" for units to move towards
+    // UpdateModule
+    UpdateSleepTime update() override;
 
-	// UpdateModule
-	virtual UpdateSleepTime update() override;
+    // DieModule
+    void onDie(const DamageInfo* damageInfo) override;
+    // A bookkeeping module (DieModuleDeathRule): every death reaches it, SWALLOWED included.
+    Bool appliesToDeath(const DamageInfo& damageInfo) const override;
 
-	// DieModule
-	virtual void onDie( const DamageInfo *damageInfo ) override;
+    // ParkingPlaceBehaviorInterface
+    Bool shouldReserveDoorWhenQueued(const ThingTemplate* thing) const override;
+    Bool hasAvailableSpaceFor(const ThingTemplate* thing) const override;
+    Bool hasReservedSpace(ObjectID id) const override;
+    Int getSpaceIndex(ObjectID id) const override;
+    Bool reserveSpace(ObjectID id, Real parkingOffset, PPInfo* info) override;
+    void releaseSpace(ObjectID id) override;
+    Bool reserveRunway(ObjectID id, Bool forLanding) override;
+    void releaseRunway(ObjectID id) override;
+    void calcPPInfo(ObjectID id, PPInfo* info) override;
+    Int getRunwayIndex(ObjectID id) override;
+    Int getRunwayCount() const override {
+        return m_runways.size();
+    }
+    ObjectID getRunwayReservation(Int r, RunwayReservationType type) override;
+    void transferRunwayReservationToNextInLineForTakeoff(ObjectID id) override;
+    Real getApproachHeight() const override {
+        return getParkingPlaceBehaviorModuleData()->m_approachHeight;
+    }
+    Real getLandingDeckHeightOffset() const override {
+        return getParkingPlaceBehaviorModuleData()->m_landingDeckHeightOffset;
+    }
+    void setHealee(Object* healee, Bool add) override;
+    void killAllParkedUnits() override;
+    void defectAllParkedUnits(Team* newTeam, UnsignedInt detectionTime) override;
+    Bool
+    calcBestParkingAssignment(ObjectID id, Coord3D* pos, Int* oldIndex = nullptr, Int* newIndex = nullptr) override {
+        return FALSE;
+    }
+    const std::vector<Coord3D>* getTaxiLocations(ObjectID id) const override {
+        return nullptr;
+    }
+    const std::vector<Coord3D>* getCreationLocations(ObjectID id) const override {
+        return nullptr;
+    }
 
-	// ParkingPlaceBehaviorInterface
-	virtual Bool shouldReserveDoorWhenQueued(const ThingTemplate* thing) const override;
-	virtual Bool hasAvailableSpaceFor(const ThingTemplate* thing) const override;
-	virtual Bool hasReservedSpace(ObjectID id) const override;
-	virtual Int  getSpaceIndex( ObjectID id ) const override;
-	virtual Bool reserveSpace(ObjectID id, Real parkingOffset, PPInfo* info) override;
-	virtual void releaseSpace(ObjectID id) override;
-	virtual Bool reserveRunway(ObjectID id, Bool forLanding) override;
-	virtual void releaseRunway(ObjectID id) override;
-	virtual void calcPPInfo( ObjectID id, PPInfo *info ) override;
-	virtual Int getRunwayIndex(ObjectID id) override;
-	virtual Int getRunwayCount() const override { return m_runways.size(); }
-	virtual ObjectID getRunwayReservation( Int r, RunwayReservationType type ) override;
-	virtual void transferRunwayReservationToNextInLineForTakeoff(ObjectID id) override;
-	virtual Real getApproachHeight() const override { return getParkingPlaceBehaviorModuleData()->m_approachHeight; }
-	virtual Real getLandingDeckHeightOffset() const override { return getParkingPlaceBehaviorModuleData()->m_landingDeckHeightOffset; }
-	virtual void setHealee(Object* healee, Bool add) override;
-	virtual void killAllParkedUnits() override;
-	virtual void defectAllParkedUnits(Team* newTeam, UnsignedInt detectionTime) override;
-	virtual Bool calcBestParkingAssignment( ObjectID id, Coord3D *pos, Int *oldIndex = nullptr, Int *newIndex = nullptr ) override { return FALSE; }
-	virtual const std::vector<Coord3D>* getTaxiLocations( ObjectID id ) const override { return nullptr; }
-	virtual const std::vector<Coord3D>* getCreationLocations( ObjectID id ) const override { return nullptr; }
+  private:
+    struct ParkingPlaceInfo {
+        Coord3D m_hangarStart;
+        Real m_hangarStartOrient;
+        Coord3D m_location;
+        Coord3D m_prep;
+        Real m_orientation;
+        Int m_runway;
+        ExitDoorType m_door;
+        ObjectID m_objectInSpace;
+        Bool m_reservedForExit;
+        Bool m_postponedRunwayReservationForTakeoff;
 
-private:
+        ParkingPlaceInfo() {
+            m_hangarStart.zero();
+            m_hangarStartOrient = 0;
+            m_location.zero();
+            m_prep.zero();
+            m_orientation = 0;
+            m_runway = 0;
+            m_door = DOOR_NONE_AVAILABLE;
+            m_objectInSpace = INVALID_ID;
+            m_reservedForExit = false;
+            m_postponedRunwayReservationForTakeoff = false;
+        }
+    };
 
-	struct ParkingPlaceInfo
-	{
-		Coord3D      m_hangarStart;
-		Real         m_hangarStartOrient;
-		Coord3D      m_location;
-		Coord3D      m_prep;
-		Real         m_orientation;
-		Int          m_runway;
-		ExitDoorType m_door;
-		ObjectID     m_objectInSpace;
-		Bool         m_reservedForExit;
-		Bool         m_postponedRunwayReservationForTakeoff;
+    struct RunwayInfo {
+        Coord3D m_start;
+        Coord3D m_end;
+        ObjectID m_inUseBy;
+        ObjectID m_nextInLineForTakeoff;
+        Bool m_wasInLine;
+    };
 
-		ParkingPlaceInfo()
-		{
-			m_hangarStart.zero();
-			m_hangarStartOrient = 0;
-			m_location.zero();
-			m_prep.zero();
-			m_orientation = 0;
-			m_runway = 0;
-			m_door = DOOR_NONE_AVAILABLE;
-			m_objectInSpace = INVALID_ID;
-			m_reservedForExit = false;
-			m_postponedRunwayReservationForTakeoff = false;
-		}
-	};
+    struct HealingInfo {
+        ObjectID m_gettingHealedID;
+        UnsignedInt m_healStartFrame;
+    };
 
-	struct RunwayInfo
-	{
-		Coord3D		m_start;
-		Coord3D		m_end;
-		ObjectID	m_inUseBy;
-		ObjectID	m_nextInLineForTakeoff;
-		Bool			m_wasInLine;
-	};
+    std::vector<ParkingPlaceInfo> m_spaces;
+    std::vector<RunwayInfo> m_runways;
+    std::list<HealingInfo> m_healing;  // note, this list can vary in size, and be larger than the parking space count
+    UnsignedInt m_nextHealFrame;
+    Bool m_gotInfo;
 
-	struct HealingInfo
-	{
-		ObjectID		m_gettingHealedID;
-		UnsignedInt	m_healStartFrame;
-	};
+    Bool postponeRunwayReservation(UnsignedInt spaceIndex, Bool forLanding);
+    void buildInfo();
+    void purgeDead();
+    void resetWakeFrame();
 
-	std::vector<ParkingPlaceInfo>	m_spaces;
-	std::vector<RunwayInfo>				m_runways;
-	std::list<HealingInfo>				m_healing;	// note, this list can vary in size, and be larger than the parking space count
-	UnsignedInt										m_nextHealFrame;
-	Bool													m_gotInfo;
+    ParkingPlaceInfo* findPPI(ObjectID id);
+    ParkingPlaceInfo* findEmptyPPI();
 
-	Bool postponeRunwayReservation(UnsignedInt spaceIndex, Bool forLanding);
-	void buildInfo();
-	void purgeDead();
-	void resetWakeFrame();
-
-	ParkingPlaceInfo* findPPI(ObjectID id);
-	ParkingPlaceInfo* findEmptyPPI();
-
-	Coord3D m_heliRallyPoint;
-	Bool m_heliRallyPointExists;				///< Only move to the rally point if this is true
+    Coord3D m_heliRallyPoint;
+    Bool m_heliRallyPointExists;  ///< Only move to the rally point if this is true
 };

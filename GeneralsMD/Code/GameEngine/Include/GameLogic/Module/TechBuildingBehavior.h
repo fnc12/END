@@ -35,45 +35,44 @@
 
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
-class TechBuildingBehaviorModuleData : public UpdateModuleData
-{
+class TechBuildingBehaviorModuleData : public UpdateModuleData {
 
-public:
+  public:
+    TechBuildingBehaviorModuleData();
 
-	TechBuildingBehaviorModuleData();
+    static void buildFieldParse(MultiIniFieldParse& p);
 
-	static void buildFieldParse( MultiIniFieldParse &p );
-
-	const FXList*		m_pulseFX;										///< FXList to play when bldg is owned is updated
-	UnsignedInt			m_pulseFXRate;								///< how frequently to play it
-
+    const FXList* m_pulseFX;  ///< FXList to play when bldg is owned is updated
+    UnsignedInt m_pulseFXRate;  ///< how frequently to play it
 };
 
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
-class TechBuildingBehavior : public UpdateModule,
-														 public DieModuleInterface
-{
+class TechBuildingBehavior : public UpdateModule, public DieModuleInterface {
 
-	MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE( TechBuildingBehavior, "TechBuildingBehavior" )
-	MAKE_STANDARD_MODULE_MACRO_WITH_MODULE_DATA( TechBuildingBehavior, TechBuildingBehaviorModuleData )
+    MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(TechBuildingBehavior, "TechBuildingBehavior")
+    MAKE_STANDARD_MODULE_MACRO_WITH_MODULE_DATA(TechBuildingBehavior, TechBuildingBehaviorModuleData)
 
-public:
+  public:
+    TechBuildingBehavior(Thing* thing, const ModuleData* modData);
+    // virtual destructor prototype provided by memory pool object
 
-	TechBuildingBehavior( Thing *thing, const ModuleData *modData );
-	// virtual destructor prototype provided by memory pool object
+    // module methods
+    void onCapture(Player* oldOwner, Player* newOwner) override;
+    static Int getInterfaceMask() {
+        return UpdateModule::getInterfaceMask() | (MODULEINTERFACE_DIE);
+    }
 
-	// module methods
-	virtual void onCapture( Player *oldOwner, Player *newOwner ) override;
-	static Int getInterfaceMask() { return UpdateModule::getInterfaceMask() | (MODULEINTERFACE_DIE); }
+    // update methods
+    UpdateSleepTime update() override;
 
-	// update methods
-	virtual UpdateSleepTime update() override;
+    // die methods
+    DieModuleInterface* getDie() override {
+        return this;
+    }
+    void onDie(const DamageInfo* damageInfo) override;
+    // A bookkeeping module (DieModuleDeathRule): every death reaches it, SWALLOWED included.
+    Bool appliesToDeath(const DamageInfo& damageInfo) const override;
 
-	// die methods
-	virtual DieModuleInterface *getDie() override { return this; }
-	virtual void onDie( const DamageInfo *damageInfo ) override;
-
-protected:
-
+  protected:
 };

@@ -125,7 +125,7 @@ struct QuantityModifier {
     Int m_quantity;
 };
 
-// END @feature fnc12 16/12/2026 The most entries a production queue takes when its INI sets no MaxQueueEntries: not a
+// The most entries a production queue takes when its INI sets no MaxQueueEntries: not a
 // gameplay limit (money is), a guard against garbage orders, the most a save holds (the queue's length is an
 // UnsignedShort in ProductionUpdate::xfer).
 constexpr Int productionQueueEntriesGuard = 65535;
@@ -204,73 +204,74 @@ class ProductionUpdate : public UpdateModule, public ProductionUpdateInterface, 
     }
 
     // Disabled conditions to process (AI will still process held status)
-    virtual DisabledMaskType getDisabledTypesToProcess() const override {
+    DisabledMaskType getDisabledTypesToProcess() const override {
         return getProductionUpdateModuleData()->m_disabledTypesToProcess;
     }
 
-    virtual ProductionUpdateInterface* getProductionUpdateInterface() override {
+    ProductionUpdateInterface* getProductionUpdateInterface() override {
         return this;
     }
-    virtual DieModuleInterface* getDie() override {
+    DieModuleInterface* getDie() override {
         return this;
     }
     static ProductionUpdateInterface* getProductionUpdateInterfaceFromObject(Object* obj);
 
-    virtual CanMakeType canQueueCreateUnit(const ThingTemplate* unitType) const override;
-    virtual CanMakeType canQueueUpgrade(const UpgradeTemplate* upgrade) const override;
+    CanMakeType canQueueCreateUnit(const ThingTemplate* unitType) const override;
+    CanMakeType canQueueUpgrade(const UpgradeTemplate* upgrade) const override;
 
     /** this method is used to request a unique ID to assign to the production of a single
 	unit.  It is unique to all units that can be created from this source object, but is
 	not unique among multiple source objects */
-    virtual ProductionID requestUniqueUnitID() override {
+    ProductionID requestUniqueUnitID() override {
         ProductionID tmp = m_uniqueID;
         m_uniqueID = (ProductionID)(m_uniqueID + 1);
         return tmp;
     }
 
-    virtual Bool queueUpgrade(const UpgradeTemplate* upgrade) override;  ///< queue upgrade "research"
-    virtual Bool cancelUpgrade(const UpgradeTemplate* upgrade) override;  ///< cancel upgrade "research"
-    virtual Bool isUpgradeInQueue(
+    Bool queueUpgrade(const UpgradeTemplate* upgrade) override;  ///< queue upgrade "research"
+    Bool cancelUpgrade(const UpgradeTemplate* upgrade) override;  ///< cancel upgrade "research"
+    Bool isUpgradeInQueue(
         const UpgradeTemplate* upgrade) const override;  ///< is the upgrade in our production queue already
-    virtual UnsignedInt countUnitTypeInQueue(const ThingTemplate* unitType)
+    UnsignedInt countUnitTypeInQueue(const ThingTemplate* unitType)
         const override;  ///< count number of units with matching unit type in the production queue
 
-    virtual Bool queueCreateUnit(const ThingTemplate* unitType,
-                                 ProductionID productionID) override;  ///< queue unit to be produced
-    virtual Bool
+    Bool queueCreateUnit(const ThingTemplate* unitType,
+                         ProductionID productionID) override;  ///< queue unit to be produced
+    Bool
     cancelUnitCreate(ProductionID productionID) override;  ///< cancel construction of unit with matching production ID
-    virtual void
-    cancelAllUnitsOfType(const ThingTemplate* unitType) override;  ///< cancel all production of type unitType
+    void cancelAllUnitsOfType(const ThingTemplate* unitType) override;  ///< cancel all production of type unitType
 
-    virtual void cancelAndRefundAllProduction() override;  ///< cancel and refund anything in the production queue
+    void cancelAndRefundAllProduction() override;  ///< cancel and refund anything in the production queue
 
-    virtual UnsignedInt getProductionCount() const override {
+    UnsignedInt getProductionCount() const override {
         return m_productionCount;
     }  ///< return # of things in the production queue
 
     // walking the production list from outside
-    virtual const ProductionEntry* firstProduction() const override {
+    const ProductionEntry* firstProduction() const override {
         return m_productionQueue;
     }
-    virtual const ProductionEntry* nextProduction(const ProductionEntry* p) const override {
+    const ProductionEntry* nextProduction(const ProductionEntry* p) const override {
         return p ? p->m_next : nullptr;
     }
 
-    virtual void setHoldDoorOpen(ExitDoorType exitDoor, Bool holdIt) override;
+    void setHoldDoorOpen(ExitDoorType exitDoor, Bool holdIt) override;
 
-    virtual UpdateSleepTime update() override;  ///< the update
+    UpdateSleepTime update() override;  ///< the update
 
     //These functions keep track of the special power construction of a new building via a special power instead of standard production interface.
     //This was added for the sneak attack building functionality.
-    virtual const CommandButton* getSpecialPowerConstructionCommandButton() const override {
+    const CommandButton* getSpecialPowerConstructionCommandButton() const override {
         return m_specialPowerConstructionCommandButton;
     }
-    virtual void setSpecialPowerConstructionCommandButton(const CommandButton* commandButton) override {
+    void setSpecialPowerConstructionCommandButton(const CommandButton* commandButton) override {
         m_specialPowerConstructionCommandButton = commandButton;
     }
 
     // DieModuleInterface
-    virtual void onDie(const DamageInfo* damageInfo) override;
+    void onDie(const DamageInfo* damageInfo) override;
+    // A bookkeeping module (DieModuleDeathRule): every death reaches it, SWALLOWED included.
+    Bool appliesToDeath(const DamageInfo& damageInfo) const override;
 
   protected:
     void addToProductionQueue(ProductionEntry* production);  ///< add to *END* of production queue list

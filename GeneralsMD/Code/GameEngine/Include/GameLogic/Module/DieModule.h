@@ -43,6 +43,11 @@
 class DieModuleInterface {
   public:
     virtual void onDie(const DamageInfo* damageInfo) = 0;
+
+    // Whether Object::onDie calls onDie for this death (DieModuleDeathRule). This default is a remains module whose
+    // class has no death types of its own: as ALL, so every death but SWALLOWED. Classes with DieMuxData answer from
+    // it, bookkeeping classes answer yes.
+    virtual Bool appliesToDeath(const DamageInfo& damageInfo) const;
 };
 
 //-------------------------------------------------------------------------------------------------
@@ -53,7 +58,7 @@ class DieMuxData  // does NOT inherit from ModuleData.
     VeterancyLevelFlags m_veterancyLevels;
     ObjectStatusMaskType m_exemptStatus;  ///< die module is ignored if any of these status bits are set
     ObjectStatusMaskType m_requiredStatus;  ///< die module is ignored if any of these status bits are clear
-    // END @feature fnc12 15/12/2026 Surfaces: where the object must die for the module to run, in the
+    // Surfaces: where the object must die for the module to run, in the
     // locomotors' names (Locomotor's Surfaces): WATER when the ground under it is under water
     // (TerrainLogic::isUnderwater), GROUND elsewhere. All surfaces by default (EA's data never names it), so a ship's
     // death can sink it on the water and leave a wreck on a beach.
@@ -62,7 +67,18 @@ class DieMuxData  // does NOT inherit from ModuleData.
     DieMuxData();
     static const FieldParse* getFieldParse();
 
-    Bool isDieApplicable(const Object* obj, const DamageInfo* damageInfo) const;
+    Bool isDieApplicable(const Object& object, const DamageInfo& damageInfo) const;
+
+    // The test of a bookkeeping module (DieModuleDeathRule): as isDieApplicable, but a SWALLOWED death matches the
+    // death types whatever they are.
+    Bool isBookkeepingApplicable(const Object& object, const DamageInfo& damageInfo) const;
+
+    // A remains module's answer to DieModuleInterface::appliesToDeath (DieModuleDeathRule::callsRemains).
+    Bool appliesToDeathOfRemains(const Object& object, const DamageInfo& damageInfo) const;
+
+  private:
+    // Everything isDieApplicable tests but the death type: the veterancy level, the statuses, the surface.
+    Bool matchesObject(const Object& object) const;
 };
 
 //-------------------------------------------------------------------------------------------------
@@ -73,12 +89,10 @@ class DieModuleData : public BehaviorModuleData {
   public:
     DieMuxData m_dieMuxData;
 
-    // END @refactor fnc12 15/12/2026 Defined in DieModule.cpp, not in the header (member bodies in the .cpp).
+    // Defined in DieModule.cpp, not in the header (member bodies in the .cpp).
     static void buildFieldParse(MultiIniFieldParse& p);
 
-    Bool isDieApplicable(const Object* obj, const DamageInfo* damageInfo) const {
-        return m_dieMuxData.isDieApplicable(obj, damageInfo);
-    }
+    Bool isDieApplicable(const Object& object, const DamageInfo& damageInfo) const;
 };
 
 //-------------------------------------------------------------------------------------------------
@@ -97,14 +111,17 @@ class DieModule : public BehaviorModule, public DieModuleInterface {
     }
 
     // BehaviorModule
-    virtual DieModuleInterface* getDie() override {
-        return this;
-    }
+    DieModuleInterface* getDie() override;
+
+    // A remains module (DieModuleDeathRule): its DieMuxData decides a SWALLOWED death. The bookkeeping die modules
+    // (UpgradeDie, SpecialPowerCompletionDie, DamDie) answer yes.
+    Bool appliesToDeath(const DamageInfo& damageInfo) const override;
 
   protected:
-    Bool isDieApplicable(const DamageInfo* damageInfo) const {
-        return getDieModuleData()->isDieApplicable(getObject(), damageInfo);
-    }
+    Bool isDieApplicable(const DamageInfo* damageInfo) const;
+
+    // The test of a bookkeeping die module in its onDie (DieMuxData::isBookkeepingApplicable).
+    Bool isBookkeepingApplicable(const DamageInfo* damageInfo) const;
 };
 inline DieModule::DieModule(Thing* thing, const ModuleData* moduleData) : BehaviorModule(thing, moduleData) {}
 inline DieModule::~DieModule() {}

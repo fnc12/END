@@ -396,6 +396,10 @@ classes never do (the table below), so a `SWALLOWED` death would still run, for 
    (`JetSlowDeathBehavior.cpp:147-165`). With rule 1 it obeys them for every death type, which is the bug fixed; it could
    change an EA replay where a jet dies on the ground by a type its slow death does not list. Tentative: the replay check
    of the CI's replays decides; if one changes, rule 1 applies to `SWALLOWED` only for this class.
+   **Done in phase 1 PR 2 (22/12/2026) for `SWALLOWED` only, and for every class:** an older death type reaches every
+   module exactly as before (its own test decides), so no existing death changes; obeying the `DeathTypes` on the
+   ground for every type would also leave a dead jet standing when no other module of it removes it. The fix for
+   older types stays open (its own PR, with a headless test of a jet dying on the ground).
 Tests: unit tests of `appliesToDeath` per kind of class; headless map tests: a swallowed Ranger, Humvee, loaded
 transport, Overlord with a turret and a landed jet leave no object, no crate, no pilot, no wreck; a normal death of each
 still does what it did; the CI's replays keep their CRCs.
