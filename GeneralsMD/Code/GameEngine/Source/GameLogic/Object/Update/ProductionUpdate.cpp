@@ -361,7 +361,7 @@ Bool ProductionUpdate::queueCreateUnit(const ThingTemplate* unitType, Production
     for (BehaviorModule** i = getObject()->getBehaviorModules(); *i; ++i) {
         if ((pp = (*i)->getParkingPlaceBehaviorInterface()) != nullptr) {
             if (pp->shouldReserveDoorWhenQueued(unitType)) {
-                if (ExitInterface*exitInterface = getObject()->getObjectExitInterface()) {
+                if (ExitInterface* exitInterface = getObject()->getObjectExitInterface()) {
                     exitDoor = exitInterface->reserveDoorForExit(unitType, nullptr);
                 }
                 if (exitDoor == DOOR_NONE_AVAILABLE) {
@@ -394,7 +394,8 @@ Bool ProductionUpdate::queueCreateUnit(const ThingTemplate* unitType, Production
     for (std::vector<QuantityModifier>::const_iterator it = data->m_quantityModifiers.begin();
          it != data->m_quantityModifiers.end();
          ++it) {
-        if (const ThingTemplate*productionTemplate = TheThingFactory->findTemplate(it->m_templateName); productionTemplate && productionTemplate->isEquivalentTo(unitType)) {
+        if (const ThingTemplate* productionTemplate = TheThingFactory->findTemplate(it->m_templateName);
+            productionTemplate && productionTemplate->isEquivalentTo(unitType)) {
             production->m_productionQuantityTotal = it->m_quantity;
             break;
         }
@@ -830,11 +831,12 @@ UpdateSleepTime ProductionUpdate::update() {
 
             //Also mark the UI dirty -- incase object with upgrade cameo is selected.
             Drawable* draw = TheInGameUI->getFirstSelectedDrawable();
-            if (Object*selectedObject = draw ? draw->getObject() : nullptr) {
+            if (Object* selectedObject = draw ? draw->getObject() : nullptr) {
                 const ThingTemplate* thing = selectedObject->getTemplate();
                 for (Int i = 0; i < MAX_UPGRADE_CAMEO_UPGRADES; i++) {
                     AsciiString upgradeName = thing->getUpgradeCameoName(i);
-                    if (const UpgradeTemplate*testUpgrade = TheUpgradeCenter->findUpgrade(upgradeName); testUpgrade == upgrade) {
+                    if (const UpgradeTemplate* testUpgrade = TheUpgradeCenter->findUpgrade(upgradeName);
+                        testUpgrade == upgrade) {
                         //Our selected object has the upgrade
                         TheControlBar->markUIDirty();
                         break;
@@ -877,7 +879,7 @@ void ProductionUpdate::addToProductionQueue(ProductionEntry* production) {
     ++m_productionCount;
 
     // when something is in the queue ... we are in the actively constructing state
-    if (Drawable*draw = getObject()->getDrawable()) {
+    if (Drawable* draw = getObject()->getDrawable()) {
         ModelConditionFlags condition = draw->getModelConditionFlags();
 
         if (condition.test(MODELCONDITION_ACTIVELY_CONSTRUCTING) == FALSE) {
@@ -893,7 +895,7 @@ void ProductionUpdate::addToProductionQueue(ProductionEntry* production) {
 //-------------------------------------------------------------------------------------------------
 void ProductionUpdate::removeFromProductionQueue(ProductionEntry* production) {
     if (production->m_type == PRODUCTION_UNIT && production->m_exitDoor != DOOR_NONE_AVAILABLE) {
-        if (ExitInterface*exitInterface = getObject()->getObjectExitInterface()) {
+        if (ExitInterface* exitInterface = getObject()->getObjectExitInterface()) {
             exitInterface->unreserveDoorForExit(production->m_exitDoor);
         }
     }
@@ -916,7 +918,7 @@ void ProductionUpdate::removeFromProductionQueue(ProductionEntry* production) {
     --m_productionCount;
 
     // when we go back to zero things in our queue, we clear the constructing state
-    if (Drawable*draw = getObject()->getDrawable()) {
+    if (Drawable* draw = getObject()->getDrawable()) {
         ModelConditionFlags condition = draw->getModelConditionFlags();
 
         if (m_productionCount == 0 && condition.test(MODELCONDITION_ACTIVELY_CONSTRUCTING) == TRUE) {
@@ -1038,9 +1040,8 @@ UnsignedInt ProductionUpdate::countUnitTypeInQueue(const ThingTemplate* unitType
 }
 
 // ------------------------------------------------------------------------------------------------
-Bool ProductionUpdate::appliesToDeath(const DamageInfo& /*damageInfo*/) const
-{
-	return true;
+Bool ProductionUpdate::appliesToDeath(const DamageInfo& /*damageInfo*/) const {
+    return true;
 }
 
 // ------------------------------------------------------------------------------------------------

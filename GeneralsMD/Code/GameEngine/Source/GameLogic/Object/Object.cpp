@@ -370,22 +370,22 @@ Object::Object(const ThingTemplate* tt, const ObjectStatusMaskType& objectStatus
             (BehaviorModule*)TheModuleFactory->newModule(this, modName, mi.getNthData(modIdx), MODULETYPE_BEHAVIOR);
         *curB++ = newMod;
 
-        if (BodyModuleInterface*body = newMod->getBody()) {
+        if (BodyModuleInterface* body = newMod->getBody()) {
             DEBUG_ASSERTCRASH(m_body == nullptr, ("Duplicate bodies"));
             m_body = body;
         }
 
-        if (ContainModuleInterface*contain = newMod->getContain()) {
+        if (ContainModuleInterface* contain = newMod->getContain()) {
             DEBUG_ASSERTCRASH(m_contain == nullptr, ("Duplicate containers"));
             m_contain = contain;
         }
 
-        if (StealthUpdate*stealth = (StealthUpdate*)newMod->getStealth()) {
+        if (StealthUpdate* stealth = (StealthUpdate*)newMod->getStealth()) {
             DEBUG_ASSERTCRASH(m_stealth == nullptr, ("DuplicateStealthUpdates!"));
             m_stealth = stealth;
         }
 
-        if (AIUpdateInterface*ai = newMod->getAIUpdateInterface()) {
+        if (AIUpdateInterface* ai = newMod->getAIUpdateInterface()) {
             if (m_ai) {
                 DEBUG_ASSERTCRASH(m_ai == nullptr,
                                   ("%s has more than one AI module. This is illegal!", getTemplate()->getName().str()));
@@ -404,11 +404,12 @@ Object::Object(const ThingTemplate* tt, const ObjectStatusMaskType& objectStatus
 
     *curB = nullptr;
 
-    if (AIUpdateInterface*ai = getAIUpdateInterface()) {
+    if (AIUpdateInterface* ai = getAIUpdateInterface()) {
         ai->setAttitude(getTeam()->getPrototype()->getTemplateInfo()->m_initialTeamAttitude);
         if (m_team && m_team->getPrototype() && m_team->getPrototype()->getAttackPriorityName().isNotEmpty()) {
             AsciiString name = m_team->getPrototype()->getAttackPriorityName();
-            if (const AttackPriorityInfo*info = TheScriptEngine->getAttackInfo(name); info && info->getName().isNotEmpty()) {
+            if (const AttackPriorityInfo* info = TheScriptEngine->getAttackInfo(name);
+                info && info->getName().isNotEmpty()) {
                 ai->setAttackInfo(info);
             }
         }
@@ -481,7 +482,7 @@ void Object::initObject() {
 
     //If the player has battle plans (America Strategy Center), then apply those bonuses
     //to this object if applicable. Internally it validates certain kinds of objects.
-    if (const Player*controller = getControllingPlayer()) {
+    if (const Player* controller = getControllingPlayer()) {
         if (!getReceivingDifficultyBonus() && TheScriptEngine->getObjectsShouldReceiveDifficultyBonus()) {
             setReceivingDifficultyBonus(TRUE);
         }
@@ -499,7 +500,7 @@ void Object::initObject() {
             continue;
         }
 
-        if (const SpecialPowerTemplate*spTemplate = sp->getSpecialPowerTemplate()) {
+        if (const SpecialPowerTemplate* spTemplate = sp->getSpecialPowerTemplate()) {
             SET_SPECIALPOWERMASK(m_specialPowerBits, spTemplate->getSpecialPowerType());
         }
     }
@@ -654,7 +655,8 @@ void Object::onRemovedFrom(Object* removedFrom) {
 //-------------------------------------------------------------------------------------------------
 void Object::removeFromTunnelContain() {
     for (Int i = 0; i < ThePlayerList->getPlayerCount(); ++i) {
-        if (TunnelTracker*tracker = ThePlayerList->getNthPlayer(i)->getTunnelSystem(); tracker && tracker->removeFromContain(this)) {
+        if (TunnelTracker* tracker = ThePlayerList->getNthPlayer(i)->getTunnelSystem();
+            tracker && tracker->removeFromContain(this)) {
             break;
         }
     }
@@ -667,9 +669,9 @@ void Object::removeFromTunnelContain() {
 //-------------------------------------------------------------------------------------------------
 Int Object::getTransportSlotCount() const {
     Int count = getTemplate()->getRawTransportSlotCount();
-    if (ContainModuleInterface*contain = getContain(); contain && contain->isSpecialZeroSlotContainer()) {
+    if (ContainModuleInterface* contain = getContain(); contain && contain->isSpecialZeroSlotContainer()) {
         count = 0;
-        if (const ContainedItemsList*items = contain->getContainedItemsList()) {
+        if (const ContainedItemsList* items = contain->getContainedItemsList()) {
             for (ContainedItemsList::const_iterator it = items->begin(); it != items->end(); ++it) {
                 count += (*it)->getTransportSlotCount();
             }
@@ -689,7 +691,8 @@ void Object::friend_setContainedBy(Object* containedBy) {
 const Object* Object::getEnclosingContainedBy() const {
     for (const Object *child = this, *container = getContainedBy(); container;
          child = container, container = container->getContainedBy()) {
-        if (ContainModuleInterface*containModule = container->getContain(); containModule && containModule->isEnclosingContainerFor(child)) {
+        if (ContainModuleInterface* containModule = container->getContain();
+            containModule && containModule->isEnclosingContainerFor(child)) {
             return container;
         }
     }
@@ -854,19 +857,20 @@ void Object::setOrRestoreTeam(Team* team, Bool restoring) {
         }
 
         // now, adjust the attitude of the unit to its new team.
-        if (const TeamPrototype*proto = m_team->getPrototype(); proto && proto->getTemplateInfo()) {
-            if (AIUpdateInterface*ai = getAIUpdateInterface()) {
+        if (const TeamPrototype* proto = m_team->getPrototype(); proto && proto->getTemplateInfo()) {
+            if (AIUpdateInterface* ai = getAIUpdateInterface()) {
                 ai->setAttitude(proto->getTemplateInfo()->m_initialTeamAttitude);
                 if (proto->getAttackPriorityName().isNotEmpty()) {
                     AsciiString name = proto->getAttackPriorityName();
-                    if (const AttackPriorityInfo*info = TheScriptEngine->getAttackInfo(name); info && info->getName().isNotEmpty()) {
+                    if (const AttackPriorityInfo* info = TheScriptEngine->getAttackInfo(name);
+                        info && info->getName().isNotEmpty()) {
                         ai->setAttackInfo(info);
                     }
                 }
             }
         }
         // emit message announcing object's new alliance
-        if (Drawable*draw = getDrawable()) {
+        if (Drawable* draw = getDrawable()) {
             draw->changedTeam();
         }
     }
@@ -946,7 +950,7 @@ Bool Object::checkAndDetonateBoobyTrap(const Object* victim) {
 
     if (ourBoobyTrap) {
         static NameKeyType key_StickyBombUpdate = NAMEKEY("StickyBombUpdate");
-        if (StickyBombUpdate*update = (StickyBombUpdate*)ourBoobyTrap->findUpdateModule(key_StickyBombUpdate)) {
+        if (StickyBombUpdate* update = (StickyBombUpdate*)ourBoobyTrap->findUpdateModule(key_StickyBombUpdate)) {
             if (victim && ourBoobyTrap->getControllingPlayer()->getRelationship(victim->getTeam()) == ALLIES) {
                 return FALSE;  // Friends don't touch friends boobies.
             }
@@ -1141,7 +1145,8 @@ UnsignedByte Object::getCrushableLevel() const {
 void Object::topple(const Coord3D* toppleDirection, Real toppleSpeed, UnsignedInt options) {
     static NameKeyType key_ToppleUpdate = NAMEKEY("ToppleUpdate");
 
-    if (ToppleUpdate*toppleUpdate = (ToppleUpdate*)findModule(key_ToppleUpdate); toppleUpdate && toppleUpdate->isAbleToBeToppled()) {
+    if (ToppleUpdate* toppleUpdate = (ToppleUpdate*)findModule(key_ToppleUpdate);
+        toppleUpdate && toppleUpdate->isAbleToBeToppled()) {
 
         // apply the topple force
         toppleUpdate->applyTopplingForce(toppleDirection, toppleSpeed, options);
@@ -1395,7 +1400,7 @@ void Object::fireCurrentWeapon(Object* target) {
         return;
     }
 
-    if (Weapon*weapon = m_weaponSet.getCurWeapon(); weapon && (weapon->getStatus() == READY_TO_FIRE)) {
+    if (Weapon* weapon = m_weaponSet.getCurWeapon(); weapon && (weapon->getStatus() == READY_TO_FIRE)) {
         Bool reloaded = weapon->fireWeapon(this, target);
         DEBUG_ASSERTCRASH(m_firingTracker, ("hey, we are firing but have no firing tracker. this is wrong."));
         if (m_firingTracker) {
@@ -1461,7 +1466,7 @@ void Object::preFireCurrentWeapon(const Object* victim) {
 UnsignedInt Object::getLastShotFiredFrame() const {
     UnsignedInt recent = 0;
     for (int i = 0; i < WEAPONSLOT_COUNT; ++i) {
-        if (const Weapon*w = m_weaponSet.getWeaponInWeaponSlot((WeaponSlotType)i)) {
+        if (const Weapon* w = m_weaponSet.getWeaponInWeaponSlot((WeaponSlotType)i)) {
             UnsignedInt when = w->getLastShotFrame();
             if (when > recent) {
                 recent = when;
@@ -1501,7 +1506,7 @@ Relationship Object::getRelationship(const Object* that) const {
 // Object::getControllingPlayer
 //=============================================================================
 Player* Object::getControllingPlayer() const {
-    if (const Team*myTeam = this->getTeam()) {
+    if (const Team* myTeam = this->getTeam()) {
         return myTeam->getControllingPlayer();
     }
 
@@ -1542,8 +1547,8 @@ void Object::removeCustomIndicatorColor() {
 //=============================================================================
 Color Object::getIndicatorColor() const {
     if (m_indicatorColor == 0) {
-        if (const Team*myTeam = getTeam()) {
-            if (const Player*p = myTeam->getControllingPlayer()) {
+        if (const Team* myTeam = getTeam()) {
+            if (const Player* p = myTeam->getControllingPlayer()) {
                 return p->getPlayerColor();
             }
         }
@@ -1558,8 +1563,8 @@ Color Object::getIndicatorColor() const {
 //=============================================================================
 Color Object::getNightIndicatorColor() const {
     if (m_indicatorColor == 0) {
-        if (const Team*myTeam = getTeam()) {
-            if (const Player*p = myTeam->getControllingPlayer()) {
+        if (const Team* myTeam = getTeam()) {
+            if (const Player* p = myTeam->getControllingPlayer()) {
                 return p->getPlayerNightColor();
             }
         }
@@ -1728,7 +1733,7 @@ ObjectShroudStatus Object::getShroudedStatus(Int playerIndex) const {
 /** Something is attempting to damage this object */
 //-------------------------------------------------------------------------------------------------
 void Object::attemptDamage(DamageInfo* damageInfo) {
-    if (BodyModuleInterface*body = this->getBodyModule()) {
+    if (BodyModuleInterface* body = this->getBodyModule()) {
         body->attemptDamage(damageInfo);
     }
 
@@ -1795,7 +1800,7 @@ void Object::attemptDamage(DamageInfo* damageInfo) {
 
 //-------------------------------------------------------------------------------------------------
 void Object::attemptHealing(Real amount, const Object* source) {
-    if (BodyModuleInterface*body = getBodyModule()) {
+    if (BodyModuleInterface* body = getBodyModule()) {
         DamageInfo damageInfo;
         damageInfo.in.m_damageType = DAMAGE_HEALING;
         damageInfo.in.m_deathType = DEATH_NONE;
@@ -1829,7 +1834,7 @@ Bool Object::attemptHealingFromSoleBenefactor(Real amount, const Object* source,
         m_soleHealingBenefactorID = id;
         m_soleHealingBenefactorExpirationFrame = now + duration;
 
-        if (BodyModuleInterface*body = getBodyModule()) {
+        if (BodyModuleInterface* body = getBodyModule()) {
             DamageInfo damageInfo;
             damageInfo.in.m_damageType = DAMAGE_HEALING;
             damageInfo.in.m_deathType = DEATH_NONE;
@@ -1846,7 +1851,7 @@ Bool Object::attemptHealingFromSoleBenefactor(Real amount, const Object* source,
 
 //-------------------------------------------------------------------------------------------------
 Real Object::estimateDamage(DamageInfoInput& damageInfo) const {
-    if (BodyModuleInterface*body = getBodyModule()) {
+    if (BodyModuleInterface* body = getBodyModule()) {
         return body->estimateDamage(damageInfo);
     }
 
@@ -1923,7 +1928,7 @@ Bool Object::isNonFactionStructure() const {
 //-------------------------------------------------------------------------------------------------
 // TheSuperHackers @performance bobtista 13/11/2025 Use cached hero count for O(1) lookup instead of O(n) iteration.
 Bool Object::isHero() const {
-    if (ContainModuleInterface*contain = getContain()) {
+    if (ContainModuleInterface* contain = getContain()) {
         if (contain->getHeroUnitsContained() > 0) {
             return TRUE;
         }
@@ -2005,14 +2010,14 @@ void Object::setDisabledUntil(DisabledType type, UnsignedInt frame) {
             }
         }
 
-        if (ContainModuleInterface*contain = getContain()) {
-            if (Object*rider = (Object*)contain->friend_getRider()) {
+        if (ContainModuleInterface* contain = getContain()) {
+            if (Object* rider = (Object*)contain->friend_getRider()) {
                 rider->setDisabledUntil(type, frame);
             }
         }
 
         if (isKindOf(KINDOF_SPAWNS_ARE_THE_WEAPONS)) {
-            if (SpawnBehaviorInterface*sbi = this->getSpawnBehaviorInterface()) {
+            if (SpawnBehaviorInterface* sbi = this->getSpawnBehaviorInterface()) {
                 //Kris: Patch 1.01 - November 12, 2003
                 //Actually, we want to disable the slaves, not order them to go idle! This fix was made to
                 //stinger sites getting hit by an EMP to prevent the soldiers from attacking.
@@ -2032,20 +2037,20 @@ void Object::setDisabledUntil(DisabledType type, UnsignedInt frame) {
         flags.set(WEAPONSET_CARBOMB);
         const WeaponTemplateSet* set = getTemplate()->findWeaponTemplateSet(flags);
         if (set && set->testWeaponSetFlag(WEAPONSET_CARBOMB)) {
-            if (Object*sniper = TheGameLogic->findObjectByID(getBodyModule()->getLastDamageInfo()->in.m_sourceID)) {
+            if (Object* sniper = TheGameLogic->findObjectByID(getBodyModule()->getLastDamageInfo()->in.m_sourceID)) {
                 sniper->scoreTheKill(this);
             }
 
             kill();
         } else {
             //This vehicle's pilot has been sniped, so we want to clear the veterancy rating (if any)
-            if (ExperienceTracker*xpTracker = getExperienceTracker()) {
+            if (ExperienceTracker* xpTracker = getExperienceTracker()) {
                 xpTracker->setExperienceAndLevel(0, FALSE);
             }
             //Not only that, but it also loses any healing bonuses it may have earned in its prior life
             {
                 static const NameKeyType key_AutoHealBehavior = NAMEKEY("AutoHealBehavior");
-                if (AutoHealBehavior*autoHeal = (AutoHealBehavior*)(findUpdateModule(key_AutoHealBehavior))) {
+                if (AutoHealBehavior* autoHeal = (AutoHealBehavior*)(findUpdateModule(key_AutoHealBehavior))) {
                     autoHeal->undoUpgrade();
                 }
             }
@@ -2113,15 +2118,15 @@ Bool Object::clearDisabled(DisabledType type) {
         pauseAllSpecialPowers(FALSE);
     }
 
-    if (ContainModuleInterface*contain = getContain()) {
+    if (ContainModuleInterface* contain = getContain()) {
         // We explicitly pass stuff in up in the set, so we need to turn it off if it is a forever type
-        if (Object*rider = (Object*)contain->friend_getRider(); rider && (m_disabledTillFrame[type] == FOREVER)) {
+        if (Object* rider = (Object*)contain->friend_getRider(); rider && (m_disabledTillFrame[type] == FOREVER)) {
             rider->clearDisabled(type);
         }
     }
 
     if (isKindOf(KINDOF_SPAWNS_ARE_THE_WEAPONS)) {
-        if (SpawnBehaviorInterface*sbi = this->getSpawnBehaviorInterface()) {
+        if (SpawnBehaviorInterface* sbi = this->getSpawnBehaviorInterface()) {
             //Kris: Patch 1.02 - December 17, 2003
             //Make sure slaves can recover from being disabled by subdual (stinger site soldier case)
             sbi->orderSlavesToClearDisabled(type);
@@ -2233,7 +2238,7 @@ void Object::onCollide(Object* other, const Coord3D* loc, const Coord3D* normal)
 //-------------------------------------------------------------------------------------------------
 Bool Object::isSalvageCrate() const {
     for (BehaviorModule** m = m_behaviors; *m; ++m) {
-        if (CollideModuleInterface*collide = (*m)->getCollide(); collide && collide->isSalvageCrateCollide()) {
+        if (CollideModuleInterface* collide = (*m)->getCollide(); collide && collide->isSalvageCrateCollide()) {
             return true;
         }
     }
@@ -2378,7 +2383,7 @@ ExitInterface* Object::getObjectExitInterface() const {
     // If you don't have a fancy one, you may have one from your contain module,
     // since if you can contain something, they will need to get out.
     if (exitInterface == nullptr) {
-        if (ContainModuleInterface*cmod = getContain()) {
+        if (ContainModuleInterface* cmod = getContain()) {
             exitInterface = cmod->getContainExitInterface();
         }
     }
@@ -2864,11 +2869,11 @@ void Object::onVeterancyLevelChanged(VeterancyLevel oldLevel, VeterancyLevel new
 
     updateUpgradeModules();
 
-    if (const UpgradeTemplate*up = TheUpgradeCenter->findVeterancyUpgrade(newLevel)) {
+    if (const UpgradeTemplate* up = TheUpgradeCenter->findVeterancyUpgrade(newLevel)) {
         giveUpgrade(up);
     }
 
-    if (BodyModuleInterface*body = getBodyModule()) {
+    if (BodyModuleInterface* body = getBodyModule()) {
         body->onVeterancyLevelChanged(oldLevel, newLevel, provideFeedback);
     }
 
@@ -2991,10 +2996,11 @@ Bool Object::isAbleToAttack() const {
             for (BehaviorModule** update = getBehaviorModules(); *update;
                  ++update)  //expensive search, limited only to stinger soldiers
             {
-                if (SlavedUpdateInterface*sdu = (*update)->getSlavedUpdateInterface()) {
+                if (SlavedUpdateInterface* sdu = (*update)->getSlavedUpdateInterface()) {
                     ObjectID slaverID = sdu->getSlaverID();
                     if (slaverID != INVALID_ID) {
-                        if (Object*slaver = TheGameLogic->findObjectByID(slaverID); slaver && slaver->isDisabledByType(DISABLED_SUBDUED)) {
+                        if (Object* slaver = TheGameLogic->findObjectByID(slaverID);
+                            slaver && slaver->isDisabledByType(DISABLED_SUBDUED)) {
                             return FALSE;  // if my stinger site is subdued, so am I
                         }
                     }
@@ -3013,10 +3019,10 @@ Bool Object::isAbleToAttack() const {
     //Strategy centers can't attack when bombardment isn't active!
     Bool anyEnabled = FALSE;
     Bool anyWeapon = FALSE;
-    if (const AIUpdateInterface*ai = getAI(); ai && !isKindOf(KINDOF_CAN_ATTACK)) {
+    if (const AIUpdateInterface* ai = getAI(); ai && !isKindOf(KINDOF_CAN_ATTACK)) {
         for (Int i = 0; i < WEAPONSLOT_COUNT; i++) {
             //Find the weapon in this slot.
-            if (Weapon*weapon = getWeaponInWeaponSlot((WeaponSlotType)i); !weapon) {
+            if (Weapon* weapon = getWeaponInWeaponSlot((WeaponSlotType)i); !weapon) {
                 continue;
             }
 
@@ -3060,7 +3066,8 @@ Bool Object::isAbleToAttack() const {
 
     // for weaponless transports.  This will make me think I can, but I will check if I literally can by looking
     // at passenger weapons in CanAttack.
-    if (const ContainModuleInterface*contain = getContain(); contain && contain->isPassengerAllowedToFire(getID()) && contain->getContainCount() > 0) {
+    if (const ContainModuleInterface* contain = getContain();
+        contain && contain->isPassengerAllowedToFire(getID()) && contain->getContainCount() > 0) {
         return true;
     }
 
@@ -3080,7 +3087,7 @@ Bool Object::isAbleToAttack() const {
         }
     }
 
-    if (SpawnBehaviorInterface*spawnInterface = getSpawnBehaviorInterface()) {
+    if (SpawnBehaviorInterface* spawnInterface = getSpawnBehaviorInterface()) {
         if (spawnInterface->canAnySlavesAttack()) {
             return TRUE;
         }
@@ -3211,14 +3218,14 @@ void Object::updateObjValuesFromMapProperties(Dict* properties) {
 
     valInt = properties->getInt(TheKey_objectMaxHPs, &exists);
     if (exists && valInt >= 0) {
-        if (BodyModuleInterface*body = getBodyModule()) {
+        if (BodyModuleInterface* body = getBodyModule()) {
             body->setMaxHealth(valInt);
         }
     }
 
     valInt = properties->getInt(TheKey_objectInitialHealth, &exists);
     if (exists) {
-        if (BodyModuleInterface*body = getBodyModule()) {
+        if (BodyModuleInterface* body = getBodyModule()) {
             body->setInitialHealth(valInt);
         }
     }
@@ -3234,7 +3241,7 @@ void Object::updateObjValuesFromMapProperties(Dict* properties) {
     // set the aggressiveness/mood
     valInt = properties->getInt(TheKey_objectAggressiveness, &exists);
     if (exists) {
-        if (AIUpdateInterface*ai = getAIUpdateInterface()) {
+        if (AIUpdateInterface* ai = getAIUpdateInterface()) {
             ai->setAttitude((AttitudeType)valInt);
         }
     }
@@ -3279,7 +3286,7 @@ void Object::updateObjValuesFromMapProperties(Dict* properties) {
     // set the invulnerability of the object
     valBool = properties->getBool(TheKey_objectIndestructible, &exists);
     if (exists) {
-        if (BodyModuleInterface*body = getBodyModule()) {
+        if (BodyModuleInterface* body = getBodyModule()) {
             body->setIndestructible(valBool);
         }
     }
@@ -3332,7 +3339,7 @@ void Object::updateObjValuesFromMapProperties(Dict* properties) {
         ++upgradeNum;
     } while (!valStr.isEmpty());
 
-    if (Drawable*drawable = getDrawable()) {
+    if (Drawable* drawable = getDrawable()) {
         valInt = properties->getInt(TheKey_objectTime, &exists);
         if (exists) {
             switch (valInt) {
@@ -3451,7 +3458,7 @@ void Object::updateObjValuesFromMapProperties(Dict* properties) {
                 soundEnabledExists = true;  // To get into enableAmbientSoundFromScript() call.
             } else {
                 // Use default audio
-                if (const AudioEventInfo*baseInfo = drawable->getBaseSoundAmbientInfo(); baseInfo != nullptr) {
+                if (const AudioEventInfo* baseInfo = drawable->getBaseSoundAmbientInfo(); baseInfo != nullptr) {
                     soundEnabled = baseInfo->isPermanentSound();
                     soundEnabledExists = true;  // To get into enableAmbientSoundFromScript() call.
                 }
@@ -3545,8 +3552,8 @@ void Object::onDisabledEdge(Bool becomingDisabled) {
         //@todo jkmcd - Colin suggested we rewrite this to use the interface stuff. I agree, but need
         // to get some more bugs fixed today.
         static NameKeyType radar = NAMEKEY("RadarUpgrade");
-        if (Module*mod = mod = findModule(radar)) {
-            if (RadarUpgrade*radarMod = (RadarUpgrade*)mod; radarMod->isAlreadyUpgraded()) {
+        if (Module* mod = mod = findModule(radar)) {
+            if (RadarUpgrade* radarMod = (RadarUpgrade*)mod; radarMod->isAlreadyUpgraded()) {
                 // Need to decrement the count here, because we own a radar upgrade
                 if (becomingDisabled) {
                     controller->removeRadar(radarMod->getIsDisableProof());
@@ -3575,14 +3582,14 @@ void Object::onDisabledEdge(Bool becomingDisabled) {
 
         Module* mod = findModule(powerPlant);
         if (mod) {
-            if (PowerPlantUpgrade*powerPlantMod = (PowerPlantUpgrade*)mod; powerPlantMod->isAlreadyUpgraded()) {
+            if (PowerPlantUpgrade* powerPlantMod = (PowerPlantUpgrade*)mod; powerPlantMod->isAlreadyUpgraded()) {
                 powerToAdjust += getTemplate()->getEnergyBonus();
             }
         }
 
         mod = findModule(overCharge);
         if (mod) {
-            if (OverchargeBehavior*overChargeMod = (OverchargeBehavior*)mod; overChargeMod->isOverchargeActive()) {
+            if (OverchargeBehavior* overChargeMod = (OverchargeBehavior*)mod; overChargeMod->isOverchargeActive()) {
                 powerToAdjust += getTemplate()->getEnergyBonus();
             }
         }
@@ -3702,7 +3709,7 @@ void Object::crc(Xfer* xfer) {
 #endif  // DEBUG_CRC
 
     for (Int i = 0; i < WEAPONSLOT_COUNT; ++i) {
-        if (Weapon*thisWeapon = getWeaponInWeaponSlot((WeaponSlotType)i)) {
+        if (Weapon* thisWeapon = getWeaponInWeaponSlot((WeaponSlotType)i)) {
             xfer->xferSnapshot(thisWeapon);
         }
     }
@@ -4286,7 +4293,7 @@ void Object::onCapture(Player* oldOwner, Player* newOwner) {
         if (oldOwner->getRelationship(newOwner->getDefaultTeam()) != ALLIES) {
             getAIUpdateInterface()->aiIdle(CMD_FROM_AI);
 
-            if (DozerAIInterface*dozerAI = getAIUpdateInterface()->getDozerAIInterface()) {
+            if (DozerAIInterface* dozerAI = getAIUpdateInterface()->getDozerAIInterface()) {
                 dozerAI->cancelAllTasks();
             }
         }
@@ -4351,7 +4358,8 @@ void Object::onDie(DamageInfo* damageInfo) {
     // FIRST, call our die modules: those this death reaches (DieModuleDeathRule: a SWALLOWED death reaches only the
     // remains modules whose DeathTypes name it, and every bookkeeping module).
     for (BehaviorModule** behaviorModule = m_behaviors; *behaviorModule; ++behaviorModule) {
-        if (DieModuleInterface* dieModule = (*behaviorModule)->getDie(); dieModule && dieModule->appliesToDeath(*damageInfo)) {
+        if (DieModuleInterface* dieModule = (*behaviorModule)->getDie();
+            dieModule && dieModule->appliesToDeath(*damageInfo)) {
             dieModule->onDie(damageInfo);
         }
     }
@@ -4363,16 +4371,16 @@ void Object::onDie(DamageInfo* damageInfo) {
 
     // Just in case I have been sporting one of those fancy Terrain Decals,
     //I naturally lose it now, because I'm dead.
-    if (Drawable*draw = getDrawable()) {
+    if (Drawable* draw = getDrawable()) {
         draw->setTerrainDecalFadeTarget(0.0f, -0.03f);  //fade...
     }
     //if (draw) draw->setTerrainDecal(TERRAIN_DECAL_NONE);//pop!
 
     // objects that were spawned from something, need to tell their spawner that they have died
-    if (Object*spawner = TheGameLogic->findObjectByID(getProducerID())) {
+    if (Object* spawner = TheGameLogic->findObjectByID(getProducerID())) {
 
         // get the spawn behavior interface of the spawner
-        if (SpawnBehaviorInterface*spawnerBehavior = spawner->getSpawnBehaviorInterface()) {
+        if (SpawnBehaviorInterface* spawnerBehavior = spawner->getSpawnBehaviorInterface()) {
             spawnerBehavior->onSpawnDeath(getID(), damageInfo);
         }
     }
@@ -4427,7 +4435,7 @@ void Object::onDie(DamageInfo* damageInfo) {
     //When a GLA hole is in the process of rebuilding, and that rebuild is lost, we need to
     //tell anyone attacking it to transfer the attack to the hole that still exists.
     if (testStatus(OBJECT_STATUS_RECONSTRUCTING)) {
-        if (Object*hole = TheGameLogic->findObjectByID(getProducerID())) {
+        if (Object* hole = TheGameLogic->findObjectByID(getProducerID())) {
             // set the information in the hole about what to build
             RebuildHoleBehaviorInterface* rhbi = RebuildHoleBehavior::getRebuildHoleBehaviorInterfaceFromObject(hole);
 
@@ -4695,7 +4703,7 @@ void Object::look() {
         return;
     }
 
-    if (Player*controller = getControllingPlayer()) {
+    if (Player* controller = getControllingPlayer()) {
         // I removed the check for objects under construction by request of designers since
         // they want constructing objects to have a reduced sight range now. -MW
         // dead or blind things don't reveal shroud
@@ -4703,7 +4711,8 @@ void Object::look() {
         // Some things get Destroyed directly without hitting Death.
         if (!isDestroyed() && !isEffectivelyDead()) {
 
-            if (ContainModuleInterface*contain = (getContainedBy() ? getContainedBy()->getContain() : nullptr); contain && !contain->isGarrisonable()) {
+            if (ContainModuleInterface* contain = (getContainedBy() ? getContainedBy()->getContain() : nullptr);
+                contain && !contain->isGarrisonable()) {
                 return;  // dont look, 'cause you are in a tunnel, now
             }
             // GS 10-20 Need to expand that exception to all transports or else you get a perma reveal where
@@ -4815,7 +4824,7 @@ void Object::shroud() {
         return;
     }
 
-    if (Player*controller = getControllingPlayer()) {
+    if (Player* controller = getControllingPlayer()) {
         // things under construction don't  shroud. (srj), nor do dead or blind things
         if (!getStatusBits().test(OBJECT_STATUS_UNDER_CONSTRUCTION) && !isEffectivelyDead() &&
             getShroudRange() > 0.0f) {
@@ -4931,7 +4940,7 @@ void Object::setShroudClearingRange(Real newShroudClearingRange) {
 
 			(srj)
 		*/
-        if (const Coord3D*pos = getPosition(); pos->x || pos->y || pos->z) {
+        if (const Coord3D* pos = getPosition(); pos->x || pos->y || pos->z) {
             handlePartitionCellMaintenance();
         }
     }
@@ -5065,7 +5074,7 @@ void Object::doSpecialPower(const SpecialPowerTemplate* specialPowerTemplate, Un
     }
 
     // get the module and execute
-    if (SpecialPowerModuleInterface*mod = getSpecialPowerModule(specialPowerTemplate)) {
+    if (SpecialPowerModuleInterface* mod = getSpecialPowerModule(specialPowerTemplate)) {
         mod->doSpecialPower(commandOptions);
     }
 }
@@ -5088,7 +5097,7 @@ void Object::doSpecialPowerAtObject(const SpecialPowerTemplate* specialPowerTemp
     }
 
     // get the module and execute
-    if (SpecialPowerModuleInterface*mod = getSpecialPowerModule(specialPowerTemplate)) {
+    if (SpecialPowerModuleInterface* mod = getSpecialPowerModule(specialPowerTemplate)) {
         mod->doSpecialPowerAtObject(obj, commandOptions);
     }
 }
@@ -5112,7 +5121,7 @@ void Object::doSpecialPowerAtLocation(const SpecialPowerTemplate* specialPowerTe
     }
 
     // get the module and execute
-    if (SpecialPowerModuleInterface*mod = getSpecialPowerModule(specialPowerTemplate)) {
+    if (SpecialPowerModuleInterface* mod = getSpecialPowerModule(specialPowerTemplate)) {
         mod->doSpecialPowerAtLocation(loc, angle, commandOptions);
     }
 }
@@ -5135,7 +5144,7 @@ void Object::doSpecialPowerUsingWaypoints(const SpecialPowerTemplate* specialPow
     }
 
     // get the module and execute
-    if (SpecialPowerModuleInterface*mod = getSpecialPowerModule(specialPowerTemplate)) {
+    if (SpecialPowerModuleInterface* mod = getSpecialPowerModule(specialPowerTemplate)) {
         mod->doSpecialPowerUsingWaypoints(way, commandOptions);
     }
 }
@@ -5217,7 +5226,7 @@ void Object::doCommandButton(const CommandButton* commandButton, CommandSourceTy
             case GUI_COMMAND_UNIT_BUILD:
             case GUI_COMMAND_DOZER_CONSTRUCT: {
                 const ThingTemplate* tt = commandButton->getThingTemplate();
-                if (ProductionUpdateInterface*pu = this->getProductionUpdateInterface(); pu && tt) {
+                if (ProductionUpdateInterface* pu = this->getProductionUpdateInterface(); pu && tt) {
                     pu->queueCreateUnit(tt, pu->requestUniqueUnitID());
                     return;
                 }
@@ -5609,7 +5618,8 @@ SpecialPowerModuleInterface* Object::findSpecialPowerModuleInterface(SpecialPowe
             return sp;
         }
 
-        if (const SpecialPowerTemplate*spTemplate = sp->getSpecialPowerTemplate(); spTemplate && spTemplate->getSpecialPowerType() == type) {
+        if (const SpecialPowerTemplate* spTemplate = sp->getSpecialPowerTemplate();
+            spTemplate && spTemplate->getSpecialPowerType() == type) {
             return sp;
         }
     }
@@ -5626,7 +5636,8 @@ SpecialPowerModuleInterface* Object::findAnyShortcutSpecialPowerModuleInterface(
             continue;
         }
 
-        if (const SpecialPowerTemplate*spTemplate = sp->getSpecialPowerTemplate(); spTemplate && spTemplate->isShortcutPower()) {
+        if (const SpecialPowerTemplate* spTemplate = sp->getSpecialPowerTemplate();
+            spTemplate && spTemplate->isShortcutPower()) {
             return sp;
         }
     }
@@ -5638,7 +5649,7 @@ SpecialPowerModuleInterface* Object::findAnyShortcutSpecialPowerModuleInterface(
 // ------------------------------------------------------------------------------------------------
 SpawnBehaviorInterface* Object::getSpawnBehaviorInterface() const {
     for (BehaviorModule** m = m_behaviors; *m; ++m) {
-        if (SpawnBehaviorInterface*sbi = (*m)->getSpawnBehaviorInterface()) {
+        if (SpawnBehaviorInterface* sbi = (*m)->getSpawnBehaviorInterface()) {
             return sbi;
         }
     }
@@ -5648,7 +5659,7 @@ SpawnBehaviorInterface* Object::getSpawnBehaviorInterface() const {
 // ------------------------------------------------------------------------------------------------
 ProjectileUpdateInterface* Object::getProjectileUpdateInterface() const {
     for (BehaviorModule** m = m_behaviors; *m; ++m) {
-        if (ProjectileUpdateInterface*pui = (*m)->getProjectileUpdateInterface()) {
+        if (ProjectileUpdateInterface* pui = (*m)->getProjectileUpdateInterface()) {
             return pui;
         }
     }
@@ -5660,7 +5671,7 @@ ProjectileUpdateInterface* Object::getProjectileUpdateInterface() const {
 // ------------------------------------------------------------------------------------------------
 SpecialPowerUpdateInterface* Object::findSpecialPowerWithOverridableDestinationActive(SpecialPowerType type) const {
     for (BehaviorModule** u = m_behaviors; *u; ++u) {
-        if (SpecialPowerUpdateInterface*spInterface = (*u)->getSpecialPowerUpdateInterface()) {
+        if (SpecialPowerUpdateInterface* spInterface = (*u)->getSpecialPowerUpdateInterface()) {
             if (spInterface->doesSpecialPowerHaveOverridableDestinationActive()) {
                 return spInterface;
             }
@@ -5674,7 +5685,7 @@ SpecialPowerUpdateInterface* Object::findSpecialPowerWithOverridableDestinationA
 // ------------------------------------------------------------------------------------------------
 SpecialPowerUpdateInterface* Object::findSpecialPowerWithOverridableDestination(SpecialPowerType type) const {
     for (BehaviorModule** u = m_behaviors; *u; ++u) {
-        if (SpecialPowerUpdateInterface*spInterface = (*u)->getSpecialPowerUpdateInterface()) {
+        if (SpecialPowerUpdateInterface* spInterface = (*u)->getSpecialPowerUpdateInterface()) {
             if (spInterface->doesSpecialPowerHaveOverridableDestination()) {
                 return spInterface;
             }
@@ -5688,8 +5699,10 @@ SpecialPowerUpdateInterface* Object::findSpecialPowerWithOverridableDestination(
 // ------------------------------------------------------------------------------------------------
 SpecialAbilityUpdate* Object::findSpecialAbilityUpdate(SpecialPowerType type) const {
     for (BehaviorModule** u = m_behaviors; *u; ++u) {
-        if (SpecialPowerUpdateInterface*spInterface = (*u)->getSpecialPowerUpdateInterface(); spInterface && spInterface->isSpecialAbility()) {
-            if (SpecialAbilityUpdate*spUpdate = (SpecialAbilityUpdate*)spInterface; spUpdate->getSpecialPowerType() == type) {
+        if (SpecialPowerUpdateInterface* spInterface = (*u)->getSpecialPowerUpdateInterface();
+            spInterface && spInterface->isSpecialAbility()) {
+            if (SpecialAbilityUpdate* spUpdate = (SpecialAbilityUpdate*)spInterface;
+                spUpdate->getSpecialPowerType() == type) {
                 return spUpdate;
             }
         }
@@ -5830,7 +5843,8 @@ Bool Object::canProduceUpgrade(const UpgradeTemplate* upgrade) {
     }
 
     for (Int buttonIndex = 0; buttonIndex < MAX_COMMANDS_PER_SET; buttonIndex++) {
-        if (const CommandButton*button = set->getCommandButton(buttonIndex); button && button->getUpgradeTemplate() && (button->getUpgradeTemplate() == upgrade)) {
+        if (const CommandButton* button = set->getCommandButton(buttonIndex);
+            button && button->getUpgradeTemplate() && (button->getUpgradeTemplate() == upgrade)) {
             return TRUE;  // getUpgradeTemplate only returns something if it is actually an upgrade
         }
     }
@@ -5865,7 +5879,7 @@ void Object::defect(Team* newTeam, UnsignedInt detectionTime) {
     // Before switch ////////////////////////////////////////
 
     //Design says:
-    if (ProductionUpdateInterface*production = getProductionUpdateInterface()) {
+    if (ProductionUpdateInterface* production = getProductionUpdateInterface()) {
         production->cancelAndRefundAllProduction();
     }
 
@@ -5905,21 +5919,21 @@ void Object::defect(Team* newTeam, UnsignedInt detectionTime) {
     TheAudio->addAudioEvent(&voiceDefect);
 
     //make the new recruit the only selected thing, awaiting new command to move, attack, etc...
-    if (Drawable*dr = getDrawable()) {
+    if (Drawable* dr = getDrawable()) {
         dr->flashAsSelected();  //This is the first of several flashes which get cue'd by doDefectorUpdateStuff()
         AudioEventRTS defectorTimerSound = TheAudio->getMiscAudio()->m_defectorTimerTickSound;
         defectorTimerSound.setObjectID(getID());
         TheAudio->addAudioEvent(&defectorTimerSound);
     }
 
-    if (ContainModuleInterface*ct = getContain(); ct && ct->isKickOutOnCapture()) {
+    if (ContainModuleInterface* ct = getContain(); ct && ct->isKickOutOnCapture()) {
         // Caves really really don't want to do this.
         ct->removeAllContained(TRUE);
     }
 
     // if it has parking places, defect anything parked there.
     for (BehaviorModule** i = getBehaviorModules(); *i; ++i) {
-        if (ParkingPlaceBehaviorInterface*pp = (*i)->getParkingPlaceBehaviorInterface()) {
+        if (ParkingPlaceBehaviorInterface* pp = (*i)->getParkingPlaceBehaviorInterface()) {
             pp->defectAllParkedUnits(newTeam, detectionTime);
             break;
         }
@@ -5968,7 +5982,7 @@ RadarPriorityType Object::getRadarPriority() const {
     if (priority == RADAR_PRIORITY_INVALID) {
 
         // objects that are "garrisonable" show up on the radar
-        if (ContainModuleInterface*cmi = getContain(); cmi && cmi->isGarrisonable()) {
+        if (ContainModuleInterface* cmi = getContain(); cmi && cmi->isGarrisonable()) {
             priority = RADAR_PRIORITY_STRUCTURE;
         }
 
@@ -6019,10 +6033,10 @@ void Object::leaveGroup() {
 
 //-------------------------------------------------------------------------------------------------
 Real Object::getCarrierDeckHeight() const {
-    if (Object*producer = TheGameLogic->findObjectByID(getProducerID())) {
+    if (Object* producer = TheGameLogic->findObjectByID(getProducerID())) {
         // Find a parking place behavior.
         for (BehaviorModule** i = producer->getBehaviorModules(); *i; ++i) {
-            if (ParkingPlaceBehaviorInterface*pp = (*i)->getParkingPlaceBehaviorInterface()) {
+            if (ParkingPlaceBehaviorInterface* pp = (*i)->getParkingPlaceBehaviorInterface()) {
                 return pp->getLandingDeckHeightOffset();
             }
         }
@@ -6033,7 +6047,7 @@ Real Object::getCarrierDeckHeight() const {
 //-------------------------------------------------------------------------------------------------
 CountermeasuresBehaviorInterface* Object::getCountermeasuresBehaviorInterface() {
     for (BehaviorModule** i = getBehaviorModules(); *i; ++i) {
-        if (CountermeasuresBehaviorInterface*cbi = (*i)->getCountermeasuresBehaviorInterface()) {
+        if (CountermeasuresBehaviorInterface* cbi = (*i)->getCountermeasuresBehaviorInterface()) {
             return cbi;
         }
     }
@@ -6043,7 +6057,7 @@ CountermeasuresBehaviorInterface* Object::getCountermeasuresBehaviorInterface() 
 //-------------------------------------------------------------------------------------------------
 const CountermeasuresBehaviorInterface* Object::getCountermeasuresBehaviorInterface() const {
     for (BehaviorModule** i = getBehaviorModules(); *i; ++i) {
-        if (const CountermeasuresBehaviorInterface*cbi = (*i)->getCountermeasuresBehaviorInterface()) {
+        if (const CountermeasuresBehaviorInterface* cbi = (*i)->getCountermeasuresBehaviorInterface()) {
             return cbi;
         }
     }
@@ -6052,7 +6066,7 @@ const CountermeasuresBehaviorInterface* Object::getCountermeasuresBehaviorInterf
 
 //-------------------------------------------------------------------------------------------------
 Bool Object::hasCountermeasures() const {
-    if (const CountermeasuresBehaviorInterface*cbi = getCountermeasuresBehaviorInterface(); cbi && cbi->isActive()) {
+    if (const CountermeasuresBehaviorInterface* cbi = getCountermeasuresBehaviorInterface(); cbi && cbi->isActive()) {
         return TRUE;
     }
     return FALSE;
@@ -6061,7 +6075,7 @@ Bool Object::hasCountermeasures() const {
 //-------------------------------------------------------------------------------------------------
 void Object::reportMissileForCountermeasures(Object* missile) {
     for (BehaviorModule** i = getBehaviorModules(); *i; ++i) {
-        if (CountermeasuresBehaviorInterface*cbi = (*i)->getCountermeasuresBehaviorInterface()) {
+        if (CountermeasuresBehaviorInterface* cbi = (*i)->getCountermeasuresBehaviorInterface()) {
             cbi->reportMissileForCountermeasures(missile);
         }
     }
@@ -6069,9 +6083,9 @@ void Object::reportMissileForCountermeasures(Object* missile) {
 
 //-------------------------------------------------------------------------------------------------
 ObjectID Object::calculateCountermeasureToDivertTo(const Object& victim) {
-    if (AIUpdateInterface*ai = getAI()) {
+    if (AIUpdateInterface* ai = getAI()) {
         for (BehaviorModule** i = victim.getBehaviorModules(); *i; ++i) {
-            if (CountermeasuresBehaviorInterface*cbi = (*i)->getCountermeasuresBehaviorInterface()) {
+            if (CountermeasuresBehaviorInterface* cbi = (*i)->getCountermeasuresBehaviorInterface()) {
                 ObjectID decoyID = cbi->calculateCountermeasureToDivertTo(victim);
                 return decoyID;
             }

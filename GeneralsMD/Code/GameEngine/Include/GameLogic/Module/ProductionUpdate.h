@@ -236,11 +236,10 @@ class ProductionUpdate : public UpdateModule, public ProductionUpdateInterface, 
         const override;  ///< count number of units with matching unit type in the production queue
 
     Bool queueCreateUnit(const ThingTemplate* unitType,
-                                 ProductionID productionID) override;  ///< queue unit to be produced
+                         ProductionID productionID) override;  ///< queue unit to be produced
     Bool
     cancelUnitCreate(ProductionID productionID) override;  ///< cancel construction of unit with matching production ID
-    void
-    cancelAllUnitsOfType(const ThingTemplate* unitType) override;  ///< cancel all production of type unitType
+    void cancelAllUnitsOfType(const ThingTemplate* unitType) override;  ///< cancel all production of type unitType
 
     void cancelAndRefundAllProduction() override;  ///< cancel and refund anything in the production queue
 

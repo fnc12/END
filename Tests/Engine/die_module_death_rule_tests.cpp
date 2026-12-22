@@ -58,8 +58,10 @@ TEST_CASE("DieModuleDeathRule", "[bookkeepingMatchesDeathType]") {
 
         CHECK(dieModuleDeathRule.bookkeepingMatchesDeathType(deathType, DEATH_TYPE_FLAGS_ALL));
         CHECK_FALSE(dieModuleDeathRule.bookkeepingMatchesDeathType(deathType, DEATH_TYPE_FLAGS_NONE));
-        CHECK(dieModuleDeathRule.bookkeepingMatchesDeathType(deathType, setDeathTypeFlag(DEATH_TYPE_FLAGS_NONE, deathType)));
+        CHECK(dieModuleDeathRule.bookkeepingMatchesDeathType(deathType,
+                                                             setDeathTypeFlag(DEATH_TYPE_FLAGS_NONE, deathType)));
         CHECK_FALSE(
-            dieModuleDeathRule.bookkeepingMatchesDeathType(deathType, clearDeathTypeFlag(DEATH_TYPE_FLAGS_ALL, deathType)));
+            dieModuleDeathRule.bookkeepingMatchesDeathType(deathType,
+                                                           clearDeathTypeFlag(DEATH_TYPE_FLAGS_ALL, deathType)));
     }
 }

@@ -35,95 +35,93 @@
 #include "GameLogic/Module/DieModule.h"
 #include "GameLogic/Module/UpgradeModule.h"
 
-
 //-------------------------------------------------------------------------------------------------
-class FireWeaponWhenDeadBehaviorModuleData : public BehaviorModuleData
-{
-public:
-	UpgradeMuxData				m_upgradeMuxData;
-	Bool									m_initiallyActive;
-	DieMuxData						m_dieMuxData;
-	const WeaponTemplate* m_deathWeapon;						///< fire this weapon when we are damaged
+class FireWeaponWhenDeadBehaviorModuleData : public BehaviorModuleData {
+  public:
+    UpgradeMuxData m_upgradeMuxData;
+    Bool m_initiallyActive;
+    DieMuxData m_dieMuxData;
+    const WeaponTemplate* m_deathWeapon;  ///< fire this weapon when we are damaged
 
-	FireWeaponWhenDeadBehaviorModuleData()
-	{
-		m_initiallyActive = false;
-		m_deathWeapon = nullptr;
-	}
+    FireWeaponWhenDeadBehaviorModuleData() {
+        m_initiallyActive = false;
+        m_deathWeapon = nullptr;
+    }
 
-	static void buildFieldParse(MultiIniFieldParse& p)
-	{
-		static const FieldParse dataFieldParse[] =
-		{
-			{ "StartsActive",	INI::parseBool, nullptr, offsetof( FireWeaponWhenDeadBehaviorModuleData, m_initiallyActive ) },
-			{ "DeathWeapon", INI::parseWeaponTemplate,	nullptr, offsetof( FireWeaponWhenDeadBehaviorModuleData, m_deathWeapon ) },
-			{ nullptr, nullptr, nullptr, 0 }
-		};
+    static void buildFieldParse(MultiIniFieldParse& p) {
+        static const FieldParse dataFieldParse[] = {{"StartsActive",
+                                                     INI::parseBool,
+                                                     nullptr,
+                                                     offsetof(FireWeaponWhenDeadBehaviorModuleData, m_initiallyActive)},
+                                                    {"DeathWeapon",
+                                                     INI::parseWeaponTemplate,
+                                                     nullptr,
+                                                     offsetof(FireWeaponWhenDeadBehaviorModuleData, m_deathWeapon)},
+                                                    {nullptr, nullptr, nullptr, 0}};
 
-		BehaviorModuleData::buildFieldParse(p);
-		p.add(dataFieldParse);
-		p.add(UpgradeMuxData::getFieldParse(), offsetof( FireWeaponWhenDeadBehaviorModuleData, m_upgradeMuxData ));
-		p.add(DieMuxData::getFieldParse(), offsetof( FireWeaponWhenDeadBehaviorModuleData, m_dieMuxData ));
-	}
+        BehaviorModuleData::buildFieldParse(p);
+        p.add(dataFieldParse);
+        p.add(UpgradeMuxData::getFieldParse(), offsetof(FireWeaponWhenDeadBehaviorModuleData, m_upgradeMuxData));
+        p.add(DieMuxData::getFieldParse(), offsetof(FireWeaponWhenDeadBehaviorModuleData, m_dieMuxData));
+    }
 };
 
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
-class FireWeaponWhenDeadBehavior : public BehaviorModule,
-																	 public UpgradeMux,
-																	 public DieModuleInterface
-{
+class FireWeaponWhenDeadBehavior : public BehaviorModule, public UpgradeMux, public DieModuleInterface {
 
-	MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE( FireWeaponWhenDeadBehavior, "FireWeaponWhenDeadBehavior" )
-	MAKE_STANDARD_MODULE_MACRO_WITH_MODULE_DATA( FireWeaponWhenDeadBehavior, FireWeaponWhenDeadBehaviorModuleData )
+    MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(FireWeaponWhenDeadBehavior, "FireWeaponWhenDeadBehavior")
+    MAKE_STANDARD_MODULE_MACRO_WITH_MODULE_DATA(FireWeaponWhenDeadBehavior, FireWeaponWhenDeadBehaviorModuleData)
 
-public:
+  public:
+    FireWeaponWhenDeadBehavior(Thing* thing, const ModuleData* moduleData);
+    // virtual destructor prototype provided by memory pool declaration
 
-	FireWeaponWhenDeadBehavior( Thing *thing, const ModuleData* moduleData );
-	// virtual destructor prototype provided by memory pool declaration
+    // module methods
+    static Int getInterfaceMask() {
+        return BehaviorModule::getInterfaceMask() | (MODULEINTERFACE_UPGRADE) | (MODULEINTERFACE_DIE);
+    }
 
-	// module methods
-	static Int getInterfaceMask() { return BehaviorModule::getInterfaceMask() | (MODULEINTERFACE_UPGRADE) | (MODULEINTERFACE_DIE); }
+    // BehaviorModule
+    UpgradeModuleInterface* getUpgrade() override {
+        return this;
+    }
+    DieModuleInterface* getDie() override {
+        return this;
+    }
 
-	// BehaviorModule
-	UpgradeModuleInterface* getUpgrade() override { return this; }
-	DieModuleInterface* getDie() override { return this; }
+    // DamageModuleInterface
+    void onDie(const DamageInfo* damageInfo) override;
+    // A remains module (DieModuleDeathRule): its DieMuxData decides a SWALLOWED death.
+    Bool appliesToDeath(const DamageInfo& damageInfo) const override;
 
-	// DamageModuleInterface
-	void onDie( const DamageInfo *damageInfo ) override;
-	// A remains module (DieModuleDeathRule): its DieMuxData decides a SWALLOWED death.
-	Bool appliesToDeath(const DamageInfo& damageInfo) const override;
+  protected:
+    void upgradeImplementation() override {
+        // nothing!
+    }
 
-protected:
+    void getUpgradeActivationMasks(UpgradeMaskType& activation, UpgradeMaskType& conflicting) const override {
+        getFireWeaponWhenDeadBehaviorModuleData()->m_upgradeMuxData.getUpgradeActivationMasks(activation, conflicting);
+    }
 
-	void upgradeImplementation() override
-	{
-		// nothing!
-	}
+    void performUpgradeFX() override {
+        getFireWeaponWhenDeadBehaviorModuleData()->m_upgradeMuxData.performUpgradeFX(getObject());
+    }
 
-	void getUpgradeActivationMasks(UpgradeMaskType& activation, UpgradeMaskType& conflicting) const override
-	{
-		getFireWeaponWhenDeadBehaviorModuleData()->m_upgradeMuxData.getUpgradeActivationMasks(activation, conflicting);
-	}
+    void processUpgradeRemoval() override {
+        // I can't take it any more.  Let the record show that I think the UpgradeMux multiple inheritance is CRAP.
+        getFireWeaponWhenDeadBehaviorModuleData()->m_upgradeMuxData.muxDataProcessUpgradeRemoval(getObject());
+    }
 
-	void performUpgradeFX() override
-	{
-		getFireWeaponWhenDeadBehaviorModuleData()->m_upgradeMuxData.performUpgradeFX(getObject());
-	}
+    Bool requiresAllActivationUpgrades() const override {
+        return getFireWeaponWhenDeadBehaviorModuleData()->m_upgradeMuxData.m_requiresAllTriggers;
+    }
 
-	void processUpgradeRemoval() override
-	{
-		// I can't take it any more.  Let the record show that I think the UpgradeMux multiple inheritance is CRAP.
-		getFireWeaponWhenDeadBehaviorModuleData()->m_upgradeMuxData.muxDataProcessUpgradeRemoval(getObject());
-	}
+    Bool isUpgradeActive() const {
+        return isAlreadyUpgraded();
+    }
 
-	Bool requiresAllActivationUpgrades() const override
-	{
-		return getFireWeaponWhenDeadBehaviorModuleData()->m_upgradeMuxData.m_requiresAllTriggers;
-	}
-
-	Bool isUpgradeActive() const { return isAlreadyUpgraded(); }
-
-	Bool isSubObjectsUpgrade() override { return false; }
-
+    Bool isSubObjectsUpgrade() override {
+        return false;
+    }
 };

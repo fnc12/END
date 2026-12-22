@@ -28,7 +28,7 @@
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
-#include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
+#include "PreRTS.h"  // This must go first in EVERY cpp file in the GameEngine
 
 #include "Common/ThingTemplate.h"
 #include "Common/Upgrade.h"
@@ -42,64 +42,53 @@
 
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
-UpgradeDie::UpgradeDie( Thing *thing, const ModuleData* moduleData ) : DieModule( thing, moduleData )
-{
-}
+UpgradeDie::UpgradeDie(Thing* thing, const ModuleData* moduleData) : DieModule(thing, moduleData) {}
 
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
-UpgradeDie::~UpgradeDie()
-{
-}
+UpgradeDie::~UpgradeDie() {}
 
 //-------------------------------------------------------------------------------------------------
-Bool UpgradeDie::appliesToDeath(const DamageInfo& /*damageInfo*/) const
-{
-	return true;
+Bool UpgradeDie::appliesToDeath(const DamageInfo& /*damageInfo*/) const {
+    return true;
 }
 
 // ------------------------------------------------------------------------------------------------
 /** The die callback. */
 //-------------------------------------------------------------------------------------------------
-void UpgradeDie::onDie( const DamageInfo *damageInfo )
-{
-	if (!isBookkeepingApplicable(damageInfo))
-		return;
-	//Look for the object that created me.
-	if (Object *producer = TheGameLogic->findObjectByID( getObject()->getProducerID() ))
-	{
-		//Okay, we found our parent... now look for the upgrade.
-		const UpgradeTemplate *upgrade = TheUpgradeCenter->findUpgrade( getUpgradeDieModuleData()->m_upgradeName );
+void UpgradeDie::onDie(const DamageInfo* damageInfo) {
+    if (!isBookkeepingApplicable(damageInfo)) {
+        return;
+    }
+    //Look for the object that created me.
+    if (Object* producer = TheGameLogic->findObjectByID(getObject()->getProducerID())) {
+        //Okay, we found our parent... now look for the upgrade.
+        const UpgradeTemplate* upgrade = TheUpgradeCenter->findUpgrade(getUpgradeDieModuleData()->m_upgradeName);
 
-		if( upgrade )
-		{
-			//We found the upgrade, now see if the parent object has it set...
-			if( producer->hasUpgrade( upgrade ) )
-			{
-				//Cool, now remove it.
-				producer->removeUpgrade( upgrade );
-			}
-			else
-			{
-				DEBUG_CRASH( ("Object %s just died, but is trying to free upgrade %s in it's producer %s%s",
-					getObject()->getTemplate()->getName().str(),
-					getUpgradeDieModuleData()->m_upgradeName.str(),
-					producer->getTemplate()->getName().str(),
-					", which the producer doesn't have. This is used in cases where the producer builds an upgrade that can die... like ranger building scout drones.") );
-			}
-		}
-	}
+        if (upgrade) {
+            //We found the upgrade, now see if the parent object has it set...
+            if (producer->hasUpgrade(upgrade)) {
+                //Cool, now remove it.
+                producer->removeUpgrade(upgrade);
+            } else {
+                DEBUG_CRASH(("Object %s just died, but is trying to free upgrade %s in it's producer %s%s",
+                             getObject()->getTemplate()->getName().str(),
+                             getUpgradeDieModuleData()->m_upgradeName.str(),
+                             producer->getTemplate()->getName().str(),
+                             ", which the producer doesn't have. This is used in cases where the producer builds an "
+                             "upgrade that can die... like ranger building scout drones."));
+            }
+        }
+    }
 }
 
 // ------------------------------------------------------------------------------------------------
 /** CRC */
 // ------------------------------------------------------------------------------------------------
-void UpgradeDie::crc( Xfer *xfer )
-{
+void UpgradeDie::crc(Xfer* xfer) {
 
-	// extend base class
-	DieModule::crc( xfer );
-
+    // extend base class
+    DieModule::crc(xfer);
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -107,26 +96,22 @@ void UpgradeDie::crc( Xfer *xfer )
 	* Version Info:
 	* 1: Initial version */
 // ------------------------------------------------------------------------------------------------
-void UpgradeDie::xfer( Xfer *xfer )
-{
+void UpgradeDie::xfer(Xfer* xfer) {
 
-	// version
-	XferVersion currentVersion = 1;
-	XferVersion version = currentVersion;
-	xfer->xferVersion( &version, currentVersion );
+    // version
+    XferVersion currentVersion = 1;
+    XferVersion version = currentVersion;
+    xfer->xferVersion(&version, currentVersion);
 
-	// extend base class
-	DieModule::xfer( xfer );
-
+    // extend base class
+    DieModule::xfer(xfer);
 }
 
 // ------------------------------------------------------------------------------------------------
 /** Load post process */
 // ------------------------------------------------------------------------------------------------
-void UpgradeDie::loadPostProcess()
-{
+void UpgradeDie::loadPostProcess() {
 
-	// extend base class
-	DieModule::loadPostProcess();
-
+    // extend base class
+    DieModule::loadPostProcess();
 }
