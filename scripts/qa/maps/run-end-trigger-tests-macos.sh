@@ -167,7 +167,7 @@ check "read as an END map file" "${log}" "^TEST_MAP end_map open=yes file=end_ma
 check "the triggers are active, every function implemented" "${log}" \
     "^TEST_MAP end_triggers active=yes triggers=14 variables=19 .* missing_functions=-$"
 check "the trigger library's KindOf, ObjectStatus and DeathType names are the game's" "${log}" \
-    "^TEST_MAP end_triggers_engine_names kind_of=117 object_status=45 death_type=21 different=-$"
+    "^TEST_MAP end_triggers_engine_names kind_of=117 object_status=45 death_type=22 different=-$"
 check "map.init ran, one message" "${log}" "^TEST_MAP trigger_message frame=0 text='END triggers run'$"
 check "the crisis message at the third tick" "${log}" "^TEST_MAP trigger_message frame=450 text='Crisis'$"
 check "Ticks = 16" "${log}" "^TEST_MAP trigger_variable name=Ticks value=16$"

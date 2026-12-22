@@ -548,8 +548,9 @@ TEST_CASE("Triggers: the \"?\" help of the engine terms, from the core, and the 
     CHECK(kindOfPresets.at(7).label == "STRUCTURE");
     CHECK(kindOfPresets.at(7).textForm == "kind_of(\"STRUCTURE\")");
     CHECK(presets("object_status").size() == 45);
-    CHECK(presets("death_type").size() == 21);
+    CHECK(presets("death_type").size() == 22);
     CHECK(presets("death_type").front().textForm == "death_type(\"NORMAL\")");
+    CHECK(presets("death_type").back().textForm == "death_type(\"SWALLOWED\")");
     CHECK(presets("radar_event_type").size() == 10);
     CHECK(presets("radar_event_type").at(3).textForm == "radar_event_type(\"INFORMATION\")");
 }

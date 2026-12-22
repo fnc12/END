@@ -751,9 +751,10 @@ TEST_CASE("end triggers: the engine's names and the \"?\" help of the engine ter
     CHECK(objectStatusNames.size() == 45);
     CHECK(objectStatusNames.at(1) == "DESTROYED");
     CHECK(objectStatusNames.back() == "DEPLOYED");
-    CHECK(deathTypeNames.size() == 21);
+    CHECK(deathTypeNames.size() == 22);
     CHECK(deathTypeNames.front() == "NORMAL");
-    CHECK(deathTypeNames.back() == "POISONED_GAMMA");
+    CHECK(deathTypeNames.at(20) == "POISONED_GAMMA");
+    CHECK(deathTypeNames.back() == "SWALLOWED");
     CHECK(radarEventTypeNames.size() == 10);  // RadarEventType without RADAR_EVENT_INVALID
     CHECK(radarEventTypeNames.front() == "CONSTRUCTION");
     CHECK(radarEventTypeNames.at(3) == "INFORMATION");
