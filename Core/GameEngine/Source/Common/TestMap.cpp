@@ -21,6 +21,7 @@
 #include "PreRTS.h"  // This must go first in EVERY cpp file in the GameEngine
 
 #include "Common/TestMap.h"
+#include "Common/TestMapAgentChannel.h"
 #include "Common/TestMapProjectileSighting.h"
 
 #include "Common/AudioEventRTS.h"
@@ -96,6 +97,7 @@
 #include <format>
 #include <iostream>
 #include <map>
+#include <memory>
 #include <string>
 #include <typeinfo>
 #if !defined(_MSC_VER)
@@ -127,7 +129,7 @@ void TestMap::noteStartPositionObject(const Team* team) {
 TestMap::Settings::Settings() :
     faction("FactionAmerica"), aiCount(1), aiDifficulty(1), startPosition(1), color(-1), frames(300), seed(0),
     saveFrame(0), realTime(FALSE), crcTraceFrame(0), trackObjectsFrames(0), musicScripts(FALSE), audioLog(FALSE),
-    roads(FALSE) {}
+    roads(FALSE), agentFrames(0) {}
 
 Bool TestMap::isRequested() {
     return s_settings.map.isNotEmpty();
@@ -1432,6 +1434,12 @@ Bool TestMap::runFrames(UnsignedInt frames) {
         }
         Bool saved = FALSE;
         Bool rallied = s_settings.rallyPoint.isEmpty();
+        // -testMapAgent: the playing program's view and orders.
+        std::unique_ptr<TestMapAgentChannel> agentChannel;
+        if (s_settings.agentFrames > 0) {
+            agentChannel = std::make_unique<TestMapAgentChannel>(
+                std::cin, std::cout, UnsignedInt(s_settings.agentFrames), s_settings.agentCounters.str());
+        }
         // -testMapRealTime: each frame starts at its time of a game at normal speed.
         const std::chrono::steady_clock::duration frameDuration =
             std::chrono::microseconds(1000000 / LOGICFRAMES_PER_SECOND);
@@ -1446,6 +1454,12 @@ Bool TestMap::runFrames(UnsignedInt frames) {
                 sendRallyPoint();
             }
             updateOrders();
+            if (agentChannel) {
+                agentChannel->update(TheGameLogic->getFrame());
+                if (agentChannel->hasQuit()) {
+                    break;
+                }
+            }
             if (!saved && s_settings.saveFrame > 0 &&
                 TheGameLogic->getFrame() >= static_cast<UnsignedInt>(s_settings.saveFrame)) {
                 saved = TRUE;

@@ -129,6 +129,11 @@ set(GAMEENGINE_SRC
     Include/Common/LanTestRole.h
     Include/Common/LanTestSettings.h
     Include/Common/TestMap.h
+    Include/Common/TestMapAgentChannel.h
+    Include/Common/TestMapAgentOrder.h
+    Include/Common/TestMapAgentOrderList.h
+    Include/Common/TestMapAgentOrderParser.h
+    Include/Common/HealthBarBand.h
     Include/Common/TestMapProjectileSighting.h
     Include/Common/GameModelFiles.h
 #    Include/Common/ResourceGatheringManager.h
@@ -801,6 +806,10 @@ set(GAMEENGINE_SRC
     Source/Common/MapListReport.cpp
     Source/Common/LanTest.cpp
     Source/Common/TestMap.cpp
+    Source/Common/TestMapAgentChannel.cpp
+    Source/Common/TestMapAgentOrder.cpp
+    Source/Common/TestMapAgentOrderParser.cpp
+    Source/Common/HealthBarBand.cpp
     Source/Common/System/GameModelFiles.cpp
     Source/Common/EndMap.cpp
     Source/Common/EndMapCache.cpp

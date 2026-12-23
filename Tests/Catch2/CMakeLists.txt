@@ -181,6 +181,12 @@ add_executable(unit_tests
     # END @bugfix fnc12 15/12/2026 Each water cell's distance to the shore, the ships' clearance (standalone).
     shore_distances_tests.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/GameLogic/AI/Pathfinder/ShoreDistances.cpp
+    # -testMapAgent's order lines and what it shows of a health bar (standalone).
+    test_map_agent_order_parser_tests.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/Common/TestMapAgentOrder.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/Common/TestMapAgentOrderParser.cpp
+    health_bar_band_tests.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/Common/HealthBarBand.cpp
 )
 target_compile_definitions(unit_tests PRIVATE END_VERSION_FILE="${CMAKE_CURRENT_SOURCE_DIR}/../../end-version.txt")
 

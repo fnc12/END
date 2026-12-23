@@ -1390,6 +1390,18 @@ Int parseTestMapMove(char* args[], int num) {
     return 1;
 }
 
+Int parseTestMapAgent(char* args[], int num) {
+    if (num > 1) {
+        TestMap::s_settings.agentFrames = atoi(args[1]);
+        return 2;
+    }
+    return 1;
+}
+
+Int parseTestMapAgentCounters(char* args[], int num) {
+    return parseTestMapSetting(args, num, TestMap::s_settings.agentCounters);
+}
+
 Int parseTestMapAudioLog(char*[], int) {
     TestMap::s_settings.audioLog = TRUE;
     return 1;
@@ -1781,6 +1793,8 @@ static const auto parametersForStartup = std::to_array<CommandLineParam>({
     {"-testMapThen", parseTestMapThen},
     {"-testMapSelect", parseTestMapSelect},
     {"-testMapMove", parseTestMapMove},
+    {"-testMapAgent", parseTestMapAgent},
+    {"-testMapAgentCounters", parseTestMapAgentCounters},
     {"-testMapAudioLog", parseTestMapAudioLog},
     {"-testMapCrcLog", parseTestMapCrcLog},
     {"-testMapCrcTrace", parseTestMapCrcTrace},
