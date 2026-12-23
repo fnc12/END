@@ -2329,27 +2329,27 @@ void TestMap::printSwallowModules() {
             // FXListDieModuleData.
             if (moduleClassName == "DestroyDie") {
                 const DieModuleData& dieModuleData = *static_cast<const DieModuleData*>(moduleData);
-                removesBody = removesBody || swallowModulesRule.removesSwallowedBody(
-                                                 moduleClassName.str(), dieModuleData.m_dieMuxData.m_deathTypes);
+                removesBody =
+                    removesBody || swallowModulesRule.removesSwallowedBody(moduleClassName.str(),
+                                                                           dieModuleData.m_dieMuxData.m_deathTypes);
             } else if (moduleClassName == "FXListDie") {
                 const FXListDieModuleData& fxListDieModuleData = *static_cast<const FXListDieModuleData*>(moduleData);
-                playsSound = playsSound || swallowModulesRule.playsSwallowedSound(
-                                               moduleClassName.str(),
-                                               fxListDieModuleData.m_dieMuxData.m_deathTypes,
-                                               fxListDieModuleData.m_defaultDeathFX);
+                playsSound =
+                    playsSound || swallowModulesRule.playsSwallowedSound(moduleClassName.str(),
+                                                                         fxListDieModuleData.m_dieMuxData.m_deathTypes,
+                                                                         fxListDieModuleData.m_defaultDeathFX);
             }
         }
         withoutRemoval += removesBody ? 0 : 1;
         withoutSound += playsSound ? 0 : 1;
         if (!removesBody || !playsSound) {
-            std::cerr << std::format(
-                "TEST_MAP swallow_modules template={} kind={} removes_body={} plays_sound={}\n",
-                thingTemplate->getName().str(),
-                thingTemplate->isKindOf(KINDOF_INFANTRY)  ? "infantry"
-                : thingTemplate->isKindOf(KINDOF_VEHICLE) ? "vehicle"
-                                                          : "portable_structure",
-                removesBody ? "yes" : "no",
-                playsSound ? "yes" : "no");
+            std::cerr << std::format("TEST_MAP swallow_modules template={} kind={} removes_body={} plays_sound={}\n",
+                                     thingTemplate->getName().str(),
+                                     thingTemplate->isKindOf(KINDOF_INFANTRY)  ? "infantry"
+                                     : thingTemplate->isKindOf(KINDOF_VEHICLE) ? "vehicle"
+                                                                               : "portable_structure",
+                                     removesBody ? "yes" : "no",
+                                     playsSound ? "yes" : "no");
         }
     }
     std::cerr << std::format("TEST_MAP swallow_modules_summary templates={} without_removal={} without_sound={}\n",
