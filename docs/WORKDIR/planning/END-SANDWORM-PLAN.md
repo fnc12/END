@@ -2,7 +2,8 @@
 
 Status: plan, 21/12/2026, revised the same day twice with the owner's answers (section 12); phase 0 (the spikes) done
 the same day, its answers next to each spike ("Phase 0 answer", line numbers from dev `854df52cd`); phase 1 is
-split into pull requests in 11.1. The map idea is the owner's of 20.12/2026; it sits in Later, after Hormuz. Owner
+split into pull requests in 11.1; revised 23/12/2026 by the owner's rule of 1 (a map works from its own file). The
+map idea is the owner's of 20.12/2026; it sits in Later, after Hormuz. Owner
 decisions are marked **(owner)**; everything else is a proposal to confirm. Engine line numbers are from dev `62c45f71c`. The trigger system
 this builds on is `END-TRIGGERS-DESIGN.md` (called "the design" below; section numbers like 9.10 are its sections).
 
@@ -12,6 +13,12 @@ this builds on is `END-TRIGGERS-DESIGN.md` (called "the design" below; section n
 engine module for one map: the engine gets general trigger functions and capabilities that any map can reuse, and the
 worm itself is content (a model, animations, sounds, the map's INI and its triggers). This replaces the earlier
 research's proposal of a dedicated `WormAIUpdate` module.
+
+**(owner, 23/12)** A map works from its own file only: nothing it needs may sit in a shared static data file of the
+game that the map silently depends on. When the map cannot express something and the engine is ours to change, the
+engine gets it as a general mechanism any map or store can reuse, not a special case for this map. So the units'
+`SWALLOWED` modules are the sandworm map's own INI (4.2), carried by the map INI layer (3.6); PR #54, which put them in
+a static `Data/INI/EndSwallowedModules.ini` loaded by a fixed path, was closed.
 
 **(owner, 20.12 and 21.12)** The map:
 - a symmetric tournament map, bases in the corners, a desert in the centre (1/3 to 1/2 of the map) that armies must
@@ -44,7 +51,7 @@ What is content and what is engine:
 | What draws it | the map's triggers | area events, a fire event, the impact events, positions, object variables, loops, game time (5, 6) |
 | Hunting, thinking, turning back | the map's triggers | `object.attack`, `object.stop`, `object.move_to`, `object.position`, `distance`, `wait`, `trigger.run` (5, 6) |
 | Swallowing | the creature's weapon (`DeathType = SWALLOWED`) | a new death type that leaves no remains (4) |
-| The swallow's sound | a die module for `SWALLOWED` in the units' INI: infantry their own voice, vehicles a crunch | nothing new: `FXListDie` and `DestroyDie` with `DeathTypes = NONE +SWALLOWED`; die modules obey their `DeathTypes` (4.2) |
+| The swallow's sound | a die module for `SWALLOWED` on each unit, in the map's INI (`Object X` + `AddModule`): infantry their own voice, vehicles a crunch | `FXListDie` and `DestroyDie` with `DeathTypes = NONE +SWALLOWED`; die modules obey their `DeathTypes` (4.2); the map INI layer changes the game's objects for one game only (3.6) |
 | Grazing buildings | the map's triggers | a loop around an object, `object.is_moving`, `object.damage` (6) |
 | The owner's alert | the map's triggers; a "unit swallowed" sound and a radar event kind in the map's INI | `object.will_announce_loss` with `event.prevent_default()` (5.6), `sound.play_for`, `radar.create_event_for`, radar event kinds in INI (4.5) |
 | Art and sound | files inside the `.endmap` | models, textures and sounds carried by a map (8, phase 3) |
@@ -310,13 +317,18 @@ defining the same name inherits the first map's fields (a `ParticleSystem` is no
 Read in the code, not run (a headless run prints none of these stores; `-testMapThen` plays two maps in one process, but
 nothing it prints reads them).
 
-**The general fix, planned**: a map layer for every store of the second list, the same idea as `Overridable`: before
+**The general fix, planned**: one map INI layer, a general mechanism every store plugs into, the same idea as
+`Overridable`. A map's INI may change the game's existing definitions as the game's own INI can, `Object X` with
+`AddModule` / `ReplaceModule` / `RemoveModule` included (the units' `SWALLOWED` modules, 4.2), and everything it changes
+lasts one game. For the stores of the second list: before
 the map's INI is read, the store starts recording; the first time a map block touches a name, the store keeps the
 entry as it was (a copy, or "absent"); `GameLogic::reset` restores them in reverse order and ends the layer. One small
 class per store, or one template over the store's map type (`MapIniLayer`, name to choose), with a unit test per store
 (define, redefine, restore) and a headless `-testMapThen` test: map A redefines an `Armor`, an `ObjectCreationList` and
-an `Upgrade` of the game, map B (no INI) plays with the game's own, and its logic CRC equals that of B played alone. Until
-then the creature's map defines only new names, which is safe for logic as long as no other map uses the same names.
+an `Upgrade` of the game, map B (no INI) plays with the game's own, and its logic CRC equals that of B played alone.
+The first PR of it (11.1 row 10) brings the layer, `Armor` and a test that a map's `AddModule` on a game object (the
+Ranger) works in its game and is gone in the next; the other stores follow (rows 11, 12). Until then the creature's map defines only new
+names of those stores, which is safe for logic as long as no other map uses the same names.
 The editor's INI help says both rules above (the reskin table, defined above use).
 
 ## 4. The swallow: a real death that leaves nothing
@@ -351,7 +363,9 @@ that game (4449-4473).
 ### 4.2 The swallow: a die module in content, and die modules that obey their `DeathTypes`
 
 **(owner, 21/12/2026)** The swallow is content: a dedicated die module for `SWALLOWED` in the units' INI. The engine's
-only part is that every existing die module obeys its `DeathTypes`. The two are separate below.
+only part is that every existing die module obeys its `DeathTypes`. The two are separate below. **(owner, 23/12)** That
+INI is the sandworm map's own (1, the rule): the map adds the modules to the game's units through the map INI layer
+(3.6), so they exist only in a game on that map.
 
 **The death type** (engine, small):
 - **`DEATH_SWALLOWED`**, appended after `DEATH_POISONED_GAMMA` (every existing number stays, so saves and data keep their
@@ -364,18 +378,26 @@ only part is that every existing die module obeys its `DeathTypes`. The two are 
 
 **The content part: this IS the content path.** A swallowed unit's look and sound are its own die modules for
 `SWALLOWED`, in INI, with module classes that exist today; no engine code is written for them:
-- every infantry and vehicle object of END's data gets a `DestroyDie` with `DeathTypes = NONE +SWALLOWED`: the body is
+- every infantry and vehicle object the map can have gets, in the map's INI (`Object X` + `AddModule`), a `DestroyDie`
+  with `DeathTypes = NONE +SWALLOWED`: the body is
   removed at once, nothing is left (the module that does nothing visible);
 - infantry also get an `FXListDie` with `DeathTypes = NONE +SWALLOWED` naming an FX list that holds only the unit's own
   death voice (one sound-only FX list per voice set, `FX_SwallowedRanger` and the like): the Ranger says its own line;
 - vehicles get an `FXListDie` with `DeathTypes = NONE +SWALLOWED` naming one shared FX list with the crunch sound
-  (`FX_SwallowedVehicle`, its `AudioEvent` and file in END's data; until phase 3 a stock sound as placeholder).
+  (`FX_SwallowedVehicle`, its `AudioEvent` in the map's INI; until phase 3 a stock sound as placeholder, then the
+  map's own sound, 8).
   **(owner)** Vehicles usually have no death voice, so they get the crunch;
 - a map or a mod may give its own units other `SWALLOWED` modules (a dust puff, a scream) in the same way.
-A content test (headless, phase 1) lists every object of KindOf `INFANTRY` or `VEHICLE` that can be built or placed and
-fails for one without a `DestroyDie` for `SWALLOWED`, so a new unit cannot forget it. The earlier draft's engine pieces
+A content test (headless, phase 1) loads the sandworm map, lists every object of KindOf `INFANTRY` or `VEHICLE` that
+can be built or placed and fails for one without a `DestroyDie` for `SWALLOWED`, so a new unit cannot forget it; the same
+list without the map has none of them. The earlier draft's engine pieces
 for this (a sounds-only mode of `FXList::doFXPos`, the engine destroying a swallowed object itself, the trigger's
 `sound.play_at` crunch) are dropped.
+
+**Found on the way (PR #54, 23/12), two general fixes in their own PR:** a module of an `AddModule` block no longer drops
+the modules an object has from the default object (the campaign battleship lost its only `DestroyDie`, and the shipyard
+map's INI failed to load); a file that continues objects (`INI_LOAD_MULTIFILE`) naming an object that does not exist is
+an error, not a new object of only those lines.
 
 **The engine part: every die module obeys its `DeathTypes`.** Today a die module's `DeathTypes` is only a promise:
 `Object::onDie` calls every die interface, and each class decides whether to look at its `DeathTypes`. 22 of the 44
@@ -1251,7 +1273,7 @@ Per the owner's rules (`end-plans/agent-code-rules.md`, 20.12):
 | Phase | Content | Done when |
 |---|---|---|
 | 0. Spikes | Answers, no product code: the `FactionCivilian` side in a skirmish and a LAN game (2); the pathfinder and the hump (3.2); every die module class sorted into remains and bookkeeping (4.2); which special powers land through weapons (6.1); a map's `AudioEvent` of `Type = ui voice player` heard by its player only, and a `RadarEvent` kind in a map's INI (4.5); which INI blocks a map may define (3.6); IDs never reused (5.1); model conditions in Drawable's xfer (7) | done 21/12/2026: the answers are next to each spike (2, 3.2, 3.6, 4.2, 4.5, 5.1, 6.1, 7); the problems and their planned general fixes are listed in phase 1 |
-| 1. Playable prototype on placeholder art | the `SWALLOWED` death type with its rule, riders and voice (4); the language (object, position and fixed variables, decimal literals, both loops, `wait`, `trigger.run`, `time.seconds`); `object.will_announce_loss` with `event.prevent_default()` (5.6), `sound.play_for`, radar event kinds in INI with their fallback (4.5); stock sounds as placeholders for the crunch and the "unit swallowed" line until phase 3; the functions of phase 1 (6); the creature as map INI over stock EA models and particles (a mound or rock model for the hump, a stock model for the surfaced body); the built-in Neutral Hostile player with its map flag, the skirmish computer player's `acquireEnemy` skipping it and the editor's two fixed players (2.1); the triggers of 6.6; a first map with a desert area and a home waypoint; library and headless tests; the new replay; the general fixes phase 0 found: the KindOf the pathfinder skips (3.2), the map layer of the stores a map's INI writes into today (3.6), die modules obeying their `DeathTypes` in `Object::onDie` with `appliesToDeath`, and the units' `SWALLOWED` modules in END's data with their content test (4.2), the link check of `sound.play_for`'s sound and the radar kinds as 4.5's answer has them, the six impact events, EMP Pulse and Leaflet Drop included (6.1) | the owner plays it: everything on the sand draws it at once, shots and bombs too, it keeps its target, pauses and takes the nearest next, it swallows with no remains, the infantry's own voice or a vehicle's crunch, "unit swallowed" and the mark for the owner, buildings get grazed, a Humvee escapes, infantry does not, flying aircraft are never touched, it never leaves the desert |
+| 1. Playable prototype on placeholder art | the `SWALLOWED` death type with its rule, riders and voice (4); the language (object, position and fixed variables, decimal literals, both loops, `wait`, `trigger.run`, `time.seconds`); `object.will_announce_loss` with `event.prevent_default()` (5.6), `sound.play_for`, radar event kinds in INI with their fallback (4.5); stock sounds as placeholders for the crunch and the "unit swallowed" line until phase 3; the functions of phase 1 (6); the creature as map INI over stock EA models and particles (a mound or rock model for the hump, a stock model for the surfaced body); the built-in Neutral Hostile player with its map flag, the skirmish computer player's `acquireEnemy` skipping it and the editor's two fixed players (2.1); the triggers of 6.6; a first map with a desert area and a home waypoint; library and headless tests; the new replay; the general fixes phase 0 found: the KindOf the pathfinder skips (3.2), the map layer of the stores a map's INI writes into today (3.6), die modules obeying their `DeathTypes` in `Object::onDie` with `appliesToDeath`, and the units' `SWALLOWED` modules in the sandworm map's INI with their content test (4.2), the link check of `sound.play_for`'s sound and the radar kinds as 4.5's answer has them, the six impact events, EMP Pulse and Leaflet Drop included (6.1) | the owner plays it: everything on the sand draws it at once, shots and bombs too, it keeps its target, pauses and takes the nearest next, it swallows with no remains, the infantry's own voice or a vehicle's crunch, "unit swallowed" and the mark for the owner, buildings get grazed, a Humvee escapes, infantry does not, flying aircraft are never touched, it never leaves the desert |
 | 2. The sequence | `model_condition` and `object.set_model_condition`, `random`; the creature stays up after the bite, dives, prowls | the owner's playtest of the sequence |
 | 3. The art, inside the map | models, textures and sounds carried by the `.endmap` with their checkers and the editor's map files (8); the crunch, the "unit swallowed" line and the radar kind's sound as the map's sounds; the "Modular Driller" converted with OpenSAGE.BlenderPlugin and animated (crawl, rise, jaws, dive), sand particles, its sounds; SeismicSimulation as an optional client layer for the hump | "looks beautiful" by the owner's eye, checked with game screenshots before it is reported |
 
@@ -1272,13 +1294,13 @@ value type when there is one.
 | 1 | **The `SWALLOWED` death type**: `DEATH_SWALLOWED` appended (21), its INI name, the library's `deathTypeNames`; `ALL` and a die module's default death types leave it out (`DEATH_TYPE_FLAGS_ALL`), read through a new `DeathTypeFlagsParser` with its unit tests (4.2) | - |
 | 2 | **Die modules obey their `DeathTypes`**: `appliesToDeath(DeathType)` on the die interface, the test in `Object::onDie`'s module loop, every class of 4.2's table as remains or bookkeeping, `JetSlowDeathBehavior`'s ground path decided by the CI's replays (4.2, rules 1-4) | 1 |
 | 3 | **A swallowed container's riders are swallowed too**: `OpenContain::onDie` kills every rider `SWALLOWED`, `HelixContain`'s and `OverlordContain`'s carried object too (4.3) | 2 |
-| 4 | **END's units get their `SWALLOWED` modules**: a `DestroyDie` and an `FXListDie` for `NONE +SWALLOWED` on every infantry and vehicle of END's data, the sound-only FX lists (each infantry voice set, the vehicles' crunch on a stock placeholder sound), the content test that fails for a unit without them, and the headless swallow tests of 10 (Ranger, Humvee with riders, landed helicopter, Overlord, landed jet: no remains; a normal death unchanged) | 3 |
 | 5 | **The built-in Neutral Hostile player**: the map flag `endNeutralHostile`, its side and team added in `GameLogic::startNewGame`, ENEMIES both ways in `PlayerList::newGame`, outside victory and the score screen; tests: replays unchanged, one map with and without the flag (CRCs, player lists), a save and load, a LAN game (2.1) | - |
 | 6 | **The skirmish computer player leaves Neutral Hostile alone**: `AISkirmishPlayer::acquireEnemy` skips it as its main enemy (2.1) | 5 |
 | 7 | **`SidesList::addSide` logs a side it drops** past `MAX_PLAYER_COUNT` in a release build (2.1) | - |
 | 8 | **Editor: the two built-in players**: "Neutral" and "Neutral Hostile" first and fixed in the players list (both clients), objects placed in either, the flag set on save from use, the side count check (2.1, 9.3) | 5 |
 | 9 | **KindOf `IGNORED_BY_PATHFINDER`**: `Pathfinder::updatePos`, `updateGoal`, `removePos`, `removeGoal` skip such an object; a headless path test with and without it (3.2) | - |
-| 10 | **The map INI layer, first store**: the class that records what a map's INI changes in a store and restores it in `GameLogic::reset`, with `Armor`; unit tests and the `-testMapThen` test (3.6) | - |
+| 10 | **The map INI layer, generalised**: one mechanism any store plugs into, recording what a map's INI changes and restoring it in `GameLogic::reset`; a map's INI changes the game's existing objects as the game's INI can (`Object X` + `AddModule` / `ReplaceModule`), and `Armor`; unit tests and a `-testMapThen` test: a map adds a die module to the Ranger, its game uses it, the next game has the original Ranger (3.6) | - |
+| 4 | **The units' `SWALLOWED` modules, carried by the sandworm map**: in the map's own INI through the layer of 10, a `DestroyDie` and an `FXListDie` for `NONE +SWALLOWED` on every infantry and vehicle the map can have, the sound-only FX lists (each infantry voice set, the vehicles' crunch on a stock placeholder sound), the content test that fails for a unit without them, and the headless swallow tests of 10 (Ranger, Humvee with riders, landed helicopter, Overlord, landed jet: no remains; a normal death unchanged). Moved after 10 (owner, 23/12): no static data file of the game | 3, 10 |
 | 11 | **The map INI layer for `ObjectCreationList`, `FXList` and `DamageFX`** (3.6) | 10 |
 | 12 | **The map INI layer for `Upgrade`, `ParticleSystem` and `AudioEvent`** (3.6) | 10 |
 | 13 | **`EngineFunctionsMock`** by the 20.12 rule, replacing `MockEngine` of `end_triggers_machine_tests.cpp` (10) | - |
