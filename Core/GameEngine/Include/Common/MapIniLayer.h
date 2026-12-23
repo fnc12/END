@@ -13,7 +13,7 @@
 // Entries is a map container (key_type, mapped_type, find, erase, insert). An entry that existed is restored in place
 // (assigned), so the pointers other data keeps to it (an object's armor set to its ArmorTemplate) stay valid; one the
 // map added is erased.
-template <typename Entries>
+template<typename Entries>
 class MapIniLayer {
   public:
     using Key = typename Entries::key_type;
@@ -37,7 +37,7 @@ class MapIniLayer {
     std::vector<KeptEntry> keptEntries;
 };
 
-template <typename Entries>
+template<typename Entries>
 void MapIniLayer<Entries>::keep(const Entries& entries, const Key& key) {
     for (const KeptEntry& keptEntry: this->keptEntries) {
         if (keptEntry.key == key) {
@@ -51,7 +51,7 @@ void MapIniLayer<Entries>::keep(const Entries& entries, const Key& key) {
     this->keptEntries.push_back(std::move(keptEntry));
 }
 
-template <typename Entries>
+template<typename Entries>
 void MapIniLayer<Entries>::restore(Entries& entries) {
     for (auto keptEntry = this->keptEntries.rbegin(); keptEntry != this->keptEntries.rend(); ++keptEntry) {
         if (!keptEntry->original.has_value()) {
@@ -65,7 +65,7 @@ void MapIniLayer<Entries>::restore(Entries& entries) {
     this->keptEntries.clear();
 }
 
-template <typename Entries>
+template<typename Entries>
 bool MapIniLayer<Entries>::isEmpty() const {
     return this->keptEntries.empty();
 }
