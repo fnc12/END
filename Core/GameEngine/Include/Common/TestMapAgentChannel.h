@@ -73,6 +73,6 @@ class TestMapAgentChannel {
     std::set<UnsignedInt> ownObjectIds;  // the own objects of the last view, for the lost ones
     std::vector<std::string> orderResults;  // what the last line's orders did, for the next view
     Bool quit = FALSE;
-    const TestMapAgentOrderParser orderParser;
-    const HealthBarBand healthBarBand;
+    const TestMapAgentOrderParser orderParser{};
+    const HealthBarBand healthBarBand{};
 };
