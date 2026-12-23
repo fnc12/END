@@ -202,8 +202,7 @@ namespace {
                 TheMapCache->erase(it);
                 TheMapCache->updateCache();
             }
-            const MapMetaData* mapMetaData = TheMapCache->findMap(candidates.at(i));
-            if (mapMetaData != nullptr) {
+            if (const MapMetaData* mapMetaData = TheMapCache->findMap(candidates.at(i))) {
                 return mapMetaData;
             }
         }
@@ -1916,8 +1915,7 @@ void TestMap::printProjectiles(UnsignedInt frame) {
         sighting.launcher = UnsignedInt(object->getProducerID());
         sighting.position = *object->getPosition();
         const AIUpdateInterface* ai = object->getAIUpdateInterface();
-        const Object* victim = ai != nullptr ? ai->getCurrentVictim() : nullptr;
-        if (victim != nullptr) {
+        if (const Object* victim = ai != nullptr ? ai->getCurrentVictim() : nullptr) {
             sighting.victim = UnsignedInt(victim->getID());
             sighting.target = *victim->getPosition();
             sighting.targetRadius = victim->getGeometryInfo().getBoundingCircleRadius();

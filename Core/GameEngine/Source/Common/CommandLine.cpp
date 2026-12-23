@@ -693,9 +693,8 @@ Int parsePreloadEverything(char* args[], int num) {
 }
 
 Int parseLogAssets(char* args[], int num) {
-    FILE* logfile = fopen("PreloadedAssets.txt", "w");
-    if (logfile) {  //clear the file
-        fclose(logfile);
+    if (FILE* logFile = fopen("PreloadedAssets.txt", "w")) {  //clear the file
+        fclose(logFile);
     }
     TheWritableGlobalData->m_preloadReport = TRUE;
 
