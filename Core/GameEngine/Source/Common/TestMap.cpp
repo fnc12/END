@@ -2294,7 +2294,11 @@ void TestMap::sendKills(UnsignedInt frame) {
                                  UnsignedInt(object->getID()),
                                  object->getTemplate()->getName().str(),
                                  order.at(1));
+#if RTS_ZEROHOUR
         object->kill(DAMAGE_UNRESISTABLE, static_cast<DeathType>(deathType));
+#else
+        object->kill();  // the base game's kill takes no death type
+#endif
     }
     std::cerr.flush();
 }
