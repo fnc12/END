@@ -376,6 +376,17 @@ A content test (headless, phase 1) lists every object of KindOf `INFANTRY` or `V
 fails for one without a `DestroyDie` for `SWALLOWED`, so a new unit cannot forget it. The earlier draft's engine pieces
 for this (a sounds-only mode of `FXList::doFXPos`, the engine destroying a swallowed object itself, the trigger's
 `sound.play_at` crunch) are dropped.
+**Done in phase 1 PR 4 (23/12/2026):** END's data is `Data\INI\EndSwallowedModules.ini` in `generalsx.big`, written by
+`scripts/tooling/make_swallowed_modules_ini.py` from the game's INI (`INIZH.big` of the game's top folder): 627 objects,
+21 voice FX lists, the crunch on the stock `CarCrush`. The game loads it at the end of `GameEngine::init`
+(`INI_LOAD_MULTIFILE`, after the late tables: its name keys come after the game's, the replays keep their CRCs). Three
+findings: infantry whose normal death plays no voice (the mob's nexus, the burning and toxic bodies) get the
+`DestroyDie` only; the portable structures (an Overlord's or a Helix's cannon, tower or bunker, swallowed with their
+carrier, 4.3) need the `DestroyDie` too, else a swallowed cannon stays on the map dead; and an `AddModule` block in a
+normal load cleared the modules an object has from the default object (the campaign battleship lost its only
+`DestroyDie`), now it adds only. The content test and the swallow tests of 10 are
+`scripts/qa/maps/run-sandworm-map-tests-macos.sh` (`-testMapKill`, `-testMapSwallowModules`), in Woodpecker's macOS map
+step.
 
 **The engine part: every die module obeys its `DeathTypes`.** Today a die module's `DeathTypes` is only a promise:
 `Object::onDie` calls every die interface, and each class decides whether to look at its `DeathTypes`. 22 of the 44
