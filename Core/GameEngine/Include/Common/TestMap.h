@@ -61,8 +61,7 @@ struct Coord2D;
 //                                  factory_is_disabled, ...), what the control bar greys the button out by. Read only
 //                                  (for END's tech shipyard). Each object's
 //                                  shroud= is how the local player sees it (clear, partial, fogged, shrouded;
-//                                  PartitionData's shroud status: fogged objects show as their ghost) (GeneralsX
-//                                  @feature fnc12 06/12/2026)
+//                                  PartitionData's shroud status: fogged objects show as their ghost)
 //   -testMapRallyPoint <name,x,y,frame>  with -headless: at that frame the local player sets the rally point of the
 //                                  named object at x,y as a click does (MSG_SET_RALLY_POINT through the message
 //                                  stream); after the last frame "TEST_MAP rally_point ..." says where it is
@@ -135,6 +134,10 @@ struct Coord2D;
 //                                  the ground), whether it was using a special ability (a capture begun) and its
 //                                  drawable's model condition flags ("USER_1+MOVING", "-" for none; a script's
 //                                  NAMED_SET_MODEL_CONDITION, 15/12/2026). Read only
+//   -testMapAgent <frames>         with -headless: a program plays the map as the local player, every that many logic
+//                                  frames a view of what the player sees on stdout and one line of orders from stdin
+//                                  (Common/TestMapAgentChannel.h); stdin's end or "quit" ends the run
+//   -testMapAgentCounters <name;...>  with -testMapAgent: the map's script counters each view gives (the mission's state)
 // -testMapListObjects takes "*" for every object.
 // Each listed object's line also has veterancy= (its rank, 0 regular to 3 heroic), experience= (its experience
 // points) and trainable= (IsTrainable: whether kills raise them).
@@ -214,6 +217,8 @@ class TestMap {
         // follow, "TEST_MAP then map=..." first): what one map leaves behind (its own animation clips) is seen by the
         // next or not.
         AsciiString thenMap;
+        Int agentFrames;  // -testMapAgent: the frames between two views of the playing program (0: none)
+        AsciiString agentCounters;  // -testMapAgentCounters: "name;name", the script counters of each view
     };
 
     static Settings s_settings;

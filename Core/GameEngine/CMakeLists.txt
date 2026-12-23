@@ -129,6 +129,11 @@ set(GAMEENGINE_SRC
     Include/Common/LanTestRole.h
     Include/Common/LanTestSettings.h
     Include/Common/TestMap.h
+    Include/Common/TestMapAgentChannel.h
+    Include/Common/TestMapAgentOrder.h
+    Include/Common/TestMapAgentOrderList.h
+    Include/Common/TestMapAgentOrderParser.h
+    Include/Common/HealthBarBand.h
     Include/Common/TestMapProjectileSighting.h
     Include/Common/GameModelFiles.h
 #    Include/Common/ResourceGatheringManager.h
@@ -801,6 +806,10 @@ set(GAMEENGINE_SRC
     Source/Common/MapListReport.cpp
     Source/Common/LanTest.cpp
     Source/Common/TestMap.cpp
+    Source/Common/TestMapAgentChannel.cpp
+    Source/Common/TestMapAgentOrder.cpp
+    Source/Common/TestMapAgentOrderParser.cpp
+    Source/Common/HealthBarBand.cpp
     Source/Common/System/GameModelFiles.cpp
     Source/Common/EndMap.cpp
     Source/Common/EndMapCache.cpp
@@ -1432,11 +1441,11 @@ target_include_directories(corei_gameengine_public INTERFACE
 
 target_link_libraries(corei_gameengine_public INTERFACE
     core_compression
-    # END @feature fnc12 01/12/2026 The END map file (Core/Libraries/Source/EndMap).
+    # The END map file (Core/Libraries/Source/EndMap).
     end_map
-    # END @feature fnc12 02/12/2026 The END trigger system (Core/Libraries/Source/EndTriggers).
+    # The END trigger system (Core/Libraries/Source/EndTriggers).
     end_triggers
-    # END @feature fnc12 07/12/2026 The game's models without the engine: the cameo renderer (Core/Libraries/Source/EndModel).
+    # The game's models without the engine: the cameo renderer (Core/Libraries/Source/EndModel).
     end_model
     core_minidumper
     #core_wwvegas
@@ -1446,14 +1455,14 @@ target_link_libraries(corei_gameengine_public INTERFACE
     $<$<BOOL:${SAGE_USE_GAMESPY}>:gamespy::gamespy>
     stlport
 )
-# END @bugfix fnc12 07/12/2026 Windows: the user data of builds before the UTF-8 code page
+# Windows: the user data of builds before the UTF-8 code page
 # (GlobalData::BuildUserDataPathFromRegistry, Core/Libraries/Source/UserDataFolder).
 if(WIN32)
     target_link_libraries(corei_gameengine_public INTERFACE core_user_data_folder)
 endif()
-# END @feature fnc12 07/12/2026 END online: the relay connection (Core/Libraries/Source/EndOnline) behind
+# END online: the relay connection (Core/Libraries/Source/EndOnline) behind
 # GameNetwork/OnlineRelay.h. Builds without libcurl (iOS, the browser) compile OnlineRelay without it.
-# END @feature fnc12 09/12/2026 Map links from the web (Core/Libraries/Source/EndLinks; Common/MapLinkInbox.h).
+# Map links from the web (Core/Libraries/Source/EndLinks; Common/MapLinkInbox.h).
 target_link_libraries(corei_gameengine_public INTERFACE end_links)
 if(TARGET end_online)
     target_link_libraries(corei_gameengine_public INTERFACE end_online)
@@ -1462,7 +1471,7 @@ else()
     target_compile_definitions(corei_gameengine_public INTERFACE END_ONLINE_RELAY=0)
 endif()
 
-# END @build fnc12 15/12/2026 SDL3 for the engine's own SDL calls (SDL_OpenURL through Platform/PlatformBrowser.h),
+# SDL3 for the engine's own SDL calls (SDL_OpenURL through Platform/PlatformBrowser.h),
 # which came along with GeneralsX's update checker before (removed: END has its own, Common/UpdateCheck.h).
 if(SAGE_USE_SDL3 AND TARGET SDL3::SDL3)
     target_link_libraries(corei_gameengine_public INTERFACE SDL3::SDL3)
