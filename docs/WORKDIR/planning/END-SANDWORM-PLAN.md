@@ -442,6 +442,12 @@ changes what is left on the ground, not what is announced.
 (`OpenContain::processDamageToContainedInternal`, `OpenContain.cpp:1515-1530`), so they would leave bodies. For a
 `SWALLOWED` container death `OpenContain::onDie` kills **every** rider with a `SWALLOWED` death from the same killer
 (whatever its `DamagePercentToUnits`): each is a death of its own, counted lost, with its own voice and no remains.
+**Done in phase 1 PR 3 (23/12/2026):** `ContainerSwallowRule` decides it and builds each rider's death (unresistable,
+certain, the container's source); `OpenContain::onDie` takes the rider out of the list and kills it, as
+`killAllContained` does, then empties the container; `HelixContain`'s carried structure and `OverlordContain`'s turret or
+bunker die `SWALLOWED` first, so their own riders follow through their own container. Every other death type keeps the old
+path. Like every rider removal today, each rider plays the container's exit sound and its own "falling" sound
+(`OpenContain::onRemoving`); whether a swallow should keep them is the owner's call.
 
 ### 4.4 Kill credit and score
 

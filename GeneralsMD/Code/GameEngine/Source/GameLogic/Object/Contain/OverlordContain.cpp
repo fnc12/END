@@ -33,7 +33,7 @@
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 
 // USER INCLUDES //////////////////////////////////////////////////////////////////////////////////
-#include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
+#include "PreRTS.h"  // This must go first in EVERY cpp file in the GameEngine
 #include "Common/Player.h"
 #include "Common/Xfer.h"
 #include "Common/ThingTemplate.h"
@@ -42,34 +42,34 @@
 #include "GameClient/Drawable.h"
 #include "GameLogic/ExperienceTracker.h"
 #include "GameLogic/Module/BodyModule.h"
+#include "GameLogic/Module/ContainerSwallowRule.h"
 #include "GameLogic/Module/OverlordContain.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/PartitionManager.h"
 
- 
-
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
-OverlordContainModuleData::OverlordContainModuleData()
-{
-//	m_initialPayload.count = 0;
-	m_experienceSinkForRider = TRUE;
+OverlordContainModuleData::OverlordContainModuleData() {
+    //	m_initialPayload.count = 0;
+    m_experienceSinkForRider = TRUE;
 }
 
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
-void OverlordContainModuleData::buildFieldParse(MultiIniFieldParse& p)
-{
-  TransportContainModuleData::buildFieldParse(p);
+void OverlordContainModuleData::buildFieldParse(MultiIniFieldParse& p) {
+    TransportContainModuleData::buildFieldParse(p);
 
-	static const FieldParse dataFieldParse[] =
-	{
-    { "PayloadTemplateName",  INI::parseAsciiStringVectorAppend, nullptr, offsetof(OverlordContainModuleData, m_payloadTemplateNameData) },
-    { "ExperienceSinkForRider",  INI::parseBool, nullptr, offsetof(OverlordContainModuleData, m_experienceSinkForRider) },
+    static const FieldParse dataFieldParse[] = {{"PayloadTemplateName",
+                                                 INI::parseAsciiStringVectorAppend,
+                                                 nullptr,
+                                                 offsetof(OverlordContainModuleData, m_payloadTemplateNameData)},
+                                                {"ExperienceSinkForRider",
+                                                 INI::parseBool,
+                                                 nullptr,
+                                                 offsetof(OverlordContainModuleData, m_experienceSinkForRider)},
 
-		{ nullptr, nullptr, nullptr, 0 }
-	};
-  p.add(dataFieldParse);
+                                                {nullptr, nullptr, nullptr, 0}};
+    p.add(dataFieldParse);
 }
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
@@ -86,298 +86,264 @@ void OverlordContainModuleData::buildFieldParse(MultiIniFieldParse& p)
 
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
-OverlordContain::OverlordContain( Thing *thing, const ModuleData *moduleData ) :
-								 TransportContain( thing, moduleData )
-{
-	m_redirectionActivated = FALSE;
+OverlordContain::OverlordContain(Thing* thing, const ModuleData* moduleData) : TransportContain(thing, moduleData) {
+    m_redirectionActivated = FALSE;
 
-  m_payloadCreated = FALSE;
-
+    m_payloadCreated = FALSE;
 }
 
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
-OverlordContain::~OverlordContain()
-{
+OverlordContain::~OverlordContain() {}
 
+void OverlordContain::onObjectCreated() {
+    OverlordContain::createPayload();
 }
 
-
-void OverlordContain::onObjectCreated()
-{
-  OverlordContain::createPayload();
+void OverlordContain::syncPortablePosition() {
+    if (Object* portable = (m_containListSize > 0) ? m_containList.front() : nullptr;
+        portable && portable->isKindOf(KINDOF_PORTABLE_STRUCTURE)) {
+        // Keep Overlord portable structures spatially synced with the host tank.
+        portable->setPosition(getObject()->getPosition());
+        portable->setOrientation(getObject()->getOrientation());
+    }
 }
 
-void OverlordContain::syncPortablePosition()
-{
-	Object* portable = (m_containListSize > 0) ? m_containList.front() : nullptr;
-	if (portable && portable->isKindOf(KINDOF_PORTABLE_STRUCTURE))
-	{
-		// GeneralsX @bugfix copilot 19/04/2026 Keep Overlord portable structures spatially synced with the host tank.
-		portable->setPosition(getObject()->getPosition());
-		portable->setOrientation(getObject()->getOrientation());
-	}
+UpdateSleepTime OverlordContain::update() {
+    syncPortablePosition();
+    return TransportContain::update();
 }
 
-UpdateSleepTime OverlordContain::update()
-{
-	syncPortablePosition();
-	return TransportContain::update();
+void OverlordContain::containReactToTransformChange() {
+    // Let the base class run redeployOccupants() (bone-based placement).
+    OpenContain::containReactToTransformChange();
+    // Immediately correct portable position after transform;
+    // bone queries return wrong world coords on POSIX, so override with the host tank's position.
+    syncPortablePosition();
 }
 
-void OverlordContain::containReactToTransformChange()
-{
-	// Let the base class run redeployOccupants() (bone-based placement).
-	OpenContain::containReactToTransformChange();
-	// GeneralsX @bugfix copilot 19/04/2026 Immediately correct portable position after transform;
-	// bone queries return wrong world coords on POSIX, so override with the host tank's position.
-	syncPortablePosition();
-}
-
-// GeneralsX @bugfix copilot 19/04/2026 Prevent portable structures from ever exiting the Overlord.
+// Prevent portable structures from ever exiting the Overlord.
 // On Windows/VC6, DISABLED_HELD caused getCurLocomotor() to return null, blocking exit naturally.
 // On POSIX the locomotor is still present even when HELD, so portables could exit when commanded
 // (e.g., force-attack). Portables are permanent upgrades and must never leave the Overlord.
-Bool OverlordContain::isSpecificRiderFreeToExit(Object* obj)
-{
-	if (obj && obj->isKindOf(KINDOF_PORTABLE_STRUCTURE))
-		return FALSE;
-	return TransportContain::isSpecificRiderFreeToExit(obj);
+Bool OverlordContain::isSpecificRiderFreeToExit(Object* obj) {
+    if (obj && obj->isKindOf(KINDOF_PORTABLE_STRUCTURE)) {
+        return FALSE;
+    }
+    return TransportContain::isSpecificRiderFreeToExit(obj);
 }
 
-// GeneralsX @bugfix copilot 19/04/2026 Block instant-exit path for portable structures.
+// Block instant-exit path for portable structures.
 // AIExitInstantlyState::onEnter() calls exitObjectViaDoor(obj, DOOR_1) directly, bypassing
 // reserveDoorForExit and isSpecificRiderFreeToExit entirely. The Gatling Cannon enters
 // AI_EXIT_INSTANTLY because it has attack weapons and its attack state machine transitions
 // through CHASE_TARGET (ContinueState) -> EXIT_MACHINE_WITH_FAILURE -> AI_EXIT_INSTANTLY
 // when force-attacking empty terrain. Propaganda Tower never hits this path (no weapons).
-// GeneralsX @bugfix copilot 20/04/2026 Issue #95: redeployOccupants calls putObjAtNextFirePoint on
+// Issue #95: redeployOccupants calls putObjAtNextFirePoint on
 // PORTABLE_STRUCTURE riders which triggers Object::reactToTransformChange and destroys them.
 // The portable position is managed exclusively by syncPortablePosition().
 // Non-portable occupants (if any) are still redeployed via the parent.
-void OverlordContain::redeployOccupants()
-{
-	// In practice the Overlord's own contain list only ever has a single portable upgrade,
-	// so this is effectively a no-op — but guarded correctly for safety.
-	bool hasNonPortable = false;
-	const ContainedItemsList& list = getContainList();
-	for (ContainedItemsList::const_iterator it = list.begin(); it != list.end(); ++it)
-	{
-		Object* obj = *it;
-		if (obj && !obj->isKindOf(KINDOF_PORTABLE_STRUCTURE))
-		{
-			hasNonPortable = true;
-			break;
-		}
-	}
-	if (hasNonPortable)
-		TransportContain::redeployOccupants();
-	// Portables are repositioned by syncPortablePosition() called from containReactToTransformChange().
+void OverlordContain::redeployOccupants() {
+    // In practice the Overlord's own contain list only ever has a single portable upgrade,
+    // so this is effectively a no-op — but guarded correctly for safety.
+    bool hasNonPortable = false;
+    const ContainedItemsList& list = getContainList();
+    for (ContainedItemsList::const_iterator it = list.begin(); it != list.end(); ++it) {
+        if (Object* obj = *it; obj && !obj->isKindOf(KINDOF_PORTABLE_STRUCTURE)) {
+            hasNonPortable = true;
+            break;
+        }
+    }
+    if (hasNonPortable) {
+        TransportContain::redeployOccupants();
+    }
+    // Portables are repositioned by syncPortablePosition() called from containReactToTransformChange().
 }
 
-void OverlordContain::exitObjectViaDoor(Object* exitObj, ExitDoorType exitDoor)
-{
-	if (exitObj && exitObj->isKindOf(KINDOF_PORTABLE_STRUCTURE))
-		return;
-	TransportContain::exitObjectViaDoor(exitObj, exitDoor);
+void OverlordContain::exitObjectViaDoor(Object* exitObj, ExitDoorType exitDoor) {
+    if (exitObj && exitObj->isKindOf(KINDOF_PORTABLE_STRUCTURE)) {
+        return;
+    }
+    TransportContain::exitObjectViaDoor(exitObj, exitDoor);
 }
 
-// GeneralsX @bugfix UnicodeApocalypse 12/09/2026 Without this, exit/evacuate silently no-ops.
-ExitInterface* OverlordContain::getContainExitInterface()
-{
-	if( getRedirectedContain() == nullptr )
-		return OpenContain::getContainExitInterface();
-
-	return getRedirectedContain()->getContainExitInterface();
-}
-
-//-------------------------------------------------------------------------------------------------
-// ------------------------------------------------------------------------------------------------
-void OverlordContain::createPayload()
-{
-	OverlordContainModuleData* self = (OverlordContainModuleData*)getOverlordContainModuleData();
-
-
-  // Any number of different passengers can be loaded here at init time
-	Object* object = getObject();
-	ContainModuleInterface *contain = object->getContain();
-	if( contain )
-  {
-		contain->enableLoadSounds( FALSE );
-
-	  TemplateNameList list = self->m_payloadTemplateNameData;
-	  TemplateNameIterator iter = list.begin();
-	  while ( iter != list.end() )
-	  {
-		  const ThingTemplate* temp = TheThingFactory->findTemplate( *iter );
-		  if (temp)
-		  {
-			  Object* payload = TheThingFactory->newObject( temp, object->getTeam() );
-
-			  if( contain->isValidContainerFor( payload, true ) )
-			  {
-				  contain->addToContain( payload );
-			  }
-			  else
-			  {
-				  DEBUG_CRASH( ( "OverlordContain::createPayload: %s is full, or not valid for the payload %s!", object->getName().str(), self->m_initialPayload.name.str() ) );
-			  }
-
-      }
-
-      ++iter;
+// Without this, exit/evacuate silently no-ops.
+ExitInterface* OverlordContain::getContainExitInterface() {
+    if (getRedirectedContain() == nullptr) {
+        return OpenContain::getContainExitInterface();
     }
 
-		contain->enableLoadSounds( TRUE );
+    return getRedirectedContain()->getContainExitInterface();
+}
 
-  }
+//-------------------------------------------------------------------------------------------------
+// ------------------------------------------------------------------------------------------------
+void OverlordContain::createPayload() {
+    OverlordContainModuleData* self = (OverlordContainModuleData*)getOverlordContainModuleData();
 
-	m_payloadCreated = TRUE;
+    // Any number of different passengers can be loaded here at init time
+    Object* object = getObject();
+    if (ContainModuleInterface* contain = object->getContain()) {
+        contain->enableLoadSounds(FALSE);
 
+        TemplateNameList list = self->m_payloadTemplateNameData;
+        TemplateNameIterator iter = list.begin();
+        while (iter != list.end()) {
+            if (const ThingTemplate* temp = TheThingFactory->findTemplate(*iter)) {
+                Object* payload = TheThingFactory->newObject(temp, object->getTeam());
+
+                if (contain->isValidContainerFor(payload, true)) {
+                    contain->addToContain(payload);
+                } else {
+                    DEBUG_CRASH(("OverlordContain::createPayload: %s is full, or not valid for the payload %s!",
+                                 object->getName().str(),
+                                 self->m_initialPayload.name.str()));
+                }
+            }
+
+            ++iter;
+        }
+
+        contain->enableLoadSounds(TRUE);
+    }
+
+    m_payloadCreated = TRUE;
 }
 
 // ------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
-void OverlordContain::onBodyDamageStateChange( const DamageInfo* damageInfo,
-																				BodyDamageType oldState,
-																				BodyDamageType newState)  ///< state change callback
+void OverlordContain::onBodyDamageStateChange(const DamageInfo* damageInfo,
+                                              BodyDamageType oldState,
+                                              BodyDamageType newState)  ///< state change callback
 {
-	// I can't use any convenience functions, as they will all get routed to the bunker I may carry.
-	// I want just me.
-	// Oh, and I don't want this function trying to do death.  That is more complicated and will be handled
-	// on my death.
-	if( newState != BODY_RUBBLE  &&  m_containListSize == 1 )
-	{
-		Object *myGuy = m_containList.front();
-		myGuy->getBodyModule()->setDamageState( newState );
-	}
+    // I can't use any convenience functions, as they will all get routed to the bunker I may carry.
+    // I want just me.
+    // Oh, and I don't want this function trying to do death.  That is more complicated and will be handled
+    // on my death.
+    if (newState != BODY_RUBBLE && m_containListSize == 1) {
+        Object* myGuy = m_containList.front();
+        myGuy->getBodyModule()->setDamageState(newState);
+    }
 }
 
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
-ContainModuleInterface *OverlordContain::getRedirectedContain() const
-{
-	// Naturally, I can not use a redirectible convenience function
-	// to answer if I am redirecting yet.
+ContainModuleInterface* OverlordContain::getRedirectedContain() const {
+    // Naturally, I can not use a redirectible convenience function
+    // to answer if I am redirecting yet.
 
-	// If I am empty, say no.
-	if( m_containListSize < 1 )
-		return nullptr;
+    // If I am empty, say no.
+    if (m_containListSize < 1) {
+        return nullptr;
+    }
 
-	if( !m_redirectionActivated )
-		return nullptr;// Shut off early to allow death to happen without my bunker having
-	// trouble finding me to say goodbye as messages get sucked up the pipe to him.
+    if (!m_redirectionActivated) {
+        return nullptr;  // Shut off early to allow death to happen without my bunker having
+    }
+    // trouble finding me to say goodbye as messages get sucked up the pipe to him.
 
-	Object *myGuy = m_containList.front();
-	if( myGuy )
-		return myGuy->getContain();
+    if (Object* myGuy = m_containList.front()) {
+        return myGuy->getContain();
+    }
 
-	return nullptr;// Or say no if they have no contain.
-}
-
-
-//-------------------------------------------------------------------------------------------------
-//-------------------------------------------------------------------------------------------------
-//-------------------------------------------------------------------------------------------------
-
-
-
-//-------------------------------------------------------------------------------------------------
-void OverlordContain::onDie( const DamageInfo *damageInfo )
-{
-	// Do you mean me the Overlord, or my behavior of passing stuff on to my passengers?
-	if( getRedirectedContain() == nullptr )
-	{
-		TransportContain::onDie( damageInfo );
-		return;
-	}
-	//Everything is fine if I am empty or carrying a regular guy.  If I have a redirected contain
-	// set up, then I need to handle the order of death explicitly, or things will become confused
-	// when I stop redirecting in the middle of the process.  Or I will get confused as my commands
-	// get sucked up the pipe.
-
-	// So this is an extend that lets me control the order of death.
-
-	deactivateRedirectedContain();
-	Object *myGuy = m_containList.front();
-	myGuy->kill();
-
-	TransportContain::onDie( damageInfo );
+    return nullptr;  // Or say no if they have no contain.
 }
 
 //-------------------------------------------------------------------------------------------------
-void OverlordContain::onDelete()
-{
-	// Do you mean me the Overlord, or my behavior of passing stuff on to my passengers?
-	if( getRedirectedContain() == nullptr )
-	{
-		TransportContain::onDelete();
-		return;
-	}
+//-------------------------------------------------------------------------------------------------
+//-------------------------------------------------------------------------------------------------
 
-	// Without my throwing the redirect switch, teardown deletion will get confused and fire off a bunch of asserts
-	getRedirectedContain()->removeAllContained();
+//-------------------------------------------------------------------------------------------------
+void OverlordContain::onDie(const DamageInfo* damageInfo) {
+    // Do you mean me the Overlord, or my behavior of passing stuff on to my passengers?
+    if (getRedirectedContain() == nullptr) {
+        TransportContain::onDie(damageInfo);
+        return;
+    }
+    //Everything is fine if I am empty or carrying a regular guy.  If I have a redirected contain
+    // set up, then I need to handle the order of death explicitly, or things will become confused
+    // when I stop redirecting in the middle of the process.  Or I will get confused as my commands
+    // get sucked up the pipe.
 
-	deactivateRedirectedContain();
-	removeAllContained();
+    // So this is an extend that lets me control the order of death.
 
-	TransportContain::onDelete();
+    deactivateRedirectedContain();
+    Object* myGuy = m_containList.front();
+    if (ContainerSwallowRule().swallowsContents(damageInfo->in)) {
+        swallowObject(*myGuy, *damageInfo);
+    } else {
+        myGuy->kill();
+    }
+
+    TransportContain::onDie(damageInfo);
+}
+
+//-------------------------------------------------------------------------------------------------
+void OverlordContain::onDelete() {
+    // Do you mean me the Overlord, or my behavior of passing stuff on to my passengers?
+    if (getRedirectedContain() == nullptr) {
+        TransportContain::onDelete();
+        return;
+    }
+
+    // Without my throwing the redirect switch, teardown deletion will get confused and fire off a bunch of asserts
+    getRedirectedContain()->removeAllContained();
+
+    deactivateRedirectedContain();
+    removeAllContained();
+
+    TransportContain::onDelete();
 }
 
 // ------------------------------------------------------------------------------------------------
-void OverlordContain::onCapture( Player *oldOwner, Player *newOwner )
-{
-	if( m_containListSize < 1 )
-		return;
+void OverlordContain::onCapture(Player* oldOwner, Player* newOwner) {
+    if (m_containListSize < 1) {
+        return;
+    }
 
-	// Need to capture our specific rider.  He will then kick passengers out if he is a Transport
-	Object *myGuy = m_containList.front();
-	myGuy->setTeam( newOwner->getDefaultTeam() );
+    // Need to capture our specific rider.  He will then kick passengers out if he is a Transport
+    Object* myGuy = m_containList.front();
+    myGuy->setTeam(newOwner->getDefaultTeam());
 }
 
 //-------------------------------------------------------------------------------------------------
-Bool OverlordContain::isGarrisonable() const
-{
-	if( getRedirectedContain() == nullptr )
-		return FALSE;
+Bool OverlordContain::isGarrisonable() const {
+    if (getRedirectedContain() == nullptr) {
+        return FALSE;
+    }
 
-	return getRedirectedContain()->isGarrisonable();
+    return getRedirectedContain()->isGarrisonable();
 }
 
 //-------------------------------------------------------------------------------------------------
-Bool OverlordContain::isKickOutOnCapture()
-{
-	if( getRedirectedContain() == nullptr )
-		return FALSE;// Me the Overlord doesn't want to
+Bool OverlordContain::isKickOutOnCapture() {
+    if (getRedirectedContain() == nullptr) {
+        return FALSE;  // Me the Overlord doesn't want to
+    }
 
-	return getRedirectedContain()->isKickOutOnCapture();
+    return getRedirectedContain()->isKickOutOnCapture();
 }
 
 //-------------------------------------------------------------------------------------------------
-void OverlordContain::addToContainList( Object *obj )
-{
-	// Do you mean me the Overlord, or my behavior of passing stuff on to my passengers?
-	if( getRedirectedContain() == nullptr )
-	{
-		TransportContain::addToContainList( obj );
-		return;
-	}
+void OverlordContain::addToContainList(Object* obj) {
+    // Do you mean me the Overlord, or my behavior of passing stuff on to my passengers?
+    if (getRedirectedContain() == nullptr) {
+        TransportContain::addToContainList(obj);
+        return;
+    }
 
-	getRedirectedContain()->addToContainList( obj );
+    getRedirectedContain()->addToContainList(obj);
 }
 
 //-------------------------------------------------------------------------------------------------
-void OverlordContain::addToContain( Object *obj )
-{
-	// Do you mean me the Overlord, or my behavior of passing stuff on to my passengers?
-	if( getRedirectedContain() == nullptr )
-	{
-		TransportContain::addToContain( obj );
-		return;
-	}
+void OverlordContain::addToContain(Object* obj) {
+    // Do you mean me the Overlord, or my behavior of passing stuff on to my passengers?
+    if (getRedirectedContain() == nullptr) {
+        TransportContain::addToContain(obj);
+        return;
+    }
 
-	getRedirectedContain()->addToContain( obj );
-
+    getRedirectedContain()->addToContain(obj);
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -385,311 +351,263 @@ void OverlordContain::addToContain( Object *obj )
 	* This will trigger an onRemoving event for the object that this module
 	* is a part of and an onRemovedFrom event for the object being removed */
 //-------------------------------------------------------------------------------------------------
-void OverlordContain::removeFromContain( Object *obj, Bool exposeStealthUnits )
-{
-	// Do you mean me the Overlord, or my behavior of passing stuff on to my passengers?
-	if( getRedirectedContain() == nullptr )
-	{
-		TransportContain::removeFromContain( obj, exposeStealthUnits );
-		return;
-	}
+void OverlordContain::removeFromContain(Object* obj, Bool exposeStealthUnits) {
+    // Do you mean me the Overlord, or my behavior of passing stuff on to my passengers?
+    if (getRedirectedContain() == nullptr) {
+        TransportContain::removeFromContain(obj, exposeStealthUnits);
+        return;
+    }
 
-	getRedirectedContain()->removeFromContain( obj, exposeStealthUnits );
-
+    getRedirectedContain()->removeFromContain(obj, exposeStealthUnits);
 }
 
 //-------------------------------------------------------------------------------------------------
 /** Remove all contained objects from the contained list */
 //-------------------------------------------------------------------------------------------------
-void OverlordContain::removeAllContained( Bool exposeStealthUnits )
-{
-	// Do you mean me the Overlord, or my behavior of passing stuff on to my passengers?
-	if( getRedirectedContain() == nullptr )
-	{
-		TransportContain::removeAllContained( exposeStealthUnits );
-		return;
-	}
+void OverlordContain::removeAllContained(Bool exposeStealthUnits) {
+    // Do you mean me the Overlord, or my behavior of passing stuff on to my passengers?
+    if (getRedirectedContain() == nullptr) {
+        TransportContain::removeAllContained(exposeStealthUnits);
+        return;
+    }
 
-	const ContainedItemsList *fullList = getRedirectedContain()->getContainedItemsList();
+    const ContainedItemsList* fullList = getRedirectedContain()->getContainedItemsList();
 
-	Object *obj;
-	ContainedItemsList::const_iterator it;
-	it = (*fullList).begin();
-	while( it != (*fullList).end() )
-	{
-		obj = *it;
-		it++;
-		removeFromContain( obj, exposeStealthUnits );
-	}
+    Object* obj;
+    ContainedItemsList::const_iterator it;
+    it = (*fullList).begin();
+    while (it != (*fullList).end()) {
+        obj = *it;
+        it++;
+        removeFromContain(obj, exposeStealthUnits);
+    }
 }
 
 //-------------------------------------------------------------------------------------------------
 /** Iterate the contained list and call the callback on each of the objects */
 //-------------------------------------------------------------------------------------------------
-void OverlordContain::iterateContained( ContainIterateFunc func, void *userData, Bool reverse )
-{
-	// Do you mean me the Overlord, or my behavior of passing stuff on to my passengers?
-	if( getRedirectedContain() == nullptr )
-	{
-		TransportContain::iterateContained( func, userData, reverse );
-		return;
-	}
-
-	getRedirectedContain()->iterateContained( func, userData, reverse );
-}
-
-//-------------------------------------------------------------------------------------------------
-void OverlordContain::onContaining( Object *obj, Bool wasSelected )
-{
-	// Do you mean me the Overlord, or my behavior of passing stuff on to my passengers?
-	if( getRedirectedContain() == nullptr )
-	{
-		TransportContain::onContaining( obj, wasSelected );
-
-    if ( obj->isKindOf( KINDOF_PORTABLE_STRUCTURE ) )
-    {
-  		activateRedirectedContain();//Am now carrying something
-
-			// And this contain style explicitly sucks XP from our little friend.
-			if( getOverlordContainModuleData()->m_experienceSinkForRider  &&  obj->getExperienceTracker() )
-				obj->getExperienceTracker()->setExperienceSink(getObject()->getID());
-
-
-      if ( obj->isKindOf( KINDOF_PORTABLE_STRUCTURE ) && getObject()->testStatus( OBJECT_STATUS_STEALTHED ) )
-      {
-        StealthUpdate *myStealth =  obj->getStealth();
-        if ( myStealth )
-        {
-          myStealth->receiveGrant( true );
-          // note to anyone... once stealth is granted to this gattlingcannon ( or such )
-          // let its own stealthupdate govern the allowedtostealth cases
-          // a portable structure never gets removed, so...
-        }
-      }
-
-
-
-
+void OverlordContain::iterateContained(ContainIterateFunc func, void* userData, Bool reverse) {
+    // Do you mean me the Overlord, or my behavior of passing stuff on to my passengers?
+    if (getRedirectedContain() == nullptr) {
+        TransportContain::iterateContained(func, userData, reverse);
+        return;
     }
 
-
-    return;
-	}
-
-	OpenContain::onContaining( obj, wasSelected );
-
-	getRedirectedContain()->onContaining( obj, wasSelected );
-
+    getRedirectedContain()->iterateContained(func, userData, reverse);
 }
 
 //-------------------------------------------------------------------------------------------------
-void OverlordContain::killAllContained()
-{
-	// This is a game call meant to clear actual passengers.  We don't want it to kill our turret.  That'd be weird.
-	if( getRedirectedContain() )
-	{
-		getRedirectedContain()->killAllContained();
-	}
+void OverlordContain::onContaining(Object* obj, Bool wasSelected) {
+    // Do you mean me the Overlord, or my behavior of passing stuff on to my passengers?
+    if (getRedirectedContain() == nullptr) {
+        TransportContain::onContaining(obj, wasSelected);
+
+        if (obj->isKindOf(KINDOF_PORTABLE_STRUCTURE)) {
+            activateRedirectedContain();  //Am now carrying something
+
+            // And this contain style explicitly sucks XP from our little friend.
+            if (getOverlordContainModuleData()->m_experienceSinkForRider && obj->getExperienceTracker()) {
+                obj->getExperienceTracker()->setExperienceSink(getObject()->getID());
+            }
+
+            if (obj->isKindOf(KINDOF_PORTABLE_STRUCTURE) && getObject()->testStatus(OBJECT_STATUS_STEALTHED)) {
+                if (StealthUpdate* myStealth = obj->getStealth()) {
+                    myStealth->receiveGrant(true);
+                    // note to anyone... once stealth is granted to this gattlingcannon ( or such )
+                    // let its own stealthupdate govern the allowedtostealth cases
+                    // a portable structure never gets removed, so...
+                }
+            }
+        }
+
+        return;
+    }
+
+    OpenContain::onContaining(obj, wasSelected);
+
+    getRedirectedContain()->onContaining(obj, wasSelected);
 }
 
 //-------------------------------------------------------------------------------------------------
-void OverlordContain::onRemoving( Object *obj )
-{
-	// Do you mean me the Overlord, or my behavior of passing stuff on to my passengers?
-	if( getRedirectedContain() == nullptr )
-	{
-		TransportContain::onRemoving( obj );
-		return;
-	}
-
-	OpenContain::onRemoving(obj);
-
-	getRedirectedContain()->onRemoving( obj );
-
+void OverlordContain::killAllContained() {
+    // This is a game call meant to clear actual passengers.  We don't want it to kill our turret.  That'd be weird.
+    if (getRedirectedContain()) {
+        getRedirectedContain()->killAllContained();
+    }
 }
 
 //-------------------------------------------------------------------------------------------------
-Bool OverlordContain::isValidContainerFor(const Object* obj, Bool checkCapacity) const
-{
-	// Do you mean me the Overlord, or my behavior of passing stuff on to my passengers?
-	if( getRedirectedContain() == nullptr )
-		return TransportContain::isValidContainerFor( obj, checkCapacity );
+void OverlordContain::onRemoving(Object* obj) {
+    // Do you mean me the Overlord, or my behavior of passing stuff on to my passengers?
+    if (getRedirectedContain() == nullptr) {
+        TransportContain::onRemoving(obj);
+        return;
+    }
 
-	return getRedirectedContain()->isValidContainerFor( obj, checkCapacity );
-}
+    OpenContain::onRemoving(obj);
 
-// GeneralsX @bugfix UnicodeApocalypse 12/09/2026 Without this, privateExit's isContained() guard blocks all exits.
-Bool OverlordContain::isContained( const Object *obj ) const
-{
-	if( getRedirectedContain() == nullptr )
-		return OpenContain::isContained( obj );
-
-	return getRedirectedContain()->isContained( obj );
+    getRedirectedContain()->onRemoving(obj);
 }
 
 //-------------------------------------------------------------------------------------------------
-UnsignedInt OverlordContain::getContainCount() const
-{
-	ContainModuleInterface* redir = getRedirectedContain();
+Bool OverlordContain::isValidContainerFor(const Object* obj, Bool checkCapacity) const {
+    // Do you mean me the Overlord, or my behavior of passing stuff on to my passengers?
+    if (getRedirectedContain() == nullptr) {
+        return TransportContain::isValidContainerFor(obj, checkCapacity);
+    }
 
-	// Do you mean me the Overlord, or my behavior of passing stuff on to my passengers?
-	if( redir == nullptr )
-		return TransportContain::getContainCount();
+    return getRedirectedContain()->isValidContainerFor(obj, checkCapacity);
+}
 
-	return redir->getContainCount();
+// Without this, privateExit's isContained() guard blocks all exits.
+Bool OverlordContain::isContained(const Object* obj) const {
+    if (getRedirectedContain() == nullptr) {
+        return OpenContain::isContained(obj);
+    }
+
+    return getRedirectedContain()->isContained(obj);
 }
 
 //-------------------------------------------------------------------------------------------------
-Bool OverlordContain::getContainerPipsToShow(Int& numTotal, Int& numFull)
-{
-	// Do you mean me the Overlord, or my behavior of passing stuff on to my passengers?
-	if( getRedirectedContain() == nullptr )
-	{
-		numTotal = 0;
-		numFull = 0;
-		return false;
-	}
-	else
-	{
-		return getRedirectedContain()->getContainerPipsToShow(numTotal, numFull);
-	}
+UnsignedInt OverlordContain::getContainCount() const {
+    ContainModuleInterface* redir = getRedirectedContain();
+
+    // Do you mean me the Overlord, or my behavior of passing stuff on to my passengers?
+    if (redir == nullptr) {
+        return TransportContain::getContainCount();
+    }
+
+    return redir->getContainCount();
 }
 
 //-------------------------------------------------------------------------------------------------
-Int OverlordContain::getContainMax() const
-{
-	// Do you mean me the Overlord, or my behavior of passing stuff on to my passengers?
-	if( getRedirectedContain() == nullptr )
-		return TransportContain::getContainMax();
-
-	return getRedirectedContain()->getContainMax();
+Bool OverlordContain::getContainerPipsToShow(Int& numTotal, Int& numFull) {
+    // Do you mean me the Overlord, or my behavior of passing stuff on to my passengers?
+    if (getRedirectedContain() == nullptr) {
+        numTotal = 0;
+        numFull = 0;
+        return false;
+    } else {
+        return getRedirectedContain()->getContainerPipsToShow(numTotal, numFull);
+    }
 }
 
 //-------------------------------------------------------------------------------------------------
-const ContainedItemsList* OverlordContain::getContainedItemsList() const
-{
-	// Do you mean me the Overlord, or my behavior of passing stuff on to my passengers?
-	if( getRedirectedContain() == nullptr )
-		return TransportContain::getContainedItemsList();
+Int OverlordContain::getContainMax() const {
+    // Do you mean me the Overlord, or my behavior of passing stuff on to my passengers?
+    if (getRedirectedContain() == nullptr) {
+        return TransportContain::getContainMax();
+    }
 
-	return getRedirectedContain()->getContainedItemsList();
+    return getRedirectedContain()->getContainMax();
 }
 
 //-------------------------------------------------------------------------------------------------
-Bool OverlordContain::isEnclosingContainerFor( const Object *obj ) const
-{
-	// All of this redirection stuff makes it so that while I am normally a transport
-	// for Overlord subObjects, once I have a passenger, _I_ become a transport of their type.
-	// So, the answer to this question depends on if it is my passenger asking, or theirs.
-	// As always, I can't use convenience functions that get redirected on a ? like this.
-	if( m_containListSize > 0  &&  obj ==  m_containList.front() )
-		return FALSE;
+const ContainedItemsList* OverlordContain::getContainedItemsList() const {
+    // Do you mean me the Overlord, or my behavior of passing stuff on to my passengers?
+    if (getRedirectedContain() == nullptr) {
+        return TransportContain::getContainedItemsList();
+    }
 
-	return TRUE;
+    return getRedirectedContain()->getContainedItemsList();
 }
 
 //-------------------------------------------------------------------------------------------------
-Bool OverlordContain::isDisplayedOnControlBar() const
-{
-	// Do you mean me the Overlord, or my behavior of passing stuff on to my passengers?
-	if( getRedirectedContain() == nullptr )
-		return FALSE;//No need to call up inheritance, this is a module based question, and I say no.
+Bool OverlordContain::isEnclosingContainerFor(const Object* obj) const {
+    // All of this redirection stuff makes it so that while I am normally a transport
+    // for Overlord subObjects, once I have a passenger, _I_ become a transport of their type.
+    // So, the answer to this question depends on if it is my passenger asking, or theirs.
+    // As always, I can't use convenience functions that get redirected on a ? like this.
+    if (m_containListSize > 0 && obj == m_containList.front()) {
+        return FALSE;
+    }
 
-	return getRedirectedContain()->isDisplayedOnControlBar();
+    return TRUE;
 }
 
 //-------------------------------------------------------------------------------------------------
-const Object *OverlordContain::friend_getRider() const
-{
-// The draw order dependency bug for riders means that our draw module needs to cheat to get
-	//around it.	So this is another function that knows it is getting around redirection to ask
-	// an Overlord specific function.
+Bool OverlordContain::isDisplayedOnControlBar() const {
+    // Do you mean me the Overlord, or my behavior of passing stuff on to my passengers?
+    if (getRedirectedContain() == nullptr) {
+        return FALSE;  //No need to call up inheritance, this is a module based question, and I say no.
+    }
 
- 	if( m_containListSize > 0 )
- 		return m_containList.front();
-
-
-	return nullptr;
+    return getRedirectedContain()->isDisplayedOnControlBar();
 }
 
 //-------------------------------------------------------------------------------------------------
-void OverlordContain::activateRedirectedContain()
-{
-	m_redirectionActivated = TRUE;
+const Object* OverlordContain::friend_getRider() const {
+    // The draw order dependency bug for riders means that our draw module needs to cheat to get
+    //around it.	So this is another function that knows it is getting around redirection to ask
+    // an Overlord specific function.
+
+    if (m_containListSize > 0) {
+        return m_containList.front();
+    }
+
+    return nullptr;
 }
 
 //-------------------------------------------------------------------------------------------------
-void OverlordContain::deactivateRedirectedContain()
-{
-	m_redirectionActivated = FALSE;
+void OverlordContain::activateRedirectedContain() {
+    m_redirectionActivated = TRUE;
 }
 
+//-------------------------------------------------------------------------------------------------
+void OverlordContain::deactivateRedirectedContain() {
+    m_redirectionActivated = FALSE;
+}
 
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
 // if my object gets selected, then my visible passengers should, too
 // this gets called from
-void OverlordContain::clientVisibleContainedFlashAsSelected()
-{
-	// THIS OVERRIDES GRAHAMS NASTY OVERRIDE THING
-	// SO WE CAN FLASH THE PORTABLE BUNKER INSTEAD OF ITS OCCUPANTS
-	const ContainedItemsList* items = TransportContain::getContainedItemsList();
+void OverlordContain::clientVisibleContainedFlashAsSelected() {
+    // THIS OVERRIDES GRAHAMS NASTY OVERRIDE THING
+    // SO WE CAN FLASH THE PORTABLE BUNKER INSTEAD OF ITS OCCUPANTS
+    const ContainedItemsList* items = TransportContain::getContainedItemsList();
 
-	if( items )
-	{
-		ContainedItemsList::const_iterator it;
-		it = items->begin();
+    if (items) {
+        ContainedItemsList::const_iterator it;
+        it = items->begin();
 
-		while( it != items->end() )
-		{
-			Object *object = *it;
-			if ( object && object->isKindOf( KINDOF_PORTABLE_STRUCTURE ) )
-			{
-				Drawable *draw = object->getDrawable();
-				if ( draw )
-				{
-					draw->flashAsSelected(); //WOW!
-				}
-			}
+        while (it != items->end()) {
+            if (Object* object = *it; object && object->isKindOf(KINDOF_PORTABLE_STRUCTURE)) {
+                if (Drawable* draw = object->getDrawable()) {
+                    draw->flashAsSelected();  //WOW!
+                }
+            }
 
-			++it;
-		}
-	}
-
+            ++it;
+        }
+    }
 }
 
+Bool OverlordContain::isPassengerAllowedToFire(ObjectID id) const {
+    Object* passenger = TheGameLogic->findObjectByID(id);
 
-Bool OverlordContain::isPassengerAllowedToFire( ObjectID id ) const
-{
-	Object *passenger = TheGameLogic->findObjectByID(id);
+    if (passenger != nullptr) {
+        //only allow infantry, and turrets and such.  no vehicles.
+        if (passenger->isKindOf(KINDOF_INFANTRY) == FALSE && passenger->isKindOf(KINDOF_PORTABLE_STRUCTURE) == FALSE) {
+            return FALSE;
+        }
+    }
 
-	if(passenger != nullptr)
-	{
-		//only allow infantry, and turrets and such.  no vehicles.
-		if(passenger->isKindOf(KINDOF_INFANTRY) == FALSE && passenger->isKindOf(KINDOF_PORTABLE_STRUCTURE) == FALSE)
-			return FALSE;
-	}
+    if (getObject() && getObject()->getContainedBy())  // nested containment voids firing, always
+    {
+        return FALSE;
+    }
 
-
-  if ( getObject() && getObject()->getContainedBy() ) // nested containment voids firing, always
-	{
-    return FALSE;
-	}
-
-	return TransportContain::isPassengerAllowedToFire();
+    return TransportContain::isPassengerAllowedToFire();
 }
-
-
 
 // ------------------------------------------------------------------------------------------------
 /** CRC */
 // ------------------------------------------------------------------------------------------------
-void OverlordContain::crc( Xfer *xfer )
-{
+void OverlordContain::crc(Xfer* xfer) {
 
-	// extend base class
-	TransportContain::crc( xfer );
-
+    // extend base class
+    TransportContain::crc(xfer);
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -697,29 +615,25 @@ void OverlordContain::crc( Xfer *xfer )
 	* Version Info:
 	* 1: Initial version */
 // ------------------------------------------------------------------------------------------------
-void OverlordContain::xfer( Xfer *xfer )
-{
+void OverlordContain::xfer(Xfer* xfer) {
 
-	// version
-	XferVersion currentVersion = 1;
-	XferVersion version = currentVersion;
-	xfer->xferVersion( &version, currentVersion );
+    // version
+    XferVersion currentVersion = 1;
+    XferVersion version = currentVersion;
+    xfer->xferVersion(&version, currentVersion);
 
-	// extend base class
-	TransportContain::xfer( xfer );
+    // extend base class
+    TransportContain::xfer(xfer);
 
-	// redirection activated
-	xfer->xferBool( &m_redirectionActivated );
-
+    // redirection activated
+    xfer->xferBool(&m_redirectionActivated);
 }
 
 // ------------------------------------------------------------------------------------------------
 /** Load post process */
 // ------------------------------------------------------------------------------------------------
-void OverlordContain::loadPostProcess()
-{
+void OverlordContain::loadPostProcess() {
 
-	// extend base class
-	TransportContain::loadPostProcess();
-
+    // extend base class
+    TransportContain::loadPostProcess();
 }
