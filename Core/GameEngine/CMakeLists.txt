@@ -99,6 +99,7 @@ set(GAMEENGINE_SRC
 #    Include/Common/Money.h
 #    Include/Common/MultiplayerSettings.h
 #    Include/Common/NameKeyGenerator.h
+    Include/Common/ObjectDefinitionRule.h
     Include/Common/ObjectStatusTypes.h
     Include/Common/OptionPreferences.h
 #    Include/Common/OSDisplay.h
@@ -893,6 +894,7 @@ set(GAMEENGINE_SRC
 #    Source/Common/Thing/Thing.cpp
 #    Source/Common/Thing/ThingFactory.cpp
     Source/Common/Thing/DefaultModulesRule.cpp
+    Source/Common/Thing/ObjectDefinitionRule.cpp
     Source/Common/Thing/ThingTemplate.cpp
     Source/Common/UserPreferences.cpp
     Source/Common/version.cpp
