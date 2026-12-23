@@ -61,8 +61,7 @@ struct Coord2D;
 //                                  factory_is_disabled, ...), what the control bar greys the button out by. Read only
 //                                  (for END's tech shipyard). Each object's
 //                                  shroud= is how the local player sees it (clear, partial, fogged, shrouded;
-//                                  PartitionData's shroud status: fogged objects show as their ghost) (GeneralsX
-//                                  @feature fnc12 06/12/2026)
+//                                  PartitionData's shroud status: fogged objects show as their ghost)
 //   -testMapRallyPoint <name,x,y,frame>  with -headless: at that frame the local player sets the rally point of the
 //                                  named object at x,y as a click does (MSG_SET_RALLY_POINT through the message
 //                                  stream); after the last frame "TEST_MAP rally_point ..." says where it is
