@@ -29,6 +29,7 @@ add_executable(z_engine_tests
     PathfindRequestQueueXfer.cpp
     container_swallow_rule_tests.cpp
     death_type_flags_parser_tests.cpp
+    default_modules_rule_tests.cpp
     die_module_death_rule_tests.cpp
     game_state_tests.cpp
     save_file_type_tests.cpp

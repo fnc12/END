@@ -39,6 +39,7 @@
 #define DEFINE_BUILDABLE_STATUS_NAMES  // for BuildableStatusNames[]
 
 #include "Common/DamageFX.h"
+#include "Common/DefaultModulesRule.h"
 #include "Common/GameAudio.h"
 #include "Common/GameCommon.h"
 #include "Common/GlobalData.h"
@@ -373,11 +374,11 @@ const FieldParse ThingTemplate::s_objectFieldParseTable[] = {
     {"ColorTint",
      ThingTemplate::parseColorTint,
      nullptr,
-     offsetof(ThingTemplate, m_colorTint)},  // END @feature fnc12 28/11/2026
+     offsetof(ThingTemplate, m_colorTint)},
     {"PathfindCellRadiusLimit",
      INI::parseInt,
      nullptr,
-     offsetof(ThingTemplate, m_pathfindCellRadiusLimit)},  // END @feature fnc12 07/12/2026
+     offsetof(ThingTemplate, m_pathfindCellRadiusLimit)},
     {"Geometry", GeometryInfo::parseGeometryType, nullptr, offsetof(ThingTemplate, m_geometryInfo)},
     {"GeometryMajorRadius", GeometryInfo::parseGeometryMajorRadius, nullptr, offsetof(ThingTemplate, m_geometryInfo)},
     {"GeometryMinorRadius", GeometryInfo::parseGeometryMinorRadius, nullptr, offsetof(ThingTemplate, m_geometryInfo)},
@@ -393,7 +394,7 @@ const FieldParse ThingTemplate::s_objectFieldParseTable[] = {
     {"AddModule", ThingTemplate::parseAddModule, nullptr, 0},
     {"RemoveModule", ThingTemplate::parseRemoveModule, nullptr, 0},
     {"ReplaceModule", ThingTemplate::parseReplaceModule, nullptr, 0},
-    {"ExtendModule", ThingTemplate::parseExtendModule, nullptr, 0},  // END @feature fnc12 17/12/2026
+    {"ExtendModule", ThingTemplate::parseExtendModule, nullptr, 0},
     {"InheritableModule", ThingTemplate::parseInheritableModule, nullptr, 0},
 
     {"OverrideableByLikeKind", ThingTemplate::OverrideableByLikeKind, nullptr, 0},  // Added in Zero Hour
@@ -424,11 +425,11 @@ const FieldParse ThingTemplate::s_objectReskinFieldParseTable[] = {
     {"ColorTint",
      ThingTemplate::parseColorTint,
      nullptr,
-     offsetof(ThingTemplate, m_colorTint)},  // END @feature fnc12 28/11/2026
+     offsetof(ThingTemplate, m_colorTint)},
     {"PathfindCellRadiusLimit",
      INI::parseInt,
      nullptr,
-     offsetof(ThingTemplate, m_pathfindCellRadiusLimit)},  // END @feature fnc12 07/12/2026
+     offsetof(ThingTemplate, m_pathfindCellRadiusLimit)},
 
     {"Geometry", GeometryInfo::parseGeometryType, nullptr, offsetof(ThingTemplate, m_geometryInfo)},
     {"GeometryMajorRadius", GeometryInfo::parseGeometryMajorRadius, nullptr, offsetof(ThingTemplate, m_geometryInfo)},
@@ -553,7 +554,6 @@ void ModuleInfo::addModuleInfo(ThingTemplate* thingTemplate,
 }
 
 //-------------------------------------------------------------------------------------------------
-// END @feature fnc12 17/12/2026
 const ModuleData* ModuleInfo::findModuleDataWithTag(const AsciiString& moduleTag) const {
     for (const Nugget& nugget: m_info) {
         if (nugget.m_moduleTag == moduleTag) {
@@ -564,7 +564,6 @@ const ModuleData* ModuleInfo::findModuleDataWithTag(const AsciiString& moduleTag
 }
 
 //-------------------------------------------------------------------------------------------------
-// END @feature fnc12 17/12/2026
 Bool ModuleInfo::replaceModuleDataWithTag(const AsciiString& moduleTag, const ModuleData& moduleData) {
     for (Nugget& nugget: m_info) {
         if (nugget.m_moduleTag == moduleTag) {
@@ -737,7 +736,8 @@ void ThingTemplate::parseModuleName(INI* ini, void* instance, void* store, const
                          self->getName().str()));
             throw INI_INVALID_DATA;
         }
-    } else {
+    } else if (DefaultModulesRule().clearsDefaultModules(ini->getLoadType(),
+                                                         static_cast<ModuleParseMode>(self->m_moduleParsingMode))) {
 
         //    if (self->getName().compare("GLAVehicleQuadCannon"))
         //      DEBUG_CRASH( ("WE ARE CLEARING DEFAULT MODULES FROM A QUAD CANNON.") );
@@ -965,7 +965,7 @@ void ThingTemplate::parseReplaceModule(INI* ini, void* instance, void* store, co
 }
 
 //-------------------------------------------------------------------------------------------------
-// END @feature fnc12 17/12/2026 ExtendModule <tag>, then the fields of that Draw module up to its End: a map's INI (or
+// ExtendModule <tag>, then the fields of that Draw module up to its End: a map's INI (or
 // a mod's) adds states to a unit's existing W3DModelDraw, e.g. a new ConditionState playing the map's own animation
 // clip, without repeating the whole module as ReplaceModule must. The module's data is shared with the template the
 // object came from (an override of a map shares it with the game's), so the fields go into a copy
@@ -1388,7 +1388,7 @@ void ThingTemplate::validate() {
 }
 
 //-------------------------------------------------------------------------------------------------
-// END @feature fnc12 28/11/2026 ColorTint = R:1.0 G:0.4 B:0.4 -- like Warcraft III's per-unit
+// ColorTint = R:1.0 G:0.4 B:0.4 -- like Warcraft III's per-unit
 // tint: the lit model color is multiplied by these (1 = unchanged, above 1 brightens). Purely visual.
 void ThingTemplate::parseColorTint(INI* ini, void* /*instance*/, void* store, const void* /*userData*/) {
     const char* names[3] = {"R", "G", "B"};
@@ -1415,7 +1415,7 @@ const RGBColor* ThingTemplate::getColorTint() const {
 
 //-------------------------------------------------------------------------------------------------
 // copy the guts of that into this, but preserve this' name, id, and list-links.
-// END @bugfix fnc12 07/12/2026 Its override chain is a list link too: an ObjectReskin made by a map's INI stays
+// Its override chain is a list link too: an ObjectReskin made by a map's INI stays
 // marked as the map's own and does not take its original's overrides (Overridable::restoreOverrideState).
 void ThingTemplate::copyFrom(const ThingTemplate* that) {
     if (!that) {
@@ -1454,7 +1454,6 @@ ThingTemplate::~ThingTemplate() {
 
 //=============================================================================
 void ThingTemplate::resolveNames() {
-    // END @refactor fnc12 07/12/2026 One declaration per statement.
     Int i;
     Int j;
 
