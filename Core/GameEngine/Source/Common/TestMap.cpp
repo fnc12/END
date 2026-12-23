@@ -205,8 +205,7 @@ namespace {
                 TheMapCache->erase(it);
                 TheMapCache->updateCache();
             }
-            const MapMetaData* mapMetaData = TheMapCache->findMap(candidates.at(i));
-            if (mapMetaData != nullptr) {
+            if (const MapMetaData* mapMetaData = TheMapCache->findMap(candidates.at(i))) {
                 return mapMetaData;
             }
         }

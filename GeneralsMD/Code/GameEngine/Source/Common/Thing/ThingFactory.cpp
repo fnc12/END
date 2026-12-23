@@ -125,11 +125,10 @@ ThingTemplate* ThingFactory::newTemplate(const AsciiString& name) {
     newTemplate = newInstance(ThingTemplate);
 
     // if the default template is present, get it and copy over any data to the new template
-    const ThingTemplate* defaultT = findTemplate("DefaultThingTemplate", FALSE);
-    if (defaultT) {
+    if (const ThingTemplate* defaultTemplate = findTemplate("DefaultThingTemplate", FALSE)) {
 
         // copy over static data
-        *newTemplate = *defaultT;
+        *newTemplate = *defaultTemplate;
         newTemplate->setCopiedFromDefault();
     }
 
@@ -290,9 +289,8 @@ Object* ThingFactory::newObject(const ThingTemplate* tmplate, Team* team, Object
     const std::vector<AsciiString>& asv = tmplate->getBuildVariations();
     if (!asv.empty()) {
         Int which = GameLogicRandomValue(0, asv.size() - 1);
-        const ThingTemplate* tmp = findTemplate(asv[which]);
-        if (tmp != nullptr) {
-            tmplate = tmp;
+        if (const ThingTemplate* variationTemplate = findTemplate(asv.at(which))) {
+            tmplate = variationTemplate;
         }
     }
 
@@ -386,7 +384,7 @@ AsciiString TheThingTemplateBeingParsedName;
                      ini->getFilename().str(),
                      name.str()));
     }
-    // END @bugfix fnc12 06/12/2026 A template the map's INI made itself (an Object or ObjectReskin of a new
+    // A template the map's INI made itself (an Object or ObjectReskin of a new
     // name) and defines again (an ObjectReskin, then an Object block with the fields a reskin cannot take) is
     // completed in place. Before, the second definition made an override of it: the objects were created from the
     // override, but a command button, the production queue and the build cost and time read the first one (the
@@ -397,7 +395,7 @@ AsciiString TheThingTemplateBeingParsedName;
     }
 
     if (reskinFrom.isNotEmpty()) {
-        // END @refactor fnc12 06/12/2026 No abbreviation: reskinTemplate.
+        // No abbreviation: reskinTemplate.
         const ThingTemplate* reskinTemplate = TheThingFactory->findTemplate(reskinFrom);
         if (reskinTemplate) {
             thingTemplate->copyFrom(reskinTemplate);

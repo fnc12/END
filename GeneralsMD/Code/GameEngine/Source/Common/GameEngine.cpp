@@ -505,8 +505,7 @@ void GameEngine::init() {
             sagePatchPath.concat("SagePatch.ini");
 
             if (!TheLocalFileSystem->doesFileExist(sagePatchPath.str())) {
-                FILE* sagePatchFile = fopen(sagePatchPath.str(), "w");
-                if (sagePatchFile) {
+                if (FILE* sagePatchFile = fopen(sagePatchPath.str(), "w")) {
                     fprintf(sagePatchFile,
                             "; -----------------------------------------------------------------------------\n"
                             "; SagePatch - Casual QoL overrides for GeneralsX\n"
@@ -550,13 +549,12 @@ void GameEngine::init() {
                         const size_t endPos = buffer.find("End");
                         if (endPos != std::string::npos) {
                             buffer.resize(endPos);
-                            FILE* fw = fopen(sagePatchPath.str(), "wb");
-                            if (fw) {
-                                fprintf(fw,
+                            if (FILE* sagePatchFile = fopen(sagePatchPath.str(), "wb")) {
+                                fprintf(sagePatchFile,
                                         "%s  ; Migrated 60 FPS defaults\n  UseFPSLimit = Yes\n  FramesPerSecondLimit = "
                                         "60\nEnd\n",
                                         buffer.c_str());
-                                fclose(fw);
+                                fclose(sagePatchFile);
                             }
                         }
                     }
