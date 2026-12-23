@@ -16,12 +16,11 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-
 #include "Common/TestMapAgentOrder.h"
 
 bool TestMapAgentOrder::operator==(const TestMapAgentOrder& other) const {
-    return this->kind == other.kind && this->objectIds == other.objectIds && this->x == other.x &&
-           this->y == other.y && this->targetId == other.targetId;
+    return this->kind == other.kind && this->objectIds == other.objectIds && this->x == other.x && this->y == other.y &&
+           this->targetId == other.targetId;
 }
 
 bool TestMapAgentOrder::operator!=(const TestMapAgentOrder& other) const {

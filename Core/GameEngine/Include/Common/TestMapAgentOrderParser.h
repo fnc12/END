@@ -16,7 +16,6 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-
 // Reads one line of -testMapAgent's player (Common/TestMapAgentChannel.h) into orders. The line is orders separated by
 // ';', each words separated by spaces, the objects as ids joined by '+':
 //   move <ids> <x> <y>          attackmove <ids> <x> <y>          attack <ids> <target id>

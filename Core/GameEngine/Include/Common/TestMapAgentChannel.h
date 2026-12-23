@@ -16,7 +16,6 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-
 // -testMapAgent <frames>: a program plays the -headless test map as the local player, through the game's own
 // orders (Common/TestMap.h). Every that many logic frames the game writes what the player sees to `output`, one line
 // "AGENT_VIEW {json}", and waits for one line of orders from `input` (TestMapAgentOrderParser); the orders go through the

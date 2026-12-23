@@ -23,10 +23,9 @@ TEST_CASE("TestMapAgentOrderParser", "[parseLine]") {
     const TestMapAgentOrderParser parser;
     SECTION("several orders separated by ';'") {
         const TestMapAgentOrderList orderList = parser.parseLine("move 3+4 100 250.5; attack 3 17;stop 4");
-        const std::vector<TestMapAgentOrder> expected = {
-            order(TestMapAgentOrder::Kind::move, {3, 4}, 100.0f, 250.5f),
-            order(TestMapAgentOrder::Kind::attack, {3}, 0.0f, 0.0f, 17),
-            order(TestMapAgentOrder::Kind::stop, {4})};
+        const std::vector<TestMapAgentOrder> expected = {order(TestMapAgentOrder::Kind::move, {3, 4}, 100.0f, 250.5f),
+                                                         order(TestMapAgentOrder::Kind::attack, {3}, 0.0f, 0.0f, 17),
+                                                         order(TestMapAgentOrder::Kind::stop, {4})};
         REQUIRE(orderList.orders == expected);
         REQUIRE(orderList.errors.empty());
         REQUIRE_FALSE(orderList.quit);

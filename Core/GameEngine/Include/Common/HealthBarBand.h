@@ -16,7 +16,6 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-
 // The colour of an object's health bar as a player names it at a glance (Drawable::drawHealthBar shades it from green
 // at full health through yellow at half to red): -testMapAgent's player sees this, not the hit points.
 // Standalone (no engine types): Tests/Catch2/health_bar_band_tests.cpp.

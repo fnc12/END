@@ -16,7 +16,6 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-
 #include "PreRTS.h"  // This must go first in EVERY cpp file in the GameEngine
 
 #include "Common/TestMapAgentChannel.h"
@@ -121,8 +120,8 @@ std::string TestMapAgentChannel::view(UnsignedInt frame, const Player& localPlay
     this->ownObjectIds = std::move(ownNow);
     std::string counters;
     for (const std::string& name: this->counterNames) {
-        const TCounter* counter = TheScriptEngine != nullptr ? TheScriptEngine->getCounter(AsciiString(name.c_str()))
-                                                             : nullptr;
+        const TCounter* counter =
+            TheScriptEngine != nullptr ? TheScriptEngine->getCounter(AsciiString(name.c_str())) : nullptr;
         counters +=
             std::format("{}{}:{}", counters.empty() ? "" : ",", this->quoted(name), counter ? counter->value : 0);
     }
@@ -160,7 +159,8 @@ TestMapAgentChannel::objectView(const Object& viewedObject, const Player& localP
     std::string_view health = "none";
     std::string_view damage = "pristine";
     Bool hit = FALSE;
-    if (const BodyModuleInterface* body = viewedObject.getBodyModule(); body != nullptr && body->getMaxHealth() > 0.0f) {
+    if (const BodyModuleInterface* body = viewedObject.getBodyModule();
+        body != nullptr && body->getMaxHealth() > 0.0f) {
         health = this->healthBarBand.nameFor(body->getHealth() / body->getMaxHealth());
         if (body->getDamageState() == BODY_DAMAGED) {
             damage = "damaged";

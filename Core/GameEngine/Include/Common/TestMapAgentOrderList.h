@@ -16,7 +16,6 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-
 // What TestMapAgentOrderParser read from one line of -testMapAgent's player. Standalone (no engine types).
 
 #pragma once

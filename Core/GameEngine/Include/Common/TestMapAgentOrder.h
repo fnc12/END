@@ -16,7 +16,6 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-
 // One order of -testMapAgent's player (Common/TestMapAgentChannel.h): what a click on the screen would order the named
 // objects to do. Standalone (no engine types): Tests/Catch2/test_map_agent_order_parser_tests.cpp.
 

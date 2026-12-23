@@ -1437,8 +1437,10 @@ Bool TestMap::runFrames(UnsignedInt frames) {
         // -testMapAgent: the playing program's view and orders.
         std::unique_ptr<TestMapAgentChannel> agentChannel;
         if (s_settings.agentFrames > 0) {
-            agentChannel = std::make_unique<TestMapAgentChannel>(
-                std::cin, std::cout, UnsignedInt(s_settings.agentFrames), s_settings.agentCounters.str());
+            agentChannel = std::make_unique<TestMapAgentChannel>(std::cin,
+                                                                 std::cout,
+                                                                 UnsignedInt(s_settings.agentFrames),
+                                                                 s_settings.agentCounters.str());
         }
         // -testMapRealTime: each frame starts at its time of a game at normal speed.
         const std::chrono::steady_clock::duration frameDuration =
