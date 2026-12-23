@@ -28,6 +28,7 @@ set(GAMEENGINE_SRC
 #    Include/Common/CustomMatchPreferences.h
     Include/Common/DamageFX.h
     Include/Common/DeathTypeFlagsParser.h
+    Include/Common/DefaultModulesRule.h
 #    Include/Common/DataChunk.h
     Include/Common/Debug.h
     Include/Common/Diagnostic/SimulationMathCrc.h
@@ -98,6 +99,7 @@ set(GAMEENGINE_SRC
 #    Include/Common/Money.h
 #    Include/Common/MultiplayerSettings.h
 #    Include/Common/NameKeyGenerator.h
+    Include/Common/ObjectDefinitionRule.h
     Include/Common/ObjectStatusTypes.h
     Include/Common/OptionPreferences.h
 #    Include/Common/OSDisplay.h
@@ -891,6 +893,8 @@ set(GAMEENGINE_SRC
 #    Source/Common/Thing/ModuleFactory.cpp
 #    Source/Common/Thing/Thing.cpp
 #    Source/Common/Thing/ThingFactory.cpp
+    Source/Common/Thing/DefaultModulesRule.cpp
+    Source/Common/Thing/ObjectDefinitionRule.cpp
     Source/Common/Thing/ThingTemplate.cpp
     Source/Common/UserPreferences.cpp
     Source/Common/version.cpp
