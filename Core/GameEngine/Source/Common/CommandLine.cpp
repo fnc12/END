@@ -1406,6 +1406,11 @@ Int parseTestMapAudioLog(char*[], int) {
     return 1;
 }
 
+// -testMapKill <name,DEATH_TYPE,frame;...> (Common/TestMap.h)
+Int parseTestMapKill(char* args[], int num) {
+    return parseTestMapSetting(args, num, TestMap::s_settings.kill);
+}
+
 // -testMapCameraAt <x,y,frame[,zoom];...> (Common/TestMap.h)
 Int parseTestMapCameraAt(char* args[], int num) {
     if (num > 1) {
@@ -1795,6 +1800,7 @@ static const auto parametersForStartup = std::to_array<CommandLineParam>({
     {"-testMapAgent", parseTestMapAgent},
     {"-testMapAgentCounters", parseTestMapAgentCounters},
     {"-testMapAudioLog", parseTestMapAudioLog},
+    {"-testMapKill", parseTestMapKill},
     {"-testMapCrcLog", parseTestMapCrcLog},
     {"-testMapCrcTrace", parseTestMapCrcTrace},
     {"-frameHitchLog", parseFrameHitchLog},

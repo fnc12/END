@@ -1,0 +1,6 @@
+{
+  "comment": "run-map-ini-layer-tests-macos.sh: a named Ranger of the local player on Tournament Desert (MapsZH.big) near Player_1_Start, killed by -testMapKill (END-SANDWORM-PLAN.md 3.6).",
+  "objects": [
+    {"type": "AmericaInfantryRanger", "x": 800, "y": 700, "angle": 0.0, "properties": {"originalOwner": "teamplayer0", "objectName": "LayerRanger"}}
+  ]
+}
