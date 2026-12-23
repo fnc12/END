@@ -20,6 +20,8 @@
 
 #include "PreRTS.h"  // This must go first in EVERY cpp file in the GameEngine
 
+#define DEFINE_DEATH_NAMES
+
 #include "Common/TestMap.h"
 #include "Common/TestMapProjectileSighting.h"
 
@@ -83,6 +85,9 @@
 #if RTS_ZEROHOUR
 #include "GameLogic/EndTriggers.h"
 #include "GameLogic/LiveDepositTable.h"
+#include "GameLogic/Module/DieModule.h"
+#include "GameLogic/Module/FXListDie.h"
+#include "GameLogic/Module/SwallowModulesRule.h"
 #endif
 
 #include "end_map/content_digester.h"
@@ -127,7 +132,7 @@ void TestMap::noteStartPositionObject(const Team* team) {
 TestMap::Settings::Settings() :
     faction("FactionAmerica"), aiCount(1), aiDifficulty(1), startPosition(1), color(-1), frames(300), seed(0),
     saveFrame(0), realTime(FALSE), crcTraceFrame(0), trackObjectsFrames(0), musicScripts(FALSE), audioLog(FALSE),
-    roads(FALSE) {}
+    roads(FALSE), swallowModules(FALSE) {}
 
 Bool TestMap::isRequested() {
     return s_settings.map.isNotEmpty();
@@ -1979,6 +1984,9 @@ void TestMap::updateOrders() {
     if (s_settings.select.isNotEmpty() || s_settings.move.isNotEmpty()) {
         sendSelectAndMoveOrders(frame);
     }
+    if (s_settings.kill.isNotEmpty()) {
+        sendKills(frame);
+    }
     if (s_settings.shots.isNotEmpty()) {
         printShots(frame);
     }
@@ -1993,8 +2001,10 @@ void TestMap::updateOrders() {
 
 void TestMap::printTrackedObjects(UnsignedInt frame) {
     const std::vector<std::string> names = listItems(s_settings.listObjects.str());
+    // "*": every object, as -testMapListObjects takes it (what a death leaves behind, whatever its template).
+    const Bool all = std::find(names.begin(), names.end(), std::string_view("*")) != names.end();
     for (Object* object = TheGameLogic->getFirstObject(); object != nullptr; object = object->getNextObject()) {
-        if (std::find(names.begin(), names.end(), object->getTemplate()->getName().str()) == names.end()) {
+        if (!all && std::find(names.begin(), names.end(), object->getTemplate()->getName().str()) == names.end()) {
             continue;
         }
         const Coord3D& position = *object->getPosition();
@@ -2209,6 +2219,9 @@ Int TestMap::runHeadless() {
     if (s_settings.animations.isNotEmpty()) {
         printAnimations(s_settings.animations.str());
     }
+    if (s_settings.swallowModules) {
+        printSwallowModules();
+    }
     // The replay of the game ends here, with its frame count, as a
     // game that is quit ends it (a test replay can be recorded headless: Tests/replays/macos/README.md).
     if (TheRecorder != nullptr && TheRecorder->getMode() == RECORDERMODETYPE_RECORD) {
@@ -2246,6 +2259,102 @@ Int TestMap::runHeadless() {
         return ok ? nextResult : 1;
     }
     return ok ? 0 : 1;
+}
+
+// -testMapKill (TestMap.h): a kill as a script's is (Object::kill), with the death type named.
+void TestMap::sendKills(UnsignedInt frame) {
+    for (const std::vector<std::string>& order: orderList(s_settings.kill)) {
+        if (order.size() != 3 || static_cast<UnsignedInt>(atoi(order.at(2).c_str())) != frame) {
+            continue;
+        }
+        Int deathType = 0;
+        while (deathType < DEATH_NUM_TYPES && std::string_view(TheDeathNames[deathType]) != order.at(1)) {
+            ++deathType;
+        }
+        Object* object = TheScriptEngine ? TheScriptEngine->getUnitNamed(AsciiString(order.at(0).c_str())) : nullptr;
+        // Not a name: the first object of the template of that name (a unit the game built, a jet off its airfield).
+        if (object == nullptr) {
+            for (Object* candidate = TheGameLogic->getFirstObject(); candidate != nullptr;
+                 candidate = candidate->getNextObject()) {
+                if (candidate->getTemplate()->getName() == order.at(0).c_str()) {
+                    object = candidate;
+                    break;
+                }
+            }
+        }
+        if (object == nullptr || deathType == DEATH_NUM_TYPES) {
+            std::cerr << std::format("TEST_MAP error: -testMapKill '{},{}': no such object or death type\n",
+                                     order.at(0),
+                                     order.at(1));
+            continue;
+        }
+        std::cerr << std::format("TEST_MAP kill frame={} name={} id={} template={} death={}\n",
+                                 frame,
+                                 order.at(0),
+                                 UnsignedInt(object->getID()),
+                                 object->getTemplate()->getName().str(),
+                                 order.at(1));
+        object->kill(DAMAGE_UNRESISTABLE, static_cast<DeathType>(deathType));
+    }
+    std::cerr.flush();
+}
+
+// -testMapSwallowModules (TestMap.h): each infantry and vehicle template asked of its die modules.
+void TestMap::printSwallowModules() {
+#if RTS_ZEROHOUR
+    const SwallowModulesRule swallowModulesRule;
+    const KindOfMaskType kindsNeedingSwallowModules = swallowModulesRule.kindsNeedingSwallowModules();
+    Int templates = 0;
+    Int withoutRemoval = 0;
+    Int withoutSound = 0;
+    for (const ThingTemplate* thingTemplate = TheThingFactory->firstTemplate(); thingTemplate != nullptr;
+         thingTemplate = thingTemplate->friend_getNextTemplate()) {
+        if (!thingTemplate->isAnyKindOf(kindsNeedingSwallowModules)) {
+            continue;
+        }
+        ++templates;
+        Bool removesBody = FALSE;
+        Bool playsSound = FALSE;
+        const ModuleInfo& behaviorModuleInfo = thingTemplate->getBehaviorModuleInfo();
+        for (Int moduleIndex = 0; moduleIndex < behaviorModuleInfo.getCount(); ++moduleIndex) {
+            const AsciiString moduleClassName = behaviorModuleInfo.getNthName(moduleIndex);
+            const ModuleData* moduleData = behaviorModuleInfo.getNthData(moduleIndex);
+            if (moduleData == nullptr) {
+                continue;
+            }
+            // The class name says the data's class: a DestroyDie's is a DieModuleData, an FXListDie's an
+            // FXListDieModuleData.
+            if (moduleClassName == "DestroyDie") {
+                const DieModuleData& dieModuleData = *static_cast<const DieModuleData*>(moduleData);
+                removesBody = removesBody || swallowModulesRule.removesSwallowedBody(
+                                                 moduleClassName.str(), dieModuleData.m_dieMuxData.m_deathTypes);
+            } else if (moduleClassName == "FXListDie") {
+                const FXListDieModuleData& fxListDieModuleData = *static_cast<const FXListDieModuleData*>(moduleData);
+                playsSound = playsSound || swallowModulesRule.playsSwallowedSound(
+                                               moduleClassName.str(),
+                                               fxListDieModuleData.m_dieMuxData.m_deathTypes,
+                                               fxListDieModuleData.m_defaultDeathFX);
+            }
+        }
+        withoutRemoval += removesBody ? 0 : 1;
+        withoutSound += playsSound ? 0 : 1;
+        if (!removesBody || !playsSound) {
+            std::cerr << std::format(
+                "TEST_MAP swallow_modules template={} kind={} removes_body={} plays_sound={}\n",
+                thingTemplate->getName().str(),
+                thingTemplate->isKindOf(KINDOF_INFANTRY)  ? "infantry"
+                : thingTemplate->isKindOf(KINDOF_VEHICLE) ? "vehicle"
+                                                          : "portable_structure",
+                removesBody ? "yes" : "no",
+                playsSound ? "yes" : "no");
+        }
+    }
+    std::cerr << std::format("TEST_MAP swallow_modules_summary templates={} without_removal={} without_sound={}\n",
+                             templates,
+                             withoutRemoval,
+                             withoutSound);
+    std::cerr.flush();
+#endif
 }
 
 // -testMapAnimations (TestMap.h).

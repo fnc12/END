@@ -178,7 +178,10 @@ steps:
       - order=0; ./scripts/qa/maps/run-update-order-test-macos.sh "$${END_CI_ROOT}/app/GeneralsXZH.app" || order=$$?
       # A map.ini Upgrade shows its own picture in the production queue (the owner's playtest: the placeholder).
       - picture=0; ./scripts/qa/maps/run-map-upgrade-image-test-macos.sh "$${END_CI_ROOT}/app/GeneralsXZH.app" build/editor-cli/end-editor-cli || picture=$$?
-      - exit $$((shipyard + hormuz + bop + pripyat + order + picture))
+      # A swallowed unit leaves nothing, a normal death what it left before; every unit has its SWALLOWED modules
+      # (END-SANDWORM-PLAN.md 4.2, 10).
+      - sandworm=0; ./scripts/qa/maps/run-sandworm-map-tests-macos.sh "$${END_CI_ROOT}/app/GeneralsXZH.app" || sandworm=$$?
+      - exit $$((shipyard + hormuz + bop + pripyat + order + picture + sandworm))
     when:
       - event: [push, manual]
         status: [success, failure]

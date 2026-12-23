@@ -1395,6 +1395,16 @@ Int parseTestMapAudioLog(char*[], int) {
     return 1;
 }
 
+// -testMapKill <name,DEATH_TYPE,frame;...> and -testMapSwallowModules (Common/TestMap.h).
+Int parseTestMapKill(char* args[], int num) {
+    return parseTestMapSetting(args, num, TestMap::s_settings.kill);
+}
+
+Int parseTestMapSwallowModules(char*[], int) {
+    TestMap::s_settings.swallowModules = TRUE;
+    return 1;
+}
+
 // END @feature fnc12 16/12/2026 -testMapCameraAt <x,y,frame[,zoom];...> (Common/TestMap.h)
 Int parseTestMapCameraAt(char* args[], int num) {
     if (num > 1) {
@@ -1782,6 +1792,8 @@ static const auto parametersForStartup = std::to_array<CommandLineParam>({
     {"-testMapSelect", parseTestMapSelect},
     {"-testMapMove", parseTestMapMove},
     {"-testMapAudioLog", parseTestMapAudioLog},
+    {"-testMapKill", parseTestMapKill},
+    {"-testMapSwallowModules", parseTestMapSwallowModules},
     {"-testMapCrcLog", parseTestMapCrcLog},
     {"-testMapCrcTrace", parseTestMapCrcTrace},
     {"-frameHitchLog", parseFrameHitchLog},

@@ -1,0 +1,27 @@
+{
+  "comment": "run-sandworm-map-tests-macos.sh: units of the game's INI placed on Tournament Desert (MapsZH.big) near Player_1_Start for the local player, killed by -testMapKill (END-SANDWORM-PLAN.md 10). Setup gives the player money, sends two Rangers into the Humvee, has the Overlord buy its gattling cannon (on it from about frame 630) and starts the Chinook's timer: at 10 s it unloads its Ranger and stands on the ground for a while (about frames 350 to 380). The runner's -testMapBuild has the Airfield build a Raptor, parked on it from about frame 750 (the Power Plant keeps the production at full speed).",
+  "objects": [
+    {"type": "AmericaInfantryRanger", "x": 800, "y": 700, "angle": 0.0, "properties": {"originalOwner": "teamplayer0", "objectName": "SwRanger"}},
+    {"type": "AmericaVehicleHumvee", "x": 950, "y": 700, "angle": 0.0, "properties": {"originalOwner": "teamplayer0", "objectName": "SwHumvee"}},
+    {"type": "AmericaInfantryRanger", "x": 950, "y": 740, "angle": 0.0, "properties": {"originalOwner": "teamplayer0", "objectName": "SwRider1"}},
+    {"type": "AmericaInfantryRanger", "x": 970, "y": 740, "angle": 0.0, "properties": {"originalOwner": "teamplayer0", "objectName": "SwRider2"}},
+    {"type": "AmericaVehicleChinook", "x": 1100, "y": 700, "angle": 0.0, "properties": {"originalOwner": "teamplayer0", "objectName": "SwHelicopter"}},
+    {"type": "AmericaInfantryRanger", "x": 1100, "y": 760, "angle": 0.0, "properties": {"originalOwner": "teamplayer0", "objectName": "SwFlyer"}},
+    {"type": "ChinaTankOverlord", "x": 1400, "y": 700, "angle": 0.0, "properties": {"originalOwner": "teamplayer0", "objectName": "SwOverlord"}},
+    {"type": "AmericaAirfield", "x": 1300, "y": 950, "angle": 0.0, "properties": {"originalOwner": "teamplayer0", "objectName": "SwAirfield"}},
+    {"type": "AmericaPowerPlant", "x": 1000, "y": 1000, "angle": 0.0, "properties": {"originalOwner": "teamplayer0", "objectName": "SwPower"}}
+  ],
+  "scripts": [
+    {"name": "Setup", "oneShot": true, "conditions": [[{"type": "CONDITION_TRUE"}]],
+     "actions": [
+       {"type": "PLAYER_GIVE_MONEY", "params": [["SIDE", "player0"], ["INT", 20000]]},
+       {"type": "NAMED_ENTER_NAMED", "params": [["UNIT", "SwRider1"], ["UNIT", "SwHumvee"]]},
+       {"type": "NAMED_ENTER_NAMED", "params": [["UNIT", "SwRider2"], ["UNIT", "SwHumvee"]]},
+       {"type": "NAMED_ENTER_NAMED", "params": [["UNIT", "SwFlyer"], ["UNIT", "SwHelicopter"]]},
+       {"type": "NAMED_USE_COMMANDBUTTON_ABILITY", "params": [["UNIT", "SwOverlord"], ["COMMANDBUTTON_ABILITY", "Command_UpgradeChinaOverlordGattlingCannon"]]},
+       {"type": "SET_MILLISECOND_TIMER", "params": [["COUNTER", "Unload"], ["REAL", 10.0]]}
+     ]},
+    {"name": "Unload", "oneShot": true, "conditions": [[{"type": "TIMER_EXPIRED", "params": [["COUNTER", "Unload"]]}]],
+     "actions": [{"type": "NAMED_EXIT_ALL", "params": [["UNIT", "SwHelicopter"]]}]}
+  ]
+}

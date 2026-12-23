@@ -135,7 +135,17 @@ struct Coord2D;
 //                                  the ground), whether it was using a special ability (a capture begun) and its
 //                                  drawable's model condition flags ("USER_1+MOVING", "-" for none; a script's
 //                                  NAMED_SET_MODEL_CONDITION, 15/12/2026). Read only
-// -testMapListObjects takes "*" for every object.
+//   -testMapKill <name,DEATH_TYPE,frame;...>  at that frame the named object (or, when no object has that name, the
+//                                  first object of the template of that name) is killed with that death type (a name
+//                                  of TheDeathNames, SWALLOWED for the sandworm's bite), unresistable damage, as a
+//                                  script kill is: "TEST_MAP kill frame=... name=... id=... template=... death=..."
+//   -testMapSwallowModules         Zero Hour, with -headless: every object template of KindOf INFANTRY, VEHICLE or
+//                                  PORTABLE_STRUCTURE (SwallowModulesRule) the map's game knows, its map.ini's
+//                                  included, without its own modules for a swallow: "TEST_MAP swallow_modules
+//                                  template=... kind=infantry|vehicle|portable_structure removes_body=yes|no
+//                                  plays_sound=yes|no"; then "TEST_MAP swallow_modules_summary
+//                                  templates=... without_removal=... without_sound=..." (END-SANDWORM-PLAN.md 4.2)
+// -testMapListObjects takes "*" for every object, with -testMapTrackObjects too.
 // Each listed object's line also has veterancy= (its rank, 0 regular to 3 heroic), experience= (its experience
 // points) and trainable= (IsTrainable: whether kills raise them).
 // Zero Hour: after it, "TEST_MAP lost_unit_announced id=... template=... yes|no": whether the object's death would be
@@ -214,6 +224,8 @@ class TestMap {
         // follow, "TEST_MAP then map=..." first): what one map leaves behind (its own animation clips) is seen by the
         // next or not.
         AsciiString thenMap;
+        AsciiString kill;  // -testMapKill: "name,DEATH_TYPE,frame;..."
+        Bool swallowModules;  // -testMapSwallowModules
     };
 
     static Settings s_settings;
@@ -289,6 +301,10 @@ class TestMap {
     static void printTrackedObjects(UnsignedInt frame);
     // -testMapAnimations, and the animations of an object of -testMapListObjects.
     static void printAnimations(std::string_view animationNames);
+    // -testMapKill: the kills of this frame.
+    static void sendKills(UnsignedInt frame);
+    // -testMapSwallowModules: the infantry and vehicles without their SWALLOWED modules.
+    static void printSwallowModules();
     static UnsignedInt s_ordersFrame;  // the logic frame whose orders were sent (one pass per frame)
 
   public:

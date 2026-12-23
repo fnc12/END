@@ -32,6 +32,7 @@ add_executable(z_engine_tests
     die_module_death_rule_tests.cpp
     game_state_tests.cpp
     save_file_type_tests.cpp
+    swallow_modules_rule_tests.cpp
     pathfind_request_queue_tests.cpp
     pathfind_zone_manager_tests.cpp
     xfer_load_block_tests.cpp

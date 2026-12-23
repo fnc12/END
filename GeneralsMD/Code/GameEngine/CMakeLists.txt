@@ -454,6 +454,7 @@ set(GAMEENGINE_SRC
     Include/GameLogic/Module/SupplyWarehouseCreate.h
     Include/GameLogic/Module/SupplyWarehouseCripplingBehavior.h
     Include/GameLogic/Module/SupplyWarehouseDockUpdate.h
+    Include/GameLogic/Module/SwallowModulesRule.h
     Include/GameLogic/Module/TechBuildingBehavior.h
     Include/GameLogic/Module/TempWeaponBonusHelper.h
     Include/GameLogic/Module/TensileFormationUpdate.h
@@ -949,6 +950,7 @@ set(GAMEENGINE_SRC
     Source/GameLogic/Object/Die/KeepObjectDie.cpp
     Source/GameLogic/Object/Die/RebuildHoleExposeDie.cpp
     Source/GameLogic/Object/Die/SpecialPowerCompletionDie.cpp
+    Source/GameLogic/Object/Die/SwallowModulesRule.cpp
     Source/GameLogic/Object/Die/UpgradeDie.cpp
     Source/GameLogic/Object/ExperienceTracker.cpp
     Source/GameLogic/Object/FiringTracker.cpp
