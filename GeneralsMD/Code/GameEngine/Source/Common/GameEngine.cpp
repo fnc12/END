@@ -28,6 +28,9 @@
 
 #include "PreRTS.h"  // This must go first in EVERY cpp file in the GameEngine
 
+#include <format>
+#include <iostream>
+
 #include "Common/ActionManager.h"
 #include "Common/AudioAffect.h"
 #include "Common/BuildAssistant.h"
@@ -920,6 +923,22 @@ void GameEngine::init() {
         // Name keys of GeneralsX-only callbacks come after all
         // game data, so the game data keys stay the same as in the original game (see FunctionLexicon.cpp).
         TheFunctionLexicon->loadLateTables();
+        // END's data over the game's (END-SANDWORM-PLAN.md 4.2): every infantry, vehicle and portable structure gets its SWALLOWED die
+        // modules, its sound's FX list with them. After all the game's data, so its name keys come after the game's
+        // own, as the late tables' do; outside the INI CRC, as FXListGeneralsX.ini (every END build carries the same
+        // file, in generalsx.big). A broken file leaves the units it did not reach without them, which the content
+        // test (-testMapSwallowModules) finds.
+        if (TheFileSystem && TheFileSystem->doesFileExist("Data\\INI\\EndSwallowedModules.ini")) {
+            try {
+                INI endIni;
+                endIni.load(AsciiString("Data\\INI\\EndSwallowedModules.ini"), INI_LOAD_MULTIFILE, nullptr);
+            } catch (const INIException& exception) {
+                std::cerr << std::format("[INI] WARNING: Failed to load Data\\INI\\EndSwallowedModules.ini: {}\n",
+                                         exception.mFailureMessage ? exception.mFailureMessage : "");
+            } catch (...) {
+                std::cerr << "[INI] WARNING: Failed to load Data\\INI\\EndSwallowedModules.ini\n";
+            }
+        }
         TheNameKeyGenerator->reportNameKeys("init");
 
         // Prevent uncapped render when FPS limiter is enabled but no valid limit value was loaded.

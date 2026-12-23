@@ -737,7 +737,11 @@ void ThingTemplate::parseModuleName(INI* ini, void* instance, void* store, const
                          self->getName().str()));
             throw INI_INVALID_DATA;
         }
-    } else {
+    } else if (self->m_moduleParsingMode != MODULEPARSE_ADD_REMOVE_REPLACE) {
+        // A module of an AddModule block is added to the object's modules: the ones it has from the default object
+        // stay. (The game's own data has no AddModule; END's data, Data\INI\EndSwallowedModules.ini, adds a DestroyDie
+        // to objects whose only removal at death is the default object's ModuleTag_DefaultDestroyDie, such as the
+        // campaign battleship.)
 
         //    if (self->getName().compare("GLAVehicleQuadCannon"))
         //      DEBUG_CRASH( ("WE ARE CLEARING DEFAULT MODULES FROM A QUAD CANNON.") );

@@ -355,6 +355,16 @@ AsciiString TheThingTemplateBeingParsedName;
 
     // find existing item if present
     ThingTemplate* thingTemplate = TheThingFactory->findTemplateInternal(name, FALSE);
+    // A file loaded INI_LOAD_MULTIFILE continues objects the game's data defined (END's data,
+    // Data\INI\EndSwallowedModules.ini, adds die modules to them): an object it names must exist, else it would make
+    // a new object of only those lines.
+    if (!thingTemplate && ini->getLoadType() == INI_LOAD_MULTIFILE) {
+        DEBUG_CRASH(("[LINE: %d in '%s'] Object %s continues no object of the game's data.",
+                     ini->getLineNum(),
+                     ini->getFilename().str(),
+                     name.str()));
+        throw INI_INVALID_DATA;
+    }
     if (!thingTemplate) {
         // no item is present, create a new one
         thingTemplate = TheThingFactory->newTemplate(name);
@@ -363,6 +373,8 @@ AsciiString TheThingTemplateBeingParsedName;
             // gets deleted on ::reset().
             thingTemplate->markAsOverride();
         }
+    } else if (ini->getLoadType() == INI_LOAD_MULTIFILE) {
+        // continued in place, as the file's load type says
     } else if (ini->getLoadType() != INI_LOAD_CREATE_OVERRIDES) {
         //Holy crap, this sucks to debug!!!
         //If you have two different objects, the previous code would simply
