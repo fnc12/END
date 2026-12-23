@@ -119,6 +119,9 @@ steps:
       - cd /ci/END
       - cmake --preset linux64-deploy -DRTS_BUILD_GENERALS=OFF -DRTS_BUILD_CORE_TOOLS=OFF -DRTS_BUILD_ZEROHOUR_TOOLS=OFF -DRTS_BUILD_GENERALS_TOOLS=OFF -DEND_BUILD_ENGINE_TESTS=ON > /ci/tmp/configure.log 2>&1 || { tail -50 /ci/tmp/configure.log; exit 2; }
       - nice -n 19 cmake --build build/linux64-deploy --target z_generals -j 4
+      # This commit's END data next to the game, where it mounts END's archives (BIGFileSystem::loadEndArchives): the
+      # game data folder's generalsx.big is an old copy, without Data/INI/EndSwallowedModules.ini.
+      - cp build/linux64-deploy/generalsx.big build/linux64-deploy/GeneralsMD/generalsx.big
 
   # END @build fnc12 17/12/2026 The engine unit tests (Tests/Engine, TESTING.md): the game's logic library linked into a
   # test program with fakes; built in the game's build tree, no window, GPU, audio or game data.
@@ -199,7 +202,7 @@ steps:
       - ./scripts/qa/replays/collect-platform-results.sh "/ci/results/$${CI_COMMIT_SHA}/linux-x64"
       - if [ ! -x build/linux64-deploy/GeneralsMD/END ]; then echo 'no game build, no runtime for the network tests'; exit 0; fi
       - snapshot="/ci/snapshots/$${CI_PIPELINE_NUMBER}" && rm -rf "$${snapshot}" && mkdir -p "$${snapshot}"
-      - cd build && find linux64-deploy/GeneralsMD/END linux64-deploy/CMakeCache.txt linux64-deploy/generalsx.big linux64-deploy/libgamespy.so linux64-deploy/_deps/sdl3-build linux64-deploy/_deps/sdl3_image-build linux64-deploy/_deps/dxvk-src/lib editor-cli/end-editor-cli -maxdepth 1 \( -type f -o -type l \) -print | tar -cf - -T - | tar -C "$${snapshot}" -xf -
+      - cd build && find linux64-deploy/GeneralsMD/END linux64-deploy/GeneralsMD/generalsx.big linux64-deploy/CMakeCache.txt linux64-deploy/generalsx.big linux64-deploy/libgamespy.so linux64-deploy/_deps/sdl3-build linux64-deploy/_deps/sdl3_image-build linux64-deploy/_deps/dxvk-src/lib editor-cli/end-editor-cli -maxdepth 1 \( -type f -o -type l \) -print | tar -cf - -T - | tar -C "$${snapshot}" -xf -
       - ls -la "$${snapshot}/linux64-deploy/GeneralsMD"
       # Results and runtimes older than a week go.
       - find /ci/results /ci/snapshots -mindepth 1 -maxdepth 1 -mtime +7 -exec rm -rf {} +
