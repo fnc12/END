@@ -30,9 +30,15 @@
 #pragma once
 
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
+#include "Common/INI.h"
+#include "Common/MapIniLayer.h"
+#include "Common/MapIniLayerStore.h"
 #include "Common/NameKeyGenerator.h"
 #include "Common/STLTypedefs.h"
+#include "Common/SubsystemInterface.h"
 #include "GameLogic/Damage.h"
+
+#include <string_view>
 
 // FORWARD REFERENCES /////////////////////////////////////////////////////////////////////////////
 class ArmorStore;
@@ -56,6 +62,9 @@ public:
 		and return the amount that should be dealt.
 	*/
 	Real adjustDamage(DamageType t, Real damage) const;
+
+	// The share of damage of this type it lets through (1 = all).
+	void setDamageCoefficient(DamageType damageType, Real damageCoefficient);
 
 	static void parseArmorCoefficients( INI* ini, void *instance, void* /* store */, const void* userData );
 
@@ -93,24 +102,23 @@ private:
 	* store each Armor we read from INI together in a list, with some access
 	* methods for finding Armors */
 //-------------------------------------------------------------------------------------------------
-class ArmorStore : public SubsystemInterface
+class ArmorStore : public SubsystemInterface, public MapIniLayerStore
 {
 
 public:
 
 	ArmorStore();
-	virtual ~ArmorStore() override;
+	~ArmorStore() override;
 
-	virtual void init() override { }
-	virtual void reset() override { }
-	virtual void update() override { }
+	void init() override { }
+	void reset() override { }
+	void update() override { }
 
 	const ArmorTemplate* findArmorTemplate(NameKeyType namekey) const;
 	/**
 		Find the Armor with the given name. If no such Armor exists, return null.
 	*/
-	const ArmorTemplate* findArmorTemplate(const AsciiString& name) const;
-	const ArmorTemplate* findArmorTemplate(const char* name) const;
+	const ArmorTemplate* findArmorTemplate(std::string_view name) const;
 
 	inline Armor makeArmor(const ArmorTemplate *tmpl) const
 	{
@@ -119,10 +127,18 @@ public:
 
 	static void parseArmorDefinition(INI* ini);
 
+	// The armor of this name, cleared, for an Armor block of a file of this load type to fill. A map's INI
+	// (INI_LOAD_CREATE_OVERRIDES) changes it for its game only: the armor is kept as it was first (MapIniLayer).
+	ArmorTemplate& defineArmorTemplate(NameKeyType nameKey, INILoadType loadType);
+
+	// The armors a map's INI changed back as the game's INI made them; one the map added is gone (GameLogic::reset).
+	void restoreMapIniLayer() override;
+
 private:
 
 	typedef std::hash_map< NameKeyType, ArmorTemplate, rts::hash<NameKeyType>, rts::equal_to<NameKeyType>/**/> ArmorTemplateMap;
 	ArmorTemplateMap m_armorTemplates;
+	MapIniLayer<ArmorTemplateMap> mapIniLayer;
 
 };
 
