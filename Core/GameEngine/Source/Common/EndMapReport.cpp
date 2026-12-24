@@ -26,10 +26,12 @@
 #include "end_map/content_digester.h"
 
 #include <cstdio>
+#include <format>
+#include <iostream>
 
 void EndMapReport::print() const {
     if (!TheEndMap->isOpen()) {
-        fprintf(stderr, "TEST_MAP end_map open=no\n");
+        std::cerr << "TEST_MAP end_map open=no\n";
         fflush(stderr);
         return;
     }
@@ -51,21 +53,20 @@ void EndMapReport::print() const {
     const end_map::ContentDigester contentDigester;
     const end_map::ContentDigest contentDigest = contentDigester.digest(mapContent);
     const MapMetaData* md = TheMapCache ? TheMapCache->findMap(TheEndMap->mapPath().c_str()) : nullptr;
-    fprintf(
-        stderr,
-        "TEST_MAP end_map open=yes file=%s converter_version=%d chunks=%d ini=%s strings=%d files=%s crc=%08X size=%u"
-        " cache_crc=%08X cache_size=%u legacy_crc=%08X legacy_size=%u\n",
-        TheEndMap->isFromEndMapFile() ? "end_map" : "ea_map",
-        int(mapContent.mapInfo.converterVersion),
-        int(mapContent.mapChunks.bytes.size()),
-        iniRows.isEmpty() ? "-" : iniRows.str(),
-        int(mapContent.mapStrings.size()),
-        files.isEmpty() ? "-" : files.str(),
-        contentDigest.crc,
-        UnsignedInt(contentDigest.size),
-        md ? md->m_CRC : 0,
-        md ? md->m_filesize : 0,
-        md ? md->legacyCRC : 0,
-        md ? md->legacySize : 0);
+    std::cerr << std::format("TEST_MAP end_map open=yes file={} converter_version={:d} chunks={:d} ini={} strings={:d} "
+                             "files={} crc={:08X} size={:d}"
+                             " cache_crc={:08X} cache_size={:d} legacy_crc={:08X} legacy_size={:d}\n",
+                             TheEndMap->isFromEndMapFile() ? "end_map" : "ea_map",
+                             int(mapContent.mapInfo.converterVersion),
+                             int(mapContent.mapChunks.bytes.size()),
+                             iniRows.isEmpty() ? "-" : iniRows.str(),
+                             int(mapContent.mapStrings.size()),
+                             files.isEmpty() ? "-" : files.str(),
+                             contentDigest.crc,
+                             UnsignedInt(contentDigest.size),
+                             md ? md->m_CRC : 0,
+                             md ? md->m_filesize : 0,
+                             md ? md->legacyCRC : 0,
+                             md ? md->legacySize : 0);
     fflush(stderr);
 }
