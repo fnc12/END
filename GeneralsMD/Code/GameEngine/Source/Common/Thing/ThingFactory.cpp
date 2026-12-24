@@ -355,13 +355,6 @@ AsciiString TheThingTemplateBeingParsedName;
     // find existing item if present
     ThingTemplate* thingTemplate = TheThingFactory->findTemplateInternal(name, FALSE);
     const ObjectDefinitionRule objectDefinitionRule;
-    if (!thingTemplate && !objectDefinitionRule.createsMissingObject(ini->getLoadType())) {
-        DEBUG_CRASH(("[LINE: %d in '%s'] Object %s continues no object defined before.",
-                     ini->getLineNum(),
-                     ini->getFilename().str(),
-                     name.str()));
-        throw INI_INVALID_DATA;
-    }
     if (!thingTemplate) {
         // no item is present, create a new one
         thingTemplate = TheThingFactory->newTemplate(name);
