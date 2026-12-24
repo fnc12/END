@@ -28,6 +28,8 @@
 
 #pragma once
 
+#include <memory>
+
 #include "Common/SubsystemInterface.h"
 #include "Common/GameType.h"
 #include "Common/OSDisplay.h"
@@ -49,17 +51,18 @@ class ThingFactory;
 class FunctionLexicon;
 class Radar;
 class ParticleSystemManager;
+class TestMap;
 
 class GameEngine : public SubsystemInterface {
   public:
     GameEngine();
-    virtual ~GameEngine() override;
+    ~GameEngine() override;
 
-    virtual void init() override;  ///< Init engine by creating client and logic
-    virtual void reset() override;  ///< reset system to starting state
-    virtual void update() override;  ///< per frame update
+    void init() override;  ///< Init engine by creating client and logic
+    void reset() override;  ///< reset system to starting state
+    void update() override;  ///< per frame update
 
-    // END @feature fnc12 07/12/2026 One update of a network game without a window (-lanTest, Common/LanTest.h):
+    // One update of a network game without a window (-lanTest, Common/LanTest.h):
     // what update() does for the logic and the network, without drawing. TRUE when a logic frame ran.
     Bool updateHeadlessNetworkGame();
 
@@ -89,6 +92,10 @@ class GameEngine : public SubsystemInterface {
     virtual void setIsActive(Bool isActive) {
         m_isActive = isActive;
     };
+
+    // The -testMap run the command line asked for (Common/TestMap.h); null when it asked for none.
+    TestMap* getTestMap() const;
+
     virtual void checkAbnormalQuitting();  ///< check if user is quitting at an unusual time - as in cheating!
 
   protected:
@@ -115,6 +122,8 @@ class GameEngine : public SubsystemInterface {
 
     Bool m_quitting;  ///< true when we need to quit the game
     Bool m_isActive;  ///< app has OS focus.
+    // Made by init() when the command line asks for a test map.
+    std::unique_ptr<TestMap> testMap;
 };
 
 inline void GameEngine::setQuitting(Bool quitting) {

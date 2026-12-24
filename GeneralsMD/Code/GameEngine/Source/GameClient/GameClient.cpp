@@ -542,8 +542,8 @@ void GameClient::update() {
                 TheRecorder->loadQueuedReplay();
             }
             // -testMap: the map starts right after the intro.
-            else if (TestMap::isRequested()) {
-                TestMap::startQueued();
+            else if (TestMap* testMap = TheGameEngine->getTestMap(); testMap != nullptr && testMap->isRequested()) {
+                testMap->startQueued();
             }
             // -campaignTest: the first mission starts right after the intro.
             else if (TheCampaignTest.isRequested()) {

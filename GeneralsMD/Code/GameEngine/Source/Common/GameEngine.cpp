@@ -328,6 +328,10 @@ GameEngine::~GameEngine() {
 #endif
 }
 
+TestMap* GameEngine::getTestMap() const {
+    return this->testMap.get();
+}
+
 //-------------------------------------------------------------------------------------------------
 Bool GameEngine::isTimeFrozen() {
     // TheSuperHackers @fix The time can no longer be frozen in Network games. It would disconnect the player.
@@ -973,7 +977,7 @@ void GameEngine::init() {
         // shell map has loaded (or Shell::showShell() does it when the shell map is off).
 
         // This allows us to run a map from the command line
-        if (TheGlobalData->m_initialFile.isEmpty() == FALSE) {
+        if (TheGlobalData->m_initialFile.isNotEmpty()) {
             AsciiString fname = TheGlobalData->m_initialFile;
             fname.toLower();
 
@@ -996,7 +1000,11 @@ void GameEngine::init() {
 
         // -testMap starts its map once the client runs: no shell map.
         // So does -campaignTest (Common/CampaignTest.h).
-        if (TestMap::isRequested() || TheCampaignTest.isRequested()) {
+        if (const TestMapSettings& testMapSettings = TheGlobalData->m_commandLineData.testMapSettings;
+            testMapSettings.map.isNotEmpty()) {
+            this->testMap = std::make_unique<TestMap>(testMapSettings);
+        }
+        if (this->testMap != nullptr || TheCampaignTest.isRequested()) {
             TheWritableGlobalData->m_shellMapOn = FALSE;
         }
 
@@ -1160,7 +1168,9 @@ void GameEngine::update() {
 
             TheAudio->UPDATE();
             // A windowed -testMap game's orders and camera of this frame (TestMap.h).
-            TestMap::updateOrders();
+            if (this->testMap != nullptr) {
+                this->testMap->updateOrders();
+            }
             // A windowed -lanTest game: the lobby clicks and the game's output (LanTest.h).
             TheLanTest.updateWindowed();
             // A windowed -campaignTest: the end of a mission, the next one (CampaignTest.h).

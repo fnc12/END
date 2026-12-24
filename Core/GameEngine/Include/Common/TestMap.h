@@ -18,9 +18,16 @@
 
 #pragma once
 
+#include <map>
+#include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 #include "Common/AsciiString.h"
+#include "Common/GameType.h"
+#include "Common/TestMapProjectileSighting.h"
+#include "Common/TestMapSettings.h"
 
 class CommandButton;
 class Object;
@@ -169,155 +176,98 @@ struct Coord2D;
 // logic CRC after the last frame.
 class TestMap {
   public:
-    struct Settings {
-        Settings();
+    // A test map run of these settings (a copy of the command line's: the run changes its map). The engine makes it
+    // when the command line asks for a test map (GameEngine::getTestMap).
+    explicit TestMap(const TestMapSettings& testMapSettings);
 
-        AsciiString map;
-        AsciiString faction;
-        Int aiCount;
-        Int aiDifficulty;  // 0 easy, 1 medium, 2 hard
-        Int startPosition;  // 1-based, 0 random
-        Int color;  // MultiplayerColor index, -1 random
-        Int frames;
-        Int seed;  // 0: the clock
-        AsciiString reportObject;  // -testMapObject
-        Int saveFrame;  // -testMapSaveFrame: save at this frame, load the save at once and go on (0: no)
-        // -testMapLoadFile <save>: at -testMapSaveFrame load this save of the
-        // user data's Save folder instead of saving (a save of another build: old saves must still load).
-        AsciiString loadFile;
-        AsciiString cells;  // -testMapCells: "x,y;x,y" world points whose pathfinder cells are printed
-        AsciiString listObjects;  // -testMapListObjects: "template;template" whose objects are printed
-        AsciiString rallyPoint;  // -testMapRallyPoint: "name,x,y,frame"
-        AsciiString build;  // -testMapBuild: "name,button,frame;name,button,frame"
-        AsciiString lookAt;  // -testMapLookAt: "name,frame;name,frame"
-        AsciiString cameraAt;  // -testMapCameraAt: "x,y,frame;x,y,frame,zoom"
-        Bool roads;  // -testMapRoads: the drawn road segments
-        AsciiString aiFactions;  // -testMapAIFaction: "FactionX;FactionY", one per AI slot
-        AsciiString aiStarts;  // -testMapAIStart: "1;3", one per AI slot
-        AsciiString attack;  // -testMapAttack: "name,target,frame;..."
-        AsciiString attackGround;  // -testMapAttackGround: "name,x,y,frame;..."
-        AsciiString shots;  // -testMapShots: "template;template"
-        AsciiString projectiles;  // -testMapProjectiles: "template;template"
-        AsciiString firstMap;  // -testMapFirstMap: a map played before the test map, as the shell map is
-        Bool realTime;  // -testMapRealTime: headless frames at the game's speed
-        AsciiString crcLog;  // -testMapCrcLog: "first-last" frames whose CRCs are printed
-        Int crcTraceFrame;  // -testMapCrcTrace: the frame whose CRC is traced (0: none)
-        Int trackObjectsFrames;  // -testMapTrackObjects: every that many frames the listed objects' track lines (0: none)
-        // -testMapMusicScripts: after the run, a line for each music script that
-        // follows a finished track ("TEST_MAP music_after_track script=... track=... counter=... value=... timers=
-        // 'name=seconds;...'") and for each one that starts a track on a timer with a counter ("TEST_MAP music_on_timer
-        // script=... timer=... counter=... value=..."): the skirmish music as SkirmishMusicScripts.h leaves it.
-        Bool musicScripts;
-        // -testMapSelect "name+name,frame;...": the player selects these objects as
-        // a drag selection does (MSG_CREATE_SELECTED_GROUP through the command translator: the selection voice).
-        AsciiString select;
-        // -testMapMove "x,y,frame;...": the player orders the selection to move
-        // there as a right click on the ground does (MSG_DO_MOVETO and the group's voice, as
-        // CommandTranslator::issueMoveToLocationCommand).
-        AsciiString move;
-        // -testMapAudioLog: each sound the game asks for is printed ("TEST_MAP
-        // audio frame=... event=... object=... voice=yes|no"), also with the sound off: which voices an action starts.
-        Bool audioLog;
-        // -testMapAnimations "skeleton.clip;...": after the run, whether each animation is
-        // found as the models find it ("TEST_MAP animation name=... found=yes|no frames=..."), a clip of the loaded map's
-        // own (FileSystem::mountMapFiles) included. -testMapListObjects also prints, for each listed object, the animation
-        // each of its Draw modules plays ("TEST_MAP object_animation ...").
-        AsciiString animations;
-        // -testMapThen <map>: with -headless, after the first map's lines the game data is
-        // cleared as leaving a game clears it, and this map is played the same way in the same process (its own lines
-        // follow, "TEST_MAP then map=..." first): what one map leaves behind (its own animation clips) is seen by the
-        // next or not.
-        AsciiString thenMap;
-        Int agentFrames;  // -testMapAgent: the frames between two views of the playing program (0: none)
-        AsciiString agentCounters;  // -testMapAgentCounters: "name;name", the script counters of each view
-        AsciiString kill;  // -testMapKill: "name,DEATH_TYPE,frame;..."
-        AsciiString follow;  // -testMapFollow: "frame;frame", the frames the follow key is pressed at
-    };
-
-    static Settings s_settings;
-    static Int s_startObjectsLocal;
-    static Int s_startObjects;
-    static Int s_startObjectsSkipped;
-    static Int s_loadedObjects;  // the objects right after the map load (-headless)
-
-    static Bool isRequested();
+    // Whether the map is still to be started (FALSE once started).
+    Bool isRequested() const;
 
     // Whether this game was started by -testMap (the editor's test
     // play): END trigger runtime errors are also shown on screen then (END-TRIGGERS-DESIGN.md 10.3).
-    static Bool isTestPlay();
+    Bool isTestPlay() const;
 
     // Queues the new game: through TheMessageStream when the client runs, straight to
     // TheCommandList in -headless mode (the message stream is not processed there).
     // Returns FALSE (and prints why) when the map cannot be started.
-    static Bool start(Bool toCommandList);
+    Bool start(Bool toCommandList);
 
     // -headless: starts the map, runs the frames and returns the exit code.
-    static Int runHeadless();
-
-    // -testMapFirstMap: that map loaded and its first frames played as the game plays the
-    // shell map before every game, then cleared (before a test map, and before each replay of -replay); FALSE when it
-    // did not start.
-    static Bool playFirstMap();
+    Int runHeadless();
 
     // Called by the client once the intro is over (like -loadsave and -loadreplay).
-    static void startQueued();
+    void startQueued();
 
     // Once per logic frame of a -testMap game, headless or windowed, before the
     // client's update: the orders of -testMapBuild and the camera of -testMapLookAt due at this frame.
-    static void updateOrders();
+    void updateOrders();
 
-    // -headless: prints how the map was read, a "TEST_MAP end_map ..." line.
-    static void printEndMap();
+    // A map object owned by a start position was given to `team`
+    // (null: nobody starts there, it was left out). Counted for the -headless result line.
+    void noteStartPositionObject(const Team* team);
 
   private:
-    static Bool s_testPlay;
-
     // -testMapSaveFrame: saves the game, loads the save at once and
     // prints "TEST_MAP save_load ..." with the logic CRC before and after; FALSE when either failed.
     // The line also gives the END version the save names (end_version=, empty for
     // a save of a build before END 0.1.0); with -testMapLoadFile that save is loaded and nothing is saved.
-    static Bool saveAndLoad();
+    Bool saveAndLoad() const;
 
     // The frames of the headless game; FALSE when the map load failed the way a malformed map.ini does.
-    static Bool runFrames(UnsignedInt frames);
+    Bool runFrames(UnsignedInt frames);
 
+    // -testMapRallyPoint "name,x,y,frame": its parts, and the frame it is set at.
+    std::vector<std::string> rallyPointFields() const;
+    UnsignedInt rallyPointFrame() const;
     // -testMapRallyPoint: the message a click on the ground sends, and the result.
-    static void sendRallyPoint();
-    static void printRallyPoint();
+    void sendRallyPoint() const;
+    void printRallyPoint() const;
 
     // -testMapBuild: the orders of this frame, sent as a click on a build button.
-    static void sendBuildOrders(UnsignedInt frame);
+    void sendBuildOrders(UnsignedInt frame) const;
     // -testMapBuild's "dozer,button,frame,x,y": a structure built where a click puts it.
-    static void
-    sendConstructionOrder(UnsignedInt frame, Object* dozer, const CommandButton* button, const Coord2D& where);
+    void
+    sendConstructionOrder(UnsignedInt frame, Object* dozer, const CommandButton* button, const Coord2D& where) const;
     // -testMapBuild's "producer,button,frame" of a player upgrade's button: its research queued as a click queues it.
-    static void sendUpgradeOrder(UnsignedInt frame, Object& producer, const CommandButton& upgradeButton);
-    static void lookAtObjects(UnsignedInt frame);
+    void sendUpgradeOrder(UnsignedInt frame, Object& producer, const CommandButton& upgradeButton) const;
+    void lookAtObjects(UnsignedInt frame) const;
     // -testMapCameraAt: the camera moves of this frame; -testMapRoads: the counts.
-    static void moveCamera(UnsignedInt frame);
-    static void printRoads(UnsignedInt frame);
+    void moveCamera(UnsignedInt frame) const;
+    void printRoads(UnsignedInt frame);
     // -testMapAttack, -testMapAttackGround: the orders of this frame, sent as a click;
     // -testMapShots: the shots fired since the last frame.
-    static void sendAttackOrders(UnsignedInt frame);
-    static void sendSelectAndMoveOrders(UnsignedInt frame);
-    static void printShots(UnsignedInt frame);
+    void sendAttackOrders(UnsignedInt frame) const;
+    void sendSelectAndMoveOrders(UnsignedInt frame) const;
+    void printShots(UnsignedInt frame);
     // -testMapProjectiles: where each listed projectile is, and where it ended.
-    static void printProjectiles(UnsignedInt frame);
+    void printProjectiles(UnsignedInt frame);
     // -testMapTrackObjects: where each listed object is at this frame.
-    static void printTrackedObjects(UnsignedInt frame);
+    void printTrackedObjects(UnsignedInt frame) const;
     // -testMapAnimations, and the animations of an object of -testMapListObjects.
-    static void printAnimations(std::string_view animationNames);
+    void printAnimations(std::string_view animationNames) const;
     // -testMapKill: the kills of this frame.
-    static void sendKills(UnsignedInt frame);
+    void sendKills(UnsignedInt frame) const;
+    // -testMapCrcLog <first>-<last>: whether this frame is in the range.
+    Bool isCrcLogFrame(UnsignedInt frame) const;
+    // After a logic frame: -testMapCrcLog's and -testMapCrcTrace's lines. Read only.
+    void printFrameCrc() const;
     // -testMapFollow: the follow key pressed at this frame, and the followed object when it changed.
-    static void pressFollowKey(UnsignedInt frame);
-    static UnsignedInt s_ordersFrame;  // the logic frame whose orders were sent (one pass per frame)
+    void pressFollowKey(UnsignedInt frame);
 
-  public:
-    // A map object owned by a start position was given to `team`
-    // (null: nobody starts there, it was left out). Counted for the -headless result line.
-    static void noteStartPositionObject(const Team* team);
-
-    // An object of -testMapListObjects: the animation each Draw module of it plays now.
-    static void printObjectAnimations(const Object& animatedObject);
+    TestMapSettings testMapSettings;
+    Bool testPlay = FALSE;
+    UnsignedInt ordersFrame = ~0u;  // the logic frame whose orders were sent (one pass per frame)
+    Int startObjectsLocal = 0;
+    Int startObjects = 0;
+    Int startObjectsSkipped = 0;
+    Int loadedObjects = 0;  // the objects right after the map load (-headless)
+    // -testMapRoads: the counts last printed (-1: none yet).
+    Int printedRoadSegments = -1;
+    Int printedMisplacedRoadSegments = -1;
+    // -testMapShots: each listed object's weapon slot's last shot frame, by object id and slot.
+    std::map<std::pair<UnsignedInt, Int>, UnsignedInt> lastShotFrames;
+    // -testMapProjectiles: the listed projectiles seen at the previous logic frame, by object id.
+    std::map<UnsignedInt, TestMapProjectileSighting> projectileSightings;
+    // -testMapFollow: the followed object last printed.
+    ObjectID printedFollowedObjectId = INVALID_ID;
 };

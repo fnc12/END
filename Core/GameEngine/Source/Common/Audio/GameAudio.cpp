@@ -44,7 +44,6 @@
 
 #include "PreRTS.h"  // This must go first in EVERY cpp file in the GameEngine
 #include "Common/GameAudio.h"
-#include "Common/TestMap.h"
 
 #include "Common/AudioAffect.h"
 #include "Common/AudioEventInfo.h"
@@ -383,9 +382,9 @@ AudioHandle AudioManager::addAudioEvent(const AudioEventRTS* eventToAdd) {
 
     const AudioType soundType = eventToAdd->getAudioEventInfo()->m_soundType;
 
-    // END @feature fnc12 15/12/2026 -testMapAudioLog: every sound asked for, before the checks whether that kind
+    // -testMapAudioLog: every sound asked for, before the checks whether that kind
     // of sound is on, so a headless run with the sound off sees which voices an action starts (Common/TestMap.h).
-    if (TestMap::s_settings.audioLog && TheGameLogic != nullptr) {
+    if (TheGlobalData->m_commandLineData.testMapSettings.audioLog && TheGameLogic != nullptr) {
         fprintf(stderr,
                 "TEST_MAP audio frame=%u event=%s object=%u voice=%s\n",
                 TheGameLogic->getFrame(),
@@ -901,7 +900,7 @@ Real AudioManager::getAudioLengthMS(const AudioEventRTS* event) {
 
 //-------------------------------------------------------------------------------------------------
 Bool AudioManager::isMusicAlreadyLoaded() const {
-    // GeneralsX @bugfix felipebraz 10/07/2026 Fix game crash on Linux when some music files are missing by checking until a valid one is found
+    // Fix game crash on Linux when some music files are missing by checking until a valid one is found
     AudioEventInfoHash::const_iterator it;
     for (it = m_allAudioEventInfo.begin(); it != m_allAudioEventInfo.end(); ++it) {
         if (it->second) {

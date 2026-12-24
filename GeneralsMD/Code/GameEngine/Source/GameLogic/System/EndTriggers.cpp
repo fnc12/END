@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// END @feature fnc12 02/12/2026 TheEndTriggers: the END triggers of the map being played (see
+// TheEndTriggers: the END triggers of the map being played (see
 // EndTriggers.h).
 
 #include "PreRTS.h"  // This must go first in EVERY cpp file in the GameEngine
@@ -24,6 +24,7 @@
 #include "GameLogic/EndTriggers.h"
 
 #include "Common/GameState.h"
+#include "Common/GameEngine.h"
 #include "Common/GlobalData.h"
 #include "Common/INIException.h"
 #include "Common/Player.h"
@@ -165,7 +166,7 @@ void EndTriggers::link() {
 }
 
 void EndTriggers::traceProcess() const {
-    // END @feature fnc12 03/12/2026 -replayTrace: the variables and trigger states that changed.
+    // -replayTrace: the variables and trigger states that changed.
     if (TheReplayTrace->isOn()) {
         TheReplayTrace->endTriggersRan(*this->program, this->process);
     }
@@ -308,11 +309,12 @@ void EndTriggers::report(const etg::TriggerFailure& triggerFailure) {
     const std::string logLine = this->runtimeErrorPrinter.logLine(*this->program, runtimeError);
     fprintf(stderr, "%s\n", logLine.c_str());
     fflush(stderr);
-    // END @feature fnc12 03/12/2026 -replayTrace: an "error" line.
+    // -replayTrace: an "error" line.
     if (TheReplayTrace->isOn()) {
         TheReplayTrace->endTriggerError(logLine);
     }
-    if (TestMap::isTestPlay() && TheInGameUI != nullptr) {
+    const TestMap* testMap = TheGameEngine != nullptr ? TheGameEngine->getTestMap() : nullptr;
+    if (testMap != nullptr && testMap->isTestPlay() && TheInGameUI != nullptr) {
         // A test play from the editor: a red line on screen.
         const std::string message = this->runtimeErrorPrinter.describe(*this->program, runtimeError);
         UnicodeString text;
@@ -329,7 +331,7 @@ void EndTriggers::reportStartError(const etg::RuntimeError& runtimeError) {
     const std::string logLine = this->runtimeErrorPrinter.logLine(*this->program, runtimeError);
     fprintf(stderr, "%s\n", logLine.c_str());
     fflush(stderr);
-    // END @feature fnc12 03/12/2026 -replayTrace: an "error" line.
+    // -replayTrace: an "error" line.
     if (TheReplayTrace->isOn()) {
         TheReplayTrace->endTriggerError(logLine);
     }
@@ -344,7 +346,7 @@ void EndTriggers::printTestLines() const {
                     : this->endTriggerFunctions.missingImplementations().c_str());
         return;
     }
-    // END @refactor fnc12 02/12/2026 The program is named after its type.
+    // The program is named after its type.
     const etg::Program& program = *this->program;
     fprintf(stderr,
             "TEST_MAP end_triggers active=yes triggers=%d variables=%d instructions=%d links=%d program=%s "
@@ -559,7 +561,7 @@ void EndTriggers::refuseSave(const etg::SaveRefusal& saveRefusal) const {
 	* reason in the log. (A map without END triggers saves and loads as before: only the "no triggers" flag.) */
 // ------------------------------------------------------------------------------------------------
 void EndTriggers::xfer(Xfer* xfer) {
-    // END @bugfix fnc12 11/12/2026 The version byte is read as it is (xferVersion throws a generic error on
+    // The version byte is read as it is (xferVersion throws a generic error on
     // a newer one): the migrator refuses a newer or a too old version with the player's message.
     XferVersion version = static_cast<XferVersion>(etg::savedProcessVersion);
     xfer->xferUnsignedByte(&version);

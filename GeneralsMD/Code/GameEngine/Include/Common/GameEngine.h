@@ -55,6 +55,7 @@ class ThingFactory;
 class FunctionLexicon;
 class Radar;
 class ParticleSystemManager;
+class TestMap;
 
 class GameEngine : public SubsystemInterface {
   public:
@@ -99,7 +100,10 @@ class GameEngine : public SubsystemInterface {
     }  ///< returns whether app has OS focus.
     virtual void setIsActive(Bool isActive) {
         m_isActive = isActive;
-    };
+    }
+
+    // The -testMap run the command line asked for (Common/TestMap.h); null when it asked for none.
+    TestMap* getTestMap() const;
 
   protected:
     void executeFrame();
@@ -126,6 +130,8 @@ class GameEngine : public SubsystemInterface {
 
     Bool m_quitting;  ///< true when we need to quit the game
     Bool m_isActive;  ///< app has OS focus.
+    // Made by init() when the command line asks for a test map.
+    std::unique_ptr<TestMap> testMap;
     Bool isInitializedForMapListsOnly = FALSE;
 
     // The folders GameState saves to; it gets them in its constructor and they outlive it (the subsystems are
