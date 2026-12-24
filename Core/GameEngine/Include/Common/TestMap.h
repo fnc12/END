@@ -25,6 +25,7 @@
 #include <vector>
 
 #include "Common/AsciiString.h"
+#include "Common/GameType.h"
 #include "Common/TestMapProjectileSighting.h"
 #include "Common/TestMapSettings.h"
 
@@ -150,6 +151,11 @@ struct Coord2D;
 //                                  first object of the template of that name) is killed with that death type (a name
 //                                  of TheDeathNames), unresistable damage, as a script kill is: "TEST_MAP kill
 //                                  frame=... name=... id=... template=... death=..."
+//   -testMapFollow <frame;...>     at each frame the local player presses the follow key (F): its message
+//                                  (MSG_META_TOGGLE_CAMERA_FOLLOW) through the message stream, "TEST_MAP follow_key frame=...";
+//                                  whenever the object the camera follows changes, "TEST_MAP camera_follow frame=...
+//                                  object=..." (0: none). With -testMapSelect: the camera follows the selected unit and
+//                                  the logic is the same as without the key (the camera is the client's)
 // -testMapListObjects takes "*" for every object.
 // Each listed object's line also has veterancy= (its rank, 0 regular to 3 heroic), experience= (its experience
 // points) and trainable= (IsTrainable: whether kills raise them).
@@ -245,6 +251,8 @@ class TestMap {
     Bool isCrcLogFrame(UnsignedInt frame) const;
     // After a logic frame: -testMapCrcLog's and -testMapCrcTrace's lines. Read only.
     void printFrameCrc() const;
+    // -testMapFollow: the follow key pressed at this frame, and the followed object when it changed.
+    void pressFollowKey(UnsignedInt frame);
 
     TestMapSettings testMapSettings;
     Bool testPlay = FALSE;
@@ -260,4 +268,6 @@ class TestMap {
     std::map<std::pair<UnsignedInt, Int>, UnsignedInt> lastShotFrames;
     // -testMapProjectiles: the listed projectiles seen at the previous logic frame, by object id.
     std::map<UnsignedInt, TestMapProjectileSighting> projectileSightings;
+    // -testMapFollow: the followed object last printed.
+    ObjectID printedFollowedObjectId = INVALID_ID;
 };

@@ -24,10 +24,12 @@ add_executable(z_engine_tests
     ExecutableGlobals.cpp
     TemporaryFile.cpp
     GameStateFoldersMock.cpp
+    CameraFollowContextMock.cpp
     FakePathfindServices.cpp
     SyntheticPathfindGrid.cpp
     PathfindRequestQueueXfer.cpp
     armor_store_tests.cpp
+    camera_follow_tests.cpp
     container_swallow_rule_tests.cpp
     death_type_flags_parser_tests.cpp
     default_modules_rule_tests.cpp

@@ -22,7 +22,6 @@
 //																																						//
 ////////////////////////////////////////////////////////////////////////////////
 
-
 // FILE: HotKey.h /////////////////////////////////////////////////
 //-----------------------------------------------------------------------------
 //
@@ -63,46 +62,46 @@ class GameWindow;
 //-----------------------------------------------------------------------------
 // TYPE DEFINES ///////////////////////////////////////////////////////////////
 //-----------------------------------------------------------------------------
-class HotKeyTranslator : public GameMessageTranslator
-{
-public:
-	virtual GameMessageDisposition translateGameMessage(const GameMessage *msg) override;
-	virtual ~HotKeyTranslator() override { }
+class HotKeyTranslator : public GameMessageTranslator {
+  public:
+    GameMessageDisposition translateGameMessage(const GameMessage* msg) override;
+    ~HotKeyTranslator() override {}
 };
 
 //-----------------------------------------------------------------------------
-class HotKey
-{
-public:
-	HotKey();
-	GameWindow *m_win;
-	AsciiString m_key;
-	// we may need a checkmark system.
+class HotKey {
+  public:
+    HotKey();
+    GameWindow* m_win;
+    AsciiString m_key;
+    // we may need a checkmark system.
 };
 
 //-----------------------------------------------------------------------------
-class HotKeyManager : public SubsystemInterface
-{
-public:
-	HotKeyManager();
-	virtual ~HotKeyManager() override;
-	// Inherited from subsystem interface -----------------------------------------------------------
-	virtual	void init() override;															///< Initialize the Hotkey system
-	virtual void update() override {}														///< A No-op for us
-	virtual void reset() override;															///< Reset
-	//-----------------------------------------------------------------------------------------------
+class HotKeyManager : public SubsystemInterface {
+  public:
+    HotKeyManager();
+    ~HotKeyManager() override;
+    // Inherited from subsystem interface -----------------------------------------------------------
+    void init() override;  ///< Initialize the Hotkey system
+    void update() override {}  ///< A No-op for us
+    void reset() override;  ///< Reset
+    //-----------------------------------------------------------------------------------------------
 
-	void addHotKey( GameWindow *win, const AsciiString& key);
-	Bool executeHotKey( const AsciiString& key); // called front eh HotKeyTranslator
+    void addHotKey(GameWindow* win, const AsciiString& key);
+    Bool executeHotKey(const AsciiString& key);  // called front eh HotKeyTranslator
+    // Whether a shown window (a command bar button) has this hotkey: executeHotKey would answer it, with a click or,
+    // when the button is disabled, the disabled click.
+    Bool isHotKeyShown(const AsciiString& key) const;
 
-	AsciiString searchHotKey( const AsciiString& label);
-	AsciiString searchHotKey( const UnicodeString& uStr );
+    AsciiString searchHotKey(const AsciiString& label);
+    AsciiString searchHotKey(const UnicodeString& uStr);
 
-private:
-	typedef std::map<AsciiString, HotKey> HotKeyMap;
-	HotKeyMap m_hotKeyMap;
+  private:
+    typedef std::map<AsciiString, HotKey> HotKeyMap;
+    HotKeyMap m_hotKeyMap;
 };
-extern HotKeyManager *TheHotKeyManager;
+extern HotKeyManager* TheHotKeyManager;
 //-----------------------------------------------------------------------------
 // INLINING ///////////////////////////////////////////////////////////////////
 //-----------------------------------------------------------------------------

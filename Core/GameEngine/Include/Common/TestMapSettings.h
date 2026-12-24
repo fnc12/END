@@ -83,4 +83,5 @@ struct TestMapSettings {
     Int agentFrames = 0;  // -testMapAgent: the frames between two views of the playing program (0: none)
     AsciiString agentCounters;  // -testMapAgentCounters: "name;name", the script counters of each view
     AsciiString kill;  // -testMapKill: "name,DEATH_TYPE,frame;..."
+    AsciiString follow;  // -testMapFollow: "frame;frame", the frames the follow key is pressed at
 };

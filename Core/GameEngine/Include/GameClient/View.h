@@ -144,7 +144,7 @@ class View : public Snapshot {
         return m_height;
     }
 
-    // GeneralsX @feature ClaudeCode 22/11/2026 Height the camera frames the scene for. Normally the view height. When the
+    // Height the camera frames the scene for. Normally the view height. When the
     // view is drawn taller than that (the world is visible beside and behind the centred control bar on
     // ultrawide displays), the extra rows extend the picture downwards without moving what the camera centres on.
     virtual void setFramingHeight(Int height) {
@@ -170,7 +170,7 @@ class View : public Snapshot {
     virtual void initHeightForMap() {};  ///< Init the camera height for the map at the current position.
     virtual void resetPivotToGround() {};  ///< Set the camera pivot to the terrain height at the current position.
     virtual void scrollBy(const Coord2D* delta);  ///< Shift the view by the given delta
-    // END @feature fnc12 27/11/2026 Trackpad pan: shift the view by a WORLD delta, so the map can follow the fingers 1:1.
+    // Trackpad pan: shift the view by a WORLD delta, so the map can follow the fingers 1:1.
     virtual void scrollByWorld(const Coord2D* worldDelta);
 
     virtual void
@@ -308,7 +308,7 @@ class View : public Snapshot {
             height);  ///< Zoom in/out, closer to the ground, limit to min, or farther away from the ground, limit to max
     virtual void zoomAt(Real height, const ICoord2D* anchor) {
         zoom(height);
-    }  ///< END @feature fnc12 27/11/2026 Zoom so the terrain under screen pixel anchor stays under it (trackpad pinch)
+    }  ///< Zoom so the terrain under screen pixel anchor stays under it (trackpad pinch)
     virtual void setZoomToMax();
     virtual void setZoomToDefault() {
         m_zoom = 1.0f;
@@ -318,8 +318,10 @@ class View : public Snapshot {
     }  ///< Set this to adjust camera height
 
     // TheSuperHackers @info Functions to call for user camera controls, not by the scripted camera.
+    // The ones that move the camera somewhere else (position, look at, scroll, saved location) also break its lock on
+    // an object: the player took the camera away from it (as right-drag scrolling always did, InGameUI::setScrolling).
     Bool userSetPosition(const Coord3D& pos) {
-        return doUserAction(&View::setPosition, pos);
+        return doUserMove(&View::setPosition, pos);
     }
     Bool userSetAngle(Real radians) {
         return doUserAction(&View::setAngle, radians);
@@ -341,7 +343,7 @@ class View : public Snapshot {
     }
     Bool userZoomAt(Real height, const ICoord2D* anchor) {
         return doUserAction(&View::zoomAt, height, anchor);
-    }  ///< END @feature fnc12 27/11/2026
+    }
     Bool userSetZoom(Real z) {
         return doUserAction(&View::setZoom, z);
     }
@@ -352,19 +354,19 @@ class View : public Snapshot {
         return doUserAction(&View::setFieldOfView, angle);
     }
     Bool userLookAt(const Coord3D* o) {
-        return doUserAction(&View::lookAt, o);
+        return doUserMove(&View::lookAt, o);
     }
     Bool userResetPivotToGround() {
         return doUserAction(&View::resetPivotToGround);
     }
     Bool userScrollBy(const Coord2D* delta) {
-        return doUserAction(&View::scrollBy, delta);
+        return doUserMove(&View::scrollBy, delta);
     }
     Bool userScrollByWorld(const Coord2D* worldDelta) {
-        return doUserAction(&View::scrollByWorld, worldDelta);
-    }  ///< END @feature fnc12 27/11/2026
+        return doUserMove(&View::scrollByWorld, worldDelta);
+    }
     Bool userSetLocation(const ViewLocation* location) {
-        return doUserAction(&View::setLocation, location);
+        return doUserMove(&View::setLocation, location);
     }
     Bool userSetCameraLock(ObjectID id) {
         return doUserAction(&View::setCameraLock, id);
@@ -372,6 +374,10 @@ class View : public Snapshot {
     Bool userSetCameraLockDrawable(Drawable* drawable) {
         return doUserAction(&View::setCameraLockDrawable, drawable);
     }
+    // The follow key's lock (CameraFollow): the camera follows the object, the lock marked as following the selection.
+    Bool userFollowObject(ObjectID objectId);
+    // Whether the camera lock is the follow key's (userFollowObject), not a script's.
+    Bool isCameraLockFollowingSelection() const;
 
     void lockUserControlUntilFrame(UnsignedInt frame) {
         m_userControlLockedUntilFrame = frame;
@@ -422,11 +428,7 @@ class View : public Snapshot {
     virtual ObjectID getCameraLock() const {
         return m_cameraLock;
     }
-    virtual void setCameraLock(ObjectID id) {
-        m_cameraLock = id;
-        m_lockDist = 0.0f;
-        m_lockType = LOCK_FOLLOW;
-    }
+    virtual void setCameraLock(ObjectID id);
     virtual void snapToCameraLock() {
         m_snapImmediate = TRUE;
     }
@@ -464,9 +466,9 @@ class View : public Snapshot {
     friend class Display;
 
     // snapshot methods
-    virtual void crc(Xfer* xfer) override {}
-    virtual void xfer(Xfer* xfer) override;
-    virtual void loadPostProcess() override {}
+    void crc(Xfer* xfer) override {}
+    void xfer(Xfer* xfer) override;
+    void loadPostProcess() override {}
 
     virtual View* prependViewToList(View* list);  ///< Prepend this view to the given list, return the new list
     virtual View* getNextView() {
@@ -474,6 +476,18 @@ class View : public Snapshot {
     }  ///< Return next view in the set
 
   private:
+    // A user move of the camera: done unless the user control is locked, then the camera lock is broken.
+    template<typename Function, typename Arg1>
+    Bool doUserMove(Function function, Arg1 arg1) {
+        if (!doUserAction(function, arg1)) {
+            return false;
+        }
+        this->breakCameraLock();
+        return true;
+    }
+
+    void breakCameraLock();
+
     template<typename Function>
     Bool doUserAction(Function function) {
         if (isUserControlLocked()) {
@@ -496,7 +510,7 @@ class View : public Snapshot {
         return true;
     }
 
-    // END @feature fnc12 27/11/2026 Two-argument user action (zoomAt).
+    // Two-argument user action (zoomAt).
     template<typename Function, typename Arg1, typename Arg2>
     Bool doUserAction(Function function, Arg1 arg1, Arg2 arg2) {
         if (isUserControlLocked()) {
@@ -541,6 +555,7 @@ class View : public Snapshot {
     Drawable* m_cameraLockDrawable;  ///< if nonzero, drawable of object that camera should follow.
     CameraLockType m_lockType;  ///< are we following or just tethering?
     Real m_lockDist;  ///< how far can we be when tethered?
+    Bool cameraLockFollowsSelection;  ///< the lock is the follow key's (userFollowObject), any other lock clears it
 
     Real m_FOV;  ///< the current field of view angle
     Bool m_mouseLocked;  ///< is the mouse input locked to the tactical view?
@@ -600,32 +615,32 @@ class ViewLocation {
 // View that does nothing. Used for Headless Mode.
 class ViewDummy : public View {
   public:
-    virtual Drawable* pickDrawable(const ICoord2D* screen, Bool forceAttack, PickType pickType) override {
+    Drawable* pickDrawable(const ICoord2D* screen, Bool forceAttack, PickType pickType) override {
         return nullptr;
     }
-    virtual Int iterateDrawablesInRegion(IRegion2D* screenRegion,
-                                         Bool (*callback)(Drawable* draw, void* userData),
-                                         void* userData) override {
+    Int iterateDrawablesInRegion(IRegion2D* screenRegion,
+                                 Bool (*callback)(Drawable* draw, void* userData),
+                                 void* userData) override {
         return 0;
     }
-    virtual void forceRedraw() override {}
-    virtual WorldToScreenReturn worldToScreenTriReturn(const Coord3D* w, ICoord2D* s) override {
+    void forceRedraw() override {}
+    WorldToScreenReturn worldToScreenTriReturn(const Coord3D* w, ICoord2D* s) override {
         return WTS_INVALID;
     }
-    virtual Bool screenToTerrain(const ICoord2D* screen, Coord3D* world) override {
+    Bool screenToTerrain(const ICoord2D* screen, Coord3D* world) override {
         return false;
     }
-    virtual PlaneClass::IntersectionResType screenToWorldAtZ(const ICoord2D* screen, Coord3D* world, Real z) override {
+    PlaneClass::IntersectionResType screenToWorldAtZ(const ICoord2D* screen, Coord3D* world, Real z) override {
         return PlaneClass::NO_INTERSECTION;
     }
-    virtual void drawView() override {}
-    virtual void updateView() override {}
-    virtual void stepView() override {}
-    virtual void setGuardBandBias(const Coord2D* gb) override {}
-    virtual Bool isDoingScriptedCamera() override {
+    void drawView() override {}
+    void updateView() override {}
+    void stepView() override {}
+    void setGuardBandBias(const Coord2D* gb) override {}
+    Bool isDoingScriptedCamera() override {
         return false;
     }
-    virtual void stopDoingScriptedCamera() override {}
+    void stopDoingScriptedCamera() override {}
 
     // Do not override View::xfer(). The base implementation must run to serialize valid view state for save file compatibility.
 };
