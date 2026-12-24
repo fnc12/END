@@ -2,10 +2,6 @@
 
 #include "Common/ObjectDefinitionRule.h"
 
-Bool ObjectDefinitionRule::createsMissingObject(INILoadType loadType) const {
-    return loadType != INI_LOAD_MULTIFILE;
-}
-
 Bool ObjectDefinitionRule::isDuplicateDefinition(INILoadType loadType) const {
     return loadType != INI_LOAD_CREATE_OVERRIDES && loadType != INI_LOAD_MULTIFILE;
 }
