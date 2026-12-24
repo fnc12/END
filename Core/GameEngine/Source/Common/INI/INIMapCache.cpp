@@ -38,7 +38,7 @@
 #include "Common/WellKnownKeys.h"
 #include "Common/QuotedPrintable.h"
 
-// GeneralsX @bugfix Copilot 27/04/2026 Support both POSIX and Windows separators when deriving map display names.
+// Support both POSIX and Windows separators when deriving map display names.
 static const char* findLastPathSeparator(const AsciiString& path) {
     const char* backslash = path.reverseFind('\\');
     const char* slash = path.reverseFind('/');
@@ -76,7 +76,6 @@ class MapMetaDataReader {
         return m_mapFieldParseTable;
     }
 
-    // END @refactor fnc12 01/12/2026 The parsers of the position lists are members, not free functions.
     static void parseSupplyPositionCoord3D(INI* ini, void* instance, void* /*store*/, const void* /*userData*/);
     static void parseTechPositionsCoord3D(INI* ini, void* instance, void* /*store*/, const void* /*userData*/);
 };
@@ -85,17 +84,17 @@ void MapMetaDataReader::parseSupplyPositionCoord3D(INI* ini,
                                                    void* instance,
                                                    void* /*store*/,
                                                    const void* /*userData*/) {
-    MapMetaDataReader* mmdr = (MapMetaDataReader*)instance;
+    MapMetaDataReader& mapMetaDataReader = *static_cast<MapMetaDataReader*>(instance);
     Coord3D coord3d;
     INI::parseCoord3D(ini, nullptr, &coord3d, nullptr);
-    mmdr->m_supplyPositions.push_front(coord3d);
+    mapMetaDataReader.m_supplyPositions.push_front(coord3d);
 }
 
 void MapMetaDataReader::parseTechPositionsCoord3D(INI* ini, void* instance, void* /*store*/, const void* /*userData*/) {
-    MapMetaDataReader* mmdr = (MapMetaDataReader*)instance;
+    MapMetaDataReader& mapMetaDataReader = *static_cast<MapMetaDataReader*>(instance);
     Coord3D coord3d;
     INI::parseCoord3D(ini, nullptr, &coord3d, nullptr);
-    mmdr->m_techPositions.push_front(coord3d);
+    mapMetaDataReader.m_techPositions.push_front(coord3d);
 }
 
 const FieldParse MapMetaDataReader::m_mapFieldParseTable[] = {
@@ -136,7 +135,6 @@ void INI::parseMapCacheDefinition(INI* ini) {
     MapMetaData md;
 
     // read the name
-    // END @refactor fnc12 16/12/2026 Declared where it is set.
     const char* c = ini->getNextToken(" \n\r\t");
     name.set(c);
     name = QuotedPrintableToAsciiString(name);
@@ -149,7 +147,7 @@ void INI::parseMapCacheDefinition(INI* ini) {
     md.m_doesExist = TRUE;
     md.m_isMultiplayer = mdr.m_isMultiplayer != 0;
     md.m_numPlayers = mdr.m_numPlayers;
-    // END @feature fnc12 01/12/2026 fileSize and fileCRC are the map file's own (its legacy
+    // fileSize and fileCRC are the map file's own (its legacy
     // identity); the END identity is computed when the map is looked up (MapCache::findMap).
     md.legacySize = mdr.m_filesize;
     md.legacyCRC = mdr.m_CRC;
@@ -164,7 +162,7 @@ void INI::parseMapCacheDefinition(INI* ini) {
 #else
     md.m_nameLookupTag = QuotedPrintableToAsciiString(mdr.m_asciiNameLookupTag);
 
-    // END @feature fnc12 16/12/2026 The name without " (n)" is the map's title too (MapMetaData::title, what the map
+    // The name without " (n)" is the map's title too (MapMetaData::title, what the map
     // dialog shows under the preview); the two copies of the " (n)" code merged.
     if (md.m_nameLookupTag.isEmpty()) {
         // maps without localized name tags
