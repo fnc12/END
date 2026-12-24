@@ -67,6 +67,7 @@
 #include "end_map/format_version_probe.h"
 #include "end_map/map_file_names.h"
 #include "end_map/map_string_labels.h"
+#include "end_map/slot_rules_cache_text.h"
 #include <variant>
 #include "GameLogic/FPUControl.h"
 #include "GameNetwork/GameInfo.h"
@@ -389,6 +390,11 @@ void MapCache::writeCacheINI(const AsciiString& mapDir) {
             for (; itc3d != md.m_supplyPositions.end(); ++itc3d) {
                 pos = *itc3d;
                 fprintf(fp, "  supplyPosition = X:%2.2f Y:%2.2f Z:%2.2f\n", pos.x, pos.y, pos.z);
+            }
+            // An END map's slot rules and map rules; an EA map's entry stays as it always was.
+            if (isEndMapPath(it->first)) {
+                const end_map::SlotRulesCacheText slotRulesCacheText;
+                fputs(slotRulesCacheText.lines(md.mapSlots, md.mapRules).c_str(), fp);
             }
             fprintf(fp, "END\n\n");
         }
@@ -715,6 +721,20 @@ void MapCache::readMapTexts(MapMetaData& mapMetaData, const AsciiString& fname, 
     }
 }
 
+void MapCache::readSlotRules(MapMetaData& mapMetaData,
+                             const AsciiString& fileName,
+                             const AsciiString& lowerFileName) const {
+    if (!isEndMapPath(lowerFileName)) {
+        return;
+    }
+    const EndMapSource endMapSource;
+    std::variant<end_map::MapContent, std::string> result = endMapSource.read(fileName.str(), fileName.str());
+    if (end_map::MapContent* mapContent = std::get_if<end_map::MapContent>(&result)) {
+        mapMetaData.mapSlots = std::move(mapContent->mapSlots);
+        mapMetaData.mapRules = std::move(mapContent->mapRules);
+    }
+}
+
 Bool MapCache::addMap(const AsciiString& mapDir,
                       const AsciiString& fname,
                       const AsciiString& lowerFname,
@@ -782,6 +802,7 @@ Bool MapCache::addMap(const AsciiString& mapDir,
     AsciiString nameLookupTag = worldDict.getAsciiString(TheKey_mapName, &exists);
     md.m_nameLookupTag = nameLookupTag;
     readMapTexts(md, fname, lowerFname);
+    this->readSlotRules(md, fname, lowerFname);
     DEBUG_LOG(("Map name is now '%ls'", md.m_displayName.str()));
 
     getExtent(&(md.m_extent));

@@ -35,6 +35,8 @@
 #include "Common/STLTypedefs.h"
 #include "GameClient/MapCatalogRejection.h"
 #include "GameClient/MapListTab.h"
+#include "end_map/map_rule_row.h"
+#include "end_map/map_slot_row.h"
 
 #include <map>
 #include <optional>
@@ -115,6 +117,12 @@ class MapMetaData {
     // end_map::FormatVersionRule): the lists show it by its folder's name with "needs a newer END" and it cannot be
     // chosen. Only in MapCache::newerEndMaps, never in the cache itself, so nothing that plays a map finds it.
     Bool needsNewerEnd = FALSE;
+    // The map's slot rules and map rules (the map_slots and map_rules of its END map file, end_map::MapSlotRow and
+    // end_map::MapRuleRow; none for an EA map), read when the map is read and kept in MapCache.ini
+    // (end_map::SlotRulesCacheText), so the lobbies and the game start know them without opening the map. A map
+    // without them plays as always.
+    std::vector<end_map::MapSlotRow> mapSlots;
+    std::vector<end_map::MapRuleRow> mapRules;
 };
 
 // TheSuperHackers @performance xezon 02/11/2025 Simplifies and improves the implementation of MapCache
@@ -198,6 +206,8 @@ class MapCache : public std::map<AsciiString, MapMetaData> {
     // m_displayName, title, description, author.
     void readMapTexts(MapMetaData& mapMetaData, const AsciiString& fname, const AsciiString& lowerFname) const;
     void computeEndIdentity(MapMetaData& mapMetaData);
+    // The slot rules and map rules of an END map file (mapSlots, mapRules); an EA map has none.
+    void readSlotRules(MapMetaData& mapMetaData, const AsciiString& fileName, const AsciiString& lowerFileName) const;
 
     static const char* const mapCacheName;
 

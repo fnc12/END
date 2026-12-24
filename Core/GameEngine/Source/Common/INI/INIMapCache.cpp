@@ -37,6 +37,11 @@
 #include "Common/NameKeyGenerator.h"
 #include "Common/WellKnownKeys.h"
 #include "Common/QuotedPrintable.h"
+#include "end_map/slot_rules_cache_text.h"
+
+#include <optional>
+#include <string>
+#include <vector>
 
 // Support both POSIX and Windows separators when deriving map display names.
 static const char* findLastPathSeparator(const AsciiString& path) {
@@ -71,6 +76,12 @@ class MapMetaDataReader {
     Coord3D m_initialCameraPosition;
     Coord3DList m_supplyPositions;
     Coord3DList m_techPositions;
+    // The slot rules and map rules of an END map (end_map::SlotRulesCacheText). slotRulesRead: the entry says they
+    // were read; unreadableSlotRules: a line of them this build cannot read.
+    std::vector<end_map::MapSlotRow> mapSlots;
+    std::vector<end_map::MapRuleRow> mapRules;
+    Bool slotRulesRead = FALSE;
+    Bool unreadableSlotRules = FALSE;
     static const FieldParse m_mapFieldParseTable[];  ///< the parse table for INI definition
     const FieldParse* getFieldParse() const {
         return m_mapFieldParseTable;
@@ -78,7 +89,44 @@ class MapMetaDataReader {
 
     static void parseSupplyPositionCoord3D(INI* ini, void* instance, void* /*store*/, const void* /*userData*/);
     static void parseTechPositionsCoord3D(INI* ini, void* instance, void* /*store*/, const void* /*userData*/);
+    static void parseMapSlot(INI* ini, void* instance, void* /*store*/, const void* /*userData*/);
+    static void parseMapRule(INI* ini, void* instance, void* /*store*/, const void* /*userData*/);
+
+  private:
+    // The rest of the field's line: its tokens joined by one space.
+    static std::string fieldValue(INI* ini);
 };
+
+std::string MapMetaDataReader::fieldValue(INI* ini) {
+    std::string value;
+    for (const char* token = ini->getNextTokenOrNull(); token != nullptr; token = ini->getNextTokenOrNull()) {
+        if (!value.empty()) {
+            value += ' ';
+        }
+        value += token;
+    }
+    return value;
+}
+
+void MapMetaDataReader::parseMapSlot(INI* ini, void* instance, void* /*store*/, const void* /*userData*/) {
+    MapMetaDataReader& mapMetaDataReader = *static_cast<MapMetaDataReader*>(instance);
+    const end_map::SlotRulesCacheText slotRulesCacheText;
+    if (std::optional<end_map::MapSlotRow> mapSlotRow = slotRulesCacheText.readSlot(fieldValue(ini))) {
+        mapMetaDataReader.mapSlots.push_back(std::move(*mapSlotRow));
+    } else {
+        mapMetaDataReader.unreadableSlotRules = TRUE;
+    }
+}
+
+void MapMetaDataReader::parseMapRule(INI* ini, void* instance, void* /*store*/, const void* /*userData*/) {
+    MapMetaDataReader& mapMetaDataReader = *static_cast<MapMetaDataReader*>(instance);
+    const end_map::SlotRulesCacheText slotRulesCacheText;
+    if (std::optional<end_map::MapRuleRow> mapRuleRow = slotRulesCacheText.readRule(fieldValue(ini))) {
+        mapMetaDataReader.mapRules.push_back(std::move(*mapRuleRow));
+    } else {
+        mapMetaDataReader.unreadableSlotRules = TRUE;
+    }
+}
 
 void MapMetaDataReader::parseSupplyPositionCoord3D(INI* ini,
                                                    void* instance,
@@ -125,6 +173,10 @@ const FieldParse MapMetaDataReader::m_mapFieldParseTable[] = {
 
     {"InitialCameraPosition", INI::parseCoord3D, nullptr, offsetof(MapMetaDataReader, m_initialCameraPosition)},
 
+    {end_map::SlotRulesCacheText::slotKey.data(), MapMetaDataReader::parseMapSlot, nullptr, 0},
+    {end_map::SlotRulesCacheText::ruleKey.data(), MapMetaDataReader::parseMapRule, nullptr, 0},
+    {end_map::SlotRulesCacheText::readKey.data(), INI::parseBool, nullptr, offsetof(MapMetaDataReader, slotRulesRead)},
+
     {nullptr, nullptr, nullptr, 0}
 
 };
@@ -154,6 +206,13 @@ void INI::parseMapCacheDefinition(INI* ini) {
     md.m_filesize = 0;
     md.m_CRC = 0;
     md.m_timestamp = mdr.m_timestamp;
+    md.mapSlots = std::move(mdr.mapSlots);
+    md.mapRules = std::move(mdr.mapRules);
+    // An END map whose entry does not hold its slot rules (written by a build before them) or holds a line of them
+    // this build cannot read: no CRC, so MapCache::addMap reads the map again and the entry is written anew.
+    if (MapCache::isEndMapPath(name) && (!mdr.slotRulesRead || mdr.unreadableSlotRules)) {
+        md.legacyCRC = 0;
+    }
 
     md.m_waypoints[TheNameKeyGenerator->keyToName(TheKey_InitialCameraPosition)] = mdr.m_initialCameraPosition;
 
