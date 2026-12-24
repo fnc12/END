@@ -18,7 +18,8 @@ class MenuWindows {
     MenuWindows(const MenuWindows&) = delete;
     MenuWindows& operator=(const MenuWindows&) = delete;
 
-    // A hidden top window with that name ("MainMenu.wnd:WinFactionUS"), found by its name key as one from a .wnd.
+    // A hidden top window with that name ("MainMenu.wnd:WinFactionUS"), found by its name key as one from a .wnd;
+    // std::runtime_error when the window manager makes none.
     GameWindow& createHiddenWindow(std::string_view name);
 
   private:
