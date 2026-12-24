@@ -52,6 +52,7 @@
 #include "Common/Upgrade.h"
 #include "Common/XferCRC.h"
 #include "GameClient/CommandXlat.h"
+#include "GameClient/CameraFollowContextImpl.h"
 #include "GameClient/ControlBar.h"
 #include "GameClient/Display.h"
 #include "GameClient/Drawable.h"
@@ -2011,6 +2012,9 @@ void TestMap::updateOrders() {
     if (s_settings.kill.isNotEmpty()) {
         sendKills(frame);
     }
+    if (s_settings.follow.isNotEmpty()) {
+        pressFollowKey(frame);
+    }
     if (s_settings.shots.isNotEmpty()) {
         printShots(frame);
     }
@@ -2318,6 +2322,26 @@ void TestMap::sendKills(UnsignedInt frame) {
 #else
         object->kill();  // the base game's kill takes no death type
 #endif
+    }
+    std::cerr.flush();
+}
+
+// -testMapFollow (TestMap.h): the message F's binding sends (MetaEventTranslator), handled by the command translator
+// as the key's is; the followed object as the follow itself reads it (CameraFollowContextImpl).
+void TestMap::pressFollowKey(UnsignedInt frame) {
+    static ObjectID printedFollowedObjectId = INVALID_ID;
+    CameraFollowContextImpl cameraFollowContext;
+    const ObjectID followedObjectId = cameraFollowContext.getFollowedObjectId();
+    if (followedObjectId != printedFollowedObjectId) {
+        printedFollowedObjectId = followedObjectId;
+        std::cerr << std::format("TEST_MAP camera_follow frame={} object={}\n", frame, UnsignedInt(followedObjectId));
+    }
+    for (const std::string& followFrame: listItems(s_settings.follow.str())) {
+        if (static_cast<UnsignedInt>(atoi(followFrame.c_str())) != frame) {
+            continue;
+        }
+        TheMessageStream->appendMessage(GameMessage::MSG_META_TOGGLE_CAMERA_FOLLOW);
+        std::cerr << std::format("TEST_MAP follow_key frame={}\n", frame);
     }
     std::cerr.flush();
 }

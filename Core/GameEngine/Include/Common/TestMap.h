@@ -144,6 +144,11 @@ struct Coord2D;
 //                                  first object of the template of that name) is killed with that death type (a name
 //                                  of TheDeathNames), unresistable damage, as a script kill is: "TEST_MAP kill
 //                                  frame=... name=... id=... template=... death=..."
+//   -testMapFollow <frame;...>     at each frame the local player presses the follow key (F): its message
+//                                  (MSG_META_TOGGLE_CAMERA_FOLLOW) through the message stream, "TEST_MAP follow_key frame=...";
+//                                  whenever the object the camera follows changes, "TEST_MAP camera_follow frame=...
+//                                  object=..." (0: none). With -testMapSelect: the camera follows the selected unit and
+//                                  the logic is the same as without the key (the camera is the client's)
 // -testMapListObjects takes "*" for every object.
 // Each listed object's line also has veterancy= (its rank, 0 regular to 3 heroic), experience= (its experience
 // points) and trainable= (IsTrainable: whether kills raise them).
@@ -226,6 +231,7 @@ class TestMap {
         Int agentFrames;  // -testMapAgent: the frames between two views of the playing program (0: none)
         AsciiString agentCounters;  // -testMapAgentCounters: "name;name", the script counters of each view
         AsciiString kill;  // -testMapKill: "name,DEATH_TYPE,frame;..."
+        AsciiString follow;  // -testMapFollow: "frame;frame", the frames the follow key is pressed at
     };
 
     static Settings s_settings;
@@ -303,6 +309,8 @@ class TestMap {
     static void printAnimations(std::string_view animationNames);
     // -testMapKill: the kills of this frame.
     static void sendKills(UnsignedInt frame);
+    // -testMapFollow: the follow key pressed at this frame, and the followed object when it changed.
+    static void pressFollowKey(UnsignedInt frame);
     static UnsignedInt s_ordersFrame;  // the logic frame whose orders were sent (one pass per frame)
 
   public:
