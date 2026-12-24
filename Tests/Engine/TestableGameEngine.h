@@ -2,9 +2,8 @@
 
 #include "Common/GameEngine.h"
 
-// A GameEngine for the tests: GameEngine is abstract (its subsystems' factories are the platform's), this one makes
-// none of them (every factory answers null). Never initialized: its destructor tears nothing down.
-class FakeGameEngine final : public GameEngine {
+// GameEngine with null factories (GameEngine is abstract), so its own methods can be called in a test.
+class TestableGameEngine final : public GameEngine {
   protected:
     LocalFileSystem* createLocalFileSystem() override;
     ArchiveFileSystem* createArchiveFileSystem() override;

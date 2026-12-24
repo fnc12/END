@@ -21,7 +21,7 @@ endif()
 add_executable(z_engine_tests
     EngineTestMain.cpp
     EngineTestProcess.cpp
-    FakeGameEngine.cpp
+    TestableGameEngine.cpp
     ExecutableGlobals.cpp
     TemporaryFile.cpp
     TestMapMock.cpp
