@@ -494,7 +494,7 @@ void MetaEventTranslator::onMouseEvent(const GameMessage* msg) {
         case GameMessage::MSG_RAW_MOUSE_RIGHT_BUTTON_UP: {
             --index;
 
-            // GeneralsX @feature fbraz3 20/11/2026 Suppress synthetic left-click when ending Command+Left-Click-Drag pan
+            // Suppress synthetic left-click when ending Command+Left-Click-Drag pan
             if (index == 0 && m_ignoreNextLeftClick) {
                 m_ignoreNextLeftClick = FALSE;
                 break;
@@ -540,7 +540,7 @@ void MetaEventTranslator::onMouseEvent(const GameMessage* msg) {
 }
 
 //-------------------------------------------------------------------------------------------------
-// GeneralsX @refactor fbraz3 06/05/2026 — adopt upstream's structural split (#2758)
+// adopt upstream's structural split (#2758)
 // into a single onKeyEvent() helper while keeping GeneralsX's pre-existing
 // input semantics: a "mods-only-changed" branch using m_lastModState and a
 // m_lastKeyDown-tracking normal key-transition branch. We do not adopt

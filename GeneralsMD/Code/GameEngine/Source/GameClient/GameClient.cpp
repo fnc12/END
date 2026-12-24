@@ -520,7 +520,7 @@ void GameClient::update() {
 
     // Update intro
     if (m_intro != nullptr) {
-        // END @feature fnc12 10/12/2026 A map link started the game: no EA logo, no intro movie, its map opens at
+        // A map link started the game: no EA logo, no intro movie, its map opens at
         // once (Common/MapLinkStartFlow.h). macOS' link may come during the logo; it ends there.
         if (TheMapLinkInbox.startFlow().skipsIntro()) {
             m_intro->skipAll();
@@ -539,11 +539,11 @@ void GameClient::update() {
             } else if (TheGlobalData->m_loadReplayGame.isNotEmpty()) {
                 TheRecorder->loadQueuedReplay();
             }
-            // END @feature fnc12 27/11/2026 -testMap: the map starts right after the intro.
+            // -testMap: the map starts right after the intro.
             else if (TestMap::isRequested()) {
                 TestMap::startQueued();
             }
-            // END @feature fnc12 07/12/2026 -campaignTest: the first mission starts right after the intro.
+            // -campaignTest: the first mission starts right after the intro.
             else if (TheCampaignTest.isRequested()) {
                 TheCampaignTest.startQueued();
             }

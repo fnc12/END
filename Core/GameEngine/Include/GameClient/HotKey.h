@@ -64,8 +64,8 @@ class GameWindow;
 //-----------------------------------------------------------------------------
 class HotKeyTranslator : public GameMessageTranslator {
   public:
-    virtual GameMessageDisposition translateGameMessage(const GameMessage* msg) override;
-    virtual ~HotKeyTranslator() override {}
+    GameMessageDisposition translateGameMessage(const GameMessage* msg) override;
+    ~HotKeyTranslator() override {}
 };
 
 //-----------------------------------------------------------------------------
@@ -81,11 +81,11 @@ class HotKey {
 class HotKeyManager : public SubsystemInterface {
   public:
     HotKeyManager();
-    virtual ~HotKeyManager() override;
+    ~HotKeyManager() override;
     // Inherited from subsystem interface -----------------------------------------------------------
-    virtual void init() override;  ///< Initialize the Hotkey system
-    virtual void update() override {}  ///< A No-op for us
-    virtual void reset() override;  ///< Reset
+    void init() override;  ///< Initialize the Hotkey system
+    void update() override {}  ///< A No-op for us
+    void reset() override;  ///< Reset
     //-----------------------------------------------------------------------------------------------
 
     void addHotKey(GameWindow* win, const AsciiString& key);

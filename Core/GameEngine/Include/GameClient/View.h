@@ -144,7 +144,7 @@ class View : public Snapshot {
         return m_height;
     }
 
-    // GeneralsX @feature ClaudeCode 22/11/2026 Height the camera frames the scene for. Normally the view height. When the
+    // Height the camera frames the scene for. Normally the view height. When the
     // view is drawn taller than that (the world is visible beside and behind the centred control bar on
     // ultrawide displays), the extra rows extend the picture downwards without moving what the camera centres on.
     virtual void setFramingHeight(Int height) {
@@ -170,7 +170,7 @@ class View : public Snapshot {
     virtual void initHeightForMap() {};  ///< Init the camera height for the map at the current position.
     virtual void resetPivotToGround() {};  ///< Set the camera pivot to the terrain height at the current position.
     virtual void scrollBy(const Coord2D* delta);  ///< Shift the view by the given delta
-    // END @feature fnc12 27/11/2026 Trackpad pan: shift the view by a WORLD delta, so the map can follow the fingers 1:1.
+    // Trackpad pan: shift the view by a WORLD delta, so the map can follow the fingers 1:1.
     virtual void scrollByWorld(const Coord2D* worldDelta);
 
     virtual void
@@ -308,7 +308,7 @@ class View : public Snapshot {
             height);  ///< Zoom in/out, closer to the ground, limit to min, or farther away from the ground, limit to max
     virtual void zoomAt(Real height, const ICoord2D* anchor) {
         zoom(height);
-    }  ///< END @feature fnc12 27/11/2026 Zoom so the terrain under screen pixel anchor stays under it (trackpad pinch)
+    }  ///< Zoom so the terrain under screen pixel anchor stays under it (trackpad pinch)
     virtual void setZoomToMax();
     virtual void setZoomToDefault() {
         m_zoom = 1.0f;
@@ -341,7 +341,7 @@ class View : public Snapshot {
     }
     Bool userZoomAt(Real height, const ICoord2D* anchor) {
         return doUserAction(&View::zoomAt, height, anchor);
-    }  ///< END @feature fnc12 27/11/2026
+    }
     Bool userSetZoom(Real z) {
         return doUserAction(&View::setZoom, z);
     }
@@ -362,7 +362,7 @@ class View : public Snapshot {
     }
     Bool userScrollByWorld(const Coord2D* worldDelta) {
         return doUserAction(&View::scrollByWorld, worldDelta);
-    }  ///< END @feature fnc12 27/11/2026
+    }
     Bool userSetLocation(const ViewLocation* location) {
         return doUserAction(&View::setLocation, location);
     }
@@ -464,9 +464,9 @@ class View : public Snapshot {
     friend class Display;
 
     // snapshot methods
-    virtual void crc(Xfer* xfer) override {}
-    virtual void xfer(Xfer* xfer) override;
-    virtual void loadPostProcess() override {}
+    void crc(Xfer* xfer) override {}
+    void xfer(Xfer* xfer) override;
+    void loadPostProcess() override {}
 
     virtual View* prependViewToList(View* list);  ///< Prepend this view to the given list, return the new list
     virtual View* getNextView() {
@@ -496,7 +496,7 @@ class View : public Snapshot {
         return true;
     }
 
-    // END @feature fnc12 27/11/2026 Two-argument user action (zoomAt).
+    // Two-argument user action (zoomAt).
     template<typename Function, typename Arg1, typename Arg2>
     Bool doUserAction(Function function, Arg1 arg1, Arg2 arg2) {
         if (isUserControlLocked()) {
@@ -600,32 +600,32 @@ class ViewLocation {
 // View that does nothing. Used for Headless Mode.
 class ViewDummy : public View {
   public:
-    virtual Drawable* pickDrawable(const ICoord2D* screen, Bool forceAttack, PickType pickType) override {
+    Drawable* pickDrawable(const ICoord2D* screen, Bool forceAttack, PickType pickType) override {
         return nullptr;
     }
-    virtual Int iterateDrawablesInRegion(IRegion2D* screenRegion,
-                                         Bool (*callback)(Drawable* draw, void* userData),
-                                         void* userData) override {
+    Int iterateDrawablesInRegion(IRegion2D* screenRegion,
+                                 Bool (*callback)(Drawable* draw, void* userData),
+                                 void* userData) override {
         return 0;
     }
-    virtual void forceRedraw() override {}
-    virtual WorldToScreenReturn worldToScreenTriReturn(const Coord3D* w, ICoord2D* s) override {
+    void forceRedraw() override {}
+    WorldToScreenReturn worldToScreenTriReturn(const Coord3D* w, ICoord2D* s) override {
         return WTS_INVALID;
     }
-    virtual Bool screenToTerrain(const ICoord2D* screen, Coord3D* world) override {
+    Bool screenToTerrain(const ICoord2D* screen, Coord3D* world) override {
         return false;
     }
-    virtual PlaneClass::IntersectionResType screenToWorldAtZ(const ICoord2D* screen, Coord3D* world, Real z) override {
+    PlaneClass::IntersectionResType screenToWorldAtZ(const ICoord2D* screen, Coord3D* world, Real z) override {
         return PlaneClass::NO_INTERSECTION;
     }
-    virtual void drawView() override {}
-    virtual void updateView() override {}
-    virtual void stepView() override {}
-    virtual void setGuardBandBias(const Coord2D* gb) override {}
-    virtual Bool isDoingScriptedCamera() override {
+    void drawView() override {}
+    void updateView() override {}
+    void stepView() override {}
+    void setGuardBandBias(const Coord2D* gb) override {}
+    Bool isDoingScriptedCamera() override {
         return false;
     }
-    virtual void stopDoingScriptedCamera() override {}
+    void stopDoingScriptedCamera() override {}
 
     // Do not override View::xfer(). The base implementation must run to serialize valid view state for save file compatibility.
 };

@@ -710,11 +710,11 @@ class GameMessageList : public SubsystemInterface {
 
   public:
     GameMessageList();
-    virtual ~GameMessageList() override;
+    ~GameMessageList() override;
 
-    virtual void init() override {};  ///< Initialize system
-    virtual void reset() override {};  ///< Reset system
-    virtual void update() override {};  ///< Update system
+    void init() override {};  ///< Initialize system
+    void reset() override {};  ///< Reset system
+    void update() override {};  ///< Update system
 
     GameMessage* getFirstMessage() {
         return m_firstMessage;
@@ -755,12 +755,12 @@ class MessageStream : public GameMessageList {
 
   public:
     MessageStream();
-    virtual ~MessageStream() override;
+    ~MessageStream() override;
 
     // Inherited Methods ----------------------------------------------------------------------------
-    virtual void init() override;
-    virtual void reset() override;
-    virtual void update() override;
+    void init() override;
+    void reset() override;
+    void update() override;
 
     virtual GameMessage* appendMessage(GameMessage::Type type);  ///< Append a message to the end of the stream
     virtual GameMessage*
@@ -808,11 +808,11 @@ class MessageStream : public GameMessageList {
 class CommandList : public GameMessageList {
   public:
     CommandList();
-    virtual ~CommandList() override;
+    ~CommandList() override;
 
-    virtual void init() override;  ///< Init command list
-    virtual void reset() override;  ///< Destroy all messages and reset list to empty
-    virtual void update() override;  ///< Update hook
+    void init() override;  ///< Init command list
+    void reset() override;  ///< Destroy all messages and reset list to empty
+    void update() override;  ///< Update hook
 
     void appendMessageList(GameMessage* list);  ///< Adds messages to the end of the command list
 
