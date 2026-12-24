@@ -2,11 +2,13 @@
 
 #include "end_map/content_checker.h"
 #include "end_map/format.h"
+#include "end_map/format_version_rule.h"
 #include "database_image.h"
 #include "schema.h"
 
 #include <fstream>
 #include <system_error>
+#include <type_traits>
 
 namespace end_map {
 
@@ -42,6 +44,14 @@ namespace end_map {
             for (const auto& predefinedInitialRow: mapContent.predefinedInitials) {
                 storage.replace(predefinedInitialRow);
             }
+            if constexpr (std::is_same_v<Storage, SlotRulesWritingStorage>) {
+                for (const auto& mapSlotRow: mapContent.mapSlots) {
+                    storage.replace(mapSlotRow);
+                }
+                for (const auto& mapRuleRow: mapContent.mapRules) {
+                    storage.replace(mapRuleRow);
+                }
+            }
             return true;
         });
         storage.vacuum();
@@ -62,6 +72,13 @@ namespace end_map {
             const auto onOpen = sqlite_orm::on_open([&databaseImage](sqlite3* database) {
                 databaseImage.attach(database);
             });
+            // Version 3 and above: the slot rules tables too.
+            if (mapContent.mapInfo.formatVersion >= FormatVersionRule::slotRulesVersion) {
+                auto storage = makeSlotRulesWritingStorage(":memory:",
+                                                           sqlite_orm::connection_control{.open_forever = true},
+                                                           onOpen);
+                return this->writeStorage(storage, databaseImage, mapContent);
+            }
             // A version 1 file has no minimum_end_version: byte for byte as before the column.
             if (mapContent.mapInfo.formatVersion == Format::firstVersion) {
                 auto storage = makeWritingStorage(firstVersionMapInfoTable(),

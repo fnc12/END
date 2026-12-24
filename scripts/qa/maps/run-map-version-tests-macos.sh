@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# The END map format version as the oldest END that can play a map (END @feature fnc12 17/12/2026,
-# end_map::FormatVersionRule), and the LAN lobby that keeps END builds apart (GameNetwork/EndLobbyBuild.h), on macOS.
+# The END map format version as the oldest END that can play a map (end_map::FormatVersionRule), and the LAN lobby
+# that keeps END builds apart (GameNetwork/EndLobbyBuild.h), on macOS.
 #
 #   ./scripts/qa/maps/run-map-version-tests-macos.sh <END.app or GeneralsXZH.app> [end-editor-cli] [older END.app]
 #
@@ -8,7 +8,7 @@
 #   - VersionPlain: no new feature, format version 1 (what every END reads, the maps of before byte for byte);
 #   - VersionClip: the map-animations test's clip and map.ini (ExtendModule), format version 2;
 #   - VersionFuture: VersionClip with its header saying version 99 and its map_info.minimum_end_version 9.9.9, a map of
-#     an END to come (END @feature fnc12 18/12/2026);
+#     an END to come;
 #   - VersionUnsaid: the same without minimum_end_version, as a newer END's file that does not say which END it needs.
 # Checks of this build:
 #   1. the header's version (PRAGMA user_version) of each file: 1, 2;
@@ -152,7 +152,7 @@ check "2. VersionUnsaid (no minimum_end_version) is listed as 'VersionUnsaid - n
 check "1. VersionClip says it needs END 0.1.6" \
     "$([[ "$(python3 -I -c 'import sqlite3, sys; print(sqlite3.connect(sys.argv[1]).execute("SELECT minimum_end_version FROM map_info").fetchone()[0])' "${WORK}/maps/VersionClip/VersionClip.endmap")" == 0.1.6 ]]; echo $?)"
 check "2. ... and marked as not playable" "$(has "${log}" "^LIST_MAPS needs_newer_end tab=Unofficial file='.*versionfuture\.endmap'")"
-check "2. ... with its version in the log" "$(has "${log}" "needs a newer END: END map format version 99, this END reads up to 2")"
+check "2. ... with its version in the log" "$(has "${log}" "needs a newer END: END map format version 99, this END reads up to 3")"
 
 log="${LOG_DIR}/play-future.log"
 game "${APP}" "${log}" "${USER_DATA}" -testMap "${USER_DATA}/Maps/VersionFuture/VersionFuture.endmap" -testMapFrames 30

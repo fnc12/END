@@ -6,6 +6,9 @@
 namespace end_map {
 
     std::int64_t FormatVersionRule::requiredVersion(const MapContent& mapContent) const {
+        if (!mapContent.mapSlots.empty() || !mapContent.mapRules.empty()) {
+            return slotRulesVersion;
+        }
         if (this->hasAnimationFiles(mapContent)) {
             return mapAnimationsVersion;
         }
@@ -25,6 +28,9 @@ namespace end_map {
     std::string_view FormatVersionRule::minimumEndVersion(std::int64_t formatVersion) const {
         if (formatVersion == mapAnimationsVersion) {
             return "0.1.6";
+        }
+        if (formatVersion == slotRulesVersion) {
+            return "0.1.7";
         }
         return {};
     }
