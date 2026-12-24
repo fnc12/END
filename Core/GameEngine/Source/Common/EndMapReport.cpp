@@ -25,14 +25,12 @@
 
 #include "end_map/content_digester.h"
 
-#include <cstdio>
 #include <format>
 #include <iostream>
 
 void EndMapReport::print() const {
     if (!TheEndMap->isOpen()) {
         std::cerr << "TEST_MAP end_map open=no\n";
-        fflush(stderr);
         return;
     }
     const end_map::MapContent& mapContent = TheEndMap->content();
@@ -52,7 +50,7 @@ void EndMapReport::print() const {
     }
     const end_map::ContentDigester contentDigester;
     const end_map::ContentDigest contentDigest = contentDigester.digest(mapContent);
-    const MapMetaData* md = TheMapCache ? TheMapCache->findMap(TheEndMap->mapPath().c_str()) : nullptr;
+    const MapMetaData* mapMetaData = TheMapCache ? TheMapCache->findMap(TheEndMap->mapPath().c_str()) : nullptr;
     std::cerr << std::format("TEST_MAP end_map open=yes file={} converter_version={:d} chunks={:d} ini={} strings={:d} "
                              "files={} crc={:08X} size={:d}"
                              " cache_crc={:08X} cache_size={:d} legacy_crc={:08X} legacy_size={:d}\n",
@@ -64,9 +62,8 @@ void EndMapReport::print() const {
                              files.isEmpty() ? "-" : files.str(),
                              contentDigest.crc,
                              UnsignedInt(contentDigest.size),
-                             md ? md->m_CRC : 0,
-                             md ? md->m_filesize : 0,
-                             md ? md->legacyCRC : 0,
-                             md ? md->legacySize : 0);
-    fflush(stderr);
+                             mapMetaData ? mapMetaData->m_CRC : 0,
+                             mapMetaData ? mapMetaData->m_filesize : 0,
+                             mapMetaData ? mapMetaData->legacyCRC : 0,
+                             mapMetaData ? mapMetaData->legacySize : 0);
 }

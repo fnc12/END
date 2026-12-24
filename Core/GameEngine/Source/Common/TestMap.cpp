@@ -97,7 +97,6 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
-#include <cstdio>
 #include <cstdlib>
 #include <format>
 #include <iostream>
@@ -188,10 +187,10 @@ namespace {
         for (Int i = 0; i < count; ++i) {
             AsciiString lower = candidates.at(i);
             lower.toLower();
-            MapCache::iterator it = TheMapCache->find(lower);
-            if (it != TheMapCache->end() && !it->second.m_isOfficial) {
-                printMapName(it->second, "map_list_name");
-                TheMapCache->erase(it);
+            MapCache::iterator mapCacheEntry = TheMapCache->find(lower);
+            if (mapCacheEntry != TheMapCache->end() && !mapCacheEntry->second.m_isOfficial) {
+                printMapName(mapCacheEntry->second, "map_list_name");
+                TheMapCache->erase(mapCacheEntry);
                 TheMapCache->updateCache();
             }
             if (const MapMetaData* mapMetaData = TheMapCache->findMap(candidates.at(i))) {
@@ -226,13 +225,12 @@ namespace {
         }
         std::cerr << std::format("TEST_MAP unknown faction '{}', using a random one. Playable factions:", name.str());
         for (Int i = 0; i < ThePlayerTemplateStore->getPlayerTemplateCount(); ++i) {
-            const PlayerTemplate* pt = ThePlayerTemplateStore->getNthPlayerTemplate(i);
-            if (pt && pt->isPlayableSide()) {
-                std::cerr << std::format(" {}", pt->getName().str());
+            const PlayerTemplate* playerTemplate = ThePlayerTemplateStore->getNthPlayerTemplate(i);
+            if (playerTemplate && playerTemplate->isPlayableSide()) {
+                std::cerr << std::format(" {}", playerTemplate->getName().str());
             }
         }
         std::cerr << "\n";
-        fflush(stderr);
         return PLAYERTEMPLATE_RANDOM;
     }
 
@@ -248,25 +246,24 @@ namespace {
     }
 
     void appendNewGame(Bool toCommandList, GameMode mode) {
-        GameMessage* msg = toCommandList ? newInstance(GameMessage)(GameMessage::MSG_NEW_GAME)
-                                         : TheMessageStream->appendMessage(GameMessage::MSG_NEW_GAME);
-        msg->appendIntegerArgument(mode);
-        msg->appendIntegerArgument(DIFFICULTY_NORMAL);
-        msg->appendIntegerArgument(0);
+        GameMessage* newGameMessage = toCommandList ? newInstance(GameMessage)(GameMessage::MSG_NEW_GAME)
+                                                    : TheMessageStream->appendMessage(GameMessage::MSG_NEW_GAME);
+        newGameMessage->appendIntegerArgument(mode);
+        newGameMessage->appendIntegerArgument(DIFFICULTY_NORMAL);
+        newGameMessage->appendIntegerArgument(0);
         if (toCommandList) {
-            TheCommandList->appendMessage(msg);
+            TheCommandList->appendMessage(newGameMessage);
         }
     }
 }  // namespace
 
 Bool TestMap::start(Bool toCommandList) {
     const TestMapSettings& settings = this->testMapSettings;
-    const MapMetaData* md = findTestMap(settings.map);
-    if (md == nullptr) {
+    const MapMetaData* mapMetaData = findTestMap(settings.map);
+    if (mapMetaData == nullptr) {
         std::cerr << std::format("TEST_MAP error: map '{}' not found (user maps: {})\n",
                                  settings.map.str(),
                                  TheMapCache ? TheMapCache->getUserMapDir().str() : "?");
-        fflush(stderr);
         return FALSE;
     }
 
@@ -278,13 +275,12 @@ Bool TestMap::start(Bool toCommandList) {
     this->startObjectsSkipped = 0;
     this->testPlay = TRUE;
 
-    printMapName(*md, "map_name");
+    printMapName(*mapMetaData, "map_name");
 
-    if (!md->m_isMultiplayer) {
+    if (!mapMetaData->m_isMultiplayer) {
         // A mission: the map's own players and scripts, like -file.
-        std::cerr << std::format("TEST_MAP start map='{}' mode=single_player\n", md->m_fileName.str());
-        fflush(stderr);
-        TheWritableGlobalData->m_pendingFile = md->m_fileName;
+        std::cerr << std::format("TEST_MAP start map='{}' mode=single_player\n", mapMetaData->m_fileName.str());
+        TheWritableGlobalData->m_pendingFile = mapMetaData->m_fileName;
         InitRandom(settings.seed);
         appendNewGame(toCommandList, GAME_SINGLE_PLAYER);
         return TRUE;
@@ -301,7 +297,7 @@ Bool TestMap::start(Bool toCommandList) {
     TheSkirmishGameInfo->setLocalIP(TheSkirmishGameInfo->getSlot(0)->getIP());
     TheSkirmishGameInfo->enterGame();
 
-    const Int positions = md->m_numPlayers;
+    const Int positions = mapMetaData->m_numPlayers;
     Int startPosition = settings.startPosition - 1;
     if (startPosition < 0 || startPosition >= positions) {
         startPosition = -1;
@@ -351,24 +347,23 @@ Bool TestMap::start(Bool toCommandList) {
         TheSkirmishGameInfo->setSlot(i, slot);
     }
 
-    TheSkirmishGameInfo->setMap(md->m_fileName);
-    TheSkirmishGameInfo->setMapCRC(md->m_CRC);
-    TheSkirmishGameInfo->setMapSize(md->m_filesize);
+    TheSkirmishGameInfo->setMap(mapMetaData->m_fileName);
+    TheSkirmishGameInfo->setMapCRC(mapMetaData->m_CRC);
+    TheSkirmishGameInfo->setMapSize(mapMetaData->m_filesize);
     TheSkirmishGameInfo->setSeed(settings.seed != 0 ? settings.seed : GetTickCount());
     TheSkirmishGameInfo->setSuperweaponRestriction(0);
-    TheWritableGlobalData->m_mapName = md->m_fileName;
+    TheWritableGlobalData->m_mapName = mapMetaData->m_fileName;
     TheSkirmishGameInfo->startGame(0);
 
     std::cerr << std::format("TEST_MAP start map='{}' mode=skirmish positions={:d} faction={} start={:d} color={:d} "
                              "ai={:d} difficulty={:d}\n",
-                             md->m_fileName.str(),
+                             mapMetaData->m_fileName.str(),
                              positions,
                              settings.faction.str(),
                              startPosition + 1,
                              color,
                              aiCount,
                              settings.aiDifficulty);
-    fflush(stderr);
 
     InitRandom(TheSkirmishGameInfo->getSeed());
     appendNewGame(toCommandList, GAME_SKIRMISH);
@@ -411,9 +406,9 @@ static void printHeadlessDetails() {
 
     // By object type: the number of drawables and the tint (the drawables' template's).
     std::map<AsciiString, std::pair<Int, RGBColor>> tintedDrawables;
-    for (Drawable* draw = TheGameClient->firstDrawable(); draw; draw = draw->getNextDrawable()) {
-        if (const RGBColor* tint = draw->getTemplate()->getColorTint()) {
-            std::pair<Int, RGBColor>& entry = tintedDrawables[draw->getTemplate()->getName()];
+    for (Drawable* drawable = TheGameClient->firstDrawable(); drawable; drawable = drawable->getNextDrawable()) {
+        if (const RGBColor* tint = drawable->getTemplate()->getColorTint()) {
+            std::pair<Int, RGBColor>& entry = tintedDrawables[drawable->getTemplate()->getName()];
             ++entry.first;
             entry.second = *tint;
         }
@@ -473,36 +468,38 @@ static void printObjectReport(const AsciiString& name) {
         std::cerr << std::format("TEST_MAP object {} template=no\n", name.str());
         return;
     }
-    const ThingTemplate* tmpl = static_cast<const ThingTemplate*>(master->getFinalOverride());
+    const ThingTemplate* thingTemplate = static_cast<const ThingTemplate*>(master->getFinalOverride());
     Int placed = 0;
-    for (Object* obj = TheGameLogic->getFirstObject(); obj; obj = obj->getNextObject()) {
-        if (obj->getTemplate()->getName() == name) {
+    for (Object* object = TheGameLogic->getFirstObject(); object; object = object->getNextObject()) {
+        if (object->getTemplate()->getName() == name) {
             ++placed;
         }
     }
     AsciiString builders;
     if (TheControlBar) {
-        for (const ThingTemplate* t = TheThingFactory->firstTemplate(); t; t = t->friend_getNextTemplate()) {
-            const ThingTemplate* final = static_cast<const ThingTemplate*>(t->getFinalOverride());
-            const CommandSet* set = TheControlBar->findCommandSet(final->friend_getCommandSetString());
-            for (Int i = 0; set && i < MAX_COMMANDS_PER_SET; ++i) {
-                const CommandButton* button = set->getCommandButton(i);
+        for (const ThingTemplate* candidateTemplate = TheThingFactory->firstTemplate(); candidateTemplate;
+             candidateTemplate = candidateTemplate->friend_getNextTemplate()) {
+            const ThingTemplate* finalTemplate =
+                static_cast<const ThingTemplate*>(candidateTemplate->getFinalOverride());
+            const CommandSet* commandSet = TheControlBar->findCommandSet(finalTemplate->friend_getCommandSetString());
+            for (Int i = 0; commandSet && i < MAX_COMMANDS_PER_SET; ++i) {
+                const CommandButton* button = commandSet->getCommandButton(i);
                 if (button &&
                     (button->getCommandType() == GUI_COMMAND_UNIT_BUILD ||
                      button->getCommandType() == GUI_COMMAND_DOZER_CONSTRUCT) &&
                     button->getThingTemplate() && button->getThingTemplate()->getName() == name) {
                     AsciiString entry;
-                    entry.format("%s%s:%d", builders.isEmpty() ? "" : ",", t->getName().str(), i + 1);
+                    entry.format("%s%s:%d", builders.isEmpty() ? "" : ",", candidateTemplate->getName().str(), i + 1);
                     builders.concat(entry);
                 }
             }
         }
     }
-    const RGBColor* tint = tmpl->getColorTint();
+    const RGBColor* tint = thingTemplate->getColorTint();
     // What a map's INI may change of the game's object for its game (END-SANDWORM-PLAN.md 3.6): its modules
     // (AddModule) and the armor of its default armor set (Armor), as the share of small arms damage it takes.
     Real smallArmsDamage = 1.0f;
-    if (const ArmorTemplateSet* armorTemplateSet = tmpl->findArmorTemplateSet(ArmorSetFlags())) {
+    if (const ArmorTemplateSet* armorTemplateSet = thingTemplate->findArmorTemplateSet(ArmorSetFlags())) {
         if (const ArmorTemplate* armorTemplate = armorTemplateSet->getArmorTemplate()) {
             smallArmsDamage = armorTemplate->adjustDamage(DAMAGE_SMALL_ARMS, 1.0f);
         }
@@ -511,14 +508,14 @@ static void printObjectReport(const AsciiString& name) {
         "TEST_MAP object {} template=yes cost={:d} scale={:.3f} tint={:.3f},{:.3f},{:.3f} placed={:d} built_by={}"
         " behavior_modules={:d} small_arms_damage={:.3f}\n",
         name.str(),
-        (Int)tmpl->friend_getBuildCost(),
-        tmpl->getAssetScale(),
+        (Int)thingTemplate->friend_getBuildCost(),
+        thingTemplate->getAssetScale(),
         tint ? tint->red : 1.0f,
         tint ? tint->green : 1.0f,
         tint ? tint->blue : 1.0f,
         placed,
         builders.isEmpty() ? "-" : builders.str(),
-        tmpl->getBehaviorModuleInfo().getCount(),
+        thingTemplate->getBehaviorModuleInfo().getCount(),
         smallArmsDamage);
 }
 
@@ -619,7 +616,6 @@ static void printCells(std::string_view points) {
         }
         printCell(x, y);
     }
-    fflush(stderr);
 }
 
 // -testMapListObjects: whether the object can make a unit now, in the words of
@@ -954,7 +950,7 @@ static void printListedObject(Object& object) {
                     upgradeTemplate->calcTimeToBuild(player),
                     upgradeImage != nullptr ? upgradeImage->getName().str() : "none",
                     entry->getPercentComplete());
-                fputs(upgradeLine.c_str(), stderr);
+                std::cerr << upgradeLine;
                 continue;
             }
             const ThingTemplate* unit = entry->getProductionObject();
@@ -1147,7 +1143,6 @@ static void printListedObjects(std::string_view templateNames) {
             printObjectAnimations(*object);
         }
     }
-    fflush(stderr);
 }
 
 // -testMapCrcTrace: an XferCRC that also prints every value it adds, with the
@@ -1315,7 +1310,7 @@ void TestMap::printFrameCrc() const {
                                       object->getTemplate()->getName().str(),
                                       xferCRC.getCRC());
         }
-        fwrite(frameLines.data(), 1, frameLines.size(), stderr);
+        std::cerr << frameLines;
     }
     if (this->testMapSettings.crcTraceFrame > 0 && frame == UnsignedInt(this->testMapSettings.crcTraceFrame)) {
         CrcTraceXfer crcTraceXfer;
@@ -1327,7 +1322,6 @@ void TestMap::printFrameCrc() const {
         }
         crcTraceXfer.close();
     }
-    fflush(stderr);
 }
 
 // -testMapRallyPoint (TestMap.h).
@@ -1381,7 +1375,6 @@ Bool TestMap::runFrames(UnsignedInt frames) {
         }
         if (!TheGameLogic->isInGame() || TheGameLogic->isInShellGame() || TheGameLogic->getFrame() < 1) {
             std::cerr << "TEST_MAP error: the map did not start\n";
-            fflush(stderr);
             return FALSE;
         }
         const EndMapReport endMapReport;
@@ -1389,7 +1382,7 @@ Bool TestMap::runFrames(UnsignedInt frames) {
 
         // The objects of the map itself (and the players' starting buildings and units).
         this->loadedObjects = 0;
-        for (Object* obj = TheGameLogic->getFirstObject(); obj; obj = obj->getNextObject()) {
+        for (Object* object = TheGameLogic->getFirstObject(); object; object = object->getNextObject()) {
             ++this->loadedObjects;
         }
         Bool saved = FALSE;
@@ -1441,14 +1434,14 @@ Bool TestMap::runFrames(UnsignedInt frames) {
             TheFrameHitchLog.endFrame(TheGameLogic->getFrame(), TRUE);
             this->printFrameCrc();
         }
-    } catch (const INIException& e) {
+    } catch (const INIException& iniException) {
         // A malformed map ends the game here as GameEngine::execute
         // ends it in a windowed game (a map.ini, or an END map's trigger rows, END-TRIGGERS-DESIGN.md 10.1).
         std::cerr << std::format("TEST_MAP error: the map load failed: {}\n",
-                                 e.mFailureMessage ? e.mFailureMessage : "");
-        fflush(stderr);
-        if (e.mFailureMessage) {
-            RELEASE_CRASH((e.mFailureMessage));
+                                 iniException.mFailureMessage ? iniException.mFailureMessage : "")
+                  << std::flush;  // before the crash
+        if (iniException.mFailureMessage) {
+            RELEASE_CRASH((iniException.mFailureMessage));
         } else {
             RELEASE_CRASH(("Uncaught Exception in GameEngine::update"));
         }
@@ -1464,7 +1457,6 @@ void TestMap::sendRallyPoint() const {
     if (object == nullptr) {
         std::cerr << std::format("TEST_MAP error: -testMapRallyPoint '{}': no such object (name,x,y,frame)\n",
                                  this->testMapSettings.rallyPoint.str());
-        fflush(stderr);
         return;
     }
     Coord3D destination;
@@ -1529,7 +1521,6 @@ void TestMap::sendBuildOrders(UnsignedInt frame) const {
         message->appendIntegerArgument(unit->getTemplateID());
         message->appendIntegerArgument(production->requestUniqueUnitID());
     }
-    fflush(stderr);
 }
 
 void TestMap::sendUpgradeOrder(UnsignedInt frame, Object& producer, const CommandButton& upgradeButton) const {
@@ -1541,7 +1532,7 @@ void TestMap::sendUpgradeOrder(UnsignedInt frame, Object& producer, const Comman
         const std::string errorLine =
             std::format("TEST_MAP error: -testMapBuild '{}': no upgrade, producer or player\n",
                         upgradeButton.getName().str());
-        fputs(errorLine.c_str(), stderr);
+        std::cerr << errorLine;
         return;
     }
     // What ControlBar::processCommandUI checks for a PLAYER_UPGRADE button before it sends MSG_QUEUE_UPGRADE.
@@ -1555,7 +1546,7 @@ void TestMap::sendUpgradeOrder(UnsignedInt frame, Object& producer, const Comman
                     upgradeTemplate->getUpgradeName().str(),
                     affordable ? "yes" : "no",
                     canMakeName(canQueue));
-    fputs(buildLine.c_str(), stderr);
+    std::cerr << buildLine;
     if (!affordable || canQueue == CANMAKE_QUEUE_FULL) {
         return;
     }
@@ -1631,7 +1622,6 @@ void TestMap::lookAtObjects(UnsignedInt frame) const {
                                  position.y,
                                  zoom);
     }
-    fflush(stderr);
 }
 
 void TestMap::moveCamera(UnsignedInt frame) const {
@@ -1656,7 +1646,6 @@ void TestMap::moveCamera(UnsignedInt frame) const {
                                  position.y,
                                  zoom);
     }
-    fflush(stderr);
 }
 
 void TestMap::printRoads(UnsignedInt frame) {
@@ -1676,7 +1665,6 @@ void TestMap::printRoads(UnsignedInt frame) {
                              segments,
                              misplaced,
                              farthest);
-    fflush(stderr);
 }
 
 // What the cursor shows for an attack (WeaponSet's CanAttackResult).
@@ -1766,7 +1754,6 @@ void TestMap::sendAttackOrders(UnsignedInt frame) const {
         GameMessage* message = TheMessageStream->appendMessage(GameMessage::MSG_DO_FORCE_ATTACK_GROUND);
         message->appendLocationArgument(position);
     }
-    fflush(stderr);
 }
 
 // Each weapon's last shot frame as seen at the previous logic frame, by object and slot.
@@ -1822,7 +1809,6 @@ void TestMap::sendSelectAndMoveOrders(UnsignedInt frame) const {
                                  TheInGameUI->getSelectCount(),
                                  moveMessages);
     }
-    fflush(stderr);
 }
 
 void TestMap::printShots(UnsignedInt frame) {
@@ -1851,7 +1837,6 @@ void TestMap::printShots(UnsignedInt frame) {
         }
     }
     (void)frame;
-    fflush(stderr);
 }
 
 void TestMap::printProjectiles(UnsignedInt frame) {
@@ -1866,13 +1851,13 @@ void TestMap::printProjectiles(UnsignedInt frame) {
         sighting.templateName = object->getTemplate()->getName().str();
         sighting.launcher = UnsignedInt(object->getProducerID());
         sighting.position = *object->getPosition();
-        const AIUpdateInterface* ai = object->getAIUpdateInterface();
-        if (const Object* victim = ai != nullptr ? ai->getCurrentVictim() : nullptr) {
+        const AIUpdateInterface* aiUpdateInterface = object->getAIUpdateInterface();
+        if (const Object* victim = aiUpdateInterface != nullptr ? aiUpdateInterface->getCurrentVictim() : nullptr) {
             sighting.victim = UnsignedInt(victim->getID());
             sighting.target = *victim->getPosition();
             sighting.targetRadius = victim->getGeometryInfo().getBoundingCircleRadius();
-        } else if (ai != nullptr && ai->getGoalPosition() != nullptr) {
-            sighting.target = *ai->getGoalPosition();
+        } else if (aiUpdateInterface != nullptr && aiUpdateInterface->getGoalPosition() != nullptr) {
+            sighting.target = *aiUpdateInterface->getGoalPosition();
         }
         std::cerr << std::format(
             "TEST_MAP projectile frame={:d} id={:d} template={} launcher={:d} x={:.1f} y={:.1f} z={:.1f} victim={:d}"
@@ -1894,9 +1879,9 @@ void TestMap::printProjectiles(UnsignedInt frame) {
         if (sightings.count(id) != 0) {
             continue;
         }
-        const Real dx = sighting.position.x - sighting.target.x;
-        const Real dy = sighting.position.y - sighting.target.y;
-        const Real distance = sqrtf(dx * dx + dy * dy) - sighting.targetRadius;
+        const Real deltaX = sighting.position.x - sighting.target.x;
+        const Real deltaY = sighting.position.y - sighting.target.y;
+        const Real distance = sqrtf(deltaX * deltaX + deltaY * deltaY) - sighting.targetRadius;
         std::cerr << std::format("TEST_MAP projectile_end frame={:d} id={:d} template={} launcher={:d} x={:.1f} "
                                  "y={:.1f} z={:.1f} victim={:d}"
                                  " target={:.1f},{:.1f},{:.1f} target_radius={:.1f} distance_to_target={:.1f}\n",
@@ -1915,7 +1900,6 @@ void TestMap::printProjectiles(UnsignedInt frame) {
                                  distance < 0.0f ? 0.0f : distance);
     }
     this->projectileSightings = std::move(sightings);
-    fflush(stderr);
 }
 
 void TestMap::updateOrders() {
@@ -2022,7 +2006,6 @@ void TestMap::printTrackedObjects(UnsignedInt frame) const {
             object->testStatus(OBJECT_STATUS_IS_USING_ABILITY) ? "yes" : "no",
             modelConditions.c_str());
     }
-    fflush(stderr);
 }
 
 void TestMap::printRallyPoint() const {
@@ -2041,7 +2024,6 @@ void TestMap::printRallyPoint() const {
                                  rallyPoint->x,
                                  rallyPoint->y);
     }
-    fflush(stderr);
 }
 
 Bool TestMap::saveAndLoad() const {
@@ -2055,7 +2037,6 @@ Bool TestMap::saveAndLoad() const {
             std::cerr << std::format("TEST_MAP error: the save at frame {:d} failed (code {:d})\n",
                                      frame,
                                      static_cast<int>(saveResult.saveCode));
-            fflush(stderr);
             return FALSE;
         }
         fileName = saveResult.filename;
@@ -2067,7 +2048,6 @@ Bool TestMap::saveAndLoad() const {
         TheGameState->getSaveGameInfoFromFile(fileName, &savedGameInfo);
     } catch (...) {
         std::cerr << std::format("TEST_MAP error: the save '{}' cannot be read\n", fileName.str());
-        fflush(stderr);
         return FALSE;
     }
     AvailableGameInfo availableGameInfo;
@@ -2082,7 +2062,6 @@ Bool TestMap::saveAndLoad() const {
                                  frame,
                                  static_cast<int>(loadCode),
                                  SaveLoadFailureReason::get().c_str());
-        fflush(stderr);
         return FALSE;
     }
     const UnsignedInt crcAfter = TheGameLogic->getCRC(CRC_RECALC);
@@ -2100,7 +2079,6 @@ Bool TestMap::saveAndLoad() const {
                              crcAfter,
                              fileName.str(),
                              endVersion.str());
-    fflush(stderr);
     return TRUE;
 }
 
@@ -2125,9 +2103,9 @@ Int TestMap::runHeadless() {
     Player* localPlayer = ThePlayerList ? ThePlayerList->getLocalPlayer() : nullptr;
     Int objects = 0;
     Int localObjects = 0;
-    for (Object* obj = TheGameLogic->getFirstObject(); obj; obj = obj->getNextObject()) {
+    for (Object* object = TheGameLogic->getFirstObject(); object; object = object->getNextObject()) {
         ++objects;
-        if (localPlayer && obj->getControllingPlayer() == localPlayer) {
+        if (localPlayer && object->getControllingPlayer() == localPlayer) {
             ++localObjects;
         }
     }
@@ -2167,7 +2145,7 @@ Int TestMap::runHeadless() {
         printObjectReport(this->testMapSettings.reportObject);
     }
     const Bool skirmish = TheGameLogic->getGameMode() == GAME_SKIRMISH;
-    const PlayerTemplate* pt = localPlayer ? localPlayer->getPlayerTemplate() : nullptr;
+    const PlayerTemplate* localPlayerTemplate = localPlayer ? localPlayer->getPlayerTemplate() : nullptr;
     // A mission may have no objects at all (a cinematic); a skirmish gives the local player its start.
     const Bool ok = TheGameLogic->getFrame() >= frames && (!skirmish || localObjects > 0);
     std::cerr << std::format("TEST_MAP {} frames={:d} mode={} players={:d} loaded_objects={:d} objects={:d} "
@@ -2180,17 +2158,15 @@ Int TestMap::runHeadless() {
                              this->loadedObjects,
                              objects,
                              localObjects,
-                             pt ? pt->getName().str() : "-",
+                             localPlayerTemplate ? localPlayerTemplate->getName().str() : "-",
                              this->startObjectsLocal,
                              this->startObjects,
                              this->startObjectsSkipped);
-    fflush(stderr);
     // -testMapThen: the next map in the same process (start clears the game data).
     if (this->testMapSettings.thenMap.isNotEmpty()) {
         this->testMapSettings.map = this->testMapSettings.thenMap;
         this->testMapSettings.thenMap.clear();
         std::cerr << std::format("TEST_MAP then map={}\n", this->testMapSettings.map.str());
-        fflush(stderr);
         const Int nextResult = this->runHeadless();
         return ok ? nextResult : 1;
     }
@@ -2236,7 +2212,6 @@ void TestMap::sendKills(UnsignedInt frame) const {
         object->kill();  // the base game's kill takes no death type
 #endif
     }
-    std::cerr.flush();
 }
 
 // -testMapFollow (TestMap.h): the message F's binding sends (MetaEventTranslator), handled by the command translator
@@ -2255,7 +2230,6 @@ void TestMap::pressFollowKey(UnsignedInt frame) {
         TheMessageStream->appendMessage(GameMessage::MSG_META_TOGGLE_CAMERA_FOLLOW);
         std::cerr << std::format("TEST_MAP follow_key frame={}\n", frame);
     }
-    std::cerr.flush();
 }
 
 // -testMapAnimations (TestMap.h).
@@ -2268,5 +2242,4 @@ void TestMap::printAnimations(std::string_view animationNames) const {
                                  frameCount >= 0 ? "yes" : "no",
                                  frameCount);
     }
-    fflush(stderr);
 }
