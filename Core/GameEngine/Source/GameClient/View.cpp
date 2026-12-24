@@ -64,6 +64,7 @@ View::View() {
     m_pitch = 0.0f;
     m_cameraLock = INVALID_ID;
     m_cameraLockDrawable = nullptr;
+    this->cameraLockFollowsSelection = FALSE;
     m_zoomLimited = TRUE;
 
     // create unique view ID
@@ -90,6 +91,7 @@ void View::init() {
     m_angle = 0.0f;
     m_cameraLock = INVALID_ID;
     m_cameraLockDrawable = nullptr;
+    this->cameraLockFollowsSelection = FALSE;
     m_zoomLimited = TRUE;
 
     m_zoom = 1.0f;
@@ -147,10 +149,36 @@ void View::scrollBy(const Coord2D* delta) {
     m_pos.y += delta->y;
 }
 
-// END @feature fnc12 27/11/2026 Trackpad pan: shift the view by a world-space delta.
+// Trackpad pan: shift the view by a world-space delta.
 void View::scrollByWorld(const Coord2D* worldDelta) {
     m_pos.x += worldDelta->x;
     m_pos.y += worldDelta->y;
+}
+
+void View::setCameraLock(ObjectID id) {
+    m_cameraLock = id;
+    m_lockDist = 0.0f;
+    m_lockType = LOCK_FOLLOW;
+    this->cameraLockFollowsSelection = FALSE;
+}
+
+Bool View::userFollowObject(ObjectID objectId) {
+    if (!userSetCameraLock(objectId)) {
+        return FALSE;
+    }
+    setCameraLockDrawable(nullptr);
+    // A view may refuse the lock (W3DView, when camera movement is disabled): then nothing follows.
+    this->cameraLockFollowsSelection = objectId != INVALID_ID && getCameraLock() == objectId;
+    return TRUE;
+}
+
+Bool View::isCameraLockFollowingSelection() const {
+    return this->cameraLockFollowsSelection;
+}
+
+void View::breakCameraLock() {
+    setCameraLock(INVALID_ID);
+    setCameraLockDrawable(nullptr);
 }
 
 /**

@@ -298,6 +298,9 @@ set(GAMEENGINE_SRC
     Include/GameClient/GUICommandTranslator.h
     Include/GameClient/HeaderTemplate.h
     Include/GameClient/HintSpy.h
+    Include/GameClient/CameraFollow.h
+    Include/GameClient/CameraFollowContext.h
+    Include/GameClient/CameraFollowContextImpl.h
     Include/GameClient/HotKey.h
     Include/GameClient/Image.h
     Include/GameClient/ModelCameo.h
@@ -1075,6 +1078,8 @@ set(GAMEENGINE_SRC
     Source/GameClient/Terrain/TerrainVisual.cpp
     Source/GameClient/VideoPlayer.cpp
     Source/GameClient/VideoStream.cpp
+    Source/GameClient/CameraFollow.cpp
+    Source/GameClient/CameraFollowContextImpl.cpp
     Source/GameClient/View.cpp
     Source/GameClient/Water.cpp
 #    Source/GameLogic/AI/AI.cpp

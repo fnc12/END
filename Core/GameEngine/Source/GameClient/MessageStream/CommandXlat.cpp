@@ -53,6 +53,8 @@
 #include "Common/GameLOD.h"
 
 #include "GameClient/InGameUI.h"
+#include "GameClient/CameraFollow.h"
+#include "GameClient/CameraFollowContextImpl.h"
 #include "GameClient/CommandXlat.h"
 #include "GameClient/DebugDisplay.h"
 #include "GameClient/Drawable.h"
@@ -1922,7 +1924,7 @@ GameMessage::Type CommandTranslator::handleCaptureBuildingCommand(Drawable* draw
     Object* source = TheInGameUI->getFirstSelectedDrawable()->getObject();
     const CommandSet* set = TheControlBar->findCommandSet(source->getCommandSetString());
     if (set) {
-        // END @refactor fnc12 09/12/2026 Style: no one-letter names (AGENTS.md).
+        // Style: no one-letter names (AGENTS.md).
         for (Int buttonIndex = 0; buttonIndex < MAX_COMMANDS_PER_SET; buttonIndex++) {
             // get command button
             const CommandButton* command = set->getCommandButton(buttonIndex);
@@ -2122,7 +2124,7 @@ GameMessage::Type CommandTranslator::handleDefaultMoveCommand(Drawable* draw,
 	* command would be if clicked
 	* NOTE: draw can be null, in which case we give a hint for the location */
 // ------------------------------------------------------------------------------------------------
-// END @bugfix fnc12 15/12/2026 The merge of the SuperHackers' split of this function (#3008, merged 03/08/2026)
+// The merge of the SuperHackers' split of this function (#3008, merged 03/08/2026)
 // kept EA's whole body in front of the new handlers, so each order of a click was given twice, with two voices.
 GameMessage::Type
 CommandTranslator::evaluateContextCommand(Drawable* draw, const Coord3D* pos, CommandEvaluateType type) {
@@ -2986,10 +2988,10 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
 
         //-----------------------------------------------------------------------------------------
         case GameMessage::MSG_META_OPTIONS: {
-            // END @feature fnc12 21/11/2026 ESC closes the topmost thing first: with the
+            // ESC closes the topmost thing first: with the
             // General's Powers window open, the first ESC only closes it (it hides at once, so the
             // next ESC opens the menu). The window's own ESC handler only works while it has focus.
-            // END @bugfix fnc12 08/12/2026 Also the player list Tab opens (Diplomacy), which
+            // Also the player list Tab opens (Diplomacy), which
             // takes no focus either: Esc opened the pause menu over it (the owner's playtest of
             // 08/12/2026). The windows Esc closes first, topmost first: GameClient/EscapeRouting.h.
             const std::vector<InGameOverlay> inGameOverlays = {
@@ -3007,7 +3009,7 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
                 case EscapeTarget::PauseMenu:
                     ToggleQuitMenu();
                     break;
-                // END @feature fnc12 09/12/2026 The online sign-in's windows are the shell's (their own Esc:
+                // The online sign-in's windows are the shell's (their own Esc:
                 // OnlineConnectDialog), never over a game.
                 case EscapeTarget::OnlineSignInProgress:
                 case EscapeTarget::OnlineSignInProviders:
@@ -3212,6 +3214,13 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
                 }
             }
 
+            disp = DESTROY_MESSAGE;
+            break;
+        }
+        case GameMessage::MSG_META_TOGGLE_CAMERA_FOLLOW: {
+            CameraFollowContextImpl cameraFollowContext;
+            CameraFollow cameraFollow(cameraFollowContext);
+            cameraFollow.toggle();
             disp = DESTROY_MESSAGE;
             break;
         }
@@ -4617,7 +4626,7 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
         //-----------------------------------------------------------------------------------------
         case GameMessage::MSG_META_DEMO_TOGGLE_MUSIC: {
             if (TheAudio->isMusicPlaying()) {
-                // GeneralsX @bugfix elmeriniemela 17/10/2026 Pause instead of stop, so that resumeAudio() can
+                // Pause instead of stop, so that resumeAudio() can
                 // restart the same track. stopAudio() releases the music in the audio backends.
                 TheAudio->pauseAudio(AudioAffect_Music);
                 TheInGameUI->messageNoFormat(TheGameText->FETCH_OR_SUBSTITUTE("GUI:DebugMusicOn", L"Music is OFF"));
