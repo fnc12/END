@@ -42,7 +42,9 @@ struct Coord2D;
 //   -testMapObject <template>      with -headless: also print what the game made of that object
 //                                  template (e.g. one a map's map.ini defines): "TEST_MAP object ..."
 //                                  with its cost, scale, color tint, how many are on the map and the
-//                                  objects whose command set builds it
+//                                  objects whose command set builds it, its count of behavior modules
+//                                  (behavior_modules=) and the share of small arms damage its default armor takes
+//                                  (small_arms_damage=): what a map's INI may change of a game's object
 //   -testMapCells <x,y;x,y;...>    with -headless: for each world point (units from the playable area's
 //                                  corner) what the pathfinder made of its cell after the map loaded,
 //                                  "TEST_MAP cell ...": the cell type (clear, water, cliff, ...), the
@@ -138,6 +140,10 @@ struct Coord2D;
 //                                  frames a view of what the player sees on stdout and one line of orders from stdin
 //                                  (Common/TestMapAgentChannel.h); stdin's end or "quit" ends the run
 //   -testMapAgentCounters <name;...>  with -testMapAgent: the map's script counters each view gives (the mission's state)
+//   -testMapKill <name,DEATH_TYPE,frame;...>  at that frame the named object (or, when no object has that name, the
+//                                  first object of the template of that name) is killed with that death type (a name
+//                                  of TheDeathNames), unresistable damage, as a script kill is: "TEST_MAP kill
+//                                  frame=... name=... id=... template=... death=..."
 // -testMapListObjects takes "*" for every object.
 // Each listed object's line also has veterancy= (its rank, 0 regular to 3 heroic), experience= (its experience
 // points) and trainable= (IsTrainable: whether kills raise them).
@@ -219,6 +225,7 @@ class TestMap {
         AsciiString thenMap;
         Int agentFrames;  // -testMapAgent: the frames between two views of the playing program (0: none)
         AsciiString agentCounters;  // -testMapAgentCounters: "name;name", the script counters of each view
+        AsciiString kill;  // -testMapKill: "name,DEATH_TYPE,frame;..."
     };
 
     static Settings s_settings;
@@ -294,6 +301,8 @@ class TestMap {
     static void printTrackedObjects(UnsignedInt frame);
     // -testMapAnimations, and the animations of an object of -testMapListObjects.
     static void printAnimations(std::string_view animationNames);
+    // -testMapKill: the kills of this frame.
+    static void sendKills(UnsignedInt frame);
     static UnsignedInt s_ordersFrame;  // the logic frame whose orders were sent (one pass per frame)
 
   public:

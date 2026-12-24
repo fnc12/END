@@ -35,6 +35,8 @@
 #include "GameLogic/Armor.h"
 #include "GameLogic/Damage.h"
 
+#include <string>
+
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 // PUBLIC DATA ////////////////////////////////////////////////////////////////////////////////////
 ///////////////////////////////////////////////////////////////////////////////////////////////////
@@ -77,6 +79,11 @@ Real ArmorTemplate::adjustDamage(DamageType t, Real damage) const {
     return damage;
 }
 
+//-------------------------------------------------------------------------------------------------
+void ArmorTemplate::setDamageCoefficient(DamageType damageType, Real damageCoefficient) {
+    m_damageCoefficient[damageType] = damageCoefficient;
+}
+
 //-------------------------------------------------------------------------------------------Static
 /*static*/ void
 ArmorTemplate::parseArmorCoefficients(INI* ini, void* instance, void* /* store */, const void* userData) {
@@ -87,12 +94,12 @@ ArmorTemplate::parseArmorCoefficients(INI* ini, void* instance, void* /* store *
 
     if (stricmp(damageName, "Default") == 0) {
         for (Int i = 0; i < DAMAGE_NUM_TYPES; i++) {
-            self->m_damageCoefficient[i] = pct;
+            self->setDamageCoefficient((DamageType)i, pct);
         }
         return;
     }
 
-    // END @bugfix fnc12 20/11/2026 Unknown damage type names (mods use e.g. "HEAL" or
+    // Unknown damage type names (mods use e.g. "HEAL" or
     // "Surrender") are skipped. The original code wrote them to m_damageCoefficient[-1]
     // (out of bounds); the strict scanIndexList variant throws and aborts the whole
     // Armor.ini, which stops such mods (Zero Hour Reborn) from loading at all.
@@ -101,7 +108,7 @@ ArmorTemplate::parseArmorCoefficients(INI* ini, void* instance, void* /* store *
         DEBUG_LOG(("Armor: unknown damage type '%s' ignored", damageName));
         return;
     }
-    self->m_damageCoefficient[(DamageType)index] = pct;
+    self->setDamageCoefficient((DamageType)index, pct);
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -128,13 +135,9 @@ const ArmorTemplate* ArmorStore::findArmorTemplate(NameKeyType namekey) const {
 }
 
 //-------------------------------------------------------------------------------------------------
-const ArmorTemplate* ArmorStore::findArmorTemplate(const AsciiString& name) const {
-    return findArmorTemplate(TheNameKeyGenerator->nameToKey(name));
-}
-
-//-------------------------------------------------------------------------------------------------
-const ArmorTemplate* ArmorStore::findArmorTemplate(const char* name) const {
-    return findArmorTemplate(TheNameKeyGenerator->nameToKey(name));
+const ArmorTemplate* ArmorStore::findArmorTemplate(std::string_view name) const {
+    // nameToKey wants a terminated string: a string_view is not one, so the name is copied.
+    return findArmorTemplate(TheNameKeyGenerator->nameToKey(std::string(name).c_str()));
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -142,11 +145,25 @@ const ArmorTemplate* ArmorStore::findArmorTemplate(const char* name) const {
     static const FieldParse myFieldParse[] = {{"Armor", ArmorTemplate::parseArmorCoefficients, nullptr, 0},
                                               {nullptr, nullptr, nullptr, 0}};
 
-    const char* c = ini->getNextToken();
-    NameKeyType key = TheNameKeyGenerator->nameToKey(c);
-    ArmorTemplate& armorTmpl = TheArmorStore->m_armorTemplates[key];
-    armorTmpl.clear();
-    ini->initFromINI(&armorTmpl, myFieldParse);
+    const char* name = ini->getNextToken();
+    const NameKeyType nameKey = TheNameKeyGenerator->nameToKey(name);
+    ArmorTemplate& armorTemplate = TheArmorStore->defineArmorTemplate(nameKey, ini->getLoadType());
+    ini->initFromINI(&armorTemplate, myFieldParse);
+}
+
+//-------------------------------------------------------------------------------------------------
+ArmorTemplate& ArmorStore::defineArmorTemplate(NameKeyType nameKey, INILoadType loadType) {
+    if (loadType == INI_LOAD_CREATE_OVERRIDES) {
+        this->mapIniLayer.keep(m_armorTemplates, nameKey);
+    }
+    ArmorTemplate& armorTemplate = m_armorTemplates[nameKey];
+    armorTemplate.clear();
+    return armorTemplate;
+}
+
+//-------------------------------------------------------------------------------------------------
+void ArmorStore::restoreMapIniLayer() {
+    this->mapIniLayer.restore(m_armorTemplates);
 }
 
 //-------------------------------------------------------------------------------------------------

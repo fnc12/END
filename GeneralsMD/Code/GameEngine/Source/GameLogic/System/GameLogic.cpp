@@ -29,7 +29,7 @@
 
 #include "PreRTS.h"  // This must go first in EVERY cpp file in the GameEngine
 #if defined(__EMSCRIPTEN__)
-// GeneralsX @refactor Meeseeks 17/11/2026 Delegate Emscripten browser hooks to Core/GameEngineDevice/WebGPUDevice/WebGPUBrowserBridge.cpp.
+// Delegate Emscripten browser hooks to Core/GameEngineDevice/WebGPUDevice/WebGPUBrowserBridge.cpp.
 extern "C" {
 void GeneralsXBrowserYield(unsigned int ms);
 void GeneralsXBrowserSuspendAudio(void);
@@ -58,7 +58,7 @@ int GeneralsXBrowserShouldHoldMatch(void);
 #include "Common/GameLOD.h"
 #include "Common/GameState.h"
 
-// GeneralsX @feature Meeseeks 28/08/2026 Deep CRC platform headers for system telemetry
+// Deep CRC platform headers for system telemetry
 #if DEEP_CRC_TO_MEMORY
 #if defined(_WIN32)
 #include <windows.h>
@@ -69,6 +69,7 @@ int GeneralsXBrowserShouldHoldMatch(void);
 #endif
 #include "Common/GameUtility.h"
 #include "Common/INI.h"
+#include "Common/MapIniLayerStore.h"
 #include "Common/LatchRestore.h"
 #include "Common/MapObject.h"
 #include "Common/MultiplayerSettings.h"
@@ -115,6 +116,7 @@ int GeneralsXBrowserShouldHoldMatch(void);
 #include "GameClient/GameWindowTransitions.h"
 
 #include "GameLogic/AI.h"
+#include "GameLogic/Armor.h"
 #include "GameLogic/AIPathfind.h"
 #include "GameLogic/CaveSystem.h"
 #include "GameLogic/CrateSystem.h"
@@ -242,7 +244,7 @@ void setFPMode() {
 // is in the (vain?) hope of any slight speed boost.
 //
 
-// GeneralsX @bugfix BenderAI 14/03/2026 Align non-Windows x86 FPU control with the Windows replay determinism baseline.
+// Align non-Windows x86 FPU control with the Windows replay determinism baseline.
 #ifdef _WIN32
     _fpreset();
 
@@ -293,7 +295,7 @@ GameLogic::GameLogic() {
 #if DEEP_CRC_TO_MEMORY
     m_crcBufferIndex = 0;
 
-    // END @tweak fnc12 13/12/2026 The deep CRC buffers grow to what a frame's data needs: XferDeepCRC doubles
+    // The deep CRC buffers grow to what a frame's data needs: XferDeepCRC doubles
     // the write buffer when it is full, storeCRCBuffer copies a frame into its history buffer. Their sizes up front
     // (8 MB and 64 x 1 MB, all written as zeros) were 72 MB of every game process from its start, the lobby included.
     m_crcWriteBuffer.resize(64 * 1024);
@@ -458,18 +460,23 @@ void GameLogic::init() {
 }
 
 //-------------------------------------------------------------------------------------------------
+std::array<MapIniLayerStore*, 1> GameLogic::mapIniLayerStores() const {
+    return {TheArmorStore};
+}
+
+//-------------------------------------------------------------------------------------------------
 /** Reset the game logic systems */
 //-------------------------------------------------------------------------------------------------
 void GameLogic::reset() {
-    // END @feature fnc12 14/12/2026 -logicProfile: the summary of the game's frames.
+    // -logicProfile: the summary of the game's frames.
     TheLogicFrameProfiler.printSummary();
-    // END @feature fnc12 01/12/2026 The game's map is done with.
+    // The game's map is done with.
     TheEndMap->close();
-    // END @feature fnc12 17/12/2026 And its files are no longer the game's.
+    // And its files are no longer the game's.
     if (TheFileSystem != nullptr) {
         TheFileSystem->unmountMapFiles();
     }
-    // END @feature fnc12 02/12/2026 And its live deposit table and END triggers.
+    // And its live deposit table and END triggers.
     TheLiveDepositTable->clear();
     TheEndTriggers->reset();
 
@@ -489,6 +496,14 @@ void GameLogic::reset() {
 
     // destroy all objects
     destroyAllObjectsImmediate();
+
+    // The map INI layer (END-SANDWORM-PLAN.md 3.6): every store the map's INI changed gets the game's own entries back,
+    // now that no object of the game uses them, so the next map starts from the game's data.
+    for (MapIniLayerStore* mapIniLayerStore: this->mapIniLayerStores()) {
+        if (mapIniLayerStore != nullptr) {
+            mapIniLayerStore->restoreMapIniLayer();
+        }
+    }
 
     // set the hash to be rather large. We need to optimize this value later.
 #if USING_STLPORT
@@ -789,7 +804,7 @@ static void populateRandomSideAndColor(GameInfo* game) {
 
         // TheSuperHackers @logic-client-separation helmutbuhler 11/04/2025
         // TheChallengeGenerals belongs to client, we shouldn't depend on that here.
-        // GeneralsX @bugfix felipebraz 06/10/2026 Guard TheChallengeGenerals null-dereference and ensure FactionBossGeneral is never in the random faction pool to guarantee cross-platform determinism
+        // Guard TheChallengeGenerals null-dereference and ensure FactionBossGeneral is never in the random faction pool to guarantee cross-platform determinism
         Bool disallowLockedGenerals = TRUE;
         const GeneralPersona* general =
             TheChallengeGenerals ? TheChallengeGenerals->getGeneralByTemplateName(ptTest->getName()) : nullptr;
@@ -863,7 +878,7 @@ static void populateRandomSideAndColor(GameInfo* game) {
 // ------------------------------------------------------------------------------------------------
 static const WaypointMap s_emptyWaypoints = WaypointMap();
 
-// END @feature fnc12 27/11/2026 The default team of the player who starts at a start position
+// The default team of the player who starts at a start position
 // (0-based) in this multiplayer or skirmish game, or null when nobody starts there.
 static Team* startPositionTeam(Int startPosition) {
     if (TheGameInfo == nullptr) {
@@ -1381,7 +1396,7 @@ void GameLogic::tryStartNewGame(Bool loadingSaveGame) {
             m_loadScreen->init(TheGameInfo);
 
 #if defined(SAGE_USE_NGMP)
-            // GeneralsX @feature fbraz3 09/09/2026 Keep ICE signaling alive during long map loading
+            // Keep ICE signaling alive during long map loading
             if (TheNGMPGame) {
                 NetworkMesh* pMesh = NGMP_OnlineServicesManager::GetNetworkMesh();
                 if (pMesh) {
@@ -1411,10 +1426,10 @@ void GameLogic::tryStartNewGame(Bool loadingSaveGame) {
 
     DEBUG_ASSERTCRASH(m_frame == 0, ("framecounter expected to be 0 here"));
 
-    // END @feature fnc12 01/12/2026 The map as END map content, before anything of it is loaded:
+    // The map as END map content, before anything of it is loaded:
     // an END map file as it is, an EA map converted with its side files (END-TRIGGERS-DESIGN.md 7.4).
     TheEndMap->open(TheGlobalData->m_mapName.str());
-    // END @feature fnc12 17/12/2026 The map's own animation clips, found like the game's files until the map is done with
+    // The map's own animation clips, found like the game's files until the map is done with
     // (reset). Every client has the same map file (its digest is checked), so all see the same clips.
     if (TheEndMap->isOpen()) {
         TheFileSystem->mountMapFiles(TheEndMap->content().mapFiles);
@@ -1423,14 +1438,14 @@ void GameLogic::tryStartNewGame(Bool loadingSaveGame) {
     // before loading the map, load the map.ini file in the same directory.
     loadMapINI(TheGlobalData->m_mapName.str());
 
-    // END @feature fnc12 02/12/2026 The live deposit table from the object types the INI layer made
+    // The live deposit table from the object types the INI layer made
     // (END-TRIGGERS-DESIGN.md 8.2), before any object exists.
     TheLiveDepositTable->build();
 
     // load a map
     TheTerrainLogic->loadMap(TheGlobalData->m_mapName, false);
 
-    // END @feature fnc12 02/12/2026 The map's END triggers: read, checked and compiled now that the
+    // The map's END triggers: read, checked and compiled now that the
     // INI layer's object types and the map's areas exist (END-TRIGGERS-DESIGN.md 7.4). A malformed row
     // or a type error ends the load like a malformed map.ini (10.1, 10.2).
     if (TheEndMap->isOpen()) {
@@ -1640,11 +1655,11 @@ void GameLogic::tryStartNewGame(Bool loadingSaveGame) {
     // Tell the script engine that a newe set of scripts is loaded.
     TheScriptEngine->newMap();
 
-    // END @feature fnc12 02/12/2026 The END triggers linked to this game's players, object types and
+    // The END triggers linked to this game's players, object types and
     // areas, and their process started (END-TRIGGERS-DESIGN.md 7.4).
     TheEndTriggers->link();
 
-    // END @feature fnc12 03/12/2026 -replayTrace: a replay plays back with a trace (the map and the
+    // -replayTrace: a replay plays back with a trace (the map and the
     // players exist now, the map's objects are created below).
     if (TheRecorder != nullptr && TheRecorder->isPlaybackMode() &&
         TheGlobalData->m_replayTraceOptions.file.isNotEmpty()) {
@@ -1672,10 +1687,10 @@ void GameLogic::tryStartNewGame(Bool loadingSaveGame) {
 
         if (numTeams > 1) {
             // add in the multiplayer victory/defeat scripts
-            // GeneralsX @bugfix Copilot 22/03/2026 Load shared multiplayer scripts relative to the asset root on Linux.
+            // Load shared multiplayer scripts relative to the asset root on Linux.
             AsciiString path = "Data\\Scripts\\MultiplayerScripts.scb";
 #ifdef ALLOW_DEBUG_UTILS
-            // GeneralsX @bugfix Copilot 22/03/2026 Emit runtime diagnostics for MultiplayerScripts loading on Linux.
+            // Emit runtime diagnostics for MultiplayerScripts loading on Linux.
             fprintf(stderr,
                     "[SKIRMISH_DIAG] GameLogic::startNewGame numTeams=%d isSkirmish=%d path='%s'\n",
                     numTeams,
@@ -2039,7 +2054,7 @@ void GameLogic::tryStartNewGame(Bool loadingSaveGame) {
                 pMapObj->getProperties()->getType(TheKey_originalOwner) == Dict::DICT_ASCIISTRING,
                 ("unit %s has no original owner specified (obsolete map file)", pMapObj->getName().str()));
             AsciiString originalOwner = pMapObj->getProperties()->getAsciiString(TheKey_originalOwner);
-            // END @feature fnc12 27/11/2026 An owner "teamStart<N>" (END Editor) is whoever starts at
+            // An owner "teamStart<N>" (END Editor) is whoever starts at
             // start position N; with nobody there the object is left out (Common/StartPositionOwner.h).
             const Int startPosition = StartPositionOwner::parse(originalOwner.str());
             Team* team = nullptr;
@@ -2138,7 +2153,7 @@ void GameLogic::tryStartNewGame(Bool loadingSaveGame) {
 
                 // TheSuperHackers @logic-client-separation helmutbuhler 11/04/2025
                 // TheChallengeGenerals belongs to client, we shouldn't depend on that here.
-                // GeneralsX @bugfix felipebraz 06/10/2026 Guard TheChallengeGenerals null-dereference and lock FactionBossGeneral in multiplayer
+                // Guard TheChallengeGenerals null-dereference and lock FactionBossGeneral in multiplayer
                 Bool disallowLockedGenerals = TRUE;
                 const GeneralPersona* general =
                     TheChallengeGenerals ? TheChallengeGenerals->getGeneralByTemplateName(pt->getName()) : nullptr;
@@ -2366,14 +2381,14 @@ void GameLogic::tryStartNewGame(Bool loadingSaveGame) {
 		if( loadingSaveGame == FALSE )
 */
 #if defined(SAGE_USE_NGMP)
-        // GeneralsX @feature fbraz3 09/09/2026 Stop background ICE keepalive now that loading completed
+        // Stop background ICE keepalive now that loading completed
         if (TheNGMPGame) {
             NetworkMesh* pMesh = NGMP_OnlineServicesManager::GetNetworkMesh();
             if (pMesh) {
                 pMesh->StopLoadingKeepalive();
             }
 
-            // GeneralsX @feature fbraz3 03/10/2026 Send initial match progress to resolve Random faction immediately
+            // Send initial match progress to resolve Random faction immediately
             NGMP_OnlineServices_StatsInterface* pStats =
                 NGMP_OnlineServicesManager::GetInterface<NGMP_OnlineServices_StatsInterface>();
             if (pStats) {
@@ -2566,7 +2581,7 @@ static void findAndSelectCommandCenter(Object* obj, void* alreadyFound) {
 
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
-// END @feature fnc12 01/12/2026 The map's INI layer, strings and asset usage list come from
+// The map's INI layer, strings and asset usage list come from
 // TheEndMap (docs/WORKDIR/planning/END-TRIGGERS-DESIGN.md 7.4), which tryStartNewGame opened just
 // before. For an EA map they are the files this function used to load from the map's folder (for a
 // map from a save game: from the folder of the pristine map), in this order: map.str (EA read it after
@@ -2585,7 +2600,7 @@ void GameLogic::loadMapINI(std::string_view mapName) {
 
     const end_map::MapContent& mapContent = TheEndMap->content();
 
-    // END @bugfix fnc12 08/12/2026 The map's strings before its INI: a DisplayName is translated when the INI is
+    // The map's strings before its INI: a DisplayName is translated when the INI is
     // read (INI::parseAndTranslateLabel), so a map object's MAP: name was "MISSING: '<label>'" in its hover tooltip and
     // selection (the owner's playtest of 08/12/2026: the tech shipyard of Straight to Hormuz); the buttons' texts were
     // right, the control bar fetches them when it shows them. The skirmish list (MapCache::mapDisplayName) reads and
@@ -2607,7 +2622,7 @@ void GameLogic::loadMapINI(std::string_view mapName) {
                      nullptr);
     }
 
-    // END @bugfix fnc12 11/12/2026 A weapon the map's INI defines finds its projectile object only here: the game
+    // A weapon the map's INI defines finds its projectile object only here: the game
     // resolves each weapon's ProjectileObject name to its template once, after the game's own INI files
     // (WeaponStore::postProcessLoad at engine start), so a map's new weapon kept none and fired no projectile at all: its
     // damage arrived after the flight time with nothing in the air (the owner's playtest of 11/12/2026: "I can see a
@@ -2718,12 +2733,12 @@ void GameLogic::processCommandList(CommandList* list) {
     m_cachedCRCs.clear();
     m_shouldValidateCRCs = 0;
 
-    // END @refactor fnc12 03/12/2026 The message declared in the loop and named after its type.
+    // The message declared in the loop and named after its type.
     for (GameMessage* gameMessage = list->getFirstMessage(); gameMessage; gameMessage = gameMessage->next()) {
 #ifdef RTS_DEBUG
         DEBUG_ASSERTCRASH(gameMessage != nullptr && gameMessage != (GameMessage*)0xdeadbeef, ("bad msg"));
 #endif
-        // END @feature fnc12 03/12/2026 -replayTrace: the command as the logic runs it.
+        // -replayTrace: the command as the logic runs it.
         if (TheReplayTrace->isOn()) {
             TheReplayTrace->command(*gameMessage);
         }
@@ -2743,7 +2758,7 @@ void GameLogic::processCommandList(CommandList* list) {
 
             if (m_cachedCRCs.size() < numPlayers) {
                 DEBUG_CRASH(("Not enough CRCs!"));
-                // GeneralsX @build GitHubCopilot 12/04/2026 Surface CRC quorum failures for cross-platform mismatch diagnosis.
+                // Surface CRC quorum failures for cross-platform mismatch diagnosis.
                 /* 				fprintf(stderr, "[LAN86] CRC quorum failure frame=%u cached=%zu players=%d\n",
 					m_frame, m_cachedCRCs.size(), numPlayers); */
                 sawCRCMismatch = TRUE;
@@ -2754,7 +2769,7 @@ void GameLogic::processCommandList(CommandList* list) {
                 for (CachedCRCMap::const_iterator it = m_cachedCRCs.begin(); it != m_cachedCRCs.end(); ++it) {
                     // TheSuperHackers @bugfix Caball009 14/06/2026 Check if player is still connected,
                     // to avoid spurious mismatches at low CRC intervals, e.g. every frame.
-                    // GeneralsX @bugfix felipebraz 05/07/2026 Use pre-computed slot index.
+                    // Use pre-computed slot index.
                     const Int slotIndex = ThePlayerList->getSlotIndex(it->first);
                     if (slotIndex >= 0 && !TheNetwork->isPlayerConnected(slotIndex)) {
                         continue;
@@ -2769,7 +2784,7 @@ void GameLogic::processCommandList(CommandList* list) {
 
                     if (referenceCRC != crc) {
                         DEBUG_CRASH(("CRC mismatch!"));
-                        // GeneralsX @build GitHubCopilot 12/04/2026 Surface validator/validated CRC divergence before mismatch UI triggers.
+                        // Surface validator/validated CRC divergence before mismatch UI triggers.
                         /* 						fprintf(stderr, "[LAN86] CRC mismatch frame=%u validatorPlayer=%d validator=%08X validatedPlayer=%d validated=%08X\n",
 							m_frame, m_cachedCRCs.begin()->first, referenceCRC, it->first, crc); */
                         sawCRCMismatch = TRUE;
@@ -2779,7 +2794,7 @@ void GameLogic::processCommandList(CommandList* list) {
         }
 
         if (sawCRCMismatch) {
-            // GeneralsX @build GitHubCopilot 12/04/2026 Dump frame CRC set to stderr so Linux/macOS logs can be compared directly.
+            // Dump frame CRC set to stderr so Linux/macOS logs can be compared directly.
             /* 			fprintf(stderr, "[LAN86] CRC mismatch summary frame=%u cached=%zu players=%d\n",
 				m_frame, m_cachedCRCs.size(), numPlayers); */
 #if DEEP_CRC_TO_MEMORY
@@ -3051,7 +3066,7 @@ inline Bool isLowerPriority(const UpdateModulePtr a, const UpdateModulePtr b) {
     if (f1 != f2) {
         return f1 > f2;
     }
-    // END @bugfix fnc12 17/12/2026 Updates due in the same frame and phase run in the order of their objects'
+    // Updates due in the same frame and phase run in the order of their objects'
     // IDs, then of their modules, not in whatever order the heap's history left them: a loaded game rebuilds the
     // heap from the object list (loadPostProcess), so its ties ran in another order than the saved game's, the units
     // drew their random numbers (mood checks, idle sleeps) in another order, and the game went on differently.
@@ -3812,7 +3827,7 @@ static void unitTimings() {
 
 #endif
 
-            // END @refactor fnc12 02/12/2026 One declaration per statement.
+            // One declaration per statement.
             Int i;
             Int j;
             for (i = 0; i < 10; i++) {
@@ -3893,7 +3908,7 @@ void GameLogic::update() {
     USE_PERF_TIMER(GameLogic_update)
     PROFILER_SECTION_COLOR(0x4CAF50);
 
-    // GeneralsX @bugfix fbraz3 16/07/2026 Lock FPU state before every simulation frame
+    // Lock FPU state before every simulation frame
     ScopedFPUGuard fpuGuard;
 
     LatchRestore<Bool> inUpdateLatch(m_isInUpdate, TRUE);
@@ -3939,7 +3954,7 @@ void GameLogic::update() {
 
     PROFILER_PLOT("LogicFrame", static_cast<int64_t>(now));
 
-    // END @feature fnc12 14/12/2026 -logicProfile: the wall time of this frame and its parts (Common/LogicFrameProfiler.h).
+    // -logicProfile: the wall time of this frame and its parts (Common/LogicFrameProfiler.h).
     TheLogicFrameProfiler.beginFrame(now);
 
     // update (execute) scripts
@@ -4165,7 +4180,7 @@ void GameLogic::update() {
         }
     }
 
-    // END @feature fnc12 03/12/2026 -replayTrace: the end of the logic frame.
+    // -replayTrace: the end of the logic frame.
     if (TheReplayTrace->isOn()) {
         TheReplayTrace->frameEnded(m_frame);
     }
@@ -4249,7 +4264,7 @@ void GameLogic::registerObject(Object* obj) {
     // add object to lookup table
     addObjectToLookupTable(obj);
 
-    // END @feature fnc12 03/12/2026 -replayTrace: its "new" line follows at its first mention or at
+    // -replayTrace: its "new" line follows at its first mention or at
     // the end of the frame (its position and status are set after it registers).
     if (TheReplayTrace->isOn()) {
         TheReplayTrace->objectCreated(*obj);
@@ -4327,7 +4342,7 @@ void GameLogic::destroyObject(Object* obj) {
         return;
     }
 
-    // END @feature fnc12 02/12/2026 object.will_destroy for the END triggers: the object is still
+    // object.will_destroy for the END triggers: the object is still
     // complete, nothing of its destruction has happened (END-TRIGGERS-DESIGN.md 9.1). A trigger action that
     // destroyed it already leaves nothing more to do, as for any destroyed object.
     TheEndTriggers->raiseObjectWillDestroy(*obj);
@@ -4335,13 +4350,13 @@ void GameLogic::destroyObject(Object* obj) {
         return;
     }
 
-    // END @feature fnc12 03/12/2026 -replayTrace: a "del" line when it did not die.
+    // -replayTrace: a "del" line when it did not die.
     if (TheReplayTrace->isOn()) {
         TheReplayTrace->objectDestroyed(*obj);
     }
 
     // run the object onDestroy event if provided
-    // END @refactor fnc12 02/12/2026 The loop variable without an abbreviation.
+    // The loop variable without an abbreviation.
     for (BehaviorModule** behaviorModule = obj->getBehaviorModules(); *behaviorModule; ++behaviorModule) {
         DestroyModuleInterface* destroy = (*behaviorModule)->getDestroy();
         if (destroy) {
@@ -4378,7 +4393,7 @@ void GameLogic::destroyObject(Object* obj) {
         }
     }
 
-    // END @feature fnc12 02/12/2026 object.did_destroy for the END triggers: the object is DESTROYED,
+    // object.did_destroy for the END triggers: the object is DESTROYED,
     // out of its container, and is deleted at the end of this frame (processDestroyList); the triggers may
     // read it, nothing acts on it any more (END-TRIGGERS-DESIGN.md 9.1).
     TheEndTriggers->raiseObjectDidDestroy(*obj);
@@ -4483,7 +4498,7 @@ UnsignedInt GameLogic::getCRC(Int mode, AsciiString deepCRCFileName) {
         CRCGEN_LOG(("CRC after AI for frame %d is 0x%8.8X", m_frame, xferCRC->getCRC()));
     }
 
-    // END @feature fnc12 02/12/2026 The END triggers' process and the live deposit table, only on a
+    // The END triggers' process and the live deposit table, only on a
     // map with END triggers (END-TRIGGERS-DESIGN.md 9.8): the CRC of every other map stays as it was.
     if (TheEndTriggers->isActive()) {
         marker = "MARKER:EndTriggers";
@@ -4893,7 +4908,7 @@ void GameLogic::testTimeOut() {
 // ------------------------------------------------------------------------------------------------
 void GameLogic::timeOutGameStart() {
     DEBUG_LOG(("We got the Force TimeOut Start Message"));
-    // GeneralsX @build GitHubCopilot 12/04/2026 Surface game-start timeout path alongside CRC mismatch diagnostics.
+    // Surface game-start timeout path alongside CRC mismatch diagnostics.
     /* 	fprintf(stderr, "[LAN86] timeOutGameStart frame=%u forceStartBefore=%d\n", m_frame, m_forceGameStartByTimeOut); */
     m_forceGameStartByTimeOut = TRUE;
 }
@@ -5532,7 +5547,7 @@ void GameLogic::xfer(Xfer* xfer) {
         m_superweaponRestriction = 0;
     }
 
-    // END @bugfix fnc12 04/12/2026 The AI's state (the pathfinder's queue of path requests: which units get
+    // The AI's state (the pathfinder's queue of path requests: which units get
     // their paths in the next frames, in which order) and the logic random state. Neither was saved, so a loaded
     // game drew other random numbers and computed the paths in another order than the saved game.
     if (version >= 12) {
@@ -5568,7 +5583,7 @@ void GameLogic::loadPostProcess() {
     // m_nextObjID from getting un-necessarily high we will set it to the next available
     // id from the objects that are now in the world and actually in use
     //
-    // END @bugfix fnc12 04/12/2026 ... but not below the counter the saved game had: when its newest objects were
+    // ... but not below the counter the saved game had: when its newest objects were
     // gone already, the highest ID in use plus one handed out IDs the saved game had handed out before, so objects
     // made after the load got other IDs than in the saved game.
     m_nextObjID = objectIDCounterFromSave;
@@ -5634,7 +5649,7 @@ void GameLogic::loadPostProcess() {
     // re-sort the priority queue all at once now that all modules are on it
     remakeSleepyUpdate();
 
-    // END @bugfix fnc12 04/12/2026 Last, as loading the objects draws random numbers.
+    // Last, as loading the objects draws random numbers.
     if (loadedLogicRandomState.has_value()) {
         SetGameLogicRandomState(loadedLogicRandomState.value());
         loadedLogicRandomState.reset();
@@ -5663,11 +5678,11 @@ void GameLogic::storeCRCBuffer(size_t size) {
 
 void GameLogic::writeCRCBuffersToDisk(UnsignedInt frame) const {
     AsciiString str;
-    // GeneralsX @feature Meeseeks 28/08/2026 Generate OS/Arch header with Windows support
+    // Generate OS/Arch header with Windows support
     AsciiString headerStr;
 #ifdef _WIN32
     SYSTEM_INFO sysInfo;
-    using PFN_GetNativeSystemInfo = VOID(WINAPI*)(LPSYSTEM_INFO);  // END @refactor fnc12 11/12/2026 using, not typedef
+    using PFN_GetNativeSystemInfo = VOID(WINAPI*)(LPSYSTEM_INFO);
     HMODULE kernel32 = GetModuleHandleA("kernel32.dll");
     PFN_GetNativeSystemInfo pGetNativeSystemInfo =
         kernel32 ? (PFN_GetNativeSystemInfo)GetProcAddress(kernel32, "GetNativeSystemInfo") : nullptr;
@@ -5735,7 +5750,7 @@ void GameLogic::writeCRCBuffersToDisk(UnsignedInt frame) const {
             return;
         }
 
-        // GeneralsX @tweak Meeseeks 28/08/2026 Count and report actual serialized non-empty frames written
+        // Count and report actual serialized non-empty frames written
         size_t framesWritten = 0;
         const size_t frameCount = crcHistoryFrameCount();
         size_t oldest = (m_crcBufferIndex >= frameCount) ? m_crcBufferIndex % frameCount : 0;

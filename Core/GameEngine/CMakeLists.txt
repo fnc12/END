@@ -77,6 +77,8 @@ set(GAMEENGINE_SRC
     Include/Common/LogicFramePartTimer.h
     Include/Common/LogicFramePathRequest.h
     Include/Common/LogicFrameProfiler.h
+    Include/Common/MapIniLayer.h
+    Include/Common/MapIniLayerStore.h
     Include/Common/MapObject.h
     Include/Common/MapReaderWriterInfo.h
     Include/Common/CachedFileInputStream.h

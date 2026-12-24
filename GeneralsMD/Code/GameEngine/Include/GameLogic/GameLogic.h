@@ -66,6 +66,7 @@ class Team;
 class CommandList;
 class GameMessage;
 class LoadScreen;
+class MapIniLayerStore;
 class WindowLayout;
 class TerrainLogic;
 class GhostObjectManager;
@@ -166,8 +167,10 @@ class GameLogic : public SubsystemInterface, public Snapshot {
 
     // super hack
     void startNewGame(Bool loadSaveGame);
-    // END @refactor fnc12 01/12/2026 The map name as std::string_view.
+    // The map name as std::string_view.
     void loadMapINI(std::string_view mapName);
+    // The stores a map's INI may change for its game only (MapIniLayerStore); reset gives them their own entries back.
+    std::array<MapIniLayerStore*, 1> mapIniLayerStores() const;
 
     void updateLoadProgress(Int progress);
     void deleteLoadScreen();
@@ -462,7 +465,7 @@ class GameLogic : public SubsystemInterface, public Snapshot {
     std::vector<UnsignedByte> m_crcWriteBuffer;
     std::array<std::vector<UnsignedByte>, 64> m_crcBuffers;
     size_t m_crcBufferIndex;
-    // END @tweak fnc12 13/12/2026 How many of m_crcBuffers keep frames: all 64, or 8 in a slim headless game.
+    // How many of m_crcBuffers keep frames: all 64, or 8 in a slim headless game.
     size_t crcHistoryFrameCount() const;
 
   public:
@@ -524,11 +527,11 @@ class GameLogic : public SubsystemInterface, public Snapshot {
     Int m_rankLevelLimit;
     UnsignedShort m_superweaponRestriction;
 
-    // END @bugfix fnc12 04/12/2026 The logic random state a loaded save holds (GameLogic::xfer version 12),
+    // The logic random state a loaded save holds (GameLogic::xfer version 12),
     // set when the load is done (loadPostProcess): the loaded game goes on drawing the saved game's numbers.
     std::optional<RandomSeed> loadedLogicRandomState;
 
-    // END @bugfix fnc12 04/12/2026 The object ID counter of the saved game (GameStateMap::xfer), kept by
+    // The object ID counter of the saved game (GameStateMap::xfer), kept by
     // loadPostProcess: the next object made gets the ID it got in the saved game.
     ObjectID objectIDCounterFromSave;
 

@@ -178,7 +178,9 @@ steps:
       - order=0; ./scripts/qa/maps/run-update-order-test-macos.sh "$${END_CI_ROOT}/app/GeneralsXZH.app" || order=$$?
       # A map.ini Upgrade shows its own picture in the production queue (the owner's playtest: the placeholder).
       - picture=0; ./scripts/qa/maps/run-map-upgrade-image-test-macos.sh "$${END_CI_ROOT}/app/GeneralsXZH.app" build/editor-cli/end-editor-cli || picture=$$?
-      - exit $$((shipyard + hormuz + bop + pripyat + order + picture))
+      # A map's INI changes the game's Ranger (AddModule) and an Armor for its own game only (END-SANDWORM-PLAN.md 3.6).
+      - layer=0; ./scripts/qa/maps/run-map-ini-layer-tests-macos.sh "$${END_CI_ROOT}/app/GeneralsXZH.app" || layer=$$?
+      - exit $$((shipyard + hormuz + bop + pripyat + order + picture + layer))
     when:
       - event: [push, manual]
         status: [success, failure]

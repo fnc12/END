@@ -20,6 +20,8 @@
 
 #include "PreRTS.h"  // This must go first in EVERY cpp file in the GameEngine
 
+#define DEFINE_DEATH_NAMES
+
 #include "Common/TestMap.h"
 #include "Common/TestMapAgentChannel.h"
 #include "Common/TestMapProjectileSighting.h"
@@ -72,6 +74,8 @@
 #include "GameLogic/Module/ContainModule.h"
 #include "GameLogic/Module/PhysicsUpdate.h"
 #include "GameLogic/Module/ProductionUpdate.h"
+#include "GameLogic/Armor.h"
+#include "GameLogic/ArmorSet.h"
 #include "GameLogic/Module/UpdateModule.h"
 #include "GameLogic/PolygonTrigger.h"
 #include "GameLogic/ScriptEngine.h"
@@ -510,8 +514,17 @@ static void printObjectReport(const AsciiString& name) {
         }
     }
     const RGBColor* tint = tmpl->getColorTint();
+    // What a map's INI may change of the game's object for its game (END-SANDWORM-PLAN.md 3.6): its modules
+    // (AddModule) and the armor of its default armor set (Armor), as the share of small arms damage it takes.
+    Real smallArmsDamage = 1.0f;
+    if (const ArmorTemplateSet* armorTemplateSet = tmpl->findArmorTemplateSet(ArmorSetFlags())) {
+        if (const ArmorTemplate* armorTemplate = armorTemplateSet->getArmorTemplate()) {
+            smallArmsDamage = armorTemplate->adjustDamage(DAMAGE_SMALL_ARMS, 1.0f);
+        }
+    }
     fprintf(stderr,
-            "TEST_MAP object %s template=yes cost=%d scale=%.3f tint=%.3f,%.3f,%.3f placed=%d built_by=%s\n",
+            "TEST_MAP object %s template=yes cost=%d scale=%.3f tint=%.3f,%.3f,%.3f placed=%d built_by=%s"
+            " behavior_modules=%d small_arms_damage=%.3f\n",
             name.str(),
             (Int)tmpl->friend_getBuildCost(),
             tmpl->getAssetScale(),
@@ -519,7 +532,9 @@ static void printObjectReport(const AsciiString& name) {
             tint ? tint->green : 1.0f,
             tint ? tint->blue : 1.0f,
             placed,
-            builders.isEmpty() ? "-" : builders.str());
+            builders.isEmpty() ? "-" : builders.str(),
+            tmpl->getBehaviorModuleInfo().getCount(),
+            smallArmsDamage);
 }
 
 // -testMapCells: the pathfinder's cell at each point, as the map
@@ -1993,6 +2008,9 @@ void TestMap::updateOrders() {
     if (s_settings.select.isNotEmpty() || s_settings.move.isNotEmpty()) {
         sendSelectAndMoveOrders(frame);
     }
+    if (s_settings.kill.isNotEmpty()) {
+        sendKills(frame);
+    }
     if (s_settings.shots.isNotEmpty()) {
         printShots(frame);
     }
@@ -2260,6 +2278,48 @@ Int TestMap::runHeadless() {
         return ok ? nextResult : 1;
     }
     return ok ? 0 : 1;
+}
+
+// -testMapKill (TestMap.h): a kill as a script's is (Object::kill), with the death type named.
+void TestMap::sendKills(UnsignedInt frame) {
+    for (const std::vector<std::string>& order: orderList(s_settings.kill)) {
+        if (order.size() != 3 || static_cast<UnsignedInt>(atoi(order.at(2).c_str())) != frame) {
+            continue;
+        }
+        Int deathType = 0;
+        while (deathType < DEATH_NUM_TYPES && std::string_view(TheDeathNames[deathType]) != order.at(1)) {
+            ++deathType;
+        }
+        Object* object = TheScriptEngine ? TheScriptEngine->getUnitNamed(AsciiString(order.at(0).c_str())) : nullptr;
+        // Not a name: the first object of the template of that name (a unit the game built).
+        if (object == nullptr) {
+            for (Object* candidate = TheGameLogic->getFirstObject(); candidate != nullptr;
+                 candidate = candidate->getNextObject()) {
+                if (candidate->getTemplate()->getName() == order.at(0).c_str()) {
+                    object = candidate;
+                    break;
+                }
+            }
+        }
+        if (object == nullptr || deathType == DEATH_NUM_TYPES) {
+            std::cerr << std::format("TEST_MAP error: -testMapKill '{},{}': no such object or death type\n",
+                                     order.at(0),
+                                     order.at(1));
+            continue;
+        }
+        std::cerr << std::format("TEST_MAP kill frame={} name={} id={} template={} death={}\n",
+                                 frame,
+                                 order.at(0),
+                                 UnsignedInt(object->getID()),
+                                 object->getTemplate()->getName().str(),
+                                 order.at(1));
+#if RTS_ZEROHOUR
+        object->kill(DAMAGE_UNRESISTABLE, static_cast<DeathType>(deathType));
+#else
+        object->kill();  // the base game's kill takes no death type
+#endif
+    }
+    std::cerr.flush();
 }
 
 // -testMapAnimations (TestMap.h).
