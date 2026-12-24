@@ -1,0 +1,30 @@
+#include "Precompiled/PreRTS.h"  // first in every engine .cpp: the platform types the engine headers need
+
+#include "TestMapMock.h"
+
+Bool TestMapMock::isRequested() const {
+    this->calls.push_back(IsRequestedCall{});
+    return this->isRequestedResult;
+}
+
+Bool TestMapMock::isTestPlay() const {
+    this->calls.push_back(IsTestPlayCall{});
+    return this->isTestPlayResult;
+}
+
+Int TestMapMock::runHeadless() {
+    this->calls.push_back(RunHeadlessCall{});
+    return this->runHeadlessResult;
+}
+
+void TestMapMock::startQueued() {
+    this->calls.push_back(StartQueuedCall{});
+}
+
+void TestMapMock::updateOrders() {
+    this->calls.push_back(UpdateOrdersCall{});
+}
+
+void TestMapMock::noteStartPositionObject(const Team* team) {
+    this->calls.push_back(NoteStartPositionObjectCall{team});
+}

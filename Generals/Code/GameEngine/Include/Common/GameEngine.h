@@ -91,10 +91,13 @@ class GameEngine : public SubsystemInterface {
     }  ///< returns whether app has OS focus.
     virtual void setIsActive(Bool isActive) {
         m_isActive = isActive;
-    };
+    }
 
     // The -testMap run the command line asked for (Common/TestMap.h); null when it asked for none.
     TestMap* getTestMap() const;
+
+    // The -testMap run the command line asked for (Common/TestMap.h), made by init(); null when it asked for none.
+    std::unique_ptr<TestMap> testMap;
 
     virtual void checkAbnormalQuitting();  ///< check if user is quitting at an unusual time - as in cheating!
 
@@ -122,8 +125,6 @@ class GameEngine : public SubsystemInterface {
 
     Bool m_quitting;  ///< true when we need to quit the game
     Bool m_isActive;  ///< app has OS focus.
-    // Made by init() when the command line asks for a test map.
-    std::unique_ptr<TestMap> testMap;
 };
 
 inline void GameEngine::setQuitting(Bool quitting) {

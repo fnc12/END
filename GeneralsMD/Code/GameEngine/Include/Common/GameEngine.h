@@ -85,7 +85,7 @@ class GameEngine : public SubsystemInterface {
     virtual Bool getQuitting();  ///< is app getting ready to quit.
 
     virtual Bool isMultiplayerSession();
-    virtual void serviceWindowsOS() {};  ///< service the native OS
+    virtual void serviceWindowsOS() {}  ///< service the native OS
     virtual void setBusyState(Bool busyDisplay, Bool busySystem) {
     }  ///< tell the OS to keep the display and/or system awake
     // Display a warning box to the user with the specified localized prompt, message, and
@@ -104,6 +104,12 @@ class GameEngine : public SubsystemInterface {
 
     // The -testMap run the command line asked for (Common/TestMap.h); null when it asked for none.
     TestMap* getTestMap() const;
+
+    // Once per frame of update(): the test map's orders of this frame (TestMap::updateOrders), when there is a test map.
+    void updateTestMap();
+
+    // The -testMap run the command line asked for (Common/TestMap.h), made by init(); null when it asked for none.
+    std::unique_ptr<TestMap> testMap;
 
   protected:
     void executeFrame();
@@ -130,9 +136,9 @@ class GameEngine : public SubsystemInterface {
 
     Bool m_quitting;  ///< true when we need to quit the game
     Bool m_isActive;  ///< app has OS focus.
-    // Made by init() when the command line asks for a test map.
-    std::unique_ptr<TestMap> testMap;
     Bool isInitializedForMapListsOnly = FALSE;
+    // Whether init() ran: an engine never initialized (a unit test's) has no subsystems to tear down.
+    Bool isInitialized = FALSE;
 
     // The folders GameState saves to; it gets them in its constructor and they outlive it (the subsystems are
     // deleted in the destructor's body).

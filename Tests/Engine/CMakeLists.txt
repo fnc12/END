@@ -21,8 +21,10 @@ endif()
 add_executable(z_engine_tests
     EngineTestMain.cpp
     EngineTestProcess.cpp
+    FakeGameEngine.cpp
     ExecutableGlobals.cpp
     TemporaryFile.cpp
+    TestMapMock.cpp
     GameStateFoldersMock.cpp
     CameraFollowContextMock.cpp
     FakePathfindServices.cpp
@@ -34,6 +36,7 @@ add_executable(z_engine_tests
     death_type_flags_parser_tests.cpp
     default_modules_rule_tests.cpp
     die_module_death_rule_tests.cpp
+    game_engine_tests.cpp
     game_state_tests.cpp
     map_ini_layer_tests.cpp
     object_definition_rule_tests.cpp

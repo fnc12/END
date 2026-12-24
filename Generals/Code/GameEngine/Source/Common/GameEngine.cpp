@@ -39,7 +39,7 @@
 #include "Common/PlayerList.h"
 #include "Common/GameAudio.h"
 #include "Common/GameEngine.h"
-#include "Common/TestMap.h"
+#include "Common/TestMapImpl.h"
 #include "Common/INI.h"
 #include "Common/INIException.h"
 #include "Common/MessageStream.h"
@@ -761,7 +761,7 @@ void GameEngine::init() {
         // shell map has loaded (or Shell::showShell() does it when the shell map is off).
 
         // This allows us to run a map from the command line
-        if (TheGlobalData->m_initialFile.isEmpty() == FALSE) {
+        if (TheGlobalData->m_initialFile.isNotEmpty()) {
             AsciiString fname = TheGlobalData->m_initialFile;
             fname.toLower();
 
@@ -785,7 +785,7 @@ void GameEngine::init() {
         // -testMap starts its map once the client runs: no shell map.
         if (const TestMapSettings& testMapSettings = TheGlobalData->m_commandLineData.testMapSettings;
             testMapSettings.map.isNotEmpty()) {
-            this->testMap = std::make_unique<TestMap>(testMapSettings);
+            this->testMap = std::make_unique<TestMapImpl>(testMapSettings);
             TheWritableGlobalData->m_shellMapOn = FALSE;
         }
 
