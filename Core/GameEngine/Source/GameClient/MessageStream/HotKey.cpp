@@ -185,6 +185,19 @@ Bool HotKeyManager::executeHotKey(const AsciiString& keyIn) {
 }
 
 //-----------------------------------------------------------------------------
+Bool HotKeyManager::isHotKeyShown(const AsciiString& keyIn) const {
+    AsciiString key = keyIn;
+    key.toLower();
+    HotKeyMap::const_iterator it = m_hotKeyMap.find(key);
+    if (it == m_hotKeyMap.end()) {
+        return FALSE;
+    }
+    if (GameWindow* win = it->second.m_win) {
+        return !BitIsSet(win->winGetStatus(), WIN_STATUS_HIDDEN);
+    }
+    return FALSE;
+}
+
 AsciiString HotKeyManager::searchHotKey(const AsciiString& label) {
     return searchHotKey(TheGameText->fetch(label));
 }

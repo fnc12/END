@@ -90,6 +90,9 @@ class HotKeyManager : public SubsystemInterface {
 
     void addHotKey(GameWindow* win, const AsciiString& key);
     Bool executeHotKey(const AsciiString& key);  // called front eh HotKeyTranslator
+    // Whether a shown window (a command bar button) has this hotkey: executeHotKey would answer it, with a click or,
+    // when the button is disabled, the disabled click.
+    Bool isHotKeyShown(const AsciiString& key) const;
 
     AsciiString searchHotKey(const AsciiString& label);
     AsciiString searchHotKey(const UnicodeString& uStr);

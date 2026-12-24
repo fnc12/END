@@ -51,6 +51,8 @@
 #include "GameClient/DebugDisplay.h"  // for AudioDebugDisplay
 #include "GameClient/GameText.h"
 #include "GameClient/MetaEvent.h"
+#include "GameClient/CameraFollow.h"
+#include "GameClient/CameraFollowContextImpl.h"
 
 #include "GameLogic/GameLogic.h"  // for TheGameLogic->getFrame()
 
@@ -183,6 +185,7 @@ static const LookupListRec GameMessageMetaTypeNames[] = {
     {"TOGGLE_CAMERA_TRACKING_DRAWABLE", GameMessage::MSG_META_TOGGLE_CAMERA_TRACKING_DRAWABLE},
 #endif
     {"TOGGLE_FAST_FORWARD_REPLAY", GameMessage::MSG_META_TOGGLE_FAST_FORWARD_REPLAY},
+    {"TOGGLE_CAMERA_FOLLOW", GameMessage::MSG_META_TOGGLE_CAMERA_FOLLOW},
     {"TOGGLE_PAUSE", GameMessage::MSG_META_TOGGLE_PAUSE},
     {"TOGGLE_PAUSE_ALT", GameMessage::MSG_META_TOGGLE_PAUSE_ALT},
     {"STEP_FRAME", GameMessage::MSG_META_STEP_FRAME},
@@ -591,6 +594,15 @@ void MetaEventTranslator::onKeyEvent(const GameMessage* msg, GameMessageDisposit
              (map->m_transition == DOWN && (systemKeyState & KEY_STATE_DOWN))  //||
              //(map->m_transition == DOUBLEDOWN && (systemKeyState & KEY_STATE_DOWN) && m_lastKeyDown == key)
              )) {
+            // The follow key gives way: in a replay to the fast forward, in a game to a shown command bar
+            // button with the same hotkey. The search goes on to the key's other bindings.
+            if (map->m_meta == GameMessage::MSG_META_TOGGLE_CAMERA_FOLLOW) {
+                CameraFollowContextImpl cameraFollowContext;
+                const CameraFollow cameraFollow(cameraFollowContext);
+                if (!cameraFollow.takesKey(key)) {
+                    continue;
+                }
+            }
 
             if (systemKeyState & KEY_STATE_AUTOREPEAT) {
                 // if it's an autorepeat of a "known" key, don't generate the meta-event,
@@ -779,6 +791,23 @@ void MetaMap::generateMetaMap() {
             map->m_transition = DOWN;
             map->m_modState = NONE;
             map->m_usableIn = COMMANDUSABLE_GAME;  // @todo COMMANDUSABLE_OBSERVER
+        }
+    }
+    {
+        // F, the key of the replay's fast forward (TOGGLE_FAST_FORWARD_REPLAY) and of some command bar buttons: the
+        // follow gives way to both (MetaEventTranslator::onKeyEvent), so F follows in a game when no shown button
+        // has it.
+        MetaMapRec* map = getMetaMapRec(GameMessage::MSG_META_TOGGLE_CAMERA_FOLLOW);
+        if (map->m_key == MK_NONE) {
+            map->m_key = MK_F;
+            map->m_transition = DOWN;
+            map->m_modState = NONE;
+            map->m_usableIn = COMMANDUSABLE_GAME;
+            map->m_category = CATEGORY_CONTROL;
+            map->m_description =
+                TheGameText->FETCH_OR_SUBSTITUTE("GUI:ToggleCameraFollowDescription",
+                                                 L"The camera follows the selected unit; press again to stop");
+            map->m_displayName = TheGameText->FETCH_OR_SUBSTITUTE("GUI:ToggleCameraFollow", L"Follow Selected Unit");
         }
     }
     {

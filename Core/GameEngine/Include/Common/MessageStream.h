@@ -267,6 +267,7 @@ class GameMessage : public MemoryPoolObject {
         MSG_META_CAMERA_RESET,
         MSG_META_TOGGLE_CAMERA_TRACKING_DRAWABLE,  // Added in Zero Hour
         MSG_META_TOGGLE_FAST_FORWARD_REPLAY,  ///< Toggle the fast forward feature, // Added in Zero Hour
+        MSG_META_TOGGLE_CAMERA_FOLLOW,  ///< the camera follows the selected unit, or stops following (CameraFollow)
         MSG_META_TOGGLE_PAUSE,  ///< TheSuperHackers @feature Toggle game pause
         MSG_META_TOGGLE_PAUSE_ALT,  ///< TheSuperHackers @feature Toggle game pause (alternative mapping)
         MSG_META_STEP_FRAME,  ///< TheSuperHackers @feature Step one frame

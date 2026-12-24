@@ -53,6 +53,8 @@
 #include "Common/GameLOD.h"
 
 #include "GameClient/InGameUI.h"
+#include "GameClient/CameraFollow.h"
+#include "GameClient/CameraFollowContextImpl.h"
 #include "GameClient/CommandXlat.h"
 #include "GameClient/DebugDisplay.h"
 #include "GameClient/Drawable.h"
@@ -3212,6 +3214,13 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
                 }
             }
 
+            disp = DESTROY_MESSAGE;
+            break;
+        }
+        case GameMessage::MSG_META_TOGGLE_CAMERA_FOLLOW: {
+            CameraFollowContextImpl cameraFollowContext;
+            CameraFollow cameraFollow(cameraFollowContext);
+            cameraFollow.toggle();
             disp = DESTROY_MESSAGE;
             break;
         }

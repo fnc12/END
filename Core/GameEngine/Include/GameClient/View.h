@@ -318,8 +318,10 @@ class View : public Snapshot {
     }  ///< Set this to adjust camera height
 
     // TheSuperHackers @info Functions to call for user camera controls, not by the scripted camera.
+    // The ones that move the camera somewhere else (position, look at, scroll, saved location) also break its lock on
+    // an object: the player took the camera away from it (as right-drag scrolling always did, InGameUI::setScrolling).
     Bool userSetPosition(const Coord3D& pos) {
-        return doUserAction(&View::setPosition, pos);
+        return doUserMove(&View::setPosition, pos);
     }
     Bool userSetAngle(Real radians) {
         return doUserAction(&View::setAngle, radians);
@@ -352,19 +354,19 @@ class View : public Snapshot {
         return doUserAction(&View::setFieldOfView, angle);
     }
     Bool userLookAt(const Coord3D* o) {
-        return doUserAction(&View::lookAt, o);
+        return doUserMove(&View::lookAt, o);
     }
     Bool userResetPivotToGround() {
         return doUserAction(&View::resetPivotToGround);
     }
     Bool userScrollBy(const Coord2D* delta) {
-        return doUserAction(&View::scrollBy, delta);
+        return doUserMove(&View::scrollBy, delta);
     }
     Bool userScrollByWorld(const Coord2D* worldDelta) {
-        return doUserAction(&View::scrollByWorld, worldDelta);
+        return doUserMove(&View::scrollByWorld, worldDelta);
     }
     Bool userSetLocation(const ViewLocation* location) {
-        return doUserAction(&View::setLocation, location);
+        return doUserMove(&View::setLocation, location);
     }
     Bool userSetCameraLock(ObjectID id) {
         return doUserAction(&View::setCameraLock, id);
@@ -372,6 +374,10 @@ class View : public Snapshot {
     Bool userSetCameraLockDrawable(Drawable* drawable) {
         return doUserAction(&View::setCameraLockDrawable, drawable);
     }
+    // The follow key's lock (CameraFollow): the camera follows the object, the lock marked as following the selection.
+    Bool userFollowObject(ObjectID objectId);
+    // Whether the camera lock is the follow key's (userFollowObject), not a script's.
+    Bool isCameraLockFollowingSelection() const;
 
     void lockUserControlUntilFrame(UnsignedInt frame) {
         m_userControlLockedUntilFrame = frame;
@@ -422,11 +428,7 @@ class View : public Snapshot {
     virtual ObjectID getCameraLock() const {
         return m_cameraLock;
     }
-    virtual void setCameraLock(ObjectID id) {
-        m_cameraLock = id;
-        m_lockDist = 0.0f;
-        m_lockType = LOCK_FOLLOW;
-    }
+    virtual void setCameraLock(ObjectID id);
     virtual void snapToCameraLock() {
         m_snapImmediate = TRUE;
     }
@@ -474,6 +476,18 @@ class View : public Snapshot {
     }  ///< Return next view in the set
 
   private:
+    // A user move of the camera: done unless the user control is locked, then the camera lock is broken.
+    template<typename Function, typename Arg1>
+    Bool doUserMove(Function function, Arg1 arg1) {
+        if (!doUserAction(function, arg1)) {
+            return false;
+        }
+        this->breakCameraLock();
+        return true;
+    }
+
+    void breakCameraLock();
+
     template<typename Function>
     Bool doUserAction(Function function) {
         if (isUserControlLocked()) {
@@ -541,6 +555,7 @@ class View : public Snapshot {
     Drawable* m_cameraLockDrawable;  ///< if nonzero, drawable of object that camera should follow.
     CameraLockType m_lockType;  ///< are we following or just tethering?
     Real m_lockDist;  ///< how far can we be when tethered?
+    Bool cameraLockFollowsSelection;  ///< the lock is the follow key's (userFollowObject), any other lock clears it
 
     Real m_FOV;  ///< the current field of view angle
     Bool m_mouseLocked;  ///< is the mouse input locked to the tactical view?

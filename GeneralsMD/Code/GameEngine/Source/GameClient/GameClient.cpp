@@ -32,6 +32,8 @@
 #include <cstdio>
 #include "PreRTS.h"  // This must go first in EVERY cpp file in the GameEngine
 #include "GameClient/GameClient.h"
+#include "GameClient/CameraFollow.h"
+#include "GameClient/CameraFollowContextImpl.h"
 
 // USER INCLUDES //////////////////////////////////////////////////////////////
 #include "Common/ActionManager.h"
@@ -580,6 +582,13 @@ void GameClient::update() {
         } else {
             TheInGameUI->setCameraTrackingDrawable(FALSE);
         }
+    }
+
+    // The follow key's follow (F) ends once its unit is deselected or dies.
+    {
+        CameraFollowContextImpl cameraFollowContext;
+        CameraFollow cameraFollow(cameraFollowContext);
+        cameraFollow.update();
     }
 
     if (m_intro != nullptr) {
