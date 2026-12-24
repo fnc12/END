@@ -9,6 +9,8 @@
 #include "map_file_row.h"
 #include "map_info_row.h"
 #include "map_ini_row.h"
+#include "map_rule_row.h"
+#include "map_slot_row.h"
 #include "map_string_row.h"
 #include "predefined_initial_row.h"
 #include "trigger_category_row.h"
@@ -37,6 +39,11 @@ namespace end_map {
         std::vector<TriggerRow> triggers;
 
         std::vector<PredefinedInitialRow> predefinedInitials;
+
+        // Format version 3 and above (FormatVersionRule::slotRulesVersion): a map of before has neither.
+        std::vector<MapSlotRow> mapSlots;
+
+        std::vector<MapRuleRow> mapRules;
 
         bool operator==(const MapContent&) const = default;
     };

@@ -505,6 +505,8 @@ name, user Maps folder and map list code stay valid; the folder holds nothing el
 | `map_files` | name, bytes: the lobby preview image, `readme.txt`, `assetusage.txt`; (17/12/2026) the map's own W3D animation clips, `art/w3d/<clip>.w3d` (see below) | the `.tga`, `readme.txt`, `assetusage.txt` |
 | `trigger_categories`, `trigger_variables`, `triggers` | the trigger set: categories in order; variables (name, type, initial value as text); triggers (name, category, order, flags, canonical text, section 6) | |
 | `predefined_initials` | the start values of predefined variables that differ from their engine default (8.5) | |
+| `map_slots` (version 3) | (24/12/2026) the map's slot rules, one row per lobby slot (see below) | |
+| `map_rules` (version 3) | (24/12/2026) the map's rules as a whole, key and value (see below) | |
 
 No row holds a timestamp, a path of the machine that wrote it, or anything else that is not
 map content.
@@ -530,7 +532,7 @@ header's `PRAGMA user_version`) is the oldest END format that can play the map, 
 byte for byte, and their cache keys unchanged), 2 for a map with clips in `art/w3d/` or an `ExtendModule` line in
 its map.ini or solo.ini. The editor and the converter write that number (`MapAnimationFiles::addTo`, the
 converter's last step); the checker refuses a map whose number is not its content's. A build reads 1 to
-`Format::version` (2 now); a header above that is `unsupportedVersion`, and one whose `map_info` says another
+`Format::version` (3 now); a header above that is `unsupportedVersion`, and one whose `map_info` says another
 number is `badValue`. The game's map list keeps such a map (`MapCache::newerEndMaps`) and shows it in grey as
 "<folder> - needs a newer END" (Russian "нужна новая версия END"); OK does nothing for it, and it is never loaded
 or offered to a lobby. Builds of before (0.1.5) cannot read this number: they leave a map with clips out of the
@@ -541,6 +543,21 @@ carries it after EA's fields (`'ENDB'` and 32 characters, the message size uncha
 joiner without the same build with EA's CRC mismatch answer, which a build of before shows as such; the host's
 game options carry `EV=<build>` (builds of before skip the key), and a joiner refuses a host whose `EV` is
 missing or another. Skirmish games and replays have no `EV`, so their options and CRCs are as before.
+
+**Slot rules and map rules** (24/12/2026). A map may say which lobby slots it has and what each may be, and how it
+is won; a map without them plays as always. `map_slots` has one row per slot (positions 0.. without gaps, at most 8,
+the lobby shows exactly these): `controller` (`human`, `computer`, `map`: a computer player that the map's triggers
+drive, without a skirmish brain, or `any`: open, closed, a human or a skirmish computer as always) and
+`controller_locked`; `factions` (PlayerTemplate names separated by `;`, `""` the usual list) and `faction_hidden`;
+`difficulty` (`easy`, `medium`, `hard` or `""`) and `difficulty_locked`; `start_positions` (`1;2`, `""` any, `none`);
+`teams` (`1;2`, `""` any); `starting_objects` (`faction`, as always, or `none`). `map_rules` has `victory` = `engine`
+(as always) or `triggers`. `end_map::SlotRulesChecker` refuses values outside these, lists out of order, a human slot
+with a difficulty, no slot a human may take, two slots that must take the same start position, and every slot in one
+team with the engine's victory; what needs the terrain (enough start positions) is the map list's to check. The two
+tables are in the canonical stream (7.3) after `predefined_initials`, only in version 3 and above, so every map of
+before keeps its bytes and identity. A map with either is format version 3 (first released in END 0.1.7). This
+version of the library only stores and checks them; the map list, the lobbies and the game start read them in later
+steps.
 
 **Untrusted input.** A map file comes from other players over the network. The engine opens it
 read-only from memory: the bytes are read through `TheFileSystem` (so it works for loose files

@@ -5,6 +5,7 @@
 #include "end_map/game.h"
 #include "end_map/map_asset_file_name.h"
 #include "end_map/map_file_names.h"
+#include "end_map/slot_rules_checker.h"
 #include "end_map/utf8_text.h"
 #include "end_map/w3d_animation_file_checker.h"
 
@@ -153,6 +154,7 @@ namespace end_map {
                 }
             }
         }
-        return std::nullopt;
+        const SlotRulesChecker slotRulesChecker;
+        return slotRulesChecker.check(mapContent);
     }
 }

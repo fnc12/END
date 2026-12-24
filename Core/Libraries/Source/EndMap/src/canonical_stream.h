@@ -4,6 +4,7 @@
 // handed piece by piece to a sink with add(std::string_view), so it is never built in memory.
 
 #include "canonical_value_tag.h"
+#include "end_map/format_version_rule.h"
 #include "end_map/map_content.h"
 
 #include <array>
@@ -78,6 +79,30 @@ namespace end_map {
                 writeInteger(sink, predefinedInitialRow.position);
                 writeText(sink, predefinedInitialRow.variable);
                 writeText(sink, predefinedInitialRow.value);
+            }
+
+            // Only in format version 3 and above, so the content of every map of before is the same stream as before.
+            if (mapContent.mapInfo.formatVersion < FormatVersionRule::slotRulesVersion) {
+                return;
+            }
+            writeTable(sink, "map_slots", mapContent.mapSlots.size());
+            for (const auto& mapSlotRow: mapContent.mapSlots) {
+                writeInteger(sink, mapSlotRow.position);
+                writeText(sink, mapSlotRow.controller);
+                writeInteger(sink, mapSlotRow.controllerLocked ? 1 : 0);
+                writeText(sink, mapSlotRow.factions);
+                writeInteger(sink, mapSlotRow.factionHidden ? 1 : 0);
+                writeText(sink, mapSlotRow.difficulty);
+                writeInteger(sink, mapSlotRow.difficultyLocked ? 1 : 0);
+                writeText(sink, mapSlotRow.startPositions);
+                writeText(sink, mapSlotRow.teams);
+                writeText(sink, mapSlotRow.startingObjects);
+            }
+
+            writeTable(sink, "map_rules", mapContent.mapRules.size());
+            for (const auto& mapRuleRow: mapContent.mapRules) {
+                writeText(sink, mapRuleRow.key);
+                writeText(sink, mapRuleRow.value);
             }
         }
 
