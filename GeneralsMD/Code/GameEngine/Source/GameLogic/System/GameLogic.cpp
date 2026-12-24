@@ -2060,7 +2060,9 @@ void GameLogic::tryStartNewGame(Bool loadingSaveGame) {
             Team* team = nullptr;
             if (startPosition >= 0 && TheTeamFactory->findTeam(originalOwner) == nullptr) {
                 team = startPositionTeam(startPosition);
-                TestMap::noteStartPositionObject(team);
+                if (TestMap* testMap = TheGameEngine != nullptr ? TheGameEngine->getTestMap() : nullptr) {
+                    testMap->noteStartPositionObject(team);
+                }
                 if (team == nullptr) {
                     continue;
                 }
@@ -5157,7 +5159,8 @@ void GameLogic::prepareLogicForObjectLoad() {
     // since we're going to load that data from the save game file we will destroy any of
     // those bridge objects and tower objects so that we can create them from the save data
     //
-    Object *obj, *next;
+    Object* obj;
+    Object* next;
     for (obj = getFirstObject(); obj; obj = next) {
 
         // get next

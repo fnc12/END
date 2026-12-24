@@ -41,7 +41,6 @@
 #include "Common/MapListReport.h"
 #include "Common/BotRoomConfiguration.h"
 #include "Common/LanTest.h"
-#include "Common/TestMap.h"
 #include "Common/UpdateCheck.h"
 #include "GameNetwork/OnlineRelay.h"
 #include "Common/version.h"
@@ -1099,7 +1098,7 @@ Int parseLooseWins(char* args[], int num) {
 // already runs, so it is a second instance.
 Int parseTestMap(char* args[], int num) {
     if (num > 1) {
-        TestMap::s_settings.map = args[1];
+        TheWritableGlobalData->m_commandLineData.testMapSettings.map = args[1];
         TheWritableGlobalData->m_shellMapOn = FALSE;
         TheWritableGlobalData->m_playIntro = FALSE;
         TheWritableGlobalData->m_playSizzle = FALSE;
@@ -1111,7 +1110,7 @@ Int parseTestMap(char* args[], int num) {
 
 Int parseTestMapFaction(char* args[], int num) {
     if (num > 1) {
-        TestMap::s_settings.faction = args[1];
+        TheWritableGlobalData->m_commandLineData.testMapSettings.faction = args[1];
         return 2;
     }
     return 1;
@@ -1119,7 +1118,7 @@ Int parseTestMapFaction(char* args[], int num) {
 
 Int parseTestMapAI(char* args[], int num) {
     if (num > 1) {
-        TestMap::s_settings.aiCount = atoi(args[1]);
+        TheWritableGlobalData->m_commandLineData.testMapSettings.aiCount = atoi(args[1]);
         return 2;
     }
     return 1;
@@ -1128,12 +1127,13 @@ Int parseTestMapAI(char* args[], int num) {
 Int parseTestMapAIDifficulty(char* args[], int num) {
     if (num > 1) {
         const AsciiString difficulty = args[1];
+        TestMapSettings& testMapSettings = TheWritableGlobalData->m_commandLineData.testMapSettings;
         if (difficulty.compareNoCase("easy") == 0) {
-            TestMap::s_settings.aiDifficulty = 0;
+            testMapSettings.aiDifficulty = 0;
         } else if (difficulty.compareNoCase("hard") == 0 || difficulty.compareNoCase("brutal") == 0) {
-            TestMap::s_settings.aiDifficulty = 2;
+            testMapSettings.aiDifficulty = 2;
         } else {
-            TestMap::s_settings.aiDifficulty = 1;
+            testMapSettings.aiDifficulty = 1;
         }
         return 2;
     }
@@ -1142,7 +1142,7 @@ Int parseTestMapAIDifficulty(char* args[], int num) {
 
 Int parseTestMapStart(char* args[], int num) {
     if (num > 1) {
-        TestMap::s_settings.startPosition = atoi(args[1]);
+        TheWritableGlobalData->m_commandLineData.testMapSettings.startPosition = atoi(args[1]);
         return 2;
     }
     return 1;
@@ -1150,7 +1150,7 @@ Int parseTestMapStart(char* args[], int num) {
 
 Int parseTestMapColor(char* args[], int num) {
     if (num > 1) {
-        TestMap::s_settings.color = atoi(args[1]);
+        TheWritableGlobalData->m_commandLineData.testMapSettings.color = atoi(args[1]);
         return 2;
     }
     return 1;
@@ -1158,7 +1158,7 @@ Int parseTestMapColor(char* args[], int num) {
 
 Int parseTestMapSeed(char* args[], int num) {
     if (num > 1) {
-        TestMap::s_settings.seed = atoi(args[1]);
+        TheWritableGlobalData->m_commandLineData.testMapSettings.seed = atoi(args[1]);
         return 2;
     }
     return 1;
@@ -1167,7 +1167,7 @@ Int parseTestMapSeed(char* args[], int num) {
 // -testMapObject <template> (Common/TestMap.h)
 Int parseTestMapObject(char* args[], int num) {
     if (num > 1) {
-        TestMap::s_settings.reportObject = args[1];
+        TheWritableGlobalData->m_commandLineData.testMapSettings.reportObject = args[1];
         return 2;
     }
     return 1;
@@ -1236,7 +1236,7 @@ Int parseLogicProfile(char* args[], int num) {
 // -testMapCells <x,y;x,y;...> (Common/TestMap.h)
 Int parseTestMapCells(char* args[], int num) {
     if (num > 1) {
-        TestMap::s_settings.cells = args[1];
+        TheWritableGlobalData->m_commandLineData.testMapSettings.cells = args[1];
         return 2;
     }
     return 1;
@@ -1245,7 +1245,7 @@ Int parseTestMapCells(char* args[], int num) {
 // -testMapListObjects <template;template;...> (Common/TestMap.h)
 Int parseTestMapListObjects(char* args[], int num) {
     if (num > 1) {
-        TestMap::s_settings.listObjects = args[1];
+        TheWritableGlobalData->m_commandLineData.testMapSettings.listObjects = args[1];
         return 2;
     }
     return 1;
@@ -1254,7 +1254,7 @@ Int parseTestMapListObjects(char* args[], int num) {
 // -testMapRallyPoint <name,x,y,frame> (Common/TestMap.h)
 Int parseTestMapRallyPoint(char* args[], int num) {
     if (num > 1) {
-        TestMap::s_settings.rallyPoint = args[1];
+        TheWritableGlobalData->m_commandLineData.testMapSettings.rallyPoint = args[1];
         return 2;
     }
     return 1;
@@ -1263,7 +1263,7 @@ Int parseTestMapRallyPoint(char* args[], int num) {
 // -testMapBuild <name,button,frame;...> (Common/TestMap.h)
 Int parseTestMapBuild(char* args[], int num) {
     if (num > 1) {
-        TestMap::s_settings.build = args[1];
+        TheWritableGlobalData->m_commandLineData.testMapSettings.build = args[1];
         return 2;
     }
     return 1;
@@ -1272,7 +1272,7 @@ Int parseTestMapBuild(char* args[], int num) {
 // -testMapLookAt <name,frame;...> (Common/TestMap.h)
 Int parseTestMapLookAt(char* args[], int num) {
     if (num > 1) {
-        TestMap::s_settings.lookAt = args[1];
+        TheWritableGlobalData->m_commandLineData.testMapSettings.lookAt = args[1];
         return 2;
     }
     return 1;
@@ -1321,39 +1321,39 @@ Int parseTestMapSetting(char* args[], int num, AsciiString& setting) {
 }
 
 Int parseTestMapAIFaction(char* args[], int num) {
-    return parseTestMapSetting(args, num, TestMap::s_settings.aiFactions);
+    return parseTestMapSetting(args, num, TheWritableGlobalData->m_commandLineData.testMapSettings.aiFactions);
 }
 
 Int parseTestMapAIStart(char* args[], int num) {
-    return parseTestMapSetting(args, num, TestMap::s_settings.aiStarts);
+    return parseTestMapSetting(args, num, TheWritableGlobalData->m_commandLineData.testMapSettings.aiStarts);
 }
 
 Int parseTestMapAttack(char* args[], int num) {
-    return parseTestMapSetting(args, num, TestMap::s_settings.attack);
+    return parseTestMapSetting(args, num, TheWritableGlobalData->m_commandLineData.testMapSettings.attack);
 }
 
 Int parseTestMapAttackGround(char* args[], int num) {
-    return parseTestMapSetting(args, num, TestMap::s_settings.attackGround);
+    return parseTestMapSetting(args, num, TheWritableGlobalData->m_commandLineData.testMapSettings.attackGround);
 }
 
 Int parseTestMapShots(char* args[], int num) {
-    return parseTestMapSetting(args, num, TestMap::s_settings.shots);
+    return parseTestMapSetting(args, num, TheWritableGlobalData->m_commandLineData.testMapSettings.shots);
 }
 
 // -testMapProjectiles <template;...> (Common/TestMap.h).
 Int parseTestMapProjectiles(char* args[], int num) {
-    return parseTestMapSetting(args, num, TestMap::s_settings.projectiles);
+    return parseTestMapSetting(args, num, TheWritableGlobalData->m_commandLineData.testMapSettings.projectiles);
 }
 
 // -testMapFirstMap <map> (Common/TestMap.h).
 Int parseTestMapFirstMap(char* args[], int num) {
-    return parseTestMapSetting(args, num, TestMap::s_settings.firstMap);
+    return parseTestMapSetting(args, num, TheWritableGlobalData->m_commandLineData.testMapSettings.firstMap);
 }
 
 // -testMapTrackObjects <frames> (Common/TestMap.h).
 Int parseTestMapTrackObjects(char* args[], int num) {
     if (num > 1) {
-        TestMap::s_settings.trackObjectsFrames = atoi(args[1]);
+        TheWritableGlobalData->m_commandLineData.testMapSettings.trackObjectsFrames = atoi(args[1]);
         return 2;
     }
     return 1;
@@ -1361,12 +1361,12 @@ Int parseTestMapTrackObjects(char* args[], int num) {
 
 // -testMapCrcLog <first>-<last> and -testMapCrcTrace <frame> (Common/TestMap.h).
 Int parseTestMapCrcLog(char* args[], int num) {
-    return parseTestMapSetting(args, num, TestMap::s_settings.crcLog);
+    return parseTestMapSetting(args, num, TheWritableGlobalData->m_commandLineData.testMapSettings.crcLog);
 }
 
 Int parseTestMapCrcTrace(char* args[], int num) {
     if (num > 1) {
-        TestMap::s_settings.crcTraceFrame = atoi(args[1]);
+        TheWritableGlobalData->m_commandLineData.testMapSettings.crcTraceFrame = atoi(args[1]);
         return 2;
     }
     return 1;
@@ -1375,7 +1375,7 @@ Int parseTestMapCrcTrace(char* args[], int num) {
 // -testMapSelect, -testMapMove, -testMapAudioLog (Common/TestMap.h).
 Int parseTestMapSelect(char* args[], int num) {
     if (num > 1) {
-        TestMap::s_settings.select = args[1];
+        TheWritableGlobalData->m_commandLineData.testMapSettings.select = args[1];
         return 2;
     }
     return 1;
@@ -1383,7 +1383,7 @@ Int parseTestMapSelect(char* args[], int num) {
 
 Int parseTestMapMove(char* args[], int num) {
     if (num > 1) {
-        TestMap::s_settings.move = args[1];
+        TheWritableGlobalData->m_commandLineData.testMapSettings.move = args[1];
         return 2;
     }
     return 1;
@@ -1391,30 +1391,30 @@ Int parseTestMapMove(char* args[], int num) {
 
 Int parseTestMapAgent(char* args[], int num) {
     if (num > 1) {
-        TestMap::s_settings.agentFrames = atoi(args[1]);
+        TheWritableGlobalData->m_commandLineData.testMapSettings.agentFrames = atoi(args[1]);
         return 2;
     }
     return 1;
 }
 
 Int parseTestMapAgentCounters(char* args[], int num) {
-    return parseTestMapSetting(args, num, TestMap::s_settings.agentCounters);
+    return parseTestMapSetting(args, num, TheWritableGlobalData->m_commandLineData.testMapSettings.agentCounters);
 }
 
 Int parseTestMapAudioLog(char*[], int) {
-    TestMap::s_settings.audioLog = TRUE;
+    TheWritableGlobalData->m_commandLineData.testMapSettings.audioLog = TRUE;
     return 1;
 }
 
 // -testMapKill <name,DEATH_TYPE,frame;...> (Common/TestMap.h)
 Int parseTestMapKill(char* args[], int num) {
-    return parseTestMapSetting(args, num, TestMap::s_settings.kill);
+    return parseTestMapSetting(args, num, TheWritableGlobalData->m_commandLineData.testMapSettings.kill);
 }
 
 // -testMapCameraAt <x,y,frame[,zoom];...> (Common/TestMap.h)
 Int parseTestMapCameraAt(char* args[], int num) {
     if (num > 1) {
-        TestMap::s_settings.cameraAt = args[1];
+        TheWritableGlobalData->m_commandLineData.testMapSettings.cameraAt = args[1];
         return 2;
     }
     return 1;
@@ -1422,20 +1422,20 @@ Int parseTestMapCameraAt(char* args[], int num) {
 
 // -testMapRoads: the drawn road segments (Common/TestMap.h).
 Int parseTestMapRoads(char*[], int) {
-    TestMap::s_settings.roads = TRUE;
+    TheWritableGlobalData->m_commandLineData.testMapSettings.roads = TRUE;
     return 1;
 }
 
 // -testMapMusicScripts: the music scripts after the run (Common/TestMap.h).
 Int parseTestMapMusicScripts(char*[], int) {
-    TestMap::s_settings.musicScripts = TRUE;
+    TheWritableGlobalData->m_commandLineData.testMapSettings.musicScripts = TRUE;
     return 1;
 }
 
 // -testMapThen <map> (Common/TestMap.h).
 Int parseTestMapThen(char* args[], int num) {
     if (num > 1) {
-        TestMap::s_settings.thenMap = args[1];
+        TheWritableGlobalData->m_commandLineData.testMapSettings.thenMap = args[1];
         return 2;
     }
     return 1;
@@ -1444,7 +1444,7 @@ Int parseTestMapThen(char* args[], int num) {
 // -testMapAnimations <skeleton.clip;...> (Common/TestMap.h).
 Int parseTestMapAnimations(char* args[], int num) {
     if (num > 1) {
-        TestMap::s_settings.animations = args[1];
+        TheWritableGlobalData->m_commandLineData.testMapSettings.animations = args[1];
         return 2;
     }
     return 1;
@@ -1452,14 +1452,14 @@ Int parseTestMapAnimations(char* args[], int num) {
 
 // -testMapRealTime: headless frames at the game's speed (Common/TestMap.h).
 Int parseTestMapRealTime(char*[], int) {
-    TestMap::s_settings.realTime = TRUE;
+    TheWritableGlobalData->m_commandLineData.testMapSettings.realTime = TRUE;
     return 1;
 }
 
 // -testMapSaveFrame <frame> (Common/TestMap.h)
 Int parseTestMapSaveFrame(char* args[], int num) {
     if (num > 1) {
-        TestMap::s_settings.saveFrame = atoi(args[1]);
+        TheWritableGlobalData->m_commandLineData.testMapSettings.saveFrame = atoi(args[1]);
         return 2;
     }
     return 1;
@@ -1481,7 +1481,7 @@ Int parseShellClicks(char* args[], int num) {
 // -testMapLoadFile <save> (Common/TestMap.h)
 Int parseTestMapLoadFile(char* args[], int num) {
     if (num > 1) {
-        TestMap::s_settings.loadFile = args[1];
+        TheWritableGlobalData->m_commandLineData.testMapSettings.loadFile = args[1];
         return 2;
     }
     return 1;
@@ -1489,7 +1489,7 @@ Int parseTestMapLoadFile(char* args[], int num) {
 
 Int parseTestMapFrames(char* args[], int num) {
     if (num > 1) {
-        TestMap::s_settings.frames = atoi(args[1]);
+        TheWritableGlobalData->m_commandLineData.testMapSettings.frames = atoi(args[1]);
         return 2;
     }
     return 1;

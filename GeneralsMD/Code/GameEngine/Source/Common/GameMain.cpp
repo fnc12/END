@@ -42,9 +42,9 @@
  * This is the entry point for the game system.
  */
 Int GameMain() {
-    // END @refactor fnc12 07/12/2026 The engine's Int, a name without an abbreviation.
+    // The engine's Int, a name without an abbreviation.
     Int exitCode = 0;
-    // END @feature fnc12 15/12/2026 -listMaps: the map dialog's lists from an engine that makes only the file
+    // -listMaps: the map dialog's lists from an engine that makes only the file
     // systems and the game's strings (Common/MapListReport.h).
     if (MapListReport::isRequested()) {
         TheGameEngine = CreateGameEngine();
@@ -65,27 +65,28 @@ Int GameMain() {
         exitCode =
             ReplaySimulation::simulateReplays(TheGlobalData->m_simulateReplays, TheGlobalData->m_simulateReplayJobs);
     }
-    // END @feature fnc12 27/11/2026 -headless -testMap: load the map, run its frames and exit.
-    // END @feature fnc12 07/12/2026 -headless -lanTest: a LAN game without a window (Common/LanTest.h).
+    // -headless -testMap: load the map, run its frames and exit.
+    // -headless -lanTest: a LAN game without a window (Common/LanTest.h).
     else if (TheGlobalData->m_headless && TheLanTest.isRequested()) {
         exitCode = TheLanTest.runHeadless();
     }
-    // END @bugfix fnc12 09/12/2026 -headless -lanNamesCheck: long names through the game options (Common/LanNamesCheck.h).
+    // -headless -lanNamesCheck: long names through the game options (Common/LanNamesCheck.h).
     else if (TheGlobalData->m_headless && TheLanNamesCheck.requested) {
         exitCode = TheLanNamesCheck.run();
     }
-    // END @feature fnc12 07/12/2026 -headless -campaignTest: a campaign's missions in one process (Common/CampaignTest.h).
+    // -headless -campaignTest: a campaign's missions in one process (Common/CampaignTest.h).
     else if (TheGlobalData->m_headless && TheCampaignTest.isRequested()) {
         exitCode = TheCampaignTest.runHeadless();
-    } else if (TheGlobalData->m_headless && TestMap::isRequested()) {
-        exitCode = TestMap::runHeadless();
+    } else if (TestMap* testMap = TheGameEngine->getTestMap();
+               TheGlobalData->m_headless && testMap != nullptr && testMap->isRequested()) {
+        exitCode = testMap->runHeadless();
     } else {
-        // END @refactor fnc12 09/12/2026 Style: a comment that says what runs.
+        // Style: a comment that says what runs.
         // The game itself, until the player quits.
         TheGameEngine->execute();
     }
 
-    // END @feature fnc12 07/12/2026 The frame hitch log's summary of the run (Common/FrameHitchLog.h).
+    // The frame hitch log's summary of the run (Common/FrameHitchLog.h).
     TheFrameHitchLog.close();
 
     // since execute() returned, we are exiting the game

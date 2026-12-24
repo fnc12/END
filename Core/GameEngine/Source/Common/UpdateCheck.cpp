@@ -16,13 +16,14 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// END @feature fnc12 15/12/2026 END's check for a newer version (Common/UpdateCheck.h).
+// END's check for a newer version (Common/UpdateCheck.h).
 
 #include "PreRTS.h"  // This must go first in EVERY cpp file in the GameEngine
 
 #include "Common/UpdateCheck.h"
 
 #include "Common/CampaignTest.h"
+#include "Common/GameEngine.h"
 #include "Common/GlobalData.h"
 #include "Common/LanTest.h"
 #include "Common/OptionPreferences.h"
@@ -110,7 +111,9 @@ std::string_view UpdateCheck::offReason() const {
     if (TheGlobalData != nullptr && TheGlobalData->m_headless) {
         return "headless";
     }
-    if (scriptedRun || TestMap::isRequested() || TheLanTest.isRequested() || TheCampaignTest.isRequested()) {
+    const TestMap* testMap = TheGameEngine != nullptr ? TheGameEngine->getTestMap() : nullptr;
+    const Bool testMapRequested = testMap != nullptr && testMap->isRequested();
+    if (scriptedRun || testMapRequested || TheLanTest.isRequested() || TheCampaignTest.isRequested()) {
         return "test run";
     }
     if (TheGlobalData != nullptr && !TheGlobalData->m_simulateReplays.empty()) {

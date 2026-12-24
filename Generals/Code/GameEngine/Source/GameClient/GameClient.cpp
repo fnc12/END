@@ -499,9 +499,9 @@ void GameClient::update() {
             } else if (TheGlobalData->m_loadReplayGame.isNotEmpty()) {
                 TheRecorder->loadQueuedReplay();
             }
-            // END @feature fnc12 27/11/2026 -testMap: the map starts right after the intro.
-            else if (TestMap::isRequested()) {
-                TestMap::startQueued();
+            // -testMap: the map starts right after the intro.
+            else if (TestMap* testMap = TheGameEngine->getTestMap(); testMap != nullptr && testMap->isRequested()) {
+                testMap->startQueued();
             }
         }
     }

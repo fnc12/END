@@ -288,6 +288,10 @@ GameEngine::~GameEngine() {
 #endif
 }
 
+TestMap* GameEngine::getTestMap() const {
+    return this->testMap.get();
+}
+
 //-------------------------------------------------------------------------------------------------
 Bool GameEngine::isTimeFrozen() {
     // TheSuperHackers @fix The time can no longer be frozen in Network games. It would disconnect the player.
@@ -329,7 +333,7 @@ Bool GameEngine::isGameHalted() {
  * Initialize the game engine by initializing the GameLogic and GameClient.
  */
 void GameEngine::init() {
-    // GeneralsX @feature BenderAI 18/02/2026 Add diagnostic logging for engine initialization
+    // Add diagnostic logging for engine initialization
     fprintf(stderr, "INFO: GameEngine::init() - Starting initialization\n");
 
     try {
@@ -376,7 +380,7 @@ void GameEngine::init() {
                       createArchiveFileSystem(),
                       nullptr);  // this MUST come after TheLocalFileSystem creation
 
-        // GeneralsX @feature BenderAI 18/02/2026 Add asset loading diagnostics
+        // Add asset loading diagnostics
         fprintf(stderr, "INFO: GameEngine::init() - ArchiveFileSystem initialized\n");
 
         // Mods must be mounted before GameData.ini is loaded, or the mod's GameData.ini is ignored.
@@ -395,7 +399,7 @@ void GameEngine::init() {
         TheWritableGlobalData->parseCustomDefinition();
         fprintf(stderr, "INFO: GameEngine::init() - TheWritableGlobalData parseCustomDefinition complete\n");
 
-        // GeneralsX @feature felipebraz 08/06/2026 Auto-create SagePatch.ini in user data dir with defaults.
+        // Auto-create SagePatch.ini in user data dir with defaults.
         {
             static const char* const USER_GAME_DATA_INI_PATH = "Data\\INI\\GameData.ini";
 
@@ -405,31 +409,30 @@ void GameEngine::init() {
             if (!TheLocalFileSystem->doesFileExist(sagePatchPath.str())) {
                 FILE* f = fopen(sagePatchPath.str(), "w");
                 if (f) {
-                    fprintf(
-                        f,
-                        "; -----------------------------------------------------------------------------\n"
-                        "; SagePatch - Casual QoL overrides for GeneralsX\n"
-                        ";\n"
-                        "; Loaded by the engine after the BIG-archived Data/INI/GameData.ini, so values here\n"
-                        "; override (not append to) the originals. A loose Data/INI/GameData.ini that you author\n"
-                        "; yourself is applied after this file and therefore still wins over it.\n"
-                        "; -----------------------------------------------------------------------------\n"
-                        "\n"
-                        "GameData\n"
-                        "  ; Slightly higher than vanilla (310); further out without seeing past the map border.\n"
-                        "  MaxCameraHeight = 350.0\n"
-                        "  ; Slightly lower than vanilla (120) so casual zoom-in feels useful.\n"
-                        "  MinCameraHeight = 100.0\n"
-                        "  ; Still soft-disabled so the user can push past max without a hard clamp.\n"
-                        "  EnforceMaxCameraHeight = No\n"
-                        "  ; Keyboard scroll - vanilla 0.5 is sluggish, double it.\n"
-                        "  KeyboardScrollSpeedFactor = 1.0\n"
-                        "  ; ~5%% more terrain drawn at max zoom to fix terrain pop-in.\n"
-                        "  TerrainDrawDistanceScale = 1.05\n"
-                        // GeneralsX @tweak felipebraz 20/06/2026 Default render FPS limit to 60 FPS in SagePatch.ini
-                        "  UseFPSLimit = Yes\n"
-                        "  FramesPerSecondLimit = 60\n"
-                        "End\n");
+                    fprintf(f,
+                            "; -----------------------------------------------------------------------------\n"
+                            "; SagePatch - Casual QoL overrides for GeneralsX\n"
+                            ";\n"
+                            "; Loaded by the engine after the BIG-archived Data/INI/GameData.ini, so values here\n"
+                            "; override (not append to) the originals. A loose Data/INI/GameData.ini that you author\n"
+                            "; yourself is applied after this file and therefore still wins over it.\n"
+                            "; -----------------------------------------------------------------------------\n"
+                            "\n"
+                            "GameData\n"
+                            "  ; Slightly higher than vanilla (310); further out without seeing past the map border.\n"
+                            "  MaxCameraHeight = 350.0\n"
+                            "  ; Slightly lower than vanilla (120) so casual zoom-in feels useful.\n"
+                            "  MinCameraHeight = 100.0\n"
+                            "  ; Still soft-disabled so the user can push past max without a hard clamp.\n"
+                            "  EnforceMaxCameraHeight = No\n"
+                            "  ; Keyboard scroll - vanilla 0.5 is sluggish, double it.\n"
+                            "  KeyboardScrollSpeedFactor = 1.0\n"
+                            "  ; ~5%% more terrain drawn at max zoom to fix terrain pop-in.\n"
+                            "  TerrainDrawDistanceScale = 1.05\n"
+                            // Default render FPS limit to 60 FPS in SagePatch.ini
+                            "  UseFPSLimit = Yes\n"
+                            "  FramesPerSecondLimit = 60\n"
+                            "End\n");
                     fclose(f);
                 }
             }
@@ -465,7 +468,7 @@ void GameEngine::init() {
 
                 ini.load(sagePatchPath, INI_LOAD_OVERWRITE, nullptr);
 
-                // GeneralsX @bugfix kumait 13/08/2026 SagePatch defaults must not clobber a user-authored
+                // SagePatch defaults must not clobber a user-authored
                 // Data/INI/GameData.ini. That loose file shadows the BIG-archived one when the engine loads
                 // GameData above, so replaying it here restores user precedence over SagePatch. Installs
                 // without a loose GameData.ini are unaffected, and the archived original is never reloaded.
@@ -585,7 +588,7 @@ void GameEngine::init() {
                       &xferCRC,
                       "Data\\INI\\Default\\FXList",
                       "Data\\INI\\FXList");
-        // GeneralsX @feature fbraz3 08/10/2026 Load dynamic light pulses for explosions & superweapons without altering multiplayer CRC
+        // Load dynamic light pulses for explosions & superweapons without altering multiplayer CRC
         if (TheFileSystem && TheFileSystem->doesFileExist("Data\\INI\\FXListGeneralsX.ini")) {
             try {
                 INI iniGeneralsX;
@@ -716,7 +719,7 @@ void GameEngine::init() {
         TheSubsystemList->postProcessLoadAll();
         TheNameKeyGenerator->reportNameKeys("init");
 
-        // GeneralsX @bugfix Copilot 11/05/2026 Prevent uncapped render when FPS limiter is enabled but no valid limit value was loaded.
+        // Prevent uncapped render when FPS limiter is enabled but no valid limit value was loaded.
         if (TheGlobalData->m_useFpsLimit && TheGlobalData->m_framesPerSecondLimit <= 0) {
             TheWritableGlobalData->m_framesPerSecondLimit = BaseFps;
         }
@@ -750,7 +753,7 @@ void GameEngine::init() {
             m_quitting = TRUE;
         }
 
-        // GeneralsX @bugfix elmeriniemela 17/10/2026 Do not start the shell map during the intro.
+        // Do not start the shell map during the intro.
         // The main menu is not pushed here, as in the original code. MainMenuInit() calls
         // showShellMap(TRUE), which would start the shell map (and its music and sounds)
         // while the intro movies are still playing. GameClient::update() starts the shell map
@@ -779,19 +782,21 @@ void GameEngine::init() {
             }
         }
 
-        // END @feature fnc12 27/11/2026 -testMap starts its map once the client runs: no shell map.
-        if (TestMap::isRequested()) {
+        // -testMap starts its map once the client runs: no shell map.
+        if (const TestMapSettings& testMapSettings = TheGlobalData->m_commandLineData.testMapSettings;
+            testMapSettings.map.isNotEmpty()) {
+            this->testMap = std::make_unique<TestMap>(testMapSettings);
             TheWritableGlobalData->m_shellMapOn = FALSE;
         }
 
         //
         if (TheMapCache && TheGlobalData->m_shellMapOn) {
-            // GeneralsX @bugfix felipebraz 06/11/2026 Use findMap to handle mixed/normalized path separators on macOS/Linux (Issue #372).
+            // Use findMap to handle mixed/normalized path separators on macOS/Linux (Issue #372).
             const MapMetaData* shellMapData = TheMapCache->findMap(TheGlobalData->m_shellMapName);
             if (shellMapData == nullptr) {
                 TheWritableGlobalData->m_shellMapOn = FALSE;
             } else {
-                // GeneralsX @bugfix felipebraz 07/11/2026 Ensure shell map name aligns with the resolved local file path.
+                // Ensure shell map name aligns with the resolved local file path.
                 TheWritableGlobalData->m_shellMapName = shellMapData->m_fileName;
             }
         }
@@ -954,7 +959,7 @@ void GameEngine::update() {
     }
 }
 
-// END @feature fnc12 07/12/2026 A headless network game (-lanTest): the client is not drawn (as in the
+// A headless network game (-lanTest): the client is not drawn (as in the
 // headless replay and -testMap runs), the messages go to the network and the logic runs when the network
 // has the next frame's commands of every player.
 Bool GameEngine::updateHeadlessNetworkGame() {
@@ -1038,7 +1043,7 @@ void GameEngine::execute() {
 
             TheFramePacer->update();
 
-            // GeneralsX @bugfix MrMeeseeks 17/06/2026 Remove double-present call to fix uncapped FPS and game running too fast (matches Zero Hour / GeneralsMD)
+            // Remove double-present call to fix uncapped FPS and game running too fast (matches Zero Hour / GeneralsMD)
             // NOTE: TheDisplay->draw() is called via TheGameClient->UPDATE() above.
             // GameClient::update() dispatches TheDisplay->DRAW() each frame.
             // Do NOT add an extra draw() call here - it would double-present per frame.
@@ -1253,7 +1258,7 @@ void updateTGAtoDDS() {
 
     fp->close();
 
-    // END @build fnc12 26/11/2026 Same as Zero Hour: the nvdxt batch is Windows-only,
+    // Same as Zero Hour: the nvdxt batch is Windows-only,
     // and iOS has no system() at all.
 #ifdef _WIN32
     system(CONVERT_EXEC1);

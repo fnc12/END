@@ -36,6 +36,7 @@ add_executable(z_engine_tests
     map_ini_layer_tests.cpp
     object_definition_rule_tests.cpp
     save_file_type_tests.cpp
+    test_map_tests.cpp
     pathfind_request_queue_tests.cpp
     pathfind_zone_manager_tests.cpp
     xfer_load_block_tests.cpp

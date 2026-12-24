@@ -50,7 +50,7 @@
 #include "Common/GameLOD.h"
 #include "Common/GameState.h"
 
-// GeneralsX @feature Meeseeks 28/08/2026 Deep CRC platform headers for system telemetry
+// Deep CRC platform headers for system telemetry
 #if DEEP_CRC_TO_MEMORY
 #if defined(_WIN32)
 #include <windows.h>
@@ -215,7 +215,7 @@ void setFPMode() {
 // anything as long as it is consistent, really, but this
 // is in the (vain?) hope of any slight speed boost.
 //
-// GeneralsX @bugfix BenderAI 14/03/2026 Align non-Windows x86 FPU control with the Windows replay determinism baseline.
+// Align non-Windows x86 FPU control with the Windows replay determinism baseline.
 #ifdef _WIN32
     _fpreset();
 
@@ -440,7 +440,7 @@ void GameLogic::init() {
 /** Reset the game logic systems */
 //-------------------------------------------------------------------------------------------------
 void GameLogic::reset() {
-    // END @feature fnc12 01/12/2026 The game's map is done with.
+    // The game's map is done with.
     TheEndMap->close();
 
     m_thingTemplateBuildableOverrides.clear();
@@ -796,7 +796,7 @@ static void populateRandomSideAndColor(GameInfo* game) {
 // ------------------------------------------------------------------------------------------------
 static const WaypointMap s_emptyWaypoints = WaypointMap();
 
-// END @feature fnc12 27/11/2026 The default team of the player who starts at a start position
+// The default team of the player who starts at a start position
 // (0-based) in this multiplayer or skirmish game, or null when nobody starts there.
 static Team* startPositionTeam(Int startPosition) {
     if (TheGameInfo == nullptr) {
@@ -1186,7 +1186,7 @@ void GameLogic::tryStartNewGame(Bool loadingSaveGame) {
 
     DEBUG_ASSERTCRASH(m_frame == 0, ("framecounter expected to be 0 here"));
 
-    // END @feature fnc12 01/12/2026 The map as END map content, before anything of it is loaded:
+    // The map as END map content, before anything of it is loaded:
     // an END map file as it is, an EA map converted with its side files (END-TRIGGERS-DESIGN.md 7.4).
     TheEndMap->open(TheGlobalData->m_mapName.str());
 
@@ -1196,7 +1196,7 @@ void GameLogic::tryStartNewGame(Bool loadingSaveGame) {
     // load a map
     TheTerrainLogic->loadMap(TheGlobalData->m_mapName, false);
 
-    // END @feature fnc12 02/12/2026 The base game runs no END triggers yet (Zero Hour does,
+    // The base game runs no END triggers yet (Zero Hour does,
     // END-TRIGGERS-DESIGN.md 11.2): a map with trigger rows is refused at the load like a malformed
     // map.ini instead of being played without them.
     if (TheEndMap->isOpen() && etg::TriggerRowsReader().hasTriggerRows(TheEndMap->content())) {
@@ -1431,7 +1431,7 @@ void GameLogic::tryStartNewGame(Bool loadingSaveGame) {
 
         if (numTeams > 1) {
             // add in the multiplayer victory/defeat scripts
-            // GeneralsX @bugfix Copilot 22/03/2026 Load shared multiplayer scripts relative to the asset root on Linux.
+            // Load shared multiplayer scripts relative to the asset root on Linux.
             AsciiString path = "Data\\Scripts\\MultiplayerScripts.scb";
             CachedFileInputStream theInputStream;
             if (theInputStream.open(path)) {
@@ -1713,13 +1713,15 @@ void GameLogic::tryStartNewGame(Bool loadingSaveGame) {
                 pMapObj->getProperties()->getType(TheKey_originalOwner) == Dict::DICT_ASCIISTRING,
                 ("unit %s has no original owner specified (obsolete map file)", pMapObj->getName().str()));
             AsciiString originalOwner = pMapObj->getProperties()->getAsciiString(TheKey_originalOwner);
-            // END @feature fnc12 27/11/2026 An owner "teamStart<N>" (END Editor) is whoever starts at
+            // An owner "teamStart<N>" (END Editor) is whoever starts at
             // start position N; with nobody there the object is left out (Common/StartPositionOwner.h).
             const Int startPosition = StartPositionOwner::parse(originalOwner.str());
             Team* team = nullptr;
             if (startPosition >= 0 && TheTeamFactory->findTeam(originalOwner) == nullptr) {
                 team = startPositionTeam(startPosition);
-                TestMap::noteStartPositionObject(team);
+                if (TestMap* testMap = TheGameEngine != nullptr ? TheGameEngine->getTestMap() : nullptr) {
+                    testMap->noteStartPositionObject(team);
+                }
                 if (team == nullptr) {
                     continue;
                 }
@@ -1840,7 +1842,7 @@ void GameLogic::tryStartNewGame(Bool loadingSaveGame) {
     // update the loadscreen
     updateLoadProgress(LOAD_PROGRESS_POST_PRELOAD_ASSETS);
 
-    // GeneralsX @tweak Copilot 23/03/2026 Keep camera defaults aligned after resolution/aspect changes.
+    // Keep camera defaults aligned after resolution/aspect changes.
     TheTacticalView->setCameraHeightAboveGroundLimitsToDefault();
     TheTacticalView->setAngleToDefault();
     TheTacticalView->setPitchToDefault();
@@ -2125,7 +2127,7 @@ static void findAndSelectCommandCenter(Object* obj, void* alreadyFound) {
 
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
-// END @feature fnc12 01/12/2026 The map's INI layer, strings and asset usage list come from
+// The map's INI layer, strings and asset usage list come from
 // TheEndMap (docs/WORKDIR/planning/END-TRIGGERS-DESIGN.md 7.4), which tryStartNewGame opened just
 // before. For an EA map they are the files this function used to load from the map's folder (for a
 // map from a save game: from the folder of the pristine map), in the same order: map.ini, then
@@ -2275,7 +2277,7 @@ void GameLogic::processCommandList(CommandList* list) {
 
             if (m_cachedCRCs.size() < numPlayers) {
                 DEBUG_CRASH(("Not enough CRCs!"));
-                // GeneralsX @build GitHubCopilot 12/04/2026 Surface CRC quorum failures for cross-platform mismatch diagnosis.
+                // Surface CRC quorum failures for cross-platform mismatch diagnosis.
                 /* 				fprintf(stderr, "[LAN86] CRC quorum failure frame=%u cached=%zu players=%d\n",
 					m_frame, m_cachedCRCs.size(), numPlayers); */
                 sawCRCMismatch = TRUE;
@@ -2286,7 +2288,7 @@ void GameLogic::processCommandList(CommandList* list) {
                 for (CachedCRCMap::const_iterator it = m_cachedCRCs.begin(); it != m_cachedCRCs.end(); ++it) {
                     // TheSuperHackers @bugfix Caball009 14/06/2026 Check if player is still connected,
                     // to avoid spurious mismatches at low CRC intervals, e.g. every frame.
-                    // GeneralsX @bugfix felipebraz 05/07/2026 Use pre-computed slot index.
+                    // Use pre-computed slot index.
                     const Int slotIndex = ThePlayerList->getSlotIndex(it->first);
                     if (slotIndex >= 0 && !TheNetwork->isPlayerConnected(slotIndex)) {
                         continue;
@@ -2301,7 +2303,7 @@ void GameLogic::processCommandList(CommandList* list) {
 
                     if (referenceCRC != crc) {
                         DEBUG_CRASH(("CRC mismatch!"));
-                        // GeneralsX @build GitHubCopilot 12/04/2026 Surface validator/validated CRC divergence before mismatch UI triggers.
+                        // Surface validator/validated CRC divergence before mismatch UI triggers.
                         /* 						fprintf(stderr, "[LAN86] CRC mismatch frame=%u validatorPlayer=%d validator=%08X validatedPlayer=%d validated=%08X\n",
 							m_frame, m_cachedCRCs.begin()->first, referenceCRC, it->first, crc); */
                         sawCRCMismatch = TRUE;
@@ -2311,7 +2313,7 @@ void GameLogic::processCommandList(CommandList* list) {
         }
 
         if (sawCRCMismatch) {
-            // GeneralsX @build GitHubCopilot 12/04/2026 Dump frame CRC set to stderr so Linux/macOS logs can be compared directly.
+            // Dump frame CRC set to stderr so Linux/macOS logs can be compared directly.
             /* 			fprintf(stderr, "[LAN86] CRC mismatch summary frame=%u cached=%zu players=%d\n",
 				m_frame, m_cachedCRCs.size(), numPlayers); */
 #if DEEP_CRC_TO_MEMORY
@@ -3169,7 +3171,7 @@ static void unitTimings() {
             }
 #endif
             DEBUG_LOG(("Doing thing %s -", btt->getName().str()));
-            // END @refactor fnc12 02/12/2026 One declaration per statement.
+            // One declaration per statement.
             Int i;
             Int j;
             for (i = 0; i < 10; i++) {
@@ -3237,7 +3239,7 @@ void GameLogic::update() {
     USE_PERF_TIMER(GameLogic_update)
     PROFILER_SECTION_COLOR(0x4CAF50);
 
-    // GeneralsX @bugfix fbraz3 16/07/2026 Lock FPU state before every simulation frame
+    // Lock FPU state before every simulation frame
     ScopedFPUGuard fpuGuard;
 
     LatchRestore<Bool> inUpdateLatch(m_isInUpdate, TRUE);
@@ -4145,7 +4147,7 @@ void GameLogic::testTimeOut() {
 // ------------------------------------------------------------------------------------------------
 void GameLogic::timeOutGameStart() {
     DEBUG_LOG(("We got the Force TimeOut Start Message"));
-    // GeneralsX @build GitHubCopilot 12/04/2026 Surface game-start timeout path alongside CRC mismatch diagnostics.
+    // Surface game-start timeout path alongside CRC mismatch diagnostics.
     /* 	fprintf(stderr, "[LAN86] timeOutGameStart frame=%u forceStartBefore=%d\n", m_frame, m_forceGameStartByTimeOut); */
     m_forceGameStartByTimeOut = TRUE;
 }
@@ -4866,7 +4868,7 @@ void GameLogic::storeCRCBuffer(size_t size) {
 
 void GameLogic::writeCRCBuffersToDisk(UnsignedInt frame) const {
     AsciiString str;
-    // GeneralsX @feature Meeseeks 28/08/2026 Generate OS/Arch header with Windows support
+    // Generate OS/Arch header with Windows support
     AsciiString headerStr;
 #ifdef _WIN32
     SYSTEM_INFO sysInfo;
@@ -4938,7 +4940,7 @@ void GameLogic::writeCRCBuffersToDisk(UnsignedInt frame) const {
             return;
         }
 
-        // GeneralsX @tweak Meeseeks 28/08/2026 Count and report actual serialized non-empty frames written
+        // Count and report actual serialized non-empty frames written
         size_t framesWritten = 0;
         size_t oldest =
             (m_crcBufferIndex >= ARRAY_SIZE(m_crcBuffers)) ? m_crcBufferIndex % ARRAY_SIZE(m_crcBuffers) : 0;

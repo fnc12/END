@@ -25,7 +25,7 @@
 #include "Common/GameState.h"
 #include "Common/LocalFileSystem.h"
 #include "Common/Recorder.h"
-#include "Common/TestMap.h"
+#include "Common/TestMapFirstMap.h"
 #include "Common/WorkerProcess.h"
 #include "GameLogic/GameLogic.h"
 #include "GameClient/GameClient.h"
@@ -50,7 +50,7 @@ namespace {
         int numProcessesRunning = 0;
         size_t i = 0;
         for (; i < processes.size(); ++i) {
-            if (processes[i].isRunning()) {
+            if (processes.at(i).isRunning()) {
                 ++numProcessesRunning;
             }
         }
@@ -113,9 +113,13 @@ int ReplaySimulation::simulateReplaysInThisProcess(const std::vector<AsciiString
         DWORD startTimeMillis = GetTickCount();
         // -testMapFirstMap: the replay played after that map, as a game is played
         // after the shell map (Common/TestMap.h).
-        if (TestMap::s_settings.firstMap.isNotEmpty() && !TestMap::playFirstMap()) {
-            numErrors++;
-            continue;
+        if (const AsciiString& firstMap = TheGlobalData->m_commandLineData.testMapSettings.firstMap;
+            firstMap.isNotEmpty()) {
+            const TestMapFirstMap testMapFirstMap(firstMap);
+            if (!testMapFirstMap.play()) {
+                numErrors++;
+                continue;
+            }
         }
         if (TheRecorder->simulateReplay(filename)) {
             UnsignedInt totalTimeSec = TheRecorder->getPlaybackFrameCount() / LOGICFRAMES_PER_SECOND;

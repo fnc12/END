@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// END @feature fnc12 07/12/2026 -lanTest: a LAN game without a window, for tests (see LanTest.h).
+// -lanTest: a LAN game without a window, for tests (see LanTest.h).
 
 #include "PreRTS.h"  // This must go first in EVERY cpp file in the GameEngine
 
@@ -36,7 +36,7 @@
 #include "Common/PlayerList.h"
 #include "Common/PlayerTemplate.h"
 #include "Common/ProcessMemory.h"
-#include "Common/TestMap.h"
+#include "Common/EndMapReport.h"
 #include "Common/ThingTemplate.h"
 #include "Common/UserPreferences.h"
 #include "GameClient/ControlBar.h"
@@ -78,7 +78,7 @@ extern void updateGameOptions();
 LanTest TheLanTest;
 
 namespace {
-    // END @feature fnc12 12/12/2026 The bot host's map when -lanTestMap is not given (LanTestSettings::map).
+    // The bot host's map when -lanTestMap is not given (LanTestSettings::map).
     constexpr std::string_view defaultMap = "straight to hormuz";
     // The refresh token file of the sign-in, as the game's sign-in window keeps it (OnlineConnectDialog).
     constexpr std::string_view signInFileName = "EndOnlineSignIn.json";
@@ -133,12 +133,12 @@ namespace {
         return found != nullptr ? found->getName().str() : "Random";
     }
 
-    // END @bugfix fnc12 09/12/2026 Text for the output lines in UTF-8 (player names may be Cyrillic).
+    // Text for the output lines in UTF-8 (player names may be Cyrillic).
     std::string toText(const UnicodeString& text) {
         return WideCharStringToMultiByte(text.str());
     }
 
-    // END @bugfix fnc12 09/12/2026 -lanTestName is UTF-8 (a Cyrillic name as the owner's Telegram one), cut to the
+    // -lanTestName is UTF-8 (a Cyrillic name as the owner's Telegram one), cut to the
     // lobby's name length; empty: "Host" or "Joiner".
     UnicodeString playerName(const AsciiString& utf8Name, LanTestRole role) {
         UnicodeString name;
@@ -178,7 +178,7 @@ Bool LanTest::isRequested() const {
 
 Int LanTest::runHeadless() {
     startTime = timeGetTime();
-    // END @feature fnc12 13/12/2026 -botRoom names one of the pool's rooms.
+    // -botRoom names one of the pool's rooms.
     if (!settings.botRoomValid) {
         fprintf(
             stderr,
@@ -187,16 +187,16 @@ Int LanTest::runHeadless() {
         fflush(stderr);
         return 1;
     }
-    // END @feature fnc12 07/12/2026 With -onlineServer the game joins the END relay first and plays the LAN
+    // With -onlineServer the game joins the END relay first and plays the LAN
     // game over it (GameNetwork/OnlineRelay.h): its only address is then the virtual one the server gives.
-    // END @feature fnc12 12/12/2026 -lanTestSignIn plays online too: on -onlineServer's server or the game's own.
+    // -lanTestSignIn plays online too: on -onlineServer's server or the game's own.
     if ((TheOnlineRelay.hasServerOverride() || settings.signIn.isNotEmpty()) && !connectOnline()) {
         return 1;
     }
     if (TheLAN == nullptr) {
         TheLAN = NEW LANAPI();
     }
-    // END @feature fnc12 17/12/2026 Another END build's identity in the lobby (-lanTestEndBuild).
+    // Another END build's identity in the lobby (-lanTestEndBuild).
     if (settings.endBuild.isNotEmpty()) {
         TheLAN->overrideEndBuild(std::string_view(settings.endBuild.str()));
     }
@@ -223,7 +223,7 @@ Int LanTest::runHeadless() {
         if (TheGameEngine->getQuitting()) {
             return 1;
         }
-        // END @feature fnc12 12/12/2026 A bot host waits for ever (-lanTestTimeout 0), but not on a lost relay.
+        // A bot host waits for ever (-lanTestTimeout 0), but not on a lost relay.
         if (TheOnlineRelay.hasFailed()) {
             fprintf(stderr, "LAN_TEST error: lost the relay in the lobby: %s\n", TheOnlineRelay.failureText().c_str());
             fflush(stderr);
@@ -282,7 +282,7 @@ Bool LanTest::connectOnline() {
     return TRUE;
 }
 
-// END @feature fnc12 12/12/2026 The bot host's sign-in: the game's own SignInFlow on the refresh token file the
+// The bot host's sign-in: the game's own SignInFlow on the refresh token file the
 // sign-in window keeps, driven without a window (end_online::HeadlessSignInPlan).
 Bool LanTest::signInOnline(std::string_view url) {
 #if END_ONLINE_RELAY
@@ -409,7 +409,7 @@ const MapMetaData* LanTest::findHostedMap(AsciiString& mapKey) const {
 
 UnicodeString LanTest::lobbyName() const {
     if (settings.name.isEmpty() && settings.role == LanTestRole::host && settings.signIn.isNotEmpty()) {
-        // END @feature fnc12 13/12/2026 "[BOT] 1v1 Hard AI": the lobby lists a dedicated host's room by its
+        // "[BOT] 1v1 Hard AI": the lobby lists a dedicated host's room by its
         // title (LANGameInfo::getListedName); the name shows where a player's name must.
         const std::vector<BotRoomSeat> seats =
             LanTestSlotSettingParser().seats(settings.players, settings.ai.str(), settings.slots.str());
@@ -440,7 +440,7 @@ void LanTest::updateLobbyRequests() {
             TheLAN->RequestLocations();
             LANGameInfo* found = TheLAN->LookupGameByListOffset(0);
             if (found != nullptr) {
-                // END @feature fnc12 13/12/2026 What the lobby's game list shows for it (LANDisplayGameList).
+                // What the lobby's game list shows for it (LANDisplayGameList).
                 if (!lobbyGamePrinted) {
                     lobbyGamePrinted = TRUE;
                     // The real lobby's maps are known since the main menu (MainMenuInit updates the map cache).
@@ -507,7 +507,7 @@ void LanTest::setUpHostedGame(LANGameInfo& game) {
     hostSlot->setColor(preferences.getPreferredColor());
     hostSlot->setPlayerTemplate(preferences.getPreferredFaction());
     hostSlot->setNATBehavior(FirewallHelperClass::FIREWALL_TYPE_SIMPLE);
-    // END @feature fnc12 13/12/2026 A dedicated host observes and nobody sees it (GameInfo::hasDedicatedHost);
+    // A dedicated host observes and nobody sees it (GameInfo::hasDedicatedHost);
     // set before the map, whose slots it does not count.
     game.setDedicatedHost(settings.dedicatedHost);
     if (settings.dedicatedHost) {
@@ -550,7 +550,7 @@ void LanTest::setUpHostedGame(LANGameInfo& game) {
         }
         slot->setState(computerSlotState(computers.at(i)));
     }
-    // END @feature fnc12 13/12/2026 A dedicated host's room has exactly its seats: the slots the map leaves open
+    // A dedicated host's room has exactly its seats: the slots the map leaves open
     // beyond them are closed, so the lobby lists "1v1" and not a free-for-all of open slots, and nobody else joins.
     if (settings.dedicatedHost) {
         for (Int slotIndex = settings.players + static_cast<Int>(computers.size()); slotIndex < MAX_SLOTS;
@@ -561,7 +561,7 @@ void LanTest::setUpHostedGame(LANGameInfo& game) {
             }
         }
     }
-    // END @feature fnc12 12/12/2026 The host's own slot (an observing bot host) and the computers' are set
+    // The host's own slot (an observing bot host) and the computers' are set
     // before anybody joins, so a joiner's acceptance is not taken back for them later.
     if (settings.slots.isNotEmpty()) {
         applySlotSettings(game);
@@ -593,7 +593,7 @@ Int LanTest::humanCount(const LANGameInfo& game) const {
 }
 
 void LanTest::applySlotSettings(LANGameInfo& game) {
-    // END @feature fnc12 13/12/2026 A field left empty is not set (LanTestSlotSetting): "::1" puts a human on
+    // A field left empty is not set (LanTestSlotSetting): "::1" puts a human on
     // team 1 and leaves the army, the color and the start to the human.
     const std::vector<LanTestSlotSetting> slotSettings = LanTestSlotSettingParser().parseList(settings.slots.str());
     for (size_t i = 0; i < slotSettings.size() && i < MAX_SLOTS; ++i) {
@@ -709,7 +709,7 @@ void LanTest::printGameStart(const LANGameInfo& game) {
         if (slot == nullptr || !slot->isOccupied()) {
             continue;
         }
-        // END @feature fnc12 13/12/2026 shown=no: the slot of a dedicated host, left out of every list of players.
+        // shown=no: the slot of a dedicated host, left out of every list of players.
         fprintf(stderr,
                 "LAN_TEST slot index=%d kind=%s name=%s ip=%d.%d.%d.%d faction=%s start=%d team=%d color=%d has_map=%s "
                 "local=%s shown=%s\n",
@@ -729,7 +729,7 @@ void LanTest::printGameStart(const LANGameInfo& game) {
             "LAN_TEST room listed=%s dedicated_host=%s\n",
             toText(game.getListedName()).c_str(),
             game.hasDedicatedHost() ? "yes" : "no");
-    // END @feature fnc12 13/12/2026 The match's game report to the relay (OnlineRelay::reportGame).
+    // The match's game report to the relay (OnlineRelay::reportGame).
     if (!TheOnlineRelay.lastGameReport().empty()) {
         fprintf(stderr, "LAN_TEST online_report %s\n", TheOnlineRelay.lastGameReport().c_str());
     }
@@ -757,7 +757,7 @@ Bool LanTest::runGame() {
         const UnsignedInt before = timeGetTime();
         const Bool ranFrame = TheGameEngine->updateHeadlessNetworkGame();
         progress = observeGame();
-        // END @feature fnc12 07/12/2026 Time spent waiting for other players' commands (printNetwork).
+        // Time spent waiting for other players' commands (printNetwork).
         if (loaded && endTime == 0 && TheNetwork != nullptr && TheNetwork->isStalling()) {
             stalledMilliseconds += timeGetTime() - before + (ranFrame ? 0u : 1u);
         }
@@ -769,7 +769,7 @@ Bool LanTest::runGame() {
 }
 
 LanTestProgress LanTest::observeGame() {
-    // END @feature fnc12 12/12/2026 -lanTestFrames 0: the game is played until one side has won.
+    // -lanTestFrames 0: the game is played until one side has won.
     const Bool untilGameOver = settings.frames <= 0;
     const UnsignedInt frames = untilGameOver ? 0u : static_cast<UnsignedInt>(settings.frames);
     const UnsignedInt interval = settings.crcInterval > 0 ? static_cast<UnsignedInt>(settings.crcInterval) : 100u;
@@ -778,7 +778,8 @@ LanTestProgress LanTest::observeGame() {
     if (!loaded && TheGameLogic->isInGame() && !TheGameLogic->isInShellGame() && frame >= 1) {
         loaded = TRUE;
         loadedTime = now;
-        TestMap::printEndMap();
+        const EndMapReport endMapReport;
+        endMapReport.print();
         fprintf(stderr,
                 "LAN_TEST loaded frame=%u mode=%d players=%d run_ahead=%u frame_rate=%u\n",
                 frame,
@@ -812,7 +813,7 @@ LanTestProgress LanTest::observeGame() {
         (untilGameOver ? (updateGameOver(frame) || updateNoHumansLeft(frame)) : frame >= frames)) {
         endTime = now;
     }
-    // END @feature fnc12 12/12/2026 -lanTestSurrender: as the quit menu's Surrender, once the frames are played;
+    // -lanTestSurrender: as the quit menu's Surrender, once the frames are played;
     // the network still runs a few seconds below, so the others get it.
     if (settings.surrender && !surrendered && endTime != 0 && !untilGameOver) {
         surrendered = TRUE;
@@ -944,7 +945,7 @@ void LanTest::printMemory(std::string_view when) const {
     fflush(stderr);
 }
 
-// END @feature fnc12 07/12/2026 How the network coped: the run-ahead and frame rate it settled on, how long
+// How the network coped: the run-ahead and frame rate it settled on, how long
 // the frames took, and the round trip to the END relay when it played online.
 void LanTest::printNetwork() const {
     // From the first frame to the last of the test (the frames after it and the map load are not counted).

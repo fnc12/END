@@ -35,6 +35,7 @@
 #include "Common/GameMemory.h"
 #include "Common/ResolutionSource.h"
 #include "Common/SubsystemInterface.h"
+#include "Common/TestMapSettings.h"
 #include "GameClient/Color.h"
 #include "Common/STLTypedefs.h"
 #include "Common/Money.h"
@@ -66,6 +67,10 @@ class CommandLineData {
     Bool m_hasParsedCommandLineForStartup;
     Bool m_hasParsedCommandLineForEngineInit;
     BoolVector m_parsedArguments;
+
+  public:
+    // -testMap and its options (Common/TestMap.h); the engine's TestMap is made from them.
+    TestMapSettings testMapSettings;
 };
 
 //-------------------------------------------------------------------------------------------------
@@ -78,11 +83,11 @@ class GlobalData : public SubsystemInterface {
 
   public:
     GlobalData();
-    virtual ~GlobalData() override;
+    ~GlobalData() override;
 
-    virtual void init() override;
-    virtual void reset() override;
-    virtual void update() override {}
+    void init() override;
+    void reset() override;
+    void update() override {}
 
     Bool setTimeOfDay(TimeOfDay tod);  ///< Use this function to set the Time of day;
 
@@ -111,26 +116,26 @@ class GlobalData : public SubsystemInterface {
     Bool m_useFpsLimit;
     Bool m_dumpAssetUsage;
     Int m_framesPerSecondLimit;
-    // GeneralsX @feature felipebraz 17/09/2026 Skirmish simulation tick rate configuration (#281)
+    // Skirmish simulation tick rate configuration (#281)
     Int m_skirmishTickRate;
     Int m_chipSetType;  ///<See W3DShaderManager::ChipsetType for options
 
     // TheSuperHackers @feature helmutbuhler 11/04/2025
     // Run game without graphics, input or audio.
     Bool m_headless;
-    // END @feature fnc12 13/12/2026 Headless skips the data only drawing uses (isHeadlessSlim), so a bot host
+    // Headless skips the data only drawing uses (isHeadlessSlim), so a bot host
     // needs less memory; -headlessFullData loads it all as a windowed game does (the slim game's CRC test compares
     // the two). The simulation is the same either way.
     Bool m_headlessFullData;
     Bool isHeadlessSlim() const;
 
-    // GeneralsX @feature BenderAI 21/04/2026 Allow user to opt out of the in-game update checker
+    // Allow user to opt out of the in-game update checker
     Bool m_checkForUpdates;
 
     Bool m_windowed;
     Int m_xResolution;
     Int m_yResolution;
-    // END @bugfix fnc12 11/12/2026 Where the resolution comes from: GameData.ini, Options.ini or -xres/-yres. A
+    // Where the resolution comes from: GameData.ini, Options.ini or -xres/-yres. A
     // fullscreen display takes the desktop's instead of GameData.ini's 800x600 and of an Options.ini resolution the device
     // does not list (Common/DefaultResolutionChoice.h).
     ResolutionSource m_resolutionSource;
@@ -152,9 +157,9 @@ class GlobalData : public SubsystemInterface {
     Bool m_useAlternateMouse;
     Bool
         m_useRightMouseScrollWithAlternateMouse;  // TheSuperHackers @feature User option for RMB scroll in Alternate Mouse mode.
-    // GeneralsX @feature fbraz3 20/11/2026 Enable Command+Left-Click-Drag map panning on macOS
+    // Enable Command+Left-Click-Drag map panning on macOS
     Bool m_useCommandDragScroll;
-    // GeneralsX @feature ClaudeCode 22/11/2026 Hor+ camera projection for displays wider than 16:9 (client only, never part of the simulation)
+    // Hor+ camera projection for displays wider than 16:9 (client only, never part of the simulation)
     Bool m_ultrawideHorPlus;  ///< Keep the 16:9 vertical fov on wider displays and widen the horizontal fov instead
     Bool
         m_ultrawideUI;  ///< Lay out menus and the HUD in a centred 16:9 rect on wider displays instead of stretching them
@@ -167,13 +172,13 @@ class GlobalData : public SubsystemInterface {
     Bool m_useWaterPlane;
     Bool m_useCloudPlane;
     Bool m_useShadowVolumes;
-    // GeneralsX @feature Olcay Seygan / Ilyas Akin 08/10/2026 Also cast volume shadows off skinned meshes
+    // Also cast volume shadows off skinned meshes
     Bool m_useShadowVolumesForSkins;
-    // GeneralsX @feature Olcay Seygan / Ilyas Akin 08/10/2026 Missiles and bombs get decal shadows
+    // Missiles and bombs get decal shadows
     Bool m_shadowsForProjectiles;
-    // GeneralsX @feature Olcay Seygan / Ilyas Akin 08/10/2026 Scenery and props without shadows get one
+    // Scenery and props without shadows get one
     Bool m_shadowsForProps;
-    // GeneralsX @feature fbraz3 08/10/2026 Enhanced graphics & lighting toggleable options
+    // Enhanced graphics & lighting toggleable options
     Bool m_advancedShadows;
     Bool m_advancedLighting;
     Bool m_extendedShadowFrustumCulling;
@@ -186,7 +191,7 @@ class GlobalData : public SubsystemInterface {
     Bool m_postProcessBloom;
     Bool m_postProcessHDR;
     Bool m_postProcessFXAA;
-    // GeneralsX @feature Mr. Meeseeks 16/10/2026 Tactical ground indicator for airborne units (C&C3 style ground ring)
+    // Tactical ground indicator for airborne units (C&C3 style ground ring)
     Bool m_airUnitGroundIndicator;
 
     Bool isUseShadowVolumesForSkins() const {
@@ -207,7 +212,7 @@ class GlobalData : public SubsystemInterface {
     Bool isBridgeShadows() const {
         return m_advancedShadows && m_bridgeShadows;
     }
-    // GeneralsX @feature fbraz3 08/10/2026 Water reflection toggle via INI/Options
+    // Water reflection toggle via INI/Options
     Bool isWaterReflections() const {
         return m_waterReflections;
     }
@@ -459,7 +464,7 @@ class GlobalData : public SubsystemInterface {
     Bool m_loadScreenRender;  ///< flag to disallow rendering of almost everything during a loadscreen
 
     Real m_keyboardScrollFactor;  ///< Factor applied to game scrolling speed via keyboard scrolling
-    // GeneralsX @feature Gabriel Petry 30/09/2026 Add configurable mouse scrolling speed.
+    // Add configurable mouse scrolling speed.
     Real m_mouseScrollFactor;  ///< Factor applied to game scrolling speed via mouse scrolling
     Real m_keyboardDefaultScrollFactor;  ///< Factor applied to game scrolling speed via keyboard scrolling
     Bool m_drawScrollAnchor;  ///< Set that the scroll anchor should be enabled
@@ -662,9 +667,9 @@ class GlobalData : public SubsystemInterface {
 
     AsciiString m_modDir;
     AsciiString m_modBIG;
-    // GeneralsX @feature felipebraz 13/11/2026 Runtime asset path overrides via command line (-assetPath)
+    // Runtime asset path overrides via command line (-assetPath)
     AsciiString m_assetPath;
-    // GeneralsX @feature dogefly233/felipebraz 13/11/2026 Force loose files on disk to override mod archives (#397)
+    // Force loose files on disk to override mod archives (#397)
     Bool m_looseFilesWin;
 
     // the trailing '\' is included!
