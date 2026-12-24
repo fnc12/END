@@ -144,7 +144,6 @@ void FlashTransition::update( Int frame )
 	switch (frame) {
 	case FLASHTRANSITION_START:
 		{
-			// GeneralsX @bugfix fbraz3 05/11/2026 Issue #381: Complete transition even if target window is null
 			if(m_isForward)
 				break;
 			if(m_win)
@@ -187,7 +186,6 @@ void FlashTransition::update( Int frame )
 		break;
 	case FLASHTRANSITION_END:
 		{
-			// GeneralsX @bugfix fbraz3 05/11/2026 Issue #381: Complete transition even if target window is null
 			if(!m_isForward)
 				break;
 			if(m_win)
@@ -323,7 +321,6 @@ void ButtonFlashTransition::update( Int frame )
 	switch (frame) {
 	case BUTTONFLASHTRANSITION_START:
 		{
-			// GeneralsX @bugfix fbraz3 05/11/2026 Issue #381: Complete transition even if target window is null
 			if(m_isForward)
 				break;
 			if(m_win)
@@ -526,7 +523,6 @@ void ButtonFlashTransition::update( Int frame )
 		break;
 	case BUTTONFLASHTRANSITION_END:
 		{
-			// GeneralsX @bugfix fbraz3 05/11/2026 Issue #381: Complete transition even if target window is null
 			if(!m_isForward)
 				break;
 			if(m_win)
@@ -719,7 +715,6 @@ void FadeTransition::update( Int frame )
 	switch (frame) {
 	case FADETRANSITION_START:
 		{
-			// GeneralsX @bugfix fbraz3 05/11/2026 Issue #381: Complete transition even if target window is null
 			if(m_isForward)
 				break;
 			if(m_win)
@@ -743,7 +738,6 @@ void FadeTransition::update( Int frame )
 		break;
 	case FADETRANSITION_END:
 		{
-			// GeneralsX @bugfix fbraz3 05/11/2026 Issue #381: Complete transition even if target window is null
 			if(!m_isForward)
 				break;
 			if(m_win)
@@ -885,7 +879,6 @@ void ScaleUpTransition::update( Int frame )
 	switch (frame) {
 	case SCALEUPTRANSITION_START:
 		{
-			// GeneralsX @bugfix fbraz3 05/11/2026 Issue #381: Complete transition even if target window is null
 			if(m_isForward)
 				break;
 			if(m_win)
@@ -930,7 +923,6 @@ void ScaleUpTransition::update( Int frame )
 		break;
 	case SCALEUPTRANSITION_END:
 		{
-			// GeneralsX @bugfix fbraz3 05/11/2026 Issue #381: Complete transition even if target window is null
 			if(!m_isForward)
 				break;
 			if(m_win)
@@ -1031,7 +1023,6 @@ void ScoreScaleUpTransition::update( Int frame )
 	switch (frame) {
 	case SCORESCALEUPTRANSITION_START:
 		{
-			// GeneralsX @bugfix fbraz3 05/11/2026 Issue #381: Complete transition even if target window is null
 			if(m_isForward)
 				break;
 			if(m_win)
@@ -1076,7 +1067,6 @@ void ScoreScaleUpTransition::update( Int frame )
 		break;
 	case SCORESCALEUPTRANSITION_END:
 		{
-			// GeneralsX @bugfix fbraz3 05/11/2026 Issue #381: Complete transition even if target window is null
 			if(!m_isForward)
 				break;
 			if(m_win)
@@ -1187,7 +1177,6 @@ void MainMenuScaleUpTransition::update( Int frame )
 	switch (frame) {
 	case MAINMENUSCALEUPTRANSITION_START:
 		{
-			// GeneralsX @bugfix fbraz3 05/11/2026 Issue #381: Complete transition even if target window is null
 			if(m_isForward)
 				break;
 //			m_win->winHide(TRUE);
@@ -1198,7 +1187,6 @@ void MainMenuScaleUpTransition::update( Int frame )
 		break;
 	case MAINMENUSCALEUPTRANSITION_END:
 		{
-			// GeneralsX @bugfix fbraz3 05/11/2026 Issue #381: Complete transition even if target window is null
 			if(!m_isForward)
 				break;
 			if(m_win)
@@ -1230,7 +1218,7 @@ void MainMenuScaleUpTransition::update( Int frame )
 
 void MainMenuScaleUpTransition::reverse()
 {
-	if(!m_win || !m_growWin || m_win->winIsHidden())
+	if(!m_win || !m_growWin)
 	{
 		m_isFinished = TRUE;
 		m_isForward = FALSE;
@@ -1337,7 +1325,6 @@ void MainMenuMediumScaleUpTransition::update( Int frame )
 	switch (frame) {
 	case MAINMENUMEDIUMSCALEUPTRANSITION_START:
 		{
-			// GeneralsX @bugfix fbraz3 05/11/2026 Issue #381: Complete transition even if target window is null
 			if(m_isForward)
 				break;
 			if(m_win)
@@ -1349,7 +1336,6 @@ void MainMenuMediumScaleUpTransition::update( Int frame )
 		break;
 	case MAINMENUMEDIUMSCALEUPTRANSITION_END:
 		{
-			// GeneralsX @bugfix fbraz3 05/11/2026 Issue #381: Complete transition even if target window is null
 			if(!m_isForward)
 				break;
 			if(m_win)
@@ -1380,7 +1366,7 @@ void MainMenuMediumScaleUpTransition::update( Int frame )
 
 void MainMenuMediumScaleUpTransition::reverse()
 {
-	if(!m_win || !m_growWin || m_win->winIsHidden())
+	if(!m_win || !m_growWin)
 	{
 		m_isFinished = TRUE;
 		m_isForward = FALSE;
@@ -1489,7 +1475,6 @@ void MainMenuSmallScaleDownTransition::update( Int frame )
 	switch (frame) {
 	case MAINMENUSMALLSCALEDOWNTRANSITION_START:
 		{
-			// GeneralsX @bugfix fbraz3 05/11/2026 Issue #381: Complete transition even if target window is null
 			if(m_isForward)
 				break;
 			if(m_win)
@@ -1512,7 +1497,6 @@ void MainMenuSmallScaleDownTransition::update( Int frame )
 		break;
 	case MAINMENUSMALLSCALEDOWNTRANSITION_END:
 		{
-			// GeneralsX @bugfix fbraz3 05/11/2026 Issue #381: Complete transition even if target window is null
 			if(!m_isForward)
 				break;
 			if(m_win)
@@ -1526,7 +1510,7 @@ void MainMenuSmallScaleDownTransition::update( Int frame )
 
 void MainMenuSmallScaleDownTransition::reverse()
 {
-	if(!m_win || !m_growWin || m_win->winIsHidden())
+	if(!m_win || !m_growWin)
 	{
 		m_isFinished = TRUE;
 		m_isForward = FALSE;
@@ -1617,7 +1601,6 @@ void TextTypeTransition::update( Int frame )
 	switch (frame) {
 	case TEXTTYPETRANSITION_START:
 		{
-			// GeneralsX @bugfix fbraz3 05/11/2026 Issue #381: Complete transition even if target window is null
 			if(m_isForward)
 				break;
 			if(m_win)
@@ -1627,7 +1610,6 @@ void TextTypeTransition::update( Int frame )
 		break;
 	case TEXTTYPETRANSITION_END:
 		{
-			// GeneralsX @bugfix fbraz3 05/11/2026 Issue #381: Complete transition even if target window is null
 			if(!m_isForward)
 				break;
 			if(m_win)
@@ -1782,7 +1764,6 @@ void CountUpTransition::update( Int frame )
 	switch (frame) {
 	case COUNTUPTRANSITION_START:
 		{
-			// GeneralsX @bugfix fbraz3 05/11/2026 Issue #381: Complete transition even if target window is null
 			if(m_isForward)
 				break;
 			if(m_win)
@@ -1798,7 +1779,6 @@ void CountUpTransition::update( Int frame )
 		break;
 	case COUNTUPTRANSITION_END:
 		{
-			// GeneralsX @bugfix fbraz3 05/11/2026 Issue #381: Complete transition even if target window is null
 			if(!m_isForward)
 				break;
 			if(m_win)
@@ -2106,7 +2086,6 @@ void FullFadeTransition::update( Int frame )
 	switch (frame) {
 	case FULLFADETRANSITION_START:
 		{
-			// GeneralsX @bugfix fbraz3 05/11/2026 Issue #381: Complete transition even if target window is null
 			if(m_isForward)
 				break;
 
@@ -2118,7 +2097,6 @@ void FullFadeTransition::update( Int frame )
 		break;
 	case FULLFADETRANSITION_END:
 		{
-			// GeneralsX @bugfix fbraz3 05/11/2026 Issue #381: Complete transition even if target window is null
 			if(!m_isForward)
 				break;
 			if(m_win)
@@ -2227,7 +2205,6 @@ void TextOnFrameTransition::update( Int frame )
 	switch (frame) {
 	case TEXTONFRAMETRANSITION_START:
 		{
-			// GeneralsX @bugfix fbraz3 05/11/2026 Issue #381: Complete transition even if target window is null
 			if(m_isForward)
 				break;
 
@@ -2239,7 +2216,6 @@ void TextOnFrameTransition::update( Int frame )
 		break;
 	case TEXTONFRAMETRANSITION_END:
 		{
-			// GeneralsX @bugfix fbraz3 05/11/2026 Issue #381: Complete transition even if target window is null
 			if(!m_isForward)
 				break;
 			if(m_win)
