@@ -30,14 +30,14 @@ class TestMapMock final : public TestMap {
     };
 
     struct NoteStartPositionObjectCall {
-        const Team* team;
+        const Team* team = nullptr;
 
         bool operator==(const NoteStartPositionObjectCall&) const = default;
     };
 
     struct NoteObjectDiedCall {
-        const Object* object;
-        const DamageInfo* damageInfo;
+        const Object* object = nullptr;
+        const DamageInfo* damageInfo = nullptr;
 
         bool operator==(const NoteObjectDiedCall&) const = default;
     };
