@@ -29,10 +29,15 @@ struct MapObjectItem: Identifiable, Hashable {
     /// Its template's Scale and ColorTint on this map (the map's map.ini first).
     var scale: Float = 1
     var tint = SIMD3<Float>(repeating: 1)
+    /// The side it is for (objectForSide, "" every side), and whether the view's side filter (view.side) hides it:
+    /// a hidden object is neither drawn nor picked.
+    var side = ""
+    var hidden = false
 
     func at(_ position: SIMD3<Float>) -> MapObjectItem {
         MapObjectItem(id: id, templateName: templateName, kind: kind, position: position, height: height, angle: angle,
-                      flags: flags, modelId: modelId, owner: owner, color: color, start: start, scale: scale, tint: tint)
+                      flags: flags, modelId: modelId, owner: owner, color: color, start: start, scale: scale, tint: tint,
+                      side: side, hidden: hidden)
     }
 }
 
@@ -112,6 +117,8 @@ struct MapEditorState: Equatable {
     /// on, or the Passability brush is the tool (map_editor.passability_visible).
     var passabilityShown = false
     var passabilityVisible = false
+    /// The side whose objects the view shows, "" every side (map_editor.side_shown, view.side).
+    var sideShown = ""
 
     /// The tools of the Textures row: the texture tools, the Cliff texture tool and the Passability brush.
     static let textureTools = ["paint", "fill", "eyedropper", "blend", "cliff_texture", "passability"]
@@ -1096,7 +1103,7 @@ final class MapRenderer: NSObject, MTKViewDelegate {
         batchOptions = options
         var byModel: [Int64: [Instance]] = [:]
         var markers: [Instance] = []
-        for stored in scene.objects {
+        for stored in scene.objects where !stored.hidden {
             let object = displayed(stored)
             if drawsModel(object) {
                 if options.models {
@@ -1154,7 +1161,8 @@ final class MapRenderer: NSObject, MTKViewDelegate {
     }
 
     private func isShown(_ object: MapObjectItem) -> Bool {
-        drawsModel(object) ? state.showModels : (state.showMarkers || (object.kind == "model" && state.showModels))
+        if object.hidden { return false }
+        return drawsModel(object) ? state.showModels : (state.showMarkers || (object.kind == "model" && state.showModels))
     }
 
     /// Where a ray enters an object's box (in its own space), nil when it misses.
@@ -1389,7 +1397,7 @@ final class MapRenderer: NSObject, MTKViewDelegate {
         }
         if state.showMarkers && !scene.links.isEmpty {
             var byKind: [String: [SIMD3<Float>]] = [:]
-            let positions = Dictionary(uniqueKeysWithValues: scene.objects.map { ($0.id, $0) })
+            let positions = Dictionary(uniqueKeysWithValues: scene.objects.filter { !$0.hidden }.map { ($0.id, $0) })
             for link in scene.links {
                 guard let a = positions[link.from].map(displayed), let b = positions[link.to].map(displayed) else { continue }
                 byKind[link.kind, default: []] += [a.position + SIMD3(0, 0, 3), b.position + SIMD3(0, 0, 3)]
@@ -1647,7 +1655,7 @@ final class MapRenderer: NSObject, MTKViewDelegate {
     private func placeStartLabels(viewSize: CGSize, scale: CGFloat) -> [StartLabel] {
         var placed: [(depth: Float, label: StartLabel)] = []
         let eye = state.eye
-        for stored in scene.objects where stored.start > 0 {
+        for stored in scene.objects where stored.start > 0 && !stored.hidden {
             let object = displayed(stored)
             let top = object.position + SIMD3(0, 0, 13)
             guard let point = state.viewPoint(of: top, size: viewSize),
@@ -2123,6 +2131,18 @@ struct MapScreen: View {
                         .toggleStyle(.checkbox)
                         .accessibilityIdentifier("map.showPolygons")
                     PolygonTriggerHelpMark(term: "polygon_trigger", id: "polygon.help.layer")
+                    // The core's side filter (view.side): the objects for one side, and those for every side.
+                    Picker("Side", selection: Binding(get: { editor.mapEditor.sideShown },
+                                                      set: { editor.send(editorCommand("view.side", $0)) })) {
+                        Text("All sides").tag("")
+                        ForEach(editor.sideChoices, id: \.self) { side in Text(side).tag(side) }
+                        if !editor.mapEditor.sideShown.isEmpty && !editor.sideChoices.contains(editor.mapEditor.sideShown) {
+                            Text(editor.mapEditor.sideShown).tag(editor.mapEditor.sideShown)
+                        }
+                    }
+                    .fixedSize()
+                    .accessibilityIdentifier("map.sideShown")
+                    .help("Show only the objects for one side (their For side) and the objects for every side")
                     Spacer()
                     if editor.mapModelCount > 0 && editor.mapModelsLoaded < editor.mapModelCount {
                         ProgressView(value: Double(editor.mapModelsLoaded), total: Double(editor.mapModelCount))
@@ -2532,6 +2552,18 @@ struct CommitField: View {
     }
 }
 
+extension EditorModel {
+    /// The sides the side pickers offer: the game's playable factions' sides, then the other sides the map's
+    /// objects are for, each once.
+    var sideChoices: [String] {
+        var sides: [String] = []
+        for side in factions.map(\.side) + mapScene.objects.map(\.side) where !side.isEmpty && !sides.contains(side) {
+            sides.append(side)
+        }
+        return sides
+    }
+}
+
 /// The selection: one object with every field, or several with what they share. Every change is
 /// a selection.* command; the core applies it to all of them as one undo step.
 struct MapObjectInspector: View {
@@ -2630,6 +2662,22 @@ private struct SelectionForm: View {
                     }
                 }
                 .accessibilityIdentifier("inspector.owner")
+                // objectForSide: an object of a start position is made in the game only for a player of that side.
+                Picker("For side", selection: Binding(get: { objects.allSatisfy { $0.side == first.side } ? first.side : Self.severalSides },
+                                                      set: { side in
+                                                          if side.isEmpty {
+                                                              editor.send(editorCommand("selection.unset", "objectForSide"))
+                                                          } else if side != Self.severalSides {
+                                                              set("objectForSide", "string", side)
+                                                          }
+                                                      })) {
+                    if !objects.allSatisfy({ $0.side == first.side }) { Text("Several").tag(Self.severalSides) }
+                    Text("Every side").tag("")
+                    ForEach(editor.sideChoices, id: \.self) { side in Text(side).tag(side) }
+                }
+                .accessibilityIdentifier("inspector.forSide")
+                .help("An object of a start position is made in the game only when the player who starts there is of "
+                      + "this side; Every side: always")
                 LabeledContent("Name") {
                     CommitField(title: "Name", value: shared("objectName")?.value ?? "", identifier: "inspector.name") {
                         set("objectName", shared("objectName")?.type == "unicode" ? "unicode" : "string", $0)
@@ -2695,6 +2743,9 @@ private struct SelectionForm: View {
         }
         .formStyle(.grouped)
     }
+
+    /// The "For side" picker's tag when the selected objects are for different sides.
+    private static let severalSides = "\u{1}several"
 
     private static func degrees(_ radians: Float) -> String { String(format: "%.1f", radians * 180 / .pi) }
     static func color(_ rgb: UInt32) -> Color {

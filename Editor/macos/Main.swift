@@ -339,7 +339,7 @@ final class StoreReader {
         var objects: [MapObjectItem] = []
         rows("""
             SELECT id, template_name, kind, x, y, z, angle, flags, model_id, owner, color, height, start,
-                   scale, tint_r, tint_g, tint_b FROM map_objects
+                   scale, tint_r, tint_g, tint_b, side, hidden FROM map_objects
             ORDER BY id
             """) { s in
             objects.append(MapObjectItem(
@@ -351,7 +351,8 @@ final class StoreReader {
                 modelId: sqlite3_column_int64(s, 8), owner: Self.text(s, 9), color: UInt32(truncatingIfNeeded: sqlite3_column_int(s, 10)),
                 start: Int(sqlite3_column_int(s, 12)), scale: Float(sqlite3_column_double(s, 13)),
                 tint: SIMD3(Float(sqlite3_column_double(s, 14)), Float(sqlite3_column_double(s, 15)),
-                            Float(sqlite3_column_double(s, 16)))))
+                            Float(sqlite3_column_double(s, 16))),
+                side: Self.text(s, 17), hidden: sqlite3_column_int(s, 18) != 0))
         }
         return objects
     }
@@ -372,7 +373,7 @@ final class StoreReader {
                    road_y, gesture, drag_dx, drag_dy, note, note_kind, note_serial, selection_revision, selection_count,
                    clipboard_count, revision, brush_shape, brush_width, brush_feather, height_strength, height_target,
                    smooth_rate, smooth_radius, ramp_width, ramp_active, ramp_x0, ramp_y0, ramp_x1, ramp_y1, texture,
-                   passability_mode, passability_shown, passability_visible
+                   passability_mode, passability_shown, passability_visible, side_shown
             FROM map_editor WHERE id = 1
             """) { s in
             func point(_ flag: Int32, _ x: Int32) -> SIMD2<Float>? {
@@ -395,7 +396,7 @@ final class StoreReader {
                 selectionCount: Int(sqlite3_column_int(s, 19)), clipboardCount: Int(sqlite3_column_int(s, 20)),
                 revision: sqlite3_column_int64(s, 21), heights: heights, texture: Self.text(s, 35),
                 passabilityMode: Self.text(s, 36), passabilityShown: sqlite3_column_int(s, 37) != 0,
-                passabilityVisible: sqlite3_column_int(s, 38) != 0)
+                passabilityVisible: sqlite3_column_int(s, 38) != 0, sideShown: Self.text(s, 39))
             let gesture = MapGesture(kind: Self.text(s, 12),
                                      drag: SIMD2(Float(sqlite3_column_double(s, 13)), Float(sqlite3_column_double(s, 14))))
             result = (state, gesture)
