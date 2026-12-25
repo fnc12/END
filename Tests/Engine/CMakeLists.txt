@@ -47,6 +47,7 @@ add_executable(z_engine_tests
     object_definition_rule_tests.cpp
     save_file_type_tests.cpp
     test_map_tests.cpp
+    tick_rate_preference_tests.cpp
     test_map_animation_report_tests.cpp
     test_map_attack_orders_tests.cpp
     test_map_build_orders_tests.cpp
