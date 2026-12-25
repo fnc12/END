@@ -511,9 +511,9 @@ static void startPressed() {
     }
     if (slotRulesProblem.has_value()) {
         buttonPushed = FALSE;
-        UnicodeString msg;
-        msg.translate(AsciiString(slotRulesProblem->c_str()));
-        MessageBoxOk(TheGameText->fetch("GUI:ErrorStartingGame"), msg, nullptr);
+        UnicodeString message;
+        message.translate(AsciiString(slotRulesProblem->c_str()));
+        MessageBoxOk(TheGameText->fetch("GUI:ErrorStartingGame"), message, nullptr);
     } else if (playerCount > mmd.m_numPlayers) {
         buttonPushed = FALSE;
         UnicodeString msg;
