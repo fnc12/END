@@ -15,7 +15,8 @@
 #   - Draw: 300 frames, nothing decided: "TEST_MAP result draw frame=300".
 #   - Slots: Tournament Continent with three AI opponents, -testMapAIDifficulty 'easy;hard' (the third slot takes the
 #     list's last difficulty) and -testMapTeam 2: the slot lines give each player's difficulty and the local team.
-#   - BadTeam: -testMapTeam 7 is refused with a line and the local player has no team.
+#   - BadTeam, BadTeamText: -testMapTeam 7 and -testMapTeam two are refused with a line and the local player has no
+#     team.
 #   - Plain: without the new options none of their lines is printed.
 # Logs: logs/test-map-tools/. Exit code: number of failed checks.
 #
@@ -113,6 +114,10 @@ check_none "slots: no result line without -testMapResult" Slots "^TEST_MAP resul
 play BadTeam ToolsDesert -testMapFrames 30 -testMapAI 1 -testMapTeam 7
 check "bad team: refused" BadTeam "^TEST_MAP unknown team 7, using no team \(teams 1 to 4\)$"
 check "bad team: the local player has no team" BadTeam "^TEST_MAP slot index=0 .* team=- local=yes$"
+
+play BadTeamText ToolsDesert -testMapFrames 30 -testMapAI 1 -testMapTeam two
+check "bad team text: refused" BadTeamText "^TEST_MAP unknown team two, using no team \(teams 1 to 4\)$"
+check "bad team text: the local player has no team" BadTeamText "^TEST_MAP slot index=0 .* team=- local=yes$"
 
 play Plain ToolsDesert -testMapFrames 30 -testMapAI 1 -testMapAIDifficulty hard
 check "plain: the start line as before" Plain "^TEST_MAP start .* ai=1 difficulty=2$"

@@ -33,7 +33,8 @@ class Team;
 //   -testMapAIDifficulty <easy|medium|hard[;...]>  the AI opponents' difficulty (default medium); a list gives one
 //                                  per AI slot in slot order, the slots past its end take its last one
 //                                  (Common/TestMapAIDifficulties.h)
-//   -testMapTeam <n>               the local player's team, 1-4 as the lobby shows it (default 0: no team); the AI
+//   -testMapTeam <n>               the local player's team, 1-4 as the lobby shows it (default 0: no team); any other
+//                                  text is refused with a "TEST_MAP unknown team ..." line (no team then). The AI
 //                                  opponents keep no team
 //   -testMapStart <n>              the local player's start position, 1-based; 0 = random (default 1)
 //   -testMapColor <n>              the local player's color: an index of Multiplayer.ini's

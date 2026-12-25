@@ -22,6 +22,7 @@
 #include "GameLogic/GameMode.h"
 #include "GameNetwork/GameInfo.h"
 
+#include <optional>
 #include <string_view>
 
 class MapMetaData;
@@ -56,9 +57,10 @@ class TestMapGameStarter {
     // An AI slot of -testMapAIDifficulty (0 easy, 2 hard, anything else medium).
     SlotState aiSlotState(Int difficulty) const;
 
-    // The game slot's team number of -testMapTeam (1-based, as the lobby shows it): 0 to 3, -1 (no team) for 0 or a
-    // team the game does not have.
-    Int teamNumberOf(Int team) const;
+    // The game slot's team number of -testMapTeam's text (1-based, as the lobby shows it): 0 to 3 for "1" to "4", -1
+    // (no team) for an empty text or "0", none for any other text (not a whole decimal number, or a team the game does
+    // not have).
+    std::optional<Int> teamNumberOf(std::string_view team) const;
 
     // The playable faction's PlayerTemplate index, PLAYERTEMPLATE_RANDOM for "Random" or an unknown name.
     Int factionIndex(const AsciiString& name) const;

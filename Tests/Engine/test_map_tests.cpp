@@ -36,7 +36,7 @@ TEST_CASE("TestMapSettings", "[constructor]") {
     CHECK(testMapSettings.musicScripts == FALSE);
     CHECK(testMapSettings.audioLog == FALSE);
     CHECK(testMapSettings.agentFrames == 0);
-    CHECK(testMapSettings.team == 0);
+    CHECK(testMapSettings.team.isEmpty());
     CHECK(testMapSettings.result == FALSE);
     CHECK(testMapSettings.deathLog == FALSE);
 }

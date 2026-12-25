@@ -86,7 +86,9 @@ struct TestMapSettings {
     AsciiString agentCounters;  // -testMapAgentCounters: "name;name", the script counters of each view
     AsciiString kill;  // -testMapKill: "name,DEATH_TYPE,frame;..."
     AsciiString follow;  // -testMapFollow: "frame;frame", the frames the follow key is pressed at
-    Int team = 0;  // -testMapTeam: the local player's team, 1-based as the lobby shows it (0: no team)
+    // -testMapTeam: the local player's team as written, 1-based as the lobby shows it (empty or "0": no team;
+    // TestMapGameStarter::teamNumberOf).
+    AsciiString team;
     Bool result = FALSE;  // -testMapResult: the run ends when the game is decided, and its result line
     Bool deathLog = FALSE;  // -testMapDeathLog: a line for each death
 };

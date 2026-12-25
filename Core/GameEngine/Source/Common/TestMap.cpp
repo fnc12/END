@@ -87,7 +87,7 @@ void TestMapImpl::noteObjectDied(const Object& object, const DamageInfo& damageI
 }
 
 Bool TestMapImpl::reportsPlayers() const {
-    return this->testMapSettings.result || this->testMapSettings.deathLog || this->testMapSettings.team != 0;
+    return this->testMapSettings.result || this->testMapSettings.deathLog || this->testMapSettings.team.isNotEmpty();
 }
 
 Bool TestMapImpl::isRequested() const {

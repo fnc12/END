@@ -10,6 +10,9 @@
 #include "Common/TestMapGameStarter.h"
 #include "Common/TestMapListParser.h"
 
+#include <optional>
+#include <string>
+
 TEST_CASE("TestMapGameStarter", "[findMap]") {
     const TestMapListParser testMapListParser;
     const TestMapAIDifficulties testMapAIDifficulties("", testMapListParser);
@@ -55,17 +58,32 @@ TEST_CASE("TestMapGameStarter", "[teamNumberOf]") {
     const TestMapGameStarter testMapGameStarter(testMapListParser, testMapAIDifficulties);
 
     SECTION("a team the lobby offers: its slot team number") {
-        const auto [team, expectedTeamNumber] = GENERATE(table<Int, Int>({
-            {1, 0},
-            {2, 1},
-            {4, 3},
+        const auto [team, expectedTeamNumber] = GENERATE(table<std::string, Int>({
+            {"1", 0},
+            {"2", 1},
+            {"4", 3},
         }));
 
-        CHECK(testMapGameStarter.teamNumberOf(team) == expectedTeamNumber);
+        CHECK(testMapGameStarter.teamNumberOf(team) == std::optional<Int>(expectedTeamNumber));
     }
-    SECTION("no team or one the game does not have: no team") {
-        const Int team = GENERATE(0, -1, 5, 9);
+    SECTION("no text or 0: no team") {
+        const std::string team = GENERATE(std::string(""), std::string("0"));
 
-        CHECK(testMapGameStarter.teamNumberOf(team) == -1);
+        CHECK(testMapGameStarter.teamNumberOf(team) == std::optional<Int>(-1));
+    }
+    SECTION("a team the game does not have: none") {
+        const std::string team = GENERATE(std::string("-1"), std::string("5"), std::string("9"));
+
+        CHECK_FALSE(testMapGameStarter.teamNumberOf(team).has_value());
+    }
+    SECTION("not a whole decimal number: none") {
+        const std::string team = GENERATE(std::string("two"),
+                                          std::string("2x"),
+                                          std::string(" 2"),
+                                          std::string("2.0"),
+                                          std::string("+2"),
+                                          std::string("99999999999999999999"));
+
+        CHECK_FALSE(testMapGameStarter.teamNumberOf(team).has_value());
     }
 }
