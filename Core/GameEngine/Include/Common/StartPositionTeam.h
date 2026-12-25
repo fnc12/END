@@ -36,7 +36,9 @@ class Team;
 class StartPositionTeam {
   public:
     // gameInfo: the game's slots and their start positions, null outside a multiplayer or skirmish game.
-    StartPositionTeam(const GameInfo* gameInfo, PlayerList& playerList, const StartPositionSideRule& startPositionSideRule);
+    StartPositionTeam(const GameInfo* gameInfo,
+                      PlayerList& playerList,
+                      const StartPositionSideRule& startPositionSideRule);
 
     // The team for a map object owned by start position `startPosition` (0-based) with the properties
     // `mapObjectProperties`, or null when the object is left out.
