@@ -93,6 +93,16 @@ public sealed class EditorModel
     public Vector2? CursorGround;
     public PlayState Play = PlayState.Initial;
     public List<FactionItem> Factions = [];
+
+    /// The sides the side pickers offer: the game's playable factions' sides, then the other sides the map's
+    /// objects are for (objectForSide), each once.
+    public List<string> SideChoices()
+    {
+        var sides = new List<string>();
+        foreach (var side in Factions.Select(f => f.Side).Concat(MapScene.Objects.Select(o => o.Side)))
+            if (side.Length > 0 && !sides.Contains(side)) sides.Add(side);
+        return sides;
+    }
     /// File > New Map… (Views/NewMapDialog.cs): what it starts with and the textures it offers; the texture
     /// tools' palette (Views/TexturePalette.cs).
     public NewMapDefaults NewMapDefaults = NewMapDefaults.None;

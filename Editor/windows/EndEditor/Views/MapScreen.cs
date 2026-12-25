@@ -39,6 +39,9 @@ public sealed class MapScreen : Grid
     private readonly ScrollViewer inspectorScroll;
     private readonly CheckBox showPolygons, showPassability;
     private readonly StackPanel polygonsHelp, passabilityHelp;
+    /// The core's side filter (view.side): its pop-up, made again when the side shown or the sides offered change.
+    private readonly StackPanel sideFilter = new() { Orientation = Orientation.Horizontal };
+    private (string Shown, string Sides)? sideFilterShows;
     private bool showingPolygons, showingPassability;
     private int polygonTermCount = -1;
     private Dictionary<string, EditorTerm>? passabilityTerms;
@@ -132,7 +135,8 @@ public sealed class MapScreen : Grid
                 editor.Send("terrain.passability_overlay\t" + (on ? "1" : "0"));
         }, "map.showPassability").Tip("The impassable cells in red: what the game's pathfinder reads");
         passabilityHelp = new StackPanel { Orientation = Orientation.Horizontal };
-        var checks = Ui.Row(showModels, showMarkers, showWater, showPassability, passabilityHelp, showPolygons, polygonsHelp);
+        var checks = Ui.Row(showModels, showMarkers, showWater, showPassability, passabilityHelp, showPolygons, polygonsHelp,
+                            sideFilter);
         DockPanel.SetDock(checks, Dock.Left);
         togglePanel.Children.Add(checks);
         modelProgress = new ProgressBar { Width = 100, Height = 10, Margin = new Thickness(8, 0, 4, 0), Visibility = Visibility.Collapsed };
@@ -235,6 +239,24 @@ public sealed class MapScreen : Grid
         inspectorColumn.Width = pane == "map" && (editor.MapSelection.Count > 0 || polygons) ? new GridLength(340) : new GridLength(0);
     }
 
+    /// The side filter's pop-up: All sides, then the sides offered; it shows the store's side_shown.
+    private void RefreshSideFilter()
+    {
+        var shown = editor.MapEditor.SideShown ?? "";
+        var sides = editor.SideChoices();
+        if (shown.Length > 0 && !sides.Contains(shown)) sides.Add(shown);
+        var key = (shown, string.Join("\t", sides));
+        if (sideFilterShows == key) return;
+        sideFilterShows = key;
+        var items = new List<(string, string)> { ("All sides", "") };
+        items.AddRange(sides.Select(side => (side, side)));
+        sideFilter.Children.Clear();
+        sideFilter.Children.Add(Ui.Text("Side", 12));
+        sideFilter.Children.Add(Ui.Choice(items, shown, side => editor.Send(CommandText.Of("view.side", side)), "map.sideShown", 110)
+            .Tip("Show only the objects for one side (their For side) and the objects for every side"));
+        sideFilter.Margin = new Thickness(8, 0, 0, 0);
+    }
+
     public void Refresh(Changes changes)
     {
         if (changes.HasFlag(Changes.Maps)) FillList();
@@ -275,6 +297,7 @@ public sealed class MapScreen : Grid
             ShowPane();
             Inspector.Refresh(changes);
         }
+        if ((changes & (Changes.Editor | Changes.Map | Changes.MapObjects)) != 0) RefreshSideFilter();
         if ((changes & (Changes.Editor | Changes.Map | Changes.Properties)) != 0)
         {
             showingPassability = true;
