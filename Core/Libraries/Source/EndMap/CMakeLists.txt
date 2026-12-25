@@ -33,6 +33,7 @@ add_library(end_map STATIC
     src/database_image.cpp
     src/w3d_animation_file_checker.cpp
     src/slot_rules_checker.cpp
+    src/slot_rules_cache_text.cpp
 )
 target_include_directories(end_map PUBLIC include PRIVATE src)
 target_include_directories(end_map BEFORE PRIVATE ${END_SQLITE_ORM_INCLUDE_DIR})

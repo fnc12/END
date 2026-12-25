@@ -35,6 +35,8 @@
 #include "Common/STLTypedefs.h"
 #include "GameClient/MapCatalogRejection.h"
 #include "GameClient/MapListTab.h"
+#include "end_map/map_rule_row.h"
+#include "end_map/map_slot_row.h"
 
 #include <map>
 #include <optional>
@@ -49,7 +51,6 @@ class DataChunkInput;
 struct DataChunkInfo;
 // This matches the windows timestamp.
 enum { SUPPLY_TECH_SIZE = 15 };
-// END @refactor fnc12 08/12/2026 using, not typedef.
 using ICoord2DList = std::list<ICoord2D>;
 
 class TechAndSupplyImages {
@@ -65,11 +66,10 @@ struct WinTimeStamp {
 
 class WaypointMap : public std::map<AsciiString, Coord3D> {
   public:
-    void update();  ///< returns the number of multiplayer start spots found
+    void update();  ///< finds the start spots and counts them in m_numStartSpots
     Int m_numStartSpots;
 };
 
-// END @refactor fnc12 16/12/2026 using, not typedef.
 using Coord3DList = std::list<Coord3D>;
 
 class MapMetaData {
@@ -83,7 +83,7 @@ class MapMetaData {
     Bool m_isOfficial;
     Bool m_doesExist;  ///< Flag to indicate whether the map physically exists. Should be true.
 
-    // END @feature fnc12 01/12/2026 The map's identity is its END identity
+    // The map's identity is its END identity
     // (docs/WORKDIR/planning/END-TRIGGERS-DESIGN.md 7.3, 7.5): the CRC and length of the canonical
     // content of its END map content, for an EA map of the content converted from the .map and its side
     // files, so a changed map.ini is another map. MapCache::findMap computes it when it is asked for
@@ -93,7 +93,7 @@ class MapMetaData {
     UnsignedInt m_CRC;
     Bool hasEndIdentity = FALSE;
 
-    // END @feature fnc12 01/12/2026 The identity the engine always had: the size and CRC of the
+    // The identity the engine always had: the size and CRC of the
     // map file itself (MapCache.ini's fileSize and fileCRC). For an EA map it finds the map of a replay
     // or lobby that carries it (MapCache::findMapByIdentity); for any map it tells the cache whether the
     // file changed since its metadata was read.
@@ -106,24 +106,29 @@ class MapMetaData {
     Coord3DList m_supplyPositions;
     Coord3DList m_techPositions;
     AsciiString m_fileName;
-    // END @feature fnc12 16/12/2026 What the map dialog shows under the preview (GameClient/MapSelectDialog.h):
+    // What the map dialog shows under the preview (GameClient/MapSelectDialog.h):
     // the map's name without the " (n)" of its players, and its description and author from the map's own strings
     // (end_map::MapStringLabels; empty when it has none, as EA's maps). Read with the display name, not kept in
     // MapCache.ini.
     UnicodeString title;
     UnicodeString description;
     UnicodeString author;
-    // END @feature fnc12 17/12/2026 A map of a newer END (its END map format version is newer than this build reads,
+    // A map of a newer END (its END map format version is newer than this build reads,
     // end_map::FormatVersionRule): the lists show it by its folder's name with "needs a newer END" and it cannot be
     // chosen. Only in MapCache::newerEndMaps, never in the cache itself, so nothing that plays a map finds it.
     Bool needsNewerEnd = FALSE;
+    // The map's slot rules and map rules (the map_slots and map_rules of its END map file, end_map::MapSlotRow and
+    // end_map::MapRuleRow; none for an EA map), read when the map is read and kept in MapCache.ini
+    // (end_map::SlotRulesCacheText), so the lobbies and the game start know them without opening the map. A map
+    // without them plays as always.
+    std::vector<end_map::MapSlotRow> mapSlots;
+    std::vector<end_map::MapRuleRow> mapRules;
 };
 
 // TheSuperHackers @performance xezon 02/11/2025 Simplifies and improves the implementation of MapCache
 // to prevent expensive reoccurring redundant map cache reads.
 
 class MapCache : public std::map<AsciiString, MapMetaData> {
-    // END @refactor fnc12 07/12/2026 using, not typedef.
     using MapNameSet = std::set<AsciiString>;
 
   public:
@@ -138,33 +143,33 @@ class MapCache : public std::map<AsciiString, MapMetaData> {
 
     const MapMetaData* findMap(AsciiString mapName);
 
-    // END @feature fnc12 01/12/2026 The map whose identity is crc and size, for a replay or game
+    // The map whose identity is crc and size, for a replay or game
     // whose map path is not in the cache: first an EA map with that legacy identity (retail and older
     // replays carry it), then any map with that END identity. A map whose CRC matches is taken when
     // none matches both. Nothing when none matches.
     const MapMetaData* findMapByIdentity(UnsignedInt crc, UnsignedInt size);
 
-    // END @feature fnc12 01/12/2026 Whether a map path names an END map file (.endmap).
+    // Whether a map path names an END map file (.endmap).
     static Bool isEndMapPath(const AsciiString& mapPath);
 
-    // END @feature fnc12 14/12/2026 The map dialog's tab that lists this map (GameClient/MapListTabs.h); nothing for
+    // The map dialog's tab that lists this map (GameClient/MapListTabs.h); nothing for
     // a map the cache does not know.
     std::optional<MapListTab> findMapTab(const AsciiString& mapName);
 
     // allow us to create a set of shippable maps to be in mapcache.ini.  For use with -buildMapCache.
-    // END @feature fnc12 15/12/2026 The map files the last read of each folder found and left out, with the reason
+    // The map files the last read of each folder found and left out, with the reason
     // (wrong folder, not a map the game can read): what the map lists (GameClient/MapCatalog.h) report as rejected.
     const std::vector<MapCatalogRejection>& rejectedFiles() const {
         return rejectedFileList;
     }
 
-    // END @feature fnc12 17/12/2026 The maps of a newer END the last read of each folder found (MapMetaData::needsNewerEnd),
+    // The maps of a newer END the last read of each folder found (MapMetaData::needsNewerEnd),
     // by their lower case path: what the map lists show as not playable.
     const std::map<AsciiString, MapMetaData>& newerEndMaps() const;
     // The map of a newer END at that path; nothing when the map is not one.
     const MapMetaData* findMapOfNewerEnd(AsciiString mapName) const;
 
-    // END @feature fnc12 15/12/2026 FALSE: updateCache writes no MapCache.ini. -listMaps (Common/MapListReport.h)
+    // FALSE: updateCache writes no MapCache.ini. -listMaps (Common/MapListReport.h)
     // reads the player's folders and changes nothing in them, also while the game runs.
     void setWritesCacheFiles(Bool writes) {
         writesCacheFiles = writes;
@@ -177,7 +182,7 @@ class MapCache : public std::map<AsciiString, MapMetaData> {
 
   private:
     static AsciiString getCachePath(const AsciiString& mapDir);
-    // END @feature fnc12 15/12/2026 Drops the rejected files of a folder before it is read again.
+    // Drops the rejected files of a folder before it is read again.
     void forgetRejectedFiles(const AsciiString& mapDir);
     void prepareUnseenMaps(const AsciiString& mapDir);
     Bool clearUnseenMaps(const AsciiString& mapDir);
@@ -185,7 +190,7 @@ class MapCache : public std::map<AsciiString, MapMetaData> {
     Bool loadMapsFromDisk(const AsciiString& mapDir,
                           Bool isOfficial,
                           Bool filterByAllowedMaps = FALSE);  // returns true if we needed to (re)parse a map
-    // END @feature fnc12 08/12/2026 END's official maps: the END map files (<mapDir>\<name>\<name>.endmap) of the
+    // END's official maps: the END map files (<mapDir>\<name>\<name>.endmap) of the
     // archives END brings (EndMaps.big, BIGFileSystem::loadEndArchives), listed among the official maps like EA's, which
     // come from the archives' MapCache.ini. Read again at each update (a map already in the cache is not reloaded).
     void loadEndMapsFromArchives(const AsciiString& mapDir);
@@ -194,15 +199,16 @@ class MapCache : public std::map<AsciiString, MapMetaData> {
                 const AsciiString& lowerFname,
                 FileInfo& fileInfo,
                 Bool isOfficial);  ///< returns true if it had to (re)parse the map
-    // END @feature fnc12 17/12/2026 Keeps a map file of a newer END (newerEndMaps); FALSE for any other file.
+    // Keeps a map file of a newer END (newerEndMaps); FALSE for any other file.
     Bool addMapOfNewerEnd(const AsciiString& fileName, const AsciiString& lowerFileName, Bool isOfficial);
     void writeCacheINI(const AsciiString& mapDir);
-    // END @feature fnc12 16/12/2026 The map's texts from its name label (m_nameLookupTag) and its own strings:
+    // The map's texts from its name label (m_nameLookupTag) and its own strings:
     // m_displayName, title, description, author.
     void readMapTexts(MapMetaData& mapMetaData, const AsciiString& fname, const AsciiString& lowerFname) const;
     void computeEndIdentity(MapMetaData& mapMetaData);
+    // The slot rules and map rules of an END map file (mapSlots, mapRules); an EA map has none.
+    void readSlotRules(MapMetaData& mapMetaData, const AsciiString& fileName, const AsciiString& lowerFileName) const;
 
-    // END @refactor fnc12 01/12/2026 No m_ prefix.
     static const char* const mapCacheName;
 
     MapNameSet m_allowedMaps;
@@ -210,7 +216,7 @@ class MapCache : public std::map<AsciiString, MapMetaData> {
     Bool m_doLoadStandardMapCacheINI;
     Bool m_doLoadUserMapCacheINI;
     std::vector<MapCatalogRejection> rejectedFileList;
-    // END @feature fnc12 17/12/2026 The maps of a newer END (newerEndMaps).
+    // The maps of a newer END (newerEndMaps).
     std::map<AsciiString, MapMetaData> mapsOfNewerEnd;
     Bool writesCacheFiles = TRUE;
 };
@@ -233,7 +239,7 @@ Int populateMapListboxNoReset(
     Bool isMultiplayer,
     AsciiString mapToSelect = AsciiString::
         TheEmptyString);  /// Read a list of maps from the run directory and fill in the listbox.  Return the selected index
-// END @feature fnc12 14/12/2026 The maps of one tab of the map dialog (GameClient/MapListTabs.h): END's own maps,
+// The maps of one tab of the map dialog (GameClient/MapListTabs.h): END's own maps,
 // EA's official maps without END's, or the user data folder's maps. Return the selected index.
 Int populateMapListbox(GameWindow* listbox,
                        MapListTab tab,
@@ -243,7 +249,7 @@ Int populateMapListboxNoReset(GameWindow* listbox,
                               MapListTab tab,
                               Bool isMultiplayer,
                               AsciiString mapToSelect = AsciiString::TheEmptyString);
-// END @feature fnc12 15/12/2026 The Skirmish map dialog's list of a tab (MapCatalog::skirmishList). Return the
+// The Skirmish map dialog's list of a tab (MapCatalog::skirmishList). Return the
 // selected index.
 Int populateSkirmishMapListbox(GameWindow* listbox,
                                MapListTab tab,
