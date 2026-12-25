@@ -30,7 +30,7 @@
 using end_map::MapSlotRow;
 using end_map::SlotRuleValues;
 
-LobbySlotRules::LobbySlotRules(const std::vector<MapSlotRow>& mapSlots,
+LobbySlotRules::LobbySlotRules(std::span<const MapSlotRow> mapSlots,
                                const PlayerTemplateIndexes& playerTemplateIndexes) :
     mapSlots(mapSlots), playerTemplateIndexes(playerTemplateIndexes) {}
 
@@ -285,7 +285,8 @@ const MapSlotRow* LobbySlotRules::findMapSlotRow(Int slotIndex) const {
     if (slotIndex < 0 || static_cast<size_t>(slotIndex) >= this->mapSlots.size()) {
         return nullptr;
     }
-    return &this->mapSlots.at(static_cast<size_t>(slotIndex));
+    // std::span has no at() before C++26; the index is checked above.
+    return &this->mapSlots[static_cast<size_t>(slotIndex)];
 }
 
 Bool LobbySlotRules::isComputerController(const MapSlotRow& mapSlotRow) const {

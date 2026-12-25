@@ -22,9 +22,9 @@
 #include "end_map/map_slot_row.h"
 
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
-#include <vector>
 
 class LobbySlots;
 class PlayerTemplateIndexes;
@@ -40,8 +40,7 @@ class PlayerTemplateIndexes;
 // observer: the map says who plays.
 class LobbySlotRules {
   public:
-    LobbySlotRules(const std::vector<end_map::MapSlotRow>& mapSlots,
-                   const PlayerTemplateIndexes& playerTemplateIndexes);
+    LobbySlotRules(std::span<const end_map::MapSlotRow> mapSlots, const PlayerTemplateIndexes& playerTemplateIndexes);
 
     Bool hasRules() const;
 
@@ -102,6 +101,6 @@ class LobbySlotRules {
 
     Bool listContains(std::string_view list, std::string_view item) const;
 
-    const std::vector<end_map::MapSlotRow>& mapSlots;
+    std::span<const end_map::MapSlotRow> mapSlots = {};
     const PlayerTemplateIndexes& playerTemplateIndexes;
 };

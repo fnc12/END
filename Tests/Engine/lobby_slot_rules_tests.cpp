@@ -442,11 +442,11 @@ TEST_CASE("LobbySlotRules", "[allowsState]") {
     const PlayerTemplateIndexesMock playerTemplateIndexesMock = makePlayerTemplateIndexesMock();
     std::vector<MapSlotRow> mapSlots{slotRow(0, SlotRuleValues::anyController)};
     const LobbySlotRules lobbySlotRules(mapSlots, playerTemplateIndexesMock);
-    const auto allowedStates = [&](Int slotIndex) {
+    const auto allowedStates = [](const LobbySlotRules& rules, Int slotIndex) {
         std::vector<SlotState> slotStates;
         for (const SlotState slotState:
              {SLOT_OPEN, SLOT_CLOSED, SLOT_EASY_AI, SLOT_MED_AI, SLOT_BRUTAL_AI, SLOT_PLAYER}) {
-            if (lobbySlotRules.allowsState(slotIndex, slotState)) {
+            if (rules.allowsState(slotIndex, slotState)) {
                 slotStates.push_back(slotState);
             }
         }
@@ -460,14 +460,15 @@ TEST_CASE("LobbySlotRules", "[allowsState]") {
                                             SLOT_PLAYER};
 
     SECTION("a map without rules: every state, in every slot") {
-        mapSlots.clear();
+        const std::vector<MapSlotRow> noMapSlots;
+        const LobbySlotRules noRules(noMapSlots, playerTemplateIndexesMock);
         const Int slotIndex = GENERATE(0, 3, 7);
 
-        REQUIRE(allowedStates(slotIndex) == everyState);
+        REQUIRE(allowedStates(noRules, slotIndex) == everyState);
     }
 
     SECTION("a slot after the map's: closed only") {
-        REQUIRE(allowedStates(1) == std::vector<SlotState>{SLOT_CLOSED});
+        REQUIRE(allowedStates(lobbySlotRules, 1) == std::vector<SlotState>{SLOT_CLOSED});
     }
 
     SECTION("a slot without a locked controller: every state") {
@@ -475,14 +476,14 @@ TEST_CASE("LobbySlotRules", "[allowsState]") {
                                              std::string(SlotRuleValues::humanController),
                                              std::string(SlotRuleValues::computerController));
 
-        REQUIRE(allowedStates(0) == everyState);
+        REQUIRE(allowedStates(lobbySlotRules, 0) == everyState);
     }
 
     SECTION("a locked human slot: open or a human") {
         mapSlots.at(0).controller = std::string(SlotRuleValues::humanController);
         mapSlots.at(0).controllerLocked = true;
 
-        REQUIRE(allowedStates(0) == std::vector<SlotState>{SLOT_OPEN, SLOT_PLAYER});
+        REQUIRE(allowedStates(lobbySlotRules, 0) == std::vector<SlotState>{SLOT_OPEN, SLOT_PLAYER});
     }
 
     SECTION("a locked computer slot: a computer of any difficulty") {
@@ -490,7 +491,7 @@ TEST_CASE("LobbySlotRules", "[allowsState]") {
             GENERATE(std::string(SlotRuleValues::computerController), std::string(SlotRuleValues::mapController));
         mapSlots.at(0).controllerLocked = true;
 
-        REQUIRE(allowedStates(0) == std::vector<SlotState>{SLOT_EASY_AI, SLOT_MED_AI, SLOT_BRUTAL_AI});
+        REQUIRE(allowedStates(lobbySlotRules, 0) == std::vector<SlotState>{SLOT_EASY_AI, SLOT_MED_AI, SLOT_BRUTAL_AI});
     }
 
     SECTION("a locked difficulty: only its computer") {
@@ -502,7 +503,7 @@ TEST_CASE("LobbySlotRules", "[allowsState]") {
                                                       std::pair(SlotRuleValues::hardDifficulty, SLOT_BRUTAL_AI));
         mapSlots.at(0).difficulty = std::string(difficulty);
 
-        REQUIRE(allowedStates(0) == std::vector<SlotState>{slotState});
+        REQUIRE(allowedStates(lobbySlotRules, 0) == std::vector<SlotState>{slotState});
     }
 
     SECTION("a locked difficulty in a slot whose controller may change: its computer, open, closed, a human") {
@@ -510,7 +511,8 @@ TEST_CASE("LobbySlotRules", "[allowsState]") {
         mapSlots.at(0).difficultyLocked = true;
         mapSlots.at(0).difficulty = std::string(SlotRuleValues::hardDifficulty);
 
-        REQUIRE(allowedStates(0) == std::vector<SlotState>{SLOT_OPEN, SLOT_CLOSED, SLOT_BRUTAL_AI, SLOT_PLAYER});
+        REQUIRE(allowedStates(lobbySlotRules, 0) ==
+                std::vector<SlotState>{SLOT_OPEN, SLOT_CLOSED, SLOT_BRUTAL_AI, SLOT_PLAYER});
     }
     REQUIRE(playerTemplateIndexesMock.calls.empty());
 }
@@ -521,10 +523,11 @@ TEST_CASE("LobbySlotRules", "[isControllerLocked]") {
     const LobbySlotRules lobbySlotRules(mapSlots, playerTemplateIndexesMock);
 
     SECTION("a map without rules: nothing is locked") {
-        mapSlots.clear();
+        const std::vector<MapSlotRow> noMapSlots;
+        const LobbySlotRules noRules(noMapSlots, playerTemplateIndexesMock);
         const Int slotIndex = GENERATE(0, 4);
 
-        REQUIRE_FALSE(lobbySlotRules.isControllerLocked(slotIndex));
+        REQUIRE_FALSE(noRules.isControllerLocked(slotIndex));
     }
 
     SECTION("a slot after the map's: locked closed") {
@@ -564,8 +567,9 @@ TEST_CASE("LobbySlotRules", "[isMapControlled]") {
         REQUIRE_FALSE(lobbySlotRules.isMapControlled(0));
         REQUIRE_FALSE(lobbySlotRules.isMapControlled(1));
         REQUIRE_FALSE(lobbySlotRules.isMapControlled(5));
-        mapSlots.clear();
-        REQUIRE_FALSE(lobbySlotRules.isMapControlled(2));
+        const std::vector<MapSlotRow> noMapSlots;
+        const LobbySlotRules noRules(noMapSlots, playerTemplateIndexesMock);
+        REQUIRE_FALSE(noRules.isMapControlled(2));
     }
     REQUIRE(playerTemplateIndexesMock.calls.empty());
 }
@@ -582,8 +586,9 @@ TEST_CASE("LobbySlotRules", "[isFactionHidden]") {
     SECTION("a slot with a faction to choose, after the map's slots, of a map without rules") {
         REQUIRE_FALSE(lobbySlotRules.isFactionHidden(1));
         REQUIRE_FALSE(lobbySlotRules.isFactionHidden(6));
-        mapSlots.clear();
-        REQUIRE_FALSE(lobbySlotRules.isFactionHidden(0));
+        const std::vector<MapSlotRow> noMapSlots;
+        const LobbySlotRules noRules(noMapSlots, playerTemplateIndexesMock);
+        REQUIRE_FALSE(noRules.isFactionHidden(0));
     }
     REQUIRE(playerTemplateIndexesMock.calls.empty());
 }
@@ -594,11 +599,12 @@ TEST_CASE("LobbySlotRules", "[allowsPlayerTemplate]") {
     const LobbySlotRules lobbySlotRules(mapSlots, playerTemplateIndexesMock);
 
     SECTION("a map without rules: any faction, random and observers") {
-        mapSlots.clear();
+        const std::vector<MapSlotRow> noMapSlots;
+        const LobbySlotRules noRules(noMapSlots, playerTemplateIndexesMock);
         const Int playerTemplate =
             GENERATE(PLAYERTEMPLATE_RANDOM, PLAYERTEMPLATE_OBSERVER, americaPlayerTemplate, bossPlayerTemplate);
 
-        REQUIRE(lobbySlotRules.allowsPlayerTemplate(4, playerTemplate));
+        REQUIRE(noRules.allowsPlayerTemplate(4, playerTemplate));
         REQUIRE(playerTemplateIndexesMock.calls.empty());
     }
 
@@ -642,10 +648,10 @@ TEST_CASE("LobbySlotRules", "[allowsTeam]") {
     const PlayerTemplateIndexesMock playerTemplateIndexesMock = makePlayerTemplateIndexesMock();
     std::vector<MapSlotRow> mapSlots = scriptedArmiesSlots();
     const LobbySlotRules lobbySlotRules(mapSlots, playerTemplateIndexesMock);
-    const auto allowedTeams = [&](Int slotIndex) {
+    const auto allowedTeams = [](const LobbySlotRules& rules, Int slotIndex) {
         std::vector<Int> teamNumbers;
         for (Int teamNumber = -1; teamNumber < MAX_SLOTS / 2; ++teamNumber) {
-            if (lobbySlotRules.allowsTeam(slotIndex, teamNumber)) {
+            if (rules.allowsTeam(slotIndex, teamNumber)) {
                 teamNumbers.push_back(teamNumber);
             }
         }
@@ -655,20 +661,19 @@ TEST_CASE("LobbySlotRules", "[allowsTeam]") {
     SECTION("a map without rules, a slot without a team list: no team and every team") {
         const Int slotIndex = GENERATE(0, 1);
         mapSlots.at(1).teams.clear();
-        if (slotIndex == 0) {
-            mapSlots.clear();
-        }
+        const std::vector<MapSlotRow> noMapSlots;
+        const LobbySlotRules noRules(noMapSlots, playerTemplateIndexesMock);
 
-        REQUIRE(allowedTeams(slotIndex) == std::vector<Int>{-1, 0, 1, 2, 3});
+        REQUIRE(allowedTeams(slotIndex == 0 ? noRules : lobbySlotRules, slotIndex) == std::vector<Int>{-1, 0, 1, 2, 3});
     }
 
     SECTION("a slot after the map's: no team only") {
-        REQUIRE(allowedTeams(3) == std::vector<Int>{-1});
+        REQUIRE(allowedTeams(lobbySlotRules, 3) == std::vector<Int>{-1});
     }
 
     SECTION("a slot with a team list: its teams, never no team") {
-        REQUIRE(allowedTeams(0) == std::vector<Int>{0, 1});
-        REQUIRE(allowedTeams(2) == std::vector<Int>{1});
+        REQUIRE(allowedTeams(lobbySlotRules, 0) == std::vector<Int>{0, 1});
+        REQUIRE(allowedTeams(lobbySlotRules, 2) == std::vector<Int>{1});
     }
     REQUIRE(playerTemplateIndexesMock.calls.empty());
 }
@@ -677,10 +682,10 @@ TEST_CASE("LobbySlotRules", "[allowsStartPosition]") {
     const PlayerTemplateIndexesMock playerTemplateIndexesMock = makePlayerTemplateIndexesMock();
     std::vector<MapSlotRow> mapSlots = scriptedArmiesSlots();
     const LobbySlotRules lobbySlotRules(mapSlots, playerTemplateIndexesMock);
-    const auto allowedStartPositions = [&](Int slotIndex) {
+    const auto allowedStartPositions = [](const LobbySlotRules& rules, Int slotIndex) {
         std::vector<Int> startPositions;
         for (Int startPosition = -1; startPosition < MAX_SLOTS; ++startPosition) {
-            if (lobbySlotRules.allowsStartPosition(slotIndex, startPosition)) {
+            if (rules.allowsStartPosition(slotIndex, startPosition)) {
                 startPositions.push_back(startPosition);
             }
         }
@@ -691,20 +696,19 @@ TEST_CASE("LobbySlotRules", "[allowsStartPosition]") {
     SECTION("a map without rules, a slot without a list: random and every start position") {
         const Int slotIndex = GENERATE(0, 1);
         mapSlots.at(1).startPositions.clear();
-        if (slotIndex == 0) {
-            mapSlots.clear();
-        }
+        const std::vector<MapSlotRow> noMapSlots;
+        const LobbySlotRules noRules(noMapSlots, playerTemplateIndexesMock);
 
-        REQUIRE(allowedStartPositions(slotIndex) == everyStartPosition);
+        REQUIRE(allowedStartPositions(slotIndex == 0 ? noRules : lobbySlotRules, slotIndex) == everyStartPosition);
     }
 
     SECTION("a slot after the map's, a slot that starts at none: random only") {
-        REQUIRE(allowedStartPositions(4) == std::vector<Int>{-1});
-        REQUIRE(allowedStartPositions(0) == std::vector<Int>{-1});
+        REQUIRE(allowedStartPositions(lobbySlotRules, 4) == std::vector<Int>{-1});
+        REQUIRE(allowedStartPositions(lobbySlotRules, 0) == std::vector<Int>{-1});
     }
 
     SECTION("a slot with a list: random and its start positions") {
-        REQUIRE(allowedStartPositions(1) == std::vector<Int>{-1, 0, 1});
+        REQUIRE(allowedStartPositions(lobbySlotRules, 1) == std::vector<Int>{-1, 0, 1});
     }
     REQUIRE(playerTemplateIndexesMock.calls.empty());
 }
@@ -721,8 +725,9 @@ TEST_CASE("LobbySlotRules", "[takesStartPosition]") {
     SECTION("any other slot takes one, also of a map without rules") {
         REQUIRE(lobbySlotRules.takesStartPosition(1));
         REQUIRE(lobbySlotRules.takesStartPosition(5));
-        mapSlots.clear();
-        REQUIRE(lobbySlotRules.takesStartPosition(0));
+        const std::vector<MapSlotRow> noMapSlots;
+        const LobbySlotRules noRules(noMapSlots, playerTemplateIndexesMock);
+        REQUIRE(noRules.takesStartPosition(0));
     }
     REQUIRE(playerTemplateIndexesMock.calls.empty());
 }
@@ -744,9 +749,10 @@ TEST_CASE("LobbySlotRules", "[findSetupProblem]") {
     };
 
     SECTION("a map without rules: no problem, no call") {
-        mapSlots.clear();
+        const std::vector<MapSlotRow> noMapSlots;
+        const LobbySlotRules noRules(noMapSlots, playerTemplateIndexesMock);
 
-        REQUIRE_FALSE(lobbySlotRules.findSetupProblem(lobbySlotsMock).has_value());
+        REQUIRE_FALSE(noRules.findSetupProblem(lobbySlotsMock).has_value());
         REQUIRE(lobbySlotsMock.calls.empty());
         REQUIRE(playerTemplateIndexesMock.calls.empty());
     }

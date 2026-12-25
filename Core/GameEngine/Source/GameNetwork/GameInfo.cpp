@@ -765,7 +765,7 @@ void GameInfo::adjustSlotsForMap() {
 }
 
 Bool GameInfo::setUpSlotsForMapSlotRules() {
-    const std::vector<end_map::MapSlotRow>& mapSlots = getMapSlotRules();
+    const std::span<const end_map::MapSlotRow> mapSlots = getMapSlotRules();
     if (mapSlots.empty() || ThePlayerTemplateStore == nullptr) {
         return FALSE;
     }
@@ -780,7 +780,7 @@ Bool GameInfo::setUpSlotsForMapSlotRules() {
 }
 
 void GameInfo::keepSlotsWithinMapSlotRules() {
-    const std::vector<end_map::MapSlotRow>& mapSlots = getMapSlotRules();
+    const std::span<const end_map::MapSlotRow> mapSlots = getMapSlotRules();
     if (mapSlots.empty() || ThePlayerTemplateStore == nullptr) {
         return;
     }
@@ -793,10 +793,12 @@ void GameInfo::keepSlotsWithinMapSlotRules() {
     lobbySlotRules.keepSlotsWithinRules(lobbySlots);
 }
 
-const std::vector<end_map::MapSlotRow>& GameInfo::getMapSlotRules() const {
-    static const std::vector<end_map::MapSlotRow> noMapSlots;
+std::span<const end_map::MapSlotRow> GameInfo::getMapSlotRules() const {
     const MapMetaData* mapMetaData = TheMapCache != nullptr ? TheMapCache->findMap(m_mapName) : nullptr;
-    return mapMetaData != nullptr ? mapMetaData->mapSlots : noMapSlots;
+    if (mapMetaData == nullptr) {
+        return {};
+    }
+    return mapMetaData->mapSlots;
 }
 
 void GameInfo::closeOpenSlots() {

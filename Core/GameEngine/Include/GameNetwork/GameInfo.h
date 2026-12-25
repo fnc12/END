@@ -34,7 +34,7 @@
 #include "GameNetwork/FirewallHelper.h"
 #include "end_map/map_slot_row.h"
 
-#include <vector>
+#include <span>
 
 enum SlotState CPP_11( : Int){SLOT_OPEN, SLOT_CLOSED, SLOT_EASY_AI, SLOT_MED_AI, SLOT_BRUTAL_AI, SLOT_PLAYER};
 
@@ -276,7 +276,7 @@ class GameInfo {
     Bool setUpSlotsForMapSlotRules();
     // The game's map's slot rules (MapMetaData::mapSlots); none for a map without them and a map the cache does not
     // know. Valid until the map cache is read again.
-    const std::vector<end_map::MapSlotRow>& getMapSlotRules() const;
+    std::span<const end_map::MapSlotRow> getMapSlotRules() const;
     // Every slot brought back within the map's slot rules (LobbySlotRules::keepSlotsWithinRules) after a player joined
     // or asked for a change; nothing for a map without them.
     void keepSlotsWithinMapSlotRules();
