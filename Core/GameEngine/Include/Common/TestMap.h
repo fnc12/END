@@ -20,6 +20,8 @@
 
 #include "Lib/BaseType.h"
 
+class DamageInfo;
+class Object;
 class Team;
 
 // Start a map straight from the command line, like the
@@ -28,7 +30,12 @@ class Team;
 //                                  name of a map in the user Maps folder (<name>\<name>.map)
 //   -testMapFaction <name|Random>  the local player's PlayerTemplate (default FactionAmerica)
 //   -testMapAI <count>             AI opponents (default 1, at most the map's start positions - 1)
-//   -testMapAIDifficulty <easy|medium|hard>  (default medium)
+//   -testMapAIDifficulty <easy|medium|hard[;...]>  the AI opponents' difficulty (default medium); a list gives one
+//                                  per AI slot in slot order, the slots past its end take its last one
+//                                  (Common/TestMapAIDifficulties.h)
+//   -testMapTeam <n>               the local player's team, 1-4 as the lobby shows it (default 0: no team); any other
+//                                  text is refused with a "TEST_MAP unknown team ..." line (no team then). The AI
+//                                  opponents keep no team
 //   -testMapStart <n>              the local player's start position, 1-based; 0 = random (default 1)
 //   -testMapColor <n>              the local player's color: an index of Multiplayer.ini's
 //                                  MultiplayerColor entries in file order; -1 = random (default)
@@ -144,6 +151,20 @@ class Team;
 //                                  whenever the object the camera follows changes, "TEST_MAP camera_follow frame=...
 //                                  object=..." (0: none). With -testMapSelect: the camera follows the selected unit and
 //                                  the logic is the same as without the key (the camera is the client's)
+//   -testMapResult                 with -headless: the run ends at the frame the game is decided (one alliance left,
+//                                  VictoryConditions) or at -testMapFrames, and its last line before the "TEST_MAP ok"
+//                                  line is "TEST_MAP result winner=<player>[;<player>...] frame=<n>" (the winning
+//                                  alliance's players and the frame it won at) or "TEST_MAP result draw frame=<n>"
+//                                  (Common/TestMapResultReport.h). A decided game is a passed run, also when the local
+//                                  player lost
+//   -testMapDeathLog               a line for each death (Object::onDie), "TEST_MAP death frame=... victim=...
+//                                  template=... owner=... killer=... killer_template=... x=... y=...": the dying
+//                                  object's id, template and player, the damage's source object (0 and - for none) and
+//                                  where it died (Common/TestMapDeathLog.h). Read only
+// With -testMapResult, -testMapDeathLog or -testMapTeam, once the map has loaded each player of a game slot is printed,
+// "TEST_MAP slot index=... player_index=... player_name=... faction=... controller=... difficulty=... team=...
+// local=..." (Common/TestMapPlayerReport.h): the names the result and death lines give, and the teams and difficulties
+// the game made of the settings.
 // -testMapListObjects takes "*" for every object.
 // Each listed object's line also has veterancy= (its rank, 0 regular to 3 heroic), experience= (its experience
 // points) and trainable= (IsTrainable: whether kills raise them).
@@ -187,4 +208,7 @@ class TestMap {
     // A map object owned by a start position was given to `team`
     // (null: nobody starts there, it was left out). Counted for the -headless result line.
     virtual void noteStartPositionObject(const Team* team) = 0;
+
+    // An object died (Object::onDie, before its die modules): its -testMapDeathLog line.
+    virtual void noteObjectDied(const Object& object, const DamageInfo& damageInfo) = 0;
 };
