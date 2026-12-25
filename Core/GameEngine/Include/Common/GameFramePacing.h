@@ -6,7 +6,8 @@
 // How a game's start, end and load set the frame pacer (FramePacerSettings): the logic tick rate (the logic time
 // scale) and the render frames per second limit. A skirmish steps at its configured tick rate (SkirmishTickRate /
 // TickRate in Options.ini or Skirmish.ini, issue fbraz3/GeneralsX#281), every other game at the standard
-// LOGICFRAMES_PER_SECOND. A network game ignores the scale and steps at the network's frame rate
+// LOGICFRAMES_PER_SECOND, and the logic time scale stays on whatever the render limit, so the tick rate holds when
+// the render runs faster than its limit. A network game ignores the scale and steps at the network's frame rate
 // (FramePacer::getActualLogicTimeScaleFps).
 class GameFramePacing {
   public:
