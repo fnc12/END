@@ -432,7 +432,14 @@ are not read.
   start position, "Start 1", "Start 2"…: `originalOwner` is `teamStart<N>`, and GeneralsX's engine
   gives the object to whoever starts at start position N, or leaves it out when nobody starts
   there (`Core/GameEngine/Include/Common/StartPositionOwner.h`; the original game does not know
-  these owners). The template comes from the bar's searchable list or the object selected in the
+  these owners). Such an object can also be for one side: the inspector's For side (the property
+  `objectForSide`, a PlayerTemplate Side such as `America`; `selection.property\tobjectForSide\tstring\t<side>`,
+  `selection.unset\tobjectForSide` for every side; another type is refused) makes the game create it only when the
+  player who starts there is of that side (`Core/GameEngine/Include/Common/StartPositionSideRule.h`), so a start
+  position can hold one variant of a base per side, drawn over each other. The Side pop-up under the map
+  (`view.side[\t<side>]`, kept by the core, `side_shown` in the state) shows only the objects for one side and those for
+  every side: the others are `hidden` in `map_objects` (and in `GET /map/objects`), not drawn, not picked, and nothing
+  selects them. The template comes from the bar's searchable list or the object selected in the
   Objects mode. Placed objects show at once with their model (loaded like the map's) and are
   selected; they get MapObject's default properties and a uniqueID like WorldBuilder's.
 - Editing: a press on the selected object drags it over the ground (one move when released,
@@ -1997,6 +2004,7 @@ Every user-facing feature and what checks it. Keep this table when adding a feat
 | Place an object, the picker | right click or ⌃-click; the bar's object button | core (Flow: a right click with no object chosen asks for one), ui ("the picker's row … is clicked", "⌃-click placed a second one", "the bar's object button is clicked", "Esc closed it") |
 | Start positions as owners (teamStart<N>) | bar and inspector pop-ups | core (Map players: a multiplayer map's start positions…, Flow: a multiplayer map's start positions own objects…), maps (--edit-maps: one object owned by teamStart1 per multiplayer map), game (Catch2 StartPositionOwner; -headless start_owned_* counts), ui ("the Owner pop-up lists the start positions", "the inspector's Owner pop-up chose Start 1", "it is Start 1's") |
 | Start labels and colors: "Start N" over each start waypoint, start N's color on its label, waypoint and objects; the inspector's Start position | open a multiplayer map; Markers checkbox; click a start waypoint | core (Start positions: waypoint and team names, and one color each; Flow: a multiplayer map's start positions own objects… (colors); Flow: a start waypoint renamed or moved…), ui ("the map's start waypoints … named Player_N_Start", "each start position has its own color", "the map framed / after a pan / a turn / a zoom: … start labels, each at its waypoint's projected point", "each label is drawn in its start's color", "… behind the camera: … none for the waypoint behind the camera", "Markers off: no start labels …, their pixels gone", "a click on Player_1_Start: the inspector shows \"Start 1\"", "Start 1's object is drawn in Start 1's color") |
+| Objects for one side (objectForSide) and the side filter | inspector's For side pop-up; the Side pop-up under the map | core (MapDocument [objectForSide], MapEditor::State [showsObjectFor], Flow: objects for a side (objectForSide) and the view's side filter (view.side), the commands, the agent JSON), game (Catch2 StartPositionSideRule; `scripts/qa/maps/run-object-for-side-test-macos.sh`: an editor-made map with three variants of a base, each side gets only its own) |
 | Placement owner | bar pop-up | core (Map players, placement.owner), ui ("the placement bar's Owner pop-up chose …", "owned by the chosen team") |
 | Placement angle | bar stepper | core, ui ("the bar's angle stepper is clicked up", "and down again") |
 | Move the selection | drag a selected object | core (Flow: a drag on the selection moves it), maps, ui ("the drag moved both by the same offset", "on the ground there") |
