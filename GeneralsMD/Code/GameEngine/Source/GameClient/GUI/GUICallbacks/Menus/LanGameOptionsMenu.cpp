@@ -79,7 +79,6 @@ static NameKeyType comboBoxPlayerID[MAX_SLOTS] = {NAMEKEY_INVALID,
                                                   NAMEKEY_INVALID,
                                                   NAMEKEY_INVALID};
 
-// END @refactor fnc12 07/12/2026 std::array instead of a C array.
 static std::array<NameKeyType, MAX_SLOTS> buttonAcceptID = {NAMEKEY_INVALID,
                                                             NAMEKEY_INVALID,
                                                             NAMEKEY_INVALID,
@@ -151,7 +150,6 @@ static GameWindow* checkboxLimitSuperweapons = nullptr;
 static GameWindow* comboBoxStartingCash = nullptr;
 static GameWindow* windowMap = nullptr;
 
-// END @refactor fnc12 09/12/2026 Style: value-initialized, no 0 for pointers.
 static GameWindow* comboBoxPlayer[MAX_SLOTS] = {};
 static GameWindow* buttonAccept[MAX_SLOTS] = {0};
 
@@ -383,7 +381,7 @@ void StartPressed() {
 }
 
 void LANEnableStartButton(Bool enabled) {
-    // END @bugfix fnc12 07/12/2026 The lobby code calls this (LANGameInfo::resetAccepted) also when the menu has no
+    // The lobby code calls this (LANGameInfo::resetAccepted) also when the menu has no
     // windows: a headless LAN game (-lanTest, Common/LanTest.h).
     if (buttonStart == nullptr || buttonSelectMap == nullptr) {
         return;
@@ -635,7 +633,7 @@ void lanUpdateSlotList() {
 //-------------------------------------------------------------------------------------------------
 /** Initialize the Gadgets Options Menu */
 //-------------------------------------------------------------------------------------------------
-// END @bugfix fnc12 09/12/2026 Player names of 20 letters (LANAPI.h) lost their last letters in EA's Players
+// Player names of 20 letters (LANAPI.h) lost their last letters in EA's Players
 // column (a 20-letter Russian name in the check). The column takes a ninth more width from the Army column, which
 // keeps room for the longest faction name (Russian "China Tank General", 26 letters); Color keeps its width and moves along.
 static void widenPlayerColumn() {
@@ -858,7 +856,7 @@ void LanGameOptionsMenuInit(WindowLayout* layout, void* userData) {
         game->setMap(pref.getPreferredMap());
         game->setStartingCash(pref.getStartingCash());
         game->setSuperweaponRestriction(pref.getSuperweaponRestricted() ? 1 : 0);
-        // GeneralsX @bugfix felipebraz 06/11/2026 Use findMap to handle mixed/normalized path separators on macOS/Linux (Issue #372).
+        // Use findMap to handle mixed/normalized path separators on macOS/Linux (Issue #372).
         const MapMetaData* md = TheMapCache ? TheMapCache->findMap(pref.getPreferredMap()) : nullptr;
         if (md != nullptr) {
             TheLAN->GetMyGame()->getSlot(0)->setMapAvailability(true);

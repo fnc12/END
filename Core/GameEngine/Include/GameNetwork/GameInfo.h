@@ -292,7 +292,7 @@ class GameInfo {
     inline Bool oldFactionsOnly() const;
     inline void setOldFactionsOnly(Bool oldFactionsOnly);
 
-    // END @feature fnc12 13/12/2026 A dedicated host (the END bot host, Common/LanTest.h -botRoom): slot 0 holds the
+    // A dedicated host (the END bot host, Common/LanTest.h -botRoom): slot 0 holds the
     // host, a network peer that runs the game as an observer (lockstep: every machine runs the simulation) but is no
     // player of the room, like a dedicated server. The slot lists, the lobby's game info, the diplomacy window and the
     // score screen leave it out, and the lobby lists the room by its title (LANGameInfo::getListedName). Sent in the
@@ -302,7 +302,7 @@ class GameInfo {
     // TRUE for the slot of a dedicated host (slot 0, an observing human slot): a slot nobody is shown.
     Bool isDedicatedHostSlot(Int slotIndex) const;
 
-    // END @feature fnc12 17/12/2026 The END build of the game's host (GameNetwork/EndLobbyBuild.h), the game options' EV:
+    // The END build of the game's host (GameNetwork/EndLobbyBuild.h), the game options' EV:
     // set by a LAN host for its game, read from a host's options by the others; empty for a game of an older END and
     // for a game of no lobby (skirmish, a replay), whose options then carry no EV.
     const AsciiString& getEndBuild() const;

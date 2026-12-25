@@ -252,7 +252,7 @@ void PopulatePlayerTemplateComboBox(Int comboBox, GameWindow* comboArray[], Game
 
         // Prevent players from selecting the disabled Generals for use.
         // This is also enforced at game loading (GameLogic.cpp and UserPreferences.cpp).
-        // GeneralsX @bugfix felipebraz 06/10/2026 Guard TheChallengeGenerals null-dereference and prevent FactionBossGeneral in multiplayer GUI dropdown
+        // Guard TheChallengeGenerals null-dereference and prevent FactionBossGeneral in multiplayer GUI dropdown
         Bool disallowLockedGenerals = TRUE;
         const GeneralPersona* general =
             TheChallengeGenerals ? TheChallengeGenerals->getGeneralByTemplateName(fac->getName()) : nullptr;
@@ -387,7 +387,7 @@ void UpdateSlotList(GameInfo* myGame,
         for (int i = 0; i < MAX_SLOTS; i++) {
             GameSlot* slot = myGame->getSlot(i);
 
-            // END @feature fnc12 13/12/2026 The row of a dedicated host (the END bot host, GameInfo::hasDedicatedHost)
+            // The row of a dedicated host (the END bot host, GameInfo::hasDedicatedHost)
             // is hidden: the host watches and is no player of the room. Shown again for any other game.
             const Bool hiddenRow = myGame->isDedicatedHostSlot(i);
             for (GameWindow* rowWindow: {comboPlayer[i], comboColor[i], comboPlayerTemplate[i], comboTeam[i]}) {
@@ -490,7 +490,7 @@ void UpdateSlotList(GameInfo* myGame,
                     buttonAccept[i]->winHide(TRUE);
                 }
 
-                // GeneralsX @refactor fbraz3 25/08/2026 Support host migration and AI slot names
+                // Support host migration and AI slot names
                 GadgetComboBoxSetText(comboPlayer[i], slot->getName());
             }
             if (myGame->getLocalSlotNum() == i) {

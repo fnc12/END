@@ -357,7 +357,7 @@ Int GameInfo::getMaxPlayers() const {
         return -1;
     }
 
-    // GeneralsX @bugfix felipebraz 06/11/2026 Use findMap to handle mixed/normalized path separators on macOS/Linux (Issue #372).
+    // Use findMap to handle mixed/normalized path separators on macOS/Linux (Issue #372).
     const MapMetaData* data = TheMapCache->findMap(m_mapName);
     if (!data) {
         return -1;
@@ -488,7 +488,7 @@ void GameInfo::setMap(AsciiString mapName) {
     m_mapName = mapName;
     if (m_inGame && amIHost()) {
         const MapMetaData* mapData = TheMapCache->findMap(mapName);
-        // END @feature fnc12 01/12/2026 An END map file holds everything of the map: no side files
+        // An END map file holds everything of the map: no side files
         // are announced or sent, only the file (END-TRIGGERS-DESIGN.md 7.7).
         if (mapData && MapCache::isEndMapPath(mapName)) {
             m_mapMask = 1 | MapContentsMask::endMap;
@@ -584,7 +584,7 @@ void GameInfo::setMapCRC(UnsignedInt mapCRC) {
 
     // check the map cache
     if (m_inGame && getLocalSlotNum() >= 0) {
-        // GeneralsX @bugfix felipebraz 06/11/2026 Use findMap to handle mixed/normalized path separators on macOS/Linux (Issue #372).
+        // Use findMap to handle mixed/normalized path separators on macOS/Linux (Issue #372).
         const MapMetaData* md = TheMapCache->findMap(m_mapName);
         if (!md) {
             getSlot(getLocalSlotNum())->setMapAvailability(false);
@@ -592,7 +592,7 @@ void GameInfo::setMapCRC(UnsignedInt mapCRC) {
             DEBUG_LOG(("GameInfo::setMapCRC - map CRC's do not match (%X/%X).", m_mapCRC, md->m_CRC));
             getSlot(getLocalSlotNum())->setMapAvailability(false);
         } else {
-            // GeneralsX @bugfix felipebraz 07/11/2026 Verify local file identity and existence before confirming map availability.
+            // Verify local file identity and existence before confirming map availability.
             // Keep the advertised portable map identity (m_mapName) separate from the local path for NGMP protocol integrity.
             if (isMapPathMatching(m_mapName.str(), md->m_fileName.str()) && TheFileSystem &&
                 TheFileSystem->doesFileExist(md->m_fileName.str())) {
@@ -612,7 +612,7 @@ void GameInfo::setMapSize(UnsignedInt mapSize) {
 
     // check the map cache
     if (m_inGame && getLocalSlotNum() >= 0) {
-        // GeneralsX @bugfix felipebraz 06/11/2026 Use findMap to handle mixed/normalized path separators on macOS/Linux (Issue #372).
+        // Use findMap to handle mixed/normalized path separators on macOS/Linux (Issue #372).
         const MapMetaData* md = TheMapCache->findMap(m_mapName);
         if (!md) {
             DEBUG_LOG(("GameInfo::setMapSize - could not find map file."));
@@ -621,7 +621,7 @@ void GameInfo::setMapSize(UnsignedInt mapSize) {
             DEBUG_LOG(("GameInfo::setMapSize - map CRC's or sizes do not match."));
             getSlot(getLocalSlotNum())->setMapAvailability(false);
         } else {
-            // GeneralsX @bugfix felipebraz 07/11/2026 Verify local file identity and existence before confirming map availability.
+            // Verify local file identity and existence before confirming map availability.
             // Keep the advertised portable map identity (m_mapName) separate from the local path for NGMP protocol integrity.
             if (isMapPathMatching(m_mapName.str(), md->m_fileName.str()) && TheFileSystem &&
                 TheFileSystem->doesFileExist(md->m_fileName.str())) {
@@ -720,7 +720,7 @@ void GameInfo::adjustSlotsForMap() {
     const MapMetaData* md = TheMapCache->findMap(m_mapName);
     if (md != nullptr) {
         // get the number of players allowed from the map.
-        // END @feature fnc12 13/12/2026 A dedicated host takes no start position: one slot more.
+        // A dedicated host takes no start position: one slot more.
         const Int numPlayers = md->m_numPlayers + (m_dedicatedHost ? 1 : 0);
         Int numPlayerSlots = 0;
 
@@ -941,11 +941,11 @@ static AsciiString buildGameInfoAsciiString(const GameInfo& game, const AsciiStr
                          game.getStartingCash().countMoney(),
                          game.oldFactionsOnly() ? 'Y' : 'N');
 #endif
-    // END @feature fnc12 13/12/2026 A dedicated host (GameInfo::hasDedicatedHost).
+    // A dedicated host (GameInfo::hasDedicatedHost).
     if (game.hasDedicatedHost()) {
         optionsString.concat("DH=Y;");
     }
-    // END @feature fnc12 17/12/2026 The host's END build (GameInfo::getEndBuild), only for a lobby's game.
+    // The host's END build (GameInfo::getEndBuild), only for a lobby's game.
     if (game.getEndBuild().isNotEmpty()) {
         optionsString.concat("EV=");
         optionsString.concat(game.getEndBuild());
@@ -1041,8 +1041,8 @@ AsciiString GameInfoToAsciiString(const GameInfo* game) {
     return optionsString;
 }
 
-// GeneralsX @feature fbraz 05/05/2026 Support reserved characters in map names via percent encoding.
-// GeneralsX @bugfix arazmj 14/08/2026 Keep spaces literal for network compatibility with TheSuperHackers builds.
+// Support reserved characters in map names via percent encoding.
+// Keep spaces literal for network compatibility with TheSuperHackers builds.
 static AsciiString percentEncodeMapName(const AsciiString& mapName) {
     // Characters that MUST be encoded in replay header field values:
     // % (0x25) - escape indicator; MUST be encoded first to avoid double-encoding
@@ -1079,7 +1079,7 @@ static AsciiString percentEncodeMapName(const AsciiString& mapName) {
     return result;
 }
 
-// GeneralsX @feature fbraz 05/05/2026 Decode percent-encoded map names (inverse of percentEncodeMapName).
+// Decode percent-encoded map names (inverse of percentEncodeMapName).
 static AsciiString percentDecodeMapName(const AsciiString& encodedMapName) {
     AsciiString result;
     const char* src = encodedMapName.str();
@@ -1115,7 +1115,6 @@ Bool ParseAsciiStringToGameInfo(GameInfo* game, AsciiString options) {
     Bool optionsOk = true;
     AsciiString mapName;
     Int mapContentsMask;
-    // END @refactor fnc12 01/12/2026 One declaration per statement.
     UnsignedInt mapCRC;
     UnsignedInt mapSize;
     Int seed = 0;
@@ -1141,7 +1140,7 @@ Bool ParseAsciiStringToGameInfo(GameInfo* game, AsciiString options) {
     //DEBUG_LOG(("Saw options of %s", options.str()));
     DEBUG_LOG(("ParseAsciiStringToGameInfo - parsing [%s]", options.str()));
 
-    // END @feature fnc12 13/12/2026 The entries through GameOptionsReader: a key this game does not know is
+    // The entries through GameOptionsReader: a key this game does not know is
     // skipped (logged once per key), no longer the end of the whole options string, so a newer game's or host's
     // keys do not lock 0.1.1 clients out of its rooms.
     const GameOptionsReading reading = GameOptionsReader().read(options.str());
@@ -1176,7 +1175,7 @@ Bool ParseAsciiStringToGameInfo(GameInfo* game, AsciiString options) {
             mapContentsMask = grabHexInt(val.str());
 
             AsciiString portableMapPath = val.str() + 2;
-            // GeneralsX @feature fbraz 05/05/2026 Decode percent-encoded map names to support special characters (brackets, spaces, etc).
+            // Decode percent-encoded map names to support special characters (brackets, spaces, etc).
             portableMapPath = percentDecodeMapName(portableMapPath);
 
             AsciiString legacyPortableMapPath;
@@ -1196,14 +1195,14 @@ Bool ParseAsciiStringToGameInfo(GameInfo* game, AsciiString options) {
 
             AsciiString realMapName = TheGameState->portableMapPathToRealMapPath(legacyPortableMapPath);
 
-            // END @feature fnc12 01/12/2026 The map file is an .endmap (END-TRIGGERS-DESIGN.md 7.7):
+            // The map file is an .endmap (END-TRIGGERS-DESIGN.md 7.7):
             // the path names the map's folder, so the mask says which file it holds.
             if ((mapContentsMask & MapContentsMask::endMap) != 0 && !realMapName.isEmpty()) {
                 realMapName.truncateBy(strlen(TheMapCache->getMapExtension().str()) + 1);
                 realMapName.concat(end_map::Format::extension.data());
             }
 
-            // GeneralsX @bugfix fbraz 05/05/2026 Recover from malformed replay map fields generated from mixed separator custom map paths.
+            // Recover from malformed replay map fields generated from mixed separator custom map paths.
             if (realMapName.isEmpty()) {
                 AsciiString flatPortableMapPath = portableMapPath;
                 flatPortableMapPath.concat('.');
@@ -1251,7 +1250,7 @@ Bool ParseAsciiStringToGameInfo(GameInfo* game, AsciiString options) {
         } else if (key.compare("DH") == 0) {
             dedicatedHost = (val.compareNoCase("Y") == 0);
         }
-        // END @feature fnc12 17/12/2026 The host's END build (GameNetwork/EndLobbyBuild.h).
+        // The host's END build (GameNetwork/EndLobbyBuild.h).
         else if (key.compare("EV") == 0) {
             endBuild = val;
         } else if (key.getLength() == 1 && *key.str() == slotListID) {
@@ -1555,15 +1554,15 @@ Bool ParseAsciiStringToGameInfo(GameInfo* game, AsciiString options) {
     //  * OldFactionsOnly
     // In Generals they never were.
     if (optionsOk && sawMap && sawMapCRC && sawMapSize && sawSeed && sawSlotlist && sawCRC) {
-        // GeneralsX @bugfix fbraz 05/05/2026 Recover old malformed custom-map replay headers by selecting map from cache via CRC/size.
+        // Recover old malformed custom-map replay headers by selecting map from cache via CRC/size.
         if ((!mapName.isEmpty()) && TheMapCache->findMap(mapName) == nullptr) {
-            // END @feature fnc12 01/12/2026 By the legacy identity of an EA map (retail and older
+            // By the legacy identity of an EA map (retail and older
             // replays) or by the END identity (END-TRIGGERS-DESIGN.md 7.8).
             const MapMetaData* selected = TheMapCache->findMapByIdentity(mapCRC, mapSize);
             if (selected != nullptr) {
                 mapName = selected->m_fileName;
                 DEBUG_LOG(("ParseAsciiStringToGameInfo - map path recovered by CRC: %s", mapName.str()));
-                // GeneralsX @bugfix fbraz 05/05/2026 Use stderr so the CRC-fallback resolution is visible in headless replay runs where DEBUG_LOG may be suppressed.
+                // Use stderr so the CRC-fallback resolution is visible in headless replay runs where DEBUG_LOG may be suppressed.
                 fprintf(stderr,
                         "[GeneralsX] Replay map resolved via CRC fallback: CRC=0x%08X size=%d -> '%s'\n",
                         mapCRC,
