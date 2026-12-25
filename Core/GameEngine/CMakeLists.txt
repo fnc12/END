@@ -47,6 +47,7 @@ set(GAMEENGINE_SRC
     Include/Common/FramePacerSettings.h
     Include/Common/FramePacerSettingsImpl.h
     Include/Common/GameFramePacing.h
+    Include/Common/TickRatePreference.h
     Include/Common/FrameRateLimit.h
 #    Include/Common/FunctionLexicon.h
     Include/Common/GameAudio.h
@@ -782,6 +783,7 @@ set(GAMEENGINE_SRC
 #    Source/Common/GameLOD.cpp
 #    Source/Common/GameMain.cpp
     Source/Common/GameFramePacing.cpp
+    Source/Common/TickRatePreference.cpp
     Source/Common/GameUtility.cpp
 #    Source/Common/GlobalData.cpp
     Source/Common/INI/DeathTypeFlagsParser.cpp

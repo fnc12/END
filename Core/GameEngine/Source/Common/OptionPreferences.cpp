@@ -36,6 +36,7 @@
 #include "Common/GameLOD.h"
 #include "Common/GlobalData.h"
 #include "Common/OptionPreferences.h"
+#include "Common/TickRatePreference.h"
 #include "GameClient/MapListTabs.h"
 
 #include "GameClient/ClientInstance.h"
@@ -1130,23 +1131,8 @@ Real OptionPreferences::getGameWindowTransitionSpeedMultiplier() const {
 
 // GeneralsX @feature felipebraz 17/09/2026 Skirmish simulation tick rate configuration (#281)
 Int OptionPreferences::getSkirmishTickRate() const {
-    OptionPreferences::const_iterator it = find("TickRate");
-    if (it == end()) {
-        it = find("GameSpeed");
-    }
-    if (it == end()) {
-        it = find("SkirmishTickRate");
-    }
-    if (it == end()) {
-        return LOGICFRAMES_PER_SECOND;
-    }
-
-    Int rate = atoi(it->second.str());
-    if (rate <= 0) {
-        return LOGICFRAMES_PER_SECOND;
-    }
-
-    return clamp(5, rate, 120);
+    const TickRatePreference tickRatePreference;
+    return tickRatePreference.find(*this).value_or(LOGICFRAMES_PER_SECOND);
 }
 
 // GeneralsX @feature fbraz3 08/10/2026 Enhanced graphics & lighting options helpers
