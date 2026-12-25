@@ -34,20 +34,11 @@ namespace {
         return mapSlotRow;
     }
 
-    // Two computer slots the map drives and one human slot without a start position: every column used.
+    // One human slot without a start position, then two computer slots the map drives: every column used. The
+    // human comes first: the lobbies seat the host in slot 0.
     MapContent slotRulesContent() {
         MapContent mapContent = fullContent();
-        for (std::int64_t position = 0; position < 2; ++position) {
-            MapSlotRow computerSlotRow = slotRow(position, std::string(SlotRuleValues::mapController));
-            computerSlotRow.controllerLocked = true;
-            computerSlotRow.factions = "FactionAmerica;FactionChina;FactionGLA";
-            computerSlotRow.difficulty = std::string(SlotRuleValues::mediumDifficulty);
-            computerSlotRow.startPositions = "1;2";
-            computerSlotRow.teams = std::to_string(position + 1);
-            computerSlotRow.startingObjects = std::string(SlotRuleValues::noStartingObjects);
-            mapContent.mapSlots.push_back(std::move(computerSlotRow));
-        }
-        MapSlotRow humanSlotRow = slotRow(2, std::string(SlotRuleValues::humanController));
+        MapSlotRow humanSlotRow = slotRow(0, std::string(SlotRuleValues::humanController));
         humanSlotRow.controllerLocked = true;
         humanSlotRow.factions = "FactionAmerica";
         humanSlotRow.factionHidden = true;
@@ -55,6 +46,16 @@ namespace {
         humanSlotRow.teams = "1;2";
         humanSlotRow.startingObjects = std::string(SlotRuleValues::noStartingObjects);
         mapContent.mapSlots.push_back(std::move(humanSlotRow));
+        for (std::int64_t position = 1; position <= 2; ++position) {
+            MapSlotRow computerSlotRow = slotRow(position, std::string(SlotRuleValues::mapController));
+            computerSlotRow.controllerLocked = true;
+            computerSlotRow.factions = "FactionAmerica;FactionChina;FactionGLA";
+            computerSlotRow.difficulty = std::string(SlotRuleValues::mediumDifficulty);
+            computerSlotRow.startPositions = "1;2";
+            computerSlotRow.teams = std::to_string(position);
+            computerSlotRow.startingObjects = std::string(SlotRuleValues::noStartingObjects);
+            mapContent.mapSlots.push_back(std::move(computerSlotRow));
+        }
         mapContent.mapRules.push_back(
             MapRuleRow{std::string(MapRuleNames::victory), std::string(MapRuleNames::triggersVictory)});
         FormatVersionRule().applyTo(mapContent);
@@ -127,15 +128,15 @@ TEST_CASE("SlotRulesChecker", "[check]") {
     }
     SECTION("positions with a gap or out of order") {
         CHECK(problemOf([](MapContent& changed) {
-                  changed.mapSlots.at(2).position = 3;
+                  changed.mapSlots.at(0).position = 3;
               }).find("without gaps") != std::string::npos);
         CHECK(problemOf([](MapContent& changed) {
-                  std::swap(changed.mapSlots.at(0), changed.mapSlots.at(1));
+                  std::swap(changed.mapSlots.at(1), changed.mapSlots.at(2));
               }).find("without gaps") != std::string::npos);
     }
     SECTION("an unknown controller") {
         CHECK(problemOf([](MapContent& changed) {
-                  changed.mapSlots.at(0).controller = "robot";
+                  changed.mapSlots.at(1).controller = "robot";
               }).find("unknown controller") != std::string::npos);
     }
     SECTION("factions that are not a list of names") {
@@ -147,76 +148,90 @@ TEST_CASE("SlotRulesChecker", "[check]") {
                                           "Faction\xC3\x9F"}) {
             INFO(factions);
             CHECK(problemOf([&](MapContent& changed) {
-                      changed.mapSlots.at(0).factions = factions;
+                      changed.mapSlots.at(1).factions = factions;
                   }).find("factions") != std::string::npos);
         }
         CHECK(problemOf([](MapContent& changed) {
-                  changed.mapSlots.at(0).factions = "FactionChina;FactionGLA;FactionChina";
+                  changed.mapSlots.at(1).factions = "FactionChina;FactionGLA;FactionChina";
               }).find("twice") != std::string::npos);
     }
     SECTION("a hidden faction the map does not give") {
         CHECK(problemOf([](MapContent& changed) {
-                  changed.mapSlots.at(2).factions.clear();
+                  changed.mapSlots.at(0).factions.clear();
               }).find("hidden faction") != std::string::npos);
     }
     SECTION("an unknown difficulty") {
         CHECK(problemOf([](MapContent& changed) {
-                  changed.mapSlots.at(0).difficulty = "brutal";
+                  changed.mapSlots.at(1).difficulty = "brutal";
               }).find("unknown difficulty") != std::string::npos);
     }
     SECTION("a human slot with a difficulty") {
         CHECK(problemOf([](MapContent& changed) {
-                  changed.mapSlots.at(2).difficulty = std::string(SlotRuleValues::hardDifficulty);
+                  changed.mapSlots.at(0).difficulty = std::string(SlotRuleValues::hardDifficulty);
               }).find("human slot has no difficulty") != std::string::npos);
         CHECK(problemOf([](MapContent& changed) {
-                  changed.mapSlots.at(2).difficultyLocked = true;
+                  changed.mapSlots.at(0).difficultyLocked = true;
               }).find("human slot has no difficulty") != std::string::npos);
     }
     SECTION("a locked difficulty without its value") {
         CHECK(problemOf([](MapContent& changed) {
-                  changed.mapSlots.at(0).difficultyLocked = true;
-                  changed.mapSlots.at(0).difficulty.clear();
+                  changed.mapSlots.at(1).difficultyLocked = true;
+                  changed.mapSlots.at(1).difficulty.clear();
               }).find("locked difficulty") != std::string::npos);
     }
     SECTION("start positions and teams that are not increasing numbers in range") {
         for (const std::string numbers: {"0", "9", "2;1", "1;1", "01", "1;", "a", "1;2;100", "none;1"}) {
             INFO(numbers);
             CHECK(problemOf([&](MapContent& changed) {
-                      changed.mapSlots.at(0).startPositions = numbers;
+                      changed.mapSlots.at(1).startPositions = numbers;
                   }).find("start_positions") != std::string::npos);
         }
         for (const std::string numbers: {"5", "none", "2;1", "0"}) {
             INFO(numbers);
             CHECK(problemOf([&](MapContent& changed) {
-                      changed.mapSlots.at(0).teams = numbers;
+                      changed.mapSlots.at(1).teams = numbers;
                   }).find("teams") != std::string::npos);
         }
         CHECK(problemOf([](MapContent& changed) {
-                  changed.mapSlots.at(0).startPositions = "1;8";
-                  changed.mapSlots.at(0).teams = "1;2;3;4";
+                  changed.mapSlots.at(1).startPositions = "1;8";
+                  changed.mapSlots.at(1).teams = "1;2;3;4";
               }).empty());
     }
     SECTION("unknown starting objects") {
         CHECK(problemOf([](MapContent& changed) {
-                  changed.mapSlots.at(1).startingObjects.clear();
+                  changed.mapSlots.at(2).startingObjects.clear();
               }).find("starting_objects") != std::string::npos);
     }
     SECTION("no slot a human may take") {
         CHECK(problemOf([](MapContent& changed) {
-                  changed.mapSlots.at(2).controller = std::string(SlotRuleValues::computerController);
+                  changed.mapSlots.at(0).controller = std::string(SlotRuleValues::computerController);
               }).find("no slot a human may take") != std::string::npos);
         CHECK(problemOf([](MapContent& changed) {
-                  changed.mapSlots.at(2).controller = std::string(SlotRuleValues::anyController);
+                  changed.mapSlots.at(0).controller = std::string(SlotRuleValues::anyController);
+              }).empty());
+    }
+    SECTION("a slot 0 no human may take") {
+        for (const auto controller: {SlotRuleValues::computerController, SlotRuleValues::mapController}) {
+            INFO(controller);
+            CHECK(problemOf([&](MapContent& changed) {
+                      changed.mapSlots.at(0).controller = std::string(controller);
+                      changed.mapSlots.at(0).factionHidden = false;
+                      changed.mapSlots.at(1).controller = std::string(SlotRuleValues::humanController);
+                      changed.mapSlots.at(1).difficulty.clear();
+                  }).find("slot 0 is the host's") != std::string::npos);
+        }
+        CHECK(problemOf([](MapContent& changed) {
+                  changed.mapSlots.at(0).controller = std::string(SlotRuleValues::anyController);
               }).empty());
     }
     SECTION("two slots that must take the same start position") {
         CHECK(problemOf([](MapContent& changed) {
-                  changed.mapSlots.at(0).startPositions = "2";
                   changed.mapSlots.at(1).startPositions = "2";
+                  changed.mapSlots.at(2).startPositions = "2";
               }).find("must both take start position 2") != std::string::npos);
         CHECK(problemOf([](MapContent& changed) {
-                  changed.mapSlots.at(0).startPositions = "1";
-                  changed.mapSlots.at(1).startPositions = "2";
+                  changed.mapSlots.at(1).startPositions = "1";
+                  changed.mapSlots.at(2).startPositions = "2";
               }).empty());
     }
     SECTION("every slot in one team, with the engine's victory") {
@@ -289,13 +304,13 @@ TEST_CASE("EndMap slot rules: written, read back as the same content, the same b
     CHECK(valueOf<MapContent>(EndMapReader().read(written(rulesOnly))) == rulesOnly);
     MapContent slotsOnly = slotRulesContent();
     slotsOnly.mapRules.clear();
-    slotsOnly.mapSlots.at(0).teams = "1;2";
+    slotsOnly.mapSlots.at(1).teams = "1;2";
     CHECK(valueOf<MapContent>(EndMapReader().read(written(slotsOnly))) == slotsOnly);
 }
 
 TEST_CASE("EndMap slot rules: refused content is not written") {
     MapContent mapContent = slotRulesContent();
-    mapContent.mapSlots.at(0).controller = "robot";
+    mapContent.mapSlots.at(1).controller = "robot";
     const auto result = EndMapWriter().write(mapContent);
     const auto* writeError = std::get_if<WriteError>(&result);
     REQUIRE(writeError != nullptr);
@@ -326,7 +341,7 @@ TEST_CASE("EndMap slot rules: files with broken or misplaced slot rules are refu
     const auto badFlag = writtenFile(temporaryFolder, "bad-flag.endmap", mapContent);
     {
         auto storage = makeSlotRulesWritingStorage(badFlag.string(), {}, on_open({}));
-        storage.update_all(set(c(&MapSlotRow::factionHidden) = 7), where(c(&MapSlotRow::position) == 2));
+        storage.update_all(set(c(&MapSlotRow::factionHidden) = 7), where(c(&MapSlotRow::position) == 0));
     }
     error = readError(readFile(badFlag));
     REQUIRE(error.has_value());
@@ -369,31 +384,31 @@ TEST_CASE("EndMap slot rules: part of the map's identity") {
         return contentDigester.digest(other) != contentDigest;
     };
     CHECK(changed([](MapContent& other) {
-        other.mapSlots.at(0).controller = std::string(SlotRuleValues::computerController);
+        other.mapSlots.at(1).controller = std::string(SlotRuleValues::computerController);
     }));
     CHECK(changed([](MapContent& other) {
-        other.mapSlots.at(0).controllerLocked = false;
+        other.mapSlots.at(1).controllerLocked = false;
     }));
     CHECK(changed([](MapContent& other) {
-        other.mapSlots.at(0).factions = "FactionAmerica";
+        other.mapSlots.at(1).factions = "FactionAmerica";
     }));
     CHECK(changed([](MapContent& other) {
-        other.mapSlots.at(2).factionHidden = false;
+        other.mapSlots.at(0).factionHidden = false;
     }));
     CHECK(changed([](MapContent& other) {
-        other.mapSlots.at(0).difficulty = std::string(SlotRuleValues::hardDifficulty);
+        other.mapSlots.at(1).difficulty = std::string(SlotRuleValues::hardDifficulty);
     }));
     CHECK(changed([](MapContent& other) {
-        other.mapSlots.at(0).difficultyLocked = true;
+        other.mapSlots.at(1).difficultyLocked = true;
     }));
     CHECK(changed([](MapContent& other) {
-        other.mapSlots.at(0).startPositions = "1";
+        other.mapSlots.at(1).startPositions = "1";
     }));
     CHECK(changed([](MapContent& other) {
-        other.mapSlots.at(0).teams = "1;2";
+        other.mapSlots.at(1).teams = "1;2";
     }));
     CHECK(changed([](MapContent& other) {
-        other.mapSlots.at(0).startingObjects = std::string(SlotRuleValues::factionStartingObjects);
+        other.mapSlots.at(1).startingObjects = std::string(SlotRuleValues::factionStartingObjects);
     }));
     CHECK(changed([](MapContent& other) {
         other.mapRules.at(0).value = std::string(MapRuleNames::engineVictory);
