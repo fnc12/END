@@ -58,6 +58,8 @@ add_executable(unit_tests
     compression_tests.cpp
     trackpad_gesture_tests.cpp
     start_position_owner_tests.cpp
+    start_position_side_rule_tests.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/Common/StartPositionSideRule.cpp
     lan_adapter_order_tests.cpp
     user_data_path_tests.cpp
     end_online_protocol_tests.cpp

@@ -584,6 +584,14 @@ DEFINE_KEY(objectUnsellable)
 
 /**
 	Which: MapObject Properties
+	Type: AsciiString
+	Usage: An object owned by a start position ("teamStart<N>") is created only for a player of this side
+	(PlayerTemplate Side, e.g. America); empty or missing: for every side (Common/StartPositionSideRule.h)
+*/
+DEFINE_KEY(objectForSide)
+
+/**
+	Which: MapObject Properties
 	Type: Bool
 	Usage: Can this object be acquired by the player (but not auto-acquired by AI).
 */

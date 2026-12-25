@@ -198,6 +198,7 @@ set(GAMEENGINE_SRC
     Include/Common/DefaultResolutionChoice.h
     Include/Common/DisplayMode.h
     Include/Common/DisplayModeFilter.h
+    Include/Common/StartPositionSideRule.h
     Include/Common/ResolutionSource.h
     Include/Common/EndVersionText.h
     Include/Common/BotRoomConfiguration.h
@@ -824,6 +825,7 @@ set(GAMEENGINE_SRC
     Source/Common/TerrainTextureSize.cpp
     Source/Common/DefaultResolutionChoice.cpp
     Source/Common/DisplayModeFilter.cpp
+    Source/Common/StartPositionSideRule.cpp
     Source/Common/EndVersionText.cpp
     Source/Common/BotRoomConfiguration.cpp
     Source/Common/BotRoomName.cpp
