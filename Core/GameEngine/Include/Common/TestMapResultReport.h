@@ -27,8 +27,8 @@ class TestMapPlayerName;
 
 // -testMapResult (Common/TestMap.h): with -headless, the run ends at the frame the game is decided (one alliance left,
 // VictoryConditions), and one line at the end gives the result: "TEST_MAP result winner=<player>[;<player>...]
-// frame=<n>", the winning alliance's players (TestMapPlayerName) and the frame the game was decided, or "TEST_MAP result
-// draw frame=<n>" when the frames ran out first (or no player won). Read only.
+// frame=<n>", the winning alliance's players (TestMapPlayerName) and the frame the game was decided, or
+// "TEST_MAP result draw frame=<n>" when the frames ran out first (or no player won). Read only.
 class TestMapResultReport {
   public:
     explicit TestMapResultReport(const TestMapPlayerName& testMapPlayerName);

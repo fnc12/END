@@ -27,8 +27,8 @@ class TestMapPlayerName;
 
 // The players of a -testMap skirmish (Common/TestMap.h), once the map has loaded: "TEST_MAP slot index=...
 // player_index=... player_name=... faction=... controller=human|computer difficulty=... team=... local=yes|no", one
-// line for each player of a game slot. The names the result and death lines give (-testMapResult, -testMapDeathLog), and what the game made of
-// -testMapTeam and -testMapAIDifficulty. Read only.
+// line for each player of a game slot. The names the result and death lines give (-testMapResult, -testMapDeathLog),
+// and what the game made of -testMapTeam and -testMapAIDifficulty. Read only.
 class TestMapPlayerReport {
   public:
     explicit TestMapPlayerReport(const TestMapPlayerName& testMapPlayerName);

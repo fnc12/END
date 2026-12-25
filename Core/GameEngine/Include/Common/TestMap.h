@@ -156,14 +156,14 @@ class Team;
 //                                  alliance's players and the frame it won at) or "TEST_MAP result draw frame=<n>"
 //                                  (Common/TestMapResultReport.h). A decided game is a passed run, also when the local
 //                                  player lost
-//   -testMapDeathLog               a line for each death (Object::onDie), "TEST_MAP death frame=... victim=... template=...
-//                                  owner=... killer=... killer_template=... x=... y=...": the dying object's id, template
-//                                  and player, the damage's source object (0 and - for none) and where it died
-//                                  (Common/TestMapDeathLog.h). Read only
+//   -testMapDeathLog               a line for each death (Object::onDie), "TEST_MAP death frame=... victim=...
+//                                  template=... owner=... killer=... killer_template=... x=... y=...": the dying
+//                                  object's id, template and player, the damage's source object (0 and - for none) and
+//                                  where it died (Common/TestMapDeathLog.h). Read only
 // With -testMapResult, -testMapDeathLog or -testMapTeam, once the map has loaded each player of a game slot is printed,
-// "TEST_MAP slot index=... player_index=... player_name=... faction=... controller=... difficulty=... team=... local=..."
-// (Common/TestMapPlayerReport.h): the names the result and death lines give, and the teams and difficulties the game
-// made of the settings.
+// "TEST_MAP slot index=... player_index=... player_name=... faction=... controller=... difficulty=... team=...
+// local=..." (Common/TestMapPlayerReport.h): the names the result and death lines give, and the teams and difficulties
+// the game made of the settings.
 // -testMapListObjects takes "*" for every object.
 // Each listed object's line also has veterancy= (its rank, 0 regular to 3 heroic), experience= (its experience
 // points) and trainable= (IsTrainable: whether kills raise them).
