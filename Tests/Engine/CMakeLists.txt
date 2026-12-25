@@ -24,6 +24,7 @@ add_executable(z_engine_tests
     ExecutableGlobals.cpp
     TemporaryFile.cpp
     GameStateFoldersMock.cpp
+    MenuWindows.cpp
     CameraFollowContextMock.cpp
     FakePathfindServices.cpp
     SyntheticPathfindGrid.cpp
@@ -35,6 +36,7 @@ add_executable(z_engine_tests
     default_modules_rule_tests.cpp
     die_module_death_rule_tests.cpp
     game_state_tests.cpp
+    main_menu_transition_tests.cpp
     map_ini_layer_tests.cpp
     object_definition_rule_tests.cpp
     save_file_type_tests.cpp
