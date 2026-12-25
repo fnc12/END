@@ -1,6 +1,7 @@
 #include "compression.h"
 #include "editor_core.h"
 #include "map_document.h"
+#include "map_editor.h"
 #include "map_file.h"
 #include "temporary_folder.h"
 #include "test_commands.h"
@@ -9,6 +10,7 @@
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <fstream>
 #include <iterator>
@@ -502,4 +504,50 @@ TEST_CASE("Start positions: waypoint and team names, and one color each") {
     }
     CHECK(startPositionColor(0) == 0xFFFFFF);
     CHECK(startPositionColor(9) == 0xFFFFFF);
+}
+
+TEST_CASE("MapDocument", "[objectForSide]") {
+    ChunkWriter w;
+    w.open("HeightMapData", 4);
+    w.body.u32(3).u32(3).u32(0).u32(1).u32(2).u32(2).u32(9);
+    w.body.data.append(9, char(0));
+    w.close();
+    w.open("ObjectsList", 3);
+    const auto object = [&](const std::vector<ChunkWriter::Entry>& properties) {
+        w.open("Object", 3);
+        w.body.floats({5, 5, 0, 0}).u32(0);
+        w.ascii("TestTank");
+        w.dict(properties);
+        w.close();
+    };
+    object({{"originalOwner", 3, 0, 0, "teamStart1"}, {"objectForSide", 3, 0, 0, "China"}});
+    object({{"originalOwner", 3, 0, 0, "teamStart1"}});
+    object({{"objectForSide", 4, 0, 0, "China"}});  // a unicode string: the game reads none
+    object({{"objectForSide", 1, 2}});
+    w.close();
+    const MapDocument document(parsed(w.file()));
+    SECTION("a string is the side the object is for") {
+        CHECK(document.objectForSide(1) == "China");
+    }
+    SECTION("without it, of another type or with no such object: for every side") {
+        CHECK(document.objectForSide(2).empty());
+        CHECK(document.objectForSide(3).empty());
+        CHECK(document.objectForSide(4).empty());
+        CHECK(document.objectForSide(99).empty());
+    }
+}
+
+TEST_CASE("MapEditor::State", "[showsObjectFor]") {
+    MapEditor::State state;
+    SECTION("no side chosen: every object") {
+        const std::string objectForSide = GENERATE("", "America", "China");
+        CHECK(state.showsObjectFor(objectForSide));
+    }
+    SECTION("a side chosen: its objects and those for every side") {
+        state.sideShown = "America";
+        CHECK(state.showsObjectFor("America"));
+        CHECK(state.showsObjectFor(""));
+        CHECK_FALSE(state.showsObjectFor("China"));
+        CHECK_FALSE(state.showsObjectFor("america"));
+    }
 }

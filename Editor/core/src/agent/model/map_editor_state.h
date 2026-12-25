@@ -44,6 +44,7 @@ namespace end_editor::agent {
         std::string passabilityMode;
         bool passabilityShown = false;
         bool passabilityVisible = false;
+        std::string sideShown;  // view.side: the side whose objects the view shows, "" every side
 
         bool operator==(const MapEditorState&) const = default;
     };

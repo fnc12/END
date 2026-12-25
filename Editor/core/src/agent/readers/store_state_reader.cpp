@@ -112,7 +112,8 @@ namespace end_editor::agent {
                                                         mapEditorRow->texture,
                                                         mapEditorRow->passabilityMode,
                                                         mapEditorRow->passabilityShown,
-                                                        mapEditorRow->passabilityVisible};
+                                                        mapEditorRow->passabilityVisible,
+                                                        mapEditorRow->sideShown};
             if (mapEditorRow->polygonSelected) {
                 editorState.mapEditorState->polygon = mapEditorRow->polygon;
             }

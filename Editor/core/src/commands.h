@@ -210,6 +210,14 @@ namespace end_editor::commands {
         std::string key;
     };
     struct LinkWaypoints {};  // "waypoint.link"
+    // "view.side[\t<side>]": the map view shows only the objects for that side (a PlayerTemplate Side such as
+    // "America") and the objects for every side, those without objectForSide; "" (or none) shows every object.
+    // Objects it hides are drawn, picked and selected by nobody until it changes.
+    struct ShowSide {
+        std::string side;
+
+        bool operator==(const ShowSide&) const = default;
+    };
     using Edit = std::variant<PlaceObject,
                               MoveObject,
                               RotateObject,
@@ -243,6 +251,7 @@ namespace end_editor::commands {
                               SetProperty,
                               UnsetProperty,
                               LinkWaypoints,
+                              ShowSide,
                               SetWorldInfo,
                               UnsetWorldInfo,
                               ImportScripts,

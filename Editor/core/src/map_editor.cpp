@@ -38,6 +38,10 @@ namespace end_editor {
         return this->polygonTriggersVisible() || this->tool == "water";
     }
 
+    bool MapEditor::State::showsObjectFor(std::string_view objectForSide) const {
+        return this->sideShown.empty() || objectForSide.empty() || objectForSide == this->sideShown;
+    }
+
     void MapEditor::setNote(const std::string& text, const std::string& kind) {
         this->current.note = text;
         this->current.noteKind = text.empty() ? "" : kind;
@@ -93,7 +97,7 @@ namespace end_editor {
     void MapEditor::select(Ids chosen) {
         Ids shown;
         for (const auto id: chosen) {
-            if (this->document && this->document->find(id) &&
+            if (this->document && this->document->find(id) && this->shownForSide(id) &&
                 std::find(shown.begin(), shown.end(), id) == shown.end()) {
                 shown.push_back(id);
             }
@@ -112,6 +116,10 @@ namespace end_editor {
     bool MapEditor::selected(std::int64_t id) const {
         const auto& selection = this->current.selection;
         return std::find(selection.begin(), selection.end(), id) != selection.end();
+    }
+
+    bool MapEditor::shownForSide(std::int64_t id) const {
+        return this->current.showsObjectFor(this->document ? this->document->objectForSide(id) : std::string());
     }
 
     void MapEditor::prune() {
@@ -238,7 +246,7 @@ namespace end_editor {
         this->pressAt = edit.at;
         this->pressHits.clear();
         for (const auto id: edit.hits) {
-            if (this->document->find(id)) {
+            if (this->document->find(id) && this->shownForSide(id)) {
                 this->pressHits.push_back(id);
             }
         }
@@ -988,6 +996,11 @@ namespace end_editor {
     }
 
     bool MapEditor::apply(const commands::SetProperty& edit) {
+        if (edit.value.key == "objectForSide" && !std::holds_alternative<AsciiText>(edit.value.data)) {
+            // The game reads it as an ASCII string (a PlayerTemplate Side).
+            this->setNote("objectForSide is a string: the side the object is for, such as America", "error");
+            return false;
+        }
         return this->forSelection("change", [&](std::int64_t id) {
             return this->document->setProperty(id, edit.value);
         });
@@ -1045,6 +1058,19 @@ namespace end_editor {
             return false;
         }
         return this->document->toggleLink(selection[0], selection[1]);
+    }
+
+    bool MapEditor::apply(const commands::ShowSide& edit) {
+        auto& state = this->current;
+        if (state.sideShown == edit.side) {
+            return false;
+        }
+        state.sideShown = edit.side;
+        // The objects it hides leave the selection.
+        this->prune();
+        this->setNote(edit.side.empty() ? "Objects of every side shown"
+                                        : "Objects for " + edit.side + " and for every side shown");
+        return true;
     }
 
     bool MapEditor::noted(const PolygonTriggerOutcome& polygonTriggerOutcome) {

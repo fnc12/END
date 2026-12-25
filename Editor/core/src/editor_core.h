@@ -276,6 +276,8 @@ namespace end_editor {
         void updateMapEditState(const std::string& message);
         // map_links from the document's waypoint links and road segments.
         void writeMapLinks();
+        // The view's side filter changed (view.side): map_objects' hidden again, and a new object revision.
+        void publishSideFilter();
         // The map_editor row and map_selection, when they changed.
         void publishEditor();
         // The open map's polygon triggers (editor_core_polygons.cpp): map_polygons and their points,

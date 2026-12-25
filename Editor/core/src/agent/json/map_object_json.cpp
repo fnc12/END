@@ -17,6 +17,8 @@ namespace end_editor::agent {
         json["owner"] = mapObject.owner;
         json["flags"] = mapObject.flags;
         json["start"] = mapObject.start;
+        json["side"] = mapObject.side;
+        json["hidden"] = mapObject.hidden;
     }
 
     void from_json(const Json& json, MapObject& mapObject) {
@@ -31,6 +33,8 @@ namespace end_editor::agent {
         json.at("owner").get_to(mapObject.owner);
         json.at("flags").get_to(mapObject.flags);
         json.at("start").get_to(mapObject.start);
+        json.at("side").get_to(mapObject.side);
+        json.at("hidden").get_to(mapObject.hidden);
     }
 
     void to_json(Json& json, const MapObjectProperty& mapObjectProperty) {

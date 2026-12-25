@@ -91,6 +91,9 @@ namespace end_editor {
         }
         // The waypointID of a shown waypoint, 0 when the object is none.
         std::int32_t waypointId(std::int64_t id) const;
+        // The side an object is for (its objectForSide, a string: the game reads it as one), "" for every side or
+        // when there is no such object.
+        std::string objectForSide(std::int64_t id) const;
         // The shown waypoint with this waypointID, 0 when there is none.
         std::int64_t waypointObject(std::int32_t waypointId) const;
         // The other end of a road or bridge segment: after a POINT1 the next shown object if it is
