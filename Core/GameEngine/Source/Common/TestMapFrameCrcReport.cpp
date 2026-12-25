@@ -43,17 +43,17 @@ TestMapFrameCrcReport::TestMapFrameCrcReport(const AsciiString& crcLog, Int crcT
 
 std::string_view TestMapFrameCrcReport::sectionName(TestMapLogicCrcSection section) const {
     switch (section) {
-        case TestMapLogicCrcSection::Objects:
+        case TestMapLogicCrcSection::objects:
             return "objects";
-        case TestMapLogicCrcSection::Seed:
+        case TestMapLogicCrcSection::seed:
             return "seed";
-        case TestMapLogicCrcSection::Partition:
+        case TestMapLogicCrcSection::partition:
             return "partition";
-        case TestMapLogicCrcSection::Players:
+        case TestMapLogicCrcSection::players:
             return "players";
-        case TestMapLogicCrcSection::AI:
+        case TestMapLogicCrcSection::ai:
             return "ai";
-        case TestMapLogicCrcSection::EndTriggers:
+        case TestMapLogicCrcSection::endTriggers:
             return "end_triggers";
         default:
             return "-";
@@ -62,26 +62,26 @@ std::string_view TestMapFrameCrcReport::sectionName(TestMapLogicCrcSection secti
 
 void TestMapFrameCrcReport::xferSection(XferCRC& xferCRC, TestMapLogicCrcSection section) const {
     switch (section) {
-        case TestMapLogicCrcSection::Objects:
+        case TestMapLogicCrcSection::objects:
             for (Object* object = TheGameLogic->getFirstObject(); object; object = object->getNextObject()) {
                 xferCRC.xferSnapshot(object);
             }
             break;
-        case TestMapLogicCrcSection::Seed: {
+        case TestMapLogicCrcSection::seed: {
             UnsignedInt seed = GetGameLogicRandomSeedCRC();
             xferCRC.xferUnsignedInt(&seed);
             break;
         }
-        case TestMapLogicCrcSection::Partition:
+        case TestMapLogicCrcSection::partition:
             xferCRC.xferSnapshot(ThePartitionManager);
             break;
-        case TestMapLogicCrcSection::Players:
+        case TestMapLogicCrcSection::players:
             xferCRC.xferSnapshot(ThePlayerList);
             break;
-        case TestMapLogicCrcSection::AI:
+        case TestMapLogicCrcSection::ai:
             xferCRC.xferSnapshot(TheAI);
             break;
-        case TestMapLogicCrcSection::EndTriggers:
+        case TestMapLogicCrcSection::endTriggers:
 #if RTS_ZEROHOUR
             if (TheEndTriggers->isActive()) {
                 xferCRC.xferSnapshot(TheEndTriggers);
@@ -111,7 +111,7 @@ void TestMapFrameCrcReport::print() const {
     const UnsignedInt frame = TheGameLogic->getFrame();
     if (this->isCrcLogFrame(frame)) {
         std::string sections;
-        for (Int index = 0; index < Int(TestMapLogicCrcSection::Count); ++index) {
+        for (Int index = 0; index < Int(TestMapLogicCrcSection::count); ++index) {
             const TestMapLogicCrcSection section = TestMapLogicCrcSection(index);
             XferCRC xferCRC;
             xferCRC.open("TestMapCrcLog");
@@ -144,7 +144,7 @@ void TestMapFrameCrcReport::print() const {
     if (this->crcTraceFrame > 0 && frame == UnsignedInt(this->crcTraceFrame)) {
         TestMapCrcTraceXfer crcTraceXfer;
         crcTraceXfer.open("TestMapCrcTrace");
-        for (Int index = 0; index < Int(TestMapLogicCrcSection::Count); ++index) {
+        for (Int index = 0; index < Int(TestMapLogicCrcSection::count); ++index) {
             const TestMapLogicCrcSection section = TestMapLogicCrcSection(index);
             crcTraceXfer.setSection(this->sectionName(section));
             this->xferSection(crcTraceXfer, section);

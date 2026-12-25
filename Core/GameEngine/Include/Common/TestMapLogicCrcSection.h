@@ -20,4 +20,14 @@
 
 // The parts of the logic CRC in GameLogic::getCRC's order, each into its own XferCRC: what -testMapCrcLog prints
 // and -testMapCrcTrace traces (Common/TestMapFrameCrcReport.h).
-enum class TestMapLogicCrcSection { Objects, Seed, Partition, Players, AI, EndTriggers, Count };
+#include <cstdint>
+
+enum class TestMapLogicCrcSection : std::uint8_t {
+    objects,
+    seed,
+    partition,
+    players,
+    ai,
+    endTriggers,
+    count,
+};

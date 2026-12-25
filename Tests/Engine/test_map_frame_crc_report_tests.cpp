@@ -38,13 +38,13 @@ TEST_CASE("TestMapFrameCrcReport", "[isCrcLogFrame]") {
 TEST_CASE("TestMapFrameCrcReport", "[sectionName]") {
     const TestMapFrameCrcReport testMapFrameCrcReport("", 0);
     const auto [section, expectedName] = GENERATE(table<TestMapLogicCrcSection, std::string>({
-        {TestMapLogicCrcSection::Objects, "objects"},
-        {TestMapLogicCrcSection::Seed, "seed"},
-        {TestMapLogicCrcSection::Partition, "partition"},
-        {TestMapLogicCrcSection::Players, "players"},
-        {TestMapLogicCrcSection::AI, "ai"},
-        {TestMapLogicCrcSection::EndTriggers, "end_triggers"},
-        {TestMapLogicCrcSection::Count, "-"},
+        {TestMapLogicCrcSection::objects, "objects"},
+        {TestMapLogicCrcSection::seed, "seed"},
+        {TestMapLogicCrcSection::partition, "partition"},
+        {TestMapLogicCrcSection::players, "players"},
+        {TestMapLogicCrcSection::ai, "ai"},
+        {TestMapLogicCrcSection::endTriggers, "end_triggers"},
+        {TestMapLogicCrcSection::count, "-"},
     }));
 
     CHECK(std::string(testMapFrameCrcReport.sectionName(section)) == expectedName);
