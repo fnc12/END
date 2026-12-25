@@ -14,7 +14,7 @@ class FramePacerSettingsMock final : public FramePacerSettings {
     };
 
     struct SetFramesPerSecondLimitCall {
-        Int framesPerSecond;
+        Int framesPerSecond = 0;
 
         bool operator==(const SetFramesPerSecondLimitCall&) const = default;
     };
@@ -24,13 +24,13 @@ class FramePacerSettingsMock final : public FramePacerSettings {
     };
 
     struct SetLogicTimeScaleFpsCall {
-        Int framesPerSecond;
+        Int framesPerSecond = 0;
 
         bool operator==(const SetLogicTimeScaleFpsCall&) const = default;
     };
 
     struct EnableLogicTimeScaleCall {
-        bool enable;
+        bool enable = false;
 
         bool operator==(const EnableLogicTimeScaleCall&) const = default;
     };
