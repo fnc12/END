@@ -140,14 +140,17 @@ for side in "${SIDES[@]}"; do
           -testMapAIFaction "${faction}" -testMapAIStart 2 -testMapListObjects "${listed%;}" ) > "${log}" 2>&1
     echo "exit $?" >> "${log}"
     grep -a -E "^TEST_MAP (start|ok|error)" "${log}" | sed "s/^/  game (AI ${side}): /"
-    templates="$(grep -a -E "^TEST_MAP list_object " "${log}" | sed -E 's/.* template=([^ ]+) .*/\1/' | sort | tr '\n' ' ')"
+    # The map's buildings stand finished from frame 0; the computer player's own ones it starts
+    # building in these frames are under construction (health below max_health), so they are left out.
+    grep -a -E "^TEST_MAP list_object .* health=([0-9.]+) max_health=\1 " "${log}" > "${log}.placed"
+    templates="$(cat "${log}.placed" | sed -E 's/.* template=([^ ]+) .*/\1/' | sort | tr '\n' ' ')"
     expected="$(printf '%s\n' "$(variant "${side}")" "${EVERY_SIDE}" "${LOCAL_AMERICA}" | sort | tr '\n' ' ')"
     check "AI ${side}: only its variant, the building for every side and the local American one (${templates})" \
         "$([[ "${templates}" == "${expected}" ]]; echo $?)"
-    owners="$(grep -a -E "^TEST_MAP list_object " "${log}" | sed -E "s/.* template=([^ ]+) .* player_name='([^']*)'.*/\\1=\\2/" | sort | tr '\n' ' ')"
-    aiOwner="$(grep -a -E "^TEST_MAP list_object .* template=${EVERY_SIDE} " "${log}" | sed -E "s/.* player_name='([^']*)'.*/\\1/")"
-    localOwner="$(grep -a -E "^TEST_MAP list_object .* template=${LOCAL_AMERICA} " "${log}" | sed -E "s/.* player_name='([^']*)'.*/\\1/")"
-    variantOwner="$(grep -a -E "^TEST_MAP list_object .* template=$(variant "${side}") " "${log}" | sed -E "s/.* player_name='([^']*)'.*/\\1/")"
+    owners="$(cat "${log}.placed" | sed -E "s/.* template=([^ ]+) .* player_name='([^']*)'.*/\\1=\\2/" | sort | tr '\n' ' ')"
+    aiOwner="$(grep -a -E "^TEST_MAP list_object .* template=${EVERY_SIDE} " "${log}.placed" | sed -E "s/.* player_name='([^']*)'.*/\\1/")"
+    localOwner="$(grep -a -E "^TEST_MAP list_object .* template=${LOCAL_AMERICA} " "${log}.placed" | sed -E "s/.* player_name='([^']*)'.*/\\1/")"
+    variantOwner="$(grep -a -E "^TEST_MAP list_object .* template=$(variant "${side}") " "${log}.placed" | sed -E "s/.* player_name='([^']*)'.*/\\1/")"
     check "AI ${side}: start position 2's buildings are the AI's, start 1's the local player's (${owners})" \
         "$([[ -n "${aiOwner}" && "${variantOwner}" == "${aiOwner}" && -n "${localOwner}" && "${localOwner}" != "${aiOwner}" ]]; echo $?)"
     check "AI ${side}: the map ran ${FRAMES} frames, 3 objects given (1 the local player's) and 3 left out" \
