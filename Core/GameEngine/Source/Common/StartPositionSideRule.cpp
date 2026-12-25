@@ -16,7 +16,6 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-
 #include "Common/StartPositionSideRule.h"
 
 bool StartPositionSideRule::isCreatedFor(std::string_view objectForSide, std::string_view playerSide) const {

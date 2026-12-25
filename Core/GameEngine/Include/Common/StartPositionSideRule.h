@@ -16,7 +16,6 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-
 // A map object owned by a start position (originalOwner "teamStart<N>", Common/StartPositionOwner.h) may also carry
 // the property objectForSide: the side it is for, as PlayerTemplate.ini names it (Side = America, China, GLA, ...).
 // Such an object is created at map load only when the player who starts at N is of that side, and is left out

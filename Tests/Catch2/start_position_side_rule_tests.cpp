@@ -24,13 +24,14 @@ TEST_CASE("StartPositionSideRule", "[isCreatedFor]") {
         CHECK(startPositionSideRule.isCreatedFor(side, side));
     }
     SECTION("an object for a side is left out for every other side") {
-        const auto [objectForSide, playerSide] = GENERATE(std::pair<std::string_view, std::string_view>{"America", "China"},
-                                                          std::pair<std::string_view, std::string_view>{"America", "GLA"},
-                                                          std::pair<std::string_view, std::string_view>{"China", "America"},
-                                                          std::pair<std::string_view, std::string_view>{"GLA", "China"},
-                                                          std::pair<std::string_view, std::string_view>{"America", "AmericaAirForceGeneral"},
-                                                          std::pair<std::string_view, std::string_view>{"America", "america"},
-                                                          std::pair<std::string_view, std::string_view>{"America", ""});
+        const auto [objectForSide, playerSide] =
+            GENERATE(std::pair<std::string_view, std::string_view>{"America", "China"},
+                     std::pair<std::string_view, std::string_view>{"America", "GLA"},
+                     std::pair<std::string_view, std::string_view>{"China", "America"},
+                     std::pair<std::string_view, std::string_view>{"GLA", "China"},
+                     std::pair<std::string_view, std::string_view>{"America", "AmericaAirForceGeneral"},
+                     std::pair<std::string_view, std::string_view>{"America", "america"},
+                     std::pair<std::string_view, std::string_view>{"America", ""});
         INFO(objectForSide << " for " << playerSide);
         CHECK_FALSE(startPositionSideRule.isCreatedFor(objectForSide, playerSide));
     }

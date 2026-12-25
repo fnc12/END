@@ -321,7 +321,8 @@ namespace end_editor::client {
             this->editorModel.send(CommandText("view.side").argument(side).text());
         });
         dropDown->set_name("map.sideShown");
-        dropDown->set_tooltip_text("Show only the objects for one side (their For side) and the objects for every side");
+        dropDown->set_tooltip_text(
+            "Show only the objects for one side (their For side) and the objects for every side");
         this->sideFilter.append(*dropDown);
     }
 
