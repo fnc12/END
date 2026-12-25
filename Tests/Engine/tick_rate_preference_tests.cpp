@@ -74,7 +74,8 @@ TEST_CASE("TickRatePreference", "[find]") {
     }
 
     SECTION("a value outside [5, 120] is clamped") {
-        const auto [value, expectedTickRate] = GENERATE(std::pair<std::string, Int>{"2", 5}, std::pair<std::string, Int>{"500", 120});
+        const auto [value, expectedTickRate] =
+            GENERATE(std::pair<std::string, Int>{"2", 5}, std::pair<std::string, Int>{"500", 120});
         const PreferenceMap preferenceMap = makePreferenceMap({{"TickRate", value}});
 
         REQUIRE(tickRatePreference.find(preferenceMap) == std::optional<Int>(expectedTickRate));

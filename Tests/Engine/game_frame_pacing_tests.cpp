@@ -44,8 +44,9 @@ TEST_CASE("GameFramePacing", "[applyNewGame]") {
         const Int tickRate = gameFramePacing.applyNewGame(GAME_SKIRMISH, 30);
 
         REQUIRE(tickRate == 30);
-        const std::vector<Call> expectedCalls = {
-            GetFramesPerSecondLimitCall{}, SetLogicTimeScaleFpsCall{30}, EnableLogicTimeScaleCall{true}};
+        const std::vector<Call> expectedCalls = {GetFramesPerSecondLimitCall{},
+                                                 SetLogicTimeScaleFpsCall{30},
+                                                 EnableLogicTimeScaleCall{true}};
         REQUIRE(framePacerSettingsMock.calls == expectedCalls);
     }
 
@@ -55,8 +56,9 @@ TEST_CASE("GameFramePacing", "[applyNewGame]") {
         const Int tickRate = gameFramePacing.applyNewGame(GAME_SKIRMISH, 30);
 
         REQUIRE(tickRate == 30);
-        const std::vector<Call> expectedCalls = {
-            GetFramesPerSecondLimitCall{}, SetLogicTimeScaleFpsCall{30}, EnableLogicTimeScaleCall{true}};
+        const std::vector<Call> expectedCalls = {GetFramesPerSecondLimitCall{},
+                                                 SetLogicTimeScaleFpsCall{30},
+                                                 EnableLogicTimeScaleCall{true}};
         REQUIRE(framePacerSettingsMock.calls == expectedCalls);
     }
 
@@ -80,8 +82,9 @@ TEST_CASE("GameFramePacing", "[applyNewGame]") {
         const Int tickRate = gameFramePacing.applyNewGame(GAME_SKIRMISH, 30);
 
         REQUIRE(tickRate == 30);
-        const std::vector<Call> expectedCalls = {
-            GetFramesPerSecondLimitCall{}, SetLogicTimeScaleFpsCall{30}, EnableLogicTimeScaleCall{true}};
+        const std::vector<Call> expectedCalls = {GetFramesPerSecondLimitCall{},
+                                                 SetLogicTimeScaleFpsCall{30},
+                                                 EnableLogicTimeScaleCall{true}};
         REQUIRE(framePacerSettingsMock.calls == expectedCalls);
     }
 
