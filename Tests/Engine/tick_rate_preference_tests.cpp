@@ -67,15 +67,14 @@ TEST_CASE("TickRatePreference", "[find]") {
     }
 
     SECTION("a value that is not a positive number: no tick rate") {
-        const std::string_view value = GENERATE(std::string_view("0"), std::string_view("-5"), std::string_view("fast"));
+        const std::string value = GENERATE(std::string("0"), std::string("-5"), std::string("fast"));
         const PreferenceMap preferenceMap = makePreferenceMap({{"TickRate", value}});
 
         REQUIRE(tickRatePreference.find(preferenceMap) == std::nullopt);
     }
 
     SECTION("a value outside [5, 120] is clamped") {
-        const auto [value, expectedTickRate] = GENERATE(std::pair<std::string_view, Int>{"2", 5},
-                                                        std::pair<std::string_view, Int>{"500", 120});
+        const auto [value, expectedTickRate] = GENERATE(std::pair<std::string, Int>{"2", 5}, std::pair<std::string, Int>{"500", 120});
         const PreferenceMap preferenceMap = makePreferenceMap({{"TickRate", value}});
 
         REQUIRE(tickRatePreference.find(preferenceMap) == std::optional<Int>(expectedTickRate));
