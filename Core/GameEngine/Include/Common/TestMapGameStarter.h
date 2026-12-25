@@ -1,0 +1,65 @@
+/*
+**	Command & Conquer Generals Zero Hour(tm)
+**	Copyright 2026 TheSuperHackers
+**
+**	This program is free software: you can redistribute it and/or modify
+**	it under the terms of the GNU General Public License as published by
+**	the Free Software Foundation, either version 3 of the License, or
+**	(at your option) any later version.
+**
+**	This program is distributed in the hope that it will be useful,
+**	but WITHOUT ANY WARRANTY; without even the implied warranty of
+**	MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+**	GNU General Public License for more details.
+**
+**	You should have received a copy of the GNU General Public License
+**	along with this program.  If not, see <http://www.gnu.org/licenses/>.
+*/
+
+#pragma once
+
+#include "Common/AsciiString.h"
+#include "GameLogic/GameMode.h"
+#include "GameNetwork/GameInfo.h"
+
+#include <string_view>
+
+class MapMetaData;
+class TestMapListParser;
+struct TestMapSettings;
+
+// -testMap (Common/TestMap.h): finds the test map in the map list and queues its game, a skirmish of the settings'
+// players or a single player mission.
+class TestMapGameStarter {
+  public:
+    explicit TestMapGameStarter(const TestMapListParser& testMapListParser);
+
+    // The map's cache entry, read again from its file: a map saved over with the same size (an editor
+    // that moved a start waypoint) would otherwise keep its old start positions and CRC, because the
+    // cache compares only the file size. Null when there is no such map (or no map cache).
+    const MapMetaData* findMap(const AsciiString& name) const;
+
+    // Queues the new game of the map: through TheMessageStream when the client runs, straight to
+    // TheCommandList in -headless mode (the message stream is not processed there).
+    void startGame(const MapMetaData& mapMetaData, const TestMapSettings& testMapSettings, Bool toCommandList) const;
+
+    // The name the map list shows for the map (MapCache's display
+    // name, from its map.str or the game's strings), printed as UTF-8.
+    // Which name: "map_name" (the map read now) or "map_list_name" (the
+    // skirmish list's entry before the test reads the map again, from MapCache.ini when the map is cached).
+    void printMapName(const MapMetaData& mapMetaData, std::string_view kind) const;
+
+    // The path with each '/' and '\' as `separator`.
+    AsciiString withSeparator(const AsciiString& path, char separator) const;
+
+    // An AI slot of -testMapAIDifficulty (0 easy, 2 hard, anything else medium).
+    SlotState aiSlotState(Int difficulty) const;
+
+    // The playable faction's PlayerTemplate index, PLAYERTEMPLATE_RANDOM for "Random" or an unknown name.
+    Int factionIndex(const AsciiString& name) const;
+
+  private:
+    void appendNewGame(Bool toCommandList, GameMode mode) const;
+
+    const TestMapListParser& testMapListParser;
+};

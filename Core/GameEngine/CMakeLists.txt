@@ -143,6 +143,33 @@ set(GAMEENGINE_SRC
     Include/Common/TestMapAgentOrderParser.h
     Include/Common/HealthBarBand.h
     Include/Common/TestMapProjectileSighting.h
+    Include/Common/TestMapAnimationReport.h
+    Include/Common/TestMapAttackOrders.h
+    Include/Common/TestMapBuildOrders.h
+    Include/Common/TestMapCameraOrders.h
+    Include/Common/TestMapCanMakeName.h
+    Include/Common/TestMapCellReport.h
+    Include/Common/TestMapCrcTraceXfer.h
+    Include/Common/TestMapFollowKey.h
+    Include/Common/TestMapFrameCrcReport.h
+    Include/Common/TestMapGameStarter.h
+    Include/Common/TestMapGameStateReport.h
+    Include/Common/TestMapKillOrders.h
+    Include/Common/TestMapListParser.h
+    Include/Common/TestMapLogicCrcSection.h
+    Include/Common/TestMapModelCameoReport.h
+    Include/Common/TestMapMusicScriptReport.h
+    Include/Common/TestMapObjectListReport.h
+    Include/Common/TestMapObjectReport.h
+    Include/Common/TestMapProjectileReport.h
+    Include/Common/TestMapRallyPoint.h
+    Include/Common/TestMapRoadReport.h
+    Include/Common/TestMapSaveLoadCheck.h
+    Include/Common/TestMapSelectAndMoveOrders.h
+    Include/Common/TestMapShotReport.h
+    Include/Common/TestMapSoundReport.h
+    Include/Common/TestMapTemplateTextReport.h
+    Include/Common/TestMapTrackedObjectReport.h
     Include/Common/GameModelFiles.h
 #    Include/Common/ResourceGatheringManager.h
 #    Include/Common/Science.h
@@ -822,6 +849,32 @@ set(GAMEENGINE_SRC
     Source/Common/TestMapAgentChannel.cpp
     Source/Common/TestMapAgentOrder.cpp
     Source/Common/TestMapAgentOrderParser.cpp
+    Source/Common/TestMapAnimationReport.cpp
+    Source/Common/TestMapAttackOrders.cpp
+    Source/Common/TestMapBuildOrders.cpp
+    Source/Common/TestMapCameraOrders.cpp
+    Source/Common/TestMapCanMakeName.cpp
+    Source/Common/TestMapCellReport.cpp
+    Source/Common/TestMapCrcTraceXfer.cpp
+    Source/Common/TestMapFollowKey.cpp
+    Source/Common/TestMapFrameCrcReport.cpp
+    Source/Common/TestMapGameStarter.cpp
+    Source/Common/TestMapGameStateReport.cpp
+    Source/Common/TestMapKillOrders.cpp
+    Source/Common/TestMapListParser.cpp
+    Source/Common/TestMapModelCameoReport.cpp
+    Source/Common/TestMapMusicScriptReport.cpp
+    Source/Common/TestMapObjectListReport.cpp
+    Source/Common/TestMapObjectReport.cpp
+    Source/Common/TestMapProjectileReport.cpp
+    Source/Common/TestMapRallyPoint.cpp
+    Source/Common/TestMapRoadReport.cpp
+    Source/Common/TestMapSaveLoadCheck.cpp
+    Source/Common/TestMapSelectAndMoveOrders.cpp
+    Source/Common/TestMapShotReport.cpp
+    Source/Common/TestMapSoundReport.cpp
+    Source/Common/TestMapTemplateTextReport.cpp
+    Source/Common/TestMapTrackedObjectReport.cpp
     Source/Common/HealthBarBand.cpp
     Source/Common/System/GameModelFiles.cpp
     Source/Common/EndMap.cpp

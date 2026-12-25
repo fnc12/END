@@ -18,28 +18,42 @@
 
 #pragma once
 
-#include <map>
-#include <string>
-#include <string_view>
-#include <utility>
-#include <vector>
-
-#include "Common/AsciiString.h"
 #include "Common/TestMap.h"
-#include "Common/GameType.h"
-#include "Common/TestMapProjectileSighting.h"
+#include "Common/TestMapAnimationReport.h"
+#include "Common/TestMapAttackOrders.h"
+#include "Common/TestMapBuildOrders.h"
+#include "Common/TestMapCameraOrders.h"
+#include "Common/TestMapCanMakeName.h"
+#include "Common/TestMapCellReport.h"
+#include "Common/TestMapFollowKey.h"
+#include "Common/TestMapFrameCrcReport.h"
+#include "Common/TestMapGameStarter.h"
+#include "Common/TestMapGameStateReport.h"
+#include "Common/TestMapKillOrders.h"
+#include "Common/TestMapListParser.h"
+#include "Common/TestMapMusicScriptReport.h"
+#include "Common/TestMapObjectListReport.h"
+#include "Common/TestMapObjectReport.h"
+#include "Common/TestMapProjectileReport.h"
+#include "Common/TestMapRallyPoint.h"
+#include "Common/TestMapRoadReport.h"
+#include "Common/TestMapSaveLoadCheck.h"
+#include "Common/TestMapSelectAndMoveOrders.h"
 #include "Common/TestMapSettings.h"
+#include "Common/TestMapShotReport.h"
+#include "Common/TestMapTrackedObjectReport.h"
 
-class CommandButton;
-class Object;
-struct Coord2D;
-
-// -testMap (Common/TestMap.h): the game's test map run.
+// -testMap (Common/TestMap.h): the game's test map run. It starts the map, runs the headless frames and calls, at each
+// frame and after the last one, the parts that send the settings' orders and print the TEST_MAP lines (one class each).
 class TestMapImpl final : public TestMap {
   public:
     // A test map run of these settings (a copy of the command line's: the run changes its map). The engine makes it
     // when the command line asks for a test map (GameEngine::testMap).
     explicit TestMapImpl(const TestMapSettings& testMapSettings);
+
+    // Its parts keep references to each other: a copy would point into the original.
+    TestMapImpl(const TestMapImpl&) = delete;
+    TestMapImpl& operator=(const TestMapImpl&) = delete;
 
     // Whether the map is still to be started (FALSE once started).
     Bool isRequested() const override;
@@ -68,52 +82,8 @@ class TestMapImpl final : public TestMap {
     void noteStartPositionObject(const Team* team) override;
 
   private:
-    // -testMapSaveFrame: saves the game, loads the save at once and
-    // prints "TEST_MAP save_load ..." with the logic CRC before and after; FALSE when either failed.
-    // The line also gives the END version the save names (end_version=, empty for
-    // a save of a build before END 0.1.0); with -testMapLoadFile that save is loaded and nothing is saved.
-    Bool saveAndLoad() const;
-
     // The frames of the headless game; FALSE when the map load failed the way a malformed map.ini does.
     Bool runFrames(UnsignedInt frames);
-
-    // -testMapRallyPoint "name,x,y,frame": its parts, and the frame it is set at.
-    std::vector<std::string> rallyPointFields() const;
-    UnsignedInt rallyPointFrame() const;
-    // -testMapRallyPoint: the message a click on the ground sends, and the result.
-    void sendRallyPoint() const;
-    void printRallyPoint() const;
-
-    // -testMapBuild: the orders of this frame, sent as a click on a build button.
-    void sendBuildOrders(UnsignedInt frame) const;
-    // -testMapBuild's "dozer,button,frame,x,y": a structure built where a click puts it.
-    void
-    sendConstructionOrder(UnsignedInt frame, Object* dozer, const CommandButton* button, const Coord2D& where) const;
-    // -testMapBuild's "producer,button,frame" of a player upgrade's button: its research queued as a click queues it.
-    void sendUpgradeOrder(UnsignedInt frame, Object& producer, const CommandButton& upgradeButton) const;
-    void lookAtObjects(UnsignedInt frame) const;
-    // -testMapCameraAt: the camera moves of this frame; -testMapRoads: the counts.
-    void moveCamera(UnsignedInt frame) const;
-    void printRoads(UnsignedInt frame);
-    // -testMapAttack, -testMapAttackGround: the orders of this frame, sent as a click;
-    // -testMapShots: the shots fired since the last frame.
-    void sendAttackOrders(UnsignedInt frame) const;
-    void sendSelectAndMoveOrders(UnsignedInt frame) const;
-    void printShots(UnsignedInt frame);
-    // -testMapProjectiles: where each listed projectile is, and where it ended.
-    void printProjectiles(UnsignedInt frame);
-    // -testMapTrackObjects: where each listed object is at this frame.
-    void printTrackedObjects(UnsignedInt frame) const;
-    // -testMapAnimations, and the animations of an object of -testMapListObjects.
-    void printAnimations(std::string_view animationNames) const;
-    // -testMapKill: the kills of this frame.
-    void sendKills(UnsignedInt frame) const;
-    // -testMapCrcLog <first>-<last>: whether this frame is in the range.
-    Bool isCrcLogFrame(UnsignedInt frame) const;
-    // After a logic frame: -testMapCrcLog's and -testMapCrcTrace's lines. Read only.
-    void printFrameCrc() const;
-    // -testMapFollow: the follow key pressed at this frame, and the followed object when it changed.
-    void pressFollowKey(UnsignedInt frame);
 
     TestMapSettings testMapSettings;
     Bool testPlay = FALSE;
@@ -122,13 +92,31 @@ class TestMapImpl final : public TestMap {
     Int startObjects = 0;
     Int startObjectsSkipped = 0;
     Int loadedObjects = 0;  // the objects right after the map load (-headless)
-    // -testMapRoads: the counts last printed (-1: none yet).
-    Int printedRoadSegments = -1;
-    Int printedMisplacedRoadSegments = -1;
-    // -testMapShots: each listed object's weapon slot's last shot frame, by object id and slot.
-    std::map<std::pair<UnsignedInt, Int>, UnsignedInt> lastShotFrames;
-    // -testMapProjectiles: the listed projectiles seen at the previous logic frame, by object id.
-    std::map<UnsignedInt, TestMapProjectileSighting> projectileSightings;
-    // -testMapFollow: the followed object last printed.
-    ObjectID printedFollowedObjectId = INVALID_ID;
+
+    // Shared by the parts below (pure, no state).
+    TestMapListParser testMapListParser;
+    TestMapCanMakeName testMapCanMakeName;
+
+    TestMapGameStarter testMapGameStarter;
+    TestMapSaveLoadCheck testMapSaveLoadCheck;
+    // At each frame.
+    TestMapRallyPoint testMapRallyPoint;
+    TestMapBuildOrders testMapBuildOrders;
+    TestMapRoadReport testMapRoadReport;
+    TestMapCameraOrders testMapCameraOrders;
+    TestMapAttackOrders testMapAttackOrders;
+    TestMapSelectAndMoveOrders testMapSelectAndMoveOrders;
+    TestMapKillOrders testMapKillOrders;
+    TestMapFollowKey testMapFollowKey;
+    TestMapShotReport testMapShotReport;
+    TestMapProjectileReport testMapProjectileReport;
+    TestMapTrackedObjectReport testMapTrackedObjectReport;
+    TestMapFrameCrcReport testMapFrameCrcReport;
+    // After the last frame.
+    TestMapGameStateReport testMapGameStateReport;
+    TestMapCellReport testMapCellReport;
+    TestMapAnimationReport testMapAnimationReport;
+    TestMapObjectListReport testMapObjectListReport;
+    TestMapMusicScriptReport testMapMusicScriptReport;
+    TestMapObjectReport testMapObjectReport;
 };
