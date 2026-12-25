@@ -1,5 +1,7 @@
 #include "views/map_screen.h"
 
+#include "core/command_text.h"
+#include "views/choice_drop_down.h"
 #include "views/help_mark.h"
 
 #include <algorithm>
@@ -152,6 +154,7 @@ namespace end_editor::client {
         this->toggles.append(this->passabilityHelp);
         this->toggles.append(this->showPolygons);
         this->toggles.append(this->polygonsHelp);
+        this->toggles.append(this->sideFilter);
         // Small, and its text cut: while the models load the row must not need more than the window's least width (a
         // GTK window never gets narrower again by itself).
         this->modelProgress.set_size_request(60, -1);
@@ -294,6 +297,34 @@ namespace end_editor::client {
         this->showPane();
     }
 
+    void MapScreen::refreshSideFilter() {
+        const auto& sideShown = this->editorModel.mapEditorRow.sideShown;
+        auto sides = this->editorModel.sideChoices();
+        if (!sideShown.empty() && std::find(sides.begin(), sides.end(), sideShown) == sides.end()) {
+            sides.push_back(sideShown);
+        }
+        auto shows = sides;
+        shows.push_back(sideShown);
+        if (shows == this->sideFilterShows) {
+            return;
+        }
+        this->sideFilterShows = std::move(shows);
+        while (auto* child = this->sideFilter.get_first_child()) {
+            this->sideFilter.remove(*child);
+        }
+        std::vector<std::pair<std::string, std::string>> choices{{"All sides", ""}};
+        for (const auto& side: sides) {
+            choices.emplace_back(side, side);
+        }
+        this->sideFilter.append(*Gtk::make_managed<Gtk::Label>("Side"));
+        auto* dropDown = Gtk::make_managed<ChoiceDropDown>(choices, sideShown, [this](std::string_view side) {
+            this->editorModel.send(CommandText("view.side").argument(side).text());
+        });
+        dropDown->set_name("map.sideShown");
+        dropDown->set_tooltip_text("Show only the objects for one side (their For side) and the objects for every side");
+        this->sideFilter.append(*dropDown);
+    }
+
     void MapScreen::showPane() {
         const bool ready = this->editorModel.mapState == "ready";
         // Another pane than the map only once there is a map (the map's place says why there is none).
@@ -368,6 +399,9 @@ namespace end_editor::client {
         if (changeSet.any({Change::selection, Change::mapObjects, Change::map, Change::mapModels, Change::mapEdit})) {
             this->showPane();
             this->inspector.refresh(changeSet);
+        }
+        if (changeSet.any({Change::editor, Change::map, Change::mapObjects})) {
+            this->refreshSideFilter();
         }
         if (changeSet.any({Change::editor, Change::map, Change::properties, Change::polygons})) {
             this->showingToggles = true;
