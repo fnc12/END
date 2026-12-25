@@ -265,7 +265,11 @@ void PopulatePlayerTemplateComboBox(Int comboBox,
 
 // -----------------------------------------------------------------------------
 
-void PopulateTeamComboBox(Int comboBox, GameWindow* comboArray[], GameInfo* myGame, Bool isObserver, Bool selectsFirstItem) {
+void PopulateTeamComboBox(Int comboBox,
+                          GameWindow* comboArray[],
+                          GameInfo* myGame,
+                          Bool isObserver,
+                          Bool selectsFirstItem) {
     GadgetComboBoxReset(comboArray[comboBox]);
 
     const PlayerTemplateIndexesImpl playerTemplateIndexes(*ThePlayerTemplateStore);
@@ -278,7 +282,8 @@ void PopulateTeamComboBox(Int comboBox, GameWindow* comboArray[], GameInfo* myGa
         }
         AsciiString teamLabel;
         teamLabel.format("Team:%d", teamNumber + 1);
-        const Int newIndex = GadgetComboBoxAddEntry(comboArray[comboBox], TheGameText->fetch(teamLabel), def->getColor());
+        const Int newIndex =
+            GadgetComboBoxAddEntry(comboArray[comboBox], TheGameText->fetch(teamLabel), def->getColor());
         GadgetComboBoxSetItemData(comboArray[comboBox], newIndex, (void*)(intptr_t)teamNumber);
     }
     if (selectsFirstItem) {
@@ -380,9 +385,13 @@ void UpdateSlotList(GameInfo* myGame,
             if (lobbySlotRules.hasRules()) {
                 return TRUE;
             }
-            return items.size() < expectedItems.size() && std::all_of(items.begin(), items.end(), [&](Int item) {
-                       return std::find(expectedItems.begin(), expectedItems.end(), item) != expectedItems.end();
-                   });
+            return items.size() < expectedItems.size() &&
+                   std::all_of(
+                       items.begin(),
+                       items.end(),
+                       [&](Int item) {
+                           return std::find(expectedItems.begin(), expectedItems.end(), item) != expectedItems.end();
+                       });
         };
 
         for (int i = 0; i < MAX_SLOTS; i++) {

@@ -80,14 +80,8 @@ class LobbySlotsMock final : public LobbySlots {
     mutable std::vector<Call> calls;
 
     // The slots: all closed, random faction, no team, random start position, unless a test says otherwise.
-    std::array<SlotState, MAX_SLOTS> states{SLOT_CLOSED,
-                                            SLOT_CLOSED,
-                                            SLOT_CLOSED,
-                                            SLOT_CLOSED,
-                                            SLOT_CLOSED,
-                                            SLOT_CLOSED,
-                                            SLOT_CLOSED,
-                                            SLOT_CLOSED};
+    std::array<SlotState, MAX_SLOTS>
+        states{SLOT_CLOSED, SLOT_CLOSED, SLOT_CLOSED, SLOT_CLOSED, SLOT_CLOSED, SLOT_CLOSED, SLOT_CLOSED, SLOT_CLOSED};
     std::array<Int, MAX_SLOTS> playerTemplates{-1, -1, -1, -1, -1, -1, -1, -1};
     std::array<Int, MAX_SLOTS> teamNumbers{-1, -1, -1, -1, -1, -1, -1, -1};
     std::array<Int, MAX_SLOTS> startPositions{-1, -1, -1, -1, -1, -1, -1, -1};

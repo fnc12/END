@@ -24,8 +24,8 @@
 
 #include <string>
 
-PlayerTemplateIndexesImpl::PlayerTemplateIndexesImpl(const PlayerTemplateStore& playerTemplateStore)
-    : playerTemplateStore(playerTemplateStore) {}
+PlayerTemplateIndexesImpl::PlayerTemplateIndexesImpl(const PlayerTemplateStore& playerTemplateStore) :
+    playerTemplateStore(playerTemplateStore) {}
 
 std::optional<Int> PlayerTemplateIndexesImpl::findPlayerTemplateIndex(std::string_view playerTemplateName) const {
     // compareNoCase needs a terminated text.

@@ -31,8 +31,8 @@ using end_map::MapSlotRow;
 using end_map::SlotRuleValues;
 
 LobbySlotRules::LobbySlotRules(const std::vector<MapSlotRow>& mapSlots,
-                               const PlayerTemplateIndexes& playerTemplateIndexes)
-    : mapSlots(mapSlots), playerTemplateIndexes(playerTemplateIndexes) {}
+                               const PlayerTemplateIndexes& playerTemplateIndexes) :
+    mapSlots(mapSlots), playerTemplateIndexes(playerTemplateIndexes) {}
 
 Bool LobbySlotRules::hasRules() const {
     return !this->mapSlots.empty();
@@ -235,7 +235,9 @@ std::optional<std::string> LobbySlotRules::findSetupProblem(const LobbySlots& lo
         const MapSlotRow* mapSlotRow = this->findMapSlotRow(slotIndex);
         if (mapSlotRow == nullptr) {
             if (slotState != SLOT_CLOSED && slotState != SLOT_OPEN) {
-                return std::format("The map has {} slots; slot {} must stay closed.", this->mapSlots.size(), slotNumber);
+                return std::format("The map has {} slots; slot {} must stay closed.",
+                                   this->mapSlots.size(),
+                                   slotNumber);
             }
             continue;
         }

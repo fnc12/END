@@ -40,7 +40,8 @@ class PlayerTemplateIndexes;
 // observer: the map says who plays.
 class LobbySlotRules {
   public:
-    LobbySlotRules(const std::vector<end_map::MapSlotRow>& mapSlots, const PlayerTemplateIndexes& playerTemplateIndexes);
+    LobbySlotRules(const std::vector<end_map::MapSlotRow>& mapSlots,
+                   const PlayerTemplateIndexes& playerTemplateIndexes);
 
     Bool hasRules() const;
 

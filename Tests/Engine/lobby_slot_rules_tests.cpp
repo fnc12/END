@@ -147,16 +147,16 @@ TEST_CASE("LobbySlotRules", "[findHostingProblem]") {
     }
 
     SECTION("slot 0 a human or anyone may take: no problem") {
-        mapSlots.at(0).controller = GENERATE(std::string(SlotRuleValues::humanController),
-                                             std::string(SlotRuleValues::anyController));
+        mapSlots.at(0).controller =
+            GENERATE(std::string(SlotRuleValues::humanController), std::string(SlotRuleValues::anyController));
         const LobbySlotRules lobbySlotRules(mapSlots, playerTemplateIndexesMock);
 
         REQUIRE_FALSE(lobbySlotRules.findHostingProblem(FALSE).has_value());
     }
 
     SECTION("slot 0 for a computer: the host cannot sit there") {
-        mapSlots.at(0).controller = GENERATE(std::string(SlotRuleValues::computerController),
-                                             std::string(SlotRuleValues::mapController));
+        mapSlots.at(0).controller =
+            GENERATE(std::string(SlotRuleValues::computerController), std::string(SlotRuleValues::mapController));
         const LobbySlotRules lobbySlotRules(mapSlots, playerTemplateIndexesMock);
 
         const std::optional<std::string> problem = lobbySlotRules.findHostingProblem(FALSE);
@@ -444,14 +444,20 @@ TEST_CASE("LobbySlotRules", "[allowsState]") {
     const LobbySlotRules lobbySlotRules(mapSlots, playerTemplateIndexesMock);
     const auto allowedStates = [&](Int slotIndex) {
         std::vector<SlotState> slotStates;
-        for (const SlotState slotState: {SLOT_OPEN, SLOT_CLOSED, SLOT_EASY_AI, SLOT_MED_AI, SLOT_BRUTAL_AI, SLOT_PLAYER}) {
+        for (const SlotState slotState:
+             {SLOT_OPEN, SLOT_CLOSED, SLOT_EASY_AI, SLOT_MED_AI, SLOT_BRUTAL_AI, SLOT_PLAYER}) {
             if (lobbySlotRules.allowsState(slotIndex, slotState)) {
                 slotStates.push_back(slotState);
             }
         }
         return slotStates;
     };
-    const std::vector<SlotState> everyState{SLOT_OPEN, SLOT_CLOSED, SLOT_EASY_AI, SLOT_MED_AI, SLOT_BRUTAL_AI, SLOT_PLAYER};
+    const std::vector<SlotState> everyState{SLOT_OPEN,
+                                            SLOT_CLOSED,
+                                            SLOT_EASY_AI,
+                                            SLOT_MED_AI,
+                                            SLOT_BRUTAL_AI,
+                                            SLOT_PLAYER};
 
     SECTION("a map without rules: every state, in every slot") {
         mapSlots.clear();
@@ -480,8 +486,8 @@ TEST_CASE("LobbySlotRules", "[allowsState]") {
     }
 
     SECTION("a locked computer slot: a computer of any difficulty") {
-        mapSlots.at(0).controller = GENERATE(std::string(SlotRuleValues::computerController),
-                                             std::string(SlotRuleValues::mapController));
+        mapSlots.at(0).controller =
+            GENERATE(std::string(SlotRuleValues::computerController), std::string(SlotRuleValues::mapController));
         mapSlots.at(0).controllerLocked = true;
 
         REQUIRE(allowedStates(0) == std::vector<SlotState>{SLOT_EASY_AI, SLOT_MED_AI, SLOT_BRUTAL_AI});
@@ -766,7 +772,8 @@ TEST_CASE("LobbySlotRules", "[findSetupProblem]") {
     SECTION("the lobby cannot host the rules: its problem first") {
         lobbySlotsMock.dedicatedHost = TRUE;
 
-        REQUIRE(lobbySlotRules.findSetupProblem(lobbySlotsMock) == "A dedicated host cannot host a map with slot rules.");
+        REQUIRE(lobbySlotRules.findSetupProblem(lobbySlotsMock) ==
+                "A dedicated host cannot host a map with slot rules.");
         REQUIRE(lobbySlotsMock.calls == std::vector<Call>{HasDedicatedHostCall{}});
         REQUIRE(playerTemplateIndexesMock.calls.empty());
     }
@@ -784,20 +791,20 @@ TEST_CASE("LobbySlotRules", "[findSetupProblem]") {
     }
 
     SECTION("a state the slot does not offer") {
-        const auto [slotIndex, slotState, difficultyLocked, controllerLocked, problem] = GENERATE(
-            std::tuple(1, SLOT_PLAYER, false, true, std::string("The map's slot 2 must be a computer.")),
-            std::tuple(1,
-                       SLOT_EASY_AI,
-                       true,
-                       true,
-                       std::string("The map's slot 2 must be a computer of medium difficulty.")),
-            std::tuple(1,
-                       SLOT_EASY_AI,
-                       true,
-                       false,
-                       std::string("The map's slot 2 takes a computer of medium difficulty only.")),
-            std::tuple(0, SLOT_BRUTAL_AI, false, true, std::string("The map's slot 1 is for a human.")),
-            std::tuple(0, SLOT_CLOSED, false, true, std::string("The map's slot 1 cannot be closed.")));
+        const auto [slotIndex, slotState, difficultyLocked, controllerLocked, problem] =
+            GENERATE(std::tuple(1, SLOT_PLAYER, false, true, std::string("The map's slot 2 must be a computer.")),
+                     std::tuple(1,
+                                SLOT_EASY_AI,
+                                true,
+                                true,
+                                std::string("The map's slot 2 must be a computer of medium difficulty.")),
+                     std::tuple(1,
+                                SLOT_EASY_AI,
+                                true,
+                                false,
+                                std::string("The map's slot 2 takes a computer of medium difficulty only.")),
+                     std::tuple(0, SLOT_BRUTAL_AI, false, true, std::string("The map's slot 1 is for a human.")),
+                     std::tuple(0, SLOT_CLOSED, false, true, std::string("The map's slot 1 cannot be closed.")));
         lobbySlotsMock.states.at(slotIndex) = slotState;
         mapSlots.at(1).difficultyLocked = difficultyLocked;
         mapSlots.at(1).controllerLocked = controllerLocked;
