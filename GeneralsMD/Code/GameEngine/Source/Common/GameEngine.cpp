@@ -42,7 +42,7 @@
 #include "Common/CampaignTest.h"
 #include "Common/LanTest.h"
 #include "Common/MapLinkInbox.h"
-#include "Common/TestMap.h"
+#include "Common/TestMapImpl.h"
 #include "Common/INI.h"
 #include "Common/INIException.h"
 #include "Common/MessageStream.h"
@@ -264,7 +264,10 @@ GameEngine::GameEngine() {
 
 //-------------------------------------------------------------------------------------------------
 GameEngine::~GameEngine() {
-    if (isInitializedForMapListsOnly) {
+    if (!this->isInitialized && !this->isInitializedForMapListsOnly) {
+        return;
+    }
+    if (this->isInitializedForMapListsOnly) {
         TheSubsystemList->shutdownAll();
         delete TheSubsystemList;
         TheSubsystemList = nullptr;
@@ -332,6 +335,12 @@ TestMap* GameEngine::getTestMap() const {
     return this->testMap.get();
 }
 
+void GameEngine::updateTestMap() {
+    if (this->testMap != nullptr) {
+        this->testMap->updateOrders();
+    }
+}
+
 //-------------------------------------------------------------------------------------------------
 Bool GameEngine::isTimeFrozen() {
     // TheSuperHackers @fix The time can no longer be frozen in Network games. It would disconnect the player.
@@ -373,7 +382,7 @@ Bool GameEngine::isGameHalted() {
  * Initialize the game engine by initializing the GameLogic and GameClient.
  */
 void GameEngine::initForMapLists() {
-    isInitializedForMapListsOnly = TRUE;
+    this->isInitializedForMapListsOnly = TRUE;
     TheSubsystemList = MSGNEW("GameEngineSubsystem") SubsystemInterfaceList;
     TheFileSystem = createFileSystem();
     TheNameKeyGenerator = MSGNEW("GameEngineSubsystem") NameKeyGenerator;
@@ -386,6 +395,7 @@ void GameEngine::initForMapLists() {
 }
 
 void GameEngine::init() {
+    this->isInitialized = TRUE;
     try {
         //create an INI object to use for loading stuff
         INI ini;
@@ -1002,7 +1012,7 @@ void GameEngine::init() {
         // So does -campaignTest (Common/CampaignTest.h).
         if (const TestMapSettings& testMapSettings = TheGlobalData->m_commandLineData.testMapSettings;
             testMapSettings.map.isNotEmpty()) {
-            this->testMap = std::make_unique<TestMap>(testMapSettings);
+            this->testMap = std::make_unique<TestMapImpl>(testMapSettings);
         }
         if (this->testMap != nullptr || TheCampaignTest.isRequested()) {
             TheWritableGlobalData->m_shellMapOn = FALSE;
@@ -1168,9 +1178,7 @@ void GameEngine::update() {
 
             TheAudio->UPDATE();
             // A windowed -testMap game's orders and camera of this frame (TestMap.h).
-            if (this->testMap != nullptr) {
-                this->testMap->updateOrders();
-            }
+            this->updateTestMap();
             // A windowed -lanTest game: the lobby clicks and the game's output (LanTest.h).
             TheLanTest.updateWindowed();
             // A windowed -campaignTest: the end of a mission, the next one (CampaignTest.h).

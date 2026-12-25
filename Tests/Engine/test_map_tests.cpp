@@ -1,12 +1,12 @@
-// TestMap (Common/TestMap.h) is an object made from its settings: what it does before its map is started needs none
+// TestMapImpl (Common/TestMapImpl.h) is an object made from its settings: what it does before its map is started needs none
 // of the engine's globals, which stay null here. Starting a map (start, runHeadless, the requested branch of
 // startQueued) and the orders of a started game need the engine (the map cache, the logic, the client): those are
-// covered by the headless -testMap scripts (scripts/qa/maps/) until those singletons are injected.
+// covered by the headless -testMapImpl scripts (scripts/qa/maps/) until those singletons are injected.
 #include "Precompiled/PreRTS.h"  // first in every engine .cpp: the platform types the engine headers need
 
 #include <catch2/catch_test_macros.hpp>
 
-#include "Common/TestMap.h"
+#include "Common/TestMapImpl.h"
 #include "Common/TestMapSettings.h"
 
 namespace {
@@ -38,58 +38,58 @@ TEST_CASE("TestMapSettings", "[constructor]") {
     CHECK(testMapSettings.agentFrames == 0);
 }
 
-TEST_CASE("TestMap", "[constructor]") {
+TEST_CASE("TestMapImpl", "[constructor]") {
     TestMapSettings testMapSettings = testMapSettingsOfMap("Maps\\Test\\Test.map");
 
-    const TestMap testMap(testMapSettings);
+    const TestMapImpl testMapImpl(testMapSettings);
     // The test map keeps a copy: the command line's settings may change (or go) after it is made.
     testMapSettings.map.clear();
 
-    CHECK(testMap.isRequested());
-    CHECK_FALSE(testMap.isTestPlay());
+    CHECK(testMapImpl.isRequested());
+    CHECK_FALSE(testMapImpl.isTestPlay());
 }
 
-TEST_CASE("TestMap", "[isRequested]") {
+TEST_CASE("TestMapImpl", "[isRequested]") {
     SECTION("no map") {
-        const TestMap testMap(TestMapSettings{});
+        const TestMapImpl testMapImpl(TestMapSettings{});
 
-        CHECK_FALSE(testMap.isRequested());
+        CHECK_FALSE(testMapImpl.isRequested());
     }
     SECTION("a map") {
-        const TestMap testMap(testMapSettingsOfMap("Test"));
+        const TestMapImpl testMapImpl(testMapSettingsOfMap("Test"));
 
-        CHECK(testMap.isRequested());
+        CHECK(testMapImpl.isRequested());
     }
 }
 
-TEST_CASE("TestMap", "[isTestPlay]") {
+TEST_CASE("TestMapImpl", "[isTestPlay]") {
     // Only start() makes a test play (it needs the engine): a test map that was not started is none.
-    const TestMap testMap(testMapSettingsOfMap("Test"));
+    const TestMapImpl testMapImpl(testMapSettingsOfMap("Test"));
 
-    CHECK_FALSE(testMap.isTestPlay());
+    CHECK_FALSE(testMapImpl.isTestPlay());
 }
 
-TEST_CASE("TestMap", "[startQueued]") {
+TEST_CASE("TestMapImpl", "[startQueued]") {
     SECTION("no map: nothing is started") {
-        TestMap testMap(TestMapSettings{});
+        TestMapImpl testMapImpl(TestMapSettings{});
 
-        testMap.startQueued();
+        testMapImpl.startQueued();
 
-        CHECK_FALSE(testMap.isRequested());
-        CHECK_FALSE(testMap.isTestPlay());
+        CHECK_FALSE(testMapImpl.isRequested());
+        CHECK_FALSE(testMapImpl.isTestPlay());
     }
 }
 
-TEST_CASE("TestMap", "[updateOrders]") {
+TEST_CASE("TestMapImpl", "[updateOrders]") {
     SECTION("not a test play: no orders, the engine is not asked") {
         TestMapSettings testMapSettings = testMapSettingsOfMap("Test");
         testMapSettings.kill = "Unit,NORMAL,1";
         testMapSettings.build = "Factory,Button,1";
-        TestMap testMap(testMapSettings);
+        TestMapImpl testMapImpl(testMapSettings);
 
-        testMap.updateOrders();
+        testMapImpl.updateOrders();
 
-        CHECK(testMap.isRequested());
-        CHECK_FALSE(testMap.isTestPlay());
+        CHECK(testMapImpl.isRequested());
+        CHECK_FALSE(testMapImpl.isTestPlay());
     }
 }

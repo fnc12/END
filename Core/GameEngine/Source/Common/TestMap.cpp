@@ -22,7 +22,7 @@
 
 #define DEFINE_DEATH_NAMES
 
-#include "Common/TestMap.h"
+#include "Common/TestMapImpl.h"
 #include "Common/TestMapAgentChannel.h"
 #include "Common/TestMapFirstMap.h"
 #include "Common/TestMapProjectileSighting.h"
@@ -111,9 +111,9 @@
 #include <thread>
 #include <vector>
 
-TestMap::TestMap(const TestMapSettings& testMapSettings) : testMapSettings(testMapSettings) {}
+TestMapImpl::TestMapImpl(const TestMapSettings& testMapSettings) : testMapSettings(testMapSettings) {}
 
-void TestMap::noteStartPositionObject(const Team* team) {
+void TestMapImpl::noteStartPositionObject(const Team* team) {
     if (team == nullptr) {
         ++this->startObjectsSkipped;
         return;
@@ -124,11 +124,11 @@ void TestMap::noteStartPositionObject(const Team* team) {
     }
 }
 
-Bool TestMap::isRequested() const {
+Bool TestMapImpl::isRequested() const {
     return this->testMapSettings.map.isNotEmpty();
 }
 
-Bool TestMap::isTestPlay() const {
+Bool TestMapImpl::isTestPlay() const {
     return this->testPlay;
 }
 
@@ -257,7 +257,7 @@ namespace {
     }
 }  // namespace
 
-Bool TestMap::start(Bool toCommandList) {
+Bool TestMapImpl::start(Bool toCommandList) {
     const TestMapSettings& settings = this->testMapSettings;
     const MapMetaData* mapMetaData = findTestMap(settings.map);
     if (mapMetaData == nullptr) {
@@ -370,7 +370,7 @@ Bool TestMap::start(Bool toCommandList) {
     return TRUE;
 }
 
-void TestMap::startQueued() {
+void TestMapImpl::startQueued() {
     if (!this->isRequested()) {
         return;
     }
@@ -508,7 +508,7 @@ static void printObjectReport(const AsciiString& name) {
         "TEST_MAP object {} template=yes cost={:d} scale={:.3f} tint={:.3f},{:.3f},{:.3f} placed={:d} built_by={}"
         " behavior_modules={:d} small_arms_damage={:.3f}\n",
         name.str(),
-        (Int)thingTemplate->friend_getBuildCost(),
+        static_cast<Int>(thingTemplate->friend_getBuildCost()),
         thingTemplate->getAssetScale(),
         tint ? tint->red : 1.0f,
         tint ? tint->green : 1.0f,
@@ -1264,7 +1264,7 @@ static void xferLogicCrcSection(XferCRC& xferCRC, LogicCrcSection section) {
 }
 
 // -testMapCrcLog <first>-<last> (TestMap.h).
-Bool TestMap::isCrcLogFrame(UnsignedInt frame) const {
+Bool TestMapImpl::isCrcLogFrame(UnsignedInt frame) const {
     const std::string_view range(this->testMapSettings.crcLog.str());
     if (range.empty()) {
         return FALSE;
@@ -1278,7 +1278,7 @@ Bool TestMap::isCrcLogFrame(UnsignedInt frame) const {
 
 // A frame's -testMapCrcLog lines (one per object) are put together and written to stderr at once: a write a frame, not
 // a write a line into the unbuffered stderr (the update-order test's 100000 lines took minutes on a hard disk).
-void TestMap::printFrameCrc() const {
+void TestMapImpl::printFrameCrc() const {
     const UnsignedInt frame = TheGameLogic->getFrame();
     if (this->isCrcLogFrame(frame)) {
         std::string sections;
@@ -1325,7 +1325,7 @@ void TestMap::printFrameCrc() const {
 }
 
 // -testMapRallyPoint (TestMap.h).
-std::vector<std::string> TestMap::rallyPointFields() const {
+std::vector<std::string> TestMapImpl::rallyPointFields() const {
     std::vector<std::string> fields;
     std::string field;
     for (const char character: std::string_view(this->testMapSettings.rallyPoint.str())) {
@@ -1357,12 +1357,12 @@ static std::vector<std::vector<std::string>> orderList(const AsciiString& settin
     return orders;
 }
 
-UnsignedInt TestMap::rallyPointFrame() const {
+UnsignedInt TestMapImpl::rallyPointFrame() const {
     const std::vector<std::string> fields = this->rallyPointFields();
     return fields.size() == 4 ? static_cast<UnsignedInt>(atoi(fields.at(3).c_str())) : 0u;
 }
 
-Bool TestMap::runFrames(UnsignedInt frames) {
+Bool TestMapImpl::runFrames(UnsignedInt frames) {
     try {
         // The first updates run the new game message, which loads the map, and its first frame.
         // Each frame passes the message stream on to the command list
@@ -1449,7 +1449,7 @@ Bool TestMap::runFrames(UnsignedInt frames) {
     return TRUE;
 }
 
-void TestMap::sendRallyPoint() const {
+void TestMapImpl::sendRallyPoint() const {
     const std::vector<std::string> fields = this->rallyPointFields();
     Object* object = fields.size() == 4 && TheScriptEngine
                          ? TheScriptEngine->getUnitNamed(AsciiString(fields.at(0).c_str()))
@@ -1468,7 +1468,7 @@ void TestMap::sendRallyPoint() const {
     message->appendLocationArgument(destination);
 }
 
-void TestMap::sendBuildOrders(UnsignedInt frame) const {
+void TestMapImpl::sendBuildOrders(UnsignedInt frame) const {
     for (const std::vector<std::string>& order: orderList(this->testMapSettings.build)) {
         if ((order.size() != 3 && order.size() != 5) || static_cast<UnsignedInt>(atoi(order.at(2).c_str())) != frame) {
             continue;
@@ -1523,7 +1523,7 @@ void TestMap::sendBuildOrders(UnsignedInt frame) const {
     }
 }
 
-void TestMap::sendUpgradeOrder(UnsignedInt frame, Object& producer, const CommandButton& upgradeButton) const {
+void TestMapImpl::sendUpgradeOrder(UnsignedInt frame, Object& producer, const CommandButton& upgradeButton) const {
     const UpgradeTemplate* upgradeTemplate = upgradeButton.getUpgradeTemplate();
     ProductionUpdateInterface* production = producer.getProductionUpdateInterface();
     Player* producerPlayer = producer.getControllingPlayer();
@@ -1562,10 +1562,10 @@ void TestMap::sendUpgradeOrder(UnsignedInt frame, Object& producer, const Comman
     message->appendIntegerArgument(upgradeTemplate->getUpgradeNameKey());
 }
 
-void TestMap::sendConstructionOrder(UnsignedInt frame,
-                                    Object* dozer,
-                                    const CommandButton* button,
-                                    const Coord2D& where) const {
+void TestMapImpl::sendConstructionOrder(UnsignedInt frame,
+                                        Object* dozer,
+                                        const CommandButton* button,
+                                        const Coord2D& where) const {
     const ThingTemplate* structure = button ? button->getThingTemplate() : nullptr;
     if (dozer == nullptr || structure == nullptr || button->getCommandType() != GUI_COMMAND_DOZER_CONSTRUCT) {
         std::cerr << std::format("TEST_MAP error: -testMapBuild: no such dozer or construct button at frame {:d}\n",
@@ -1595,7 +1595,7 @@ void TestMap::sendConstructionOrder(UnsignedInt frame,
     message->appendRealArgument(0.0f);
 }
 
-void TestMap::lookAtObjects(UnsignedInt frame) const {
+void TestMapImpl::lookAtObjects(UnsignedInt frame) const {
     for (const std::vector<std::string>& order: orderList(this->testMapSettings.lookAt)) {
         if ((order.size() != 2 && order.size() != 5) || static_cast<UnsignedInt>(atoi(order.at(1).c_str())) != frame) {
             continue;
@@ -1624,7 +1624,7 @@ void TestMap::lookAtObjects(UnsignedInt frame) const {
     }
 }
 
-void TestMap::moveCamera(UnsignedInt frame) const {
+void TestMapImpl::moveCamera(UnsignedInt frame) const {
     for (const std::vector<std::string>& order: orderList(this->testMapSettings.cameraAt)) {
         if ((order.size() != 3 && order.size() != 4) || static_cast<UnsignedInt>(atoi(order.at(2).c_str())) != frame) {
             continue;
@@ -1648,7 +1648,7 @@ void TestMap::moveCamera(UnsignedInt frame) const {
     }
 }
 
-void TestMap::printRoads(UnsignedInt frame) {
+void TestMapImpl::printRoads(UnsignedInt frame) {
     Int segments = 0;
     Int misplaced = 0;
     Real farthest = 0.0f;
@@ -1696,7 +1696,7 @@ static void selectForOrder(const Object& object) {
 
 // The orders are sent even when the cursor would refuse them (what a modified client or a stale message could send), so a
 // check can see that the logic refuses them too; can_attack= says what the cursor shows.
-void TestMap::sendAttackOrders(UnsignedInt frame) const {
+void TestMapImpl::sendAttackOrders(UnsignedInt frame) const {
     for (const std::vector<std::string>& order: orderList(this->testMapSettings.attack)) {
         if ((order.size() != 3 && order.size() != 4) || static_cast<UnsignedInt>(atoi(order.at(2).c_str())) != frame) {
             continue;
@@ -1759,7 +1759,7 @@ void TestMap::sendAttackOrders(UnsignedInt frame) const {
 // Each weapon's last shot frame as seen at the previous logic frame, by object and slot.
 // -testMapSelect and -testMapMove: a drag selection and a right click on the ground,
 // with the voices the player hears (the owner's playtest of 15/12/2026: two move voices at once).
-void TestMap::sendSelectAndMoveOrders(UnsignedInt frame) const {
+void TestMapImpl::sendSelectAndMoveOrders(UnsignedInt frame) const {
     for (const std::vector<std::string>& order: orderList(this->testMapSettings.select)) {
         if (order.size() != 2 || static_cast<UnsignedInt>(atoi(order.at(1).c_str())) != frame) {
             continue;
@@ -1811,7 +1811,7 @@ void TestMap::sendSelectAndMoveOrders(UnsignedInt frame) const {
     }
 }
 
-void TestMap::printShots(UnsignedInt frame) {
+void TestMapImpl::printShots(UnsignedInt frame) {
     const std::vector<std::string> names = listItems(this->testMapSettings.shots.str());
     for (Object* object = TheGameLogic->getFirstObject(); object; object = object->getNextObject()) {
         if (std::find(names.begin(), names.end(), std::string(object->getTemplate()->getName().str())) == names.end()) {
@@ -1839,7 +1839,7 @@ void TestMap::printShots(UnsignedInt frame) {
     (void)frame;
 }
 
-void TestMap::printProjectiles(UnsignedInt frame) {
+void TestMapImpl::printProjectiles(UnsignedInt frame) {
     const std::vector<std::string> names = listItems(this->testMapSettings.projectiles.str());
     std::map<UnsignedInt, TestMapProjectileSighting> sightings;
     for (Object* object = TheGameLogic->getFirstObject(); object; object = object->getNextObject()) {
@@ -1902,7 +1902,7 @@ void TestMap::printProjectiles(UnsignedInt frame) {
     this->projectileSightings = std::move(sightings);
 }
 
-void TestMap::updateOrders() {
+void TestMapImpl::updateOrders() {
     if (!this->testPlay || TheGameLogic == nullptr || !TheGameLogic->isInGame() || TheGameLogic->isInShellGame()) {
         return;
     }
@@ -1947,7 +1947,7 @@ void TestMap::updateOrders() {
     }
 }
 
-void TestMap::printTrackedObjects(UnsignedInt frame) const {
+void TestMapImpl::printTrackedObjects(UnsignedInt frame) const {
     const std::vector<std::string> names = listItems(this->testMapSettings.listObjects.str());
     for (Object* object = TheGameLogic->getFirstObject(); object != nullptr; object = object->getNextObject()) {
         if (std::find(names.begin(), names.end(), object->getTemplate()->getName().str()) == names.end()) {
@@ -2008,7 +2008,7 @@ void TestMap::printTrackedObjects(UnsignedInt frame) const {
     }
 }
 
-void TestMap::printRallyPoint() const {
+void TestMapImpl::printRallyPoint() const {
     const std::vector<std::string> fields = this->rallyPointFields();
     Object* object = fields.size() == 4 && TheScriptEngine
                          ? TheScriptEngine->getUnitNamed(AsciiString(fields.at(0).c_str()))
@@ -2026,7 +2026,7 @@ void TestMap::printRallyPoint() const {
     }
 }
 
-Bool TestMap::saveAndLoad() const {
+Bool TestMapImpl::saveAndLoad() const {
     const UnsignedInt frame = TheGameLogic->getFrame();
     const UnsignedInt crcBefore = TheGameLogic->getCRC(CRC_RECALC);
     AsciiString fileName = this->testMapSettings.loadFile;
@@ -2082,7 +2082,7 @@ Bool TestMap::saveAndLoad() const {
     return TRUE;
 }
 
-Int TestMap::runHeadless() {
+Int TestMapImpl::runHeadless() {
     if (this->testMapSettings.firstMap.isNotEmpty()) {
         const TestMapFirstMap testMapFirstMap(this->testMapSettings.firstMap);
         if (!testMapFirstMap.play()) {
@@ -2174,7 +2174,7 @@ Int TestMap::runHeadless() {
 }
 
 // -testMapKill (TestMap.h): a kill as a script's is (Object::kill), with the death type named.
-void TestMap::sendKills(UnsignedInt frame) const {
+void TestMapImpl::sendKills(UnsignedInt frame) const {
     for (const std::vector<std::string>& order: orderList(this->testMapSettings.kill)) {
         if (order.size() != 3 || static_cast<UnsignedInt>(atoi(order.at(2).c_str())) != frame) {
             continue;
@@ -2216,7 +2216,7 @@ void TestMap::sendKills(UnsignedInt frame) const {
 
 // -testMapFollow (TestMap.h): the message F's binding sends (MetaEventTranslator), handled by the command translator
 // as the key's is; the followed object as the follow itself reads it (CameraFollowContextImpl).
-void TestMap::pressFollowKey(UnsignedInt frame) {
+void TestMapImpl::pressFollowKey(UnsignedInt frame) {
     CameraFollowContextImpl cameraFollowContext;
     const ObjectID followedObjectId = cameraFollowContext.getFollowedObjectId();
     if (followedObjectId != this->printedFollowedObjectId) {
@@ -2233,7 +2233,7 @@ void TestMap::pressFollowKey(UnsignedInt frame) {
 }
 
 // -testMapAnimations (TestMap.h).
-void TestMap::printAnimations(std::string_view animationNames) const {
+void TestMapImpl::printAnimations(std::string_view animationNames) const {
     for (const std::string& animationName: listItems(animationNames)) {
         const Int frameCount =
             TheDisplay != nullptr ? TheDisplay->getAnimationFrameCount(AsciiString(animationName.c_str())) : -1;

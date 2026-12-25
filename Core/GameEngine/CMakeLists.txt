@@ -133,6 +133,7 @@ set(GAMEENGINE_SRC
     Include/Common/LanTestRole.h
     Include/Common/LanTestSettings.h
     Include/Common/TestMap.h
+    Include/Common/TestMapImpl.h
     Include/Common/TestMapFirstMap.h
     Include/Common/TestMapSettings.h
     Include/Common/EndMapReport.h
