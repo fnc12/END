@@ -107,7 +107,7 @@ place "${LOCAL_AMERICA}" 1 America
 place "${LOCAL_CHINA}" 1 China
 placed="$(objects | json 'sorted((o["template"], o["owner"], o["side"]) for o in j["objects"] if o["kind"] != "waypoint")')"
 check "GET /map/objects: each building's start position and side (${placed})" \
-    "$([[ "${placed}" == "[('${LOCAL_AMERICA}', 'teamStart1', 'America'), ('${EVERY_SIDE}', 'teamStart2', ''), ('$(variant America)', 'teamStart2', 'America'), ('${LOCAL_CHINA}', 'teamStart1', 'China'), ('$(variant China)', 'teamStart2', 'China'), ('$(variant GLA)', 'teamStart2', 'GLA')]" ]]; echo $?)"
+    "$([[ "${placed}" == "[('$(variant America)', 'teamStart2', 'America'), ('${EVERY_SIDE}', 'teamStart2', ''), ('${LOCAL_AMERICA}', 'teamStart1', 'America'), ('$(variant China)', 'teamStart2', 'China'), ('${LOCAL_CHINA}', 'teamStart1', 'China'), ('$(variant GLA)', 'teamStart2', 'GLA')]" ]]; echo $?)"
 
 # The editor's side filter, as an agent uses it.
 send "$(printf 'view.side\tChina')" > /dev/null
@@ -115,9 +115,9 @@ shown="$(curl -s "${A}/state" | json 'j["state"]["editor"]["side_shown"]')"
 check "view.side China: GET /state says side_shown China" "$([[ "${shown}" == China ]]; echo $?)"
 hidden="$(objects | json 'sorted(o["template"] for o in j["objects"] if o["hidden"])')"
 check "view.side China: the objects for America and GLA are hidden (${hidden})" \
-    "$([[ "${hidden}" == "['${LOCAL_AMERICA}', '$(variant America)', '$(variant GLA)']" ]]; echo $?)"
+    "$([[ "${hidden}" == "['$(variant America)', '${LOCAL_AMERICA}', '$(variant GLA)']" ]]; echo $?)"
 send "edit.select_all" > /dev/null
-selected="$(curl -s "${A}/map/selection" | json 'len(j["selection"])')"
+selected="$(curl -s "${A}/map/selection" | json 'len(j["ids"])')"
 total="$(objects | json 'len(j["objects"])')"
 check "select all leaves the hidden ones out (${selected} of ${total})" "$([[ "${selected}" == "$((total - 3))" ]]; echo $?)"
 send "$(printf 'view.side\t')" > /dev/null
