@@ -66,8 +66,7 @@ TestMapImpl::TestMapImpl(const TestMapSettings& testMapSettings) :
     testMapTrackedObjectReport(this->testMapSettings.listObjects, this->testMapListParser),
     testMapFrameCrcReport(this->testMapSettings.crcLog, this->testMapSettings.crcTraceFrame),
     testMapResultReport(this->testMapPlayerName), testMapDeathLog(this->testMapPlayerName),
-    testMapPlayerReport(this->testMapPlayerName),
-    testMapAnimationReport(this->testMapListParser),
+    testMapPlayerReport(this->testMapPlayerName), testMapAnimationReport(this->testMapListParser),
     testMapObjectListReport(this->testMapListParser, this->testMapCanMakeName, this->testMapAnimationReport) {}
 
 void TestMapImpl::noteStartPositionObject(const Team* team) {
