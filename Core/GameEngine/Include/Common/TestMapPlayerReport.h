@@ -1,0 +1,48 @@
+/*
+**	Command & Conquer Generals Zero Hour(tm)
+**	Copyright 2026 TheSuperHackers
+**
+**	This program is free software: you can redistribute it and/or modify
+**	it under the terms of the GNU General Public License as published by
+**	the Free Software Foundation, either version 3 of the License, or
+**	(at your option) any later version.
+**
+**	This program is distributed in the hope that it will be useful,
+**	but WITHOUT ANY WARRANTY; without even the implied warranty of
+**	MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+**	GNU General Public License for more details.
+**
+**	You should have received a copy of the GNU General Public License
+**	along with this program.  If not, see <http://www.gnu.org/licenses/>.
+*/
+
+#pragma once
+
+#include "Lib/BaseType.h"
+
+#include <string>
+#include <string_view>
+
+class TestMapPlayerName;
+
+// The players of a -testMap skirmish (Common/TestMap.h), once the map has loaded: "TEST_MAP slot index=...
+// player_index=... player_name=... faction=... controller=human|computer difficulty=... team=... local=yes|no", one
+// line for each player of a game slot. The names the result and death lines give (-testMapResult, -testMapDeathLog), and what the game made of
+// -testMapTeam and -testMapAIDifficulty. Read only.
+class TestMapPlayerReport {
+  public:
+    explicit TestMapPlayerReport(const TestMapPlayerName& testMapPlayerName);
+
+    // The lines of the players.
+    void print() const;
+
+    // The difficulty= of a player: easy, medium or hard (GameDifficulty) for a computer, "-" for a human or a value
+    // that is none of the three.
+    std::string_view difficultyName(Bool computer, Int difficulty) const;
+
+    // The team= of a game slot's team number: 1 to 4 as the lobby shows them, "-" for no team (-1).
+    std::string teamName(Int teamNumber) const;
+
+  private:
+    const TestMapPlayerName& testMapPlayerName;
+};

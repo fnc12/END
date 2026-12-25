@@ -25,6 +25,7 @@
 #include "Common/MultiplayerSettings.h"
 #include "Common/PlayerTemplate.h"
 #include "Common/RandomValue.h"
+#include "Common/TestMapAIDifficulties.h"
 #include "Common/TestMapListParser.h"
 #include "Common/TestMapSettings.h"
 #include "GameClient/MapUtil.h"
@@ -39,8 +40,9 @@
 #include <string>
 #include <vector>
 
-TestMapGameStarter::TestMapGameStarter(const TestMapListParser& testMapListParser) :
-    testMapListParser(testMapListParser) {}
+TestMapGameStarter::TestMapGameStarter(const TestMapListParser& testMapListParser,
+                                       const TestMapAIDifficulties& testMapAIDifficulties) :
+    testMapListParser(testMapListParser), testMapAIDifficulties(testMapAIDifficulties) {}
 
 AsciiString TestMapGameStarter::withSeparator(const AsciiString& path, char separator) const {
     AsciiString result;
@@ -111,6 +113,13 @@ SlotState TestMapGameStarter::aiSlotState(Int difficulty) const {
         default:
             return SLOT_MED_AI;
     }
+}
+
+Int TestMapGameStarter::teamNumberOf(Int team) const {
+    if (team < 1 || team > MAX_SLOTS / 2) {
+        return -1;
+    }
+    return team - 1;
 }
 
 Int TestMapGameStarter::factionIndex(const AsciiString& name) const {
@@ -197,15 +206,24 @@ void TestMapGameStarter::startGame(const MapMetaData& mapMetaData,
         color = -1;
     }
     local.setColor(color);
+    // -testMapTeam: the local player's team (the AI slots keep none).
+    const Int teamNumber = this->teamNumberOf(testMapSettings.team);
+    if (testMapSettings.team != 0 && teamNumber < 0) {
+        std::cerr << std::format("TEST_MAP unknown team {:d}, using no team (teams 1 to {:d})\n",
+                                 testMapSettings.team,
+                                 MAX_SLOTS / 2);
+    }
+    local.setTeamNumber(teamNumber);
     TheSkirmishGameInfo->setSlot(0, local);
-    // Each AI slot's faction and start position (-testMapAIFaction, -testMapAIStart).
+    // Each AI slot's faction, start position and difficulty (-testMapAIFaction, -testMapAIStart,
+    // -testMapAIDifficulty).
     const std::vector<std::string> aiFactions = this->testMapListParser.items(testMapSettings.aiFactions.str());
     const std::vector<std::string> aiStarts = this->testMapListParser.items(testMapSettings.aiStarts.str());
     for (Int i = 1; i < MAX_SLOTS; ++i) {
         GameSlot slot;
         if (i <= aiCount) {
             const size_t aiIndex = static_cast<size_t>(i - 1);
-            slot.setState(this->aiSlotState(testMapSettings.aiDifficulty));
+            slot.setState(this->aiSlotState(this->testMapAIDifficulties.ofSlot(aiIndex)));
             slot.setPlayerTemplate(aiIndex < aiFactions.size() ? this->factionIndex(aiFactions.at(aiIndex).c_str())
                                                                : PLAYERTEMPLATE_RANDOM);
             Int aiStart = aiIndex < aiStarts.size() ? atoi(aiStarts.at(aiIndex).c_str()) - 1 : -1;
@@ -236,7 +254,7 @@ void TestMapGameStarter::startGame(const MapMetaData& mapMetaData,
                              startPosition + 1,
                              color,
                              aiCount,
-                             testMapSettings.aiDifficulty);
+                             this->testMapAIDifficulties.ofSlot(0));
 
     InitRandom(TheSkirmishGameInfo->getSeed());
     this->appendNewGame(toCommandList, GAME_SKIRMISH);

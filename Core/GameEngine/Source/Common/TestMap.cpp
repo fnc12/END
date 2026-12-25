@@ -51,7 +51,9 @@
 #include <thread>
 
 TestMapImpl::TestMapImpl(const TestMapSettings& testMapSettings) :
-    testMapSettings(testMapSettings), testMapGameStarter(this->testMapListParser),
+    testMapSettings(testMapSettings),
+    testMapAIDifficulties(this->testMapSettings.aiDifficulty, this->testMapListParser),
+    testMapGameStarter(this->testMapListParser, this->testMapAIDifficulties),
     testMapSaveLoadCheck(this->testMapSettings.loadFile), testMapRallyPoint(this->testMapSettings.rallyPoint),
     testMapBuildOrders(this->testMapSettings.build, this->testMapListParser, this->testMapCanMakeName),
     testMapCameraOrders(this->testMapSettings.lookAt, this->testMapSettings.cameraAt, this->testMapListParser),
@@ -63,6 +65,8 @@ TestMapImpl::TestMapImpl(const TestMapSettings& testMapSettings) :
     testMapProjectileReport(this->testMapSettings.projectiles, this->testMapListParser),
     testMapTrackedObjectReport(this->testMapSettings.listObjects, this->testMapListParser),
     testMapFrameCrcReport(this->testMapSettings.crcLog, this->testMapSettings.crcTraceFrame),
+    testMapResultReport(this->testMapPlayerName), testMapDeathLog(this->testMapPlayerName),
+    testMapPlayerReport(this->testMapPlayerName),
     testMapAnimationReport(this->testMapListParser),
     testMapObjectListReport(this->testMapListParser, this->testMapCanMakeName, this->testMapAnimationReport) {}
 
@@ -75,6 +79,16 @@ void TestMapImpl::noteStartPositionObject(const Team* team) {
     if (ThePlayerList && team->getControllingPlayer() == ThePlayerList->getLocalPlayer()) {
         ++this->startObjectsLocal;
     }
+}
+
+void TestMapImpl::noteObjectDied(const Object& object, const DamageInfo& damageInfo) {
+    if (this->testPlay && this->testMapSettings.deathLog) {
+        this->testMapDeathLog.print(object, damageInfo);
+    }
+}
+
+Bool TestMapImpl::reportsPlayers() const {
+    return this->testMapSettings.result || this->testMapSettings.deathLog || this->testMapSettings.team != 0;
 }
 
 Bool TestMapImpl::isRequested() const {
@@ -131,6 +145,9 @@ Bool TestMapImpl::runFrames(UnsignedInt frames) {
         }
         const EndMapReport endMapReport;
         endMapReport.print();
+        if (this->reportsPlayers()) {
+            this->testMapPlayerReport.print();
+        }
 
         // The objects of the map itself (and the players' starting buildings and units).
         this->loadedObjects = 0;
@@ -185,6 +202,10 @@ Bool TestMapImpl::runFrames(UnsignedInt frames) {
             TheGameLogic->UPDATE();
             TheFrameHitchLog.endFrame(TheGameLogic->getFrame(), TRUE);
             this->testMapFrameCrcReport.print();
+            // -testMapResult: the run ends when the game is decided.
+            if (this->testMapSettings.result && this->testMapResultReport.isDecided()) {
+                break;
+            }
         }
     } catch (const INIException& iniException) {
         // A malformed map ends the game here as GameEngine::execute
@@ -310,8 +331,13 @@ Int TestMapImpl::runHeadless() {
     }
     const Bool skirmish = TheGameLogic->getGameMode() == GAME_SKIRMISH;
     const PlayerTemplate* localPlayerTemplate = localPlayer ? localPlayer->getPlayerTemplate() : nullptr;
-    // A mission may have no objects at all (a cinematic); a skirmish gives the local player its start.
-    const Bool ok = TheGameLogic->getFrame() >= frames && (!skirmish || localObjects > 0);
+    // A mission may have no objects at all (a cinematic); a skirmish gives the local player its start. With
+    // -testMapResult a decided game is a run that ran to its end, also when the local player lost.
+    const Bool decided = this->testMapSettings.result && this->testMapResultReport.isDecided();
+    const Bool ok = decided || (TheGameLogic->getFrame() >= frames && (!skirmish || localObjects > 0));
+    if (this->testMapSettings.result) {
+        this->testMapResultReport.print(TheGameLogic->getFrame());
+    }
     std::cerr << std::format("TEST_MAP {} frames={:d} mode={} players={:d} loaded_objects={:d} objects={:d} "
                              "local_objects={:d} local_faction={}"
                              " start_owned_local={:d} start_owned={:d} start_owned_skipped={:d}\n",

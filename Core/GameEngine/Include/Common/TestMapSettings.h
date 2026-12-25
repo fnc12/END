@@ -26,7 +26,9 @@ struct TestMapSettings {
     AsciiString map;
     AsciiString faction = "FactionAmerica";
     Int aiCount = 1;
-    Int aiDifficulty = 1;  // 0 easy, 1 medium, 2 hard
+    // -testMapAIDifficulty: "easy", "medium" or "hard" for every AI slot, or "easy;hard" one per AI slot
+    // (TestMapAIDifficulties; empty: medium).
+    AsciiString aiDifficulty;
     Int startPosition = 1;  // 1-based, 0 random
     Int color = -1;  // MultiplayerColor index, -1 random
     Int frames = 300;
@@ -84,4 +86,7 @@ struct TestMapSettings {
     AsciiString agentCounters;  // -testMapAgentCounters: "name;name", the script counters of each view
     AsciiString kill;  // -testMapKill: "name,DEATH_TYPE,frame;..."
     AsciiString follow;  // -testMapFollow: "frame;frame", the frames the follow key is pressed at
+    Int team = 0;  // -testMapTeam: the local player's team, 1-based as the lobby shows it (0: no team)
+    Bool result = FALSE;  // -testMapResult: the run ends when the game is decided, and its result line
+    Bool deathLog = FALSE;  // -testMapDeathLog: a line for each death
 };
