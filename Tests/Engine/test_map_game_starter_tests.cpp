@@ -6,12 +6,14 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 
+#include "Common/TestMapAIDifficulties.h"
 #include "Common/TestMapGameStarter.h"
 #include "Common/TestMapListParser.h"
 
 TEST_CASE("TestMapGameStarter", "[findMap]") {
     const TestMapListParser testMapListParser;
-    const TestMapGameStarter testMapGameStarter(testMapListParser);
+    const TestMapAIDifficulties testMapAIDifficulties("", testMapListParser);
+    const TestMapGameStarter testMapGameStarter(testMapListParser, testMapAIDifficulties);
 
     SECTION("no map cache: no map") {
         CHECK(testMapGameStarter.findMap("Tournament Desert") == nullptr);
@@ -20,7 +22,8 @@ TEST_CASE("TestMapGameStarter", "[findMap]") {
 
 TEST_CASE("TestMapGameStarter", "[withSeparator]") {
     const TestMapListParser testMapListParser;
-    const TestMapGameStarter testMapGameStarter(testMapListParser);
+    const TestMapAIDifficulties testMapAIDifficulties("", testMapListParser);
+    const TestMapGameStarter testMapGameStarter(testMapListParser, testMapAIDifficulties);
 
     SECTION("both separators become the one asked for") {
         CHECK(testMapGameStarter.withSeparator("Maps\\Test/Test.map", '/') == "Maps/Test/Test.map");
@@ -33,7 +36,8 @@ TEST_CASE("TestMapGameStarter", "[withSeparator]") {
 
 TEST_CASE("TestMapGameStarter", "[aiSlotState]") {
     const TestMapListParser testMapListParser;
-    const TestMapGameStarter testMapGameStarter(testMapListParser);
+    const TestMapAIDifficulties testMapAIDifficulties("", testMapListParser);
+    const TestMapGameStarter testMapGameStarter(testMapListParser, testMapAIDifficulties);
     const auto [difficulty, expectedSlotState] = GENERATE(table<Int, SlotState>({
         {0, SLOT_EASY_AI},
         {1, SLOT_MED_AI},
@@ -43,4 +47,25 @@ TEST_CASE("TestMapGameStarter", "[aiSlotState]") {
     }));
 
     CHECK(testMapGameStarter.aiSlotState(difficulty) == expectedSlotState);
+}
+
+TEST_CASE("TestMapGameStarter", "[teamNumberOf]") {
+    const TestMapListParser testMapListParser;
+    const TestMapAIDifficulties testMapAIDifficulties("", testMapListParser);
+    const TestMapGameStarter testMapGameStarter(testMapListParser, testMapAIDifficulties);
+
+    SECTION("a team the lobby offers: its slot team number") {
+        const auto [team, expectedTeamNumber] = GENERATE(table<Int, Int>({
+            {1, 0},
+            {2, 1},
+            {4, 3},
+        }));
+
+        CHECK(testMapGameStarter.teamNumberOf(team) == expectedTeamNumber);
+    }
+    SECTION("no team or one the game does not have: no team") {
+        const Int team = GENERATE(0, -1, 5, 9);
+
+        CHECK(testMapGameStarter.teamNumberOf(team) == -1);
+    }
 }

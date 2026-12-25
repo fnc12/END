@@ -23,7 +23,7 @@ TEST_CASE("TestMapSettings", "[constructor]") {
     CHECK(testMapSettings.map.isEmpty());
     CHECK(testMapSettings.faction == "FactionAmerica");
     CHECK(testMapSettings.aiCount == 1);
-    CHECK(testMapSettings.aiDifficulty == 1);
+    CHECK(testMapSettings.aiDifficulty.isEmpty());
     CHECK(testMapSettings.startPosition == 1);
     CHECK(testMapSettings.color == -1);
     CHECK(testMapSettings.frames == 300);
@@ -36,6 +36,9 @@ TEST_CASE("TestMapSettings", "[constructor]") {
     CHECK(testMapSettings.musicScripts == FALSE);
     CHECK(testMapSettings.audioLog == FALSE);
     CHECK(testMapSettings.agentFrames == 0);
+    CHECK(testMapSettings.team == 0);
+    CHECK(testMapSettings.result == FALSE);
+    CHECK(testMapSettings.deathLog == FALSE);
 }
 
 TEST_CASE("TestMapImpl", "[constructor]") {

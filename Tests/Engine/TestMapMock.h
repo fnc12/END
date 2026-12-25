@@ -35,12 +35,20 @@ class TestMapMock final : public TestMap {
         bool operator==(const NoteStartPositionObjectCall&) const = default;
     };
 
+    struct NoteObjectDiedCall {
+        const Object* object;
+        const DamageInfo* damageInfo;
+
+        bool operator==(const NoteObjectDiedCall&) const = default;
+    };
+
     using Call = std::variant<IsRequestedCall,
                               IsTestPlayCall,
                               RunHeadlessCall,
                               StartQueuedCall,
                               UpdateOrdersCall,
-                              NoteStartPositionObjectCall>;
+                              NoteStartPositionObjectCall,
+                              NoteObjectDiedCall>;
 
     // The calls in the order they were made; the const methods (as the interface's) record too.
     mutable std::vector<Call> calls;
@@ -56,4 +64,5 @@ class TestMapMock final : public TestMap {
     void startQueued() override;
     void updateOrders() override;
     void noteStartPositionObject(const Team* team) override;
+    void noteObjectDied(const Object& object, const DamageInfo& damageInfo) override;
 };
