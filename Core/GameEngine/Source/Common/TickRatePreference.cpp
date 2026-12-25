@@ -7,9 +7,6 @@
 std::optional<Int> TickRatePreference::find(const PreferenceMap& preferenceMap) const {
     PreferenceMap::const_iterator it = preferenceMap.find("TickRate");
     if (it == preferenceMap.end()) {
-        it = preferenceMap.find("GameSpeed");
-    }
-    if (it == preferenceMap.end()) {
         it = preferenceMap.find("SkirmishTickRate");
     }
     if (it == preferenceMap.end()) {
