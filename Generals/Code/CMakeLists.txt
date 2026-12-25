@@ -9,7 +9,7 @@ target_include_directories(gi_gameengine_include INTERFACE "GameEngine/Include")
 target_include_directories(gi_libraries_source_wwvegas INTERFACE "Libraries/Source/WWVegas")
 target_include_directories(gi_main INTERFACE "Main")
 if(UNIX)
-    target_include_directories(gi_always INTERFACE "CompatLib/Include")
+    target_include_directories(gi_always INTERFACE "${CMAKE_SOURCE_DIR}/GeneralsMD/Code/CompatLib/Include")
 endif()
 
 target_compile_definitions(gi_always INTERFACE
