@@ -32,6 +32,9 @@
 #include "Common/Money.h"
 #include "GameNetwork/NetworkDefs.h"
 #include "GameNetwork/FirewallHelper.h"
+#include "end_map/map_slot_row.h"
+
+#include <vector>
 
 enum SlotState CPP_11( : Int){SLOT_OPEN, SLOT_CLOSED, SLOT_EASY_AI, SLOT_MED_AI, SLOT_BRUTAL_AI, SLOT_PLAYER};
 
@@ -266,6 +269,17 @@ class GameInfo {
     adjustSlotsForMap();  ///< adjusts the slots to open and closed depending on the players in the game and the number of players the map can hold.
 
     virtual void closeOpenSlots();  ///< close all slots that are currently unoccupied.
+
+    // The slots set up by the map's slot rules (GameNetwork/LobbySlotRules.h, MapMetaData::mapSlots): TRUE when the
+    // map has them and the lobby can seat its players by them (then adjustSlotsForMap changes nothing more); FALSE,
+    // and nothing changed, for a map without them, one whose slot 0 no human may take, and a dedicated host.
+    Bool setUpSlotsForMapSlotRules();
+    // The game's map's slot rules (MapMetaData::mapSlots); none for a map without them and a map the cache does not
+    // know. Valid until the map cache is read again.
+    const std::vector<end_map::MapSlotRow>& getMapSlotRules() const;
+    // Every slot brought back within the map's slot rules (LobbySlotRules::keepSlotsWithinRules) after a player joined
+    // or asked for a change; nothing for a map without them.
+    void keepSlotsWithinMapSlotRules();
 
     // CRC checking hack
     void setCRCInterval(Int val) {

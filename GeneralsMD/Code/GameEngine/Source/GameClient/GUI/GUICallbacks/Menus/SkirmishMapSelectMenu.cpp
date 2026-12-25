@@ -402,6 +402,8 @@ SkirmishMapSelectMenuSystem(GameWindow* window, UnsignedInt msg, WindowMsgData m
                     for (Int i = 0; i < MAX_SLOTS; ++i) {
                         TheSkirmishGameInfo->getSlot(i)->setStartPos(-1);
                     }
+                    // The slots of a map with slot rules, as its rules set them up.
+                    TheSkirmishGameInfo->setUpSlotsForMapSlotRules();
                     GameWindow* win;
                     win = TheWindowManager->winGetWindowFromId(
                         parent,

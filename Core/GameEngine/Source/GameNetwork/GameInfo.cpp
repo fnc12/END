@@ -40,6 +40,9 @@
 #include "GameNetwork/FileTransfer.h"
 #include "GameNetwork/GameInfo.h"
 #include "GameNetwork/GameOptionsReader.h"
+#include "GameNetwork/LobbySlotRules.h"
+#include "GameNetwork/LobbySlotsImpl.h"
+#include "GameNetwork/PlayerTemplateIndexesImpl.h"
 #include "GameNetwork/MapContentsMask.h"
 #include "GameNetwork/GameSpy/ThreadUtils.h"
 #include "GameNetwork/GameSpy/StagingRoomGameInfo.h"
@@ -717,6 +720,9 @@ Bool GameInfo::isDedicatedHostSlot(Int slotIndex) const {
 }
 
 void GameInfo::adjustSlotsForMap() {
+    if (setUpSlotsForMapSlotRules()) {
+        return;
+    }
     const MapMetaData* md = TheMapCache->findMap(m_mapName);
     if (md != nullptr) {
         // get the number of players allowed from the map.
@@ -756,6 +762,41 @@ void GameInfo::adjustSlotsForMap() {
             }
         }
     }
+}
+
+Bool GameInfo::setUpSlotsForMapSlotRules() {
+    const std::vector<end_map::MapSlotRow>& mapSlots = getMapSlotRules();
+    if (mapSlots.empty() || ThePlayerTemplateStore == nullptr) {
+        return FALSE;
+    }
+    const PlayerTemplateIndexesImpl playerTemplateIndexes(*ThePlayerTemplateStore);
+    const LobbySlotRules lobbySlotRules(mapSlots, playerTemplateIndexes);
+    if (lobbySlotRules.findHostingProblem(m_dedicatedHost).has_value()) {
+        return FALSE;
+    }
+    LobbySlotsImpl lobbySlots(*this);
+    lobbySlotRules.setUpSlots(lobbySlots);
+    return TRUE;
+}
+
+void GameInfo::keepSlotsWithinMapSlotRules() {
+    const std::vector<end_map::MapSlotRow>& mapSlots = getMapSlotRules();
+    if (mapSlots.empty() || ThePlayerTemplateStore == nullptr) {
+        return;
+    }
+    const PlayerTemplateIndexesImpl playerTemplateIndexes(*ThePlayerTemplateStore);
+    const LobbySlotRules lobbySlotRules(mapSlots, playerTemplateIndexes);
+    if (lobbySlotRules.findHostingProblem(m_dedicatedHost).has_value()) {
+        return;
+    }
+    LobbySlotsImpl lobbySlots(*this);
+    lobbySlotRules.keepSlotsWithinRules(lobbySlots);
+}
+
+const std::vector<end_map::MapSlotRow>& GameInfo::getMapSlotRules() const {
+    static const std::vector<end_map::MapSlotRow> noMapSlots;
+    const MapMetaData* mapMetaData = TheMapCache != nullptr ? TheMapCache->findMap(m_mapName) : nullptr;
+    return mapMetaData != nullptr ? mapMetaData->mapSlots : noMapSlots;
 }
 
 void GameInfo::closeOpenSlots() {

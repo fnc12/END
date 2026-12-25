@@ -745,8 +745,13 @@ set(GAMEENGINE_SRC
     Include/GameNetwork/NetPacket.h
     Include/GameNetwork/NetPacketStructs.h
     Include/GameNetwork/NetworkDefs.h
+    Include/GameNetwork/LobbySlotRules.h
+    Include/GameNetwork/LobbySlots.h
+    Include/GameNetwork/LobbySlotsImpl.h
     Include/GameNetwork/LobbyTooltips.h
     Include/GameNetwork/NetworkInterface.h
+    Include/GameNetwork/PlayerTemplateIndexes.h
+    Include/GameNetwork/PlayerTemplateIndexesImpl.h
     Include/GameNetwork/networkutil.h
     Include/GameNetwork/RankPointValue.h
     Include/GameNetwork/Transport.h
@@ -1468,7 +1473,10 @@ set(GAMEENGINE_SRC
     Source/GameNetwork/Network.cpp
     Source/GameNetwork/NetworkUtil.cpp
     Source/GameNetwork/Transport.cpp
+    Source/GameNetwork/LobbySlotRules.cpp
+    Source/GameNetwork/LobbySlotsImpl.cpp
     Source/GameNetwork/LobbyTooltips.cpp
+    Source/GameNetwork/PlayerTemplateIndexesImpl.cpp
     Source/GameNetwork/udp.cpp
     Source/GameNetwork/User.cpp
     Source/Precompiled/PreRTS.cpp

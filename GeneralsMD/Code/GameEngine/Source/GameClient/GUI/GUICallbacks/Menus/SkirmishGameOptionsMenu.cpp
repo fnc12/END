@@ -68,6 +68,9 @@
 #include "GameNetwork/GameInfo.h"
 #include "GameNetwork/GUIUtil.h"
 #include "GameNetwork/IPEnumeration.h"
+#include "GameNetwork/LobbySlotRules.h"
+#include "GameNetwork/LobbySlotsImpl.h"
+#include "GameNetwork/PlayerTemplateIndexesImpl.h"
 #include "WWDownload/Registry.h"
 
 
@@ -154,14 +157,18 @@ static void populateSkirmishBattleHonors();
 enum{ GREATER_NO_FPS_LIMIT = 120};
 Bool doUpdateSlotList = TRUE;
 
-static Int getNextSelectablePlayer(Int start)
+// The next player from start without a start position that may take startPosition (the map's slot rules).
+static Int getNextSelectablePlayer(Int start, Int startPosition)
 {
 	if (!TheSkirmishGameInfo->amIHost())
 		return -1;
+	const PlayerTemplateIndexesImpl playerTemplateIndexes(*ThePlayerTemplateStore);
+	const LobbySlotRules lobbySlotRules(TheSkirmishGameInfo->getMapSlotRules(), playerTemplateIndexes);
 	for (Int j=start; j<MAX_SLOTS; ++j)
 	{
 		GameSlot *slot = TheSkirmishGameInfo->getSlot(j);
-		if (slot && slot->getStartPos() == -1 && (j==TheSkirmishGameInfo->getLocalSlotNum() || slot->isAI()))
+		if (slot && slot->getStartPos() == -1 && (j==TheSkirmishGameInfo->getLocalSlotNum() || slot->isAI()) &&
+			lobbySlotRules.allowsStartPosition(j, startPosition))
 		{
 			return j;
 		}
@@ -508,7 +515,24 @@ static void startPressed()
 		return;
 	}
 	MapMetaData mmd = *pMmd;
-	if(playerCount > mmd.m_numPlayers)
+	// The map's slot rules: a slot that starts at none takes none of the map's start positions.
+	const PlayerTemplateIndexesImpl playerTemplateIndexes(*ThePlayerTemplateStore);
+	const LobbySlotRules lobbySlotRules(mmd.mapSlots, playerTemplateIndexes);
+	const LobbySlotsImpl lobbySlots(*TheSkirmishGameInfo);
+	const std::optional<std::string> slotRulesProblem = lobbySlotRules.findSetupProblem(lobbySlots);
+	for (Int slotIndex = 0; slotIndex < MAX_SLOTS; ++slotIndex)
+	{
+		if (TheSkirmishGameInfo->getConstSlot(slotIndex)->isOccupied() && !lobbySlotRules.takesStartPosition(slotIndex))
+			--playerCount;
+	}
+	if (slotRulesProblem.has_value())
+	{
+		buttonPushed = FALSE;
+		UnicodeString msg;
+		msg.translate(AsciiString(slotRulesProblem->c_str()));
+		MessageBoxOk(TheGameText->fetch("GUI:ErrorStartingGame"), msg, nullptr);
+	}
+	else if(playerCount > mmd.m_numPlayers)
 	{
 		buttonPushed = FALSE;
 		UnicodeString msg;
@@ -894,7 +918,13 @@ static void handlePlayerSelection(int index)
 		GameSlot * slot = myGame->getSlot(index);
     if(!slot)
       return;
+		// A state the map's slot rules do not offer the slot: the list goes back to the slot's own.
+		const PlayerTemplateIndexesImpl playerTemplateIndexes(*ThePlayerTemplateStore);
+		const LobbySlotRules lobbySlotRules(myGame->getMapSlotRules(), playerTemplateIndexes);
+		if (!lobbySlotRules.allowsState(index, SlotState(playerType)))
+			return;
     slot->setState(SlotState(playerType), title);
+		myGame->keepSlotsWithinMapSlotRules();
 
 	}
   //skirmishUpdateSlotList();
@@ -977,8 +1007,11 @@ static void handleStartPositionSelection(int index, Int position)
 			return;
 		}
 
-		Bool isAvailable = TRUE;
-		for(Int i = 0; i < MAX_SLOTS; ++i)
+		// The map's slot rules may not offer the slot this position.
+		const PlayerTemplateIndexesImpl playerTemplateIndexes(*ThePlayerTemplateStore);
+		const LobbySlotRules lobbySlotRules(myGame->getMapSlotRules(), playerTemplateIndexes);
+		Bool isAvailable = lobbySlotRules.allowsStartPosition(index, position);
+		for(Int i = 0; i < MAX_SLOTS && isAvailable; ++i)
 		{
 			if(i != index && myGame->getSlot(i)->getStartPos() == position)
 			{
@@ -1362,6 +1395,8 @@ void SkirmishGameOptionsMenuInit( WindowLayout *layout, void *userData )
 		TheSkirmishGameInfo->setMapCRC(md->m_CRC);
 		TheSkirmishGameInfo->setMapSize(md->m_filesize);
 	}
+	// The slots of a map with slot rules, as its rules set them up.
+	TheSkirmishGameInfo->setUpSlotsForMapSlotRules();
 
 	// Use findMap to handle mixed/normalized path separators on macOS/Linux (Issue #372).
 	const MapMetaData *prefMd = TheMapCache ? TheMapCache->findMap(prefs.getPreferredMap()) : nullptr;
@@ -1702,7 +1737,7 @@ WindowMsgHandledType SkirmishGameOptionsMenuSystem( GameWindow *window, Unsigned
 								if (playerIdxInPos == TheSkirmishGameInfo->getLocalSlotNum() || (TheSkirmishGameInfo->amIHost() && slot && slot->isAI()))
 								{
 									// it's one of my type.  Try to change it.
-									Int nextPlayer = getNextSelectablePlayer(playerIdxInPos+1);
+									Int nextPlayer = getNextSelectablePlayer(playerIdxInPos+1, i);
 									handleStartPositionSelection(playerIdxInPos, -1);
 									if (nextPlayer >= 0)
 									{
@@ -1713,7 +1748,7 @@ WindowMsgHandledType SkirmishGameOptionsMenuSystem( GameWindow *window, Unsigned
 							else
 							{
 								// nobody in the slot - put us in
-								Int nextPlayer = getNextSelectablePlayer(0);
+								Int nextPlayer = getNextSelectablePlayer(0, i);
 								if (nextPlayer < 0)
 									nextPlayer = TheSkirmishGameInfo->getLocalSlotNum();
 								handleStartPositionSelection(nextPlayer, i);

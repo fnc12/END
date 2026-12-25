@@ -29,6 +29,8 @@ add_executable(z_engine_tests
     GameStateFoldersMock.cpp
     MenuWindows.cpp
     CameraFollowContextMock.cpp
+    LobbySlotsMock.cpp
+    PlayerTemplateIndexesMock.cpp
     FakePathfindServices.cpp
     SyntheticPathfindGrid.cpp
     PathfindRequestQueueXfer.cpp
@@ -40,6 +42,7 @@ add_executable(z_engine_tests
     die_module_death_rule_tests.cpp
     game_engine_tests.cpp
     game_state_tests.cpp
+    lobby_slot_rules_tests.cpp
     main_menu_transition_tests.cpp
     map_ini_layer_tests.cpp
     object_definition_rule_tests.cpp
