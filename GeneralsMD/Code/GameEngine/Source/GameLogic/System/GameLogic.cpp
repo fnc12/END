@@ -84,6 +84,7 @@ int GeneralsXBrowserShouldHoldMatch(void);
 #include "Common/ThingFactory.h"
 #include "Common/StartPositionOwner.h"
 #include "Common/StartPositionSideRule.h"
+#include "Common/StartPositionTeam.h"
 #include "Common/TestMap.h"
 #include "Common/Team.h"
 #include "Common/ThingTemplate.h"
@@ -878,42 +879,6 @@ static void populateRandomSideAndColor(GameInfo* game) {
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
 static const WaypointMap s_emptyWaypoints = WaypointMap();
-
-// The player who starts at a start position (0-based) in this multiplayer or skirmish game, or null
-// when nobody starts there.
-static Player* startPositionPlayer(Int startPosition) {
-    if (TheGameInfo == nullptr) {
-        return nullptr;
-    }
-    for (Int i = 0; i < MAX_SLOTS; ++i) {
-        const GameSlot* slot = TheGameInfo->getConstSlot(i);
-        if (slot == nullptr || !slot->isOccupied() || slot->getStartPos() != startPosition) {
-            continue;
-        }
-        AsciiString playerName;
-        playerName.format("player%d", i);  // the slot's player (startNewGame)
-        return ThePlayerList->findPlayerWithNameKey(NAMEKEY(playerName));
-    }
-    return nullptr;
-}
-
-// The team a map object owned by a start position (0-based) goes to: the default team of the player
-// who starts there, when the object is for that player's side (its objectForSide,
-// Common/StartPositionSideRule.h). Null when nobody starts there or the object is for another side.
-// The property is read only for these objects, so the name keys of every other map stay as they were.
-static Team* startPositionTeam(Int startPosition, const Dict& mapObjectProperties) {
-    Player* player = startPositionPlayer(startPosition);
-    if (player == nullptr) {
-        return nullptr;
-    }
-    const AsciiString objectForSide = mapObjectProperties.getAsciiString(TheKey_objectForSide);
-    const AsciiString playerSide = player->getSide();
-    if (!StartPositionSideRule().isCreatedFor(std::string_view(objectForSide.str(), objectForSide.getLength()),
-                                              std::string_view(playerSide.str(), playerSide.getLength()))) {
-        return nullptr;
-    }
-    return player->getDefaultTeam();
-}
 
 static void populateRandomStartPosition(GameInfo* game) {
     if (!game) {
@@ -2011,6 +1976,9 @@ void GameLogic::tryStartNewGame(Bool loadingSaveGame) {
     } else {
         Int progressCount = LOAD_PROGRESS_LOOP_ALL_THE_FREAKN_OBJECTS;
         Int timer = timeGetTime();
+        // The teams of the objects owned by a start position ("teamStart<N>").
+        const StartPositionSideRule startPositionSideRule;
+        const StartPositionTeam startPositionTeam(TheGameInfo, *ThePlayerList, startPositionSideRule);
         for (MapObject* pMapObj = MapObject::getFirstMapObject(); pMapObj; pMapObj = pMapObj->getNext()) {
 
             if (pMapObj->getFlag(FLAG_BRIDGE_FLAGS) || pMapObj->getFlag(FLAG_ROAD_FLAGS)) {
@@ -2078,7 +2046,7 @@ void GameLogic::tryStartNewGame(Bool loadingSaveGame) {
             const Int startPosition = StartPositionOwner::parse(originalOwner.str());
             Team* team = nullptr;
             if (startPosition >= 0 && TheTeamFactory->findTeam(originalOwner) == nullptr) {
-                team = startPositionTeam(startPosition, *pMapObj->getProperties());
+                team = startPositionTeam.teamFor(startPosition, *pMapObj->getProperties());
                 if (TestMap* testMap = TheGameEngine != nullptr ? TheGameEngine->getTestMap() : nullptr) {
                     testMap->noteStartPositionObject(team);
                 }

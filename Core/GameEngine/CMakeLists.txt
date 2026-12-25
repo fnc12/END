@@ -199,6 +199,7 @@ set(GAMEENGINE_SRC
     Include/Common/DisplayMode.h
     Include/Common/DisplayModeFilter.h
     Include/Common/StartPositionSideRule.h
+    Include/Common/StartPositionTeam.h
     Include/Common/ResolutionSource.h
     Include/Common/EndVersionText.h
     Include/Common/BotRoomConfiguration.h
@@ -826,6 +827,7 @@ set(GAMEENGINE_SRC
     Source/Common/DefaultResolutionChoice.cpp
     Source/Common/DisplayModeFilter.cpp
     Source/Common/StartPositionSideRule.cpp
+    Source/Common/StartPositionTeam.cpp
     Source/Common/EndVersionText.cpp
     Source/Common/BotRoomConfiguration.cpp
     Source/Common/BotRoomName.cpp
