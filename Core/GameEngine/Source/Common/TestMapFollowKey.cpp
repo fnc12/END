@@ -30,8 +30,7 @@
 #include <string>
 
 TestMapFollowKey::TestMapFollowKey(const AsciiString& follow, const TestMapListParser& testMapListParser) :
-    follow(follow),
-    testMapListParser(testMapListParser) {}
+    follow(follow), testMapListParser(testMapListParser) {}
 
 void TestMapFollowKey::press(UnsignedInt frame) {
     CameraFollowContextImpl cameraFollowContext;

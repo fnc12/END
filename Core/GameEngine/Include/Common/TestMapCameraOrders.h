@@ -26,7 +26,9 @@ class TestMapListParser;
 // those frames the camera centred on a named object or a point of the map, for screenshots of a windowed test game.
 class TestMapCameraOrders {
   public:
-    TestMapCameraOrders(const AsciiString& lookAt, const AsciiString& cameraAt, const TestMapListParser& testMapListParser);
+    TestMapCameraOrders(const AsciiString& lookAt,
+                        const AsciiString& cameraAt,
+                        const TestMapListParser& testMapListParser);
 
     // -testMapLookAt: the camera moves of this frame to an object.
     void lookAtObjects(UnsignedInt frame) const;

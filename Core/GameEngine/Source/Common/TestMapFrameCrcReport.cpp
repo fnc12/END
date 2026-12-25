@@ -39,8 +39,7 @@
 #include <string>
 
 TestMapFrameCrcReport::TestMapFrameCrcReport(const AsciiString& crcLog, Int crcTraceFrame) :
-    crcLog(crcLog),
-    crcTraceFrame(crcTraceFrame) {}
+    crcLog(crcLog), crcTraceFrame(crcTraceFrame) {}
 
 std::string_view TestMapFrameCrcReport::sectionName(TestMapLogicCrcSection section) const {
     switch (section) {

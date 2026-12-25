@@ -38,8 +38,7 @@
 
 TestMapTrackedObjectReport::TestMapTrackedObjectReport(const AsciiString& listObjects,
                                                        const TestMapListParser& testMapListParser) :
-    listObjects(listObjects),
-    testMapListParser(testMapListParser) {}
+    listObjects(listObjects), testMapListParser(testMapListParser) {}
 
 void TestMapTrackedObjectReport::print(UnsignedInt frame) const {
     const std::vector<std::string> names = this->testMapListParser.items(this->listObjects.str());

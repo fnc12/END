@@ -38,9 +38,7 @@
 TestMapSelectAndMoveOrders::TestMapSelectAndMoveOrders(const AsciiString& select,
                                                        const AsciiString& move,
                                                        const TestMapListParser& testMapListParser) :
-    select(select),
-    move(move),
-    testMapListParser(testMapListParser) {}
+    select(select), move(move), testMapListParser(testMapListParser) {}
 
 void TestMapSelectAndMoveOrders::send(UnsignedInt frame) const {
     for (const std::vector<std::string>& order: this->testMapListParser.orders(this->select.str())) {

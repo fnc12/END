@@ -34,7 +34,7 @@ std::string_view TestMapSoundReport::name() const {
 }
 
 std::string_view TestMapSoundReport::known() const {
-    const Bool isKnown = TheAudio != nullptr && this->eventName.isNotEmpty() &&
-                         TheAudio->findAudioEventInfo(this->eventName) != nullptr;
+    const Bool isKnown =
+        TheAudio != nullptr && this->eventName.isNotEmpty() && TheAudio->findAudioEventInfo(this->eventName) != nullptr;
     return isKnown ? std::string_view("yes") : std::string_view("no");
 }

@@ -29,7 +29,9 @@
 #include <iostream>
 #include <string_view>
 
-void TestMapTemplateTextReport::print(UnsignedInt objectId, const ThingTemplate& thingTemplate, Bool followBuilds) const {
+void TestMapTemplateTextReport::print(UnsignedInt objectId,
+                                      const ThingTemplate& thingTemplate,
+                                      Bool followBuilds) const {
     const std::string_view missingPrefix = "MISSING:";
     AsciiString displayName;
     displayName.translate(thingTemplate.getDisplayName());

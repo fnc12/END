@@ -43,9 +43,7 @@
 TestMapBuildOrders::TestMapBuildOrders(const AsciiString& build,
                                        const TestMapListParser& testMapListParser,
                                        const TestMapCanMakeName& testMapCanMakeName) :
-    build(build),
-    testMapListParser(testMapListParser),
-    testMapCanMakeName(testMapCanMakeName) {}
+    build(build), testMapListParser(testMapListParser), testMapCanMakeName(testMapCanMakeName) {}
 
 void TestMapBuildOrders::send(UnsignedInt frame) const {
     for (const std::vector<std::string>& order: this->testMapListParser.orders(this->build.str())) {
@@ -102,7 +100,9 @@ void TestMapBuildOrders::send(UnsignedInt frame) const {
     }
 }
 
-void TestMapBuildOrders::sendUpgradeOrder(UnsignedInt frame, Object& producer, const CommandButton& upgradeButton) const {
+void TestMapBuildOrders::sendUpgradeOrder(UnsignedInt frame,
+                                          Object& producer,
+                                          const CommandButton& upgradeButton) const {
     const UpgradeTemplate* upgradeTemplate = upgradeButton.getUpgradeTemplate();
     ProductionUpdateInterface* production = producer.getProductionUpdateInterface();
     Player* producerPlayer = producer.getControllingPlayer();

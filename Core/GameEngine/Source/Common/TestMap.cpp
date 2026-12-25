@@ -51,10 +51,8 @@
 #include <thread>
 
 TestMapImpl::TestMapImpl(const TestMapSettings& testMapSettings) :
-    testMapSettings(testMapSettings),
-    testMapGameStarter(this->testMapListParser),
-    testMapSaveLoadCheck(this->testMapSettings.loadFile),
-    testMapRallyPoint(this->testMapSettings.rallyPoint),
+    testMapSettings(testMapSettings), testMapGameStarter(this->testMapListParser),
+    testMapSaveLoadCheck(this->testMapSettings.loadFile), testMapRallyPoint(this->testMapSettings.rallyPoint),
     testMapBuildOrders(this->testMapSettings.build, this->testMapListParser, this->testMapCanMakeName),
     testMapCameraOrders(this->testMapSettings.lookAt, this->testMapSettings.cameraAt, this->testMapListParser),
     testMapAttackOrders(this->testMapSettings.attack, this->testMapSettings.attackGround, this->testMapListParser),

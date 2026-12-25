@@ -23,10 +23,9 @@ TEST_CASE("TestMapAttackOrders", "[send]") {
 
         testMapAttackOrders.send(50);
 
-        CHECK(standardErrorCapture.text() ==
-              "TEST_MAP error: -testMapAttack 'Tank,Target': no such object or target\n"
-              "TEST_MAP error: -testMapAttack 'Tank,Target': no such object or target\n"
-              "TEST_MAP error: -testMapAttackGround 'Tank': no such object\n");
+        CHECK(standardErrorCapture.text() == "TEST_MAP error: -testMapAttack 'Tank,Target': no such object or target\n"
+                                             "TEST_MAP error: -testMapAttack 'Tank,Target': no such object or target\n"
+                                             "TEST_MAP error: -testMapAttackGround 'Tank': no such object\n");
     }
     SECTION("orders of other frames or of the wrong number of fields: nothing") {
         const TestMapAttackOrders testMapAttackOrders("Tank,Target,51;Tank,50;Tank,Target,50,force,more",

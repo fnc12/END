@@ -36,8 +36,7 @@
 
 TestMapProjectileReport::TestMapProjectileReport(const AsciiString& projectiles,
                                                  const TestMapListParser& testMapListParser) :
-    projectiles(projectiles),
-    testMapListParser(testMapListParser) {}
+    projectiles(projectiles), testMapListParser(testMapListParser) {}
 
 void TestMapProjectileReport::print(UnsignedInt frame) {
     const std::vector<std::string> names = this->testMapListParser.items(this->projectiles.str());

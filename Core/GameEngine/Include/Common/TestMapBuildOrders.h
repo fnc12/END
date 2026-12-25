@@ -39,7 +39,8 @@ class TestMapBuildOrders {
 
   private:
     // "dozer,button,frame,x,y": a structure built where a click puts it.
-    void sendConstructionOrder(UnsignedInt frame, Object* dozer, const CommandButton* button, const Coord2D& where) const;
+    void
+    sendConstructionOrder(UnsignedInt frame, Object* dozer, const CommandButton* button, const Coord2D& where) const;
     // "producer,button,frame" of a player upgrade's button: its research queued as a click queues it.
     void sendUpgradeOrder(UnsignedInt frame, Object& producer, const CommandButton& upgradeButton) const;
 

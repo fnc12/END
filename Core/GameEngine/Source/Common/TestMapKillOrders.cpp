@@ -36,8 +36,7 @@
 #include <vector>
 
 TestMapKillOrders::TestMapKillOrders(const AsciiString& kill, const TestMapListParser& testMapListParser) :
-    kill(kill),
-    testMapListParser(testMapListParser) {}
+    kill(kill), testMapListParser(testMapListParser) {}
 
 Int TestMapKillOrders::deathTypeOf(std::string_view deathName) const {
     Int deathType = 0;

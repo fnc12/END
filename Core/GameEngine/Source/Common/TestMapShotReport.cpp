@@ -33,8 +33,7 @@
 #include <vector>
 
 TestMapShotReport::TestMapShotReport(const AsciiString& shots, const TestMapListParser& testMapListParser) :
-    shots(shots),
-    testMapListParser(testMapListParser) {}
+    shots(shots), testMapListParser(testMapListParser) {}
 
 void TestMapShotReport::print() {
     const std::vector<std::string> names = this->testMapListParser.items(this->shots.str());

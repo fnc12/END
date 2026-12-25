@@ -54,8 +54,7 @@
 TestMapObjectListReport::TestMapObjectListReport(const TestMapListParser& testMapListParser,
                                                  const TestMapCanMakeName& testMapCanMakeName,
                                                  const TestMapAnimationReport& testMapAnimationReport) :
-    testMapListParser(testMapListParser),
-    testMapCanMakeName(testMapCanMakeName),
+    testMapListParser(testMapListParser), testMapCanMakeName(testMapCanMakeName),
     testMapAnimationReport(testMapAnimationReport) {}
 
 std::string_view TestMapObjectListReport::shroudName(const Object& object) const {

@@ -35,9 +35,7 @@
 TestMapCameraOrders::TestMapCameraOrders(const AsciiString& lookAt,
                                          const AsciiString& cameraAt,
                                          const TestMapListParser& testMapListParser) :
-    lookAt(lookAt),
-    cameraAt(cameraAt),
-    testMapListParser(testMapListParser) {}
+    lookAt(lookAt), cameraAt(cameraAt), testMapListParser(testMapListParser) {}
 
 void TestMapCameraOrders::lookAtObjects(UnsignedInt frame) const {
     for (const std::vector<std::string>& order: this->testMapListParser.orders(this->lookAt.str())) {

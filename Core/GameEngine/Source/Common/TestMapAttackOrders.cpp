@@ -36,9 +36,7 @@
 TestMapAttackOrders::TestMapAttackOrders(const AsciiString& attack,
                                          const AsciiString& attackGround,
                                          const TestMapListParser& testMapListParser) :
-    attack(attack),
-    attackGround(attackGround),
-    testMapListParser(testMapListParser) {}
+    attack(attack), attackGround(attackGround), testMapListParser(testMapListParser) {}
 
 std::string_view TestMapAttackOrders::canAttackName(CanAttackResult canAttackResult) const {
     switch (canAttackResult) {
