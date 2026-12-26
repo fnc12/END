@@ -39,6 +39,7 @@
 #include "Common/SkirmishBattleHonors.h"
 #include "Common/SkirmishPreferences.h"
 #include "Common/OptionPreferences.h"
+#include "Common/TickRatePreference.h"
 #include "GameLogic/GameLogic.h"
 #include "GameClient/AnimateWindowManager.h"
 #include "GameClient/ClientInstance.h"
@@ -341,20 +342,11 @@ void SkirmishPreferences::setStartingCash(const Money& startingCash) {
     (*this)[startingCashKey] = option;
 }
 
-// Skirmish simulation tick rate configuration (#281)
+// Skirmish simulation tick rate configuration (#281): Skirmish.ini's, else Options.ini's.
 Int SkirmishPreferences::getSkirmishTickRate() const {
-    SkirmishPreferences::const_iterator it = find("TickRate");
-    if (it == end()) {
-        it = find("GameSpeed");
-    }
-    if (it == end()) {
-        it = find("SkirmishTickRate");
-    }
-    if (it != end()) {
-        Int rate = atoi(it->second.str());
-        if (rate > 0) {
-            return clamp(5, rate, 120);
-        }
+    const TickRatePreference tickRatePreference;
+    if (const std::optional<Int> tickRate = tickRatePreference.find(*this)) {
+        return tickRate.value();
     }
 
     OptionPreferences optionPref;
