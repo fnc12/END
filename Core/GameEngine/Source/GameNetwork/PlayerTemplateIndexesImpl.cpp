@@ -22,17 +22,13 @@
 
 #include "Common/PlayerTemplate.h"
 
-#include <string>
-
 PlayerTemplateIndexesImpl::PlayerTemplateIndexesImpl(const PlayerTemplateStore& playerTemplateStore) :
     playerTemplateStore(playerTemplateStore) {}
 
 std::optional<Int> PlayerTemplateIndexesImpl::findPlayerTemplateIndex(std::string_view playerTemplateName) const {
-    // compareNoCase needs a terminated text.
-    const std::string terminatedName(playerTemplateName);
     for (Int index = 0; index < this->playerTemplateStore.getPlayerTemplateCount(); ++index) {
         if (const PlayerTemplate* playerTemplate = this->playerTemplateStore.getNthPlayerTemplate(index)) {
-            if (playerTemplate->getName().compareNoCase(terminatedName.c_str()) == 0) {
+            if (playerTemplate->getName().compareNoCase(playerTemplateName) == 0) {
                 return index;
             }
         }

@@ -46,6 +46,7 @@
 #pragma once
 
 #include <stdarg.h>
+#include <string_view>
 #include "Lib/BaseType.h"
 #include "Common/Debug.h"
 #include "Common/Errors.h"
@@ -317,6 +318,9 @@ public:
 		Conceptually identical to _stricmp().
 	*/
 	int compareNoCase(const char* s) const;
+	// Like _stricmp() over text that need not be terminated: equal only for text of the same length,
+	// a shorter text that starts the other is less. Nothing is allocated.
+	int compareNoCase(std::string_view text) const;
 
 	/**
 		Conceptually identical to strchr().

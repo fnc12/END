@@ -36,6 +36,7 @@ add_executable(z_engine_tests
     SyntheticPathfindGrid.cpp
     PathfindRequestQueueXfer.cpp
     armor_store_tests.cpp
+    ascii_string_tests.cpp
     camera_follow_tests.cpp
     container_swallow_rule_tests.cpp
     death_type_flags_parser_tests.cpp

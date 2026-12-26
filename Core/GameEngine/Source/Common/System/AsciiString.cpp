@@ -47,6 +47,9 @@
 #include "Common/CriticalSection.h"
 #include "WWLib/utf8.h"
 
+#include <algorithm>
+#include <cctype>
+
 
 // -----------------------------------------------------
 
@@ -610,4 +613,21 @@ Bool AsciiString::nextToken(AsciiString* tok, const char* separators)
 		tok->clear();
 		return false;
 	}
+}
+
+int AsciiString::compareNoCase(std::string_view text) const {
+    validate();
+    const std::string_view ownText(this->str(), static_cast<size_t>(this->getLength()));
+    const size_t commonLength = std::min(ownText.size(), text.size());
+    for (size_t index = 0; index < commonLength; ++index) {
+        const int ownCharacter = std::tolower(static_cast<unsigned char>(ownText.at(index)));
+        const int otherCharacter = std::tolower(static_cast<unsigned char>(text.at(index)));
+        if (ownCharacter != otherCharacter) {
+            return ownCharacter < otherCharacter ? -1 : 1;
+        }
+    }
+    if (ownText.size() == text.size()) {
+        return 0;
+    }
+    return ownText.size() < text.size() ? -1 : 1;
 }
