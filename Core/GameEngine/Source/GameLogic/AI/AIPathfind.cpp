@@ -29,6 +29,7 @@
 
 #include "WWMath/wwmath.h"
 #include "GameLogic/AIPathfind.h"
+#include "GameLogic/Pathfinder/CellLineWalker.h"
 #include "GameLogic/Pathfinder/TCheckMovementInfo.h"
 #include "GameLogic/Pathfinder/PassableZonesScope.h"
 #include "Common/LogicFrameProfiler.h"
@@ -129,102 +130,10 @@ void Pathfinder::forceCleanCells() {
 }
 #endif
 
-// END @performance fnc12 14/12/2026 iterateCellsAlongLine for any callable (a lambda can be inlined):
-// visitor(from, to, x, y) returns 0 to go on.
-template<typename CellVisitor>
-Int Pathfinder::visitCellsAlongLine(const ICoord2D& start,
-                                    const ICoord2D& end,
-                                    PathfindLayerEnum layer,
-                                    CellVisitor&& visitor) {
-    Int delta_x = abs(end.x - start.x);  // The difference between the x's
-    Int delta_y = abs(end.y - start.y);  // The difference between the y's
-    Int x = start.x;  // Start x off at the first pixel
-    Int y = start.y;  // Start y off at the first pixel
-
-    Int xinc1, xinc2;
-    if (end.x >= start.x)  // The x-values are increasing
-    {
-        xinc1 = 1;
-        xinc2 = 1;
-    } else  // The x-values are decreasing
-    {
-        xinc1 = -1;
-        xinc2 = -1;
-    }
-
-    Int yinc1, yinc2;
-    if (end.y >= start.y)  // The y-values are increasing
-    {
-        yinc1 = 1;
-        yinc2 = 1;
-    } else  // The y-values are decreasing
-    {
-        yinc1 = -1;
-        yinc2 = -1;
-    }
-
-    Bool checkY = true;
-    Int den, num, numadd, numpixels;
-    if (delta_x >= delta_y)  // There is at least one x-value for every y-value
-    {
-        xinc1 = 0;  // Don't change the x when numerator >= denominator
-        yinc2 = 0;  // Don't change the y for every iteration
-        den = delta_x;
-        num = delta_x / 2;
-        numadd = delta_y;
-        numpixels = delta_x;  // There are more x-values than y-values
-    } else  // There is at least one y-value for every x-value
-    {
-        checkY = false;
-        xinc2 = 0;  // Don't change the x for every iteration
-        yinc1 = 0;  // Don't change the y when numerator >= denominator
-        den = delta_y;
-        num = delta_y / 2;
-        numadd = delta_x;
-        numpixels = delta_y;  // There are more y-values than x-values
-    }
-
-    PathfindCell* from = nullptr;
-    for (Int curpixel = 0; curpixel <= numpixels; curpixel++) {
-        PathfindCell* to = getCell(layer, x, y);
-        if (to == nullptr) {
-            return 0;
-        }
-
-        Int ret = visitor(from, to, x, y);
-        if (ret != 0) {
-            return ret;
-        }
-
-        num += numadd;  // Increase the numerator by the top of the fraction
-        if (num >= den)  // Check if numerator >= denominator
-        {
-            num -= den;  // Calculate the new numerator value
-            x += xinc1;  // Change the x as appropriate
-            y += yinc1;  // Change the y as appropriate
-            from = to;
-            to = getCell(layer, x, y);
-            if (to == nullptr) {
-                return 0;
-            }
-            Int ret = visitor(from, to, x, y);
-            if (ret != 0) {
-                return ret;
-            }
-        }
-        x += xinc2;  // Change the x as appropriate
-        y += yinc2;  // Change the y as appropriate
-
-        from = to;
-    }
-
-    return 0;
-}
-
 //----------------------- Pathfinder ---------------------------------------
 
 Pathfinder::Pathfinder() :
-    m_map(nullptr), debugDisplay(*this, m_openList, m_closedList, m_layers),
+    m_blockOfMapCells(nullptr), m_map(nullptr), debugDisplay(*this, m_openList, m_closedList, m_layers),
     requestQueue(*this, this->cumulativeCellsAllocated) {
     m_openList.enableCostIndex();
     PathfindCellInfo::allocateCellInfos();
@@ -861,9 +770,9 @@ void Pathfinder::internal_classifyObjectFootprint(Object* obj, Bool insert) {
     }
 }
 
-// END @bugfix fnc12 15/12/2026 classifyMapCell's water rule on its own (any corner of the cell under water), for
+// classifyMapCell's water rule on its own (any corner of the cell under water), for
 // the shore distances too.
-/// END @bugfix fnc12 15/12/2026 Whether every corner of the cell is under water: no part of it is the shore.
+/// Whether every corner of the cell is under water: no part of it is the shore.
 static Bool isOpenWaterByTerrain(Int i, Int j) {
     const Real left = static_cast<Real>(i) * PATHFIND_CELL_SIZE_F;
     const Real bottom = static_cast<Real>(j) * PATHFIND_CELL_SIZE_F;
@@ -982,7 +891,7 @@ void Pathfinder::classifyMap() {
             classifyMapCell(i, j, &m_map[i][j]);
         }
     }
-    // END @bugfix fnc12 15/12/2026 Each water cell's distance to the shore, from the terrain alone (objects do not
+    // Each water cell's distance to the shore, from the terrain alone (objects do not
     // count), for the ships' clearance (isTooNearShore): the shore is every cell with a corner above the water, so a
     // water cell on the beach (a corner under water is enough for that) is at distance 0.
     {
@@ -1450,7 +1359,7 @@ Bool Pathfinder::checkForMovement(const Object* obj, TCheckMovementInfo& info) {
     return true;
 }
 
-// END @performance fnc12 14/12/2026 checkForMovement asked from a search's loop (examineNeighboringCells,
+// checkForMovement asked from a search's loop (examineNeighboringCells,
 // examineCellsCallback): the same question in the same search is answered from movementCheckCache, with the answer
 // checkForMovement gave the first time (see MovementCheckCache.h).
 Bool Pathfinder::checkForMovementInSearch(const Object* obj, TCheckMovementInfo& info) {
@@ -1464,7 +1373,7 @@ Bool Pathfinder::checkForMovementInSearch(const Object* obj, TCheckMovementInfo&
     if (this->movementCheckCache.lookUp(object.getID(), ignoredObstacleID, info, canMove)) {
         return canMove;
     }
-    // END @performance fnc12 14/12/2026 No units under the footprint: checkForMovement skips every cell and says so.
+    // No units under the footprint: checkForMovement skips every cell and says so.
     const Int numCellsAbove = info.centerInCell ? info.radius + 1 : info.radius;
     if (this->isFootprintClearInSearch(object,
                                        ignoredObstacleID,
@@ -1551,7 +1460,7 @@ Bool Pathfinder::isFootprintClearInSearch(const Object& object,
     return this->footprintCellCounts.countCellsMatteringToMovement(loX, loY, hiX, hiY) == 0;
 }
 
-// END @performance fnc12 14/12/2026 checkDestination's answer for a footprint whose cells it all skips is true (see
+// checkDestination's answer for a footprint whose cells it all skips is true (see
 // isFootprintClearInSearch); aircraft that adjust their destination check other things, and get the full check.
 Bool Pathfinder::checkDestinationInSearch(const Object* obj,
                                           Int cellX,
@@ -2316,7 +2225,7 @@ struct ExamineCellsStruct {
         return 1;  // abort.
     }
     if (from && to) {
-        // END @performance fnc12 14/12/2026 The checks that stop the walk do not change during a search: a ground
+        // The checks that stop the walk do not change during a search: a ground
         // cell's verdict is kept in lineWalkCellCache (see LineWalkCellCache.h).
         Bool mayEnter = false;
         LineWalkCellCache& lineWalkCellCache = d->thePathfinder->lineWalkCellCache;
@@ -2353,7 +2262,7 @@ struct ExamineCellsStruct {
             }
         }
 
-        // END @performance fnc12 14/12/2026 The cost to the goal (no side effects) only once the cell is taken.
+        // The cost to the goal (no side effects) only once the cell is taken.
         Int costRemaining = 0;
         costRemaining = to->costToGoal(d->goalCell);
         to->setCostSoFar(newCostSoFar);
@@ -2378,7 +2287,7 @@ struct ExamineCellsStruct {
     return 0;  // keep going
 }
 
-// END @performance fnc12 14/12/2026 iterateCellsAlongLine(start, end, layer, examineCellsCallback, &examine),
+// iterateCellsAlongLine(start, end, layer, examineCellsCallback, &examine),
 // a million steps in a search for a goal that cannot be reached, nearly all of them onto listed cells the step leaves as
 // they are: a ground step onto a cell whose cost so far lineWalkCellCache knows, and which is not above what the step
 // would give it (the previous cell's cost + 0.5 * COST_ORTHOGONAL, see examineCellsCallback), changes nothing and goes on,
@@ -2393,12 +2302,13 @@ void Pathfinder::walkTowardGoal(const ICoord2D& start,
                                 cacheExtent.lo.y == m_extent.lo.y && cacheExtent.hi.x == m_extent.hi.x &&
                                 cacheExtent.hi.y == m_extent.hi.y;
     if (layer != LAYER_GROUND || !cacheCoversMap) {
-        visitCellsAlongLine(start,
-                            end,
-                            layer,
-                            [this, &examine](PathfindCell* from, PathfindCell* to, Int toX, Int toY) {
-                                return examineCellsCallback(this, from, to, toX, toY, &examine);
-                            });
+        CellLineWalker(*this).visitCellsAlongLine(
+            start,
+            end,
+            layer,
+            [this, &examine](PathfindCell* from, PathfindCell* to, Int toX, Int toY) {
+                return examineCellsCallback(this, from, to, toX, toY, &examine);
+            });
         return;
     }
     // The cells of visitCellsAlongLine, in its order; a ground cell is &m_map[x][y] (getCell) while (x, y) is in m_extent.
@@ -2512,7 +2422,7 @@ void Pathfinder::walkTowardGoal(const ICoord2D& start,
     if (to->getPinched()) {
         return false;
     }
-    // END @bugfix fnc12 15/12/2026 Nor a ship's cell too near the shore (isTooNearShore), as a pinched one.
+    // Nor a ship's cell too near the shore (isTooNearShore), as a pinched one.
     if (pathfinder.isTooNearShore(examine.obj, examine.theLoco->getValidSurfaces(), examine.radius, *to, toX, toY)) {
         return false;
     }
@@ -2565,7 +2475,7 @@ Int Pathfinder::examineNeighboringCells(PathfindCell* parentCell,
         info.isHuman = isHuman;
         info.isCrusher = isCrusher;
         info.goalCell = goalCell;
-        // END @performance fnc12 14/12/2026 What this walk checks cells for (LineWalkCellCache).
+        // What this walk checks cells for (LineWalkCellCache).
         LineWalkCellKey lineWalkKey;
         lineWalkKey.objectID = obj ? obj->getID() : INVALID_ID;
         lineWalkKey.ignoredObstacleID =
@@ -2582,7 +2492,7 @@ Int Pathfinder::examineNeighboringCells(PathfindCell* parentCell,
         start.y = parentCell->getYIndex();
         end.x = goalCell->getXIndex();
         end.y = goalCell->getYIndex();
-        // END @performance fnc12 14/12/2026 The same walk as iterateCellsAlongLine with examineCellsCallback.
+        // The same walk as iterateCellsAlongLine with examineCellsCallback.
         walkTowardGoal(start, end, parentCell->getLayer(), info);
     }
 
@@ -2601,7 +2511,7 @@ Int Pathfinder::examineNeighboringCells(PathfindCell* parentCell,
     Coord3D fromPos;
     fromPos.x = parentCell->getXIndex() * PATHFIND_CELL_SIZE_F;
     fromPos.y = parentCell->getYIndex() * PATHFIND_CELL_SIZE_F;
-    // END @performance fnc12 14/12/2026 The parent's ground height only when a neighbor needs it (downhill
+    // The parent's ground height only when a neighbor needs it (downhill
     // locomotors, cliffs): every expanded cell asked the terrain for it, the same value either way.
     Bool hasFromHeight = false;
     auto fromHeight = [&fromPos, &hasFromHeight]() {
@@ -2737,7 +2647,7 @@ Int Pathfinder::examineNeighboringCells(PathfindCell* parentCell,
                                   *newCell,
                                   newCellCoord.x,
                                   newCellCoord.y)) {
-            // END @bugfix fnc12 15/12/2026 A ship's step with land within its footprint costs one straight step
+            // A ship's step with land within its footprint costs one straight step
             // more, as a pinched cell does: where the sea has room the path keeps off the coast (it sailed along the
             // beach before). Not more: a cost the distance heuristic does not see widens every search along a coast,
             // and a battleship's long path round the island (its footprint 6 cells) ran out of cells.
@@ -2779,7 +2689,7 @@ Int Pathfinder::examineNeighboringCells(PathfindCell* parentCell,
             }
         }
 
-        // END @performance fnc12 14/12/2026 Asked here, where it is used, not for every neighbor (most are listed).
+        // Asked here, where it is used, not for every neighbor (most are listed).
         const Bool notZonePassable =
             newCell->getLayer() == LAYER_GROUND && !m_zoneManager.isPassable(newCellCoord.x, newCellCoord.y);
         if (notZonePassable) {
@@ -3868,13 +3778,13 @@ Path* Pathfinder::findGroundPath(const Coord3D* from, const Coord3D* rawTo, Int 
  * Find a short, valid path between given locations.
  * Uses A* algorithm.
  */
-// END @bugfix fnc12 14/12/2026 A ship (a unit that cannot move on the ground) gets a hierarchical path, as in
+// A ship (a unit that cannot move on the ground) gets a hierarchical path, as in
 // Generals. Zero Hour's code took the block zones of the ground whatever the unit's surfaces, and gave up on a block's
 // edge cell that had no pathfinding info yet (Generals allocates it), so its block search hardly ever got past the next
 // block: a long path was searched cell by cell over the whole map. A ship ordered round an island ran out of the
 // pathfinder's cells that way (about 2.5 s on Bay of Pigs) and stopped at the nearest coast (findClosestPath). A ship's
 // block zones are now those of its own surfaces and the edge cell's info is allocated.
-// END @bugfix fnc12 17/12/2026 The edge cell's info is allocated for a unit on the ground too: its hierarchical
+// The edge cell's info is allocated for a unit on the ground too: its hierarchical
 // path failed the same way, from any start, and its cell by cell search ran out of the 30000 cell infos on a long way
 // round a bay (Bay of Pigs: from the north lobe to the west one, about 19800 cells). findClosestPath then took it to the
 // shore nearest its goal and it stood there (the owner's playtest of 17/12/2026: infantry pressed against the beach).
@@ -3901,7 +3811,7 @@ void Pathfinder::processHierarchicalCell(const ICoord2D& scanCell,
     const LocomotorSurfaceTypeMask zoneSurfaces = movesOnGround ? LOCOMOTORSURFACE_GROUND : locomotorSurface;
     if (parentZone == m_zoneManager.getBlockZone(zoneSurfaces, crusher, scanCell.x, scanCell.y, m_map)) {
         PathfindCell* newCell = getCell(LAYER_GROUND, scanCell.x, scanCell.y);
-        // END @bugfix fnc12 17/12/2026 An edge cell with no info yet is searched for every unit, as in Generals
+        // An edge cell with no info yet is searched for every unit, as in Generals
         // (see above), not only for a ship.
         if (newCell->hasInfo() && (newCell->getOpen() || newCell->getClosed())) {
             return;  // already looked at this one.
@@ -5728,35 +5638,20 @@ void Pathfinder::setDebugPath(Path* newDebugpath) {
     }
 }
 
-/**
- * Given two world-space points, call callback for each cell.
- * Uses Bresenham line algorithm from www.gamedev.net.
- */
 Int Pathfinder::iterateCellsAlongLine(const Coord3D& startWorld,
                                       const Coord3D& endWorld,
                                       PathfindLayerEnum layer,
                                       CellAlongLineProc proc,
                                       void* userData) {
-    ICoord2D start, end;
-    worldToCell(&startWorld, &start);
-    worldToCell(&endWorld, &end);
-    return iterateCellsAlongLine(start, end, layer, proc, userData);
+    return CellLineWalker(*this).iterateCellsAlongLine(startWorld, endWorld, layer, proc, userData);
 }
-/**
- * Given two world-space points, call callback for each cell.
- * Uses Bresenham line algorithm from www.gamedev.net.
- */
+
 Int Pathfinder::iterateCellsAlongLine(const ICoord2D& start,
                                       const ICoord2D& end,
                                       PathfindLayerEnum layer,
                                       CellAlongLineProc proc,
                                       void* userData) {
-    return visitCellsAlongLine(start,
-                               end,
-                               layer,
-                               [this, proc, userData](PathfindCell* from, PathfindCell* to, Int x, Int y) {
-                                   return (*proc)(this, from, to, x, y, userData);
-                               });
+    return CellLineWalker(*this).iterateCellsAlongLine(start, end, layer, proc, userData);
 }
 
 //-----------------------------------------------------------------------------
@@ -6177,7 +6072,7 @@ struct LinePassableStruct {
         return 1;  // bail out.
     }
 
-    // END @bugfix fnc12 15/12/2026 A ship's straight line does not cut along the shore (isTooNearShore): the path
+    // A ship's straight line does not cut along the shore (isTooNearShore): the path
     // optimizer kept the A* path off the coast only to join its corners again along the beach.
     if (!d->allowPinched && pathfinder->isTooNearShore(d->obj, d->acceptableSurfaces, d->radius, *to, to_x, to_y)) {
         return 1;  // bail out.
@@ -6327,7 +6222,7 @@ void Pathfinder::changeBridgeState(PathfindLayerEnum layer, Bool repaired) {
 }
 
 void Pathfinder::getRadiusAndCenter(const Object* obj, Int& iRadius, Bool& center) {
-    // END @feature fnc12 07/12/2026 A template may keep more cells free than the engine's limit of 2 (5 x 5 cells,
+    // A template may keep more cells free than the engine's limit of 2 (5 x 5 cells,
     // 50 x 50): a ship far longer than that (END's battleship) otherwise had other units sail into its hull. Every game
     // template keeps 0, the engine's limit, so nothing of the retail game changes.
     Int maxRadius = 2;
@@ -7979,7 +7874,7 @@ void Pathfinder::crc(Xfer* xfer) {
 /** Xfer method
 	* Version Info:
 	* 1: Initial version (nothing saved)
-	* 2: GeneralsX: the queue of path requests
+	* 2: the queue of path requests
 	*/
 //-----------------------------------------------------------------------------
 void Pathfinder::xfer(Xfer* xfer) {
