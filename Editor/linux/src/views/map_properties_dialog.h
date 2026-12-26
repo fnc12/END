@@ -2,6 +2,7 @@
 
 #include "model/change_set.h"
 #include "model/editor_model.h"
+#include "views/map_slot_rules_section.h"
 
 #include <gtkmm/box.h>
 #include <gtkmm/button.h>
@@ -18,9 +19,9 @@
 namespace end_editor::client {
 
     // Map > Map Properties…: the open map's name in the game's map list (WorldInfo's mapName, the label of a string),
-    // the other WorldInfo values, and its strings (map.str): add, change, delete. The core decides everything
-    // (map.world_info.*, map.str.*; one undo step each); this shows the store's map_properties, map_world_info,
-    // map_strings and editor_terms (the same as the other clients' Map Properties sheet). Every engine term has a "?"
+    // the other WorldInfo values, its strings (map.str): add, change, delete, and its slot rules (MapSlotRulesSection).
+    // The core decides everything (map.world_info.*, map.str.*, map.slots.*; one undo step each); this shows the
+    // store's map_properties, map_world_info, map_strings and editor_terms (the same as the other clients' Map Properties sheet). Every engine term has a "?"
     // with the core's help. Not modal: the map stays usable, and it is refreshed while it is open.
     class MapPropertiesDialog : public Gtk::Window {
       public:
@@ -68,6 +69,7 @@ namespace end_editor::client {
         Gtk::Entry label;
         Gtk::TextView text;
         Gtk::Button setString{"Add"};
+        MapSlotRulesSection slotRulesSection;
         Gtk::Label note;
         sigc::connection connection;
         std::string shownMapName = "-";
