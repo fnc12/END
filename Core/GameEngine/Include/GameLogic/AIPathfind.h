@@ -635,11 +635,14 @@ class Pathfinder : PathfindServicesInterface, public Snapshot {
 
     bool checkCellOutsideExtents(ICoord2D& cell);
 
-  private:
+  protected:
+    // Protected: the engine tests give a TestablePathfinder (Tests/Engine) a small grid of their own.
     /// This uses WAY too much memory.  Should at least be array of pointers to cells w/ many fewer cells
     PathfindCell* m_blockOfMapCells;  ///< Pathfinding map - contains iconic representation of the map
     PathfindCell** m_map;  ///< Pathfinding map indexes - contains matrix indexing into the map.
     IRegion2D m_extent;  ///< Grid extent limits
+
+  private:
     IRegion2D m_logicalExtent;  ///< Logical grid extent limits
 
     PathfindCellList m_openList;  ///< Cells ready to be explored
