@@ -35,6 +35,7 @@
 #include "Common/CommandLine.h"
 #include "Common/CommandLineArguments.h"
 #include "Common/CommandLineFlagTable.h"
+#include "Common/CampaignTestCommandLineFlags.h"
 #include "Common/CommandLineParam.h"
 #include "Common/LanTestCommandLineFlags.h"
 #include "Common/TestMapCommandLineFlags.h"
@@ -996,48 +997,6 @@ void parseLanNamesCheck(CommandLineArguments& arguments) {
     TheWritableGlobalData->m_playSizzle = FALSE;
 }
 
-// -campaignTest: a campaign's missions one after another (Common/CampaignTest.h).
-void parseCampaignTest(CommandLineArguments& arguments) {
-    if (arguments.readText(TheCampaignTest.settings.campaign)) {
-        TheWritableGlobalData->m_shellMapOn = FALSE;
-        TheWritableGlobalData->m_playIntro = FALSE;
-        TheWritableGlobalData->m_playSizzle = FALSE;
-        rts::ClientInstance::setMultiInstance(TRUE);
-    }
-}
-
-void parseCampaignTestMission(CommandLineArguments& arguments) {
-    arguments.readInteger(TheCampaignTest.settings.firstMission);
-}
-
-void parseCampaignTestMissions(CommandLineArguments& arguments) {
-    arguments.readInteger(TheCampaignTest.settings.missions);
-}
-
-void parseCampaignTestFrames(CommandLineArguments& arguments) {
-    arguments.readInteger(TheCampaignTest.settings.frames);
-}
-
-void parseCampaignTestSeed(CommandLineArguments& arguments) {
-    arguments.readInteger(TheCampaignTest.settings.seed);
-}
-
-void parseCampaignTestDifficulty(CommandLineArguments& arguments) {
-    if (const std::optional<std::string_view> difficulty = arguments.next()) {
-        if (*difficulty == "easy") {
-            TheCampaignTest.settings.difficulty = DIFFICULTY_EASY;
-        } else if (*difficulty == "hard") {
-            TheCampaignTest.settings.difficulty = DIFFICULTY_HARD;
-        } else {
-            TheCampaignTest.settings.difficulty = DIFFICULTY_NORMAL;
-        }
-    }
-}
-
-void parseCampaignTestQuit(CommandLineArguments& arguments) {
-    TheCampaignTest.settings.quitWhenDone = TRUE;
-}
-
 // Initial Params are parsed before Windows Creation.
 // Note that except for TheGlobalData, no other global objects exist yet when these are parsed.
 // std::array instead of a C array (std::to_array counts the entries).
@@ -1103,14 +1062,6 @@ static const auto parametersForStartup = std::to_array<CommandLineParam>({
     {"-lanNamesCheck", parseLanNamesCheck},
     // The map dialog's lists, printed (Common/MapListReport.h)
     {"-listMaps", parseListMaps},
-    // A campaign's missions in one process, for tests (Common/CampaignTest.h)
-    {"-campaignTest", parseCampaignTest},
-    {"-campaignTestMission", parseCampaignTestMission},
-    {"-campaignTestMissions", parseCampaignTestMissions},
-    {"-campaignTestFrames", parseCampaignTestFrames},
-    {"-campaignTestSeed", parseCampaignTestSeed},
-    {"-campaignTestDifficulty", parseCampaignTestDifficulty},
-    {"-campaignTestQuit", parseCampaignTestQuit},
 });
 
 // The folders a launcher chooses with variables (a .cmd setting GENERALSX_USER_DATA_DIR
@@ -1435,7 +1386,8 @@ void CommandLine::parseCommandLineForStartup() {
     CommandLineFlagTable startupFlags(parametersForStartup);
     TestMapCommandLineFlags testMapCommandLineFlags(*TheWritableGlobalData);
     LanTestCommandLineFlags lanTestCommandLineFlags(TheLanTest.settings, *TheWritableGlobalData);
-    parseCommandLine({startupFlags, testMapCommandLineFlags, lanTestCommandLineFlags},
+    CommandLineFlagTable campaignTestFlags(campaignTestParametersForStartup());
+    parseCommandLine({startupFlags, testMapCommandLineFlags, lanTestCommandLineFlags, campaignTestFlags},
                      TheWritableGlobalData->m_commandLineData.m_parsedArguments);
 
     // Restrict default executable working directory fallback to Windows

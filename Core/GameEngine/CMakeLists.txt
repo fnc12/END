@@ -134,6 +134,7 @@ set(GAMEENGINE_SRC
     Include/Common/ReplaySimulation.h
     Include/Common/CampaignTest.h
     Include/Common/CampaignTestSettings.h
+    Include/Common/CampaignTestCommandLineFlags.h
     Include/Common/FrameHitchLog.h
     Include/Common/FrameHitchScope.h
     Include/Common/LanNamesCheck.h
@@ -853,6 +854,7 @@ set(GAMEENGINE_SRC
 #    Source/Common/Recorder.cpp
     Source/Common/ReplaySimulation.cpp
     Source/Common/CampaignTest.cpp
+    Source/Common/CampaignTestCommandLineFlags.cpp
     Source/Common/TerrainTextureSize.cpp
     Source/Common/DefaultResolutionChoice.cpp
     Source/Common/DisplayModeFilter.cpp
