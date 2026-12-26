@@ -22,6 +22,7 @@ set(GAMEENGINE_SRC
 #    Include/Common/BuildAssistant.h
 #    Include/Common/ClientUpdateModule.h
     Include/Common/CommandLine.h
+    Include/Common/CommandLineArguments.h
     Include/Common/crc.h
     Include/Common/CRCDebug.h
 #    Include/Common/CriticalSection.h
@@ -784,6 +785,7 @@ set(GAMEENGINE_SRC
     Source/Common/Bezier/BezierSegment.cpp
 #    Source/Common/BitFlags.cpp
     Source/Common/CommandLine.cpp
+    Source/Common/CommandLineArguments.cpp
     Source/Common/crc.cpp
     Source/Common/CRCDebug.cpp
     Source/Common/DamageFX.cpp
