@@ -1403,6 +1403,8 @@ namespace end_editor {
         row.owner = placed.owner;
         row.color = int(placed.color);
         row.start = placed.start;
+        row.side = this->document->objectForSide(id);
+        row.hidden = !this->editor.state().showsObjectFor(row.side);
         if (const auto* info = this->findObject(placed.templateName)) {
             row.scale = info->scale.value_or(1);
             const auto tint = info->tint.value_or(std::array<float, 3>{1, 1, 1});
@@ -1483,7 +1485,11 @@ namespace end_editor {
     void EditorCore::runEditMap(const commands::Edit& edit) {
         const auto revision = this->document ? this->document->revision() : -1;
         const auto startPositions = this->document ? this->document->startPositions() : 0;
+        const auto sideShown = this->editor.state().sideShown;
         this->editor.run(edit);
+        if (this->editor.state().sideShown != sideShown) {
+            this->publishSideFilter();
+        }
         if (this->document) {
             // The view's terrain while a stroke goes on too (its step is still open); all of it with a new
             // terrain texture when the map's texture classes changed.
@@ -1526,6 +1532,18 @@ namespace end_editor {
             this->updateMapEditState(this->editor.state().note);
         }
         this->publishEditor();
+    }
+
+    void EditorCore::publishSideFilter() {
+        using namespace sqlite_orm;
+        const auto& state = this->editor.state();
+        // A map has a few sides among its objects: one statement for each.
+        for (const auto& side: this->storage->select(distinct(&MapObjectRow::side))) {
+            this->storage->update_all(set(c(&MapObjectRow::hidden) = !state.showsObjectFor(side)),
+                                      where(c(&MapObjectRow::side) == side));
+        }
+        // The clients read map_objects again when its revision grows.
+        this->storage->update_all(set(c(&MapRow::objectRevision) = ++this->revision), where(c(&MapRow::id) == 1));
     }
 
     void EditorCore::writeMapLinks() {
@@ -1623,6 +1641,7 @@ namespace end_editor {
             passabilityToolState.passabilityMode == PassabilityMode::passable ? "passable" : "impassable";
         row.passabilityShown = passabilityToolState.shown;
         row.passabilityVisible = state.passabilityVisible();
+        row.sideShown = state.sideShown;
         this->publishPolygonDraft();
         row.revision = ++this->revision;
         this->storage->replace(row);

@@ -294,12 +294,16 @@ TEST_CASE("Commands: the inspector") {
     CHECK(edit<UnsetProperty>("selection.unset\tobjectScale").key == "objectScale");
     CHECK(code("selection.unset\t") == "error:missing_argument");
     edit<LinkWaypoints>("waypoint.link");
+    CHECK(edit<ShowSide>("view.side\tAmerica").side == "America");
+    CHECK(edit<ShowSide>("view.side\t").side.empty());
+    CHECK(edit<ShowSide>("view.side").side.empty());
 }
 
 TEST_CASE("Commands: the placement tool and note.clear need no map") {
     CHECK_FALSE(needsMap(edit<UseRoadTool>("placement.road")));
     CHECK_FALSE(needsMap(edit<ChooseTemplate>("placement.template\tX")));
     CHECK_FALSE(needsMap(edit<ClearNote>("note.clear")));
+    CHECK_FALSE(needsMap(edit<ShowSide>("view.side\tChina")));
     CHECK(needsMap(edit<Undo>("map.undo")));
     CHECK(needsMap(edit<SetSelection>("selection.set\t1")));
     CHECK(needsMap(edit<Press>("map.press\t1\t1\t\t")));

@@ -29,10 +29,15 @@ struct MapObjectItem: Identifiable, Hashable {
     /// Its template's Scale and ColorTint on this map (the map's map.ini first).
     var scale: Float = 1
     var tint = SIMD3<Float>(repeating: 1)
+    /// The side it is for (objectForSide, "" every side), and whether the view's side filter (view.side) hides it:
+    /// a hidden object is neither drawn nor picked.
+    var side = ""
+    var hidden = false
 
     func at(_ position: SIMD3<Float>) -> MapObjectItem {
         MapObjectItem(id: id, templateName: templateName, kind: kind, position: position, height: height, angle: angle,
-                      flags: flags, modelId: modelId, owner: owner, color: color, start: start, scale: scale, tint: tint)
+                      flags: flags, modelId: modelId, owner: owner, color: color, start: start, scale: scale, tint: tint,
+                      side: side, hidden: hidden)
     }
 }
 
@@ -112,6 +117,8 @@ struct MapEditorState: Equatable {
     /// on, or the Passability brush is the tool (map_editor.passability_visible).
     var passabilityShown = false
     var passabilityVisible = false
+    /// The side whose objects the view shows, "" every side (map_editor.side_shown, view.side).
+    var sideShown = ""
 
     /// The tools of the Textures row: the texture tools, the Cliff texture tool and the Passability brush.
     static let textureTools = ["paint", "fill", "eyedropper", "blend", "cliff_texture", "passability"]
@@ -1096,7 +1103,7 @@ final class MapRenderer: NSObject, MTKViewDelegate {
         batchOptions = options
         var byModel: [Int64: [Instance]] = [:]
         var markers: [Instance] = []
-        for stored in scene.objects {
+        for stored in scene.objects where !stored.hidden {
             let object = displayed(stored)
             if drawsModel(object) {
                 if options.models {
@@ -1154,7 +1161,8 @@ final class MapRenderer: NSObject, MTKViewDelegate {
     }
 
     private func isShown(_ object: MapObjectItem) -> Bool {
-        drawsModel(object) ? state.showModels : (state.showMarkers || (object.kind == "model" && state.showModels))
+        if object.hidden { return false }
+        return drawsModel(object) ? state.showModels : (state.showMarkers || (object.kind == "model" && state.showModels))
     }
 
     /// Where a ray enters an object's box (in its own space), nil when it misses.
@@ -1389,7 +1397,7 @@ final class MapRenderer: NSObject, MTKViewDelegate {
         }
         if state.showMarkers && !scene.links.isEmpty {
             var byKind: [String: [SIMD3<Float>]] = [:]
-            let positions = Dictionary(uniqueKeysWithValues: scene.objects.map { ($0.id, $0) })
+            let positions = Dictionary(uniqueKeysWithValues: scene.objects.filter { !$0.hidden }.map { ($0.id, $0) })
             for link in scene.links {
                 guard let a = positions[link.from].map(displayed), let b = positions[link.to].map(displayed) else { continue }
                 byKind[link.kind, default: []] += [a.position + SIMD3(0, 0, 3), b.position + SIMD3(0, 0, 3)]
@@ -1647,7 +1655,7 @@ final class MapRenderer: NSObject, MTKViewDelegate {
     private func placeStartLabels(viewSize: CGSize, scale: CGFloat) -> [StartLabel] {
         var placed: [(depth: Float, label: StartLabel)] = []
         let eye = state.eye
-        for stored in scene.objects where stored.start > 0 {
+        for stored in scene.objects where stored.start > 0 && !stored.hidden {
             let object = displayed(stored)
             let top = object.position + SIMD3(0, 0, 13)
             guard let point = state.viewPoint(of: top, size: viewSize),
@@ -2123,6 +2131,7 @@ struct MapScreen: View {
                         .toggleStyle(.checkbox)
                         .accessibilityIdentifier("map.showPolygons")
                     PolygonTriggerHelpMark(term: "polygon_trigger", id: "polygon.help.layer")
+                    MapSideFilter()
                     Spacer()
                     if editor.mapModelCount > 0 && editor.mapModelsLoaded < editor.mapModelCount {
                         ProgressView(value: Double(editor.mapModelsLoaded), total: Double(editor.mapModelCount))
@@ -2630,6 +2639,7 @@ private struct SelectionForm: View {
                     }
                 }
                 .accessibilityIdentifier("inspector.owner")
+                ObjectForSidePicker(objects: objects)
                 LabeledContent("Name") {
                     CommitField(title: "Name", value: shared("objectName")?.value ?? "", identifier: "inspector.name") {
                         set("objectName", shared("objectName")?.type == "unicode" ? "unicode" : "string", $0)

@@ -4,6 +4,7 @@
 #include "core/number_text.h"
 #include "views/choice_drop_down.h"
 #include "views/commit_entry.h"
+#include "views/object_for_side_choice.h"
 
 #include <gtkmm/button.h>
 #include <gtkmm/checkbutton.h>
@@ -237,6 +238,7 @@ namespace end_editor::client {
             });
         owner->set_name("inspector.owner");
         this->field("Owner", *owner);
+        this->field("For side", *Gtk::make_managed<ObjectForSideChoice>(this->editorModel, objects));
         const auto* name = shared("objectName");
         const std::string nameType = name && name->type == "unicode" ? "unicode" : "string";
         auto* nameEntry =

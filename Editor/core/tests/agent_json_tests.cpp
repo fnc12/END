@@ -60,6 +60,7 @@ namespace {
         mapEditorState.waterHeight = 7;
         mapEditorState.passabilityMode = "impassable";
         mapEditorState.passabilityVisible = true;
+        mapEditorState.sideShown = "America";
         mapEditorState.brushShape = "round";
         mapEditorState.brushWidth = 30;
         mapEditorState.brushFeather = 30;
@@ -104,7 +105,7 @@ TEST_CASE("Agent JSON: the state an answer carries") {
         R"("water_areas_visible":false,"water_mode":"area","water_height":7,"brush_shape":"round","brush_width":30.0,)"
         R"("brush_feather":30.0,"height_strength":1.875,"height_target":10.0,"smooth_rate":2,)"
         R"("smooth_radius":1,"ramp_width":40.0,"texture":"","passability_mode":"impassable",)"
-        R"("passability_shown":false,"passability_visible":true})");
+        R"("passability_shown":false,"passability_visible":true,"side_shown":"America"})");
     CHECK(shapeOf(ModelState{"TTree", "ready", "", "TTree.Idle"}) ==
           R"({"name":"TTree","state":"ready","message":"","animation":"TTree.Idle"})");
     CHECK(shapeOf(PlayState{"exited", "", "/maps/__EditorTest.map", 1, 2}) ==
@@ -132,14 +133,14 @@ TEST_CASE("Agent JSON: the state an answer carries") {
 }
 
 TEST_CASE("Agent JSON: map objects, players, the catalog") {
-    const MapObject mapObject{5, "TestTree", "model", 12.5, 7, 0, 0, 1.5, "teamPlayer", 0, 0};
+    const MapObject mapObject{5, "TestTree", "model", 12.5, 7, 0, 0, 1.5, "teamPlayer", 0, 0, "China", true};
     CHECK(shapeOf(mapObject) ==
           R"({"id":5,"template":"TestTree","kind":"model","x":12.5,"y":7.0,"z":0.0,"height":0.0,"angle":1.5,)"
-          R"("owner":"teamPlayer","flags":0,"start":0})");
+          R"("owner":"teamPlayer","flags":0,"start":0,"side":"China","hidden":true})");
     const MapObjectDetail mapObjectDetail{mapObject, {MapObjectProperty{"objectEnabled", "bool", "true"}}};
     CHECK(shapeOf(mapObjectDetail) ==
           R"({"id":5,"template":"TestTree","kind":"model","x":12.5,"y":7.0,"z":0.0,"height":0.0,"angle":1.5,)"
-          R"("owner":"teamPlayer","flags":0,"start":0,)"
+          R"("owner":"teamPlayer","flags":0,"start":0,"side":"China","hidden":true,)"
           R"("properties":[{"key":"objectEnabled","type":"bool","value":"true"}]})");
     CHECK(shapeOf(Player{"Player_1", "Player 1", "teamPlayer_1", false, 1}) ==
           R"({"name":"Player_1","display_name":"Player 1","team":"teamPlayer_1","neutral":false,"start":1})");

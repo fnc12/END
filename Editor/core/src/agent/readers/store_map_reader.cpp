@@ -16,7 +16,9 @@ namespace end_editor::agent {
                              mapObjectRow.angle,
                              mapObjectRow.owner,
                              mapObjectRow.flags,
-                             mapObjectRow.start};
+                             mapObjectRow.start,
+                             mapObjectRow.side,
+                             mapObjectRow.hidden};
         }
     }
 

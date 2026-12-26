@@ -83,6 +83,8 @@ int GeneralsXBrowserShouldHoldMatch(void);
 #include "Common/StatsCollector.h"
 #include "Common/ThingFactory.h"
 #include "Common/StartPositionOwner.h"
+#include "Common/StartPositionSideRule.h"
+#include "Common/StartPositionTeam.h"
 #include "Common/TestMap.h"
 #include "Common/Team.h"
 #include "Common/ThingTemplate.h"
@@ -877,25 +879,6 @@ static void populateRandomSideAndColor(GameInfo* game) {
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
 static const WaypointMap s_emptyWaypoints = WaypointMap();
-
-// The default team of the player who starts at a start position
-// (0-based) in this multiplayer or skirmish game, or null when nobody starts there.
-static Team* startPositionTeam(Int startPosition) {
-    if (TheGameInfo == nullptr) {
-        return nullptr;
-    }
-    for (Int i = 0; i < MAX_SLOTS; ++i) {
-        const GameSlot* slot = TheGameInfo->getConstSlot(i);
-        if (slot == nullptr || !slot->isOccupied() || slot->getStartPos() != startPosition) {
-            continue;
-        }
-        AsciiString playerName;
-        playerName.format("player%d", i);  // the slot's player (startNewGame)
-        Player* player = ThePlayerList->findPlayerWithNameKey(NAMEKEY(playerName));
-        return player ? player->getDefaultTeam() : nullptr;
-    }
-    return nullptr;
-}
 
 static void populateRandomStartPosition(GameInfo* game) {
     if (!game) {
@@ -1993,6 +1976,9 @@ void GameLogic::tryStartNewGame(Bool loadingSaveGame) {
     } else {
         Int progressCount = LOAD_PROGRESS_LOOP_ALL_THE_FREAKN_OBJECTS;
         Int timer = timeGetTime();
+        // The teams of the objects owned by a start position ("teamStart<N>").
+        const StartPositionSideRule startPositionSideRule;
+        const StartPositionTeam startPositionTeam(TheGameInfo, *ThePlayerList, startPositionSideRule);
         for (MapObject* pMapObj = MapObject::getFirstMapObject(); pMapObj; pMapObj = pMapObj->getNext()) {
 
             if (pMapObj->getFlag(FLAG_BRIDGE_FLAGS) || pMapObj->getFlag(FLAG_ROAD_FLAGS)) {
@@ -2054,12 +2040,13 @@ void GameLogic::tryStartNewGame(Bool loadingSaveGame) {
                 pMapObj->getProperties()->getType(TheKey_originalOwner) == Dict::DICT_ASCIISTRING,
                 ("unit %s has no original owner specified (obsolete map file)", pMapObj->getName().str()));
             AsciiString originalOwner = pMapObj->getProperties()->getAsciiString(TheKey_originalOwner);
-            // An owner "teamStart<N>" (END Editor) is whoever starts at
-            // start position N; with nobody there the object is left out (Common/StartPositionOwner.h).
+            // An owner "teamStart<N>" (END Editor) is whoever starts at start position N; with nobody
+            // there, or with a player of another side than the object's objectForSide, the object is
+            // left out (Common/StartPositionOwner.h, Common/StartPositionSideRule.h).
             const Int startPosition = StartPositionOwner::parse(originalOwner.str());
             Team* team = nullptr;
             if (startPosition >= 0 && TheTeamFactory->findTeam(originalOwner) == nullptr) {
-                team = startPositionTeam(startPosition);
+                team = startPositionTeam.teamFor(startPosition, *pMapObj->getProperties());
                 if (TestMap* testMap = TheGameEngine != nullptr ? TheGameEngine->getTestMap() : nullptr) {
                     testMap->noteStartPositionObject(team);
                 }

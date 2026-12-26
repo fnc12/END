@@ -5,13 +5,7 @@ namespace end_editor::client {
     ChoiceDropDown::ChoiceDropDown(const std::vector<std::pair<std::string, std::string>>& choices,
                                    std::string_view selected,
                                    Chosen chosen) : chosen(std::move(chosen)) {
-        auto labels = Gtk::StringList::create({});
-        for (const auto& [label, value]: choices) {
-            labels->append(label);
-            this->values.push_back(value);
-        }
-        this->set_model(labels);
-        this->select(selected);
+        this->setChoices(choices, selected);
         this->property_selected().signal_changed().connect([this] {
             if (this->selecting || !this->chosen) {
                 return;
@@ -21,6 +15,20 @@ namespace end_editor::client {
                 this->chosen(this->values.at(index));
             }
         });
+    }
+
+    void ChoiceDropDown::setChoices(const std::vector<std::pair<std::string, std::string>>& choices,
+                                    std::string_view selected) {
+        this->selecting = true;
+        auto labels = Gtk::StringList::create({});
+        this->values.clear();
+        for (const auto& [label, value]: choices) {
+            labels->append(label);
+            this->values.push_back(value);
+        }
+        this->set_model(labels);
+        this->select(selected);
+        this->selecting = false;
     }
 
     void ChoiceDropDown::select(std::string_view value) {

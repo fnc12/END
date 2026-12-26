@@ -331,6 +331,13 @@ namespace end_editor {
         return value && value->integer() ? *value->integer() : 0;
     }
 
+    std::string MapDocument::objectForSide(std::int64_t id) const {
+        const auto* entry = this->find(id);
+        const auto* value = entry ? findDictValue(entry->object.properties, "objectForSide") : nullptr;
+        const auto* text = value ? std::get_if<AsciiText>(&value->data) : nullptr;
+        return text ? text->text : std::string();
+    }
+
     std::int64_t MapDocument::waypointObject(std::int32_t waypointId) const {
         for (const auto& entry: this->entries) {
             if (entry.id == 0 || entry.removed) {

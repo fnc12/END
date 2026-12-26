@@ -152,6 +152,7 @@ namespace end_editor::client {
         this->toggles.append(this->passabilityHelp);
         this->toggles.append(this->showPolygons);
         this->toggles.append(this->polygonsHelp);
+        this->toggles.append(this->sideFilter);
         // Small, and its text cut: while the models load the row must not need more than the window's least width (a
         // GTK window never gets narrower again by itself).
         this->modelProgress.set_size_request(60, -1);
@@ -369,6 +370,7 @@ namespace end_editor::client {
             this->showPane();
             this->inspector.refresh(changeSet);
         }
+        this->sideFilter.refresh(changeSet);
         if (changeSet.any({Change::editor, Change::map, Change::properties, Change::polygons})) {
             this->showingToggles = true;
             this->showPassability.set_active(this->editorModel.mapEditorRow.passabilityShown);

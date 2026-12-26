@@ -435,6 +435,9 @@ namespace end_editor::client {
         std::map<std::int64_t, std::vector<ModelInstance>> byModel;
         std::vector<ModelInstance> markers;
         for (const auto& stored: this->mapScene.objects) {
+            if (stored.hidden) {
+                continue;  // the side filter's (view.side)
+            }
             const auto item = this->displayed(stored);
             if (this->drawsModel(item) && this->models.contains(item.modelId)) {
                 if (!this->showModels) {
@@ -475,6 +478,9 @@ namespace end_editor::client {
     }
 
     bool MapRenderer::isShown(const MapObjectRow& mapObjectRow) {
+        if (mapObjectRow.hidden) {
+            return false;
+        }
         if (this->drawsModel(mapObjectRow)) {
             return this->showModels;
         }
@@ -563,7 +569,7 @@ namespace end_editor::client {
         std::vector<std::pair<float, StartLabel>> placed;
         const auto eye = this->mapCamera.eye();
         for (const auto& stored: this->mapScene.objects) {
-            if (stored.start <= 0) {
+            if (stored.start <= 0 || stored.hidden) {
                 continue;
             }
             const auto item = this->displayed(stored);
@@ -901,7 +907,9 @@ namespace end_editor::client {
         }
         std::map<std::int64_t, const MapObjectRow*> byId;
         for (const auto& object: this->mapScene.objects) {
-            byId.emplace(object.id, &object);
+            if (!object.hidden) {
+                byId.emplace(object.id, &object);
+            }
         }
         std::map<std::string, std::vector<glm::vec3>> byKind;
         for (const auto& link: this->mapScene.links) {

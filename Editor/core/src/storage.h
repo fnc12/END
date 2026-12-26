@@ -447,6 +447,10 @@ namespace end_editor {
         // Its template's Scale and ColorTint on this map (the model is drawn scaled and tinted).
         double scale = 1;
         double tintR = 1, tintG = 1, tintB = 1;
+        // The side it is for (its objectForSide property, "" every side), and whether the view's side filter
+        // (view.side, map_editor's side_shown) hides it: a hidden object is not drawn and not picked.
+        std::string side;
+        bool hidden = false;
     };
 
     // The object's properties dictionary as the map stores it.
@@ -565,6 +569,8 @@ namespace end_editor {
         std::string passabilityMode = "impassable";
         bool passabilityShown = false;
         bool passabilityVisible = false;
+        // view.side: the side whose objects the view shows ("" every side); the others are map_objects' hidden ones.
+        std::string sideShown;
         std::int64_t revision = 0;
     };
 
@@ -1159,7 +1165,9 @@ namespace end_editor {
                                        make_column("scale", &MapObjectRow::scale),
                                        make_column("tint_r", &MapObjectRow::tintR),
                                        make_column("tint_g", &MapObjectRow::tintG),
-                                       make_column("tint_b", &MapObjectRow::tintB)),
+                                       make_column("tint_b", &MapObjectRow::tintB),
+                                       make_column("side", &MapObjectRow::side, default_value("")),
+                                       make_column("hidden", &MapObjectRow::hidden, default_value(false))),
                             make_table("map_object_properties",
                                        make_column("id", &MapPropertyRow::id, primary_key().autoincrement()),
                                        make_column("object_id", &MapPropertyRow::objectId),
@@ -1246,6 +1254,7 @@ namespace end_editor {
                                        make_column("passability_mode", &MapEditorRow::passabilityMode),
                                        make_column("passability_shown", &MapEditorRow::passabilityShown),
                                        make_column("passability_visible", &MapEditorRow::passabilityVisible),
+                                       make_column("side_shown", &MapEditorRow::sideShown, default_value("")),
                                        make_column("revision", &MapEditorRow::revision)),
                             make_table("map_selection",
                                        make_column("id", &MapSelectionRow::id, primary_key().autoincrement()),

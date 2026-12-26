@@ -82,6 +82,8 @@ namespace end_editor {
             // The ramp tool's drag: from the press to where the mouse is (drawn while it is held).
             std::optional<Point> rampStart;
             Point rampEnd;
+            // view.side: the side whose objects the view shows ("" every side), with the objects for every side.
+            std::string sideShown;
 
             // Whether the tool is a height tool (raise, lower, plateau, smooth, ramp).
             bool heightTool() const;
@@ -101,6 +103,10 @@ namespace end_editor {
             // Whether the water areas' outlines are drawn: every polygon trigger is, or the water tool is
             // the current tool (it edits only water areas, like WorldBuilder's WaterTool).
             bool waterAreasVisible() const;
+
+            // Whether the view shows an object whose objectForSide is `objectForSide` ("" for every side): every
+            // object when sideShown is "", otherwise those for sideShown and those for every side.
+            bool showsObjectFor(std::string_view objectForSide) const;
 
             bool operator==(const State&) const = default;
         };
@@ -178,6 +184,7 @@ namespace end_editor {
         bool apply(const commands::SetProperty& edit);
         bool apply(const commands::UnsetProperty& edit);
         bool apply(const commands::LinkWaypoints& edit);
+        bool apply(const commands::ShowSide& edit);
         bool apply(const SetWorldInfo& edit);
         bool apply(const ImportScripts& edit);
         bool apply(const UnsetWorldInfo& edit);
@@ -203,6 +210,8 @@ namespace end_editor {
         bool undoOrRedo(bool undo);
         void select(Ids ids);
         bool selected(std::int64_t id) const;
+        // Whether the object is shown by the view's side filter (view.side).
+        bool shownForSide(std::int64_t id) const;
         void prune();
         bool placeAt(Point at);
         std::vector<Clip> copy(const Ids& ids, std::size_t& skipped) const;

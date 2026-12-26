@@ -18,6 +18,8 @@ namespace end_editor::agent {
         std::string owner;
         int flags = 0;
         int start = 0;
+        std::string side;  // its objectForSide, "" every side
+        bool hidden = false;  // by the view's side filter (view.side)
 
         bool operator==(const MapObject&) const = default;
     };
