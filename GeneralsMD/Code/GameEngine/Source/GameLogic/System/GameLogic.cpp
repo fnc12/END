@@ -133,6 +133,7 @@ int GeneralsXBrowserShouldHoldMatch(void);
 #include "GameLogic/Module/OpenContain.h"
 #include "GameLogic/PartitionManager.h"
 #include "GameLogic/PolygonTrigger.h"
+#include "GameLogic/RandomPlayerTemplates.h"
 #include "GameLogic/ScriptActions.h"
 #include "GameLogic/ScriptConditions.h"
 #include "GameLogic/ScriptEngine.h"
@@ -792,45 +793,6 @@ static void checkForDuplicateColors(GameInfo* game) {
 }
 
 // ------------------------------------------------------------------------------------------------
-// The factions a random pick takes (PlayerTemplate indexes): the playable ones, only the old factions when the game
-// wants them, no locked general.
-// ------------------------------------------------------------------------------------------------
-static std::vector<Int> findRandomPlayerTemplates(const GameInfo& game) {
-    std::vector<Int> startSlots;
-    for (Int i = 0; i < ThePlayerTemplateStore->getPlayerTemplateCount(); ++i) {
-        const PlayerTemplate* ptTest = ThePlayerTemplateStore->getNthPlayerTemplate(i);
-        if (!ptTest || ptTest->getStartingBuilding().isEmpty()) {
-            continue;
-        }
-
-        if (game.oldFactionsOnly() && !ptTest->isOldFaction()) {
-            continue;
-        }
-
-        // Prevent from selecting the disabled Generals.
-        // This is also enforced at GUI setup (GUIUtil.cpp).
-        // @todo: unlock these when something rad happens
-
-        // TheSuperHackers @logic-client-separation helmutbuhler 11/04/2025
-        // TheChallengeGenerals belongs to client, we shouldn't depend on that here.
-        // Guard TheChallengeGenerals null-dereference and ensure FactionBossGeneral is never in the random faction pool to guarantee cross-platform determinism
-        Bool disallowLockedGenerals = TRUE;
-        const GeneralPersona* general =
-            TheChallengeGenerals ? TheChallengeGenerals->getGeneralByTemplateName(ptTest->getName()) : nullptr;
-        Bool startsLocked = general ? !general->isStartingEnabled() : FALSE;
-        if (ptTest->getName().compareNoCase("FactionBossGeneral") == 0) {
-            startsLocked = TRUE;
-        }
-        if (disallowLockedGenerals && startsLocked) {
-            continue;
-        }
-
-        startSlots.push_back(i);
-    }
-    return startSlots;
-}
-
-// ------------------------------------------------------------------------------------------------
 // A random faction is picked among the slot's own by the map's slot rules (gameStartSlotRules; all of them for a map
 // without rules).
 // ------------------------------------------------------------------------------------------------
@@ -842,7 +804,8 @@ static void populateRandomSideAndColor(GameInfo* game, const GameStartSlotRules&
 
 #define MORE_RANDOM
 #ifdef MORE_RANDOM
-    const std::vector<Int> startSlots = findRandomPlayerTemplates(*game);
+    const RandomPlayerTemplates randomPlayerTemplates(*ThePlayerTemplateStore, TheChallengeGenerals);
+    const std::vector<Int> startSlots = randomPlayerTemplates.find(game->oldFactionsOnly());
 #endif
 
     for (i = 0; i < MAX_SLOTS; ++i) {
@@ -1424,9 +1387,10 @@ void GameLogic::tryStartNewGame(Bool loadingSaveGame) {
     const GameStartSlotRules gameStartSlotRules(lobbySlotRules);
     if (TheGameInfo != nullptr && !loadingSaveGame) {
         const LobbySlotsImpl lobbySlots(*TheGameInfo);
-        const std::vector<Int> randomPlayerTemplates = findRandomPlayerTemplates(*TheGameInfo);
+        const RandomPlayerTemplates randomPlayerTemplates(*ThePlayerTemplateStore, TheChallengeGenerals);
         if (const std::optional<std::string> startProblem =
-                gameStartSlotRules.findStartProblem(lobbySlots, randomPlayerTemplates)) {
+                gameStartSlotRules.findStartProblem(lobbySlots,
+                                                    randomPlayerTemplates.find(TheGameInfo->oldFactionsOnly()))) {
             const std::string text =
                 std::format("Error in map '{}': {}", TheGlobalData->m_mapName.str(), *startProblem);
             std::cerr << std::format("[GameStart] ERROR {}\n", text);
