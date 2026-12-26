@@ -104,8 +104,10 @@ namespace end_editor::client {
         // One script's or group's lines with their parts, and its hints.
         ScriptDetail scriptDetail(std::int64_t scriptId);
 
-        // The open map's name, WorldInfo and strings.
+        // The open map's name, WorldInfo, strings and slot rules.
         MapPropertiesData mapProperties();
+        // The open map's slot rules, its victory rule and what is wrong with them.
+        MapSlotRulesData mapSlotRules();
         // The last Apply's serial (map_trigger_apply): it grows with every triggers.set_text answered.
         std::int64_t triggerApplySerial();
 

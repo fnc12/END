@@ -5,6 +5,7 @@
 #include "new_map/new_map_command_parser.h"
 #include "overloaded.h"
 #include "polygons/polygon_trigger_command_parser.h"
+#include "slot_rules/slot_rules_command_parser.h"
 #include "triggers/trigger_command_parser.h"
 #include "heights/height_command_parser.h"
 #include "passability/passability_command_parser.h"
@@ -932,6 +933,13 @@ namespace end_editor::commands {
                 return std::move(*error);
             }
             return Command{std::get<TriggerEdit>(std::move(parsed))};
+        }
+        if (const SlotRulesCommandParser slotRulesCommandParser; slotRulesCommandParser.handles(name)) {
+            auto parsed = slotRulesCommandParser.parse(name, arguments);
+            if (auto* error = std::get_if<Error>(&parsed)) {
+                return std::move(*error);
+            }
+            return Command{std::get<SlotRulesEdit>(std::move(parsed))};
         }
         if (startsWith(name, "map.") || startsWith(name, "edit.") || startsWith(name, "selection.") ||
             startsWith(name, "placement.") || name == "waypoint.link" || name == "note.clear" || name == "view.side") {

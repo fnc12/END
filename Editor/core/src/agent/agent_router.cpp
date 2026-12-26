@@ -8,6 +8,7 @@
 #include "agent/json/layer_json.h"
 #include "agent/json/map_object_json.h"
 #include "agent/json/map_properties_json.h"
+#include "agent/json/map_slot_rules_json.h"
 #include "agent/json/player_json.h"
 #include "agent/json/polygon_trigger_json.h"
 #include "agent/json/script_json.h"
@@ -74,6 +75,11 @@ namespace end_editor::agent {
                 Endpoint{"GET", "/map/players", "", ""},
                 Endpoint{"GET", "/map/layer", "", ""},
                 Endpoint{"GET", "/map/properties", "", ""},
+                Endpoint{"GET",
+                         "/map/slots",
+                         "",
+                         "the map's slot rules and map rules (map.slots.*, map.rules.set) and why the game cannot "
+                         "play them"},
                 Endpoint{"GET", "/map/strings", "", ""},
                 Endpoint{"GET",
                          "/map/terrain",
@@ -290,6 +296,16 @@ namespace end_editor::agent {
         }
         auto json = success();
         json["properties"] = *mapProperties;
+        return jsonReply(200, json);
+    }
+
+    Reply AgentRouter::reply(const GetMapSlotRules&) const {
+        const auto mapSlotRules = this->mapReader.mapSlotRules();
+        if (!mapSlotRules) {
+            return failed(404, "no_map", "no map is open");
+        }
+        auto json = success();
+        json["slot_rules"] = *mapSlotRules;
         return jsonReply(200, json);
     }
 

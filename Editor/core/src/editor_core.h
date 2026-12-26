@@ -20,6 +20,8 @@
 #include "play/trigger_error_line_parser.h"
 #include "storage.h"
 #include "terrain_ini.h"
+#include "slot_rules/commands/slot_rules_edit.h"
+#include "slot_rules/map_slot_rules.h"
 #include "triggers/map_triggers.h"
 
 #include "end_triggers/error.h"
@@ -120,6 +122,9 @@ namespace end_editor {
         struct EditTriggers {  // triggers.*
             TriggerEdit edit;
         };
+        struct EditSlotRules {  // map.slots.*, map.rules.*
+            SlotRulesEdit edit;
+        };
         using Job = std::variant<commands::OpenGame,
                                  commands::OpenModel,
                                  commands::PlayAnimation,
@@ -133,6 +138,7 @@ namespace end_editor {
                                  ListMaps,
                                  EditLayer,
                                  EditTriggers,
+                                 EditSlotRules,
                                  commands::PlayMap,
                                  commands::ReadPlayLog>;
         // Whether a job of one of these kinds is queued.
@@ -160,6 +166,7 @@ namespace end_editor {
         std::string accept(commands::AgentControl&& command);
         std::string accept(commands::LayerEdit&& command);
         std::string accept(TriggerEdit&& command);
+        std::string accept(SlotRulesEdit&& command);
         // The open map, or one queued to open.
         bool hasMap() const;
         // update() without the agent server: runs the next job.
@@ -201,6 +208,7 @@ namespace end_editor {
             std::optional<std::string> stringsText;
             MapSideFiles mapSideFiles;
             std::string triggersText;
+            MapSlotRules mapSlotRules;
         };
         // runOpenMap's work once the bytes are read: parses them and builds the scene, then continueOpenMap.
         void openMapSources(MapSources mapSources);
@@ -253,7 +261,8 @@ namespace end_editor {
                                std::optional<std::string>& iniText,
                                std::optional<std::string>& stringsText,
                                MapSideFiles& mapSideFiles,
-                               std::string& triggersText) const;
+                               std::string& triggersText,
+                               MapSlotRules& mapSlotRules) const;
         // map.play: the open map with its edits to the test copy, then the game started on it.
         void runPlayMap();
         // play.*: a setting of the Play button; "" or an error code (the note says why).
@@ -294,6 +303,15 @@ namespace end_editor {
         // properties_revision. Written when the map opens and after every change of WorldInfo,
         // map.str, the layer or the triggers (what a string is used by), undo and redo, and a save.
         void publishProperties();
+        // The open map's start positions as its objects are now (like mapStartPositions, the map cache's count:
+        // Player_1_Start, Player_2_Start, .. without a gap), 0 without a map.
+        int openMapStartPositions() const;
+        // The open map's slot rules (editor_core_slot_rules.cpp): one map.slots.* or map.rules.* edit, one undo step
+        // of the map's history (the rules are in LayerFiles).
+        void runEditSlotRules(const SlotRulesEdit& edit);
+        // map_slot_rules, map_rules and map_slot_rules_check (what SlotRulesCheck says of them); part of
+        // publishProperties, under its properties_revision.
+        void publishSlotRules();
         std::vector<PolygonPoint> publishedDraft;
         // A refused command: the note right away (send() returns the error code too).
         std::string refuse(const std::string& error, const std::string& note);

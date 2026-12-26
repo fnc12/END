@@ -62,7 +62,8 @@ TEST_CASE("Game folder scan errors") {
 }
 
 TEST_CASE("makeStorage", "[sync_schema]") {
-    // A store an older editor wrote, before map_objects had side and hidden and map_editor had side_shown:
+    // A store an older editor wrote, before map_objects had side and hidden and map_editor had side_shown, and
+    // before the tables of a map's slot rules:
     // sync_schema adds the columns with their defaults and keeps the rows (a NOT NULL column without a
     // default cannot be added, and sqlite_orm would drop the table and make it again, empty).
     TemporaryFolder temporaryFolder("old-store");
@@ -155,6 +156,11 @@ TEST_CASE("makeStorage", "[sync_schema]") {
     const auto results = storage.sync_schema();
     CHECK(results.at("map_objects") == sqlite_orm::sync_schema_result::new_columns_added);
     CHECK(results.at("map_editor") == sqlite_orm::sync_schema_result::new_columns_added);
+    // The tables of a map's slot rules are new: made empty, nothing else changed.
+    CHECK(results.at("map_slot_rules") == sqlite_orm::sync_schema_result::new_table_created);
+    CHECK(results.at("map_rules") == sqlite_orm::sync_schema_result::new_table_created);
+    CHECK(results.at("map_slot_rules_check") == sqlite_orm::sync_schema_result::new_table_created);
+    CHECK(storage.count<end_map::MapSlotRow>() == 0);
     const auto mapObjectRow = storage.get_pointer<MapObjectRow>(7);
     REQUIRE(mapObjectRow != nullptr);
     CHECK(mapObjectRow->templateName == "AmericaBarracks");

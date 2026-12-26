@@ -2,6 +2,7 @@
 
 #include "agent/model/layer.h"
 #include "agent/model/map_properties.h"
+#include "agent/model/map_slot_rules.h"
 #include "agent/model/map_string.h"
 #include "agent/model/map_object.h"
 #include "agent/model/map_object_detail.h"
@@ -43,6 +44,9 @@ namespace end_editor::agent {
 
         // The open map's WorldInfo and its name in the map list; none without a map.
         virtual std::optional<MapProperties> mapProperties() const = 0;
+
+        // The open map's slot rules and map rules, and what is wrong with them; none without a map.
+        virtual std::optional<MapSlotRules> mapSlotRules() const = 0;
 
         // The open map's map.str entries, in file order.
         virtual std::vector<MapString> mapStrings() const = 0;

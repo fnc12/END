@@ -280,6 +280,7 @@ Endpoints (JSON answers; `ok` false with an `error` when refused):
 | `GET /map/objects[?template=<name>]` | the open map's objects (id, template, kind, x, y, z, height, angle in radians, owner, flags, start). |
 | `GET /map/objects/<id>` | one object with its properties (404 when there is none). |
 | `GET /map/layer` | the open map's own objects (layer, fields, weapons, command set buttons), its map.ini and map.str text, the notes. |
+| `GET /map/slots` | the open map's slot rules: `slot_rules` with its `slots` (position, controller, controller_locked, factions, faction_hidden, difficulty, difficulty_locked, start_positions, teams, starting_objects, as in the END map's map_slots), its `rules` (key, value: `victory` = `triggers`; no row is victory by the engine) and `problem` (why the game cannot play them, "" when it can; map.save refuses the map while it is not ""). Made with `map.slots.*` and `map.rules.set` ("Slot rules"). 404 without a map. |
 | `GET /map/properties` | the open map's name in the game's map list: `map_name` (WorldInfo's mapName, a string label), `list_name` (what the list shows), `list_name_source` (`map.str`, `game`, `missing`, `file`), `start_positions`, `purple`, and every `world_info` value (key, type, value). 404 without a map. |
 | `GET /map/strings` | the open map's map.str entries in file order: label, text, `game_label` (the game's string table has it too, and wins), `used_by`. |
 | `GET /map/terrain` | the open map's terrain model (step 14): `height_map_version`, `blend_tile_version` (as read), `width`, `height` (samples, the border included), `border`, `boundaries` (playable areas in cells, the game uses the first), `lowest_height` / `highest_height` (world units), the table counts (`bitmap_tile_count`, `blend_tile_count`, `cliff_info_count`, `edge_tile_count`), `repaired_indices` (per-cell indices out of range, read as 0 like the engine), `texture_classes` / `edge_texture_classes` (Terrain.ini name, `first_tile`, `num_tiles`, `width`, `cells` whose base texture it is), `passability` (`stored_cliff_cells`: impassable bits, what the game uses; `rule_cliff_cells`: cliffs by the engine's rule from heights; `painted_cells`: where the two differ). 404 without a map. |
@@ -1312,6 +1313,23 @@ again, a label that is not there. Store: `map_strings` (each entry, `game_label`
 has the label, so the game shows its text instead, `used_by`: the map name, an object's DisplayName, a trigger's
 `label()`).
 
+**Slot rules** (26/12/2026). What the skirmish and network lobbies let players choose on the map, slot by slot,
+and who decides victory: the END map's `map_slots` and `map_rules` (`Core/Libraries/Source/EndMap`, format version
+3), shown in Map Properties' Slots section. `map.slots.add` adds a slot any player may take, `map.slots.delete\t<position>`
+removes one (the slots after it move up), `map.slots.set\t<position>\t<column>\t<value>` changes one column
+(`controller` human, computer, map or any, `controller_locked`, `factions`, `faction_hidden`, `difficulty`,
+`difficulty_locked`, `start_positions`, `teams`, `starting_objects`; flags are 1 or 0), `map.slots.clear` removes
+them all, `map.slots.template\ttrigger_armies` puts in the template of armies on triggers and one human (slot 0 a
+locked human with a hidden faction, no start position and team 1 or 2; slots 1 and 2 computers the map's triggers
+drive, at start 1 or 2, team 1 and team 2; no starting objects; victory by the triggers; it needs two start
+positions), `map.rules.set\tvictory\t<engine|triggers>` sets the map's victory rule (engine removes the row). One
+undo step each. A column's value is checked when the command is read; whether the game can play the rules is
+checked after each edit (the END map's `SlotRulesChecker`, then the map's start positions: no more slots that take
+a start position than the map has, none past its last), and an edit that leaves them unplayable is kept, because
+the next edit may make them right: `map_slot_rules_check.problem` says why, and map.save (and Play) refuse the
+map with it. Store: `map_slot_rules`, `map_rules`, `map_slot_rules_check`, with the map's properties. An .endmap
+opened keeps its rules through Save.
+
 **Importing scripts** (06/12/2026). `scripts.import\t<file.scb>[\t<player>]` is WorldBuilder's Script dialog Import
 (`ScriptDialog::OnLoad`): a script file (.scb, as WorldBuilder exports one: PlayerScriptsList, ScriptsPlayers,
 ObjectsList, PolygonTriggers, ScriptTeams, WaypointsList) added to the open map, one undo step. Each script list of
@@ -2005,6 +2023,7 @@ Every user-facing feature and what checks it. Keep this table when adding a feat
 | Start positions as owners (teamStart<N>) | bar and inspector pop-ups | core (Map players: a multiplayer map's start positions…, Flow: a multiplayer map's start positions own objects…), maps (--edit-maps: one object owned by teamStart1 per multiplayer map), game (Catch2 StartPositionOwner; -headless start_owned_* counts), ui ("the Owner pop-up lists the start positions", "the inspector's Owner pop-up chose Start 1", "it is Start 1's") |
 | Start labels and colors: "Start N" over each start waypoint, start N's color on its label, waypoint and objects; the inspector's Start position | open a multiplayer map; Markers checkbox; click a start waypoint | core (Start positions: waypoint and team names, and one color each; Flow: a multiplayer map's start positions own objects… (colors); Flow: a start waypoint renamed or moved…), ui ("the map's start waypoints … named Player_N_Start", "each start position has its own color", "the map framed / after a pan / a turn / a zoom: … start labels, each at its waypoint's projected point", "each label is drawn in its start's color", "… behind the camera: … none for the waypoint behind the camera", "Markers off: no start labels …, their pixels gone", "a click on Player_1_Start: the inspector shows \"Start 1\"", "Start 1's object is drawn in Start 1's color") |
 | Objects for one side (objectForSide) and the side filter | inspector's For side pop-up; the Side pop-up under the map | core (MapDocument [objectForSide], MapEditor::State [showsObjectFor], Flow: objects for a side (objectForSide) and the view's side filter (view.side), the commands, the agent JSON), game (Catch2 StartPositionSideRule; `scripts/qa/maps/run-object-for-side-test-macos.sh`: an editor-made map with three variants of a base, each side gets only its own) |
+| Slot rules and the template of armies on triggers and one human | Map Properties' Slots section | core (SlotRulesCommandParser, SlotRulesEditor, SlotRulesTemplate, SlotStartPositionCheck, SlotRulesCheck; Map slot rules: the template, one undo step per edit, refused by Save…; saved into the .endmap, opened again…; the agent JSON, router and a loopback round trip of `GET /map/slots`) |
 | Placement owner | bar pop-up | core (Map players, placement.owner), ui ("the placement bar's Owner pop-up chose …", "owned by the chosen team") |
 | Placement angle | bar stepper | core, ui ("the bar's angle stepper is clicked up", "and down again") |
 | Move the selection | drag a selected object | core (Flow: a drag on the selection moves it), maps, ui ("the drag moved both by the same offset", "on the ground there") |
