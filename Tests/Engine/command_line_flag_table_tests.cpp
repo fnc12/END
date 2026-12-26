@@ -48,7 +48,7 @@ namespace {
         arguments.next();
     }
 
-    constexpr std::array<CommandLineParam, 3> parameters{{
+    constexpr std::array<CommandLineFlag, 3> flags{{
         {"-nothing", readNothing},
         {"-one", readOne},
         {"-two", readTwo},
@@ -58,7 +58,7 @@ namespace {
 TEST_CASE("CommandLineFlagTable", "[parse]") {
     std::vector<std::string> texts = {"-flag", "a", "b", "c"};
     const std::vector<char*> pointers = argumentPointers(texts);
-    CommandLineFlagTable commandLineFlagTable(parameters);
+    CommandLineFlagTable commandLineFlagTable(flags);
     CommandLineArguments arguments(pointers, 0);
 
     SECTION("a flag of the table: its handler reads") {

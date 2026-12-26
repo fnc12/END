@@ -23,12 +23,11 @@
 class CommandLineArguments;
 
 // A handler reads the arguments after its flag (CommandLineArguments): what it read is what the flag consumed.
-// A named alias without abbreviations.
-using ParameterParser = void (*)(CommandLineArguments& arguments);
+using CommandLineFlagHandler = void (*)(CommandLineArguments& arguments);
 
-struct CommandLineParam {
+// A flag of a table (CommandLineFlagTable) with the free function that handles it.
+struct CommandLineFlag {
     // A std::string_view, not a char pointer (each is a string literal).
     std::string_view name;
-    // No abbreviation: parser, not func.
-    ParameterParser parser;
+    CommandLineFlagHandler handler = nullptr;
 };

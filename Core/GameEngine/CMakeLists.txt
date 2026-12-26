@@ -27,7 +27,7 @@ set(GAMEENGINE_SRC
     Include/Common/CommandLineFlags.h
     Include/Common/CommandLineFlagTable.h
     Include/Common/CommandLineMemberFlag.h
-    Include/Common/CommandLineParam.h
+    Include/Common/CommandLineFlag.h
     Include/Common/CommandLineParser.h
     Include/Common/crc.h
     Include/Common/CRCDebug.h

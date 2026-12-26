@@ -22,12 +22,12 @@
 
 #include "Common/CommandLineFlagName.h"
 
-CommandLineFlagTable::CommandLineFlagTable(std::span<const CommandLineParam> parameters) : parameters(parameters) {}
+CommandLineFlagTable::CommandLineFlagTable(std::span<const CommandLineFlag> flags) : flags(flags) {}
 
 bool CommandLineFlagTable::parse(std::string_view flag, CommandLineArguments& arguments) {
-    for (const CommandLineParam& parameter: this->parameters) {
-        if (CommandLineFlagName::matches(flag, parameter.name)) {
-            parameter.parser(arguments);
+    for (const CommandLineFlag& tableFlag: this->flags) {
+        if (CommandLineFlagName::matches(flag, tableFlag.name)) {
+            tableFlag.handler(arguments);
             return true;
         }
     }

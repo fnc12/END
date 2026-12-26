@@ -19,7 +19,7 @@
 #pragma once
 
 #include "Common/CommandLineFlags.h"
-#include "Common/CommandLineParam.h"
+#include "Common/CommandLineFlag.h"
 
 #include <span>
 #include <string_view>
@@ -27,11 +27,11 @@
 // A table of flags, each with a free function that handles it (EA's flags of CommandLine.cpp).
 class CommandLineFlagTable : public CommandLineFlags {
   public:
-    explicit CommandLineFlagTable(std::span<const CommandLineParam> parameters);
+    explicit CommandLineFlagTable(std::span<const CommandLineFlag> flags);
 
     // The first flag of the table with the name, its case aside.
     bool parse(std::string_view flag, CommandLineArguments& arguments) override;
 
   private:
-    std::span<const CommandLineParam> parameters{};
+    std::span<const CommandLineFlag> flags{};
 };

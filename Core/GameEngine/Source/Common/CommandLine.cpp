@@ -36,7 +36,7 @@
 #include "Common/CommandLineArguments.h"
 #include "Common/CommandLineFlagTable.h"
 #include "Common/CampaignTestCommandLineFlags.h"
-#include "Common/CommandLineParam.h"
+#include "Common/CommandLineFlag.h"
 #include "Common/CommandLineParser.h"
 #include "Common/LanTestCommandLineFlags.h"
 #include "Common/TestMapCommandLineFlags.h"
@@ -46,7 +46,6 @@
 #include "Common/ReplaySimulation.h"
 #include "Common/LanNamesCheck.h"
 #include "Common/MapListReport.h"
-#include "Common/BotRoomConfiguration.h"
 #include "Common/LanTest.h"
 #include "Common/UpdateCheck.h"
 #include "GameNetwork/OnlineRelay.h"
@@ -1001,8 +1000,7 @@ void parseLanNamesCheck(CommandLineArguments& arguments) {
 // Initial Params are parsed before Windows Creation.
 // Note that except for TheGlobalData, no other global objects exist yet when these are parsed.
 // std::array instead of a C array (std::to_array counts the entries).
-// parametersForStartup and parametersForEngineInit, not params...: no abbreviations.
-static const auto parametersForStartup = std::to_array<CommandLineParam>({
+static const auto flagsForStartup = std::to_array<CommandLineFlag>({
     // Force loose files on disk to override mod archives (#397)
     {"-looseWins", parseLooseWins},
     // The END relay server (GameNetwork/OnlineRelay.h)
@@ -1108,13 +1106,13 @@ static void exportLauncherFolderArguments() {
 // Parsed on its own, before GameData.ini is loaded, so the mod's archives are mounted
 // in time for its GameData.ini to override the retail one.
 // std::array instead of a C array.
-static const std::array<CommandLineParam, 1> paramsForModInit = {{
+static const std::array<CommandLineFlag, 1> flagsForModInit = {{
     {"-mod", parseMod},
 }};
 
 // These Params are parsed during Engine Init after GameData.ini is loaded
 // std::array instead of a C array (std::to_array counts the entries).
-static const auto parametersForEngineInit = std::to_array<CommandLineParam>({
+static const auto flagsForEngineInit = std::to_array<CommandLineFlag>({
     {"-nologo", parseNoLogo},  // TheSuperHackers @tweak Is now available in Release builds.
     {"-noshellmap", parseNoShellMap},
     {"-noShellAnim", parseNoWindowAnimation},  // TheSuperHackers @tweak Is now available in Release builds.
@@ -1340,7 +1338,7 @@ void CommandLine::parseCommandLineForStartup() {
     }
     TheWritableGlobalData->m_commandLineData.m_hasParsedCommandLineForStartup = true;
 
-    CommandLineFlagTable startupFlags(parametersForStartup);
+    CommandLineFlagTable startupFlags(flagsForStartup);
     TestMapCommandLineFlags testMapCommandLineFlags(*TheWritableGlobalData);
     LanTestCommandLineFlags lanTestCommandLineFlags(TheLanTest.settings, *TheWritableGlobalData);
     CampaignTestCommandLineFlags campaignTestCommandLineFlags(TheCampaignTest.settings, *TheWritableGlobalData);
@@ -1364,7 +1362,7 @@ void CommandLine::parseCommandLineForModInit() {
     DEBUG_ASSERTCRASH(!TheGlobalData->m_commandLineData.m_hasParsedCommandLineForEngineInit,
                       ("parseCommandLineForModInit is expected to be called before parseCommandLineForEngineInit\n"));
 
-    CommandLineFlagTable modInitFlags(paramsForModInit);
+    CommandLineFlagTable modInitFlags(flagsForModInit);
     parseCommandLine({modInitFlags}, TheWritableGlobalData->m_commandLineData.m_parsedArguments);
 }
 
@@ -1377,7 +1375,7 @@ void CommandLine::parseCommandLineForEngineInit() {
                       ("parseCommandLineForEngineInit is expected to be called once only\n"));
     TheWritableGlobalData->m_commandLineData.m_hasParsedCommandLineForEngineInit = true;
 
-    CommandLineFlagTable engineInitFlags(parametersForEngineInit);
+    CommandLineFlagTable engineInitFlags(flagsForEngineInit);
     parseCommandLine({engineInitFlags}, TheWritableGlobalData->m_commandLineData.m_parsedArguments);
 
     // Headless runs and test harnesses are silent. GameData.ini (AudioOn = Yes)
