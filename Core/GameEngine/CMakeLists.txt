@@ -145,6 +145,7 @@ set(GAMEENGINE_SRC
     Include/Common/TestMapImpl.h
     Include/Common/TestMapFirstMap.h
     Include/Common/TestMapSettings.h
+    Include/Common/TestMapCommandLineFlags.h
     Include/Common/EndMapReport.h
     Include/Common/TestMapAgentChannel.h
     Include/Common/TestMapAgentOrder.h
@@ -875,6 +876,7 @@ set(GAMEENGINE_SRC
     Source/Common/MapListReport.cpp
     Source/Common/LanTest.cpp
     Source/Common/TestMap.cpp
+    Source/Common/TestMapCommandLineFlags.cpp
     Source/Common/TestMapFirstMap.cpp
     Source/Common/EndMapReport.cpp
     Source/Common/TestMapAgentChannel.cpp

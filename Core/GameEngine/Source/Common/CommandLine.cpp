@@ -36,6 +36,7 @@
 #include "Common/CommandLineArguments.h"
 #include "Common/CommandLineFlagTable.h"
 #include "Common/CommandLineParam.h"
+#include "Common/TestMapCommandLineFlags.h"
 #include "Common/CRCDebug.h"
 #include "Common/FrameHitchLog.h"
 #include "Common/LocalFileSystem.h"
@@ -880,43 +881,6 @@ void parseLooseWins(CommandLineArguments& arguments) {
     }
 }
 
-// -testMap and its options: start a map straight from the
-// command line (see Common/TestMap.h). Parsed at startup: a test run may start while the game
-// already runs, so it is a second instance.
-void parseTestMap(CommandLineArguments& arguments) {
-    if (arguments.readText(TheWritableGlobalData->m_commandLineData.testMapSettings.map)) {
-        TheWritableGlobalData->m_shellMapOn = FALSE;
-        TheWritableGlobalData->m_playIntro = FALSE;
-        TheWritableGlobalData->m_playSizzle = FALSE;
-        rts::ClientInstance::setMultiInstance(TRUE);
-    }
-}
-
-void parseTestMapFaction(CommandLineArguments& arguments) {
-    arguments.readText(TheWritableGlobalData->m_commandLineData.testMapSettings.faction);
-}
-
-void parseTestMapAI(CommandLineArguments& arguments) {
-    arguments.readInteger(TheWritableGlobalData->m_commandLineData.testMapSettings.aiCount);
-}
-
-void parseTestMapStart(CommandLineArguments& arguments) {
-    arguments.readInteger(TheWritableGlobalData->m_commandLineData.testMapSettings.startPosition);
-}
-
-void parseTestMapColor(CommandLineArguments& arguments) {
-    arguments.readInteger(TheWritableGlobalData->m_commandLineData.testMapSettings.color);
-}
-
-void parseTestMapSeed(CommandLineArguments& arguments) {
-    arguments.readInteger(TheWritableGlobalData->m_commandLineData.testMapSettings.seed);
-}
-
-// -testMapObject <template> (Common/TestMap.h)
-void parseTestMapObject(CommandLineArguments& arguments) {
-    arguments.readText(TheWritableGlobalData->m_commandLineData.testMapSettings.reportObject);
-}
-
 // -replaySaveFrame <frame> (Common/ReplaySimulation.h)
 void parseReplaySaveFrame(CommandLineArguments& arguments) {
     if (const std::optional<Int> frame = arguments.nextInteger()) {
@@ -963,31 +927,6 @@ void parseLogicProfile(CommandLineArguments& arguments) {
     TheLogicFrameProfiler.start(16.0);  // no number: 16 ms, one frame at 60 fps
 }
 
-// -testMapCells <x,y;x,y;...> (Common/TestMap.h)
-void parseTestMapCells(CommandLineArguments& arguments) {
-    arguments.readText(TheWritableGlobalData->m_commandLineData.testMapSettings.cells);
-}
-
-// -testMapListObjects <template;template;...> (Common/TestMap.h)
-void parseTestMapListObjects(CommandLineArguments& arguments) {
-    arguments.readText(TheWritableGlobalData->m_commandLineData.testMapSettings.listObjects);
-}
-
-// -testMapRallyPoint <name,x,y,frame> (Common/TestMap.h)
-void parseTestMapRallyPoint(CommandLineArguments& arguments) {
-    arguments.readText(TheWritableGlobalData->m_commandLineData.testMapSettings.rallyPoint);
-}
-
-// -testMapBuild <name,button,frame;...> (Common/TestMap.h)
-void parseTestMapBuild(CommandLineArguments& arguments) {
-    arguments.readText(TheWritableGlobalData->m_commandLineData.testMapSettings.build);
-}
-
-// -testMapLookAt <name,frame;...> (Common/TestMap.h)
-void parseTestMapLookAt(CommandLineArguments& arguments) {
-    arguments.readText(TheWritableGlobalData->m_commandLineData.testMapSettings.lookAt);
-}
-
 // -onlineServer <url>: the END relay server of the Online button
 // (GameNetwork/OnlineRelay.h), e.g. ws://127.0.0.1:8790/relay for a test server.
 void parseOnlineServer(CommandLineArguments& arguments) {
@@ -1014,140 +953,6 @@ void parseUpdateCheckDevBuild(CommandLineArguments& arguments) {
     TheUpdateCheck.allowDevelopmentBuild();
 }
 
-// -testMapAIFaction, -testMapAIStart, -testMapAITeam, -testMapAIDifficulty, -testMapAttack, -testMapAttackGround and
-// -testMapShots (Common/TestMap.h): each takes one argument, kept as written.
-void parseTestMapAIFaction(CommandLineArguments& arguments) {
-    arguments.readText(TheWritableGlobalData->m_commandLineData.testMapSettings.aiFactions);
-}
-
-void parseTestMapAIStart(CommandLineArguments& arguments) {
-    arguments.readText(TheWritableGlobalData->m_commandLineData.testMapSettings.aiStarts);
-}
-
-void parseTestMapAITeam(CommandLineArguments& arguments) {
-    arguments.readText(TheWritableGlobalData->m_commandLineData.testMapSettings.aiTeams);
-}
-
-void parseTestMapAIDifficulty(CommandLineArguments& arguments) {
-    arguments.readText(TheWritableGlobalData->m_commandLineData.testMapSettings.aiDifficulty);
-}
-
-void parseTestMapAttack(CommandLineArguments& arguments) {
-    arguments.readText(TheWritableGlobalData->m_commandLineData.testMapSettings.attack);
-}
-
-void parseTestMapAttackGround(CommandLineArguments& arguments) {
-    arguments.readText(TheWritableGlobalData->m_commandLineData.testMapSettings.attackGround);
-}
-
-void parseTestMapShots(CommandLineArguments& arguments) {
-    arguments.readText(TheWritableGlobalData->m_commandLineData.testMapSettings.shots);
-}
-
-// -testMapProjectiles <template;...> (Common/TestMap.h).
-void parseTestMapProjectiles(CommandLineArguments& arguments) {
-    arguments.readText(TheWritableGlobalData->m_commandLineData.testMapSettings.projectiles);
-}
-
-// -testMapFirstMap <map> (Common/TestMap.h).
-void parseTestMapFirstMap(CommandLineArguments& arguments) {
-    arguments.readText(TheWritableGlobalData->m_commandLineData.testMapSettings.firstMap);
-}
-
-// -testMapTrackObjects <frames> (Common/TestMap.h).
-void parseTestMapTrackObjects(CommandLineArguments& arguments) {
-    arguments.readInteger(TheWritableGlobalData->m_commandLineData.testMapSettings.trackObjectsFrames);
-}
-
-// -testMapCrcLog <first>-<last> and -testMapCrcTrace <frame> (Common/TestMap.h).
-void parseTestMapCrcLog(CommandLineArguments& arguments) {
-    arguments.readText(TheWritableGlobalData->m_commandLineData.testMapSettings.crcLog);
-}
-
-void parseTestMapCrcTrace(CommandLineArguments& arguments) {
-    arguments.readInteger(TheWritableGlobalData->m_commandLineData.testMapSettings.crcTraceFrame);
-}
-
-// -testMapSelect, -testMapMove, -testMapAudioLog (Common/TestMap.h).
-void parseTestMapSelect(CommandLineArguments& arguments) {
-    arguments.readText(TheWritableGlobalData->m_commandLineData.testMapSettings.select);
-}
-
-void parseTestMapMove(CommandLineArguments& arguments) {
-    arguments.readText(TheWritableGlobalData->m_commandLineData.testMapSettings.move);
-}
-
-void parseTestMapAgent(CommandLineArguments& arguments) {
-    arguments.readInteger(TheWritableGlobalData->m_commandLineData.testMapSettings.agentFrames);
-}
-
-void parseTestMapAgentCounters(CommandLineArguments& arguments) {
-    arguments.readText(TheWritableGlobalData->m_commandLineData.testMapSettings.agentCounters);
-}
-
-void parseTestMapAudioLog(CommandLineArguments& arguments) {
-    TheWritableGlobalData->m_commandLineData.testMapSettings.audioLog = TRUE;
-}
-
-// -testMapKill <name,DEATH_TYPE,frame;...> (Common/TestMap.h)
-void parseTestMapKill(CommandLineArguments& arguments) {
-    arguments.readText(TheWritableGlobalData->m_commandLineData.testMapSettings.kill);
-}
-
-// -testMapFollow <frame;...> (Common/TestMap.h)
-void parseTestMapFollow(CommandLineArguments& arguments) {
-    arguments.readText(TheWritableGlobalData->m_commandLineData.testMapSettings.follow);
-}
-
-// -testMapTeam <n> (Common/TestMap.h)
-void parseTestMapTeam(CommandLineArguments& arguments) {
-    arguments.readText(TheWritableGlobalData->m_commandLineData.testMapSettings.team);
-}
-
-// -testMapResult and -testMapDeathLog (Common/TestMap.h)
-void parseTestMapResult(CommandLineArguments& arguments) {
-    TheWritableGlobalData->m_commandLineData.testMapSettings.result = TRUE;
-}
-
-void parseTestMapDeathLog(CommandLineArguments& arguments) {
-    TheWritableGlobalData->m_commandLineData.testMapSettings.deathLog = TRUE;
-}
-
-// -testMapCameraAt <x,y,frame[,zoom];...> (Common/TestMap.h)
-void parseTestMapCameraAt(CommandLineArguments& arguments) {
-    arguments.readText(TheWritableGlobalData->m_commandLineData.testMapSettings.cameraAt);
-}
-
-// -testMapRoads: the drawn road segments (Common/TestMap.h).
-void parseTestMapRoads(CommandLineArguments& arguments) {
-    TheWritableGlobalData->m_commandLineData.testMapSettings.roads = TRUE;
-}
-
-// -testMapMusicScripts: the music scripts after the run (Common/TestMap.h).
-void parseTestMapMusicScripts(CommandLineArguments& arguments) {
-    TheWritableGlobalData->m_commandLineData.testMapSettings.musicScripts = TRUE;
-}
-
-// -testMapThen <map> (Common/TestMap.h).
-void parseTestMapThen(CommandLineArguments& arguments) {
-    arguments.readText(TheWritableGlobalData->m_commandLineData.testMapSettings.thenMap);
-}
-
-// -testMapAnimations <skeleton.clip;...> (Common/TestMap.h).
-void parseTestMapAnimations(CommandLineArguments& arguments) {
-    arguments.readText(TheWritableGlobalData->m_commandLineData.testMapSettings.animations);
-}
-
-// -testMapRealTime: headless frames at the game's speed (Common/TestMap.h).
-void parseTestMapRealTime(CommandLineArguments& arguments) {
-    TheWritableGlobalData->m_commandLineData.testMapSettings.realTime = TRUE;
-}
-
-// -testMapSaveFrame <frame> (Common/TestMap.h)
-void parseTestMapSaveFrame(CommandLineArguments& arguments) {
-    arguments.readInteger(TheWritableGlobalData->m_commandLineData.testMapSettings.saveFrame);
-}
-
 // -shellClicks "<window>,<seconds>;..." (GameClient/ShellClicks.h)
 void parseShellClicks(CommandLineArguments& arguments) {
     if (const std::optional<std::string_view> clicks = arguments.next()) {
@@ -1158,15 +963,6 @@ void parseShellClicks(CommandLineArguments& arguments) {
         // A scripted run: no update check unless -updateCheckUrl names one.
         TheUpdateCheck.markScriptedRun();
     }
-}
-
-// -testMapLoadFile <save> (Common/TestMap.h)
-void parseTestMapLoadFile(CommandLineArguments& arguments) {
-    arguments.readText(TheWritableGlobalData->m_commandLineData.testMapSettings.loadFile);
-}
-
-void parseTestMapFrames(CommandLineArguments& arguments) {
-    arguments.readInteger(TheWritableGlobalData->m_commandLineData.testMapSettings.frames);
 }
 
 // -frameHitchLog [milliseconds]: write every frame longer than that (default 50)
@@ -1415,51 +1211,7 @@ static const auto parametersForStartup = std::to_array<CommandLineParam>({
     // The user data folder (the endrts:// command passes it: MapLinkStartCommand).
     {"-userDataDir", parseUserDataDirectory},
 
-    // Start a map at once, as a skirmish or a mission (Common/TestMap.h)
-    {"-testMap", parseTestMap},
-    {"-testMapFaction", parseTestMapFaction},
-    {"-testMapAI", parseTestMapAI},
-    {"-testMapAIDifficulty", parseTestMapAIDifficulty},
-    {"-testMapStart", parseTestMapStart},
-    {"-testMapColor", parseTestMapColor},
-    {"-testMapFrames", parseTestMapFrames},
-    {"-testMapSeed", parseTestMapSeed},
-    {"-testMapObject", parseTestMapObject},
-    {"-testMapSaveFrame", parseTestMapSaveFrame},
-    {"-testMapLoadFile", parseTestMapLoadFile},
     {"-shellClicks", parseShellClicks},
-    {"-testMapCells", parseTestMapCells},
-    {"-testMapListObjects", parseTestMapListObjects},
-    {"-testMapRallyPoint", parseTestMapRallyPoint},
-    {"-testMapBuild", parseTestMapBuild},
-    {"-testMapLookAt", parseTestMapLookAt},
-    {"-testMapCameraAt", parseTestMapCameraAt},
-    {"-testMapRoads", parseTestMapRoads},
-    {"-testMapAIFaction", parseTestMapAIFaction},
-    {"-testMapAIStart", parseTestMapAIStart},
-    {"-testMapAITeam", parseTestMapAITeam},
-    {"-testMapAttack", parseTestMapAttack},
-    {"-testMapAttackGround", parseTestMapAttackGround},
-    {"-testMapShots", parseTestMapShots},
-    {"-testMapProjectiles", parseTestMapProjectiles},
-    {"-testMapFirstMap", parseTestMapFirstMap},
-    {"-testMapTrackObjects", parseTestMapTrackObjects},
-    {"-testMapRealTime", parseTestMapRealTime},
-    {"-testMapMusicScripts", parseTestMapMusicScripts},
-    {"-testMapAnimations", parseTestMapAnimations},
-    {"-testMapThen", parseTestMapThen},
-    {"-testMapSelect", parseTestMapSelect},
-    {"-testMapMove", parseTestMapMove},
-    {"-testMapAgent", parseTestMapAgent},
-    {"-testMapAgentCounters", parseTestMapAgentCounters},
-    {"-testMapAudioLog", parseTestMapAudioLog},
-    {"-testMapKill", parseTestMapKill},
-    {"-testMapTeam", parseTestMapTeam},
-    {"-testMapResult", parseTestMapResult},
-    {"-testMapDeathLog", parseTestMapDeathLog},
-    {"-testMapFollow", parseTestMapFollow},
-    {"-testMapCrcLog", parseTestMapCrcLog},
-    {"-testMapCrcTrace", parseTestMapCrcTrace},
     {"-frameHitchLog", parseFrameHitchLog},
 
     // A LAN game without a window, for tests (Common/LanTest.h)
@@ -1815,7 +1567,8 @@ void CommandLine::parseCommandLineForStartup() {
     TheWritableGlobalData->m_commandLineData.m_hasParsedCommandLineForStartup = true;
 
     CommandLineFlagTable startupFlags(parametersForStartup);
-    parseCommandLine({startupFlags}, TheWritableGlobalData->m_commandLineData.m_parsedArguments);
+    CommandLineFlagTable testMapFlags(testMapParametersForStartup());
+    parseCommandLine({startupFlags, testMapFlags}, TheWritableGlobalData->m_commandLineData.m_parsedArguments);
 
     // Restrict default executable working directory fallback to Windows
     // On POSIX/Linux/Flatpak, binaries reside in system paths (/app/bin) while game assets reside in CWD/data dirs.
