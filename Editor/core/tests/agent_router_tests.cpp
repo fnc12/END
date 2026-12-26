@@ -357,7 +357,7 @@ TEST_CASE("Agent router: reads answered from the readers, wrapped in ok") {
     auto body = bodyOf(reply);
     CHECK(body.at("ok") == true);
     CHECK(body.at("server") == "END Editor agent server");
-    CHECK(body.at("endpoints").size() == 27);
+    CHECK(body.at("endpoints").size() == 28);
     CHECK(body.at("endpoints").at(0).at("path") == "/command");
     CHECK(body.at("endpoints").at(2).dump() == R"({"method":"GET","path":"/state"})");
 

@@ -206,7 +206,8 @@ TEST_CASE("Agent JSON: the map's layer") {
 TEST_CASE("Agent JSON: the map's slot rules") {
     CHECK(shapeOf(MapSlotRules{}) == R"({"slots":[],"rules":[],"problem":""})");
     MapSlotRules mapSlotRules;
-    mapSlotRules.slots = {MapSlot{1, "map", true, "FactionChina;FactionGLA", false, "medium", true, "1;2", "2", "none"}};
+    mapSlotRules.slots = {
+        MapSlot{1, "map", true, "FactionChina;FactionGLA", false, "medium", true, "1;2", "2", "none"}};
     mapSlotRules.rules = {MapRule{"victory", "triggers"}};
     mapSlotRules.problem = "map_slots: no slot a human may take";
     CHECK(shapeOf(mapSlotRules) ==

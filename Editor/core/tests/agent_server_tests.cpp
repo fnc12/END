@@ -634,16 +634,17 @@ TEST_CASE("Agent server: a map's slot rules over loopback, made with commands an
     client.request("GET", "/map/slots");
     response = client.await(core);
     CHECK(response.status == 200);
-    CHECK(response.has(R"({"position":2,"controller":"map","controller_locked":true,)"
-                       R"("factions":"FactionAmerica;FactionChina;FactionGLA","faction_hidden":false,"difficulty":"hard",)"
-                       R"("difficulty_locked":false,"start_positions":"1;2","teams":"2","starting_objects":"none"})"));
+    CHECK(response.has(
+        R"({"position":2,"controller":"map","controller_locked":true,)"
+        R"("factions":"FactionAmerica;FactionChina;FactionGLA","faction_hidden":false,"difficulty":"hard",)"
+        R"("difficulty_locked":false,"start_positions":"1;2","teams":"2","starting_objects":"none"})"));
     CHECK(response.has(R"("rules":[{"key":"victory","value":"triggers"}],"problem":""})"));
 
     // A rule the map cannot play: kept, and the answer says why.
     client.request("POST", "/command", "map.slots.set\t0\tcontroller\tcomputer");
     CHECK(client.await(core).status == 200);
     client.request("GET", "/map/slots");
-    CHECK(client.await(core).has(R"("problem":"map_slots: slot 0 is the host's, so a human must be able to take it")"));
+    CHECK(client.await(core).has(R"("problem":"map_slots: no slot a human may take")"));
 
     // One that is not read: a 400 with the parser's code.
     client.request("POST", "/command", "map.slots.set\t0\tcontroller\trobot");

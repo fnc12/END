@@ -45,8 +45,7 @@ namespace {
             gameTemporaryFolder(name), savedTemporaryFolder(name + "-saved") {
             this->folder = this->gameTemporaryFolder.path();
             this->saved = this->savedTemporaryFolder.path();
-            writeBig(this->folder / "MapsZH.big",
-                     {{"Maps\\Test Map\\Test Map.map", refPack(testMap(startPositions))}});
+            writeBig(this->folder / "MapsZH.big", {{"Maps\\Test Map\\Test Map.map", refPack(testMap(startPositions))}});
             writeBig(this->folder / "INIZH.big",
                      {{"Data\\INI\\Object\\Test.ini", "Object TestTank\n  Side = America\n  KindOf = VEHICLE\nEnd\n"},
                       {"Data\\INI\\Default\\Object.ini",
@@ -139,11 +138,10 @@ TEST_CASE("Map slot rules: the template, one undo step per edit, refused by Save
     // checker's words.
     flow.send("map.slots.set\t0\tcontroller\tmap");
     CHECK(flow.slots().at(0).controller == "map");
-    CHECK(flow.problem() == "map_slots: slot 0 is the host's, so a human must be able to take it");
+    CHECK(flow.problem() == "map_slots: no slot a human may take");
     const auto refusedSave = flow.saved / "refused.endmap";
     CHECK(flow.refused("map.save\t" + argument(refusedSave)) ==
-          "error: not saved, the slot rules cannot be played: map_slots: slot 0 is the host's, so a human must be "
-          "able to take it");
+          "error: not saved, the slot rules cannot be played: map_slots: no slot a human may take");
     CHECK_FALSE(std::filesystem::exists(refusedSave));
 
     // Refused when it runs: a slot the map does not have.
@@ -198,9 +196,16 @@ TEST_CASE("Map slot rules: saved into the .endmap, opened again and saved again 
     const auto mapSlotRules = storeMapReader.mapSlotRules();
     REQUIRE(mapSlotRules);
     REQUIRE(mapSlotRules->slots.size() == 3);
-    CHECK(mapSlotRules->slots.at(1) ==
-          agent::MapSlot{1, "map", true, "FactionAmerica;FactionChina;FactionGLA", false, "hard", false, "1;2", "1",
-                         "none"});
+    CHECK(mapSlotRules->slots.at(1) == agent::MapSlot{1,
+                                                      "map",
+                                                      true,
+                                                      "FactionAmerica;FactionChina;FactionGLA",
+                                                      false,
+                                                      "hard",
+                                                      false,
+                                                      "1;2",
+                                                      "1",
+                                                      "none"});
     CHECK(mapSlotRules->rules == std::vector<agent::MapRule>{{"victory", "triggers"}});
     CHECK(mapSlotRules->problem.empty());
 

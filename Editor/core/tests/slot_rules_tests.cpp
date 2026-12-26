@@ -131,7 +131,8 @@ TEST_CASE("SlotRulesCommandParser", "[parse]") {
     }
     SECTION("map.slots.template") {
         CHECK(parsed("map.slots.template", {"trigger_armies"}) ==
-              std::variant<SlotRulesEdit, commands::Error>(SlotRulesEdit{ApplySlotTemplate{SlotTemplate::triggerArmies}}));
+              std::variant<SlotRulesEdit, commands::Error>(
+                  SlotRulesEdit{ApplySlotTemplate{SlotTemplate::triggerArmies}}));
         CHECK(refusalCode("map.slots.template", {}) == "error:missing_argument");
         CHECK(refusalCode("map.slots.template", {"melee"}) == "error:bad_argument");
     }
@@ -193,16 +194,15 @@ TEST_CASE("SlotRulesEditor", "[run]") {
               "Slot 1: controller = map");
         CHECK(slotRulesEditor.run(SetMapSlot{1, MapSlotColumn::controllerLocked, "1"}, mapSlotRules, 2).done ==
               "Slot 1: controller_locked = 1");
-        CHECK(slotRulesEditor.run(SetMapSlot{1, MapSlotColumn::factions, "FactionChina"}, mapSlotRules, 2)
-                  .error.empty());
+        CHECK(
+            slotRulesEditor.run(SetMapSlot{1, MapSlotColumn::factions, "FactionChina"}, mapSlotRules, 2).error.empty());
         CHECK(slotRulesEditor.run(SetMapSlot{1, MapSlotColumn::factionHidden, "1"}, mapSlotRules, 2).error.empty());
         CHECK(slotRulesEditor.run(SetMapSlot{1, MapSlotColumn::difficulty, "hard"}, mapSlotRules, 2).error.empty());
-        CHECK(slotRulesEditor.run(SetMapSlot{1, MapSlotColumn::difficultyLocked, "1"}, mapSlotRules, 2)
-                  .error.empty());
+        CHECK(slotRulesEditor.run(SetMapSlot{1, MapSlotColumn::difficultyLocked, "1"}, mapSlotRules, 2).error.empty());
         CHECK(slotRulesEditor.run(SetMapSlot{1, MapSlotColumn::startPositions, "2"}, mapSlotRules, 2).error.empty());
         CHECK(slotRulesEditor.run(SetMapSlot{1, MapSlotColumn::teams, "2"}, mapSlotRules, 2).error.empty());
-        CHECK(slotRulesEditor.run(SetMapSlot{1, MapSlotColumn::startingObjects, "none"}, mapSlotRules, 2)
-                  .error.empty());
+        CHECK(
+            slotRulesEditor.run(SetMapSlot{1, MapSlotColumn::startingObjects, "none"}, mapSlotRules, 2).error.empty());
         auto expected = twoOpenSlots();
         auto& slot = expected.mapSlots.at(1);
         slot.controller = "map";
@@ -250,8 +250,8 @@ TEST_CASE("SlotRulesEditor", "[run]") {
         MapSlotRules mapSlotRules = twoOpenSlots();
         const auto result =
             slotRulesEditor.run(ApplySlotTemplate{SlotTemplate::triggerArmies}, mapSlotRules, startPositions);
-        CHECK(result.error == "armies on triggers needs two start positions, the map has " +
-                                  std::to_string(startPositions));
+        CHECK(result.error ==
+              "armies on triggers needs two start positions, the map has " + std::to_string(startPositions));
         CHECK(mapSlotRules == twoOpenSlots());
     }
     SECTION("map.rules.set: victory by triggers is a row, by the engine no row (the default)") {
