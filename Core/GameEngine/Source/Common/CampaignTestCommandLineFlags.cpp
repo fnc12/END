@@ -20,66 +20,78 @@
 
 #include "Common/CampaignTestCommandLineFlags.h"
 
-#include "Common/CampaignTest.h"
+#include "Common/CampaignTestSettings.h"
 #include "Common/CommandLineArguments.h"
+#include "Common/CommandLineFlagName.h"
+#include "Common/CommandLineMemberFlag.h"
+#include "Common/GameCommon.h"
 #include "Common/GlobalData.h"
 #include "GameClient/ClientInstance.h"
 
 #include <array>
 
+CampaignTestCommandLineFlags::CampaignTestCommandLineFlags(CampaignTestSettings& campaignTestSettings,
+                                                           GlobalData& globalData) :
+    campaignTestSettings(campaignTestSettings), globalData(globalData) {}
+
+bool CampaignTestCommandLineFlags::parse(std::string_view flag, CommandLineArguments& arguments) {
+    static constexpr auto flags = std::to_array<CommandLineMemberFlag<CampaignTestCommandLineFlags>>({
+        // A campaign's missions in one process, for tests (Common/CampaignTest.h)
+        {"-campaignTest", &CampaignTestCommandLineFlags::parseCampaignTest},
+        {"-campaignTestMission", &CampaignTestCommandLineFlags::parseCampaignTestMission},
+        {"-campaignTestMissions", &CampaignTestCommandLineFlags::parseCampaignTestMissions},
+        {"-campaignTestFrames", &CampaignTestCommandLineFlags::parseCampaignTestFrames},
+        {"-campaignTestSeed", &CampaignTestCommandLineFlags::parseCampaignTestSeed},
+        {"-campaignTestDifficulty", &CampaignTestCommandLineFlags::parseCampaignTestDifficulty},
+        {"-campaignTestQuit", &CampaignTestCommandLineFlags::parseCampaignTestQuit},
+    });
+    for (const CommandLineMemberFlag<CampaignTestCommandLineFlags>& memberFlag: flags) {
+        if (CommandLineFlagName::matches(flag, memberFlag.name)) {
+            (this->*memberFlag.handler)(arguments);
+            return true;
+        }
+    }
+    return false;
+}
+
 // -campaignTest: a campaign's missions one after another (Common/CampaignTest.h).
-void parseCampaignTest(CommandLineArguments& arguments) {
-    if (arguments.readText(TheCampaignTest.settings.campaign)) {
-        TheWritableGlobalData->m_shellMapOn = FALSE;
-        TheWritableGlobalData->m_playIntro = FALSE;
-        TheWritableGlobalData->m_playSizzle = FALSE;
+void CampaignTestCommandLineFlags::parseCampaignTest(CommandLineArguments& arguments) {
+    if (arguments.readText(this->campaignTestSettings.campaign)) {
+        this->globalData.m_shellMapOn = FALSE;
+        this->globalData.m_playIntro = FALSE;
+        this->globalData.m_playSizzle = FALSE;
         rts::ClientInstance::setMultiInstance(TRUE);
     }
 }
 
-void parseCampaignTestMission(CommandLineArguments& arguments) {
-    arguments.readInteger(TheCampaignTest.settings.firstMission);
+void CampaignTestCommandLineFlags::parseCampaignTestMission(CommandLineArguments& arguments) {
+    arguments.readInteger(this->campaignTestSettings.firstMission);
 }
 
-void parseCampaignTestMissions(CommandLineArguments& arguments) {
-    arguments.readInteger(TheCampaignTest.settings.missions);
+void CampaignTestCommandLineFlags::parseCampaignTestMissions(CommandLineArguments& arguments) {
+    arguments.readInteger(this->campaignTestSettings.missions);
 }
 
-void parseCampaignTestFrames(CommandLineArguments& arguments) {
-    arguments.readInteger(TheCampaignTest.settings.frames);
+void CampaignTestCommandLineFlags::parseCampaignTestFrames(CommandLineArguments& arguments) {
+    arguments.readInteger(this->campaignTestSettings.frames);
 }
 
-void parseCampaignTestSeed(CommandLineArguments& arguments) {
-    arguments.readInteger(TheCampaignTest.settings.seed);
+void CampaignTestCommandLineFlags::parseCampaignTestSeed(CommandLineArguments& arguments) {
+    arguments.readInteger(this->campaignTestSettings.seed);
 }
 
-void parseCampaignTestDifficulty(CommandLineArguments& arguments) {
+void CampaignTestCommandLineFlags::parseCampaignTestDifficulty(CommandLineArguments& arguments) {
     if (const std::optional<std::string_view> difficulty = arguments.next()) {
         if (*difficulty == "easy") {
-            TheCampaignTest.settings.difficulty = DIFFICULTY_EASY;
+            this->campaignTestSettings.difficulty = DIFFICULTY_EASY;
         } else if (*difficulty == "hard") {
-            TheCampaignTest.settings.difficulty = DIFFICULTY_HARD;
+            this->campaignTestSettings.difficulty = DIFFICULTY_HARD;
         } else {
-            TheCampaignTest.settings.difficulty = DIFFICULTY_NORMAL;
+            this->campaignTestSettings.difficulty = DIFFICULTY_NORMAL;
         }
     }
 }
 
-void parseCampaignTestQuit(CommandLineArguments& arguments) {
-    TheCampaignTest.settings.quitWhenDone = TRUE;
-}
-
-static const auto campaignTestParameters = std::to_array<CommandLineParam>({
-    // A campaign's missions in one process, for tests (Common/CampaignTest.h)
-    {"-campaignTest", parseCampaignTest},
-    {"-campaignTestMission", parseCampaignTestMission},
-    {"-campaignTestMissions", parseCampaignTestMissions},
-    {"-campaignTestFrames", parseCampaignTestFrames},
-    {"-campaignTestSeed", parseCampaignTestSeed},
-    {"-campaignTestDifficulty", parseCampaignTestDifficulty},
-    {"-campaignTestQuit", parseCampaignTestQuit},
-});
-
-std::span<const CommandLineParam> campaignTestParametersForStartup() {
-    return campaignTestParameters;
+void CampaignTestCommandLineFlags::parseCampaignTestQuit(CommandLineArguments& arguments) {
+    this->campaignTestSettings.quitWhenDone = TRUE;
 }

@@ -18,9 +18,29 @@
 
 #pragma once
 
-#include "Common/CommandLineParam.h"
+#include "Common/CommandLineFlags.h"
 
-#include <span>
+#include <string_view>
 
-// The -campaignTest flags (Common/CampaignTest.h), parsed at startup.
-std::span<const CommandLineParam> campaignTestParametersForStartup();
+class GlobalData;
+struct CampaignTestSettings;
+
+// The -campaignTest flags (Common/CampaignTest.h), parsed at startup: they fill the campaign test's settings, and a
+// campaign test skips the shell map and the intro.
+class CampaignTestCommandLineFlags : public CommandLineFlags {
+  public:
+    CampaignTestCommandLineFlags(CampaignTestSettings& campaignTestSettings, GlobalData& globalData);
+
+    bool parse(std::string_view flag, CommandLineArguments& arguments) override;
+
+  private:
+    void parseCampaignTest(CommandLineArguments& arguments);
+    void parseCampaignTestMission(CommandLineArguments& arguments);
+    void parseCampaignTestMissions(CommandLineArguments& arguments);
+    void parseCampaignTestFrames(CommandLineArguments& arguments);
+    void parseCampaignTestSeed(CommandLineArguments& arguments);
+    void parseCampaignTestDifficulty(CommandLineArguments& arguments);
+
+    CampaignTestSettings& campaignTestSettings;
+    GlobalData& globalData;
+};
