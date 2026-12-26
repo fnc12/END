@@ -186,7 +186,9 @@ steps:
       - slots=0; ./scripts/qa/maps/run-map-slot-rules-start-test-macos.sh "$${END_CI_ROOT}/app/GeneralsXZH.app" build/editor-cli/end-editor-cli || slots=$$?
       # Map objects with contents: garrisons shoot from the first frames, refused lists, save and load.
       - contents=0; ./scripts/qa/maps/run-object-contents-test-macos.sh "$${END_CI_ROOT}/app/GeneralsXZH.app" build/editor-cli/end-editor-cli || contents=$$?
-      - exit $$((shipyard + hormuz + bop + pripyat + order + picture + layer + follow + slots + contents))
+      # A slot the map drives: a plain AIPlayer that builds and moves nothing for 5 minutes, its unit still fights.
+      - controller=0; ./scripts/qa/maps/run-map-controller-test-macos.sh "$${END_CI_ROOT}/app/GeneralsXZH.app" build/editor-cli/end-editor-cli || controller=$$?
+      - exit $$((shipyard + hormuz + bop + pripyat + order + picture + layer + follow + slots + contents + controller))
     when:
       - event: [push, manual]
         status: [success, failure]
