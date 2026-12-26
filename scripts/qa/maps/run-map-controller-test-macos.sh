@@ -9,7 +9,7 @@
 # The map is generated (nothing of the game's maps is used, nothing from the game is written into the repository):
 #   1. `end-editor-cli --serve` makes "MapController", 3 start positions; start positions 1 and 2 own a power plant
 #      at their bases (teamStart1, teamStart2), the first also a War Factory; between them, far from every base, the
-#      first owns a Crusader and the second a Ranger within the Crusader's range. Python's sqlite3 gives copies of it
+#      first owns a Crusader and the second a Battlemaster within the Crusader's range. Python's sqlite3 gives copies of it
 #      three slots (the END map format's version 3): slot 1 a human (USA) at start position 3 with its faction's
 #      starting objects (so that it is not defeated at once), in team 1; slots 2 and 3 computers at start positions 1
 #      and 2, in teams 1 and 2, without starting objects, driven by the map ("MapController") or by the skirmish AI
@@ -17,8 +17,9 @@
 #   2. the game (-headless -testMap), 1 frame and 9000 frames (5 minutes), the computers easy and hard:
 #      - the map's computers are plain AIPlayers of the slots' difficulties;
 #      - after 5 minutes they own no object they did not own at the start (they built nothing; the War Factory
-#        queues nothing) and every object of theirs that is left stands where it stood (they moved nothing);
-#      - the Crusader of slot 2 killed the Ranger of slot 3 by itself (no order was given);
+#        queues nothing) and every object of theirs that is left stands where it stood, within one pathfinding cell
+#        (they moved nothing);
+#      - the Crusader of slot 2 fired at the Battlemaster of slot 3 and killed it by itself (no order was given);
 #   3. the same slots with the "computer" controller get the skirmish AI (AISkirmishPlayer), as always.
 # Logs: logs/map-controller/. Exit code: number of failed checks.
 #
@@ -34,7 +35,8 @@ PORT="${AGENT_PORT:-47816}"
 FRAMES=9000
 LOG_DIR="${PROJECT_ROOT}/logs/map-controller"
 SHOOTER=AmericaTankCrusader
-TARGET=AmericaInfantryRanger
+# A tank, not infantry: a Crusader runs infantry over, and would move.
+TARGET=ChinaTankBattleMaster
 
 ZH_DATA="$(cd "${CNC_GENERALS_ZH_PATH:-${HOME}/GeneralsX/GeneralsZH}" && pwd -P)" || { echo "Zero Hour data not found" >&2; exit 100; }
 GEN_DATA="$(cd "${CNC_GENERALS_PATH:-${HOME}/GeneralsX/Generals}" && pwd -P)" || { echo "Generals data not found" >&2; exit 100; }
@@ -90,7 +92,7 @@ read -r x1 y1 x2 y2 x3 y3 <<<"$(objects | json '" ".join(str(o[k]) for start in 
 place AmericaPowerPlant "$(python3 -c "print(${x1} + 60)")" "${y1}" teamStart1
 place AmericaWarFactory "$(python3 -c "print(${x1} - 80)")" "${y1}" teamStart1
 place AmericaPowerPlant "$(python3 -c "print(${x2} + 60)")" "${y2}" teamStart2
-# The fight in the middle, between the bases, the Ranger 80 from the Crusader (within its gun's range).
+# The fight in the middle, between the bases, the Battlemaster 80 from the Crusader (within their guns' range).
 read -r mx my <<<"$(python3 -c "print((${x1} + ${x2}) / 2, (${y1} + ${y2}) / 2)")"
 place "${SHOOTER}" "$(python3 -c "print(${mx} - 40)")" "${my}" teamStart1
 place "${TARGET}" "$(python3 -c "print(${mx} + 40)")" "${my}" teamStart2
@@ -147,7 +149,7 @@ play() {  # log name, map, frames
       "${PROJECT_ROOT}/scripts/ci/run-with-timeout.sh" "${TIMEOUT_SECONDS}" ./run.sh -headless -noaudio -testMap "$2" \
           -testMapFrames "$3" -testMapSeed 1 -testMapFaction FactionAmerica -testMapStart 3 -testMapTeam 1 -testMapAI 2 -testMapAIFaction 'FactionAmerica;FactionChina' \
           -testMapAIStart '1;2' -testMapAITeam '1;2' -testMapAIDifficulty 'easy;hard' -testMapListObjects '*' \
-          -testMapDeathLog -testMapResult ) > "${log}" 2>&1
+          -testMapDeathLog -testMapResult -testMapShots "${SHOOTER}" ) > "${log}" 2>&1
     echo "exit $?" >> "${log}"
     grep -a -E "^(TEST_MAP (start|slot|ok|error|death|result)|\[GameStart\])|^exit " "${log}" | sed "s/^/  ${name}: /"
 }
@@ -172,15 +174,27 @@ computer_objects "${start_log}" > "${LOG_DIR}/start-objects.txt"
 computer_objects "${log}" > "${LOG_DIR}/end-objects.txt"
 started="$(wc -l < "${LOG_DIR}/start-objects.txt" | tr -d ' ')"
 check "map: the computers own the 5 placed objects at the start (${started})" "$([[ "${started}" == 5 ]]; echo $?)"
-# Every object left after 5 minutes was there at the start, at the same place (to a tenth of a unit).
-new_or_moved="$(comm -13 "${LOG_DIR}/start-objects.txt" "${LOG_DIR}/end-objects.txt" | wc -l | tr -d ' ')"
+# Every object left after 5 minutes was there at the start, within one pathfinding cell (10) of where it stood: a unit
+# that starts to fight settles on its cell's centre (a few units), a unit that is moved goes much farther.
+new_or_moved="$(python3 -I -c 'import math, sys
+start = {}
+for line in open(sys.argv[1]):
+    identifier, x, y = line.split()
+    start[identifier] = (float(x), float(y))
+count = 0
+for line in open(sys.argv[2]):
+    identifier, x, y = line.split()
+    if identifier not in start or math.hypot(float(x) - start[identifier][0], float(y) - start[identifier][1]) > 10:
+        count += 1
+print(count)' "${LOG_DIR}/start-objects.txt" "${LOG_DIR}/end-objects.txt")"
 left="$(wc -l < "${LOG_DIR}/end-objects.txt" | tr -d ' ')"
-check "map: after 5 minutes no new object and none moved (${new_or_moved}; ${left} left, the Ranger lost)" \
+check "map: after 5 minutes no new object and none moved (${new_or_moved}; ${left} left, the Battlemaster lost)" \
     "$([[ "${new_or_moved}" == 0 && "${left}" == 4 ]]; echo $?)"
 check "map: the War Factory queues nothing (no production line)" \
     "$(if grep -a -q '^TEST_MAP list_production ' "${log}"; then echo 1; else echo 0; fi)"
 shooter_id="$(grep -a -E -m1 "^TEST_MAP list_object .* template=${SHOOTER} .* player_name='player1' " "${start_log}" | sed -E 's/^TEST_MAP list_object id=([0-9]+) .*/\1/')"
-check "map: the Crusader of slot 2 killed the Ranger of slot 3 by itself" \
+check "map: the Crusader of slot 2 fired by itself" "$(has "${log}" "^TEST_MAP shot frame=[0-9]+ object=${shooter_id} ")"
+check "map: the Crusader of slot 2 killed the Battlemaster of slot 3" \
     "$(has "${log}" "^TEST_MAP death frame=[0-9]+ victim=[0-9]+ template=${TARGET} owner=player2 killer=${shooter_id} killer_template=${SHOOTER} ")"
 
 # 3. The same slots driven by the skirmish AI.
