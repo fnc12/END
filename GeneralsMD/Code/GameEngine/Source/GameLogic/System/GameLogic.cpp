@@ -1597,7 +1597,9 @@ void GameLogic::tryStartNewGame(Bool loadingSaveGame) {
 */
 
             if (isSkirmishOrSkirmishReplay) {
-                d.setBool(TheKey_playerIsSkirmish, true);
+                // A computer the map's triggers drive gets a plain AIPlayer (Player::initFromDict), which keeps the
+                // difficulty below; every other slot the skirmish AI.
+                d.setBool(TheKey_playerIsSkirmish, gameStartSlotRules.drivesWithSkirmishAI(i));
                 switch (slot->getState()) {
                     case SLOT_EASY_AI:
                         d.setInt(TheKey_skirmishDifficulty, DIFFICULTY_EASY);
