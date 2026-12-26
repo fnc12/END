@@ -2,6 +2,8 @@
 
 #include "RallyPointTargetMock.h"
 
+#include <array>
+
 bool RallyPointTargetMock::exists() const {
     this->calls.push_back(ExistsCall{});
     return this->existing;
@@ -65,4 +67,24 @@ Int RallyPointTargetMock::getSlotsWantedByObjectsWantingToEnter() const {
 Int RallyPointTargetMock::getSlotsOfRallyingObject() const {
     this->calls.push_back(GetSlotsOfRallyingObjectCall{});
     return this->slotsOfRallyingObject;
+}
+
+std::ostream& operator<<(std::ostream& stream, const RallyPointTargetMock::Call& call) {
+    // In the order of RallyPointTargetMock::Call's alternatives.
+    const std::array<const char*, std::variant_size_v<RallyPointTargetMock::Call>> names = {
+        "ExistsCall",
+        "GetIDCall",
+        "GetPositionCall",
+        "IsStructureCall",
+        "IsRallyingObjectCall",
+        "IsEnemyOfRallyingObjectCall",
+        "HasContainCall",
+        "CanBeEnteredByRallyingObjectCall",
+        "CanBeAttackedByRallyingObjectCall",
+        "GetContainMaxCall",
+        "GetSlotsInUseCall",
+        "GetSlotsWantedByObjectsWantingToEnterCall",
+        "GetSlotsOfRallyingObjectCall",
+    };
+    return stream << names.at(call.index());
 }

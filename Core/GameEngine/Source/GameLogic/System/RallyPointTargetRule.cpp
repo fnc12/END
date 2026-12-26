@@ -58,7 +58,9 @@ bool RallyPointTargetRule::hasRoomForRallyingObject(const RallyPointTarget& rall
         // A container that does not count its room (EA's -1, "I don't care"): it took the unit above.
         return true;
     }
-    return rallyPointTarget.getSlotsInUse() + rallyPointTarget.getSlotsWantedByObjectsWantingToEnter() +
-               rallyPointTarget.getSlotsOfRallyingObject() <=
-           containMax;
+    // Read one by one: the operands of + are evaluated in no fixed order (MSVC goes right to left).
+    const Int slotsInUse = rallyPointTarget.getSlotsInUse();
+    const Int slotsWanted = rallyPointTarget.getSlotsWantedByObjectsWantingToEnter();
+    const Int slotsOfRallyingObject = rallyPointTarget.getSlotsOfRallyingObject();
+    return slotsInUse + slotsWanted + slotsOfRallyingObject <= containMax;
 }

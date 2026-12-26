@@ -2,6 +2,7 @@
 
 #include "GameLogic/RallyPointTarget.h"
 
+#include <ostream>
 #include <variant>
 #include <vector>
 
@@ -106,3 +107,6 @@ class RallyPointTargetMock final : public RallyPointTarget {
     Int getSlotsWantedByObjectsWantingToEnter() const override;
     Int getSlotsOfRallyingObject() const override;
 };
+
+// A call by its name ("GetSlotsInUseCall"), so a failed check of the call list prints it.
+std::ostream& operator<<(std::ostream& stream, const RallyPointTargetMock::Call& call);
