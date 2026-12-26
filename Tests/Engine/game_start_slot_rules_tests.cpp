@@ -321,6 +321,44 @@ TEST_CASE("GameStartSlotRules", "[placesStartingObjects]") {
     REQUIRE(playerTemplateIndexesMock.calls.empty());
 }
 
+TEST_CASE("GameStartSlotRules", "[drivesWithSkirmishAI]") {
+    const PlayerTemplateIndexesMock playerTemplateIndexesMock = makePlayerTemplateIndexesMock();
+
+    SECTION("by the map's rules: the map's computers get none, a computer slot and any slot get it") {
+        std::vector<MapSlotRow> mapSlots = scriptedArmiesSlots();
+        MapSlotRow computerSlotRow = mapSlots.at(2);
+        computerSlotRow.position = 3;
+        computerSlotRow.controller = std::string(SlotRuleValues::computerController);
+        mapSlots.push_back(computerSlotRow);
+        MapSlotRow anySlotRow = mapSlots.at(2);
+        anySlotRow.position = 4;
+        anySlotRow.controller = std::string(SlotRuleValues::anyController);
+        mapSlots.push_back(anySlotRow);
+        const LobbySlotRules lobbySlotRules(mapSlots, playerTemplateIndexesMock);
+        const GameStartSlotRules gameStartSlotRules(lobbySlotRules);
+        const auto [slotIndex, expectedDrives] = GENERATE(table<Int, bool>({
+            {0, true},
+            {1, false},
+            {2, false},
+            {3, true},
+            {4, true},
+            {5, true},
+        }));
+
+        REQUIRE(gameStartSlotRules.drivesWithSkirmishAI(slotIndex) == expectedDrives);
+    }
+
+    SECTION("a map without rules: every slot, as always") {
+        const std::vector<MapSlotRow> noMapSlots;
+        const LobbySlotRules noRules(noMapSlots, playerTemplateIndexesMock);
+        const GameStartSlotRules noRulesGameStart(noRules);
+        const Int slotIndex = GENERATE(0, 1, MAX_SLOTS - 1);
+
+        REQUIRE(noRulesGameStart.drivesWithSkirmishAI(slotIndex));
+    }
+    REQUIRE(playerTemplateIndexesMock.calls.empty());
+}
+
 TEST_CASE("GameStartSlotRules", "[findCameraStartPosition]") {
     const std::vector<MapSlotRow> mapSlots = scriptedArmiesSlots();
     const PlayerTemplateIndexesMock playerTemplateIndexesMock = makePlayerTemplateIndexesMock();

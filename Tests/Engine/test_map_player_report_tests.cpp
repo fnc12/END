@@ -47,6 +47,23 @@ TEST_CASE("TestMapPlayerReport", "[difficultyName]") {
     }
 }
 
+TEST_CASE("TestMapPlayerReport", "[aiName]") {
+    const TestMapPlayerName testMapPlayerName;
+    const TestMapPlayerReport testMapPlayerReport(testMapPlayerName);
+
+    SECTION("a human: -") {
+        const bool skirmishAI = GENERATE(false, true);
+
+        CHECK(std::string(testMapPlayerReport.aiName(false, skirmishAI)) == "-");
+    }
+    SECTION("a computer with the skirmish AI: AISkirmishPlayer") {
+        CHECK(std::string(testMapPlayerReport.aiName(true, true)) == "AISkirmishPlayer");
+    }
+    SECTION("a computer without it: AIPlayer") {
+        CHECK(std::string(testMapPlayerReport.aiName(true, false)) == "AIPlayer");
+    }
+}
+
 TEST_CASE("TestMapPlayerReport", "[teamName]") {
     const TestMapPlayerName testMapPlayerName;
     const TestMapPlayerReport testMapPlayerReport(testMapPlayerName);
