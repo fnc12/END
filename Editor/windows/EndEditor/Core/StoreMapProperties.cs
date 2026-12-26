@@ -22,6 +22,7 @@ public sealed class MapPropertiesData
     public MapNameInfo Name = MapNameInfo.Initial;
     public List<WorldInfoItem> WorldInfo = [];
     public List<MapStringItem> Strings = [];
+    public MapSlotRulesData SlotRules = new();
 }
 
 public sealed partial class StoreReader
@@ -43,6 +44,7 @@ public sealed partial class StoreReader
              r => result.WorldInfo.Add(new WorldInfoItem(Text(r, 0), Text(r, 1), Text(r, 2))));
         Rows("SELECT label, text, game_label, used_by FROM map_strings ORDER BY position",
              r => result.Strings.Add(new MapStringItem(Text(r, 0), Text(r, 1), r.GetInt32(2) != 0, Text(r, 3))));
+        result.SlotRules = MapSlotRules();
         return result;
     }
 
