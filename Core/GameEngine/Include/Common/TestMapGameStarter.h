@@ -22,9 +22,11 @@
 #include "GameLogic/GameMode.h"
 #include "GameNetwork/GameInfo.h"
 
+#include <optional>
 #include <string_view>
 
 class MapMetaData;
+class TestMapAIDifficulties;
 class TestMapListParser;
 struct TestMapSettings;
 
@@ -32,7 +34,7 @@ struct TestMapSettings;
 // players or a single player mission.
 class TestMapGameStarter {
   public:
-    explicit TestMapGameStarter(const TestMapListParser& testMapListParser);
+    TestMapGameStarter(const TestMapListParser& testMapListParser, const TestMapAIDifficulties& testMapAIDifficulties);
 
     // The map's cache entry, read again from its file: a map saved over with the same size (an editor
     // that moved a start waypoint) would otherwise keep its old start positions and CRC, because the
@@ -55,6 +57,11 @@ class TestMapGameStarter {
     // An AI slot of -testMapAIDifficulty (0 easy, 2 hard, anything else medium).
     SlotState aiSlotState(Int difficulty) const;
 
+    // The game slot's team number of -testMapTeam's text (1-based, as the lobby shows it): 0 to 3 for "1" to "4", -1
+    // (no team) for an empty text or "0", none for any other text (not a whole decimal number, or a team the game does
+    // not have).
+    std::optional<Int> teamNumberOf(std::string_view team) const;
+
     // The playable faction's PlayerTemplate index, PLAYERTEMPLATE_RANDOM for "Random" or an unknown name.
     Int factionIndex(const AsciiString& name) const;
 
@@ -62,4 +69,5 @@ class TestMapGameStarter {
     void appendNewGame(Bool toCommandList, GameMode mode) const;
 
     const TestMapListParser& testMapListParser;
+    const TestMapAIDifficulties& testMapAIDifficulties;
 };
