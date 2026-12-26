@@ -735,6 +735,29 @@ TEST_CASE("LobbySlotRules", "[takesStartPosition]") {
     REQUIRE(playerTemplateIndexesMock.calls.empty());
 }
 
+TEST_CASE("LobbySlotRules", "[givesStartingObjects]") {
+    const PlayerTemplateIndexesMock playerTemplateIndexesMock = makePlayerTemplateIndexesMock();
+    std::vector<MapSlotRow> mapSlots = scriptedArmiesSlots();
+    const LobbySlotRules lobbySlotRules(mapSlots, playerTemplateIndexesMock);
+
+    SECTION("a slot whose starting objects are none gets none") {
+        REQUIRE_FALSE(lobbySlotRules.givesStartingObjects(0));
+    }
+
+    SECTION("a slot of the faction's starting objects gets them") {
+        REQUIRE(lobbySlotRules.givesStartingObjects(1));
+        REQUIRE(lobbySlotRules.givesStartingObjects(2));
+    }
+
+    SECTION("a slot after the map's and any slot of a map without rules get them, as always") {
+        REQUIRE(lobbySlotRules.givesStartingObjects(5));
+        const std::vector<MapSlotRow> noMapSlots;
+        const LobbySlotRules noRules(noMapSlots, playerTemplateIndexesMock);
+        REQUIRE(noRules.givesStartingObjects(0));
+    }
+    REQUIRE(playerTemplateIndexesMock.calls.empty());
+}
+
 TEST_CASE("LobbySlotRules", "[findSetupProblem]") {
     PlayerTemplateIndexesMock playerTemplateIndexesMock = makePlayerTemplateIndexesMock();
     LobbySlotsMock lobbySlotsMock = scriptedArmiesLobbySlotsMock();

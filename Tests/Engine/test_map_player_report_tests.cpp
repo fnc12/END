@@ -66,3 +66,23 @@ TEST_CASE("TestMapPlayerReport", "[teamName]") {
         CHECK(testMapPlayerReport.teamName(teamNumber) == expectedName);
     }
 }
+
+TEST_CASE("TestMapPlayerReport", "[startPositionName]") {
+    const TestMapPlayerName testMapPlayerName;
+    const TestMapPlayerReport testMapPlayerReport(testMapPlayerName);
+
+    SECTION("no start position: -") {
+        const Int startPosition = GENERATE(-1, -5);
+
+        CHECK(testMapPlayerReport.startPositionName(startPosition) == "-");
+    }
+    SECTION("a start position: its number as the lobby shows it") {
+        const auto [startPosition, expectedName] = GENERATE(table<Int, std::string>({
+            {0, "1"},
+            {1, "2"},
+            {7, "8"},
+        }));
+
+        CHECK(testMapPlayerReport.startPositionName(startPosition) == expectedName);
+    }
+}
