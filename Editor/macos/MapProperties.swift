@@ -1,6 +1,6 @@
 // The open map's properties (Map > Map Properties…): its name in the game's map list (WorldInfo's
-// mapName, the label of a string), the other WorldInfo values, and its strings (map.str): add, change,
-// delete. The core decides everything (map.world_info.*, map.str.*; one undo step each); this file
+// mapName, the label of a string), the other WorldInfo values, its strings (map.str): add, change,
+// delete, and its slot rules (MapSlotRulesSection). The core decides everything (map.world_info.*, map.str.*; one undo step each); this file
 // reads the store's map_properties, map_world_info, map_strings and editor_terms and shows them. Every
 // engine term has a "?" with the core's help.
 import SwiftUI
@@ -36,6 +36,7 @@ struct MapPropertiesData: Equatable {
     var name = MapNameInfo()
     var worldInfo: [WorldInfoItem] = []
     var strings: [MapStringItem] = []
+    var slotRules = MapSlotRulesData()
 }
 
 extension StoreReader {
@@ -60,6 +61,7 @@ extension StoreReader {
             result.strings.append(MapStringItem(label: Self.text(s, 0), text: Self.text(s, 1),
                                                 gameLabel: sqlite3_column_int(s, 2) != 0, usedBy: Self.text(s, 3)))
         }
+        result.slotRules = mapSlotRules()
         return result
     }
 
@@ -195,6 +197,8 @@ struct MapPropertiesSheet: View {
                 .disabled(label.isEmpty)
                 .accessibilityIdentifier("properties.stringSet")
             }
+            Divider()
+            MapSlotRulesSection()
             HStack {
                 Text(editor.mapEditor.note).font(.caption)
                     .foregroundStyle(editor.mapEditor.noteKind == "error" ? .red : .secondary)
@@ -205,7 +209,7 @@ struct MapPropertiesSheet: View {
             }
         }
         .padding(16)
-        .frame(width: 620)
+        .frame(width: 760)
         .onAppear { mapName = properties.name.mapName }
         .onChange(of: properties.name.mapName) { _, fresh in mapName = fresh }
     }

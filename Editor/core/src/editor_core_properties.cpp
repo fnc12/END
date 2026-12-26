@@ -46,11 +46,30 @@ namespace end_editor {
         }
     }
 
+    int EditorCore::openMapStartPositions() const {
+        if (!this->document) {
+            return 0;
+        }
+        // Like mapStartPositions (the map cache's count), over the objects as they are now.
+        std::array<bool, 9> starts{};
+        for (const auto& entry: this->document->objects()) {
+            if (entry.id != 0 && !entry.removed) {
+                starts.at(std::size_t(startPositionOf(entry.object))) = true;
+            }
+        }
+        int startPositions = 0;
+        while (startPositions < 8 && starts.at(std::size_t(startPositions + 1))) {
+            ++startPositions;
+        }
+        return startPositions;
+    }
+
     void EditorCore::publishProperties() {
         using namespace sqlite_orm;
         this->storage->remove_all<MapWorldInfoRow>();
         this->storage->remove_all<MapStringEntryRow>();
         this->storage->remove_all<MapPropertiesRow>();
+        this->publishSlotRules();
         if (!this->document) {
             return;
         }
@@ -72,16 +91,7 @@ namespace end_editor {
         const auto& strings = this->layer.state().strings;
         MapPropertiesRow propertiesRow;
         propertiesRow.mapName = mapName;
-        // Like mapStartPositions (the map cache's count), over the objects as they are now.
-        std::array<bool, 9> starts{};
-        for (const auto& entry: this->document->objects()) {
-            if (entry.id != 0 && !entry.removed) {
-                starts.at(std::size_t(startPositionOf(entry.object))) = true;
-            }
-        }
-        while (propertiesRow.startPositions < 8 && starts.at(std::size_t(propertiesRow.startPositions + 1))) {
-            ++propertiesRow.startPositions;
-        }
+        propertiesRow.startPositions = this->openMapStartPositions();
         const auto listName =
             MapListNamer().name(mapName, strings, this->catalog.strings, fileName, propertiesRow.startPositions);
         propertiesRow.listName = listName.text;

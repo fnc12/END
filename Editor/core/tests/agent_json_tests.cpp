@@ -6,6 +6,7 @@
 #include "agent/json/json_text.h"
 #include "agent/json/layer_json.h"
 #include "agent/json/map_object_json.h"
+#include "agent/json/map_slot_rules_json.h"
 #include "agent/json/player_json.h"
 #include "agent/json/polygon_trigger_json.h"
 #include "agent/json/script_json.h"
@@ -200,6 +201,20 @@ TEST_CASE("Agent JSON: the map's layer") {
           R"("damage":40.0},{"slot":"SECONDARY","weapon":"Gun","map_weapon":false}],)"
           R"("buttons":[{"slot":1,"button":"Command_Stop"}]}],)"
           R"("notes":[{"object":"MyTank","level":"warning","text":"No model"}]})");
+}
+
+TEST_CASE("Agent JSON: the map's slot rules") {
+    CHECK(shapeOf(MapSlotRules{}) == R"({"slots":[],"rules":[],"problem":""})");
+    MapSlotRules mapSlotRules;
+    mapSlotRules.slots = {
+        MapSlot{1, "map", true, "FactionChina;FactionGLA", false, "medium", true, "1;2", "2", "none"}};
+    mapSlotRules.rules = {MapRule{"victory", "triggers"}};
+    mapSlotRules.problem = "map_slots: no slot a human may take";
+    CHECK(shapeOf(mapSlotRules) ==
+          R"({"slots":[{"position":1,"controller":"map","controller_locked":true,"factions":"FactionChina;FactionGLA",)"
+          R"("faction_hidden":false,"difficulty":"medium","difficulty_locked":true,"start_positions":"1;2",)"
+          R"("teams":"2","starting_objects":"none"}],"rules":[{"key":"victory","value":"triggers"}],)"
+          R"("problem":"map_slots: no slot a human may take"})");
 }
 
 TEST_CASE("Agent JSON: the scripts tree and one script") {

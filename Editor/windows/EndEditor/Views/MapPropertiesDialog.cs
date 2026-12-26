@@ -7,7 +7,8 @@ using EndEditor.Core;
 namespace EndEditor.Views;
 
 /// Map > Map Properties…: the open map's name in the game's map list (WorldInfo's mapName, the label of a
-/// string), the other WorldInfo values, and its strings (map.str): add, change, delete. The core decides
+/// string), the other WorldInfo values, its strings (map.str): add, change, delete, and its slot rules
+/// (MapSlotRulesSection). The core decides
 /// everything (map.world_info.*, map.str.*; one undo step each); this shows the store's map_properties,
 /// map_world_info, map_strings and editor_terms (the same as MapPropertiesSheet in macos/MapProperties.swift).
 /// Every engine term has a "?" with the core's help. Refreshed while it is open.
@@ -18,6 +19,7 @@ public sealed class MapPropertiesDialog : Window
     private readonly TextBlock listName, listSource, worldInfo, stringCount, note;
     private readonly Button setName, removeName, setString, addNameString;
     private readonly StackPanel strings, nameHelp, listHelp, worldInfoHelp, stringsHelp;
+    private readonly MapSlotRulesSection slotRulesSection;
     private string shownMapName = "";
 
     public MapPropertiesDialog(EditorModel editor, Window owner)
@@ -30,7 +32,7 @@ public sealed class MapPropertiesDialog : Window
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         ShowInTaskbar = false;
         this.Id("properties.sheet");
-        var panel = new StackPanel { Margin = new Thickness(16), Width = 600 };
+        var panel = new StackPanel { Margin = new Thickness(16), Width = 720 };
         panel.Children.Add(Ui.Header("Map Properties"));
 
         nameHelp = Ui.Row();
@@ -79,6 +81,9 @@ public sealed class MapPropertiesDialog : Window
         setString = Ui.Button("Add", () => editor.Send(CommandText.Of("map.str.set", label.Text, text.Text.Replace("\r\n", "\n"))),
                               "properties.stringSet");
         panel.Children.Add(Ui.Row(Ui.Text("Label "), label, text, setString));
+
+        slotRulesSection = new MapSlotRulesSection(editor);
+        panel.Children.Add(slotRulesSection);
 
         note = Ui.Text("", 11, Ui.Secondary).Id("properties.note");
         note.TextWrapping = TextWrapping.Wrap;
@@ -181,6 +186,7 @@ public sealed class MapPropertiesDialog : Window
             var delete = Ui.Button("Delete", () => editor.Send(CommandText.Of("map.str.delete", item.Label)), "properties.string.delete." + item.Label);
             strings.Children.Add(Ui.Row(choose, delete));
         }
+        slotRulesSection.Fill();
         note.Text = editor.MapEditor.Note;
         note.Foreground = editor.MapEditor.NoteKind == "error" ? Ui.ErrorBrush : Ui.Secondary;
         UpdateButtons();
