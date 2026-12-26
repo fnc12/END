@@ -13,7 +13,8 @@ namespace end_editor {
 
     // The open map's names for the checker (END-TRIGGERS-DESIGN.md 5.4): its areas (polygon
     // triggers), the object types of the game and of its map.ini, the string labels of its
-    // map.str and of the game's string table, and the names of its placed objects (objectName).
+    // map.str and of the game's string table, the names of its placed objects (objectName) and of its waypoints
+    // (waypointName).
     class EditorMapNames : public etg::MapNames {
       public:
         EditorMapNames(const MapDocument* mapDocument,
@@ -28,6 +29,8 @@ namespace end_editor {
         bool hasLabel(std::string_view label) const override;
 
         bool hasObjectName(std::string_view name) const override;
+
+        bool hasWaypointName(std::string_view name) const override;
 
       private:
         const MapDocument* mapDocument;
