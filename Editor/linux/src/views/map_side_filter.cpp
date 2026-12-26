@@ -21,7 +21,12 @@ namespace end_editor::client {
         this->append(this->sideChoice);
     }
 
-    void MapSideFilter::refresh() {
+    void MapSideFilter::refresh(const ChangeSet& changeSet) {
+        // What it shows changes with the side shown (map_editor), another map, and the objects' sides (an object's
+        // objectForSide is written to its map_objects row).
+        if (!changeSet.any({Change::editor, Change::map, Change::mapObjects})) {
+            return;
+        }
         const auto& sideShown = this->editorModel.mapEditorRow.sideShown;
         auto offered = SideChoices(this->editorModel).sides();
         if (!sideShown.empty() && std::find(offered.begin(), offered.end(), sideShown) == offered.end()) {

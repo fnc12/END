@@ -1,5 +1,6 @@
 #pragma once
 
+#include "model/change_set.h"
 #include "views/choice_drop_down.h"
 
 #include <gtkmm/box.h>
@@ -21,7 +22,7 @@ namespace end_editor::client {
 
         // Shows the store's side_shown, and offers the sides of the factions and of the map's objects (and the side
         // shown, when none of them is it).
-        void refresh();
+        void refresh(const ChangeSet& changeSet);
 
       private:
         EditorModel& editorModel;

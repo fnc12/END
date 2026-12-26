@@ -370,9 +370,7 @@ namespace end_editor::client {
             this->showPane();
             this->inspector.refresh(changeSet);
         }
-        if (changeSet.any({Change::editor, Change::map, Change::mapObjects})) {
-            this->sideFilter.refresh();
-        }
+        this->sideFilter.refresh(changeSet);
         if (changeSet.any({Change::editor, Change::map, Change::properties, Change::polygons})) {
             this->showingToggles = true;
             this->showPassability.set_active(this->editorModel.mapEditorRow.passabilityShown);
