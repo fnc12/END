@@ -79,6 +79,9 @@ add_executable(z_engine_tests
     pathfind_request_queue_tests.cpp
     pathfind_zone_manager_tests.cpp
     xfer_load_block_tests.cpp
+    CellAlongLineProcMock.cpp
+    TestablePathfinder.cpp
+    cell_line_walker_tests.cpp
     command_line_arguments_tests.cpp
     command_line_flag_name_tests.cpp
     command_line_flag_table_tests.cpp

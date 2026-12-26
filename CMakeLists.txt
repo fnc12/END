@@ -37,17 +37,16 @@ include(cmake/config-vcpkg.cmake)
 # Top level project, doesn't really affect anything.
 project(genzh LANGUAGES C CXX)
 
-# END @feature fnc12 27/11/2026 Objective-C++ for the macOS trackpad monitor
+# Objective-C++ for the macOS trackpad monitor
 # (Core/GameEngineDevice/Source/SDL3Device/Common/MacTrackpad.mm).
 if(APPLE)
     enable_language(OBJCXX)
 endif()
 
-# GeneralsX @build BenderAI 10/02/2026
 # Linux port: Make CompatLib headers globally accessible so Core libraries (WWLib, WWMath, etc.)
 # can access platform compatibility types when building for non-Windows platforms
 if(UNIX)
-    include_directories(${CMAKE_SOURCE_DIR}/Generals/Code/CompatLib/Include)
+    include_directories(${CMAKE_SOURCE_DIR}/GeneralsMD/Code/CompatLib/Include)
 endif()
 
 # Compiler cache (ccache) – must be included before compilers.cmake so the
@@ -62,7 +61,7 @@ include(cmake/debug_strip.cmake)
 
 include(FetchContent)
 
-# GeneralsX @feature Configure WebAssembly and WebGPU before backend selection.
+# Configure WebAssembly and WebGPU before backend selection.
 if(SAGE_USE_WEBGPU)
     include(cmake/webgpu.cmake)
 endif()
@@ -77,7 +76,6 @@ endif()
 # On Linux: DXVK headers (for D3D8→Vulkan translation)
 include(cmake/dx8.cmake)
 
-# GeneralsX @build BenderAI 10/02/2026
 # Linux/macOS port: Make DXVK headers accessible globally so Core libraries
 # (Debug, WWLib, WWMath, etc.) can access platform compatibility and Windows base types
 if(UNIX)
@@ -94,7 +92,6 @@ if(UNIX)
 endif()
 
 # SDL3 windowing/input for Linux builds (Phase 1)
-# GeneralsX @build BenderAI 11/02/2026
 if(SAGE_USE_SDL3)
     include(cmake/sdl3.cmake)
 endif()
@@ -115,17 +112,17 @@ endif()
 include(cmake/lzhl.cmake)
 include(cmake/stb.cmake)
 
-# GeneralsX @bugfix fbraz 10/03/2026 Include openal.cmake here (before Core subdirectory)
+# Include openal.cmake here (before Core subdirectory)
 # so OpenAL::OpenAL target is available when Core/GameEngineDevice/CMakeLists.txt processes.
 # openal.cmake is self-guarded with if(SAGE_USE_OPENAL), so this is always safe to include.
 include(cmake/openal.cmake)
 
-# GeneralsX @feature fbraz 11/06/2026 Include miniaudio.cmake here (before Core subdirectory)
+# Include miniaudio.cmake here (before Core subdirectory)
 # so miniaudio_lib target is available when Core/GameEngineDevice/CMakeLists.txt processes.
 # miniaudio.cmake is self-guarded with if(SAGE_USE_MINIAUDIO), so this is always safe to include.
 include(cmake/miniaudio.cmake)
 
-# GeneralsX @feature GeneralsOnline NGMP protocol dependency setup
+# GeneralsOnline NGMP protocol dependency setup
 include(cmake/ngmp.cmake)
 
 if(RTS_BUILD_OPTION_TESTS)
@@ -144,7 +141,7 @@ add_subdirectory(resources)
 
 add_subdirectory(Core)
 
-# GeneralsX @bugfix GitHubCopilot 14/04/2026 CompatLib must be configured on UNIX even when
+# CompatLib must be configured on UNIX even when
 # only Generals (not ZH) is built. It sets up d3d8lib INTERFACE includes for DXVK headers
 # (windows_base.h) that core_wwcommon depends on transitively. When ZH is built,
 # GeneralsMD/Code/CMakeLists.txt already includes CompatLib via add_subdirectory.
@@ -159,7 +156,7 @@ if(RTS_BUILD_OPTION_SAGE_PATCH)
     add_subdirectory(Patches/SagePatch)
 endif()
 
-# GeneralsX @feature fbraz3 14/10/2026 Build generalsx.big archive from assets/generalsx-big
+# Build generalsx.big archive from assets/generalsx-big
 find_package(Python3 COMPONENTS Interpreter REQUIRED)
 set(GENERALSX_BIG_OUTPUT "${CMAKE_BINARY_DIR}/generalsx.big")
 file(GLOB_RECURSE GENERALSX_BIG_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/assets/generalsx-big/*")
@@ -201,14 +198,14 @@ if(RTS_BUILD_OPTION_BENCHMARKS)
     add_subdirectory(Benchmarks)
 endif()
 
-# END @build fnc12 21/11/2026 Unit tests (Catch2), off by default
+# Unit tests (Catch2), off by default
 option(GENERALSX_BUILD_TESTS "Build unit tests (Tests/Catch2, Catch2)" OFF)
 if(GENERALSX_BUILD_TESTS)
     enable_testing()
     add_subdirectory(Tests/Catch2)
 endif()
 
-# END @build fnc12 17/12/2026 The engine's unit tests (Tests/Engine, Catch2): the game's own logic library linked into a
+# The engine's unit tests (Tests/Engine, Catch2): the game's own logic library linked into a
 # test program, with fakes given through the constructors; no window, GPU, audio or game data. Off by default.
 option(END_BUILD_ENGINE_TESTS "Build the engine unit tests (Tests/Engine, Catch2)" OFF)
 if(END_BUILD_ENGINE_TESTS AND RTS_BUILD_ZEROHOUR)
