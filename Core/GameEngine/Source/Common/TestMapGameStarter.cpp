@@ -238,8 +238,10 @@ void TestMapGameStarter::startGame(const MapMetaData& mapMetaData,
     // -testMapFaction observer: the local seat is an observer slot as the lobby makes one (no start position, color or
     // team; GameLogic gives it the observer's player, which sees the whole map and plays no part in the victory).
     const bool localObserves = this->observes(testMapSettings.faction);
-    const Int startPosition =
-        localObserves ? -1 : this->slotStartPosition(0, testMapSettings.startPosition, positions, lobbySlotRules);
+    Int startPosition = -1;
+    if (!localObserves) {
+        startPosition = this->slotStartPosition(0, testMapSettings.startPosition, positions, lobbySlotRules);
+    }
     const Int aiCount = std::min(std::max(testMapSettings.aiCount, 0),
                                  this->maximumAICount(positions, mapMetaData.mapSlots, localObserves));
 
