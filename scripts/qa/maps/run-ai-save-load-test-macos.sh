@@ -114,9 +114,11 @@ play() {  # app, log name, map, more game arguments
     echo "exit $?" >> "${LOG_DIR}/${name}.log"
     grep -a -E "^TEST_MAP (save_load|logic_crc|ok|error)" "${LOG_DIR}/${name}.log" | sed "s/^/  ${name}: /"
 }
-# crcLines <log>: every frame's logic CRC with its parts and update order, then every object's CRC.
+# crcLines <log>: every frame's logic CRC with its parts, then every object's CRC. Not the update order line: it is the
+# CRC of the sleepy update heap's array, which a load builds anew in another layout; the updates still run in one order
+# (GameLogic's heap compares priority, object ID, module place: no ties).
 crcLines() {
-    grep -a -E "^TEST_MAP (frame_crc|update_order|object_crc) " "${LOG_DIR}/$1.log"
+    grep -a -E "^TEST_MAP (frame_crc|object_crc) " "${LOG_DIR}/$1.log"
 }
 sameCrc() {  # label, log without the save, log with it, save frame
     local label="$1" plain="$2" saved="$3" frame="$4"
