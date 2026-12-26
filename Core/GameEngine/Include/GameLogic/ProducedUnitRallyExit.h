@@ -20,8 +20,6 @@
 
 #include "GameLogic/ProducedUnitRallyOrder.h"
 
-#include <vector>
-
 class AIUpdateInterface;
 class Object;
 class RallyPointTargetRule;
@@ -36,11 +34,11 @@ class ProducedUnitRallyExit {
     // The unit's order (RallyPointTargetRule::orderFor). No target (INVALID_ID): move to rallyPoint, as before.
     ProducedUnitRallyOrder orderFor(Object& producedUnit, ObjectID rallyPointTargetID, const Coord3D& rallyPoint) const;
 
-    // An enter or an attack order: given first, then the unit leaves the factory along exitPath in a temporary state
-    // over it (AIUpdateInterface::doQuickExit, as units leave a container) and goes on with the order. False when the
-    // order is a move or its building is gone (the caller gives the move along the exit path, as before).
-    bool
-    giveTargetOrder(AIUpdateInterface& ai, const ProducedUnitRallyOrder& order, std::vector<Coord3D>& exitPath) const;
+    // An enter or an attack order: the unit finds its own way out of the factory to the building, as a unit ordered
+    // there from inside it does (a temporary exit state over the order, AIUpdateInterface::doQuickExit, ended the enter
+    // state when it ran out). False when the order is a move or its building is gone (the caller gives the move along
+    // the exit path, as before).
+    bool giveTargetOrder(AIUpdateInterface& ai, const ProducedUnitRallyOrder& order) const;
 
   private:
     const RallyPointTargetRule& rallyPointTargetRule;

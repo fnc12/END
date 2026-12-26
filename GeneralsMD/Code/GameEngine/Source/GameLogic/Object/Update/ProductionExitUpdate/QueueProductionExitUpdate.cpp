@@ -133,15 +133,14 @@ void QueueProductionExitUpdate::exitObjectViaDoor(Object* newObj, ExitDoorType e
         exitPath.push_back(tmp);
 
         AIUpdateInterface* ai = newObj->getAIUpdateInterface();
-        // A rally point on a building: the unit goes into it or attacks it (it leaves along the exit path first), or
-        // moves next to it.
+        // A rally point on a building: the unit goes into it or attacks it, or moves next to it.
         bool targetOrderGiven = false;
         if (m_rallyPointExists) {
             const RallyPointTargetRule rallyPointTargetRule;
             const ProducedUnitRallyExit producedUnitRallyExit(rallyPointTargetRule);
             const ProducedUnitRallyOrder producedUnitRallyOrder =
                 producedUnitRallyExit.orderFor(*newObj, this->rallyPointTargetID, m_rallyPoint);
-            targetOrderGiven = ai && producedUnitRallyExit.giveTargetOrder(*ai, producedUnitRallyOrder, exitPath);
+            targetOrderGiven = ai && producedUnitRallyExit.giveTargetOrder(*ai, producedUnitRallyOrder);
             tmp = producedUnitRallyOrder.position;
             if (!targetOrderGiven && ai && ai->isDoingGroundMovement()) {
                 if (TheAI->pathfinder()->adjustDestination(newObj, ai->getLocomotorSet(), &tmp)) {

@@ -104,7 +104,7 @@ void DefaultProductionExitUpdate::exitObjectViaDoor(Object* newObj, ExitDoorType
             const ProducedUnitRallyExit producedUnitRallyExit(rallyPointTargetRule);
             const ProducedUnitRallyOrder producedUnitRallyOrder =
                 producedUnitRallyExit.orderFor(*newObj, this->rallyPointTargetID, m_rallyPoint);
-            if (ai && producedUnitRallyExit.giveTargetOrder(*ai, producedUnitRallyOrder, exitPath)) {
+            if (ai && producedUnitRallyExit.giveTargetOrder(*ai, producedUnitRallyOrder)) {
                 return;
             }
             tmp = producedUnitRallyOrder.position;

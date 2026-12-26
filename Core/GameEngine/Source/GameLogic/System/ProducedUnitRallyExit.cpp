@@ -41,9 +41,7 @@ ProducedUnitRallyExit::orderFor(Object& producedUnit, ObjectID rallyPointTargetI
     return this->rallyPointTargetRule.orderFor(rallyPointTarget, rallyPoint);
 }
 
-bool ProducedUnitRallyExit::giveTargetOrder(AIUpdateInterface& ai,
-                                            const ProducedUnitRallyOrder& order,
-                                            std::vector<Coord3D>& exitPath) const {
+bool ProducedUnitRallyExit::giveTargetOrder(AIUpdateInterface& ai, const ProducedUnitRallyOrder& order) const {
     Object* targetObject = TheGameLogic->findObjectByID(order.targetID);
     if (targetObject == nullptr) {
         return false;
@@ -58,6 +56,5 @@ bool ProducedUnitRallyExit::giveTargetOrder(AIUpdateInterface& ai,
         case ProducedUnitRallyOrderType::moveToPosition:
             return false;
     }
-    ai.doQuickExit(&exitPath);
     return true;
 }
