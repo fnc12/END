@@ -53,6 +53,9 @@ namespace etg {
         if (functionEntry.builtin == Builtin::maximum) {
             return this->arithmetic.maximum(values.at(0), values.at(1));
         }
+        if (functionEntry.builtin == Builtin::noObject) {
+            return noObjectValue;
+        }
         return this->arithmetic.clamp(values.at(0), values.at(1), values.at(2));
     }
 

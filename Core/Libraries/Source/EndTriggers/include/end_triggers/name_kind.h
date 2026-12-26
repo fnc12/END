@@ -15,5 +15,6 @@ namespace etg {
         objectStatus,  // the engine's ObjectStatus names (object_status_names.h)
         deathType,  // the engine's DeathType names (death_type_names.h)
         radarEventType,  // the engine's RadarEventType names (radar_event_type_names.h)
+        objectName,  // the names of the map's placed objects (MapNames::hasObjectName)
     };
 }

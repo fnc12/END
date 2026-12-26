@@ -38,9 +38,13 @@ namespace etg {
             return std::string(valueTypeName(valueType));
         }
 
-        // The variable types of format version 1: what the first map needs, and player for
-        // start_player(N) (5.4). The other types have no constant to start from yet.
-        bool isVariableType(ValueType valueType) {
+        // The variable types of a format version. 1: what the first map needs, and player for start_player(N)
+        // (5.4). 2: object too, starting from no_object() (END-SANDWORM-PLAN.md 5.1). The other types have no
+        // constant to start from yet.
+        bool isVariableType(ValueType valueType, std::uint32_t formatVersion) {
+            if (valueType == ValueType::object) {
+                return formatVersion >= 2;
+            }
             return valueType == ValueType::integer || valueType == ValueType::boolean || valueType == ValueType::player;
         }
 
@@ -159,11 +163,11 @@ namespace etg {
                              sourceSpan,
                              quote(variable->name) + " is the name of a predefined variable");
             }
-            if (!isVariableType(variable->valueType)) {
+            if (!isVariableType(variable->valueType, this->triggerMap.formatVersion)) {
                 this->report(ErrorKind::notAVariableType,
                              sourceSpan,
                              "variables cannot be of type " + typeText(variable->valueType) + " in format version " +
-                                 std::to_string(formatVersion));
+                                 std::to_string(this->triggerMap.formatVersion));
                 continue;
             }
             const SourceSpan initialSourceSpan = variable->initialExpression.sourceSpan;
@@ -502,6 +506,11 @@ namespace etg {
                     this->report(ErrorKind::unknownName, argumentSourceSpan, "no RadarEventType " + quote(name));
                 }
                 break;
+            case NameKind::objectName:
+                if (name.empty() || !this->mapNames.hasObjectName(name)) {
+                    this->report(ErrorKind::unknownName, argumentSourceSpan, "no object named " + quote(name));
+                }
+                break;
             case NameKind::none:
                 break;
         }
@@ -623,6 +632,8 @@ namespace etg {
                 return this->arithmetic.maximum(foldedArguments.at(0), foldedArguments.at(1));
             case Builtin::clamp:
                 return this->arithmetic.clamp(foldedArguments.at(0), foldedArguments.at(1), foldedArguments.at(2));
+            case Builtin::noObject:
+                return noObjectValue;
             default:
                 break;
         }
