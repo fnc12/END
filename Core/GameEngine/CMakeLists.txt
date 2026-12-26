@@ -23,6 +23,10 @@ set(GAMEENGINE_SRC
 #    Include/Common/ClientUpdateModule.h
     Include/Common/CommandLine.h
     Include/Common/CommandLineArguments.h
+    Include/Common/CommandLineFlagName.h
+    Include/Common/CommandLineFlags.h
+    Include/Common/CommandLineFlagTable.h
+    Include/Common/CommandLineParam.h
     Include/Common/crc.h
     Include/Common/CRCDebug.h
 #    Include/Common/CriticalSection.h
@@ -786,6 +790,8 @@ set(GAMEENGINE_SRC
 #    Source/Common/BitFlags.cpp
     Source/Common/CommandLine.cpp
     Source/Common/CommandLineArguments.cpp
+    Source/Common/CommandLineFlagName.cpp
+    Source/Common/CommandLineFlagTable.cpp
     Source/Common/crc.cpp
     Source/Common/CRCDebug.cpp
     Source/Common/DamageFX.cpp

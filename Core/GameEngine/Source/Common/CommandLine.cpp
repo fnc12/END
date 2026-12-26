@@ -34,6 +34,8 @@
 #include "GameClient/ShellClicks.h"
 #include "Common/CommandLine.h"
 #include "Common/CommandLineArguments.h"
+#include "Common/CommandLineFlagTable.h"
+#include "Common/CommandLineParam.h"
 #include "Common/CRCDebug.h"
 #include "Common/FrameHitchLog.h"
 #include "Common/LocalFileSystem.h"
@@ -56,6 +58,8 @@
 #include <array>
 #include <cstdlib>
 #include <format>
+#include <functional>
+#include <initializer_list>
 #include <iostream>
 #include <optional>
 #include <span>
@@ -83,19 +87,8 @@ Bool g_logObjectCRCs = FALSE;
 extern Bool g_useStringFile;
 #endif
 
-// A handler reads the arguments after its flag (CommandLineArguments): what it read is what the flag consumed.
-// A named alias without abbreviations.
-using ParameterParser = void (*)(CommandLineArguments& arguments);
-
 // A constexpr constant.
 constexpr UnsignedByte F_NOCASE = 1;  // Case-insensitive
-
-struct CommandLineParam {
-    // A std::string_view, not a char pointer (each is a string literal).
-    std::string_view name;
-    // No abbreviation: parser, not func.
-    ParameterParser parser;
-};
 
 // actualPath, not actualpath.
 static void ConvertShortMapPathToLongMapPath(AsciiString& mapName) {
@@ -1725,7 +1718,9 @@ static const auto parametersForEngineInit = std::to_array<CommandLineParam>({
 
 });
 
-static void parseCommandLine(const CommandLineParam* params, int numParams, BoolVector& parsedArguments) {
+// Each argument is looked for in the groups in their order, the first group that knows it handles it.
+static void parseCommandLine(std::initializer_list<std::reference_wrapper<CommandLineFlags>> flagGroups,
+                             BoolVector& parsedArguments) {
     // Startup parsing can run from static constructors, before WinMain.
 #ifndef _WIN32
     extern int __argc;
@@ -1769,13 +1764,12 @@ static void parseCommandLine(const CommandLineParam* params, int numParams, Bool
             normalizedArg += 1;
         }
 
-        for (int param = 0; param < numParams; ++param) {
-            if (stricmp(normalizedArg, params[param].name.data()) != 0) {
+        for (CommandLineFlags& flags: flagGroups) {
+            CommandLineArguments arguments(std::span<char* const>(argv, argc), arg);
+            if (!flags.parse(normalizedArg, arguments)) {
                 continue;
             }
 
-            CommandLineArguments arguments(std::span<char* const>(argv, argc), arg);
-            params[param].parser(arguments);
             parsedArgCount = static_cast<int>(arguments.consumedCount());
             for (const std::string& error: arguments.errors()) {
                 std::cerr << std::format("COMMAND_LINE error: {}\n", error);
@@ -1820,9 +1814,8 @@ void CommandLine::parseCommandLineForStartup() {
     }
     TheWritableGlobalData->m_commandLineData.m_hasParsedCommandLineForStartup = true;
 
-    parseCommandLine(parametersForStartup.data(),
-                     static_cast<int>(parametersForStartup.size()),
-                     TheWritableGlobalData->m_commandLineData.m_parsedArguments);
+    CommandLineFlagTable startupFlags(parametersForStartup);
+    parseCommandLine({startupFlags}, TheWritableGlobalData->m_commandLineData.m_parsedArguments);
 
     // Restrict default executable working directory fallback to Windows
     // On POSIX/Linux/Flatpak, binaries reside in system paths (/app/bin) while game assets reside in CWD/data dirs.
@@ -1841,9 +1834,8 @@ void CommandLine::parseCommandLineForModInit() {
     DEBUG_ASSERTCRASH(!TheGlobalData->m_commandLineData.m_hasParsedCommandLineForEngineInit,
                       ("parseCommandLineForModInit is expected to be called before parseCommandLineForEngineInit\n"));
 
-    parseCommandLine(paramsForModInit.data(),
-                     static_cast<int>(paramsForModInit.size()),
-                     TheWritableGlobalData->m_commandLineData.m_parsedArguments);
+    CommandLineFlagTable modInitFlags(paramsForModInit);
+    parseCommandLine({modInitFlags}, TheWritableGlobalData->m_commandLineData.m_parsedArguments);
 }
 
 void CommandLine::parseCommandLineForEngineInit() {
@@ -1855,9 +1847,8 @@ void CommandLine::parseCommandLineForEngineInit() {
                       ("parseCommandLineForEngineInit is expected to be called once only\n"));
     TheWritableGlobalData->m_commandLineData.m_hasParsedCommandLineForEngineInit = true;
 
-    parseCommandLine(parametersForEngineInit.data(),
-                     static_cast<int>(parametersForEngineInit.size()),
-                     TheWritableGlobalData->m_commandLineData.m_parsedArguments);
+    CommandLineFlagTable engineInitFlags(parametersForEngineInit);
+    parseCommandLine({engineInitFlags}, TheWritableGlobalData->m_commandLineData.m_parsedArguments);
 
     // Headless runs and test harnesses are silent. GameData.ini (AudioOn = Yes)
     // has just undone what parseHeadless set, so it is applied again here. GENERALSX_NO_AUDIO=1 does what -noaudio
