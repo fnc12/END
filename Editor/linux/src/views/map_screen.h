@@ -3,6 +3,7 @@
 #include "model/change_set.h"
 #include "model/editor_model.h"
 #include "views/inspector.h"
+#include "views/map_side_filter.h"
 #include "views/map_view.h"
 #include "views/placement_bar.h"
 #include "views/polygon_trigger_panel.h"
@@ -23,7 +24,6 @@
 
 #include <functional>
 #include <string>
-#include <vector>
 
 namespace end_editor::client {
 
@@ -66,9 +66,6 @@ namespace end_editor::client {
 
         void showPane();
 
-        // The side filter's drop-down: All sides, then the sides offered; it shows the store's side_shown.
-        void refreshSideFilter();
-
         EditorModel& editorModel;
         Gtk::Box left{Gtk::Orientation::VERTICAL, 6};
         Gtk::SearchEntry searchEntry;
@@ -97,10 +94,7 @@ namespace end_editor::client {
         Gtk::Box passabilityHelp{Gtk::Orientation::HORIZONTAL, 0};
         Gtk::CheckButton showPolygons{"Polygon triggers"};
         Gtk::Box polygonsHelp{Gtk::Orientation::HORIZONTAL, 0};
-        // The core's side filter (view.side): its drop-down, made again when the side shown or the sides offered
-        // change.
-        Gtk::Box sideFilter{Gtk::Orientation::HORIZONTAL, 4};
-        std::vector<std::string> sideFilterShows;
+        MapSideFilter sideFilter{this->editorModel};
         Gtk::ProgressBar modelProgress;
         Gtk::Label modelText;
         Gtk::Label mapMessage;

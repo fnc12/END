@@ -4,6 +4,7 @@
 #include "core/number_text.h"
 #include "views/choice_drop_down.h"
 #include "views/commit_entry.h"
+#include "views/object_for_side_choice.h"
 
 #include <gtkmm/button.h>
 #include <gtkmm/checkbutton.h>
@@ -237,33 +238,7 @@ namespace end_editor::client {
             });
         owner->set_name("inspector.owner");
         this->field("Owner", *owner);
-        // objectForSide: an object of a start position is made in the game only for a player of that side.
-        const bool sameSide = std::all_of(objects.begin(), objects.end(), [&first](const auto* object) {
-            return object->side == first.side;
-        });
-        const std::string severalSides = "\x01several";
-        std::vector<std::pair<std::string, std::string>> sides;
-        if (!sameSide) {
-            sides.emplace_back("Several", severalSides);
-        }
-        sides.emplace_back("Every side", "");
-        for (const auto& side: this->editorModel.sideChoices()) {
-            sides.emplace_back(side, side);
-        }
-        auto* forSide = Gtk::make_managed<ChoiceDropDown>(
-            sides,
-            sameSide ? first.side : severalSides,
-            [this, set, severalSides](std::string_view side) {
-                if (side.empty()) {
-                    this->editorModel.send(CommandText("selection.unset").argument("objectForSide").text());
-                } else if (side != severalSides) {
-                    set("objectForSide", "string", side);
-                }
-            });
-        forSide->set_name("inspector.forSide");
-        forSide->set_tooltip_text("An object of a start position is made in the game only when the player who starts "
-                                  "there is of this side; Every side: always");
-        this->field("For side", *forSide);
+        this->field("For side", *Gtk::make_managed<ObjectForSideChoice>(this->editorModel, objects));
         const auto* name = shared("objectName");
         const std::string nameType = name && name->type == "unicode" ? "unicode" : "string";
         auto* nameEntry =

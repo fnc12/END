@@ -42,6 +42,7 @@ add_library(end_editor_client STATIC
     src/model/map_trigger_line.cpp
     src/model/preview_model.cpp
     src/model/settings.cpp
+    src/model/side_choices.cpp
     src/model/tool_kinds.cpp
     src/render/gl_buffer.cpp
     src/render/gl_program.cpp
@@ -66,12 +67,14 @@ add_library(end_editor_client STATIC
     src/views/map_properties_dialog.cpp
     src/views/map_object_panel.cpp
     src/views/map_screen.cpp
+    src/views/map_side_filter.cpp
     src/views/model_preview.cpp
     src/views/name_prompt.cpp
     src/views/map_view.cpp
     src/views/new_map_dialog.cpp
     src/views/new_line_dialog.cpp
     src/views/object_choice_dialog.cpp
+    src/views/object_for_side_choice.cpp
     src/views/object_list_item.cpp
     src/views/object_picker.cpp
     src/views/objects_screen.cpp

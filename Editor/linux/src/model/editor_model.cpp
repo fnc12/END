@@ -7,7 +7,6 @@
 #include <glibmm/main.h>
 #include <glibmm/miscutils.h>
 
-#include <algorithm>
 #include <cstdlib>
 #include <filesystem>
 #include <iostream>
@@ -265,22 +264,6 @@ namespace end_editor::client {
 
     std::filesystem::path EditorModel::userMapsFolder() const {
         return this->gameFolders.userMapsFolder(this->statusRow.gameDir);
-    }
-
-    std::vector<std::string> EditorModel::sideChoices() const {
-        std::vector<std::string> sides;
-        const auto add = [&sides](const std::string& side) {
-            if (!side.empty() && std::find(sides.begin(), sides.end(), side) == sides.end()) {
-                sides.push_back(side);
-            }
-        };
-        for (const auto& factionRow: this->factions) {
-            add(factionRow.side);
-        }
-        for (const auto& mapObjectRow: this->mapScene.objects) {
-            add(mapObjectRow.side);
-        }
-        return sides;
     }
 
     std::vector<MapPropertyRow> EditorModel::mapObjectProperties(std::int64_t objectId) {

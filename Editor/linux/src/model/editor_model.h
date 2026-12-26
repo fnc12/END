@@ -184,10 +184,6 @@ namespace end_editor::client {
         // The object's properties as the map stores them (read on demand for the inspector).
         std::vector<MapPropertyRow> mapObjectProperties(std::int64_t objectId);
 
-        // The sides the side drop-downs offer: the game's playable factions' sides, then the other sides the map's
-        // objects are for (objectForSide), each once.
-        std::vector<std::string> sideChoices() const;
-
         // A script's or group's lines and hints, read when it is shown.
         ScriptDetail scriptDetail(std::int64_t scriptId);
 
