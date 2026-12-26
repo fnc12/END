@@ -1,6 +1,6 @@
 /*
 **	Command & Conquer Generals Zero Hour(tm)
-**	Copyright 2026 TheSuperHackers
+**	Copyright 2026 fnc12
 **
 **	This program is free software: you can redistribute it and/or modify
 **	it under the terms of the GNU General Public License as published by
@@ -20,17 +20,18 @@
 
 #include <cctype>
 
-bool LanTestSlotSetting::isObserver() const
-{
-	if (!faction.has_value())
-		return false;
-	constexpr std::string_view observer = "observer";
-	if (faction->size() != observer.size())
-		return false;
-	for (std::size_t index = 0; index < observer.size(); ++index)
-	{
-		if (std::tolower(static_cast<unsigned char>(faction->at(index))) != observer.at(index))
-			return false;
-	}
-	return true;
+bool LanTestSlotSetting::isObserver() const {
+    if (!faction.has_value()) {
+        return false;
+    }
+    constexpr std::string_view observer = "observer";
+    if (faction->size() != observer.size()) {
+        return false;
+    }
+    for (std::size_t index = 0; index < observer.size(); ++index) {
+        if (std::tolower(static_cast<unsigned char>(faction->at(index))) != observer.at(index)) {
+            return false;
+        }
+    }
+    return true;
 }
