@@ -68,6 +68,9 @@
 #include "GameNetwork/GameInfo.h"
 #include "GameNetwork/GUIUtil.h"
 #include "GameNetwork/IPEnumeration.h"
+#include "GameNetwork/LobbySlotRules.h"
+#include "GameNetwork/LobbySlotsImpl.h"
+#include "GameNetwork/PlayerTemplateIndexesImpl.h"
 #include "WWDownload/Registry.h"
 
 SkirmishGameInfo* TheSkirmishGameInfo = nullptr;
@@ -169,17 +172,21 @@ static Bool buttonPushed = FALSE;
 static Bool stillNeedsToSetOptions = FALSE;
 void skirmishUpdateSlotList();
 static void populateSkirmishBattleHonors();
-// GeneralsX @tweak felipebraz 20/06/2026 Change Skirmish speed limit to represent FPS limit (30..120)
+// Change Skirmish speed limit to represent FPS limit (30..120)
 enum { GREATER_NO_FPS_LIMIT = 120 };
 Bool doUpdateSlotList = TRUE;
 
-static Int getNextSelectablePlayer(Int start) {
+// The next player from start without a start position that may take startPosition (the map's slot rules).
+static Int getNextSelectablePlayer(Int start, Int startPosition) {
     if (!TheSkirmishGameInfo->amIHost()) {
         return -1;
     }
+    const PlayerTemplateIndexesImpl playerTemplateIndexes(*ThePlayerTemplateStore);
+    const LobbySlotRules lobbySlotRules(TheSkirmishGameInfo->getMapSlotRules(), playerTemplateIndexes);
     for (Int j = start; j < MAX_SLOTS; ++j) {
         GameSlot* slot = TheSkirmishGameInfo->getSlot(j);
-        if (slot && slot->getStartPos() == -1 && (j == TheSkirmishGameInfo->getLocalSlotNum() || slot->isAI())) {
+        if (slot && slot->getStartPos() == -1 && (j == TheSkirmishGameInfo->getLocalSlotNum() || slot->isAI()) &&
+            lobbySlotRules.allowsStartPosition(j, startPosition)) {
             return j;
         }
     }
@@ -431,12 +438,12 @@ void reallyDoStart() {
     if (maxFPS > GREATER_NO_FPS_LIMIT) {
         maxFPS = 1000;
     }
-    // GeneralsX @tweak felipebraz 20/06/2026 Clamp FPS limit from skirmish game speed slider to 30..120
+    // Clamp FPS limit from skirmish game speed slider to 30..120
     if (maxFPS < 30) {
         maxFPS = 30;
     }
 
-    // GeneralsX @feature felipebraz 17/09/2026 Read configured Skirmish simulation tick rate (#281)
+    // Read configured Skirmish simulation tick rate (#281)
     SkirmishPreferences prefs;
     TheWritableGlobalData->m_skirmishTickRate = prefs.getSkirmishTickRate();
 
@@ -475,7 +482,7 @@ static void startPressed() {
 
     BOOL isReady = FALSE;
     Int playerCount = TheSkirmishGameInfo->getNumPlayers();
-    // GeneralsX @bugfix felipebraz 06/11/2026 Use findMap to handle mixed/normalized path separators on macOS/Linux (Issue #372).
+    // Use findMap to handle mixed/normalized path separators on macOS/Linux (Issue #372).
     const MapMetaData* pMmd = TheMapCache ? TheMapCache->findMap(TheSkirmishGameInfo->getMap()) : nullptr;
     if (pMmd == nullptr) {
         buttonPushed = FALSE;
@@ -483,7 +490,23 @@ static void startPressed() {
         return;
     }
     MapMetaData mmd = *pMmd;
-    if (playerCount > mmd.m_numPlayers) {
+    // The map's slot rules: a slot that starts at none takes none of the map's start positions.
+    const PlayerTemplateIndexesImpl playerTemplateIndexes(*ThePlayerTemplateStore);
+    const LobbySlotRules lobbySlotRules(mmd.mapSlots, playerTemplateIndexes);
+    const LobbySlotsImpl lobbySlots(*TheSkirmishGameInfo);
+    const std::optional<std::string> slotRulesProblem = lobbySlotRules.findSetupProblem(lobbySlots);
+    for (Int slotIndex = 0; slotIndex < MAX_SLOTS; ++slotIndex) {
+        if (TheSkirmishGameInfo->getConstSlot(slotIndex)->isOccupied() &&
+            !lobbySlotRules.takesStartPosition(slotIndex)) {
+            --playerCount;
+        }
+    }
+    if (slotRulesProblem.has_value()) {
+        buttonPushed = FALSE;
+        UnicodeString message;
+        message.translate(AsciiString(slotRulesProblem->c_str()));
+        MessageBoxOk(TheGameText->fetch("GUI:ErrorStartingGame"), message, nullptr);
+    } else if (playerCount > mmd.m_numPlayers) {
         buttonPushed = FALSE;
         UnicodeString msg;
         msg.format(TheGameText->fetch("GUI:TooManyPlayers"), mmd.m_numPlayers);
@@ -823,7 +846,14 @@ static void handlePlayerSelection(int index) {
         if (!slot) {
             return;
         }
+        // A state the map's slot rules do not offer the slot: the list goes back to the slot's own.
+        const PlayerTemplateIndexesImpl playerTemplateIndexes(*ThePlayerTemplateStore);
+        const LobbySlotRules lobbySlotRules(myGame->getMapSlotRules(), playerTemplateIndexes);
+        if (!lobbySlotRules.allowsState(index, SlotState(playerType))) {
+            return;
+        }
         slot->setState(SlotState(playerType), title);
+        myGame->keepSlotsWithinMapSlotRules();
     }
     //skirmishUpdateSlotList();
 }
@@ -900,8 +930,11 @@ static void handleStartPositionSelection(int index, Int position) {
             return;
         }
 
-        Bool isAvailable = TRUE;
-        for (Int i = 0; i < MAX_SLOTS; ++i) {
+        // The map's slot rules may not offer the slot this position.
+        const PlayerTemplateIndexesImpl playerTemplateIndexes(*ThePlayerTemplateStore);
+        const LobbySlotRules lobbySlotRules(myGame->getMapSlotRules(), playerTemplateIndexes);
+        Bool isAvailable = lobbySlotRules.allowsStartPosition(index, position);
+        for (Int i = 0; i < MAX_SLOTS && isAvailable; ++i) {
             if (i != index && myGame->getSlot(i)->getStartPos() == position) {
                 isAvailable = FALSE;
                 break;
@@ -1091,7 +1124,7 @@ void skirmishUpdateSlotList() {
     if (doUpdateSlotList) {
         doUpdateSlotList = FALSE;
 
-        // GeneralsX @bugfix felipebraz 06/11/2026 Use findMap to handle mixed/normalized path separators on macOS/Linux (Issue #372).
+        // Use findMap to handle mixed/normalized path separators on macOS/Linux (Issue #372).
         const MapMetaData* mmd = TheMapCache ? TheMapCache->findMap(TheSkirmishGameInfo->getMap()) : nullptr;
         if (mmd != nullptr) {
             GadgetStaticTextSetText(textEntryMapDisplay, mmd->m_displayName);
@@ -1244,8 +1277,10 @@ void SkirmishGameOptionsMenuInit(WindowLayout* layout, void* userData) {
         TheSkirmishGameInfo->setMapCRC(md->m_CRC);
         TheSkirmishGameInfo->setMapSize(md->m_filesize);
     }
+    // The slots of a map with slot rules, as its rules set them up.
+    TheSkirmishGameInfo->setUpSlotsForMapSlotRules();
 
-    // GeneralsX @bugfix felipebraz 06/11/2026 Use findMap to handle mixed/normalized path separators on macOS/Linux (Issue #372).
+    // Use findMap to handle mixed/normalized path separators on macOS/Linux (Issue #372).
     const MapMetaData* prefMd = TheMapCache ? TheMapCache->findMap(prefs.getPreferredMap()) : nullptr;
     if (prefMd != nullptr) {
         GadgetStaticTextSetText(textEntryMapDisplay, prefMd->m_displayName);
@@ -1258,7 +1293,7 @@ void SkirmishGameOptionsMenuInit(WindowLayout* layout, void* userData) {
     // set up the game speed slider
     //	NameKeyType sliderGameSpeedID = TheNameKeyGenerator->nameToKey( "SkirmishGameOptionsMenu.wnd:SliderGameSpeed" );
     GameWindow* sliderGameSpeed = TheWindowManager->winGetWindowFromId(parentSkirmishGameOptions, sliderGameSpeedID);
-    // GeneralsX @tweak felipebraz 20/06/2026 Set up the skirmish slider to represent rendering FPS limit (30..120+)
+    // Set up the skirmish slider to represent rendering FPS limit (30..120+)
     GadgetSliderSetMinMax(sliderGameSpeed, 30, 121);
     Int sliderPos = max(30, min(121, prefs.getInt("FPS", TheGlobalData->m_framesPerSecondLimit)));
     GadgetSliderSetPosition(sliderGameSpeed, sliderPos);
@@ -1535,7 +1570,7 @@ SkirmishGameOptionsMenuSystem(GameWindow* window, UnsignedInt msg, WindowMsgData
                             if (playerIdxInPos == TheSkirmishGameInfo->getLocalSlotNum() ||
                                 (TheSkirmishGameInfo->amIHost() && slot && slot->isAI())) {
                                 // it's one of my type.  Try to change it.
-                                Int nextPlayer = getNextSelectablePlayer(playerIdxInPos + 1);
+                                Int nextPlayer = getNextSelectablePlayer(playerIdxInPos + 1, i);
                                 handleStartPositionSelection(playerIdxInPos, -1);
                                 if (nextPlayer >= 0) {
                                     handleStartPositionSelection(nextPlayer, i);
@@ -1543,7 +1578,7 @@ SkirmishGameOptionsMenuSystem(GameWindow* window, UnsignedInt msg, WindowMsgData
                             }
                         } else {
                             // nobody in the slot - put us in
-                            Int nextPlayer = getNextSelectablePlayer(0);
+                            Int nextPlayer = getNextSelectablePlayer(0, i);
                             if (nextPlayer < 0) {
                                 nextPlayer = TheSkirmishGameInfo->getLocalSlotNum();
                             }

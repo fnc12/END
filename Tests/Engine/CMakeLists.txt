@@ -30,10 +30,13 @@ add_executable(z_engine_tests
     MenuWindows.cpp
     CameraFollowContextMock.cpp
     FramePacerSettingsMock.cpp
+    LobbySlotsMock.cpp
+    PlayerTemplateIndexesMock.cpp
     FakePathfindServices.cpp
     SyntheticPathfindGrid.cpp
     PathfindRequestQueueXfer.cpp
     armor_store_tests.cpp
+    ascii_string_tests.cpp
     camera_follow_tests.cpp
     container_swallow_rule_tests.cpp
     death_type_flags_parser_tests.cpp
@@ -42,6 +45,7 @@ add_executable(z_engine_tests
     game_engine_tests.cpp
     game_frame_pacing_tests.cpp
     game_state_tests.cpp
+    lobby_slot_rules_tests.cpp
     main_menu_transition_tests.cpp
     map_ini_layer_tests.cpp
     object_definition_rule_tests.cpp
