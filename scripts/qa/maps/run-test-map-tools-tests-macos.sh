@@ -77,9 +77,9 @@ check_none() {  # description, log name, extended regular expression no line may
 play Decided ToolsDesert -testMapFrames 3000 -testMapAI 1 -testMapFaction FactionAmerica -testMapAIFaction FactionChina \
     -testMapResult -testMapDeathLog -testMapKill 'ChinaCommandCenter,NORMAL,30;ChinaVehicleDozer,EXPLODED,30'
 check "decided: the local player's slot line" Decided \
-    "^TEST_MAP slot index=0 player_index=[0-9]+ player_name=player0 faction=FactionAmerica controller=human difficulty=- team=- local=yes$"
+    "^TEST_MAP slot index=0 player_index=[0-9]+ player_name=player0 faction=FactionAmerica controller=human difficulty=- ai=- team=- local=yes$"
 check "decided: the AI's slot line" Decided \
-    "^TEST_MAP slot index=1 player_index=[0-9]+ player_name=player1 faction=FactionChina controller=computer difficulty=medium team=- local=no$"
+    "^TEST_MAP slot index=1 player_index=[0-9]+ player_name=player1 faction=FactionChina controller=computer difficulty=medium ai=AISkirmishPlayer team=- local=no$"
 check "decided: the Command Center's death" Decided \
     "^TEST_MAP death frame=30 victim=[0-9]+ template=ChinaCommandCenter owner=player1 killer=0 killer_template=- x=[0-9.]+ y=[0-9.]+$"
 check "decided: the dozer's death" Decided \
@@ -104,10 +104,10 @@ check "draw: passed" Draw "^TEST_MAP ok frames=300 "
 check_none "draw: no death lines without -testMapDeathLog" Draw "^TEST_MAP death "
 
 play Slots ToolsContinent -testMapFrames 30 -testMapAI 3 -testMapAIDifficulty 'easy;hard' -testMapTeam 2
-check "slots: the local player on team 2" Slots "^TEST_MAP slot index=0 .* controller=human difficulty=- team=2 local=yes$"
-check "slots: the first AI easy" Slots "^TEST_MAP slot index=1 .* controller=computer difficulty=easy team=- local=no$"
-check "slots: the second AI hard" Slots "^TEST_MAP slot index=2 .* controller=computer difficulty=hard team=- local=no$"
-check "slots: the third AI the list's last" Slots "^TEST_MAP slot index=3 .* controller=computer difficulty=hard team=- local=no$"
+check "slots: the local player on team 2" Slots "^TEST_MAP slot index=0 .* controller=human difficulty=- ai=- team=2 local=yes$"
+check "slots: the first AI easy" Slots "^TEST_MAP slot index=1 .* controller=computer difficulty=easy ai=AISkirmishPlayer team=- local=no$"
+check "slots: the second AI hard" Slots "^TEST_MAP slot index=2 .* controller=computer difficulty=hard ai=AISkirmishPlayer team=- local=no$"
+check "slots: the third AI the list's last" Slots "^TEST_MAP slot index=3 .* controller=computer difficulty=hard ai=AISkirmishPlayer team=- local=no$"
 check "slots: the start line gives the first AI's difficulty" Slots "^TEST_MAP start .* ai=3 difficulty=0$"
 check_none "slots: no result line without -testMapResult" Slots "^TEST_MAP result "
 

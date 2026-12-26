@@ -49,6 +49,16 @@ std::string_view TestMapPlayerReport::difficultyName(Bool computer, Int difficul
     }
 }
 
+std::string_view TestMapPlayerReport::aiName(bool computer, bool skirmishAI) const {
+    if (!computer) {
+        return "-";
+    }
+    if (skirmishAI) {
+        return "AISkirmishPlayer";
+    }
+    return "AIPlayer";
+}
+
 std::string TestMapPlayerReport::teamName(Int teamNumber) const {
     if (teamNumber < 0) {
         return "-";
@@ -69,7 +79,7 @@ void TestMapPlayerReport::print() const {
     }
     for (Int playerIndex = 0; playerIndex < ThePlayerList->getPlayerCount(); ++playerIndex) {
         const Int slotIndex = ThePlayerList->getSlotIndex(playerIndex);
-        const Player* player = ThePlayerList->getNthPlayer(playerIndex);
+        Player* player = ThePlayerList->getNthPlayer(playerIndex);
         if (player == nullptr || slotIndex < 0) {
             continue;
         }
@@ -77,13 +87,14 @@ void TestMapPlayerReport::print() const {
         const PlayerTemplate* playerTemplate = player->getPlayerTemplate();
         const Bool computer = player->getPlayerType() == PLAYER_COMPUTER;
         std::cerr << std::format("TEST_MAP slot index={:d} player_index={:d} player_name={} faction={} controller={} "
-                                 "difficulty={} team={} local={}\n",
+                                 "difficulty={} ai={} team={} local={}\n",
                                  slotIndex,
                                  playerIndex,
                                  this->testMapPlayerName.of(player).str(),
                                  playerTemplate != nullptr ? playerTemplate->getName().str() : "-",
                                  computer ? "computer" : "human",
                                  this->difficultyName(computer, player->getPlayerDifficulty()),
+                                 this->aiName(computer, player->isSkirmishAIPlayer()),
                                  this->teamName(gameSlot != nullptr ? gameSlot->getTeamNumber() : -1),
                                  player->isLocalPlayer() ? "yes" : "no");
         std::cerr << std::format("TEST_MAP slot_start index={:d} start={}\n",
