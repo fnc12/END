@@ -37,89 +37,99 @@
 class Object;
 
 //-------------------------------------------------------------------------------------------------
-class QueueProductionExitUpdateModuleData : public UpdateModuleData
-{
-public:
-	Coord3D m_unitCreatePoint;
-	Coord3D m_naturalRallyPoint;
-	UnsignedInt m_exitDelayData;
-	Bool m_allowAirborneCreationData;
-	UnsignedInt m_initialBurst;
+class QueueProductionExitUpdateModuleData : public UpdateModuleData {
+  public:
+    Coord3D m_unitCreatePoint;
+    Coord3D m_naturalRallyPoint;
+    UnsignedInt m_exitDelayData;
+    Bool m_allowAirborneCreationData;
+    UnsignedInt m_initialBurst;
 
-	QueueProductionExitUpdateModuleData()
-	{
-		m_unitCreatePoint.zero();
-		m_naturalRallyPoint.zero();
-		m_exitDelayData = 0;
-		m_allowAirborneCreationData = FALSE;
-		m_initialBurst = 0;
-	}
+    QueueProductionExitUpdateModuleData() {
+        m_unitCreatePoint.zero();
+        m_naturalRallyPoint.zero();
+        m_exitDelayData = 0;
+        m_allowAirborneCreationData = FALSE;
+        m_initialBurst = 0;
+    }
 
-	static void buildFieldParse(MultiIniFieldParse& p)
-	{
-    UpdateModuleData::buildFieldParse(p);
-		static const FieldParse dataFieldParse[] =
-		{
-			{ "UnitCreatePoint",				INI::parseCoord3D,							nullptr, offsetof( QueueProductionExitUpdateModuleData, m_unitCreatePoint ) },
-			{ "NaturalRallyPoint",			INI::parseCoord3D,							nullptr, offsetof( QueueProductionExitUpdateModuleData, m_naturalRallyPoint ) },
-			{ "ExitDelay",							INI::parseDurationUnsignedInt,	nullptr, offsetof( QueueProductionExitUpdateModuleData, m_exitDelayData ) },
-			{ "AllowAirborneCreation",	INI::parseBool,									nullptr, offsetof( QueueProductionExitUpdateModuleData, m_allowAirborneCreationData ) },
-			{ "InitialBurst",						INI::parseUnsignedInt,					nullptr, offsetof( QueueProductionExitUpdateModuleData, m_initialBurst ) },
-			{ nullptr, nullptr, nullptr, 0 }
-		};
-    p.add(dataFieldParse);
-	}
+    static void buildFieldParse(MultiIniFieldParse& p) {
+        UpdateModuleData::buildFieldParse(p);
+        static const FieldParse dataFieldParse[] = {
+            {"UnitCreatePoint",
+             INI::parseCoord3D,
+             nullptr,
+             offsetof(QueueProductionExitUpdateModuleData, m_unitCreatePoint)},
+            {"NaturalRallyPoint",
+             INI::parseCoord3D,
+             nullptr,
+             offsetof(QueueProductionExitUpdateModuleData, m_naturalRallyPoint)},
+            {"ExitDelay",
+             INI::parseDurationUnsignedInt,
+             nullptr,
+             offsetof(QueueProductionExitUpdateModuleData, m_exitDelayData)},
+            {"AllowAirborneCreation",
+             INI::parseBool,
+             nullptr,
+             offsetof(QueueProductionExitUpdateModuleData, m_allowAirborneCreationData)},
+            {"InitialBurst",
+             INI::parseUnsignedInt,
+             nullptr,
+             offsetof(QueueProductionExitUpdateModuleData, m_initialBurst)},
+            {nullptr, nullptr, nullptr, 0}};
+        p.add(dataFieldParse);
+    }
 };
 
 //-------------------------------------------------------------------------------------------------
-class QueueProductionExitUpdate : public UpdateModule, public ExitInterface
-{
+class QueueProductionExitUpdate : public UpdateModule, public ExitInterface {
 
-	MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE( QueueProductionExitUpdate, "QueueProductionExitUpdate" )
-	MAKE_STANDARD_MODULE_MACRO_WITH_MODULE_DATA( QueueProductionExitUpdate, QueueProductionExitUpdateModuleData )
+    MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(QueueProductionExitUpdate, "QueueProductionExitUpdate")
+    MAKE_STANDARD_MODULE_MACRO_WITH_MODULE_DATA(QueueProductionExitUpdate, QueueProductionExitUpdateModuleData)
 
-public:
+  public:
+    ExitInterface* getUpdateExitInterface() override {
+        return this;
+    }
 
-	virtual ExitInterface* getUpdateExitInterface() override { return this; }
+    QueueProductionExitUpdate(Thing* thing, const ModuleData* moduleData);
+    // virtual destructor prototype provided by memory pool declaration
 
-	QueueProductionExitUpdate( Thing *thing, const ModuleData* moduleData );
-	// virtual destructor prototype provided by memory pool declaration
+    // Required funcs to fulfill interface requirements
+    Bool isExitBusy() const override {
+        return FALSE;
+    }  ///< Contain style exiters are getting the ability to space out exits, so ask this before reserveDoor as a kind of no-commitment check.
+    ExitDoorType reserveDoorForExit(const ThingTemplate* objType, Object* specificObject) override;
+    void exitObjectViaDoor(Object* newObj, ExitDoorType exitDoor) override;
+    void exitObjectByBudding(Object* newObj, Object* budHost) override;
+    void unreserveDoorForExit(ExitDoorType exitDoor) override;
 
-	// Required funcs to fulfill interface requirements
-	virtual Bool isExitBusy() const override {return FALSE;}	///< Contain style exiters are getting the ability to space out exits, so ask this before reserveDoor as a kind of no-commitment check.
-	virtual ExitDoorType reserveDoorForExit( const ThingTemplate* objType, Object *specificObject ) override;
-	virtual void exitObjectViaDoor( Object *newObj, ExitDoorType exitDoor ) override;
-	virtual void exitObjectByBudding( Object *newObj, Object *budHost ) override;
-	virtual void unreserveDoorForExit( ExitDoorType exitDoor ) override;
+    void setRallyPoint(const Coord3D* pos) override;  ///< define a "rally point" for units to move towards
+    const Coord3D* getRallyPoint() const override;  ///< define a "rally point" for units to move towards
+    void setRallyPointTarget(ObjectID rallyPointTargetID) override;
+    ObjectID getRallyPointTargetID() const override;
+    Bool
+    getExitPosition(Coord3D& exitPosition) const override;  ///< access to the "Door" position of the production object
+    Bool getNaturalRallyPoint(Coord3D& rallyPoint, Bool offset = TRUE)
+        const override;  ///< get the natural "rally point" for units to move towards
 
-	virtual void setRallyPoint( const Coord3D *pos ) override;			///< define a "rally point" for units to move towards
-	virtual const Coord3D *getRallyPoint() const override;			///< define a "rally point" for units to move towards
-	virtual Bool getExitPosition( Coord3D& exitPosition ) const override;					///< access to the "Door" position of the production object
-	virtual Bool getNaturalRallyPoint( Coord3D& rallyPoint, Bool offset = TRUE ) const override;			///< get the natural "rally point" for units to move towards
+    UpdateSleepTime update() override;
 
-	virtual UpdateSleepTime update() override;
+  protected:
+    UnsignedInt m_currentDelay;  ///< When this hits zero, I can exit again
+    Coord3D m_rallyPoint;  ///< Where units should move to after they have reached the "natural" rally point
+    Bool m_rallyPointExists;  ///< Only move to the rally point if this is true
+    ObjectID rallyPointTargetID = INVALID_ID;  ///< The building the rally point is on (INVALID_ID: on the ground)
+    Real m_creationClearDistance;  ///< I can think of myself as ready when the previous guy is this far away.
+    UnsignedInt m_currentBurstCount;  ///< how many times must I still override the delay timer
 
-protected:
-
-	UnsignedInt m_currentDelay;							///< When this hits zero, I can exit again
-	Coord3D			m_rallyPoint;								///< Where units should move to after they have reached the "natural" rally point
-	Bool				m_rallyPointExists;					///< Only move to the rally point if this is true
-	Real				m_creationClearDistance;		///< I can think of myself as ready when the previous guy is this far away.
-	UnsignedInt m_currentBurstCount;				///< how many times must I still override the delay timer
-
-	Bool isFreeToExit() const;
+    Bool isFreeToExit() const;
 };
 
-inline void QueueProductionExitUpdate::setRallyPoint( const Coord3D *pos )
-{
-	m_rallyPoint = *pos;
-	m_rallyPointExists = true;
-}
+inline const Coord3D* QueueProductionExitUpdate::getRallyPoint() const {
+    if (m_rallyPointExists) {
+        return &m_rallyPoint;
+    }
 
-inline const Coord3D *QueueProductionExitUpdate::getRallyPoint()  const
-{
-	if (m_rallyPointExists)
-		return &m_rallyPoint;
-
-	return nullptr;
+    return nullptr;
 }

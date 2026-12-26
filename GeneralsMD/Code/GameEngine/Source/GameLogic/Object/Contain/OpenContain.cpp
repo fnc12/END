@@ -1565,6 +1565,32 @@ Bool OpenContain::hasObjectsWantingToEnterOrExit() const {
 }
 
 //-------------------------------------------------------------------------------------------------
+Int OpenContain::getSlotsWantedByObjectsWantingToEnter() const {
+    return this->getSlotsWantedByObjectsWantingToEnterThisContainer();
+}
+
+//-------------------------------------------------------------------------------------------------
+Int OpenContain::getSlotsTakenBy(const Object& object) const {
+    return 1;
+}
+
+//-------------------------------------------------------------------------------------------------
+Int OpenContain::getSlotsWantedByObjectsWantingToEnterThisContainer() const {
+    Int slots = 0;
+    for (const auto& [objectID, wants]: m_objectEnterExitInfo) {
+        if (wants != WANTS_TO_ENTER) {
+            continue;
+        }
+        // One that is inside already (it entered this frame, its enter state ends after) is counted as inside.
+        if (const Object* wanter = TheGameLogic->findObjectByID(objectID);
+            wanter != nullptr && !wanter->isEffectivelyDead() && !this->isContained(wanter)) {
+            slots += this->getSlotsTakenBy(*wanter);
+        }
+    }
+    return slots;
+}
+
+//-------------------------------------------------------------------------------------------------
 void OpenContain::setRallyPoint(const Coord3D* pos) {
     m_rallyPoint = *pos;
     m_rallyPointExists = true;

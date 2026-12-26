@@ -99,7 +99,7 @@
 // ------------------------------------------------------------------------------------------------
 static const RGBColor IllegalBuildColor = {1.0, 0.0, 0.0};
 
-// END @feature fnc12 03/12/2026 How long an oil income display flashes after its income changed.
+// How long an oil income display flashes after its income changed.
 static constexpr UnsignedInt INCOME_DISPLAY_FLASH_SECONDS = 3;
 
 // ------------------------------------------------------------------------------------------------
@@ -319,7 +319,7 @@ void InGameUI::crc(Xfer* xfer) {}
 	* 1: Initial version
 	* 2: Save NamedTimers, but not specifically their Info structs.  We'll recreate them.
   * 3: Added m_evaReadyPlayed boolean to transfer
-  * 4: END @feature fnc12 28/11/2026 the oil derrick income displays
+  * 4: the oil derrick income displays
 */
 // ------------------------------------------------------------------------------------------------
 void InGameUI::xfer(Xfer* xfer) {
@@ -462,7 +462,7 @@ void InGameUI::xfer(Xfer* xfer) {
         }
     }
 
-    // END @feature fnc12 28/11/2026 The oil derrick income displays: their object type and text.
+    // The oil derrick income displays: their object type and text.
     if (version >= 4) {
         Int displayCount = m_incomeDisplays.size();
         xfer->xferInt(&displayCount);
@@ -603,7 +603,7 @@ void InGameUI::objectChangedTeam(const Object* obj, Int oldPlayerIndex, Int newP
             powerName = powerTemplate->getName();
 
             SuperweaponMap::iterator mapIt = m_superweapons[oldPlayerIndex].find(powerName);
-            // END @refactor fnc12 08/12/2026 The engine's TRUE and FALSE for a Bool.
+            // The engine's TRUE and FALSE for a Bool.
             Bool found = FALSE;
             if (mapIt != m_superweapons[oldPlayerIndex].end()) {
                 for (SuperweaponList::iterator listIt = mapIt->second.begin(); listIt != mapIt->second.end();
@@ -616,7 +616,7 @@ void InGameUI::objectChangedTeam(const Object* obj, Int oldPlayerIndex, Int newP
                     }
                 }
             }
-            // END @bugfix fnc12 08/12/2026 Only a power with a public timer (PublicTimer = Yes) gets a countdown, as on
+            // Only a power with a public timer (PublicTimer = Yes) gets a countdown, as on
             // every other path to addSuperweapon. EA's frame 0 path (meant for a superweapon placed on the map and given to a
             // player at the start) took every special power of the object: a Ranger given to a player by a script at frame 0
             // showed "MISSING: 'GUI:SpecialAbilityRangerCaptureBuilding': 0:15" (no such label in any language: the capture
@@ -718,7 +718,7 @@ void InGameUI::showNamedTimerDisplay(Bool show) {
 }
 
 // ------------------------------------------------------------------------------------------------
-// END @feature fnc12 03/12/2026 What the countdown timers at zero did inline, for them and the
+// What the countdown timers at zero did inline, for them and the
 // income displays (see InGameUI.h).
 // ------------------------------------------------------------------------------------------------
 Color InGameUI::namedTimerFlashingColor(Color color) {
@@ -733,7 +733,7 @@ Color InGameUI::namedTimerFlashingColor(Color color) {
 }
 
 // ------------------------------------------------------------------------------------------------
-// END @feature fnc12 28/11/2026 Oil derrick income displays (see InGameUI.h).
+// Oil derrick income displays (see InGameUI.h).
 // ------------------------------------------------------------------------------------------------
 void InGameUI::addIncomeDisplay(const AsciiString& objectType, const UnicodeString& text) {
     removeIncomeDisplay(objectType);
@@ -1457,7 +1457,7 @@ void InGameUI::init() {
         // make the tactical display the full screen width and height
         TheTacticalView->setWidth(TheDisplay->getWidth());
         TheTacticalView->setHeight(TheDisplay->getHeight());
-        // GeneralsX @tweak Copilot 24/03/2026 Preserve cross-platform tactical camera height limits.
+        // Preserve cross-platform tactical camera height limits.
         TheTacticalView->setCameraHeightAboveGroundLimitsToDefault();
     }
 
@@ -2297,7 +2297,7 @@ void InGameUI::message(AsciiString stringManagerLabel, ...) {
     // fetch the string from the string manger
     stringManagerString = TheGameText->fetch(stringManagerLabel.str());
 
-    // GeneralsX @bugfix copilot 19/04/2026 Route UI text formatting through UnicodeString for cross-platform wide printf compatibility.
+    // Route UI text formatting through UnicodeString for cross-platform wide printf compatibility.
     va_list args;
     va_start(args, stringManagerLabel);
     formattedMessage.format_va(stringManagerString, args);
@@ -2326,7 +2326,7 @@ void InGameUI::messageNoFormat(const RGBColor* rgbColor, const UnicodeString& me
 void InGameUI::message(UnicodeString format, ...) {
     UnicodeString formattedMessage;
 
-    // GeneralsX @bugfix copilot 19/04/2026 Route UI text formatting through UnicodeString for cross-platform wide printf compatibility.
+    // Route UI text formatting through UnicodeString for cross-platform wide printf compatibility.
     va_list args;
     va_start(args, format);
     formattedMessage.format_va(format, args);
@@ -2343,7 +2343,7 @@ void InGameUI::message(UnicodeString format, ...) {
 void InGameUI::messageColor(const RGBColor* rgbColor, UnicodeString format, ...) {
     UnicodeString formattedMessage;
 
-    // GeneralsX @bugfix copilot 19/04/2026 Route UI text formatting through UnicodeString for cross-platform wide printf compatibility.
+    // Route UI text formatting through UnicodeString for cross-platform wide printf compatibility.
     va_list args;
     va_start(args, format);
     formattedMessage.format_va(format, args);
@@ -2968,6 +2968,12 @@ void InGameUI::createCommandHint(const GameMessage* msg) {
                             ->getRadiusCursorType(),  //*****************************************************************
                         m_pendingGUICommand->getSpecialPowerTemplate(),
                         m_pendingGUICommand->getWeaponSlot());
+                } else if (m_pendingGUICommand->getCommandType() == GUI_COMMAND_SET_RALLY_POINT &&
+                           (t == GameMessage::MSG_ENTER_HINT || t == GameMessage::MSG_DO_ATTACK_OBJECT_HINT)) {
+                    // The rally point would go on the building under the cursor (CommandXlat's
+                    // handleSetRallyPointTargetHint): the units leaving will enter it (the garrison cursor) or attack it.
+                    setMouseCursor(t == GameMessage::MSG_ENTER_HINT ? Mouse::ENTER_FRIENDLY : Mouse::ATTACK_OBJECT);
+                    setRadiusCursorNone();
                 } else if (BitIsSet(m_pendingGUICommand->getOptions(), COMMAND_OPTION_NEED_TARGET)) {
                     Int index = TheMouse->getCursorIndex(m_pendingGUICommand->getCursorName());
                     if (index != Mouse::INVALID_MOUSE_CURSOR) {
@@ -3591,7 +3597,7 @@ void InGameUI::postDraw() {
         Color dropColor;
         UnsignedByte r, g, b, a;
 
-        // GeneralsX @feature ClaudeCode 22/11/2026 Game messages start at the left edge of the UI layout rect instead of the far screen corner.
+        // Game messages start at the left edge of the UI layout rect instead of the far screen corner.
         x = m_messagePosition.x + TheDisplay->getUILayoutOriginX();
         y = m_messagePosition.y;
         for (i = MAX_UI_MESSAGES - 1; i >= 0; i--) {
@@ -3645,11 +3651,11 @@ void InGameUI::postDraw() {
     //  want to display the timers -- Eva still needs to be checked
     if (TheGameLogic->getFrame() > 0) {
         //	Int superweaponCount = 0;
-        // GeneralsX @feature ClaudeCode 22/11/2026 Superweapon timers are placed within the UI layout rect.
+        // Superweapon timers are placed within the UI layout rect.
         Int startX = TheDisplay->getUILayoutOriginX() + (Int)(m_superweaponPosition.x * TheDisplay->getUILayoutWidth());
         Int startY = (Int)(m_superweaponPosition.y * TheDisplay->getHeight());
 
-        // GeneralsX @feature ClaudeCode 22/11/2026 Stay above the control bar even when the view is drawn at full height behind it.
+        // Stay above the control bar even when the view is drawn at full height behind it.
         Int bottomMargin = (Int)((Real)TheTacticalView->getFramingHeight() * 0.82f);
 
         Bool marginExceeded = FALSE;
@@ -3836,7 +3842,7 @@ void InGameUI::postDraw() {
     if (TheGameLogic->getFrame() > 0 && m_showNamedTimers) {
         //		Int namedTimerCount = 0;
         Bool reverseXDir = (m_namedTimerPosition.x >= 0.5f);
-        // GeneralsX @feature ClaudeCode 22/11/2026 Named timers are placed within the UI layout rect.
+        // Named timers are placed within the UI layout rect.
         Int startX = TheDisplay->getUILayoutOriginX() + (Int)(m_namedTimerPosition.x * TheDisplay->getUILayoutWidth());
         Int startY = (Int)(m_namedTimerPosition.y * TheDisplay->getHeight());
         Color bgColor = GameMakeColor(0, 0, 0, 255);
@@ -3903,7 +3909,7 @@ void InGameUI::postDraw() {
             }
         }
 
-        // END @feature fnc12 28/11/2026 The oil derrick income displays, like the counters. The
+        // The oil derrick income displays, like the counters. The
         // income can only change in a logic frame, so it is counted once per frame.
         const Bool countIncome = m_incomeDisplayFrame != TheGameLogic->getFrame();
         m_incomeDisplayFrame = TheGameLogic->getFrame();
@@ -3913,7 +3919,7 @@ void InGameUI::postDraw() {
             const Int income =
                 (countIncome || isNew) ? getOilDerrickIncome(mapIt->first) : static_cast<Int>(info->timestamp);
             if (isNew || static_cast<UnsignedInt>(income) != info->timestamp) {
-                // END @feature fnc12 03/12/2026 A changed income flashes (not the first one shown).
+                // A changed income flashes (not the first one shown).
                 if (!isNew) {
                     info->flashEndFrame =
                         TheGameLogic->getFrame() + INCOME_DISPLAY_FLASH_SECONDS * LOGICFRAMES_PER_SECOND;
@@ -4228,7 +4234,7 @@ void InGameUI::militarySubtitle(const AsciiString& label, Int duration) {
 
     // calculate where this screen position should be since the position being passed in is based off 8x6
     Coord2D multiplier;
-    // GeneralsX @feature ClaudeCode 22/11/2026 Military subtitles are placed within the UI layout rect.
+    // Military subtitles are placed within the UI layout rect.
     multiplier.x = (Real)TheDisplay->getUILayoutWidth() / (Real)DEFAULT_DISPLAY_WIDTH;
     multiplier.y = (Real)TheDisplay->getHeight() / (Real)DEFAULT_DISPLAY_HEIGHT;
 
@@ -5267,7 +5273,7 @@ void InGameUI::popupMessage(const AsciiString& identifier,
         y = 0;
     }
 
-    // GeneralsX @feature ClaudeCode 22/11/2026 Popup messages are placed within the UI layout rect.
+    // Popup messages are placed within the UI layout rect.
     m_popupMessageData->x = TheDisplay->getUILayoutOriginX() + TheDisplay->getUILayoutWidth() * (INT_TO_REAL(x) / 100);
     m_popupMessageData->y = TheDisplay->getHeight() * (INT_TO_REAL(y) / 100);
     // cap the lower limit of the width

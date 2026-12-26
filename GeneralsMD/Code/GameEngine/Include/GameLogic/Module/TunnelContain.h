@@ -39,105 +39,127 @@
 class Team;
 
 //-------------------------------------------------------------------------------------------------
-class TunnelContainModuleData : public OpenContainModuleData
-{
-public:
+class TunnelContainModuleData : public OpenContainModuleData {
+  public:
+    Real m_framesForFullHeal;  ///< time (in frames) something becomes fully healed
 
-	Real m_framesForFullHeal;			///< time (in frames) something becomes fully healed
+    TunnelContainModuleData() {
 
-	TunnelContainModuleData()
-	{
+        // by default, takes no time to heal ppl
+        m_framesForFullHeal = 1.0f;
 
-		// by default, takes no time to heal ppl
-		m_framesForFullHeal = 1.0f;
+        //
+        // by default we say that transports can have infantry inside them, this will be totally
+        // overwritten by any data provided from the INI entry tho
+        //
+        m_allowInsideKindOf = MAKE_KINDOF_MASK(KINDOF_INFANTRY);
+    }
 
-		//
-		// by default we say that transports can have infantry inside them, this will be totally
-		// overwritten by any data provided from the INI entry tho
-		//
-		m_allowInsideKindOf = MAKE_KINDOF_MASK(KINDOF_INFANTRY);
+    static void buildFieldParse(MultiIniFieldParse& p) {
+        OpenContainModuleData::buildFieldParse(p);
 
-	}
-
-	static void buildFieldParse(MultiIniFieldParse& p)
-	{
-    OpenContainModuleData::buildFieldParse(p);
-
-		static const FieldParse dataFieldParse[] =
-		{
-			{ "TimeForFullHeal", INI::parseDurationReal, nullptr, offsetof( TunnelContainModuleData, m_framesForFullHeal ) },
-			{ nullptr, nullptr, nullptr, 0 }
-		};
-    p.add(dataFieldParse);
-	}
+        static const FieldParse dataFieldParse[] = {{"TimeForFullHeal",
+                                                     INI::parseDurationReal,
+                                                     nullptr,
+                                                     offsetof(TunnelContainModuleData, m_framesForFullHeal)},
+                                                    {nullptr, nullptr, nullptr, 0}};
+        p.add(dataFieldParse);
+    }
 };
 
-class TunnelContain : public OpenContain, public CreateModuleInterface
-{
+class TunnelContain : public OpenContain, public CreateModuleInterface {
 
-	MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE( TunnelContain, "TunnelContain" )
-	MAKE_STANDARD_MODULE_MACRO_WITH_MODULE_DATA( TunnelContain, TunnelContainModuleData )
+    MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(TunnelContain, "TunnelContain")
+    MAKE_STANDARD_MODULE_MACRO_WITH_MODULE_DATA(TunnelContain, TunnelContainModuleData)
 
-public:
+  public:
+    TunnelContain(Thing* thing, const ModuleData* moduleData);
+    // virtual destructor prototype provided by memory pool declaration
 
-	TunnelContain( Thing *thing, const ModuleData* moduleData );
-	// virtual destructor prototype provided by memory pool declaration
+    CreateModuleInterface* getCreate() override {
+        return this;
+    }
+    static Int getInterfaceMask() {
+        return OpenContain::getInterfaceMask() | (MODULEINTERFACE_CREATE);
+    }
 
-	virtual CreateModuleInterface* getCreate() override { return this; }
-	static Int getInterfaceMask() { return OpenContain::getInterfaceMask() | (MODULEINTERFACE_CREATE); }
+    OpenContain* asOpenContain() override {
+        return this;
+    }  ///< treat as open container
+    Bool isGarrisonable() const override {
+        return false;
+    }  ///< can this unit be Garrisoned? (ick)
+    Bool isBustable() const override {
+        return TRUE;
+    }  ///< can this container get busted by a bunkerbuster
+    Bool isHealContain() const override {
+        return false;
+    }  ///< true when container only contains units while healing (not a transport!)
+    Bool isTunnelContain() const override {
+        return TRUE;
+    }
+    Bool isImmuneToClearBuildingAttacks() const override {
+        return true;
+    }
+    Bool isSpecialOverlordStyleContainer() const override {
+        return FALSE;
+    }
 
-	virtual OpenContain *asOpenContain() override { return this; }  ///< treat as open container
-	virtual Bool isGarrisonable() const override { return false; }	///< can this unit be Garrisoned? (ick)
-	virtual Bool isBustable() const override { return TRUE; }	///< can this container get busted by a bunkerbuster
-	virtual Bool isHealContain() const override { return false; } ///< true when container only contains units while healing (not a transport!)
-	virtual Bool isTunnelContain() const override { return TRUE; }
-	virtual Bool isImmuneToClearBuildingAttacks() const override { return true; }
-  virtual Bool isSpecialOverlordStyleContainer() const override {return FALSE;}
-
-	virtual void onContaining( Object *obj, Bool wasSelected ) override;		///< object now contains 'obj'
-	virtual void onRemoving( Object *obj ) override;			///< object no longer contains 'obj'
-	virtual void onSelling() override;///< Container is being sold.  Tunnel responds by kicking people out if this is the last tunnel.
+    void onContaining(Object* obj, Bool wasSelected) override;  ///< object now contains 'obj'
+    void onRemoving(Object* obj) override;  ///< object no longer contains 'obj'
+    void onSelling()
+        override;  ///< Container is being sold.  Tunnel responds by kicking people out if this is the last tunnel.
 #if !(RTS_GENERALS && RETAIL_COMPATIBLE_CRC)
-	virtual void onCapture( Player *oldOwner, Player *newOwner ) override; // Need to change who we are registered with.
+    void onCapture(Player* oldOwner, Player* newOwner) override;  // Need to change who we are registered with.
 #endif
 
-	virtual void orderAllPassengersToExit( CommandSourceType commandSource, Bool instantly ) override; ///< All of the smarts of exiting are in the passenger's AIExit. removeAllFrommContain is a last ditch system call, this is the game Evacuate
-	virtual void orderAllPassengersToIdle( CommandSourceType commandSource ) override; ///< Just like it sounds
+    void orderAllPassengersToExit(CommandSourceType commandSource, Bool instantly)
+        override;  ///< All of the smarts of exiting are in the passenger's AIExit. removeAllFrommContain is a last ditch system call, this is the game Evacuate
+    void orderAllPassengersToIdle(CommandSourceType commandSource) override;  ///< Just like it sounds
 
-	virtual Bool isValidContainerFor(const Object* obj, Bool checkCapacity) const override;
-	virtual void addToContainList( Object *obj ) override;		///< The part of AddToContain that inheritors can override (Can't do whole thing because of all the private stuff involved)
-	virtual void removeFromContain( Object *obj, Bool exposeStealthUnits = FALSE ) override;	///< remove 'obj' from contain list
-	virtual void removeAllContained( Bool exposeStealthUnits = FALSE ) override;				///< remove all objects on contain list
-  virtual void harmAndForceExitAllContained( DamageInfo *info ) override;
-  virtual void killAllContained() override;				///< kill all objects on contain list
+    Bool isValidContainerFor(const Object* obj, Bool checkCapacity) const override;
+    void addToContainList(Object* obj)
+        override;  ///< The part of AddToContain that inheritors can override (Can't do whole thing because of all the private stuff involved)
+    void removeFromContain(Object* obj,
+                           Bool exposeStealthUnits = FALSE) override;  ///< remove 'obj' from contain list
+    void removeAllContained(Bool exposeStealthUnits = FALSE) override;  ///< remove all objects on contain list
+    void harmAndForceExitAllContained(DamageInfo* info) override;
+    void killAllContained() override;  ///< kill all objects on contain list
 
-	// contain list access
-	virtual void iterateContained( ContainIterateFunc func, void *userData, Bool reverse ) override;
-	virtual UnsignedInt getContainCount() const override;
-	virtual UnsignedInt getHeroUnitsContained() const override;
-	virtual Int getContainMax() const override;
-	virtual const ContainedItemsList* getContainedItemsList() const override;
-	virtual Bool isContained( const Object *obj ) const override;
-	virtual UnsignedInt getFullTimeForHeal() const; ///< Returns the time in frames until a contained object becomes fully healed
-	virtual Bool isDisplayedOnControlBar() const override { return TRUE; } ///< Does this container display its contents on the ControlBar?
-	virtual Bool isKickOutOnCapture() override { return FALSE; }///< Caves and Tunnels don't kick out on capture.
+    // contain list access
+    void iterateContained(ContainIterateFunc func, void* userData, Bool reverse) override;
+    UnsignedInt getContainCount() const override;
+    UnsignedInt getHeroUnitsContained() const override;
+    Int getContainMax() const override;
+    Int getSlotsWantedByObjectsWantingToEnter() const override;
+    const ContainedItemsList* getContainedItemsList() const override;
+    Bool isContained(const Object* obj) const override;
+    virtual UnsignedInt
+    getFullTimeForHeal() const;  ///< Returns the time in frames until a contained object becomes fully healed
+    Bool isDisplayedOnControlBar() const override {
+        return TRUE;
+    }  ///< Does this container display its contents on the ControlBar?
+    Bool isKickOutOnCapture() override {
+        return FALSE;
+    }  ///< Caves and Tunnels don't kick out on capture.
 
-	// override the onDie we inherit from OpenContain
-	virtual void onDie( const DamageInfo *damageInfo ) override;  ///< the die callback
+    // override the onDie we inherit from OpenContain
+    void onDie(const DamageInfo* damageInfo) override;  ///< the die callback
 
-	virtual void onDelete() override;
-	virtual void onCreate() override;
-	virtual void onObjectCreated() override;
-	virtual void onBuildComplete() override;
-	virtual Bool shouldDoOnBuildComplete() const override { return m_needToRunOnBuildComplete; }
+    void onDelete() override;
+    void onCreate() override;
+    void onObjectCreated() override;
+    void onBuildComplete() override;
+    Bool shouldDoOnBuildComplete() const override {
+        return m_needToRunOnBuildComplete;
+    }
 
-	// so that the ppl within the tunnel network can get healed
-	virtual UpdateSleepTime update() override;												///< called once per frame
+    // so that the ppl within the tunnel network can get healed
+    UpdateSleepTime update() override;  ///< called once per frame
 
-protected:
-
-	void scatterToNearbyPosition(Object* obj);
-	Bool m_needToRunOnBuildComplete;
-	Bool m_isCurrentlyRegistered; ///< Keeps track if this is registered with the player, so we don't double remove and mess up
-
+  protected:
+    void scatterToNearbyPosition(Object* obj);
+    Bool m_needToRunOnBuildComplete;
+    Bool
+        m_isCurrentlyRegistered;  ///< Keeps track if this is registered with the player, so we don't double remove and mess up
 };

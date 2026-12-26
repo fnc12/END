@@ -310,6 +310,14 @@ Int TunnelContain::getContainMax() const {
     return 0;
 }
 
+// The objects on their way into any tunnel of the network: they all fill the network's one room.
+Int TunnelContain::getSlotsWantedByObjectsWantingToEnter() const {
+    if (Player* owningPlayer = getObject()->getControllingPlayer(); owningPlayer && owningPlayer->getTunnelSystem()) {
+        return owningPlayer->getTunnelSystem()->getSlotsWantedByObjectsWantingToEnter();
+    }
+    return 0;
+}
+
 const ContainedItemsList* TunnelContain::getContainedItemsList() const {
     if (Player* owningPlayer = getObject()->getControllingPlayer(); owningPlayer && owningPlayer->getTunnelSystem()) {
         return owningPlayer->getTunnelSystem()->getContainedItemsList();
