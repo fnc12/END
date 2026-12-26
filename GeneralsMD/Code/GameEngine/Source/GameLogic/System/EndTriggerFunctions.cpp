@@ -16,8 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// END @feature fnc12 02/12/2026 The engine's implementations of the END trigger functions (see
-// EndTriggerFunctions.h).
+// The engine's implementations of the END trigger functions (see EndTriggerFunctions.h).
 
 #include "PreRTS.h"  // This must go first in EVERY cpp file in the GameEngine
 
@@ -36,12 +35,16 @@
 #include "Common/ThingTemplate.h"
 #include "GameClient/GameText.h"
 #include "GameClient/InGameUI.h"
+#include "Common/MapObject.h"
+#include "Common/WellKnownKeys.h"
 #include "GameLogic/Damage.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/LiveDepositTable.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/PolygonTrigger.h"
 #include "GameLogic/ReplayTrace.h"
+#include "GameLogic/ScriptEngine.h"
+#include "GameLogic/Scripts.h"
 #include "GameNetwork/GameInfo.h"
 
 #include "end_map/utf8_text.h"
@@ -95,7 +98,7 @@ EndTriggerFunctions::EndTriggerFunctions() {
     const std::span<const etg::FunctionEntry> functionEntries = functionTable.functions();
     this->implementations.assign(functionEntries.size(), nullptr);
     this->linkImplementations.assign(functionEntries.size(), nullptr);
-    const std::array<std::pair<std::string_view, Implementation>, 13> namedImplementations{{
+    const std::array<std::pair<std::string_view, Implementation>, 14> namedImplementations{{
         {"area.contains", &EndTriggerFunctions::areaContains},
         {"object.is_structure", &EndTriggerFunctions::objectIsStructure},
         {"object.is_kind_of", &EndTriggerFunctions::objectIsKindOf},
@@ -109,6 +112,7 @@ EndTriggerFunctions::EndTriggerFunctions() {
         {"radar.create_event", &EndTriggerFunctions::createRadarEvent},
         {"object.controlling_player", &EndTriggerFunctions::objectControllingPlayer},
         {"player.is_playable_side", &EndTriggerFunctions::playerIsPlayableSide},
+        {"object_named", &EndTriggerFunctions::objectNamed},
     }};
     const std::array<std::pair<std::string_view, LinkImplementation>, 8> namedLinkImplementations{{
         {"area", &EndTriggerFunctions::linkArea},
@@ -245,6 +249,18 @@ const ThingTemplate* EndTriggerFunctions::findObjectType(std::string_view name) 
         }
     }
     return nullptr;
+}
+
+bool EndTriggerFunctions::hasPlacedObjectNamed(std::string_view name) const {
+    for (MapObject* mapObject = MapObject::getFirstMapObject(); mapObject != nullptr;
+         mapObject = mapObject->getNext()) {
+        Bool exists = FALSE;
+        const AsciiString objectName = mapObject->getProperties()->getAsciiString(TheKey_objectName, &exists);
+        if (exists && std::string_view(objectName.str()) == name) {
+            return true;
+        }
+    }
+    return false;
 }
 
 std::string EndTriggerFunctions::checkEngineNames() const {
@@ -484,7 +500,7 @@ std::int32_t EndTriggerFunctions::messageToAll(const etg::Program& program, std:
         line.translate(message);
         fprintf(stderr, "TEST_MAP trigger_message frame=%u text='%s'\n", TheGameLogic->getFrame(), line.str());
     }
-    // END @feature fnc12 03/12/2026 -replayTrace: a "message" line.
+    // -replayTrace: a "message" line.
     if (TheReplayTrace->isOn()) {
         AsciiString line;
         line.translate(message);
@@ -518,7 +534,7 @@ std::int32_t EndTriggerFunctions::createRadarEvent(const etg::Program&, std::spa
                 int(position.y),
                 unsigned(object->getID()));
     }
-    // END @feature fnc12 03/12/2026 -replayTrace: a "radar" line.
+    // -replayTrace: a "radar" line.
     if (TheReplayTrace->isOn()) {
         TheReplayTrace->radarEvent(
             *object,
@@ -528,6 +544,18 @@ std::int32_t EndTriggerFunctions::createRadarEvent(const etg::Program&, std::spa
         TheRadar->createEvent(&position, static_cast<RadarEventType>(radarEventType));
     }
     return 0;
+}
+
+std::int32_t EndTriggerFunctions::objectNamed(const etg::Program& program, std::span<const std::int32_t> arguments) {
+    const std::string& name = program.textConstants.at(static_cast<std::size_t>(arguments[0])).utf8;
+    if (TheScriptEngine == nullptr || name == THIS_OBJECT) {
+        return etg::noObjectValue;
+    }
+    const Object* object = TheScriptEngine->getUnitNamed(AsciiString(name.c_str()));
+    if (object == nullptr) {
+        return etg::noObjectValue;
+    }
+    return static_cast<std::int32_t>(object->getID());
 }
 
 UnicodeString EndTriggerFunctions::text(const etg::Program& program, std::int32_t textIndex) const {

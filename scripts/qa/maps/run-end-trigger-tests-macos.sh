@@ -44,6 +44,13 @@
 #     without it, and the same object events (no event while the save loads; after the load the debris
 #     die in other frames, as the game itself plays on differently after a load, see below). (The logic CRC itself is not compared: a save and load changes it on every map, EA
 #     maps without END triggers too; checked on the stock Tournament Desert, 02/12/2026.)
+#   - EndTriggerObjectTest (end-triggers/object-variables.etg, trigger text format 2): Tournament Desert with a
+#     Ranger of player0 placed near Player_1_Start with the name Creature (end-triggers/object-variables.json). An
+#     object variable starts as no_object(); map.init sets it with object_named("Creature") (looked up when it runs:
+#     the map's objects do not exist yet when the set links), finds an object (CreatureFound = 1) of KindOf
+#     INFANTRY (CreatureIsInfantry = 1), and every 5 s the variable is still the object of that name: 330 frames,
+#     StillTheSame = 2 (frames 150 and 300). The same with -testMapSaveFrame 160: saved and loaded after the first
+#     check, the same trigger lines (the object variable is saved by its type's name, design 9.13).
 #   - EndTriggerTypeError (end-triggers/type-error.etg): a type error ends the game at the load,
 #     with the message.
 #   - EndTriggerBrokenRow (an empty set plus end-triggers/broken-row.txt as a raw row): a trigger row
@@ -109,6 +116,9 @@ python3 -I "${TOOL}" --extract "${ZH_DATA}/MapsZH.big" 'Maps\Tournament Desert\T
     || { echo "could not read Tournament Desert from MapsZH.big" >&2; exit 100; }
 mkdir -p "${PROFILE}/source"
 python3 -I "${TOOL}" "${PROFILE}/stock.map" "${PROFILE}/source/source.map" "${TEST_DIR}/setup.json" || exit 100
+mkdir -p "${PROFILE}/source-objects"
+python3 -I "${TOOL}" "${PROFILE}/stock.map" "${PROFILE}/source-objects/source-objects.map" "${TEST_DIR}/object-variables.json" \
+    || exit 100
 printf 'etg 1\n' > "${PROFILE}/empty.etg"
 
 make_map() {  # name, trigger set, [raw row]
@@ -116,6 +126,9 @@ make_map() {  # name, trigger set, [raw row]
     "${CLI}" --end-map "${PROFILE}/source/source.map" "$2" "${USER_MAPS}/$1/$1.endmap" ${3:+"$3"} || exit 100
 }
 make_map EndTriggerTest "${TEST_DIR}/triggers.etg"
+mkdir -p "${USER_MAPS}/EndTriggerObjectTest"
+"${CLI}" --end-map "${PROFILE}/source-objects/source-objects.map" "${TEST_DIR}/object-variables.etg" \
+    "${USER_MAPS}/EndTriggerObjectTest/EndTriggerObjectTest.endmap" || exit 100
 make_map EndTriggerTypeError "${TEST_DIR}/type-error.etg"
 make_map EndTriggerBrokenRow "${PROFILE}/empty.etg" "${TEST_DIR}/broken-row.txt"
 python3 -I "${PROJECT_ROOT}/scripts/qa/maps/make_test_maps.py" "${ZH_DATA}" "${CLI}" "${USER_MAPS}" HormuzTest HormuzProbe > /dev/null \
@@ -153,6 +166,8 @@ check_count() {  # description, log, extended regex, expected number of matching
 
 play EndTriggerTest EndTriggerTest
 play EndTriggerTest EndTriggerSaveLoad -testMapSaveFrame 900
+PLAY_FRAMES=330 play EndTriggerObjectTest EndTriggerObjectTest
+PLAY_FRAMES=330 play EndTriggerObjectTest EndTriggerObjectSaveLoad -testMapSaveFrame 160
 play EndTriggerTypeError EndTriggerTypeError
 play EndTriggerBrokenRow EndTriggerBrokenRow
 for frames in 60 390 690 1650 3330; do
@@ -250,6 +265,27 @@ else
 fi
 
 # The Hormuz set (END-TRIGGERS-DESIGN.md 13) over time: the values the header works out.
+objects="${LOG_DIR}/EndTriggerObjectTest.log"
+grep -a -E "^(TEST_MAP (trigger|ok|end_triggers )|TRIGGER_ERROR)" "${objects}" | sed "s/^/  EndTriggerObjectTest: /"
+check "objects: the map ran" "${objects}" "^TEST_MAP ok frames=330 "
+check "objects: two triggers, four variables, every function implemented" "${objects}" \
+    "^TEST_MAP end_triggers active=yes triggers=2 variables=4 .* missing_functions=-$"
+check "objects: map.init found the placed object named Creature (an object ID, not no_object())" "${objects}" \
+    "^TEST_MAP trigger_variable name=Creature value=[1-9][0-9]*$"
+check "objects: CreatureFound = 1" "${objects}" "^TEST_MAP trigger_variable name=CreatureFound value=1$"
+check "objects: CreatureIsInfantry = 1 (the Ranger)" "${objects}" "^TEST_MAP trigger_variable name=CreatureIsInfantry value=1$"
+check "objects: StillTheSame = 2 (frames 150 and 300)" "${objects}" "^TEST_MAP trigger_variable name=StillTheSame value=2$"
+check_count "objects: no trigger failed" "${objects}" "^(TRIGGER_ERROR|TEST_MAP trigger name=.* failed=1)" 0
+objects_saved="${LOG_DIR}/EndTriggerObjectSaveLoad.log"
+check "objects, save and load: saved and loaded at frame 160" "${objects_saved}" "^TEST_MAP save_load frame=160 loaded_frame=160 "
+if diff <(grep -a -E '^TEST_MAP trigger' "${objects}") <(grep -a -E '^TEST_MAP trigger' "${objects_saved}") > /dev/null; then
+    echo "PASS  objects, save and load: the same object variable and trigger lines as without"
+else
+    echo "FAIL  objects, save and load: the trigger lines differ from the run without"
+    diff <(grep -a -E '^TEST_MAP trigger' "${objects}") <(grep -a -E '^TEST_MAP trigger' "${objects_saved}") | sed 's/^/  /'
+    fail=$((fail + 1))
+fi
+
 hormuz_check() {  # frames, TensionPoints, TensionLevel, DepositAmount, earned, radar events
     local log="${LOG_DIR}/Hormuz$1.log"
     grep -a -E "^(TEST_MAP (trigger|radar_event|deposit_amount type=TechOilDerrick|oil_income|player index=[0-9]+ name='player0'|ok|end_triggers )|TRIGGER_ERROR)" "${log}" \

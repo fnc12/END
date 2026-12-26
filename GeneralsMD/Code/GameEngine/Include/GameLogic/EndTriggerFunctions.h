@@ -34,9 +34,10 @@ class PolygonTrigger;
 class ThingTemplate;
 class UnicodeString;
 
-// END @feature fnc12 02/12/2026 The engine's implementations of the END trigger function table
+// The engine's implementations of the END trigger function table
 // (docs/WORKDIR/planning/END-TRIGGERS-DESIGN.md 4, 11, 13): areas, objects, players, object types, the oil
-// actions, messages, radar events, the players of objects, and the live value behind DepositAmount (the live deposit table). Each entry of
+// actions, messages, radar events, the players of objects, the placed objects by name, and the live value behind
+// DepositAmount (the live deposit table). Each entry of
 // the table that the trigger library does not compute itself is paired with its implementation by
 // its id when the object is made; missingImplementations() names an entry without one (the headless
 // test map prints it, and a debug build stops).
@@ -81,6 +82,9 @@ class EndTriggerFunctions : public etg::EngineFunctions {
 
     // The object template of that name, null when there is none.
     const ThingTemplate* findObjectType(std::string_view name) const;
+
+    // Whether a placed object of the map being played has that name (its objectName in the map file).
+    bool hasPlacedObjectNamed(std::string_view name) const;
 
     // The names of the engine's KindOf, ObjectStatus and DeathType that differ from the trigger
     // library's lists (kind_of_names.h, ...), as "KindOf,DeathType"; "" when all are the same.
@@ -128,14 +132,18 @@ class EndTriggerFunctions : public etg::EngineFunctions {
 
     std::int32_t messageToAll(const etg::Program& program, std::span<const std::int32_t> arguments);
 
-    // END @feature fnc12 03/12/2026 radar.create_event: Radar::createEvent at the object's position.
+    // radar.create_event: Radar::createEvent at the object's position.
     std::int32_t createRadarEvent(const etg::Program& program, std::span<const std::int32_t> arguments);
 
-    // END @feature fnc12 03/12/2026 object.controlling_player: Object::getControllingPlayer's index.
+    // object.controlling_player: Object::getControllingPlayer's index.
     std::int32_t objectControllingPlayer(const etg::Program& program, std::span<const std::int32_t> arguments);
 
-    // END @feature fnc12 03/12/2026 player.is_playable_side: Player::isPlayableSide.
+    // player.is_playable_side: Player::isPlayableSide.
     std::int32_t playerIsPlayableSide(const etg::Program& program, std::span<const std::int32_t> arguments);
+
+    // object_named: the ID of the object of that name now (ScriptEngine::getUnitNamed), no object when there is
+    // none or it was destroyed; EA's "<This Object>" names no object here.
+    std::int32_t objectNamed(const etg::Program& program, std::span<const std::int32_t> arguments);
 
     // The object of an object value (an object ID), DESTROYED ones included; null when it no longer
     // resolves.

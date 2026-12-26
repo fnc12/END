@@ -1,6 +1,6 @@
 #pragma once
 
-#include "map_file.h"
+#include "map_document.h"
 #include "map_strings.h"
 #include "string_table.h"
 
@@ -12,11 +12,11 @@
 namespace end_editor {
 
     // The open map's names for the checker (END-TRIGGERS-DESIGN.md 5.4): its areas (polygon
-    // triggers), the object types of the game and of its map.ini, and the string labels of its
-    // map.str and of the game's string table.
+    // triggers), the object types of the game and of its map.ini, the string labels of its
+    // map.str and of the game's string table, and the names of its placed objects (objectName).
     class EditorMapNames : public etg::MapNames {
       public:
-        EditorMapNames(const MapFile* mapFile,
+        EditorMapNames(const MapDocument* mapDocument,
                        std::function<bool(std::string_view)> hasObject,
                        const MapStrings* mapStrings,
                        const StringTable* stringTable);
@@ -27,8 +27,10 @@ namespace end_editor {
 
         bool hasLabel(std::string_view label) const override;
 
+        bool hasObjectName(std::string_view name) const override;
+
       private:
-        const MapFile* mapFile;
+        const MapDocument* mapDocument;
         std::function<bool(std::string_view)> hasObject;
         const MapStrings* mapStrings;
         const StringTable* stringTable;

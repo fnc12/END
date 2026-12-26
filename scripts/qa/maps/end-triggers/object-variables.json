@@ -1,0 +1,6 @@
+{
+  "comment": "run-end-trigger-tests-macos.sh, EndTriggerObjectTest: a Ranger of player0 placed on Tournament Desert near Player_1_Start with the name Creature, for object_named (END-SANDWORM-PLAN.md 5.1, 6.2). Test data.",
+  "objects": [
+    {"type": "AmericaInfantryRanger", "x": 800, "y": 700, "angle": 0.0, "properties": {"originalOwner": "teamplayer0", "objectName": "Creature"}}
+  ]
+}

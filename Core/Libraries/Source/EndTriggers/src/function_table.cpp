@@ -168,6 +168,14 @@ namespace etg {
                       .nameKind = NameKind::radarEventType},
         };
 
+        constexpr std::array<Parameter, 1> objectNameParameters{
+            Parameter{.name = "name",
+                      .valueType = ValueType::text,
+                      .defaultText = "\"\"",
+                      .constantOnly = true,
+                      .nameKind = NameKind::objectName},
+        };
+
         constexpr std::array<Parameter, 2> enableTriggerParameters{
             Parameter{.name = "trigger", .valueType = ValueType::trigger, .defaultText = "trigger(\"\")"},
             Parameter{.name = "on", .valueType = ValueType::boolean, .defaultText = "true"},
@@ -228,6 +236,12 @@ namespace etg {
             return functionEntry;
         }
 
+        // A lookup that reads the game's state each time it runs, never linked at the load.
+        constexpr FunctionEntry evaluatedAtRunTime(FunctionEntry functionEntry) {
+            functionEntry.evaluatedAtRunTime = true;
+            return functionEntry;
+        }
+
         // An entry the trigger library computes itself (builtin.h).
         constexpr FunctionEntry computedBy(FunctionEntry functionEntry, Builtin builtin) {
             functionEntry.builtin = builtin;
@@ -253,9 +267,9 @@ namespace etg {
 
         // The Hormuz set (13), then the object events and conditions in the engine's terms, then the
         // radar event (13.2), then the object's player and the playable side (13.3), then the damage
-        // event and its responses. Ids are stable forever: append new entries, never reorder or remove
+        // event and its responses, then the object variables' calls (END-SANDWORM-PLAN.md 5.1, 6.2). Ids are stable forever: append new entries, never reorder or remove
         // after release (the FunctionId is the index).
-        constexpr std::array<FunctionEntry, 37> functionEntries{
+        constexpr std::array<FunctionEntry, 39> functionEntries{
             computedBy(
                 event("map.init", "Map", "Map initialization", "Map initialization", "Once, when the game starts."),
                 Builtin::mapInitialization),
@@ -555,6 +569,23 @@ namespace etg {
                                        Responses::attackingPlayer),
                               Builtin::eventAttackingPlayer),
                    attackingPlayerHelp),
+            helped(constantCall(call("no_object",
+                                     "Object",
+                                     "No object",
+                                     "No object",
+                                     "The object ID that names no object: an object variable's start value.",
+                                     {},
+                                     ValueType::object),
+                                Builtin::noObject),
+                   noObjectHelp),
+            helped(evaluatedAtRunTime(call("object_named",
+                                           "Object",
+                                           "Object by name",
+                                           "Object named {0}",
+                                           "The placed object of the map with that name; no object when it is gone.",
+                                           objectNameParameters,
+                                           ValueType::object)),
+                   objectNamedHelp),
         };
 
         constexpr std::array<ValueType, 1> depositKeyValueTypes{ValueType::objectType};

@@ -13,4 +13,8 @@ namespace etg {
     bool MapNames::hasLabel(std::string_view) const {
         return true;
     }
+
+    bool MapNames::hasObjectName(std::string_view) const {
+        return true;
+    }
 }

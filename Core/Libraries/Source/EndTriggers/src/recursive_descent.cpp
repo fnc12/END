@@ -155,14 +155,14 @@ namespace etg {
         if (version.tokenKind != TokenKind::integer) {
             this->unexpected("the format version");
         }
-        if (version.magnitude != formatVersion) {
+        if (version.magnitude < oldestFormatVersion || version.magnitude > formatVersion) {
             failParse(ErrorKind::unsupportedVersion,
                       version.line,
                       version.column,
                       "format version " + std::string(version.source) + " is not supported (this build reads " +
-                          std::to_string(formatVersion) + ")");
+                          std::to_string(oldestFormatVersion) + " to " + std::to_string(formatVersion) + ")");
         }
-        triggerMap.formatVersion = formatVersion;
+        triggerMap.formatVersion = static_cast<std::uint32_t>(version.magnitude);
         this->take();
         result.sourceSpan = this->spanFrom(start);
         this->endOfStatement();

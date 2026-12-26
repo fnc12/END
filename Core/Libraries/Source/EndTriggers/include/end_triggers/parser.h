@@ -21,7 +21,7 @@ namespace etg {
       public:
         explicit Parser(const FunctionTable& functionTable = builtInFunctionTable());
 
-        // A whole set: "etg 1", then categories, variables, initial values and triggers.
+        // A whole set: "etg N" (format version 1 or 2), then categories, variables, initial values and triggers.
         ParseResult<TriggerMap> parseTriggerMap(std::string_view text) const;
 
         // One trigger, trigger "Name" ... { ... }: a row of the map file.

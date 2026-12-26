@@ -30,6 +30,9 @@ namespace etg {
         Responses providedResponses = Responses::none;  // events: the event responses they give
         Responses neededResponses = Responses::none;  // event response calls: what the events must give
         bool constant = false;  // known at load when its arguments are constants (start_player(1))
+        // A lookup by constant arguments that reads the game's state, so it is called each time it runs and
+        // never linked at the load (object_named: the map's objects do not exist yet when the set links).
+        bool evaluatedAtRunTime = false;
         Builtin builtin = Builtin::none;
         GameSet gameSet = GameSet::both;
     };

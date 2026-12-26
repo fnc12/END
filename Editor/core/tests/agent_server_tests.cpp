@@ -437,7 +437,7 @@ TEST_CASE("Agent server: real requests over loopback, answered by updates only, 
     response = client.await(core);
     CHECK(response.status == 200);
     const std::string_view wholeFileStart =
-        R"({"ok":true,"text":"etg 1\n\ncategory \"Oil\"\n\nvariable integer Tension = 0\n)";
+        R"({"ok":true,"text":"etg 2\n\ncategory \"Oil\"\n\nvariable integer Tension = 0\n)";
     CHECK(response.has(wholeFileStart));
     // A whole trigger in one request: its line breaks written \n in the one command line, and a
     // name with a backslash written \\. A line break as it is stays refused.

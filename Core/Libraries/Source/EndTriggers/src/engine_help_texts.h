@@ -197,4 +197,20 @@ namespace etg {
         "cyan, BATTLE_PLAN white, STEALTH_DISCOVERED and STEALTH_NEUTRALIZED green, FAKE not drawn at "
         "all (only the space bar's jump). EA's scripts offer CONSTRUCTION, UPGRADE, UNDER_ATTACK and "
         "INFORMATION. The names are the engine's enumerators (Radar.h) without RADAR_EVENT_.";
+
+    inline constexpr std::string_view noObjectHelp =
+        "No object: the object ID that names no object (the engine's INVALID_ID, 0). An object variable "
+        "starts from it (variable object Creature = no_object()), and Creature == no_object() asks whether it "
+        "holds one. Every object the engine gives a trigger is an ID: an object that died or left the map no "
+        "longer resolves, and every function treats it as no object. IDs are never handed out twice in one "
+        "game, so a kept ID never names another object later.";
+
+    inline constexpr std::string_view objectNamedHelp =
+        "The placed object of the map with that name: the name given to it in the map editor (its "
+        "objectName property, what EA's scripts call a named unit). Looked up each time it runs, through the "
+        "engine's named objects (ScriptEngine::getUnitNamed), because the map's objects do not exist yet when "
+        "the map's triggers load: so it cannot be a variable's initial value; set the variable in map.init "
+        "instead (set Creature = object_named(\"Creature\")). No object when the map has none of that name any "
+        "more (it was destroyed). A name no placed object of the map has is an error in the editor and at "
+        "the load.";
 }
