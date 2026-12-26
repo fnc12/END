@@ -46,6 +46,8 @@
 #include "Common/Geometry.h"
 #include "GameClient/GUICommandTranslator.h"
 #include "GameClient/CommandXlat.h"
+#include "GameLogic/RallyPointTargetImpl.h"
+#include "GameLogic/RallyPointTargetRule.h"
 
 // PRIVATE ////////////////////////////////////////////////////////////////////////////////////////
 enum CommandStatus { COMMAND_INCOMPLETE = 0, COMMAND_COMPLETE };
@@ -53,7 +55,7 @@ enum CommandStatus { COMMAND_INCOMPLETE = 0, COMMAND_COMPLETE };
 // PUBLIC /////////////////////////////////////////////////////////////////////////////////////////
 
 PickAndPlayInfo::PickAndPlayInfo() {
-    m_air = FALSE;
+    m_air = false;
     m_drawTarget = nullptr;
     m_weaponSlot = nullptr;
     m_specialPowerType = SPECIAL_INVALID;
@@ -288,6 +290,20 @@ static CommandStatus doSetRallyPointCommand(const CommandButton* command, const 
     // sanity
     if (draw == nullptr || draw->getObject() == nullptr) {
         return COMMAND_COMPLETE;
+    }
+
+    // A click on a building that may hold the rally point (a bunker, a tunnel, an enemy's): the rally point on it, the
+    // building as a third argument (the logic checks it again, RallyPointTargetRule).
+    Drawable* pickedDrawable = TheTacticalView->pickDrawable(mouse, FALSE, PICK_TYPE_SELECTABLE);
+    if (Object* rallyPointTarget = pickedDrawable ? pickedDrawable->getObject() : nullptr) {
+        const RallyPointTargetRule rallyPointTargetRule;
+        if (rallyPointTargetRule.canBeRallyPointTarget(RallyPointTargetImpl(rallyPointTarget, *draw->getObject()))) {
+            GameMessage* msg = TheMessageStream->appendMessage(GameMessage::MSG_SET_RALLY_POINT);
+            msg->appendObjectIDArgument(draw->getObject()->getID());
+            msg->appendLocationArgument(*rallyPointTarget->getPosition());
+            msg->appendObjectIDArgument(rallyPointTarget->getID());
+            return COMMAND_COMPLETE;
+        }
     }
 
     // convert mouse point to world coords

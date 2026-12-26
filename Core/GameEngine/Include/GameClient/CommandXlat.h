@@ -35,7 +35,7 @@ enum GUICommandType CPP_11( : Int);
 class CommandTranslator : public GameMessageTranslator {
   public:
     CommandTranslator();
-    virtual ~CommandTranslator() override;
+    ~CommandTranslator() override;
 
     enum CommandEvaluateType { DO_COMMAND, DO_HINT, EVALUATE_ONLY };
 
@@ -110,11 +110,13 @@ class CommandTranslator : public GameMessageTranslator {
     GameMessage::Type handlePickUpPrisonerCommand(Drawable* draw, Object* obj, CommandEvaluateType type);
 #endif
     GameMessage::Type handleSetRallyPointCommand(const Coord3D* pos, CommandEvaluateType type);
+    // The Set Rally Point button's cursor over a building that may hold the rally point: an enter or an attack hint.
+    GameMessage::Type handleSetRallyPointTargetHint(Object* obj);
     GameMessage::Type handleInvalidShotCommand(const Coord3D* pos);
     GameMessage::Type
     handleDefaultMoveCommand(Drawable* draw, Drawable* drawableInWay, const Coord3D* pos, CommandEvaluateType type);
 
-    virtual GameMessageDisposition translateGameMessage(const GameMessage* msg) override;
+    GameMessageDisposition translateGameMessage(const GameMessage* msg) override;
 };
 
 enum FilterTypes CPP_11( : Int){
