@@ -34,6 +34,8 @@
 #include "Common/GameMemory.h"
 #include "Common/AsciiString.h"
 
+#include <string_view>
+
 //-------------------------------------------------------------------------------------------------
 // Note that NameKeyType isn't a "real" enum, but an enum type used to enforce the
 // fact that NameKeys are really magic cookies, and aren't really interchangeable
@@ -77,11 +79,11 @@ class NameKeyGenerator : public SubsystemInterface {
 
   public:
     NameKeyGenerator();
-    virtual ~NameKeyGenerator() override;
+    ~NameKeyGenerator() override;
 
-    virtual void init() override;
-    virtual void reset() override;
-    virtual void update() override {}
+    void init() override;
+    void reset() override;
+    void update() override {}
 
     /// Given a string, convert into a unique integer key.
     NameKeyType nameToKey(const AsciiString& name);
@@ -90,6 +92,10 @@ class NameKeyGenerator : public SubsystemInterface {
     /// Given a string, convert into a unique integer key.
     NameKeyType nameToKey(const char* name);
     NameKeyType nameToLowercaseKey(const char* name);
+
+    // The key the name already has, NAMEKEY_INVALID when it has none. Unlike nameToKey it makes no key: every key
+    // made shifts the numbers of the keys made after it, which a replay of an older build expects unchanged.
+    NameKeyType findKey(std::string_view name) const;
 
     // given a key, return the name. this is almost never needed,
     // except for a few rare cases like object serialization. also
@@ -100,7 +106,7 @@ class NameKeyGenerator : public SubsystemInterface {
     // Get a string out of the INI. Store it into a NameKeyType
     static void parseStringAsNameKeyType(INI* ini, void* instance, void* store, const void* userData);
 
-    // END @feature fnc12 26/11/2026 With GENERALSX_NAMEKEY_DUMP set, print one line with the number of keys,
+    // With GENERALSX_NAMEKEY_DUMP set, print one line with the number of keys,
     // a hash of the whole key table and the key of player0, so the key assignment of two builds or platforms can
     // be compared. If the variable names a directory, the table is also written there as namekeys-<stage>.txt.
     void reportNameKeys(const char* stage) const;

@@ -31,6 +31,7 @@
 #include "PreRTS.h"  // This must go first in EVERY cpp file in the GameEngine
 
 #include <algorithm>
+#include <string_view>
 #include <vector>
 
 // Public Data ////////////////////////////////////////////////////////////////////////////////////
@@ -81,11 +82,10 @@ void NameKeyGenerator::freeSockets() {
 }
 
 //-------------------------------------------------------------------------------------------------
-inline UnsignedInt calcHashForString(const char* p) {
+inline UnsignedInt calcHashForString(std::string_view text) {
     UnsignedInt result = 0;
-    Byte* pp = (Byte*)p;
-    while (*pp) {
-        result = (result << 5) + result + *pp++;
+    for (const char character: text) {
+        result = (result << 5) + result + static_cast<Byte>(character);
     }
     return result;
 }
@@ -137,7 +137,7 @@ void NameKeyGenerator::verifyNameKeyID(UnsignedInt expectedNextID) const {
 
 //-------------------------------------------------------------------------------------------------
 NameKeyType NameKeyGenerator::nameToKey(const AsciiString& name) {
-    const UnsignedInt hash = calcHashForString(name.str()) % SOCKET_COUNT;
+    const UnsignedInt hash = calcHashForString(std::string_view(name.str(), name.getLength())) % SOCKET_COUNT;
 
     // do we have it already?
     const Bucket* b;
@@ -185,6 +185,17 @@ NameKeyType NameKeyGenerator::nameToKey(const char* name) {
 
     // nope, guess not. let's allocate it.
     return createNameKey(hash, name);
+}
+
+//-------------------------------------------------------------------------------------------------
+NameKeyType NameKeyGenerator::findKey(std::string_view name) const {
+    const UnsignedInt hash = calcHashForString(name) % SOCKET_COUNT;
+    for (const Bucket* bucket = m_sockets[hash]; bucket != nullptr; bucket = bucket->m_nextInSocket) {
+        if (std::string_view(bucket->m_nameString.str(), bucket->m_nameString.getLength()) == name) {
+            return bucket->m_key;
+        }
+    }
+    return NAMEKEY_INVALID;
 }
 
 //-------------------------------------------------------------------------------------------------
