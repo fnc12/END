@@ -29,6 +29,7 @@
 
 #include "WWMath/wwmath.h"
 #include "GameLogic/AIPathfind.h"
+#include "GameLogic/Pathfinder/CellLineWalker.h"
 #include "GameLogic/Pathfinder/TCheckMovementInfo.h"
 #include "GameLogic/Pathfinder/PassableZonesScope.h"
 #include "Common/LogicFrameProfiler.h"
@@ -128,98 +129,6 @@ void Pathfinder::forceCleanCells() {
     }
 }
 #endif
-
-// END @performance fnc12 14/12/2026 iterateCellsAlongLine for any callable (a lambda can be inlined):
-// visitor(from, to, x, y) returns 0 to go on.
-template<typename CellVisitor>
-Int Pathfinder::visitCellsAlongLine(const ICoord2D& start,
-                                    const ICoord2D& end,
-                                    PathfindLayerEnum layer,
-                                    CellVisitor&& visitor) {
-    Int delta_x = abs(end.x - start.x);  // The difference between the x's
-    Int delta_y = abs(end.y - start.y);  // The difference between the y's
-    Int x = start.x;  // Start x off at the first pixel
-    Int y = start.y;  // Start y off at the first pixel
-
-    Int xinc1, xinc2;
-    if (end.x >= start.x)  // The x-values are increasing
-    {
-        xinc1 = 1;
-        xinc2 = 1;
-    } else  // The x-values are decreasing
-    {
-        xinc1 = -1;
-        xinc2 = -1;
-    }
-
-    Int yinc1, yinc2;
-    if (end.y >= start.y)  // The y-values are increasing
-    {
-        yinc1 = 1;
-        yinc2 = 1;
-    } else  // The y-values are decreasing
-    {
-        yinc1 = -1;
-        yinc2 = -1;
-    }
-
-    Bool checkY = true;
-    Int den, num, numadd, numpixels;
-    if (delta_x >= delta_y)  // There is at least one x-value for every y-value
-    {
-        xinc1 = 0;  // Don't change the x when numerator >= denominator
-        yinc2 = 0;  // Don't change the y for every iteration
-        den = delta_x;
-        num = delta_x / 2;
-        numadd = delta_y;
-        numpixels = delta_x;  // There are more x-values than y-values
-    } else  // There is at least one y-value for every x-value
-    {
-        checkY = false;
-        xinc2 = 0;  // Don't change the x for every iteration
-        yinc1 = 0;  // Don't change the y when numerator >= denominator
-        den = delta_y;
-        num = delta_y / 2;
-        numadd = delta_x;
-        numpixels = delta_y;  // There are more y-values than x-values
-    }
-
-    PathfindCell* from = nullptr;
-    for (Int curpixel = 0; curpixel <= numpixels; curpixel++) {
-        PathfindCell* to = getCell(layer, x, y);
-        if (to == nullptr) {
-            return 0;
-        }
-
-        Int ret = visitor(from, to, x, y);
-        if (ret != 0) {
-            return ret;
-        }
-
-        num += numadd;  // Increase the numerator by the top of the fraction
-        if (num >= den)  // Check if numerator >= denominator
-        {
-            num -= den;  // Calculate the new numerator value
-            x += xinc1;  // Change the x as appropriate
-            y += yinc1;  // Change the y as appropriate
-            from = to;
-            to = getCell(layer, x, y);
-            if (to == nullptr) {
-                return 0;
-            }
-            Int ret = visitor(from, to, x, y);
-            if (ret != 0) {
-                return ret;
-            }
-        }
-        x += xinc2;  // Change the x as appropriate
-        y += yinc2;  // Change the y as appropriate
-
-        from = to;
-    }
-
-    return 0;
-}
 
 //----------------------- Pathfinder ---------------------------------------
 
@@ -2393,7 +2302,7 @@ void Pathfinder::walkTowardGoal(const ICoord2D& start,
                                 cacheExtent.lo.y == m_extent.lo.y && cacheExtent.hi.x == m_extent.hi.x &&
                                 cacheExtent.hi.y == m_extent.hi.y;
     if (layer != LAYER_GROUND || !cacheCoversMap) {
-        visitCellsAlongLine(start,
+        CellLineWalker(*this).visitCellsAlongLine(start,
                             end,
                             layer,
                             [this, &examine](PathfindCell* from, PathfindCell* to, Int toX, Int toY) {
@@ -5728,35 +5637,20 @@ void Pathfinder::setDebugPath(Path* newDebugpath) {
     }
 }
 
-/**
- * Given two world-space points, call callback for each cell.
- * Uses Bresenham line algorithm from www.gamedev.net.
- */
 Int Pathfinder::iterateCellsAlongLine(const Coord3D& startWorld,
                                       const Coord3D& endWorld,
                                       PathfindLayerEnum layer,
                                       CellAlongLineProc proc,
                                       void* userData) {
-    ICoord2D start, end;
-    worldToCell(&startWorld, &start);
-    worldToCell(&endWorld, &end);
-    return iterateCellsAlongLine(start, end, layer, proc, userData);
+    return CellLineWalker(*this).iterateCellsAlongLine(startWorld, endWorld, layer, proc, userData);
 }
-/**
- * Given two world-space points, call callback for each cell.
- * Uses Bresenham line algorithm from www.gamedev.net.
- */
+
 Int Pathfinder::iterateCellsAlongLine(const ICoord2D& start,
                                       const ICoord2D& end,
                                       PathfindLayerEnum layer,
                                       CellAlongLineProc proc,
                                       void* userData) {
-    return visitCellsAlongLine(start,
-                               end,
-                               layer,
-                               [this, proc, userData](PathfindCell* from, PathfindCell* to, Int x, Int y) {
-                                   return (*proc)(this, from, to, x, y, userData);
-                               });
+    return CellLineWalker(*this).iterateCellsAlongLine(start, end, layer, proc, userData);
 }
 
 //-----------------------------------------------------------------------------

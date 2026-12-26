@@ -245,6 +245,18 @@ class Pathfinder : PathfindServicesInterface, public Snapshot {
     // END @bugfix fnc12 04/12/2026 Whether the queue of path requests came from the loaded save (version 2).
     Bool isQueueFromSave() const;
 
+    /**
+		return 0 to continue iterating the line, nonzero to terminate the iteration.
+		the nonzero result will be returned as the result of iterateCellsAlongLine().
+		iterateCellsAlongLine will return zero if it completes.
+	*/
+    typedef Int (*CellAlongLineProc)(Pathfinder* pathfinder,
+                                     PathfindCell* from,
+                                     PathfindCell* to,
+                                     Int to_x,
+                                     Int to_y,
+                                     void* userData);
+
     PathfindCell* getCell(PathfindLayerEnum layer, Int x, Int y);  ///< Return the cell at grid coords (x,y)
     PathfindCell* getCell(PathfindLayerEnum layer,
                           const Coord3D* pos);  ///< Given a position, return associated grid cell
@@ -499,17 +511,6 @@ class Pathfinder : PathfindServicesInterface, public Snapshot {
 
     void tightenPath(Object* obj, const LocomotorSet& locomotorSet, Coord3D* from, const Coord3D* to);
 
-    /**
-		return 0 to continue iterating the line, nonzero to terminate the iteration.
-		the nonzero result will be returned as the result of iterateCellsAlongLine().
-		iterateCellsAlongLine will return zero if it completes.
-	*/
-    typedef Int (*CellAlongLineProc)(Pathfinder* pathfinder,
-                                     PathfindCell* from,
-                                     PathfindCell* to,
-                                     Int to_x,
-                                     Int to_y,
-                                     void* userData);
     Int iterateCellsAlongLine(const Coord3D& startWorld,
                               const Coord3D& endWorld,
                               PathfindLayerEnum layer,
@@ -552,11 +553,6 @@ class Pathfinder : PathfindServicesInterface, public Snapshot {
                                                Int to_x,
                                                Int to_y,
                                                void* userData);
-    template<typename CellVisitor>
-    Int visitCellsAlongLine(const ICoord2D& start,
-                            const ICoord2D& end,
-                            PathfindLayerEnum layer,
-                            CellVisitor&& visitor);  ///< GeneralsX: iterateCellsAlongLine for a callable
     static Int examineCellsCallback(Pathfinder* pathfinder,
                                     PathfindCell* from,
                                     PathfindCell* to,
