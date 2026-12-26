@@ -88,19 +88,7 @@ public sealed class Inspector : StackPanel
         if (first.Owner.Length > 0 && editor.MapPlayers.All(p => p.Team != first.Owner)) owners.Add((first.Owner, first.Owner));
         Children.Add(Ui.Field("Owner", Ui.Choice(owners, sameOwner ? first.Owner : "", team => editor.Send(CommandText.Of("selection.owner", team)),
                                                  "inspector.owner")));
-        // objectForSide: an object of a start position is made in the game only for a player of that side.
-        var sameSide = objects.All(o => o.Side == first.Side);
-        const string severalSides = "\u0001several";
-        var sides = new List<(string, string)>();
-        if (!sameSide) sides.Add(("Several", severalSides));
-        sides.Add(("Every side", ""));
-        sides.AddRange(editor.SideChoices().Select(side => (side, side)));
-        Children.Add(Ui.Field("For side", Ui.Choice(sides, sameSide ? first.Side : severalSides, side =>
-        {
-            if (side.Length == 0) editor.Send(CommandText.Of("selection.unset", "objectForSide"));
-            else if (side != severalSides) Set("objectForSide", "string", side);
-        }, "inspector.forSide").Tip("An object of a start position is made in the game only when the player who starts there " +
-                                    "is of this side; Every side: always")));
+        Children.Add(Ui.Field("For side", new ObjectForSideChoice(editor, objects)));
         Children.Add(Ui.Field("Name", Ui.CommitField(Shared("objectName")?.Value ?? "",
                                                      text => Set("objectName", Shared("objectName")?.Type == "unicode" ? "unicode" : "string", text),
                                                      "inspector.name")));
