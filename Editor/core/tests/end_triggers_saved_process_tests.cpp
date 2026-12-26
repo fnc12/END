@@ -8,6 +8,7 @@
 #include "end_triggers/checker.h"
 #include "end_triggers/compiler.h"
 #include "end_triggers/parser.h"
+#include "end_triggers/position.h"
 #include "end_triggers/process_mapper.h"
 #include "end_triggers/saved_process_records.h"
 #include "end_triggers/saved_records_codec.h"
@@ -220,6 +221,37 @@ TEST_CASE("ProcessMapper", "[save]") {
                         {SavedField{"name", SavedValue{std::string("Creature")}},
                          SavedField{"type", SavedValue{std::string("object")}},
                          SavedField{"value", SavedValue{std::int64_t{42}}}}}};
+        CHECK(savedRecords == expectedRecords);
+
+        const SavedRecordsCodec savedRecordsCodec;
+        const auto decoded = savedRecordsCodec.decode(savedRecordsCodec.encode(savedRecords));
+        REQUIRE(std::holds_alternative<std::vector<SavedRecord>>(decoded));
+        const auto loaded = savedProcessRecords.savedProcess(std::get<std::vector<SavedRecord>>(decoded));
+        REQUIRE(std::holds_alternative<SavedProcess>(loaded));
+        CHECK(std::get<SavedProcess>(loaded) == savedProcess);
+        CHECK(restored(program, hash, std::get<SavedProcess>(loaded)) == process);
+    }
+    SECTION("a position variable is saved as its cell with the type's name and comes back by name") {
+        const Program program = compiledSet("etg 2\n\nvariable position Seen = no_position()\n");
+        const std::string hash = ProgramWriter().hash(program);
+        Process process = newGame(program);
+        const std::int32_t cell = Position{-250, 6250}.cell();
+        process.variableValues.at(variableIndex(program, "Seen")) = cell;
+        process.mapInitialized = true;
+        const SavedProcess savedProcess = ProcessMapper().save(program, hash, process);
+        REQUIRE(savedProcess.variables.size() == 1);
+        CHECK(savedProcess.variables.at(0).valueType == ValueType::position);
+
+        const SavedProcessRecords savedProcessRecords;
+        const std::vector<SavedRecord> savedRecords = savedProcessRecords.records(savedProcess);
+        const std::vector<SavedRecord> expectedRecords{
+            SavedRecord{
+                "process",
+                {SavedField{"program_hash", SavedValue{hash}}, SavedField{"map_initialized", SavedValue{true}}}},
+            SavedRecord{"variable",
+                        {SavedField{"name", SavedValue{std::string("Seen")}},
+                         SavedField{"type", SavedValue{std::string("position")}},
+                         SavedField{"value", SavedValue{std::int64_t{cell}}}}}};
         CHECK(savedRecords == expectedRecords);
 
         const SavedRecordsCodec savedRecordsCodec;

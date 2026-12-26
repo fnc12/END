@@ -78,6 +78,16 @@ namespace {
 
     const CreatureNames creatureNames;
 
+    // The names of a map with one placed object named "Creature" and one waypoint named "Home".
+    class CreatureHomeNames : public CreatureNames {
+      public:
+        bool hasWaypointName(std::string_view name) const override {
+            return name == "Home";
+        }
+    };
+
+    const CreatureHomeNames creatureHomeNames;
+
     // The same text in format version 2 (its first line "etg 1" becomes "etg 2").
     std::string formatTwo(std::string text) {
         REQUIRE(text.rfind("etg 1\n", 0) == 0);
@@ -578,7 +588,11 @@ TEST_CASE("end triggers: the function table", "[end_triggers]") {
                                             "event.attacker",
                                             "event.attacking_player",
                                             "no_object",
-                                            "object_named"});
+                                            "object_named",
+                                            "no_position",
+                                            "waypoint",
+                                            "object.position",
+                                            "distance"});
     const PredefinedVariableEntry* deposit = functionTable.findPredefinedVariable("DepositAmount");
     REQUIRE(deposit);
     CHECK(deposit->valueType == ValueType::integer);
@@ -822,7 +836,12 @@ TEST_CASE("end triggers: the engine's names and the \"?\" help of the engine ter
                                                  "event.attacking_player",
                                                  // The object variables (END-SANDWORM-PLAN.md 5.1, 6.2).
                                                  "no_object",
-                                                 "object_named"};
+                                                 "object_named",
+                                                 // The positions (END-SANDWORM-PLAN.md 5.1, 6.2).
+                                                 "no_position",
+                                                 "waypoint",
+                                                 "object.position",
+                                                 "distance"};
     for (const FunctionEntry& functionEntry: functionTable.functions()) {
         INFO(functionEntry.id);
         CHECK(functionEntry.help.empty() == !engineTerms.contains(functionEntry.id));
@@ -867,6 +886,12 @@ TEST_CASE("end triggers: the engine's names and the \"?\" help of the engine ter
     CHECK(help("no_object").find("INVALID_ID") != std::string_view::npos);
     CHECK(help("object_named").find("ScriptEngine::getUnitNamed") != std::string_view::npos);
     CHECK(help("object_named").find("map.init") != std::string_view::npos);
+    CHECK(help("no_position").find("-32768") != std::string_view::npos);
+    CHECK(help("waypoint").find("TerrainLogic") != std::string_view::npos);
+    CHECK(help("object.position").find("Object::getPosition") != std::string_view::npos);
+    CHECK(help("object.position").find("no_position()") != std::string_view::npos);
+    CHECK(help("distance").find("-1 when either is no_position()") != std::string_view::npos);
+    CHECK(valueTypeHelp(ValueType::position).find("-32767 to 32767") != std::string_view::npos);
 }
 
 TEST_CASE("Checker", "[check]") {
@@ -908,5 +933,57 @@ TEST_CASE("Checker", "[check]") {
     }
     SECTION("an object variable takes only objects") {
         expectOne(formatTwo(action("set Creature = 1", objectVariable)), ErrorKind::typeMismatch, actionLine, 20);
+    }
+    CheckOptions homeOptions;
+    homeOptions.mapNames = &creatureHomeNames;
+    const std::string_view positionVariables = "variable position Home = waypoint(\"Home\")\n"
+                                               "variable position Seen = no_position()\n"
+                                               "variable integer Far = 0\n"
+                                               "variable object Creature = no_object()\n\n";
+    SECTION("position variables of format version 2 start from a waypoint or no_position(); the object's position, "
+            "== and distance check clean") {
+        expectClean(formatTwo(set(positionVariables,
+                                  "    time.every(5)\n",
+                                  "    Seen != no_position()\n",
+                                  "    set Seen = object.position(Creature)\n"
+                                  "    set Far = distance(Seen, Home)\n"
+                                  "    if Seen == Home {\n      set Far = 0\n    }\n")),
+                    homeOptions);
+    }
+    SECTION("format version 1 has no position variables") {
+        expectOne(set("variable position Seen = no_position()\n\n", "    map.init()\n", "", ""),
+                  ErrorKind::notAVariableType,
+                  3,
+                  1);
+    }
+    SECTION("waypoint takes the name of a waypoint of the map") {
+        expectOne(formatTwo(action("set Seen = waypoint(\"Away\")", positionVariables)),
+                  ErrorKind::unknownName,
+                  actionLine + 3,
+                  25,
+                  homeOptions);
+    }
+    SECTION("waypoint's name is written in quotes") {
+        expectKind(formatTwo(action("set Seen = waypoint(label(\"MAP:Home\"))", positionVariables)),
+                   ErrorKind::notConstant,
+                   homeOptions);
+    }
+    SECTION("without the map's names every waypoint name is accepted") {
+        expectClean(formatTwo(action("set Seen = waypoint(\"Anywhere\")", positionVariables)));
+    }
+    SECTION("object.position is read when it runs, so it cannot be an initial value") {
+        expectOne(
+            formatTwo(set("variable position Seen = object.position(no_object())\n\n", "    map.init()\n", "", "")),
+            ErrorKind::notConstant,
+            3,
+            26);
+    }
+    SECTION("a position is no integer: no arithmetic, no ordering, and distance is an integer") {
+        expectOne(formatTwo(action("set Seen = 1", positionVariables)), ErrorKind::typeMismatch, actionLine + 3, 16);
+        expectKind(formatTwo(action("set Far = Seen + Home", positionVariables)), ErrorKind::typeMismatch);
+        expectKind(formatTwo(action("set Far = 1\n    if Seen < Home {\n      set Far = 2\n    }", positionVariables)),
+                   ErrorKind::typeMismatch);
+        expectKind(formatTwo(action("set Seen = distance(Seen, Home)", positionVariables)), ErrorKind::typeMismatch);
+        expectKind(formatTwo(action("set Far = distance(Seen, Creature)", positionVariables)), ErrorKind::typeMismatch);
     }
 }

@@ -536,7 +536,7 @@ TEST_CASE("Triggers: the \"?\" help of the engine terms, from the core, and the 
             CHECK(function.help.find("Radar::createEvent") != std::string::npos);
         }
     }
-    CHECK(helped == 30);
+    CHECK(helped == 34);
 
     // The argument dialog's presets: every engine name of the four enumerations, in its order.
     const auto presets = [&](const std::string& valueType) {
@@ -928,6 +928,16 @@ TEST_CASE("EditorCore", "[triggerPresets]") {
     CHECK(objectPresets.at(0).textForm == "no_object()");
     CHECK(objectPresets.at(1).label == "Oak");
     CHECK(objectPresets.at(1).textForm == "object_named(\"Oak\")");
+    // No position, then each waypoint of the map (the test map's start position Player_1_Start): the picker of
+    // waypoint's names.
+    const auto positionPresets =
+        flow.reader->get_all<MapTriggerPresetRow>(where(c(&MapTriggerPresetRow::valueType) == std::string("position")),
+                                                  order_by(&MapTriggerPresetRow::id));
+    REQUIRE(positionPresets.size() == 2);
+    CHECK(positionPresets.at(0).label == "No position");
+    CHECK(positionPresets.at(0).textForm == "no_position()");
+    CHECK(positionPresets.at(1).label == "Player_1_Start");
+    CHECK(positionPresets.at(1).textForm == "waypoint(\"Player_1_Start\")");
 }
 
 TEST_CASE("EditorCore", "[checkTriggers]") {
@@ -944,5 +954,17 @@ TEST_CASE("EditorCore", "[checkTriggers]") {
         flow.send("triggers.line.add\tFind\tactions/0\tset Creature = object_named(\"Elm\")");
         CHECK(flow.map().triggerErrors == 1);
         CHECK(flow.line("Find", "actions/0").error.find("no object named 'Elm'") != std::string::npos);
+    }
+    SECTION("waypoint of a waypoint of the map checks clean, also as a position variable's initial value") {
+        flow.send("triggers.variable.add\tStart\tposition\twaypoint(\"Player_1_Start\")");
+        flow.send("triggers.line.add\tFind\tactions/0\tset Start = waypoint(\"Player_1_Start\")");
+        CHECK(flow.map().triggerErrors == 0);
+        CHECK(flow.line("Find", "actions/0").error.empty());
+    }
+    SECTION("waypoint of a name no waypoint has is an error at its line") {
+        flow.send("triggers.variable.add\tStart\tposition\tno_position()");
+        flow.send("triggers.line.add\tFind\tactions/0\tset Start = waypoint(\"Player_9_Start\")");
+        CHECK(flow.map().triggerErrors == 1);
+        CHECK(flow.line("Find", "actions/0").error.find("no waypoint 'Player_9_Start'") != std::string::npos);
     }
 }
