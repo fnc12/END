@@ -223,4 +223,12 @@ class TestMap {
 
     // An object died (Object::onDie, before its die modules): its -testMapDeathLog line.
     virtual void noteObjectDied(const Object& object, const DamageInfo& damageInfo) = 0;
+
+    // A map object's objectContents put `count` objects inside it at the map load (GameLogic/ObjectContentsLoader.h).
+    // Counted for the -headless result line.
+    virtual void noteObjectContents(UnsignedInt count) = 0;
+
+    // A map object's objectContents was refused for `reason`; the container stays empty (GameLogic/ObjectContentsLoader.h).
+    // Counted for the -headless result line; a test play prints "TEST_MAP object_contents_refused ...".
+    virtual void noteObjectContentsRefused(const Object& containerObject, std::string_view reason) = 0;
 };

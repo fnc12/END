@@ -248,6 +248,9 @@ set(GAMEENGINE_SRC
     Include/GameLogic/FiringTracker.h
     Include/GameLogic/FPUControl.h
     Include/GameLogic/GameLogic.h
+    Include/GameLogic/ObjectContentsLoader.h
+    Include/GameLogic/ObjectContentsServices.h
+    Include/GameLogic/ObjectContentsServicesImpl.h
     Include/GameLogic/GhostObject.h
     Include/GameLogic/Locomotor.h
     Include/GameLogic/LocomotorSet.h
@@ -1098,6 +1101,8 @@ set(GAMEENGINE_SRC
 #    Source/GameLogic/System/CrateSystem.cpp
 #    Source/GameLogic/System/Damage.cpp
     Source/GameLogic/System/GameLogic.cpp
+    Source/GameLogic/System/ObjectContentsLoader.cpp
+    Source/GameLogic/System/ObjectContentsServicesImpl.cpp
     Source/GameLogic/System/LiveDepositTable.cpp
     Source/GameLogic/System/EndTriggerFunctions.cpp
     Source/GameLogic/System/EndTriggerMapNames.cpp
