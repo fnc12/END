@@ -294,7 +294,7 @@ static CommandStatus doSetRallyPointCommand(const CommandButton* command, const 
 
     // A click on a building that may hold the rally point (a bunker, a tunnel, an enemy's): the rally point on it, the
     // building as a third argument (the logic checks it again, RallyPointTargetRule).
-    Drawable* pickedDrawable = TheTacticalView->pickDrawable(mouse, FALSE, PICK_TYPE_SELECTABLE);
+    Drawable* pickedDrawable = TheTacticalView->pickDrawable(mouse, false, PICK_TYPE_SELECTABLE);
     if (Object* rallyPointTarget = pickedDrawable ? pickedDrawable->getObject() : nullptr) {
         const RallyPointTargetRule rallyPointTargetRule;
         if (rallyPointTargetRule.canBeRallyPointTarget(RallyPointTargetImpl(rallyPointTarget, *draw->getObject()))) {
