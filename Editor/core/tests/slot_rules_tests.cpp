@@ -21,6 +21,7 @@
 // human (SlotRulesTemplate), and the checks a map's rules must pass before it is saved (SlotStartPositionCheck,
 // SlotRulesCheck).
 #include "command_arguments.h"
+#include "slot_rules/map_slot_column_names.h"
 #include "slot_rules/slot_rules_check.h"
 #include "slot_rules/slot_rules_command_parser.h"
 #include "slot_rules/slot_rules_editor.h"
@@ -63,6 +64,28 @@ namespace {
         const SlotRulesTemplate slotRulesTemplate;
         return slotRulesTemplate.triggerArmies();
     }
+}
+
+TEST_CASE("MapSlotColumnNames", "[name]") {
+    const MapSlotColumnNames mapSlotColumnNames;
+    const auto [mapSlotColumn, name] = GENERATE(std::make_pair(MapSlotColumn::controller, "controller"),
+                                                std::make_pair(MapSlotColumn::controllerLocked, "controller_locked"),
+                                                std::make_pair(MapSlotColumn::factions, "factions"),
+                                                std::make_pair(MapSlotColumn::factionHidden, "faction_hidden"),
+                                                std::make_pair(MapSlotColumn::difficulty, "difficulty"),
+                                                std::make_pair(MapSlotColumn::difficultyLocked, "difficulty_locked"),
+                                                std::make_pair(MapSlotColumn::startPositions, "start_positions"),
+                                                std::make_pair(MapSlotColumn::teams, "teams"),
+                                                std::make_pair(MapSlotColumn::startingObjects, "starting_objects"));
+    CHECK(mapSlotColumnNames.name(mapSlotColumn) == name);
+    CHECK(mapSlotColumnNames.column(name) == mapSlotColumn);
+}
+
+TEST_CASE("MapSlotColumnNames", "[column]") {
+    const MapSlotColumnNames mapSlotColumnNames;
+    CHECK(mapSlotColumnNames.column("teams") == MapSlotColumn::teams);
+    CHECK_FALSE(mapSlotColumnNames.column("colour"));
+    CHECK_FALSE(mapSlotColumnNames.column(""));
 }
 
 TEST_CASE("SlotRulesCommandParser", "[handles]") {
