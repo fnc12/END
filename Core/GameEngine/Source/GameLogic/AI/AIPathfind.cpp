@@ -2302,12 +2302,13 @@ void Pathfinder::walkTowardGoal(const ICoord2D& start,
                                 cacheExtent.lo.y == m_extent.lo.y && cacheExtent.hi.x == m_extent.hi.x &&
                                 cacheExtent.hi.y == m_extent.hi.y;
     if (layer != LAYER_GROUND || !cacheCoversMap) {
-        CellLineWalker(*this).visitCellsAlongLine(start,
-                            end,
-                            layer,
-                            [this, &examine](PathfindCell* from, PathfindCell* to, Int toX, Int toY) {
-                                return examineCellsCallback(this, from, to, toX, toY, &examine);
-                            });
+        CellLineWalker(*this).visitCellsAlongLine(
+            start,
+            end,
+            layer,
+            [this, &examine](PathfindCell* from, PathfindCell* to, Int toX, Int toY) {
+                return examineCellsCallback(this, from, to, toX, toY, &examine);
+            });
         return;
     }
     // The cells of visitCellsAlongLine, in its order; a ground cell is &m_map[x][y] (getCell) while (x, y) is in m_extent.

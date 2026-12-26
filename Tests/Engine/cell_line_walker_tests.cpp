@@ -63,7 +63,7 @@ namespace {
                                     const std::vector<ICoord2D>& cells) {
         std::vector<Call> visits;
         PathfindCell* from = nullptr;
-        for (const ICoord2D& cell : cells) {
+        for (const ICoord2D& cell: cells) {
             PathfindCell* to = &syntheticPathfindGrid.map()[cell.x][cell.y];
             visits.push_back(VisitCellCall{pathfinder, from, to, cell.x, cell.y});
             from = to;
@@ -137,11 +137,10 @@ TEST_CASE("CellLineWalker", "[visitCellsAlongLine]") {
             cellLineWalker.visitCellsAlongLine(cellCoordinates(2, 1), cellCoordinates(7, 1), LAYER_GROUND, visitor);
 
         CHECK(result == 0);
-        const std::vector<Call> expectedCalls = visitsThrough(syntheticPathfindGrid,
-                                                              nullptr,
-                                                              {cellCoordinates(2, 1),
-                                                               cellCoordinates(3, 1),
-                                                               cellCoordinates(4, 1)});
+        const std::vector<Call> expectedCalls =
+            visitsThrough(syntheticPathfindGrid,
+                          nullptr,
+                          {cellCoordinates(2, 1), cellCoordinates(3, 1), cellCoordinates(4, 1)});
         REQUIRE(cellAlongLineProcMock.calls == expectedCalls);
     }
 
@@ -152,11 +151,10 @@ TEST_CASE("CellLineWalker", "[visitCellsAlongLine]") {
             cellLineWalker.visitCellsAlongLine(cellCoordinates(0, 0), cellCoordinates(4, 0), LAYER_GROUND, visitor);
 
         CHECK(result == 5);
-        const std::vector<Call> expectedCalls = visitsThrough(syntheticPathfindGrid,
-                                                              nullptr,
-                                                              {cellCoordinates(0, 0),
-                                                               cellCoordinates(1, 0),
-                                                               cellCoordinates(2, 0)});
+        const std::vector<Call> expectedCalls =
+            visitsThrough(syntheticPathfindGrid,
+                          nullptr,
+                          {cellCoordinates(0, 0), cellCoordinates(1, 0), cellCoordinates(2, 0)});
         REQUIRE(cellAlongLineProcMock.calls == expectedCalls);
     }
 
@@ -231,11 +229,9 @@ TEST_CASE("CellLineWalker", "[iterateCellsAlongLine][worldCoordinates]") {
                                                             &cellAlongLineProcMock);
 
     CHECK(result == 0);
-    const std::vector<Call> expectedCalls = visitsThrough(syntheticPathfindGrid,
-                                                          pathfinder,
-                                                          {cellCoordinates(1, 1),
-                                                           cellCoordinates(2, 1),
-                                                           cellCoordinates(3, 1),
-                                                           cellCoordinates(4, 1)});
+    const std::vector<Call> expectedCalls =
+        visitsThrough(syntheticPathfindGrid,
+                      pathfinder,
+                      {cellCoordinates(1, 1), cellCoordinates(2, 1), cellCoordinates(3, 1), cellCoordinates(4, 1)});
     REQUIRE(cellAlongLineProcMock.calls == expectedCalls);
 }

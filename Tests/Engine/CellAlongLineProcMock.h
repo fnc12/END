@@ -47,10 +47,6 @@ class CellAlongLineProcMock {
     Int visitCell(Pathfinder* pathfinder, PathfindCell* from, PathfindCell* to, Int toX, Int toY);
 
     // A CellAlongLineProc: userData is the CellAlongLineProcMock.
-    static Int visitCellCallback(Pathfinder* pathfinder,
-                                 PathfindCell* from,
-                                 PathfindCell* to,
-                                 Int toX,
-                                 Int toY,
-                                 void* userData);
+    static Int
+    visitCellCallback(Pathfinder* pathfinder, PathfindCell* from, PathfindCell* to, Int toX, Int toY, void* userData);
 };

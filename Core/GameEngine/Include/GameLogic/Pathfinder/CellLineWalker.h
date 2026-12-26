@@ -49,10 +49,7 @@ class CellLineWalker {
     /// own before the major step. A nonzero result of the visitor stops the walk and is returned; a cell outside the
     /// grid ends it with 0, as does reaching the end. A template, so a lambda can be inlined.
     template<typename CellVisitor>
-    Int visitCellsAlongLine(const ICoord2D& start,
-                            const ICoord2D& end,
-                            PathfindLayerEnum layer,
-                            CellVisitor&& visitor);
+    Int visitCellsAlongLine(const ICoord2D& start, const ICoord2D& end, PathfindLayerEnum layer, CellVisitor&& visitor);
 
   private:
     Pathfinder& pathfinder;

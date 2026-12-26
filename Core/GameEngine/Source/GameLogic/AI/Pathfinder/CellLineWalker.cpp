@@ -21,8 +21,7 @@
 
 #include "GameLogic/Pathfinder/CellLineWalker.h"
 
-CellLineWalker::CellLineWalker(Pathfinder& pathfinder) : pathfinder(pathfinder) {
-}
+CellLineWalker::CellLineWalker(Pathfinder& pathfinder) : pathfinder(pathfinder) {}
 
 /**
  * Given two world-space points, call callback for each cell.
