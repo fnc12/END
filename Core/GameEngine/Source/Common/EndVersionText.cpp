@@ -18,19 +18,16 @@
 
 #include "Common/EndVersionText.h"
 
-std::string EndVersionText::text(std::string_view version, std::string_view shortHash, bool uncommittedChanges) const
-{
-	std::string result = "END ";
-	result.append(version.empty() ? std::string_view("0.0.0") : version);
-	if (!shortHash.empty())
-	{
-		result.append(" (");
-		if (uncommittedChanges)
-		{
-			result.push_back('~');
-		}
-		result.append(shortHash);
-		result.push_back(')');
-	}
-	return result;
+std::string EndVersionText::text(std::string_view version, std::string_view shortHash, bool uncommittedChanges) const {
+    std::string result = "END ";
+    result.append(version.empty() ? std::string_view("0.0.0") : version);
+    if (!shortHash.empty()) {
+        result.append(" (");
+        if (uncommittedChanges) {
+            result.push_back('~');
+        }
+        result.append(shortHash);
+        result.push_back(')');
+    }
+    return result;
 }
