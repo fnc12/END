@@ -50,6 +50,7 @@ add_executable(z_engine_tests
     main_menu_transition_tests.cpp
     map_ini_layer_tests.cpp
     object_definition_rule_tests.cpp
+    random_player_templates_tests.cpp
     save_file_type_tests.cpp
     test_map_tests.cpp
     test_map_ai_difficulties_tests.cpp
