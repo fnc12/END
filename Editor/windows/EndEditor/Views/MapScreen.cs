@@ -278,7 +278,7 @@ public sealed class MapScreen : Grid
             ShowPane();
             Inspector.Refresh(changes);
         }
-        if ((changes & (Changes.Editor | Changes.Map | Changes.MapObjects)) != 0) sideFilter.Refresh();
+        sideFilter.Refresh(changes);
         if ((changes & (Changes.Editor | Changes.Map | Changes.Properties)) != 0)
         {
             showingPassability = true;

@@ -22,6 +22,10 @@ public sealed class MapSideFilter : StackPanel
     /// Set while Refresh changes the pop-up, so that its change is not sent back as the user's choice.
     private bool showing;
 
+    /// What the pop-up shows changes with: the side shown (map_editor), another map, the objects' sides (an object's
+    /// objectForSide is written to its map_objects row).
+    private const Changes ShownBy = Changes.Editor | Changes.Map | Changes.MapObjects;
+
     public MapSideFilter(EditorModel editor)
     {
         this.editor = editor;
@@ -46,8 +50,9 @@ public sealed class MapSideFilter : StackPanel
 
     /// Shows the store's side_shown, and offers the sides of the factions and of the map's objects (and the side
     /// shown, when none of them is it).
-    public void Refresh()
+    public void Refresh(Changes changes)
     {
+        if ((changes & ShownBy) == 0) return;
         var shown = editor.MapEditor.SideShown ?? "";
         var offered = editor.SideChoices();
         if (shown.Length > 0 && !offered.Contains(shown)) offered.Add(shown);
