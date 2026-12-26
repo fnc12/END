@@ -601,8 +601,11 @@ TEST_CASE("LobbySlotRules", "[allowsPlayerTemplate]") {
     SECTION("a map without rules: any faction, random and observers") {
         const std::vector<MapSlotRow> noMapSlots;
         const LobbySlotRules noRules(noMapSlots, playerTemplateIndexesMock);
-        const Int playerTemplate =
-            GENERATE(PLAYERTEMPLATE_RANDOM, PLAYERTEMPLATE_OBSERVER, americaPlayerTemplate, bossPlayerTemplate);
+        const Int playerTemplate = GENERATE(as<Int>{},
+                                            PLAYERTEMPLATE_RANDOM,
+                                            PLAYERTEMPLATE_OBSERVER,
+                                            americaPlayerTemplate,
+                                            bossPlayerTemplate);
 
         REQUIRE(noRules.allowsPlayerTemplate(4, playerTemplate));
         REQUIRE(playerTemplateIndexesMock.calls.empty());
