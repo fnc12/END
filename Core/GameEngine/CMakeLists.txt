@@ -1447,6 +1447,7 @@ set(GAMEENGINE_SRC
 #    Source/GameLogic/System/GameLogic.cpp
     Source/GameLogic/System/GameLogicDispatch.cpp
     Source/GameLogic/System/RallyPointPathCheck.cpp
+    Source/GameLogic/System/RallyPointTargetRule.cpp
     Source/GameLogic/System/RankInfo.cpp
     Source/GameNetwork/Connection.cpp
     Source/GameNetwork/ConnectionManager.cpp
