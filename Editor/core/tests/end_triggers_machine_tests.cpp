@@ -6,6 +6,7 @@
 // argument ranges through a mocked engine, the error report, the trigger rows of a map file, and the
 // bytecode hashes every platform must compute (fixed values: the unit tests run on Linux, macOS and
 // Windows).
+#include "end_triggers_engine_functions_mock.h"
 #include "end_triggers_fixtures.h"
 #include "play/trigger_error_line_parser.h"
 
@@ -41,152 +42,6 @@ using namespace etg;
 using namespace end_triggers_tests;
 
 namespace {
-    // The engine of the tests: object types and areas by name, a deposit amount per type, and a
-    // record of every call. onMessage, when set, runs inside message.all (an action that raises an
-    // engine event, as a kill will).
-    class MockEngine : public EngineFunctions {
-      public:
-        std::vector<std::string> calls;
-        std::vector<std::string> messages;
-        std::function<void()> onMessage;
-        std::map<std::int32_t, std::int32_t> depositAmounts{{7, 200}, {9, 20}};
-        std::int32_t areaContains = 1;
-        std::vector<std::int32_t> containedObjects;
-        // The KindOf flags and the ObjectStatus flags each object has: (object ID, the engine's
-        // enumerator).
-        std::set<std::pair<std::int32_t, std::int32_t>> kindsOf;
-        std::set<std::pair<std::int32_t, std::int32_t>> statuses;
-        // The controlling player of each object (object ID, player index; none: -1), and the players
-        // that are a playable side.
-        std::map<std::int32_t, std::int32_t> controllingPlayers;
-        std::set<std::int32_t> playableSides;
-        // The areas by name (area("..."): its link value), and the area each object stands in. When
-        // objectAreas is empty, area.contains answers areaContains for every object.
-        std::map<std::string, std::int32_t> areas{{"Strait", 31},
-                                                  {"Kharg", 32},
-                                                  {"Center", 33},
-                                                  {"Oil NW", 34},
-                                                  {"Oil SE", 35},
-                                                  {"Supplies SW", 36},
-                                                  {"Supplies NE", 37}};
-        std::map<std::int32_t, std::int32_t> objectAreas;
-        // The income displays on screen: (object type, text) by type.
-        std::map<std::int32_t, std::string> incomeDisplays;
-        // The radar events made: (object ID, the engine's RadarEventType enumerator), in order.
-        std::vector<std::pair<std::int32_t, std::int32_t>> radarEvents;
-
-        std::int32_t link(const LinkRequest& linkRequest) override {
-            const FunctionEntry& functionEntry = builtInFunctionTable().at(linkRequest.functionId);
-            this->calls.push_back("link " + std::string(functionEntry.id));
-            const LinkArgument& linkArgument = linkRequest.linkArguments.at(0);
-            // The engine's enumerations: the enumerator of the name, as the game links it.
-            const auto enumerator = [&](std::span<const std::string_view> names) {
-                const std::string& name = std::get<std::string>(linkArgument.value);
-                return static_cast<std::int32_t>(std::find(names.begin(), names.end(), name) - names.begin());
-            };
-            if (functionEntry.id == "kind_of") {
-                return enumerator(kindOfNames);
-            }
-            if (functionEntry.id == "object_status") {
-                return enumerator(objectStatusNames);
-            }
-            if (functionEntry.id == "death_type") {
-                return enumerator(deathTypeNames);
-            }
-            if (functionEntry.id == "radar_event_type") {
-                return enumerator(radarEventTypeNames) + 1;  // RADAR_EVENT_INVALID is 0
-            }
-            if (functionEntry.id == "area") {
-                const auto found = this->areas.find(std::get<std::string>(linkArgument.value));
-                return found == this->areas.end() ? 0 : found->second;
-            }
-            if (const auto* name = std::get_if<std::string>(&linkArgument.value)) {
-                if (*name == "TechOilDerrick") {
-                    return 7;
-                }
-                if (*name == "GLABlackMarket") {
-                    return 9;
-                }
-                if (name->empty()) {
-                    return 0;
-                }
-                return 8;
-            }
-            return 100 + std::get<std::int32_t>(linkArgument.value);
-        }
-
-        std::int32_t
-        call(const Program& program, FunctionId functionId, std::span<const std::int32_t> arguments) override {
-            const FunctionEntry& functionEntry = builtInFunctionTable().at(functionId);
-            this->calls.emplace_back(functionEntry.id);
-            if (functionEntry.id == "message.all") {
-                this->messages.push_back(program.textConstants.at(static_cast<std::size_t>(arguments[0])).utf8);
-                if (this->onMessage) {
-                    this->onMessage();
-                }
-            }
-            if (functionEntry.id == "oil.set_income") {
-                for (auto& [type, amount]: this->depositAmounts) {
-                    if (arguments[0] == 0 || arguments[0] == type) {
-                        amount = arguments[1];
-                    }
-                }
-            }
-            if (functionEntry.id == "object.is_kind_of") {
-                return this->kindsOf.contains({arguments[0], arguments[1]}) ? 1 : 0;
-            }
-            if (functionEntry.id == "object.test_status") {
-                return this->statuses.contains({arguments[0], arguments[1]}) ? 1 : 0;
-            }
-            if (functionEntry.id == "area.contains") {
-                this->containedObjects.push_back(arguments[1]);
-                if (this->objectAreas.empty()) {
-                    return this->areaContains;
-                }
-                const auto found = this->objectAreas.find(arguments[1]);
-                return found != this->objectAreas.end() && found->second == arguments[0] ? 1 : 0;
-            }
-            if (functionEntry.id == "oil.show_income") {
-                this->incomeDisplays[arguments[0]] =
-                    program.textConstants.at(static_cast<std::size_t>(arguments[1])).utf8;
-            }
-            if (functionEntry.id == "oil.hide_income") {
-                this->incomeDisplays.erase(arguments[0]);
-            }
-            if (functionEntry.id == "radar.create_event") {
-                this->radarEvents.emplace_back(arguments[0], arguments[1]);
-            }
-            if (functionEntry.id == "object.controlling_player") {
-                const auto found = this->controllingPlayers.find(arguments[0]);
-                return found == this->controllingPlayers.end() ? -1 : found->second;
-            }
-            if (functionEntry.id == "player.is_playable_side") {
-                return this->playableSides.contains(arguments[0]) ? 1 : 0;
-            }
-            if (functionEntry.id == "start_player" || functionEntry.id == "player") {
-                return 100 + arguments[0];
-            }
-            return 0;
-        }
-
-        std::optional<std::int32_t> readPredefinedVariable(std::size_t, std::span<const std::int32_t> keys) override {
-            const auto found = this->depositAmounts.find(keys[0]);
-            if (found == this->depositAmounts.end()) {
-                return std::nullopt;
-            }
-            return found->second;
-        }
-
-        bool writePredefinedVariable(std::size_t, std::span<const std::int32_t> keys, std::int32_t value) override {
-            const auto found = this->depositAmounts.find(keys[0]);
-            if (found == this->depositAmounts.end()) {
-                return false;
-            }
-            found->second = value;
-            return true;
-        }
-    };
-
     // A checked and compiled set; a parse or checker error fails the test.
     Program compiled(std::string_view text) {
         auto parseResult = Parser().parseTriggerMap(text);
@@ -204,7 +59,7 @@ namespace {
     // A program with its links and process, the start values applied.
     struct RunningSet {
         Program program;
-        MockEngine mockEngine;
+        EngineFunctionsMock engineFunctionsMock;
         Links links;
         Process process;
         VirtualMachine virtualMachine;
@@ -212,8 +67,8 @@ namespace {
         // The start values run with the default budget, the triggers with the given one.
         explicit RunningSet(std::string_view text, std::uint32_t instructionBudget = defaultInstructionBudget) :
             program(compiled(text)), virtualMachine(builtInFunctionTable(), instructionBudget) {
-            this->links = Linker().link(this->program, this->mockEngine);
-            StartResult startResult = VirtualMachine().start(this->program, this->links, this->mockEngine);
+            this->links = Linker().link(this->program, this->engineFunctionsMock);
+            StartResult startResult = VirtualMachine().start(this->program, this->links, this->engineFunctionsMock);
             REQUIRE_FALSE(startResult.runtimeError);
             this->process = std::move(startResult.process);
         }
@@ -222,14 +77,18 @@ namespace {
             return this->virtualMachine.runTrigger(this->program,
                                                    this->links,
                                                    this->process,
-                                                   this->mockEngine,
+                                                   this->engineFunctionsMock,
                                                    triggerIndex,
                                                    eventResponses,
                                                    5);
         }
 
         PassResult pass(std::uint32_t frame) {
-            return this->virtualMachine.runPass(this->program, this->links, this->process, this->mockEngine, frame);
+            return this->virtualMachine.runPass(this->program,
+                                                this->links,
+                                                this->process,
+                                                this->engineFunctionsMock,
+                                                frame);
         }
 
         // An engine event raised now, at frame 5.
@@ -238,7 +97,7 @@ namespace {
             return this->virtualMachine.raiseEvent(this->program,
                                                    this->links,
                                                    this->process,
-                                                   this->mockEngine,
+                                                   this->engineFunctionsMock,
                                                    eventFunctionId,
                                                    eventResponses,
                                                    5);
@@ -257,6 +116,54 @@ namespace {
             }
             FAIL("no variable " + std::string(name));
             return 0;
+        }
+
+        // The engine's calls as names: "link <function id>" for a link, the function's id for a call, "read" and
+        // "write" for a predefined variable.
+        std::vector<std::string> callNames() const {
+            std::vector<std::string> names;
+            for (const EngineFunctionsMock::Call& call: this->engineFunctionsMock.calls) {
+                if (const auto* linkCall = std::get_if<EngineFunctionsMock::LinkCall>(&call)) {
+                    names.push_back("link " +
+                                    std::string(builtInFunctionTable().at(linkCall->linkRequest.functionId).id));
+                } else if (const auto* callCall = std::get_if<EngineFunctionsMock::CallCall>(&call)) {
+                    names.emplace_back(builtInFunctionTable().at(callCall->functionId).id);
+                } else if (std::holds_alternative<EngineFunctionsMock::ReadPredefinedVariableCall>(call)) {
+                    names.emplace_back("read");
+                } else {
+                    names.emplace_back("write");
+                }
+            }
+            return names;
+        }
+
+        // The texts message.all showed, in order.
+        std::vector<std::string> messages() const {
+            std::vector<std::string> texts;
+            for (const EngineFunctionsMock::CallCall& callCall: this->engineFunctionsMock.callsOf("message.all")) {
+                texts.push_back(
+                    this->program.textConstants.at(static_cast<std::size_t>(callCall.arguments.at(0))).utf8);
+            }
+            return texts;
+        }
+
+        // The objects area.contains was asked about, in order.
+        std::vector<std::int32_t> containedObjects() const {
+            std::vector<std::int32_t> objectIDs;
+            for (const EngineFunctionsMock::CallCall& callCall: this->engineFunctionsMock.callsOf("area.contains")) {
+                objectIDs.push_back(callCall.arguments.at(1));
+            }
+            return objectIDs;
+        }
+
+        // The radar events made: (object ID, the engine's RadarEventType enumerator), in order.
+        std::vector<std::pair<std::int32_t, std::int32_t>> radarEvents() const {
+            std::vector<std::pair<std::int32_t, std::int32_t>> events;
+            for (const EngineFunctionsMock::CallCall& callCall:
+                 this->engineFunctionsMock.callsOf("radar.create_event")) {
+                events.emplace_back(callCall.arguments.at(0), callCall.arguments.at(1));
+            }
+            return events;
         }
     };
 
@@ -415,7 +322,9 @@ trigger "T" {
 )";
     RunningSet shortCircuit(dies);
     CHECK_FALSE(shortCircuit.run(0, EventResponses{42, 43}));
-    CHECK(shortCircuit.mockEngine.calls == std::vector<std::string>{"link area"});
+    const LinkRequest strait{*builtInFunctionTable().findFunction("area"), {LinkArgument{std::string("Strait")}}};
+    CHECK(shortCircuit.engineFunctionsMock.calls ==
+          std::vector<EngineFunctionsMock::Call>{EngineFunctionsMock::LinkCall{strait}});
 
     // Conditions: the first false one ends the run, the next one (a division by zero) is not
     // evaluated and the actions do not run.
@@ -576,14 +485,14 @@ trigger "Disabled" disabled {
     CHECK(game.variable("Log") == 12);
     CHECK(game.objectDidDie(EventResponses{12, 0}).triggerFailures.empty());
     CHECK(game.variable("Log") == 122);
-    CHECK(game.mockEngine.containedObjects == std::vector<std::int32_t>{11, 12});
+    CHECK(game.containedObjects() == std::vector<std::int32_t>{11, 12});
 
     CHECK(game.pass(30).triggerFailures.empty());
     CHECK(game.variable("Log") == 1223);  // no second map.init; the periodic trigger turns Dies off
     CHECK_FALSE(game.process.triggerStates.at(1).on);
     CHECK(game.objectDidDie(EventResponses{13, 0}).triggerFailures.empty());
     CHECK(game.variable("Log") == 1223);  // Dies is off
-    CHECK(game.mockEngine.containedObjects == std::vector<std::int32_t>{11, 12});
+    CHECK(game.containedObjects() == std::vector<std::int32_t>{11, 12});
 }
 
 TEST_CASE("EndTriggers VM: the object events and conditions in the engine's terms", "[end_triggers][vm]") {
@@ -677,7 +586,7 @@ trigger "Any of the three" {
     CHECK(std::find(objectStatusNames.begin(), objectStatusNames.end(), "DESTROYED") - objectStatusNames.begin() ==
           destroyed);
     CHECK(std::find(deathTypeNames.begin(), deathTypeNames.end(), "EXPLODED") - deathTypeNames.begin() == exploded);
-    game.mockEngine.kindsOf = {{11, structure}};
+    game.engineFunctionsMock.kindsOf = {{11, structure}};
     CHECK(game.pass(0).triggerFailures.empty());
 
     // object 11, a structure, explodes and the kill is scored; object 12 (debris) dies a normal
@@ -695,7 +604,7 @@ trigger "Any of the three" {
     CHECK(game.raise("object.will_destroy", EventResponses{12, 0, 0, 0}).triggerFailures.empty());
     CHECK(game.variable("WillDestroy") == 1);  // 12 is no structure
     CHECK(game.variable("DidDestroy") == 0);
-    game.mockEngine.statuses = {{12, destroyed}};
+    game.engineFunctionsMock.statuses = {{12, destroyed}};
     CHECK(game.raise("object.did_destroy", EventResponses{12, 0, 0, 0}).triggerFailures.empty());
     CHECK(game.raise("object.will_destroy", EventResponses{11, 0, 0, 0}).triggerFailures.empty());
     CHECK(game.raise("object.did_destroy", EventResponses{11, 0, 0, 0}).triggerFailures.empty());
@@ -706,10 +615,11 @@ trigger "Any of the three" {
     CHECK(game.variable("Any") == 6);
 
     // The calls the engine got: the enumerators as typed values, not names.
-    CHECK(std::count(game.mockEngine.calls.begin(), game.mockEngine.calls.end(), "link kind_of") == 1);
-    CHECK(std::count(game.mockEngine.calls.begin(), game.mockEngine.calls.end(), "object.is_kind_of") == 4);
-    CHECK(std::count(game.mockEngine.calls.begin(), game.mockEngine.calls.end(), "object.test_status") == 2);
-    CHECK(std::count(game.mockEngine.calls.begin(), game.mockEngine.calls.end(), "event.death_type") == 0);
+    const std::vector<std::string> calls = game.callNames();
+    CHECK(std::count(calls.begin(), calls.end(), "link kind_of") == 1);
+    CHECK(std::count(calls.begin(), calls.end(), "object.is_kind_of") == 4);
+    CHECK(std::count(calls.begin(), calls.end(), "object.test_status") == 2);
+    CHECK(std::count(calls.begin(), calls.end(), "event.death_type") == 0);
 }
 
 TEST_CASE("EndTriggers VM: an event raised inside an action runs its triggers inside that action",
@@ -743,7 +653,7 @@ trigger "Dies" {
     RunningSet game(text);
     std::vector<std::uint32_t> depths;
     std::vector<TriggerFailure> nestedFailures;
-    game.mockEngine.onMessage = [&game, &depths, &nestedFailures] {
+    game.engineFunctionsMock.onMessage = [&game, &depths, &nestedFailures] {
         depths.push_back(game.virtualMachine.nestedRuns());
         const PassResult passResult = game.objectDidDie(EventResponses{21, 4});
         nestedFailures.insert(nestedFailures.end(),
@@ -752,7 +662,7 @@ trigger "Dies" {
     };
     CHECK(game.pass(0).triggerFailures.empty());
     CHECK(game.variable("Log") == 123);  // Dies ran inside message.all, before the rest of Kills
-    CHECK(game.mockEngine.containedObjects == std::vector<std::int32_t>{21});  // its own event.object()
+    CHECK(game.containedObjects() == std::vector<std::int32_t>{21});  // its own event.object()
     CHECK(depths == std::vector<std::uint32_t>{1});
     CHECK(nestedFailures.empty());
     CHECK(game.virtualMachine.nestedRuns() == 0);
@@ -778,7 +688,7 @@ trigger "Chain" {
     RunningSet game(text);
     const FunctionId objectDidDieId = *builtInFunctionTable().findFunction("object.did_die");
     std::vector<TriggerFailure> nestedFailures;
-    game.mockEngine.onMessage = [&game, &nestedFailures] {
+    game.engineFunctionsMock.onMessage = [&game, &nestedFailures] {
         const PassResult passResult = game.objectDidDie(EventResponses{31, 0});
         nestedFailures.insert(nestedFailures.end(),
                               passResult.triggerFailures.begin(),
@@ -904,18 +814,18 @@ trigger "Income argument" {
 }
 )";
     RunningSet game(text);
-    CHECK(game.mockEngine.depositAmounts.at(9) == 50);  // the initial value, applied at the start
+    CHECK(game.engineFunctionsMock.depositAmounts.at(9) == 50);  // the initial value, applied at the start
     CHECK_FALSE(game.run(0));
-    CHECK(game.mockEngine.depositAmounts.at(7) == 160);
+    CHECK(game.engineFunctionsMock.depositAmounts.at(7) == 160);
     CHECK(game.variable("Read") == 210);
-    CHECK(game.mockEngine.messages == std::vector<std::string>{"Oil is expensive", "MAP:HormuzCrisis"});
+    CHECK(game.messages() == std::vector<std::string>{"Oil is expensive", "MAP:HormuzCrisis"});
     CHECK(game.program.textConstants.at(1).textKind == TextKind::label);
 
     const std::optional<RuntimeError> tooMuch = game.run(1);
     REQUIRE(tooMuch);
     CHECK(tooMuch->runtimeErrorKind == RuntimeErrorKind::outOfRange);
     CHECK(tooMuch->firstOperand == 300000);
-    CHECK(game.mockEngine.depositAmounts.at(7) == 160);
+    CHECK(game.engineFunctionsMock.depositAmounts.at(7) == 160);
 
     const std::optional<RuntimeError> noSuchType = game.run(2);
     REQUIRE(noSuchType);
@@ -926,7 +836,7 @@ trigger "Income argument" {
     CHECK(argument->runtimeErrorKind == RuntimeErrorKind::outOfRange);
     CHECK(argument->firstOperand == -1);
     CHECK(argument->secondOperand == 1);
-    CHECK(game.mockEngine.depositAmounts.at(9) == 50);  // the action was not called
+    CHECK(game.engineFunctionsMock.depositAmounts.at(9) == 50);  // the action was not called
 
     // Each distinct constant call is linked once, in the order of first use.
     std::vector<std::string> links;
@@ -992,12 +902,12 @@ TEST_CASE("EndTriggers VM: the Hormuz set through the engine: tension, radar eve
           "[end_triggers][vm]") {
     const std::string text = hormuzTension();
     RunningSet game(text);
-    MockEngine& engine = game.mockEngine;
-    const std::int32_t center = engine.areas.at("Center");
-    const std::int32_t oilNorthWest = engine.areas.at("Oil NW");
-    const std::int32_t oilSouthEast = engine.areas.at("Oil SE");
-    const std::int32_t suppliesSouthWest = engine.areas.at("Supplies SW");
-    const std::int32_t suppliesNorthEast = engine.areas.at("Supplies NE");
+    EngineFunctionsMock& engineFunctionsMock = game.engineFunctionsMock;
+    const std::int32_t center = engineFunctionsMock.areas.at("Center");
+    const std::int32_t oilNorthWest = engineFunctionsMock.areas.at("Oil NW");
+    const std::int32_t oilSouthEast = engineFunctionsMock.areas.at("Oil SE");
+    const std::int32_t suppliesSouthWest = engineFunctionsMock.areas.at("Supplies SW");
+    const std::int32_t suppliesNorthEast = engineFunctionsMock.areas.at("Supplies NE");
     const std::int32_t infantry = kindOfIndex("INFANTRY");
     const std::int32_t vehicle = kindOfIndex("VEHICLE");
     const std::int32_t structure = kindOfIndex("STRUCTURE");
@@ -1016,14 +926,14 @@ TEST_CASE("EndTriggers VM: the Hormuz set through the engine: tension, radar eve
     const std::int32_t secondPlayer = 102;
     const std::int32_t civilians = 1;
     const std::int32_t neutral = 0;
-    engine.playableSides = {firstPlayer, secondPlayer};
+    engineFunctionsMock.playableSides = {firstPlayer, secondPlayer};
 
     // The start value: $100 from the load (initial), not the INI's 200 until the first price at 5 s.
-    CHECK(engine.depositAmounts.at(7) == 100);
+    CHECK(engineFunctionsMock.depositAmounts.at(7) == 100);
     // map.init: the income of TechOilDerrick (link 7) on screen with the map's label.
     CHECK(game.pass(0).triggerFailures.empty());
-    CHECK(engine.incomeDisplays == std::map<std::int32_t, std::string>{{7, "MAP:HormuzOilIncome"}});
-    CHECK(engine.depositAmounts.at(7) == 100);
+    CHECK(engineFunctionsMock.incomeDisplays == std::map<std::int32_t, std::string>{{7, "MAP:HormuzOilIncome"}});
+    CHECK(engineFunctionsMock.depositAmounts.at(7) == 100);
 
     // Who dies where, and what it adds: a unit (INFANTRY or VEHICLE with SCORE or SCORE_DESTROY) 10, a
     // structure of a playable side 50 in any of the five areas; debris (no KindOf of these), a body a dying
@@ -1059,13 +969,13 @@ TEST_CASE("EndTriggers VM: the Hormuz set through the engine: tension, radar eve
     std::vector<std::pair<std::int32_t, std::int32_t>> expectedRadarEvents;
     for (const Death& death: deaths) {
         for (const std::int32_t kindOf: death.kindsOf) {
-            engine.kindsOf.insert({death.objectID, kindOf});
+            engineFunctionsMock.kindsOf.insert({death.objectID, kindOf});
         }
         if (death.area != 0) {
-            engine.objectAreas[death.objectID] = death.area;
+            engineFunctionsMock.objectAreas[death.objectID] = death.area;
         }
         if (death.player >= 0) {
-            engine.controllingPlayers[death.objectID] = death.player;
+            engineFunctionsMock.controllingPlayers[death.objectID] = death.player;
         }
         CHECK(game.objectDidDie(EventResponses{death.objectID, 0}).triggerFailures.empty());
         if ((expectedPoints + death.added) / 100 > expectedPoints / 100) {
@@ -1075,7 +985,7 @@ TEST_CASE("EndTriggers VM: the Hormuz set through the engine: tension, radar eve
         INFO("object " << death.objectID);
         CHECK(game.variable("TensionPoints") == expectedPoints);
         CHECK(game.variable("TensionLevel") == expectedPoints / 100);  // at once, not at the next price
-        CHECK(engine.radarEvents == expectedRadarEvents);
+        CHECK(game.radarEvents() == expectedRadarEvents);
     }
     CHECK(expectedPoints == 200);
     CHECK(expectedRadarEvents ==
@@ -1099,14 +1009,14 @@ TEST_CASE("EndTriggers VM: the Hormuz set through the engine: tension, radar eve
             for (int index = 0; index < count; ++index) {
                 const std::int32_t objectID = nextObjectID++;
                 if (frame == 55350) {
-                    engine.kindsOf.insert({objectID, infantry});
-                    engine.kindsOf.insert({objectID, score});
+                    engineFunctionsMock.kindsOf.insert({objectID, infantry});
+                    engineFunctionsMock.kindsOf.insert({objectID, score});
                 } else {
-                    engine.kindsOf.insert({objectID, structure});
-                    engine.kindsOf.insert({objectID, score});
+                    engineFunctionsMock.kindsOf.insert({objectID, structure});
+                    engineFunctionsMock.kindsOf.insert({objectID, score});
                 }
-                engine.controllingPlayers[objectID] = firstPlayer;
-                engine.objectAreas[objectID] = frame == 1200 ? oilNorthWest : center;
+                engineFunctionsMock.controllingPlayers[objectID] = firstPlayer;
+                engineFunctionsMock.objectAreas[objectID] = frame == 1200 ? oilNorthWest : center;
                 CHECK(game.objectDidDie(EventResponses{objectID, 0}).triggerFailures.empty());
                 if (model.died(frame == 55350 ? 10 : 50)) {
                     expectedRadarEvents.emplace_back(objectID, information);
@@ -1114,29 +1024,29 @@ TEST_CASE("EndTriggers VM: the Hormuz set through the engine: tension, radar eve
             }
             CHECK(game.variable("TensionPoints") == model.tensionPoints);
             CHECK(game.variable("TensionLevel") == model.tensionLevel);
-            CHECK(engine.radarEvents == expectedRadarEvents);
+            CHECK(game.radarEvents() == expectedRadarEvents);
         }
         INFO("frame " << frame);
         REQUIRE(game.pass(frame).triggerFailures.empty());
         model.pass(frame);
         REQUIRE(game.variable("TensionPoints") == model.tensionPoints);
         REQUIRE(game.variable("TensionLevel") == model.tensionLevel);
-        REQUIRE(engine.depositAmounts.at(7) == model.depositAmount);
-        REQUIRE(static_cast<int>(engine.messages.size()) == model.crisisMessages);
+        REQUIRE(engineFunctionsMock.depositAmounts.at(7) == model.depositAmount);
+        REQUIRE(static_cast<int>(game.messages().size()) == model.crisisMessages);
         if (levels.empty() || levels.back() != model.tensionLevel) {
             levels.push_back(model.tensionLevel);
         }
     }
     CHECK(model.crisisMessages == 2);
-    CHECK(engine.messages == std::vector<std::string>{"MAP:HormuzCrisis", "MAP:HormuzCrisis"});
+    CHECK(game.messages() == std::vector<std::string>{"MAP:HormuzCrisis", "MAP:HormuzCrisis"});
     CHECK(model.tensionPoints == 0);  // never below 0
     CHECK(model.tensionLevel == 0);
-    CHECK(engine.depositAmounts.at(7) == 100);
-    CHECK(engine.depositAmounts.at(9) == 20);  // only TechOilDerrick has the price
-    CHECK(engine.incomeDisplays.size() == 1);
+    CHECK(engineFunctionsMock.depositAmounts.at(7) == 100);
+    CHECK(engineFunctionsMock.depositAmounts.at(9) == 20);  // only TechOilDerrick has the price
+    CHECK(engineFunctionsMock.incomeDisplays.size() == 1);
     // The 20 in Oil NW take the tension from 185 (level 2) to 1000 (eight levels, the last eleven no
     // higher), the 4 in the middle from 620 (level 7) to 820 (one level); the unit at 1845 s none.
-    CHECK(engine.radarEvents.size() == 2 + 8 + 1);
+    CHECK(game.radarEvents().size() == 2 + 8 + 1);
     // The level never flickers: after a rise it steps down one level at a time, each a whole level below
     // its threshold (10 at 1000, 9 below 900, ...).
     CHECK(levels == std::vector<std::int32_t>{2, 10, 9, 8, 7, 8, 7, 6, 5, 4, 3, 2, 1, 0});
@@ -1156,8 +1066,8 @@ trigger "T" {
 }
 )");
     CHECK(game.objectDidDie(EventResponses{42, 0}).triggerFailures.empty());
-    CHECK(game.mockEngine.radarEvents == std::vector<std::pair<std::int32_t, std::int32_t>>{{42, 3}, {42, 10}});
-    const auto& calls = game.mockEngine.calls;
+    CHECK(game.radarEvents() == std::vector<std::pair<std::int32_t, std::int32_t>>{{42, 3}, {42, 10}});
+    const std::vector<std::string> calls = game.callNames();
     CHECK(std::count(calls.begin(), calls.end(), "link radar_event_type") == 2);
     CHECK(std::count(calls.begin(), calls.end(), "radar.create_event") == 2);
 }
@@ -1183,16 +1093,16 @@ trigger "T" {
   }
 }
 )");
-    MockEngine& engine = game.mockEngine;
+    EngineFunctionsMock& engineFunctionsMock = game.engineFunctionsMock;
     // player(1) links to 101 in the mock; 102 is another slot's player; 1 the civilians (not a side).
-    engine.controllingPlayers = {{41, 101}, {42, 102}, {43, 1}};
-    engine.playableSides = {101, 102};
+    engineFunctionsMock.controllingPlayers = {{41, 101}, {42, 102}, {43, 1}};
+    engineFunctionsMock.playableSides = {101, 102};
     for (const std::int32_t objectID: {41, 42, 43, 44}) {  // 44: no object, no player (-1)
         CHECK(game.objectDidDie(EventResponses{objectID, 0}).triggerFailures.empty());
     }
     CHECK(game.variable("PlayableDeaths") == 2);
     CHECK(game.variable("FirstSlotDeaths") == 1);
-    const auto& calls = game.mockEngine.calls;
+    const std::vector<std::string> calls = game.callNames();
     CHECK(std::count(calls.begin(), calls.end(), "object.controlling_player") == 4 + 2);
     CHECK(std::count(calls.begin(), calls.end(), "player.is_playable_side") == 4);
 }
@@ -1200,12 +1110,12 @@ trigger "T" {
 TEST_CASE("EndTriggers VM: the Hormuz set's first shot: the first hit between two sides in an area raises the price",
           "[end_triggers][vm]") {
     RunningSet game(hormuzTension());
-    MockEngine& engine = game.mockEngine;
+    EngineFunctionsMock& engineFunctionsMock = game.engineFunctionsMock;
     // Objects 51 (player 101) and 52 (player 102) in Center, 53 (player 101) outside every area, 54 the civilians'.
-    const std::int32_t center = engine.areas.at("Center");
-    engine.playableSides = {101, 102};
-    engine.controllingPlayers = {{51, 101}, {52, 102}, {53, 101}, {54, 1}};
-    engine.objectAreas = {{51, center}, {52, center}, {54, center}};
+    const std::int32_t center = engineFunctionsMock.areas.at("Center");
+    engineFunctionsMock.playableSides = {101, 102};
+    engineFunctionsMock.controllingPlayers = {{51, 101}, {52, 102}, {53, 101}, {54, 1}};
+    engineFunctionsMock.objectAreas = {{51, center}, {52, center}, {54, center}};
     CHECK(game.pass(0).triggerFailures.empty());
     const auto hit = [&](std::int32_t objectID, std::int32_t attacker, std::int32_t attackingPlayer) {
         EventResponses eventResponses;
@@ -1222,18 +1132,18 @@ TEST_CASE("EndTriggers VM: the Hormuz set's first shot: the first hit between tw
     hit(51, 0, -1);
     CHECK(game.variable("TensionPoints") == 0);
     CHECK(game.variable("TensionLevel") == 0);
-    CHECK(engine.radarEvents.empty());
-    CHECK(engine.depositAmounts.at(7) == 100);
+    CHECK(game.radarEvents().empty());
+    CHECK(engineFunctionsMock.depositAmounts.at(7) == 100);
     // The first hit between the two sides in Center: level 1 and $120 at once, with the level's radar event.
     hit(51, 52, 102);
     CHECK(game.variable("TensionPoints") == 100);
     CHECK(game.variable("TensionLevel") == 1);
-    CHECK(engine.depositAmounts.at(7) == 120);
-    CHECK(engine.radarEvents.size() == 1);
+    CHECK(engineFunctionsMock.depositAmounts.at(7) == 120);
+    CHECK(game.radarEvents().size() == 1);
     // The tension is up: a later hit (its attacker already gone, only its player known) changes nothing.
     hit(52, 0, 101);
     CHECK(game.variable("TensionPoints") == 100);
-    CHECK(engine.radarEvents.size() == 1);
+    CHECK(game.radarEvents().size() == 1);
 }
 
 TEST_CASE("EndTriggers VM: min, max, clamp; players linked or called; the income display shown and hidden",
@@ -1255,13 +1165,13 @@ TEST_CASE("EndTriggers VM: min, max, clamp; players linked or called; the income
     CHECK(game.variable("Low") == 0);
     CHECK(game.variable("Linked") == 1);  // both linked at the load: 102 and 102
     CHECK(game.variable("Called") == 1);  // player(A + 4) called at run time: 102
-    const auto& calls = game.mockEngine.calls;
+    const std::vector<std::string> calls = game.callNames();
     CHECK(std::count(calls.begin(), calls.end(), "link start_player") == 1);
     CHECK(std::count(calls.begin(), calls.end(), "link player") == 1);
     CHECK(std::count(calls.begin(), calls.end(), "player") == 1);
     CHECK(std::count(calls.begin(), calls.end(), "start_player") == 0);
     CHECK(std::count(calls.begin(), calls.end(), "min") == 0);  // the library computes them
-    CHECK(game.mockEngine.incomeDisplays == std::map<std::int32_t, std::string>{{0, "MAP:Oil"}});
+    CHECK(game.engineFunctionsMock.incomeDisplays == std::map<std::int32_t, std::string>{{0, "MAP:Oil"}});
 
     // A slot outside 1..8 at run time is a runtime error, like any argument outside its range.
     RunningSet outside(oneTrigger("variable integer A = 9\nvariable integer Seen = 0\n",
