@@ -25,6 +25,8 @@
 
 #include "Common/WorkingDirectory.h"
 
+#include <string>
+
 namespace rts {
 
     Bool WorkingDirectory::s_hasSetWorkingDirectory = FALSE;
@@ -95,21 +97,23 @@ namespace rts {
         }
 #endif
 
-        Char* pEnd = getLastPathSeparator(buffer);
-        if (pEnd == nullptr) {
+        Char* directoryEnd = getLastPathSeparator(buffer);
+        if (directoryEnd == nullptr) {
             DEBUG_LOG(("Executable path has no directory: '%s'", buffer));
             return FALSE;
         }
         // TheSuperHackers @bugfix For "C:\game.exe", retain "C:\" as the directory.
         // Removing the backslash leaves "C:", which refers to that drive's current directory.
-        pEnd[1] = '\0';
+        directoryEnd[1] = '\0';
 
         return setWorkingDirectory(buffer);
     }
 
-    Bool WorkingDirectory::setCustomWorkingDirectory(const char* path) {
+    Bool WorkingDirectory::setCustomWorkingDirectory(std::string_view path) {
         saveStartupWorkingDirectory();
-        return setWorkingDirectory(path);
+        // The system call needs a terminated string.
+        const std::string terminatedPath(path);
+        return setWorkingDirectory(terminatedPath.c_str());
     }
 
     Bool WorkingDirectory::hasSetWorkingDirectory() {

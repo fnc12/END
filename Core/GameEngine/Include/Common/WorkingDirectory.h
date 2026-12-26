@@ -18,6 +18,8 @@
 
 #pragma once
 
+#include <string_view>
+
 namespace rts {
 
     // TheSuperHackers @feature CryoTheRenegade 14/08/2026
@@ -27,7 +29,7 @@ namespace rts {
         static Bool setStartupWorkingDirectory();
         static Bool setExecutableWorkingDirectory();
         // Relative paths are resolved from the current working directory.
-        static Bool setCustomWorkingDirectory(const char* path);
+        static Bool setCustomWorkingDirectory(std::string_view path);
         // Returns true after a setter successfully changes the working directory.
         static Bool hasSetWorkingDirectory();
 
