@@ -1,6 +1,9 @@
 #pragma once
 
+#include "views/choice_drop_down.h"
+
 #include <gtkmm/box.h>
+#include <gtkmm/label.h>
 
 #include <string>
 #include <vector>
@@ -16,13 +19,15 @@ namespace end_editor::client {
       public:
         explicit MapSideFilter(EditorModel& editorModel);
 
-        // All sides, then the sides offered; it shows the store's side_shown. Made again only when the side shown or
-        // the sides offered change.
+        // Shows the store's side_shown, and offers the sides of the factions and of the map's objects (and the side
+        // shown, when none of them is it).
         void refresh();
 
       private:
         EditorModel& editorModel;
-        // The sides offered, then the side shown, the drop-down was made for.
-        std::vector<std::string> shows;
+        Gtk::Label label{"Side"};
+        ChoiceDropDown sideChoice;
+        // The sides the drop-down offers after "All sides".
+        std::vector<std::string> sides;
     };
 }
