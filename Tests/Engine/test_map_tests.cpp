@@ -111,3 +111,26 @@ TEST_CASE("TestMapImpl", "[noteStartingCamera]") {
         CHECK(standardErrorCapture.text().empty());
     }
 }
+
+TEST_CASE("TestMapImpl", "[noteObjectContents]") {
+    SECTION("counted for the result line only: no line of its own") {
+        TestMapImpl testMapImpl(testMapSettingsOfMap("Test"));
+        StandardErrorCapture standardErrorCapture;
+
+        testMapImpl.noteObjectContents(3);
+
+        CHECK(standardErrorCapture.text().empty());
+    }
+}
+
+TEST_CASE("TestMapImpl", "[noteObjectContentsRefused]") {
+    SECTION("not a test play: no line (the container is not read)") {
+        TestMapImpl testMapImpl(testMapSettingsOfMap("Test"));
+        StandardErrorCapture standardErrorCapture;
+        const Object& containerObject = *reinterpret_cast<const Object*>(0x1000);
+
+        testMapImpl.noteObjectContentsRefused(containerObject, "no template NoSuchUnit");
+
+        CHECK(standardErrorCapture.text().empty());
+    }
+}
