@@ -142,6 +142,7 @@ set(GAMEENGINE_SRC
     Include/Common/LanTestProgress.h
     Include/Common/LanTestRole.h
     Include/Common/LanTestSettings.h
+    Include/Common/LanTestCommandLineFlags.h
     Include/Common/TestMap.h
     Include/Common/TestMapImpl.h
     Include/Common/TestMapFirstMap.h
@@ -876,6 +877,7 @@ set(GAMEENGINE_SRC
     Source/Common/LanNamesCheck.cpp
     Source/Common/MapListReport.cpp
     Source/Common/LanTest.cpp
+    Source/Common/LanTestCommandLineFlags.cpp
     Source/Common/TestMap.cpp
     Source/Common/TestMapCommandLineFlags.cpp
     Source/Common/TestMapFirstMap.cpp
