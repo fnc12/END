@@ -27,7 +27,9 @@ namespace end_editor::client {
             sides.emplace_back(side, side);
         }
         auto* forSide = Gtk::make_managed<ChoiceDropDown>(
-            sides, sameSide ? std::string_view(first.side) : severalSides, [this](std::string_view side) {
+            sides,
+            sameSide ? std::string_view(first.side) : severalSides,
+            [this](std::string_view side) {
                 if (side.empty()) {
                     this->editorModel.send(CommandText("selection.unset").argument("objectForSide").text());
                 } else if (side != severalSides) {
