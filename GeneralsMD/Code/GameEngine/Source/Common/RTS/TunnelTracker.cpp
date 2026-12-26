@@ -44,6 +44,7 @@
 #include "GameLogic/PartitionManager.h"
 
 #include "GameLogic/Module/BodyModule.h"
+#include "GameLogic/Module/OpenContain.h"
 #include "GameLogic/Module/TunnelContain.h"
 
 // ------------------------------------------------------------------------
@@ -147,6 +148,19 @@ Object* TunnelTracker::getCurNemesis() {
         m_curNemesisID = INVALID_ID;
     }
     return target;
+}
+
+// ------------------------------------------------------------------------
+Int TunnelTracker::getSlotsWantedByObjectsWantingToEnter() const {
+    Int slots = 0;
+    for (const ObjectID tunnelID: m_tunnelIDs) {
+        const Object* tunnelObject = TheGameLogic->findObjectByID(tunnelID);
+        ContainModuleInterface* contain = tunnelObject ? tunnelObject->getContain() : nullptr;
+        if (OpenContain* openContain = contain ? contain->asOpenContain() : nullptr) {
+            slots += openContain->getSlotsWantedByObjectsWantingToEnterThisContainer();
+        }
+    }
+    return slots;
 }
 
 // ------------------------------------------------------------------------

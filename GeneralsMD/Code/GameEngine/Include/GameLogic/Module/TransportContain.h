@@ -71,39 +71,40 @@ class TransportContain : public OpenContain {
     TransportContain(Thing* thing, const ModuleData* moduleData);
     // virtual destructor prototype provided by memory pool declaration
 
-    virtual Bool isValidContainerFor(const Object* obj, Bool checkCapacity) const override;
+    Bool isValidContainerFor(const Object* obj, Bool checkCapacity) const override;
 
-    virtual void onCapture(Player* oldOwner, Player* newOwner) override;  // have to kick everyone out on capture.
-    virtual void onContaining(Object* obj, Bool wasSelected) override;  ///< object now contains 'obj'
-    virtual void onRemoving(Object* obj) override;  ///< object no longer contains 'obj'
-    virtual UpdateSleepTime update() override;  ///< called once per frame
+    void onCapture(Player* oldOwner, Player* newOwner) override;  // have to kick everyone out on capture.
+    void onContaining(Object* obj, Bool wasSelected) override;  ///< object now contains 'obj'
+    void onRemoving(Object* obj) override;  ///< object no longer contains 'obj'
+    UpdateSleepTime update() override;  ///< called once per frame
 
-    virtual Bool isRiderChangeContain() const override {
+    Bool isRiderChangeContain() const override {
         return FALSE;
     }
-    virtual Bool isSpecialOverlordStyleContainer() const override {
+    Bool isSpecialOverlordStyleContainer() const override {
         return FALSE;
     }
 
-    virtual Int getContainMax() const override;
+    Int getContainMax() const override;
 
-    virtual Int getExtraSlotsInUse() override {
+    Int getExtraSlotsInUse() override {
         return m_extraSlotsInUse;
     }  ///< Transports have the ability to carry guys how take up more than spot.
+    Int getSlotsTakenBy(const Object& object) const override;
 
-    virtual Bool isExitBusy() const
+    Bool isExitBusy() const
         override;  ///< Contain style exiters are getting the ability to space out exits, so ask this before reserveDoor as a kind of no-commitment check.
-    virtual ExitDoorType reserveDoorForExit(const ThingTemplate* objType, Object* specificObject) override;
-    virtual void unreserveDoorForExit(ExitDoorType exitDoor) override;
-    virtual Bool isDisplayedOnControlBar() const override {
+    ExitDoorType reserveDoorForExit(const ThingTemplate* objType, Object* specificObject) override;
+    void unreserveDoorForExit(ExitDoorType exitDoor) override;
+    Bool isDisplayedOnControlBar() const override {
         return TRUE;
     }  ///< Does this container display its contents on the ControlBar?
 
   protected:
     // exists primarily for TransportContain to override
-    virtual void killRidersWhoAreNotFreeToExit() override;
+    void killRidersWhoAreNotFreeToExit() override;
     virtual Bool isSpecificRiderFreeToExit(Object* obj);
-    virtual Bool
+    Bool
     isPassengerAllowedToFire(ObjectID id = INVALID_ID) const override;  ///< Hey, can I shoot out of this container?
 
     virtual void createPayload();

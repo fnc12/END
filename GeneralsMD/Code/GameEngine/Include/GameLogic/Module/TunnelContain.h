@@ -76,85 +76,86 @@ class TunnelContain : public OpenContain, public CreateModuleInterface {
     TunnelContain(Thing* thing, const ModuleData* moduleData);
     // virtual destructor prototype provided by memory pool declaration
 
-    virtual CreateModuleInterface* getCreate() override {
+    CreateModuleInterface* getCreate() override {
         return this;
     }
     static Int getInterfaceMask() {
         return OpenContain::getInterfaceMask() | (MODULEINTERFACE_CREATE);
     }
 
-    virtual OpenContain* asOpenContain() override {
+    OpenContain* asOpenContain() override {
         return this;
     }  ///< treat as open container
-    virtual Bool isGarrisonable() const override {
+    Bool isGarrisonable() const override {
         return false;
     }  ///< can this unit be Garrisoned? (ick)
-    virtual Bool isBustable() const override {
+    Bool isBustable() const override {
         return TRUE;
     }  ///< can this container get busted by a bunkerbuster
-    virtual Bool isHealContain() const override {
+    Bool isHealContain() const override {
         return false;
     }  ///< true when container only contains units while healing (not a transport!)
-    virtual Bool isTunnelContain() const override {
+    Bool isTunnelContain() const override {
         return TRUE;
     }
-    virtual Bool isImmuneToClearBuildingAttacks() const override {
+    Bool isImmuneToClearBuildingAttacks() const override {
         return true;
     }
-    virtual Bool isSpecialOverlordStyleContainer() const override {
+    Bool isSpecialOverlordStyleContainer() const override {
         return FALSE;
     }
 
-    virtual void onContaining(Object* obj, Bool wasSelected) override;  ///< object now contains 'obj'
-    virtual void onRemoving(Object* obj) override;  ///< object no longer contains 'obj'
-    virtual void onSelling()
+    void onContaining(Object* obj, Bool wasSelected) override;  ///< object now contains 'obj'
+    void onRemoving(Object* obj) override;  ///< object no longer contains 'obj'
+    void onSelling()
         override;  ///< Container is being sold.  Tunnel responds by kicking people out if this is the last tunnel.
 #if !(RTS_GENERALS && RETAIL_COMPATIBLE_CRC)
-    virtual void onCapture(Player* oldOwner, Player* newOwner) override;  // Need to change who we are registered with.
+    void onCapture(Player* oldOwner, Player* newOwner) override;  // Need to change who we are registered with.
 #endif
 
-    virtual void orderAllPassengersToExit(CommandSourceType commandSource, Bool instantly)
+    void orderAllPassengersToExit(CommandSourceType commandSource, Bool instantly)
         override;  ///< All of the smarts of exiting are in the passenger's AIExit. removeAllFrommContain is a last ditch system call, this is the game Evacuate
-    virtual void orderAllPassengersToIdle(CommandSourceType commandSource) override;  ///< Just like it sounds
+    void orderAllPassengersToIdle(CommandSourceType commandSource) override;  ///< Just like it sounds
 
-    virtual Bool isValidContainerFor(const Object* obj, Bool checkCapacity) const override;
-    virtual void addToContainList(Object* obj)
+    Bool isValidContainerFor(const Object* obj, Bool checkCapacity) const override;
+    void addToContainList(Object* obj)
         override;  ///< The part of AddToContain that inheritors can override (Can't do whole thing because of all the private stuff involved)
-    virtual void removeFromContain(Object* obj,
-                                   Bool exposeStealthUnits = FALSE) override;  ///< remove 'obj' from contain list
-    virtual void removeAllContained(Bool exposeStealthUnits = FALSE) override;  ///< remove all objects on contain list
-    virtual void harmAndForceExitAllContained(DamageInfo* info) override;
-    virtual void killAllContained() override;  ///< kill all objects on contain list
+    void removeFromContain(Object* obj,
+                           Bool exposeStealthUnits = FALSE) override;  ///< remove 'obj' from contain list
+    void removeAllContained(Bool exposeStealthUnits = FALSE) override;  ///< remove all objects on contain list
+    void harmAndForceExitAllContained(DamageInfo* info) override;
+    void killAllContained() override;  ///< kill all objects on contain list
 
     // contain list access
-    virtual void iterateContained(ContainIterateFunc func, void* userData, Bool reverse) override;
-    virtual UnsignedInt getContainCount() const override;
-    virtual UnsignedInt getHeroUnitsContained() const override;
-    virtual Int getContainMax() const override;
-    virtual const ContainedItemsList* getContainedItemsList() const override;
-    virtual Bool isContained(const Object* obj) const override;
+    void iterateContained(ContainIterateFunc func, void* userData, Bool reverse) override;
+    UnsignedInt getContainCount() const override;
+    UnsignedInt getHeroUnitsContained() const override;
+    Int getContainMax() const override;
+    Int getSlotsWantedByObjectsWantingToEnter() const override;
+    const ContainedItemsList* getContainedItemsList() const override;
+    Bool isContained(const Object* obj) const override;
     virtual UnsignedInt
     getFullTimeForHeal() const;  ///< Returns the time in frames until a contained object becomes fully healed
-    virtual Bool isDisplayedOnControlBar() const override {
+    Bool isDisplayedOnControlBar() const override {
         return TRUE;
     }  ///< Does this container display its contents on the ControlBar?
-    virtual Bool isKickOutOnCapture() override {
+    Bool isKickOutOnCapture() override {
         return FALSE;
     }  ///< Caves and Tunnels don't kick out on capture.
 
     // override the onDie we inherit from OpenContain
-    virtual void onDie(const DamageInfo* damageInfo) override;  ///< the die callback
+    void onDie(const DamageInfo* damageInfo) override;  ///< the die callback
 
-    virtual void onDelete() override;
-    virtual void onCreate() override;
-    virtual void onObjectCreated() override;
-    virtual void onBuildComplete() override;
-    virtual Bool shouldDoOnBuildComplete() const override {
+    void onDelete() override;
+    void onCreate() override;
+    void onObjectCreated() override;
+    void onBuildComplete() override;
+    Bool shouldDoOnBuildComplete() const override {
         return m_needToRunOnBuildComplete;
     }
 
     // so that the ppl within the tunnel network can get healed
-    virtual UpdateSleepTime update() override;  ///< called once per frame
+    UpdateSleepTime update() override;  ///< called once per frame
 
   protected:
     void scatterToNearbyPosition(Object* obj);

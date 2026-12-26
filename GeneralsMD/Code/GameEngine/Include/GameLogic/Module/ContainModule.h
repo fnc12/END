@@ -107,6 +107,13 @@ class ContainModuleInterface {
     // returns true iff there are objects currently waiting to enter.
     virtual Bool hasObjectsWantingToEnterOrExit() const = 0;
 
+    // The room the objects on their way in (WANTS_TO_ENTER, not inside yet) will take, counted as this container
+    // counts its contents (getSlotsTakenBy); a tunnel network's: those of every tunnel of it, the room is shared.
+    virtual Int getSlotsWantedByObjectsWantingToEnter() const = 0;
+
+    // The room the object takes inside: 1 for most containers, a transport's: the object's transport slots.
+    virtual Int getSlotsTakenBy(const Object& object) const = 0;
+
     /**
 		return the player that *appears* to control this unit, given an observing player.
 		if null, use getObject()->getControllingPlayer() instead.

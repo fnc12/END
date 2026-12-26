@@ -54,6 +54,8 @@ class TunnelTracker : public MemoryPoolObject, public Snapshot {
     void swapContainedItemsList(ContainedItemsList& newList);
 
     Bool isValidContainerFor(const Object* obj, Bool checkCapacity) const;
+    // The room the objects on their way into any of the tunnels will take (OpenContain's wanters of each).
+    Int getSlotsWantedByObjectsWantingToEnter() const;
     void addToContainList(Object* obj);  ///< add 'obj' to contain list
     Bool removeFromContain(Object* obj, Bool exposeStealthUnits = FALSE);  ///< remove 'obj' from contain list
     Bool isInContainer(Object* obj);  ///< Is this thing inside?
@@ -88,9 +90,9 @@ class TunnelTracker : public MemoryPoolObject, public Snapshot {
     void updateNemesis(const Object* target);
 
   protected:
-    virtual void crc(Xfer* xfer) override;
-    virtual void xfer(Xfer* xfer) override;
-    virtual void loadPostProcess() override;
+    void crc(Xfer* xfer) override;
+    void xfer(Xfer* xfer) override;
+    void loadPostProcess() override;
 
   private:
     void updateFullHealTime();

@@ -201,6 +201,12 @@ Int CaveContain::getContainMax() const {
     return myTracker->getContainMax();
 }
 
+// The objects on their way into any connected cave: they all fill the caves' one room.
+Int CaveContain::getSlotsWantedByObjectsWantingToEnter() const {
+    TunnelTracker* myTracker = TheCaveSystem->getTunnelTrackerForCaveIndex(m_caveIndex);
+    return myTracker->getSlotsWantedByObjectsWantingToEnter();
+}
+
 const ContainedItemsList* CaveContain::getContainedItemsList() const {
     TunnelTracker* myTracker = TheCaveSystem->getTunnelTrackerForCaveIndex(m_caveIndex);
     return myTracker->getContainedItemsList();
