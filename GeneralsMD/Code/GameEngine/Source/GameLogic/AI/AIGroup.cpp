@@ -3152,13 +3152,60 @@ void AIGroup::crc(Xfer* xfer) {
 }
 
 //-----------------------------------------------------------------------------
+/** Xfer method
+	* Version Info:
+	* 1: Initial version (nothing saved; EA saved no groups)
+	* 2: the group's ID, its members' IDs in order, the member count, the speed and the dirty bit: what AIGroup::crc reads
+	*/
+//-----------------------------------------------------------------------------
 void AIGroup::xfer(Xfer* xfer) {
 
     // version
-    XferVersion currentVersion = 1;
+    XferVersion currentVersion = 2;
     XferVersion version = currentVersion;
     xfer->xferVersion(&version, currentVersion);
+
+    if (version < 2) {
+        return;
+    }
+    xfer->xferUnsignedInt(&m_id);
+    if (xfer->getXferMode() == XFER_LOAD) {
+        UnsignedInt memberCount = 0;
+        xfer->xferUnsignedInt(&memberCount);
+        this->memberIDsFromSave.resize(memberCount);
+        for (ObjectID& memberID: this->memberIDsFromSave) {
+            xfer->xferObjectID(&memberID);
+        }
+    } else {
+        std::vector<ObjectID> memberIDs;
+        for (Object* member: m_memberList) {
+            if (member) {
+                memberIDs.push_back(member->getID());
+            }
+        }
+        UnsignedInt memberCount = UnsignedInt(memberIDs.size());
+        xfer->xferUnsignedInt(&memberCount);
+        for (ObjectID& memberID: memberIDs) {
+            xfer->xferObjectID(&memberID);
+        }
+    }
+    xfer->xferUnsignedInt(&m_memberListSize);
+    xfer->xferReal(&m_speed);
+    xfer->xferBool(&m_dirty);
 }
 
 //-----------------------------------------------------------------------------
-void AIGroup::loadPostProcess() {}
+void AIGroup::loadPostProcess() {
+    // add() counts the members and marks the group dirty: the saved count and dirty bit are set again after it.
+    const UnsignedInt savedMemberListSize = m_memberListSize;
+    const bool savedDirty = m_dirty;
+    m_memberListSize = 0;
+    for (const ObjectID memberID: this->memberIDsFromSave) {
+        if (Object* member = TheGameLogic->findObjectByID(memberID)) {
+            add(member);
+        }
+    }
+    this->memberIDsFromSave.clear();
+    m_memberListSize = savedMemberListSize;
+    m_dirty = savedDirty;
+}

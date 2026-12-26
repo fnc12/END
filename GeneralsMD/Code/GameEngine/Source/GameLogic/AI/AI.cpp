@@ -313,6 +313,7 @@ void AI::reset() {
     m_groupList.clear();  // Clear just in case...
 #endif
 
+    this->groupsFromSave.clear();
     m_nextGroupID = 0;
     m_nextFormationID = NO_FORMATION_ID;
     getNextFormationID();  // increment once past NO_FORMATION_ID.  jba.
@@ -324,7 +325,7 @@ void AI::reset() {
 void AI::update() {
     // Do pathfinding.
     {
-        // END @feature fnc12 14/12/2026 -logicProfile parts (Common/LogicFrameProfiler.h).
+        // -logicProfile parts (Common/LogicFrameProfiler.h).
         LogicFramePartTimer partTimer(TheLogicFrameProfiler, LogicFramePart::PathQueue);
         m_pathfinder->processPathfindQueue();
     }
@@ -938,18 +939,19 @@ void AI::crc(Xfer* xfer) {
 /** Xfer method
 	* Version Info:
 	* 1: Initial version (nothing saved; the AI was not in a save)
-	* 2: GeneralsX: the group ID counter and the pathfinder (GameLogic::xfer version 12 saves the AI)
+	* 2: the group ID counter and the pathfinder (GameLogic::xfer version 12 saves the AI)
+	* 3: the live groups in their order (AIGroup::xfer version 2), empty ones too: AI::crc reads them all
 	*/
 //-----------------------------------------------------------------------------
 void AI::xfer(Xfer* xfer) {
 
     // version
-    XferVersion currentVersion = 2;
+    XferVersion currentVersion = 3;
     XferVersion version = currentVersion;
     xfer->xferVersion(&version, currentVersion);
 
-    // END @bugfix fnc12 04/12/2026 The group ID counter (group IDs are in the CRC: a group made after a load
-    // got another ID than in the saved game) and the pathfinder's queue of path requests.
+    // The group ID counter (group IDs are in the CRC: a group made after a load got another ID than in the saved game)
+    // and the pathfinder's queue of path requests.
     if (version >= 2) {
         xfer->xferUnsignedInt(&m_nextGroupID);
         if (xfer->getXferMode() == XFER_LOAD) {
@@ -957,14 +959,39 @@ void AI::xfer(Xfer* xfer) {
         }
         xfer->xferSnapshot(m_pathfinder);
     }
+
+    // The live groups. EA saved none: the units a command was given to stay in its group until their next command,
+    // the group steers them (its speed and centre) and is in the CRC, so after a load the CRC differed and the units
+    // moved otherwise. A loaded group gets its members back in AIGroup::loadPostProcess, once every object is loaded.
+    if (version >= 3) {
+        UnsignedInt groupCount = UnsignedInt(m_groupList.size());
+        xfer->xferUnsignedInt(&groupCount);
+        if (xfer->getXferMode() == XFER_LOAD) {
+            this->groupsFromSave.clear();
+            for (UnsignedInt index = 0; index < groupCount; ++index) {
+                AIGroupPtr group = createGroup();
+#if RETAIL_COMPATIBLE_AIGROUP
+                xfer->xferSnapshot(group);
+#else
+                xfer->xferSnapshot(group.Peek());
+#endif
+                this->groupsFromSave.push_back(group);
+            }
+        } else {
+            for (AIGroup* group: m_groupList) {
+                xfer->xferSnapshot(group);
+            }
+        }
+    }
 }
 
 //-----------------------------------------------------------------------------
 void AI::loadPostProcess() {
-    // END @bugfix fnc12 04/12/2026 Groups made while loading counted the group ID counter up; the next group
-    // gets the ID it got in the saved game.
+    // Groups made while loading counted the group ID counter up; the next group gets the ID it got in the saved game.
     if (nextGroupIDFromSave.has_value()) {
         m_nextGroupID = nextGroupIDFromSave.value();
         nextGroupIDFromSave.reset();
     }
+    // The loaded groups have their members back (AIGroup::loadPostProcess ran before this one).
+    this->groupsFromSave.clear();
 }

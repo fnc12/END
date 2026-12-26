@@ -1161,12 +1161,14 @@ void AISkirmishPlayer::crc(Xfer* xfer) {}
 // ------------------------------------------------------------------------------------------------
 /** Xfer method
 	* Version Info;
-	* 1: Initial version */
+	* 1: Initial version
+	* 2: the current enemy (its player index, -1 for none) and when it is looked for again (EA saved neither: after a
+	*    load the AI chose its enemy again at once and could take another one) */
 // ------------------------------------------------------------------------------------------------
 void AISkirmishPlayer::xfer(Xfer* xfer) {
 
     // version
-    XferVersion currentVersion = 1;
+    XferVersion currentVersion = 2;
     XferVersion version = currentVersion;
     xfer->xferVersion(&version, currentVersion);
 
@@ -1196,6 +1198,15 @@ void AISkirmishPlayer::xfer(Xfer* xfer) {
 
     // right flank right defense angle
     xfer->xferReal(&m_curRightFlankRightDefenseAngle);
+
+    if (version >= 2) {
+        Int currentEnemyIndex = m_currentEnemy ? m_currentEnemy->getPlayerIndex() : -1;
+        xfer->xferInt(&currentEnemyIndex);
+        if (xfer->getXferMode() == XFER_LOAD) {
+            m_currentEnemy = currentEnemyIndex >= 0 ? ThePlayerList->getNthPlayer(currentEnemyIndex) : nullptr;
+        }
+        xfer->xferUnsignedInt(&m_frameToCheckEnemy);
+    }
 }
 
 // ------------------------------------------------------------------------------------------------

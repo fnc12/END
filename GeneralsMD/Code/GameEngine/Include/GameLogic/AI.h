@@ -29,6 +29,7 @@
 #pragma once
 
 #include <optional>
+#include <vector>
 #include "Common/Snapshot.h"
 #include "Common/SubsystemInterface.h"
 #include "Common/GameMemory.h"
@@ -321,7 +322,10 @@ class AI : public SubsystemInterface, public Snapshot {
 
     UnsignedInt m_nextGroupID;
     std::optional<UnsignedInt>
-        nextGroupIDFromSave;  ///< GeneralsX: m_nextGroupID as the loaded save had it, set again after the load
+        nextGroupIDFromSave;  ///< m_nextGroupID as the loaded save had it, set again after the load
+    /// The groups a load made, held until loadPostProcess has put their members back in (with reference counted
+    /// groups an empty one would be gone at once).
+    std::vector<AIGroupPtr> groupsFromSave;
     FormationID m_nextFormationID;
 };
 
@@ -1040,4 +1044,7 @@ class AIGroup : public MemoryPoolObject, public Snapshot {
     Path* m_groundPath;  ///< Group ground path.
 
     mutable VecObjectID m_lastRequestedIDList;  ///< this is used so we can return by reference, saving a copy
+
+    /// The members' IDs a load read, in the saved order; loadPostProcess puts the objects back into the group.
+    std::vector<ObjectID> memberIDsFromSave;
 };
