@@ -9,6 +9,8 @@
 #include "end_triggers/compiler.h"
 #include "end_triggers/parser.h"
 #include "end_triggers/process_mapper.h"
+#include "end_triggers/saved_process_records.h"
+#include "end_triggers/saved_records_codec.h"
 #include "end_triggers/program_writer.h"
 
 #include <catch2/catch_test_macros.hpp>
@@ -194,5 +196,36 @@ TEST_CASE("EndTriggers saved process: a state the program does not have is refus
         SavedProcess broken = savedProcess;
         broken.triggers.at(triggerIndex(program, "Crisis")).failure->instructionIndex = 999999;
         CHECK(refusal(program, hash, broken).find("names instruction 999999 of a program of") != std::string::npos);
+    }
+}
+
+TEST_CASE("ProcessMapper", "[save]") {
+    SECTION("an object variable is saved as a variable record with the type's name and comes back by name") {
+        const Program program = compiledSet("etg 2\n\nvariable object Creature = no_object()\n");
+        const std::string hash = ProgramWriter().hash(program);
+        Process process = newGame(program);
+        process.variableValues.at(variableIndex(program, "Creature")) = 42;
+        process.mapInitialized = true;
+        const SavedProcess savedProcess = ProcessMapper().save(program, hash, process);
+        REQUIRE(savedProcess.variables.size() == 1);
+        CHECK(savedProcess.variables.at(0).valueType == ValueType::object);
+
+        const SavedProcessRecords savedProcessRecords;
+        const std::vector<SavedRecord> savedRecords = savedProcessRecords.records(savedProcess);
+        const std::vector<SavedRecord> expectedRecords{
+            SavedRecord{"process", {SavedField{"program_hash", SavedValue{hash}}, SavedField{"map_initialized", SavedValue{true}}}},
+            SavedRecord{"variable",
+                        {SavedField{"name", SavedValue{std::string("Creature")}},
+                         SavedField{"type", SavedValue{std::string("object")}},
+                         SavedField{"value", SavedValue{std::int64_t{42}}}}}};
+        CHECK(savedRecords == expectedRecords);
+
+        const SavedRecordsCodec savedRecordsCodec;
+        const auto decoded = savedRecordsCodec.decode(savedRecordsCodec.encode(savedRecords));
+        REQUIRE(std::holds_alternative<std::vector<SavedRecord>>(decoded));
+        const auto loaded = savedProcessRecords.savedProcess(std::get<std::vector<SavedRecord>>(decoded));
+        REQUIRE(std::holds_alternative<SavedProcess>(loaded));
+        CHECK(std::get<SavedProcess>(loaded) == savedProcess);
+        CHECK(restored(program, hash, std::get<SavedProcess>(loaded)) == process);
     }
 }

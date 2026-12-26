@@ -68,6 +68,23 @@ namespace {
 
     const HormuzNames hormuzNames;
 
+    // The names of a map with one placed object named "Creature".
+    class CreatureNames : public MapNames {
+      public:
+        bool hasObjectName(std::string_view name) const override {
+            return name == "Creature";
+        }
+    };
+
+    const CreatureNames creatureNames;
+
+    // The same text in format version 2 (its first line "etg 1" becomes "etg 2").
+    std::string formatTwo(std::string text) {
+        REQUIRE(text.rfind("etg 1\n", 0) == 0);
+        text.replace(0, 5, "etg 2");
+        return text;
+    }
+
     // A set with one trigger: the variables, then the trigger's events, conditions and actions.
     std::string
     set(std::string_view variables, std::string_view events, std::string_view conditions, std::string_view actions) {
@@ -559,7 +576,9 @@ TEST_CASE("end triggers: the function table", "[end_triggers]") {
                                             "player.is_playable_side",
                                             "object.did_take_damage",
                                             "event.attacker",
-                                            "event.attacking_player"});
+                                            "event.attacking_player",
+                                            "no_object",
+                                            "object_named"});
     const PredefinedVariableEntry* deposit = functionTable.findPredefinedVariable("DepositAmount");
     REQUIRE(deposit);
     CHECK(deposit->valueType == ValueType::integer);
@@ -800,7 +819,10 @@ TEST_CASE("end triggers: the engine's names and the \"?\" help of the engine ter
                                                  // The damage event and its responses.
                                                  "object.did_take_damage",
                                                  "event.attacker",
-                                                 "event.attacking_player"};
+                                                 "event.attacking_player",
+                                                 // The object variables (END-SANDWORM-PLAN.md 5.1, 6.2).
+                                                 "no_object",
+                                                 "object_named"};
     for (const FunctionEntry& functionEntry: functionTable.functions()) {
         INFO(functionEntry.id);
         CHECK(functionEntry.help.empty() == !engineTerms.contains(functionEntry.id));
@@ -842,4 +864,48 @@ TEST_CASE("end triggers: the engine's names and the \"?\" help of the engine ter
     CHECK(help("player.is_playable_side").find("PlyrCivilian") != std::string_view::npos);
     CHECK(valueTypeHelp(ValueType::area) == help("area"));
     CHECK(valueTypeHelp(ValueType::objectType) == help("object_type"));
+    CHECK(help("no_object").find("INVALID_ID") != std::string_view::npos);
+    CHECK(help("object_named").find("ScriptEngine::getUnitNamed") != std::string_view::npos);
+    CHECK(help("object_named").find("map.init") != std::string_view::npos);
+}
+
+TEST_CASE("Checker", "[check]") {
+    CheckOptions creatureOptions;
+    creatureOptions.mapNames = &creatureNames;
+    const std::string_view objectVariable = "variable object Creature = no_object()\n\n";
+    SECTION("an object variable of format version 2 starts as no_object() and is set from object_named in map.init") {
+        expectClean(formatTwo(set(objectVariable,
+                                  "    map.init()\n",
+                                  "    Creature == no_object()\n",
+                                  "    set Creature = object_named(\"Creature\")\n")),
+                    creatureOptions);
+    }
+    SECTION("format version 1 has no object variables") {
+        expectOne(set(objectVariable, "    map.init()\n", "", ""), ErrorKind::notAVariableType, 3, 1);
+    }
+    SECTION("object_named is no constant, so it cannot be an initial value") {
+        expectOne(formatTwo(set("variable object Creature = object_named(\"Creature\")\n\n", "    map.init()\n", "", "")),
+                  ErrorKind::notConstant,
+                  3,
+                  28,
+                  creatureOptions);
+    }
+    SECTION("object_named takes the name of a placed object of the map") {
+        expectOne(formatTwo(action("set Creature = object_named(\"Nobody\")", objectVariable)),
+                  ErrorKind::unknownName,
+                  actionLine,
+                  33,
+                  creatureOptions);
+    }
+    SECTION("object_named's name is written in quotes") {
+        expectKind(formatTwo(action("set Creature = object_named(label(\"MAP:Creature\"))", objectVariable)),
+                   ErrorKind::notConstant,
+                   creatureOptions);
+    }
+    SECTION("without the map's names every object name is accepted") {
+        expectClean(formatTwo(action("set Creature = object_named(\"Anyone\")", objectVariable)));
+    }
+    SECTION("an object variable takes only objects") {
+        expectOne(formatTwo(action("set Creature = 1", objectVariable)), ErrorKind::typeMismatch, actionLine, 20);
+    }
 }

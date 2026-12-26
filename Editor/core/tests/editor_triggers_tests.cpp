@@ -536,7 +536,7 @@ TEST_CASE("Triggers: the \"?\" help of the engine terms, from the core, and the 
             CHECK(function.help.find("Radar::createEvent") != std::string::npos);
         }
     }
-    CHECK(helped == 28);
+    CHECK(helped == 30);
 
     // The argument dialog's presets: every engine name of the four enumerations, in its order.
     const auto presets = [&](const std::string& valueType) {
@@ -913,4 +913,36 @@ TEST_CASE("Triggers: the run order is one list for the map, kept by every comman
     flow.send("triggers.set_all_text\t" + argument(text));
     flow.send("map.undo");
     CHECK(order().empty());
+}
+
+TEST_CASE("EditorCore", "[triggerPresets]") {
+    TriggerFlow flow("end-editor-triggers-object-presets");
+    using namespace sqlite_orm;
+    const auto objectPresets = flow.reader->get_all<MapTriggerPresetRow>(
+        where(c(&MapTriggerPresetRow::valueType) == std::string("object")),
+        order_by(&MapTriggerPresetRow::id));
+    // No object, then each placed object of the map that has a name (the test map's tree "Oak"): the
+    // picker of object_named's names (END-SANDWORM-PLAN.md 9.2).
+    REQUIRE(objectPresets.size() == 2);
+    CHECK(objectPresets.at(0).label == "No object");
+    CHECK(objectPresets.at(0).textForm == "no_object()");
+    CHECK(objectPresets.at(1).label == "Oak");
+    CHECK(objectPresets.at(1).textForm == "object_named(\"Oak\")");
+}
+
+TEST_CASE("EditorCore", "[checkTriggers]") {
+    TriggerFlow flow("end-editor-triggers-object-names");
+    flow.send("triggers.variable.add\tCreature\tobject\tno_object()");
+    flow.send("triggers.add\t\tFind");
+    flow.send("triggers.line.add\tFind\tevents/0\tmap.init()");
+    SECTION("object_named of a placed object's name checks clean") {
+        flow.send("triggers.line.add\tFind\tactions/0\tset Creature = object_named(\"Oak\")");
+        CHECK(flow.map().triggerErrors == 0);
+        CHECK(flow.line("Find", "actions/0").error.empty());
+    }
+    SECTION("object_named of a name no placed object has is an error at its line") {
+        flow.send("triggers.line.add\tFind\tactions/0\tset Creature = object_named(\"Elm\")");
+        CHECK(flow.map().triggerErrors == 1);
+        CHECK(flow.line("Find", "actions/0").error.find("no object named \"Elm\"") != std::string::npos);
+    }
 }

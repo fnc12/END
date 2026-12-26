@@ -1269,3 +1269,73 @@ TEST_CASE("EndTriggers VM: the bytecode is deterministic and its hash is the sam
     CHECK(programWriter.hash(compiled(arithmetic)) ==
           "4611a377b92efdfa6c8526e06c42d04a1d4f95262c6a32b1e9adf44841598a62");
 }
+
+namespace {
+    // A set of format version 2 with the object variable Creature and one trigger on map.init that sets it.
+    std::string creatureSet(std::string_view actions) {
+        std::string text = oneTrigger("variable object Creature = no_object()\n", actions);
+        text.replace(0, 5, "etg 2");
+        return text;
+    }
+
+    // The index of a plain text constant of the program.
+    std::int32_t textConstantIndex(const Program& program, std::string_view utf8) {
+        for (std::size_t index = 0; index < program.textConstants.size(); ++index) {
+            if (program.textConstants.at(index).utf8 == utf8) {
+                return static_cast<std::int32_t>(index);
+            }
+        }
+        FAIL("no text constant " + std::string(utf8));
+        return 0;
+    }
+}
+
+TEST_CASE("Compiler", "[compile]") {
+    SECTION("object_named is called when it runs, never linked at the load") {
+        const Program program = compiled(creatureSet("    set Creature = object_named(\"Creature\")\n"));
+        CHECK(program.linkRequests.empty());
+        const FunctionId objectNamed = *builtInFunctionTable().findFunction("object_named");
+        const auto callsObjectNamed = [objectNamed](const Instruction& instruction) {
+            const auto* callFunction = std::get_if<CallFunction>(&instruction.operation);
+            return callFunction && callFunction->functionId == objectNamed;
+        };
+        CHECK(std::count_if(program.instructions.begin(), program.instructions.end(), callsObjectNamed) == 1);
+    }
+    SECTION("no_object() is the constant 0, the engine's INVALID_ID") {
+        const Program program = compiled(creatureSet("    set Creature = no_object()\n"));
+        CHECK(program.linkRequests.empty());
+        CHECK(std::none_of(program.instructions.begin(), program.instructions.end(), [](const Instruction& instruction) {
+            return std::holds_alternative<CallFunction>(instruction.operation);
+        }));
+    }
+}
+
+TEST_CASE("VirtualMachine", "[runPass]") {
+    SECTION("map.init finds a placed object by its name and keeps it in an object variable") {
+        RunningSet runningSet(creatureSet("    set Creature = object_named(\"Creature\")\n"));
+        CHECK(runningSet.engineFunctionsMock.calls.empty());
+        CHECK(runningSet.variable("Creature") == 0);
+        runningSet.engineFunctionsMock.objectsByName = {{"Creature", 42}};
+        runningSet.pass(0);
+        const FunctionId objectNamed = *builtInFunctionTable().findFunction("object_named");
+        const std::vector<EngineFunctionsMock::Call> expectedCalls{
+            EngineFunctionsMock::CallCall{objectNamed, {textConstantIndex(runningSet.program, "Creature")}}};
+        CHECK(runningSet.engineFunctionsMock.calls == expectedCalls);
+        CHECK(runningSet.variable("Creature") == 42);
+    }
+    SECTION("a name with no object gives no object") {
+        RunningSet runningSet(creatureSet("    set Creature = object_named(\"Creature\")\n"));
+        runningSet.pass(0);
+        CHECK(runningSet.engineFunctionsMock.callsOf("object_named").size() == 1);
+        CHECK(runningSet.variable("Creature") == 0);
+    }
+    SECTION("an object variable compares with no_object()") {
+        RunningSet runningSet(creatureSet("    set Creature = object_named(\"Creature\")\n"
+                                          "    if Creature != no_object() {\n"
+                                          "      message.all(\"found\")\n"
+                                          "    }\n"));
+        runningSet.engineFunctionsMock.objectsByName = {{"Creature", 42}};
+        runningSet.pass(0);
+        CHECK(runningSet.messages() == std::vector<std::string>{"found"});
+    }
+}

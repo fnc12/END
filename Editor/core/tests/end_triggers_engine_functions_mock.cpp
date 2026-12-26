@@ -112,6 +112,11 @@ namespace end_triggers_tests {
         if (functionEntry.id == "player.is_playable_side") {
             return this->playableSides.contains(arguments[0]) ? 1 : 0;
         }
+        if (functionEntry.id == "object_named") {
+            const std::string& name = program.textConstants.at(static_cast<std::size_t>(arguments[0])).utf8;
+            const auto found = this->objectsByName.find(name);
+            return found == this->objectsByName.end() ? 0 : found->second;
+        }
         if (functionEntry.id == "start_player" || functionEntry.id == "player") {
             return 100 + arguments[0];
         }

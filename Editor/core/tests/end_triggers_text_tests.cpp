@@ -10,6 +10,7 @@
 #include "end_triggers/printer.h"
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <array>
 #include <cstdint>
@@ -679,7 +680,7 @@ TEST_CASE("end triggers: parse errors", "[end_triggers]") {
     expectExpression("2147483648", ErrorKind::integerTooLarge, 1);
     expectExpression("1 + -2147483649", ErrorKind::integerTooLarge, 5);
     expectExpression("99999999999999999999999", ErrorKind::integerTooLarge, 1);
-    expectFile("etg 2\n", ErrorKind::unsupportedVersion, 1, 5);
+    expectFile("etg 3\n", ErrorKind::unsupportedVersion, 1, 5);
     expectFile("etg 0\n", ErrorKind::unsupportedVersion, 1, 5);
     expectFile("trigger \"T\" {\n}\n", ErrorKind::unexpectedToken, 1, 1);
     expectFile(header + "variable real X = 0\n", ErrorKind::unknownType, 2, 10);
@@ -743,4 +744,45 @@ TEST_CASE("end triggers: parse errors", "[end_triggers]") {
     expectExpression("1 2", ErrorKind::unexpectedToken, 3);
     CHECK(parsedError(parser.parseTrigger("trigger \"A\" {\n  events {\n  }\n  actions {\n  }\n}\ntrigger"))
               .sourceSpan.line == 7);
+}
+
+TEST_CASE("Parser", "[parseTriggerMap]") {
+    SECTION("a text of format version 1 still reads, keeps its version and prints back byte for byte") {
+        const Spanned<TriggerMap> spannedTriggerMap = parsedValue(parser.parseTriggerMap(designExample));
+        CHECK(spannedTriggerMap.node.formatVersion == 1);
+        CHECK(printer.print(spannedTriggerMap.node) == designExample);
+    }
+    SECTION("a text of format version 2 with an object variable and the object calls prints back byte for byte") {
+        constexpr std::string_view text = R"(etg 2
+
+variable object Creature = no_object()
+
+trigger "Find the creature" {
+  events {
+    map.init()
+  }
+  conditions {
+    Creature == no_object()
+  }
+  actions {
+    set Creature = object_named("Creature")
+  }
+}
+)";
+        const Spanned<TriggerMap> spannedTriggerMap = parsedValue(parser.parseTriggerMap(text));
+        const TriggerMap& triggerMap = spannedTriggerMap.node;
+        CHECK(triggerMap.formatVersion == 2);
+        REQUIRE(triggerMap.variables.size() == 1);
+        const Variable& creature = std::get<Spanned<Variable>>(triggerMap.variables.at(0)).node;
+        CHECK(creature.valueType == ValueType::object);
+        CHECK(std::get<Call>(creature.initialExpression.node.node).functionId == functionId("no_object"));
+        CHECK(printer.print(triggerMap) == text);
+    }
+    SECTION("a format version this build does not know is refused") {
+        const std::string text = GENERATE(std::string("etg 0\n"), std::string("etg 3\n"));
+        INFO(text);
+        const Error error = parsedError(parser.parseTriggerMap(text));
+        CHECK(error.errorKind == ErrorKind::unsupportedVersion);
+        CHECK(error.message.find("reads 1 to 2") != std::string::npos);
+    }
 }
