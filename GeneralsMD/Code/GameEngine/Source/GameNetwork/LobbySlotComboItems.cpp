@@ -53,10 +53,10 @@ LobbySlotComboItems::playerTemplateItems(const GameInfo& gameInfo, Int slotIndex
         // Prevent players from selecting the disabled Generals for use.
         // This is also enforced at game loading (GameLogic.cpp and UserPreferences.cpp).
         // The Boss General is never one a multiplayer player may choose.
-        const GeneralPersona* general =
-            this->challengeGenerals != nullptr
-                ? this->challengeGenerals->getGeneralByTemplateName(playerTemplate->getName())
-                : nullptr;
+        const GeneralPersona* general = nullptr;
+        if (this->challengeGenerals != nullptr) {
+            general = this->challengeGenerals->getGeneralByTemplateName(playerTemplate->getName());
+        }
         const Bool startsLocked = (general != nullptr && !general->isStartingEnabled()) ||
                                   playerTemplate->getName().compareNoCase("FactionBossGeneral") == 0;
         if (startsLocked) {

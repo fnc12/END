@@ -68,12 +68,7 @@ void LobbySlotRules::setUpSlots(LobbySlots& lobbySlots) const {
             }
             continue;
         }
-        // A computer with the map's difficulty given starts at it; without one, any computer stays.
-        const Bool keepsState = this->isComputerController(*mapSlotRow)
-                                    ? (mapSlotRow->difficulty.empty() ? this->isComputerState(slotState)
-                                                                      : slotState == this->defaultState(*mapSlotRow))
-                                    : slotState == SLOT_OPEN;
-        if (mapSlotRow->controller != SlotRuleValues::anyController && !keepsState) {
+        if (mapSlotRow->controller != SlotRuleValues::anyController && !this->keepsSetUpState(*mapSlotRow, slotState)) {
             lobbySlots.setState(slotIndex, this->defaultState(*mapSlotRow));
         }
     }
@@ -292,6 +287,17 @@ const MapSlotRow* LobbySlotRules::findMapSlotRow(Int slotIndex) const {
 Bool LobbySlotRules::isComputerController(const MapSlotRow& mapSlotRow) const {
     return mapSlotRow.controller == SlotRuleValues::computerController ||
            mapSlotRow.controller == SlotRuleValues::mapController;
+}
+
+Bool LobbySlotRules::keepsSetUpState(const MapSlotRow& mapSlotRow, SlotState slotState) const {
+    if (!this->isComputerController(mapSlotRow)) {
+        return slotState == SLOT_OPEN;
+    }
+    // A computer with the map's difficulty given starts at it; without one, any computer stays.
+    if (mapSlotRow.difficulty.empty()) {
+        return this->isComputerState(slotState);
+    }
+    return slotState == this->defaultState(mapSlotRow);
 }
 
 SlotState LobbySlotRules::defaultState(const MapSlotRow& mapSlotRow) const {

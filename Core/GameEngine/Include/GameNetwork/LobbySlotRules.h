@@ -89,6 +89,9 @@ class LobbySlotRules {
 
     Bool isComputerController(const end_map::MapSlotRow& mapSlotRow) const;
 
+    // Whether setUpSlots leaves a slot of the row (not the "any" controller's) in this state.
+    Bool keepsSetUpState(const end_map::MapSlotRow& mapSlotRow, SlotState slotState) const;
+
     // The state a slot of the row takes when the lobby sets it up: a computer of its difficulty, or open.
     SlotState defaultState(const end_map::MapSlotRow& mapSlotRow) const;
 
