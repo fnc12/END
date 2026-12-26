@@ -1060,7 +1060,7 @@ target_include_directories(g_gameengine PUBLIC
     Include
 )
 if(UNIX)
-    target_include_directories(g_gameengine PUBLIC ../CompatLib/Include)
+    target_include_directories(g_gameengine PUBLIC ${CMAKE_SOURCE_DIR}/GeneralsMD/Code/CompatLib/Include)
 endif()
 
 # Ensure DXVK headers are available when building on Linux
