@@ -47,6 +47,31 @@ namespace end_editor {
                 "beyond ASCII makes the file UTF-8: the editor writes the byte order mark, which tells the game so."},
             EditorTermRow{
                 0,
+                "map",
+                "slot_rules",
+                "Slot rules",
+                "What the skirmish and network lobbies let players choose on this map, slot by slot; an END map "
+                "keeps them in its map_slots table. A map without them gets the lobby's usual slots. Each row is one "
+                "slot of the lobby, slot 0 first (the host's, so a human must be able to take it): who controls it "
+                "(any: open, closed, a human or a skirmish computer; human; computer; map: a computer player without "
+                "the skirmish AI, its units moved by the map's triggers), the factions it may pick (PlayerTemplate "
+                "names separated by ';', empty: the lobby's list; hidden: the map gives the faction and the lobby "
+                "does not show it), its difficulty, the start positions it may take (numbers separated by ';', empty: "
+                "any, none: no start position, its camera starts at its first ally's), the teams it may join and "
+                "whether it gets its faction's Command Center and units (starting objects). Locked: the lobby shows "
+                "the value and does not let it change. The game refuses to start a game that breaks them. Save "
+                "refuses rules the game cannot play and says why."},
+            EditorTermRow{
+                0,
+                "map",
+                "victory",
+                "Victory",
+                "Who decides that a player has lost (map_rules' victory). By the engine, as always: a player with no "
+                "buildings and no units left is defeated, and the game ends when one alliance is left. By the "
+                "triggers: the engine never defeats a player for having nothing left, only the map's triggers do, "
+                "and the game ends the same way when one alliance is left."},
+            EditorTermRow{
+                0,
                 "triggers",
                 "run_order",
                 "Run order",
