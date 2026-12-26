@@ -685,6 +685,7 @@ set(GAMEENGINE_SRC
      Include/GameLogic/Pathfinder/PathfindCellInfo.h
      Include/GameLogic/Pathfinder/PathfindCellList.h
      Include/GameLogic/Pathfinder/PathfindConstants.h
+     Include/GameLogic/Pathfinder/CellLineWalker.h
      Include/GameLogic/Pathfinder/PathfinderDebugDisplay.h
      Include/GameLogic/Pathfinder/PathfindLayer.h
      Include/GameLogic/Pathfinder/PassableZonesScope.h
@@ -1205,6 +1206,7 @@ set(GAMEENGINE_SRC
     Source/GameLogic/AI/Pathfinder/PathfindCellInfo.cpp
     Source/GameLogic/AI/Pathfinder/PathfindCellList.cpp
     Source/GameLogic/AI/Pathfinder/PathfindConstants.cpp
+    Source/GameLogic/AI/Pathfinder/CellLineWalker.cpp
     Source/GameLogic/AI/Pathfinder/PathfinderDebugDisplay.cpp
     Source/GameLogic/AI/Pathfinder/PathfindLayer.cpp
     Source/GameLogic/AI/Pathfinder/PathfindZoneManager.cpp

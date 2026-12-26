@@ -11,6 +11,7 @@
 #include "map_properties/commands/set_map_string.h"
 #include "map_properties/commands/set_world_info.h"
 #include "scripts_import/commands/import_scripts.h"
+#include "slot_rules/commands/slot_rules_edit.h"
 #include "map_properties/commands/unset_world_info.h"
 #include "new_map/commands/new_map.h"
 #include "new_map/commands/start_position_edit.h"
@@ -382,7 +383,8 @@ namespace end_editor::commands {
                                  AgentControl,
                                  Edit,
                                  LayerEdit,
-                                 TriggerEdit>;
+                                 TriggerEdit,
+                                 SlotRulesEdit>;
 
     // A command that cannot be read: the code send() returns ("error:missing_argument",
     // "error:bad_argument", "error:unknown_command") and, for the map editor's commands, the note

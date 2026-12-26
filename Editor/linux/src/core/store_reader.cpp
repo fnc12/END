@@ -442,7 +442,21 @@ namespace end_editor::client {
         }
         mapPropertiesData.worldInfo = this->storage.get_all<MapWorldInfoRow>(order_by(&MapWorldInfoRow::position));
         mapPropertiesData.strings = this->storage.get_all<MapStringEntryRow>(order_by(&MapStringEntryRow::position));
+        mapPropertiesData.slotRules = this->mapSlotRules();
         return mapPropertiesData;
+    }
+
+    MapSlotRulesData StoreReader::mapSlotRules() {
+        MapSlotRulesData mapSlotRulesData;
+        mapSlotRulesData.mapSlots =
+            this->storage.get_all<end_map::MapSlotRow>(order_by(&end_map::MapSlotRow::position));
+        if (auto mapRuleRow = this->storage.get_pointer<end_map::MapRuleRow>(std::string("victory"))) {
+            mapSlotRulesData.victory = std::move(mapRuleRow->value);
+        }
+        if (auto mapSlotRulesCheckRow = this->storage.get_pointer<MapSlotRulesCheckRow>(1)) {
+            mapSlotRulesData.problem = std::move(mapSlotRulesCheckRow->problem);
+        }
+        return mapSlotRulesData;
     }
 
     std::int64_t StoreReader::triggerApplySerial() {

@@ -68,6 +68,8 @@ add_library(end_editor_client STATIC
     src/views/map_object_panel.cpp
     src/views/map_screen.cpp
     src/views/map_side_filter.cpp
+    src/views/map_slot_rule_row.cpp
+    src/views/map_slot_rules_section.cpp
     src/views/model_preview.cpp
     src/views/name_prompt.cpp
     src/views/map_view.cpp

@@ -130,41 +130,40 @@ struct ExamineCellsStruct;
 class Pathfinder : PathfindServicesInterface, public Snapshot {
     // The following routines are private, but available through the doPathfind callback to aiInterface. jba.
   private:
-    virtual Path* findPath(Object* obj,
-                           const LocomotorSet& locomotorSet,
-                           const Coord3D* from,
-                           const Coord3D* to) override;  ///< Find a short, valid path between given locations
+    Path* findPath(Object* obj,
+                   const LocomotorSet& locomotorSet,
+                   const Coord3D* from,
+                   const Coord3D* to) override;  ///< Find a short, valid path between given locations
     /** Find a short, valid path to a location NEAR the to location.
 		This succeeds when the destination is unreachable (like inside a building).
 		If the destination is unreachable, it will adjust the to point.  */
-    virtual Path* findClosestPath(Object* obj,
-                                  const LocomotorSet& locomotorSet,
-                                  const Coord3D* from,
-                                  Coord3D* to,
-                                  Bool blocked,
-                                  Real pathCostMultiplier,
-                                  Bool moveAllies) override;
+    Path* findClosestPath(Object* obj,
+                          const LocomotorSet& locomotorSet,
+                          const Coord3D* from,
+                          Coord3D* to,
+                          Bool blocked,
+                          Real pathCostMultiplier,
+                          Bool moveAllies) override;
 
     /** Find a short, valid path to a location that obj can attack victim from.  */
-    virtual Path* findAttackPath(const Object* obj,
-                                 const LocomotorSet& locomotorSet,
-                                 const Coord3D* from,
-                                 const Object* victim,
-                                 const Coord3D* victimPos,
-                                 const Weapon* weapon) override;
+    Path* findAttackPath(const Object* obj,
+                         const LocomotorSet& locomotorSet,
+                         const Coord3D* from,
+                         const Object* victim,
+                         const Coord3D* victimPos,
+                         const Weapon* weapon) override;
 
     /** Find a short, valid path to a location that is away from the repulsors.  */
-    virtual Path* findSafePath(const Object* obj,
-                               const LocomotorSet& locomotorSet,
-                               const Coord3D* from,
-                               const Coord3D* repulsorPos1,
-                               const Coord3D* repulsorPos2,
-                               Real repulsorRadius) override;
+    Path* findSafePath(const Object* obj,
+                       const LocomotorSet& locomotorSet,
+                       const Coord3D* from,
+                       const Coord3D* repulsorPos1,
+                       const Coord3D* repulsorPos2,
+                       Real repulsorRadius) override;
 
     /** Patch to the exiting path from the current position, either because we became blocked,
   or because we had to move off the path to avoid other units. */
-    virtual Path*
-    patchPath(const Object* obj, const LocomotorSet& locomotorSet, Path* originalPath, Bool blocked) override;
+    Path* patchPath(const Object* obj, const LocomotorSet& locomotorSet, Path* originalPath, Bool blocked) override;
 
   public:
     Pathfinder();
@@ -173,9 +172,9 @@ class Pathfinder : PathfindServicesInterface, public Snapshot {
     void reset();  ///< Reset system in preparation for new map
 
     // --------------- inherited from Snapshot interface --------------
-    virtual void crc(Xfer* xfer) override;
-    virtual void xfer(Xfer* xfer) override;
-    virtual void loadPostProcess() override;
+    void crc(Xfer* xfer) override;
+    void xfer(Xfer* xfer) override;
+    void loadPostProcess() override;
 
     Bool clientSafeQuickDoesPathExist(
         const LocomotorSet& locomotorSet,
@@ -186,7 +185,7 @@ class Pathfinder : PathfindServicesInterface, public Snapshot {
         const LocomotorSet& locomotorSet,
         const Coord3D* from,
         const Coord3D* to);  ///< Can we build any path at all between the locations	(terrain only - fast)
-    // END @bugfix fnc12 13/12/2026 The quick check for the logic's choice of a target (a hunt, a capture): a path
+    // The quick check for the logic's choice of a target (a hunt, a capture): a path
     // only when the zones show it. A cell without a zone yet (a structure placed or removed in the last
     // ZONE_UPDATE_FREQUENCY frames: its cells lose their zone until the next calculation) shows nothing, and the UI's
     // check says yes then, so a hunter chose a structure just built across the water and walked to the shore for good.
@@ -242,8 +241,20 @@ class Pathfinder : PathfindServicesInterface, public Snapshot {
 
     void newMap();
 
-    // END @bugfix fnc12 04/12/2026 Whether the queue of path requests came from the loaded save (version 2).
+    // Whether the queue of path requests came from the loaded save (version 2).
     Bool isQueueFromSave() const;
+
+    /**
+		return 0 to continue iterating the line, nonzero to terminate the iteration.
+		the nonzero result will be returned as the result of iterateCellsAlongLine().
+		iterateCellsAlongLine will return zero if it completes.
+	*/
+    typedef Int (*CellAlongLineProc)(Pathfinder* pathfinder,
+                                     PathfindCell* from,
+                                     PathfindCell* to,
+                                     Int to_x,
+                                     Int to_y,
+                                     void* userData);
 
     PathfindCell* getCell(PathfindLayerEnum layer, Int x, Int y);  ///< Return the cell at grid coords (x,y)
     PathfindCell* getCell(PathfindLayerEnum layer,
@@ -273,7 +284,7 @@ class Pathfinder : PathfindServicesInterface, public Snapshot {
                                PathfindLayerEnum layer,
                                const LocomotorSet& locomotorSet,
                                const Coord3D* pos);  ///< Return true if given position is a valid movement location
-    /// END @bugfix fnc12 15/12/2026 Whether a unit moving on these surfaces with this footprint radius (in cells,
+    /// Whether a unit moving on these surfaces with this footprint radius (in cells,
     /// getRadiusAndCenter) is nearer the shore here than its clearance (shoreClearance): only a ship (water, no
     /// ground, no air) is, on a water cell of the ground layer with land that near (ShoreDistances). The search makes
     /// such a cell cost more and keeps straight lines out of it, as it does with pinched cells next to cliffs.
@@ -311,7 +322,7 @@ class Pathfinder : PathfindServicesInterface, public Snapshot {
                         const Coord3D& endWorld,
                         Bool blocked,
                         Bool allowPinched);  ///< Return true if the straight line between the given points is passable
-    /// END @bugfix fnc12 15/12/2026 Whether a ship's straight line keeps its footprint off the shore
+    /// Whether a ship's straight line keeps its footprint off the shore
     /// (isTooNearShore on no cell of it); true at once for any other unit. Its steering ahead along the path checks it.
     Bool isLineClearOfShore(const Object* obj,
                             LocomotorSurfaceTypeMask acceptableSurfaces,
@@ -446,10 +457,10 @@ class Pathfinder : PathfindServicesInterface, public Snapshot {
     /// checkForMovement inside a path search's loop: a repeated question gets the answer kept in movementCheckCache.
     Bool checkForMovementInSearch(const Object* obj, TCheckMovementInfo& info);
 
-    /// END @performance fnc12 14/12/2026 A new path search: the caches of the old one are forgotten.
+    /// A new path search: the caches of the old one are forgotten.
     void beginSearchCaches();
 
-    /// END @performance fnc12 14/12/2026 checkDestination inside a path search's loop: a footprint with no units
+    /// checkDestination inside a path search's loop: a footprint with no units
     /// and nothing in the way is answered from footprintCellCounts.
     Bool checkDestinationInSearch(const Object* obj,
                                   Int cellX,
@@ -499,17 +510,6 @@ class Pathfinder : PathfindServicesInterface, public Snapshot {
 
     void tightenPath(Object* obj, const LocomotorSet& locomotorSet, Coord3D* from, const Coord3D* to);
 
-    /**
-		return 0 to continue iterating the line, nonzero to terminate the iteration.
-		the nonzero result will be returned as the result of iterateCellsAlongLine().
-		iterateCellsAlongLine will return zero if it completes.
-	*/
-    typedef Int (*CellAlongLineProc)(Pathfinder* pathfinder,
-                                     PathfindCell* from,
-                                     PathfindCell* to,
-                                     Int to_x,
-                                     Int to_y,
-                                     void* userData);
     Int iterateCellsAlongLine(const Coord3D& startWorld,
                               const Coord3D& endWorld,
                               PathfindLayerEnum layer,
@@ -552,22 +552,17 @@ class Pathfinder : PathfindServicesInterface, public Snapshot {
                                                Int to_x,
                                                Int to_y,
                                                void* userData);
-    template<typename CellVisitor>
-    Int visitCellsAlongLine(const ICoord2D& start,
-                            const ICoord2D& end,
-                            PathfindLayerEnum layer,
-                            CellVisitor&& visitor);  ///< GeneralsX: iterateCellsAlongLine for a callable
     static Int examineCellsCallback(Pathfinder* pathfinder,
                                     PathfindCell* from,
                                     PathfindCell* to,
                                     Int to_x,
                                     Int to_y,
                                     void* userData);
-    /// END @performance fnc12 14/12/2026 Whether examineCellsCallback's line walk may enter the cell (its checks, cached).
+    /// Whether examineCellsCallback's line walk may enter the cell (its checks, cached).
     void walkTowardGoal(const ICoord2D& start,
                         const ICoord2D& end,
                         PathfindLayerEnum layer,
-                        ExamineCellsStruct& examine);  ///< GeneralsX: examineCellsCallback's walk
+                        ExamineCellsStruct& examine);  ///< The walk of examineCellsCallback
     static Bool
     mayLineWalkEnter(const ExamineCellsStruct& examine, PathfindCell* from, PathfindCell* to, Int toX, Int toY);
     static Int groundCellsCallback(Pathfinder* pathfinder,
@@ -639,11 +634,14 @@ class Pathfinder : PathfindServicesInterface, public Snapshot {
 
     bool checkCellOutsideExtents(ICoord2D& cell);
 
-  private:
+  protected:
+    // Protected: the engine tests give a TestablePathfinder (Tests/Engine) a small grid of their own.
     /// This uses WAY too much memory.  Should at least be array of pointers to cells w/ many fewer cells
     PathfindCell* m_blockOfMapCells;  ///< Pathfinding map - contains iconic representation of the map
     PathfindCell** m_map;  ///< Pathfinding map indexes - contains matrix indexing into the map.
     IRegion2D m_extent;  ///< Grid extent limits
+
+  private:
     IRegion2D m_logicalExtent;  ///< Logical grid extent limits
 
     PathfindCellList m_openList;  ///< Cells ready to be explored
@@ -657,9 +655,9 @@ class Pathfinder : PathfindServicesInterface, public Snapshot {
     PathfindZoneManager m_zoneManager;  ///< Handles the pathfind zones.
 
     MovementCheckCache movementCheckCache;  ///< The answers of checkForMovement in the current search.
-    LineWalkCellCache lineWalkCellCache;  ///< GeneralsX: which cells the current search's line walks may enter.
-    FootprintCellCounts footprintCellCounts;  ///< GeneralsX: the current search's cells with units, by rectangle.
-    ShoreDistances shoreDistances;  ///< GeneralsX: each water cell's distance to the shore (classifyMap).
+    LineWalkCellCache lineWalkCellCache;  ///< Which cells the current search's line walks may enter.
+    FootprintCellCounts footprintCellCounts;  ///< The current search's cells with units, by rectangle.
+    ShoreDistances shoreDistances;  ///< Each water cell's distance to the shore (classifyMap).
 
     PathfindLayer m_layers[LAYER_LAST + 1];
 
@@ -674,7 +672,7 @@ class Pathfinder : PathfindServicesInterface, public Snapshot {
 
     Int cumulativeCellsAllocated;  ///< The cells the searches examined since the queue's frame began (the CRC has it).
 
-    // END @refactor fnc12 17/12/2026 The debug output and the queue of path requests, moved out of Pathfinder.
+    // The debug output and the queue of path requests, moved out of Pathfinder.
     PathfinderDebugDisplay debugDisplay;
     PathfindRequestQueue requestQueue;
 

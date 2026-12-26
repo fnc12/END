@@ -1,13 +1,16 @@
 // The END map file in the editor (END-TRIGGERS-DESIGN.md 7.10): an .endmap opened into the same
-// model as an EA map, and "Save as END map" through the EA map converter of the EndMap library.
+// model as an EA map, and "Save as END map" through the EA map converter of the EndMap library. Its slot rules
+// (map_slots, map_rules) are kept through open and save.
 #include "editor_core.h"
 
 #include "game_launch.h"
 #include "map_preview.h"
+#include "slot_rules/slot_rules_check.h"
 
 #include "end_map/ea_map_converter.h"
 #include "end_map/end_map_reader.h"
 #include "end_map/end_map_writer.h"
+#include "end_map/format_version_rule.h"
 #include "end_map/map_animation_files.h"
 #include "end_map/map_asset_file_name.h"
 #include "end_map/map_file_names.h"
@@ -26,7 +29,8 @@ namespace end_editor {
                                        std::optional<std::string>& iniText,
                                        std::optional<std::string>& stringsText,
                                        MapSideFiles& mapSideFiles,
-                                       std::string& triggersText) const {
+                                       std::string& triggersText,
+                                       MapSlotRules& mapSlotRules) const {
         const end_map::EndMapReader endMapReader;
         auto read = endMapReader.read(std::move(bytes));
         if (const auto* readError = std::get_if<end_map::ReadError>(&read)) {
@@ -38,6 +42,8 @@ namespace end_editor {
             return "the triggers of this END map cannot be read: " + problem;
         }
         triggersText = mapTriggers.text();
+        mapSlotRules.mapSlots = std::move(mapContent.mapSlots);
+        mapSlotRules.mapRules = std::move(mapContent.mapRules);
         mapBytes = toString(mapContent.mapChunks.bytes);
         for (const auto& mapIniRow: mapContent.mapIni) {
             if (mapIniRow.name == end_map::MapFileNames::mapIni) {
@@ -63,6 +69,14 @@ namespace end_editor {
     }
 
     std::string EditorCore::writeEndMapFile(const std::filesystem::path& target) {
+        // The game refuses slot rules it cannot play (the END map's checker refuses to write them): say so in words
+        // the user can act on, and write nothing.
+        const auto& mapSlotRules = this->layer.state().mapSlotRules;
+        const SlotRulesCheck slotRulesCheck;
+        if (const auto problem = slotRulesCheck.problem(mapSlotRules, this->openMapStartPositions());
+            !problem.empty()) {
+            return "error: not saved, the slot rules cannot be played: " + problem;
+        }
         const auto map = this->savedMapBytes();
         const auto preview =
             encodeTga(mapPreviewSize, mapPreviewSize, renderMapPreview(this->document->map(), this->tileColors));
@@ -94,9 +108,14 @@ namespace end_editor {
         const end_map::EndMapWriter endMapWriter;
         auto mapContent = eaMapConverter.convert(eaMapSources);
         this->triggers.writeContent(mapContent);
-        // END @feature fnc12 17/12/2026 The map's animation clips as they were opened (and the format version they need).
+        // The map's animation clips as they were opened.
         const end_map::MapAnimationFiles mapAnimationFiles;
         mapAnimationFiles.addTo(mapContent, this->sideFiles.animationFiles);
+        mapContent.mapSlots = mapSlotRules.mapSlots;
+        mapContent.mapRules = mapSlotRules.mapRules;
+        // The format version all of it needs (the slot rules need version 3).
+        const end_map::FormatVersionRule formatVersionRule;
+        formatVersionRule.applyTo(mapContent);
         if (const auto writeError = endMapWriter.writeFile(mapContent, target)) {
             return "error: " + writeError->message;
         }

@@ -278,6 +278,9 @@ TEST_CASE("Agent requests are read once into typed values") {
     request<agent::GetMapStrings>(Method::get, "/map/strings");
     CHECK(refusal(Method::get, "/map/strings?x=1").error == "bad_query");
     CHECK(refusal(Method::post, "/map/properties").status == 405);
+    request<agent::GetMapSlotRules>(Method::get, "/map/slots");
+    CHECK(refusal(Method::get, "/map/slots?x=1").error == "bad_query");
+    CHECK(refusal(Method::post, "/map/slots").status == 405);
     request<agent::GetTerrain>(Method::get, "/map/terrain");
     CHECK(refusal(Method::get, "/map/terrain?x=1").error == "bad_query");
     const auto terrainPoint = request<agent::GetTerrainPoint>(Method::get, "/map/terrain/at?x=12.5&y=-3");
@@ -600,6 +603,54 @@ TEST_CASE("Agent server: real requests over loopback, answered by updates only, 
     CHECK(core.agentPort() == 0);
     Client late(port);
     CHECK_FALSE(late.connected);
+}
+
+TEST_CASE("Agent server: a map's slot rules over loopback, made with commands and read back") {
+    const TemporaryFolder temporaryFolder("agent-server-slot-rules");
+    const auto& folder = temporaryFolder.path();
+    makeGameFolder(folder);
+    writeBig(folder / "MapsZH.big", {{"Maps\\Test Map\\Test Map.map", refPack(testMap(2))}});
+    const auto dbPath = (folder / "store.sqlite").string();
+    EditorCore core(dbPath);
+    REQUIRE(core.send("agent.start\t0").empty());
+    Client client(core.agentPort());
+    REQUIRE(client.connected);
+    for (const auto& command: {"game.open\t" + argument(folder), std::string("map.open\tmaps/test map/test map.map")}) {
+        client.request("POST", "/command", command);
+        REQUIRE(client.await(core).status == 200);
+    }
+
+    client.request("GET", "/map/slots");
+    auto response = client.await(core);
+    CHECK(response.status == 200);
+    CHECK(response.body == R"({"ok":true,"slot_rules":{"slots":[],"rules":[],"problem":""}})");
+
+    for (const auto* command: {"map.slots.template\ttrigger_armies", "map.slots.set\t2\tdifficulty\thard"}) {
+        client.request("POST", "/command", command);
+        response = client.await(core);
+        INFO(command);
+        CHECK(response.status == 200);
+    }
+    client.request("GET", "/map/slots");
+    response = client.await(core);
+    CHECK(response.status == 200);
+    CHECK(response.has(
+        R"({"position":2,"controller":"map","controller_locked":true,)"
+        R"("factions":"FactionAmerica;FactionChina;FactionGLA","faction_hidden":false,"difficulty":"hard",)"
+        R"("difficulty_locked":false,"start_positions":"1;2","teams":"2","starting_objects":"none"})"));
+    CHECK(response.has(R"("rules":[{"key":"victory","value":"triggers"}],"problem":""})"));
+
+    // A rule the map cannot play: kept, and the answer says why.
+    client.request("POST", "/command", "map.slots.set\t0\tcontroller\tcomputer");
+    CHECK(client.await(core).status == 200);
+    client.request("GET", "/map/slots");
+    CHECK(client.await(core).has(R"("problem":"map_slots: no slot a human may take")"));
+
+    // One that is not read: a 400 with the parser's code.
+    client.request("POST", "/command", "map.slots.set\t0\tcontroller\trobot");
+    response = client.await(core);
+    CHECK(response.status == 400);
+    CHECK(response.has(R"("error":"error:bad_argument")"));
 }
 
 TEST_CASE("Agent server: END_EDITOR_AGENT starts it through the C ABI") {
