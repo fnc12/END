@@ -40,6 +40,7 @@ class CampaignTestCommandLineFlags : public CommandLineFlags {
     void parseCampaignTestFrames(CommandLineArguments& arguments);
     void parseCampaignTestSeed(CommandLineArguments& arguments);
     void parseCampaignTestDifficulty(CommandLineArguments& arguments);
+    void parseCampaignTestQuit(CommandLineArguments& arguments);
 
     CampaignTestSettings& campaignTestSettings;
     GlobalData& globalData;

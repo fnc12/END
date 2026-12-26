@@ -52,6 +52,7 @@ class LanTestCommandLineFlags : public CommandLineFlags {
     void parseLanTestQuit(CommandLineArguments& arguments);
     void parseLanTestSignIn(CommandLineArguments& arguments);
     void parseLanTestSurrender(CommandLineArguments& arguments);
+    void parseBotRoom(CommandLineArguments& arguments);
 
     LanTestSettings& lanTestSettings;
     GlobalData& globalData;

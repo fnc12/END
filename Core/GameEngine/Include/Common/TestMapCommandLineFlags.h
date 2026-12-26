@@ -76,6 +76,7 @@ class TestMapCommandLineFlags : public CommandLineFlags {
     void parseTestMapRealTime(CommandLineArguments& arguments);
     void parseTestMapSaveFrame(CommandLineArguments& arguments);
     void parseTestMapLoadFile(CommandLineArguments& arguments);
+    void parseTestMapFrames(CommandLineArguments& arguments);
 
     GlobalData& globalData;
     TestMapSettings& testMapSettings;
