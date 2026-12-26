@@ -93,7 +93,7 @@ namespace end_editor {
 
     std::vector<etg::Error> EditorCore::checkTriggers() const {
         const EditorMapNames editorMapNames(
-            this->document ? &this->document->map() : nullptr,
+            this->document.get(),
             [this](std::string_view name) {
                 return this->findObject(std::string(name)) != nullptr;
             },
@@ -149,6 +149,24 @@ namespace end_editor {
         for (int number = 1; number <= 8; ++number) {
             presets.push_back(
                 TriggerPreset{"player", "Player " + std::to_string(number), "player(" + std::to_string(number) + ")"});
+        }
+        // No object, then the placed objects of the map that have a name (object_named's names).
+        presets.push_back(TriggerPreset{"object", "No object", "no_object()"});
+        if (this->document) {
+            std::set<std::string> objectNames;
+            for (const MapDocument::Object& documentObject: this->document->objects()) {
+                if (documentObject.id == 0 || documentObject.removed) {
+                    continue;
+                }
+                const DictValue* objectName = findDictValue(documentObject.object.properties, "objectName");
+                if (!objectName) {
+                    continue;
+                }
+                const std::string name(objectName->text());
+                if (!name.empty() && objectNames.insert(name).second) {
+                    presets.push_back(TriggerPreset{"object", name, "object_named(" + quotedText(name) + ")"});
+                }
+            }
         }
         presets.push_back(TriggerPreset{"object_type", "Every type with an oil income", "object_type(\"\")"});
         for (const auto& key: this->predefinedVariableKeys()) {

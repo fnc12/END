@@ -32,7 +32,7 @@ namespace end_editor {
 
         void clear();
 
-        // The canonical text of the whole set ("etg 1" and the groups).
+        // The canonical text of the whole set ("etg 2" and the groups).
         const std::string& text() const;
 
         const etg::TriggerMap& triggerMap() const;
