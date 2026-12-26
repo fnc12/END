@@ -21,119 +21,117 @@
 
 #include "GameLogic/AIPathfind.h"
 
-// The walk along a straight line of pathfinder cells (Bresenham), moved out of Pathfinder (AIPathfind.cpp) as it was.
+#include <cstdlib>
+
+// The walk along a straight line of pathfinder cells (Bresenham), moved out of Pathfinder (AIPathfind.cpp).
 // It reads the cells through the pathfinder's public accessors and hands each cell to a callback or a callable.
+// It holds only a reference, so callers make one where they walk: CellLineWalker(pathfinder).visitCellsAlongLine(...).
 class CellLineWalker {
   public:
     explicit CellLineWalker(Pathfinder& pathfinder);
 
+    /// Walks from the cell of one world position to the cell of the other (each clamped to the grid), see below.
     Int iterateCellsAlongLine(const Coord3D& startWorld,
                               const Coord3D& endWorld,
                               PathfindLayerEnum layer,
                               Pathfinder::CellAlongLineProc proc,
                               void* userData);
 
+    /// Calls proc(pathfinder, from, to, x, y, userData) for each cell of the line, see visitCellsAlongLine.
     Int iterateCellsAlongLine(const ICoord2D& start,
                               const ICoord2D& end,
                               PathfindLayerEnum layer,
                               Pathfinder::CellAlongLineProc proc,
                               void* userData);
 
+    /// Calls visitor(from, to, x, y) for each cell of the line from start to end, the previous cell as from (null for
+    /// the first). The major axis moves one cell per step; when the minor axis moves too, its cell is visited on its
+    /// own before the major step. A nonzero result of the visitor stops the walk and is returned; a cell outside the
+    /// grid ends it with 0, as does reaching the end. A template, so a lambda can be inlined.
     template<typename CellVisitor>
     Int visitCellsAlongLine(const ICoord2D& start,
                             const ICoord2D& end,
                             PathfindLayerEnum layer,
-                            CellVisitor&& visitor);  ///< GeneralsX: iterateCellsAlongLine for a callable
+                            CellVisitor&& visitor);
 
   private:
     Pathfinder& pathfinder;
 };
 
-// END @performance fnc12 14/12/2026 iterateCellsAlongLine for any callable (a lambda can be inlined):
-// visitor(from, to, x, y) returns 0 to go on.
 template<typename CellVisitor>
 Int CellLineWalker::visitCellsAlongLine(const ICoord2D& start,
-                                    const ICoord2D& end,
-                                    PathfindLayerEnum layer,
-                                    CellVisitor&& visitor) {
-    Int delta_x = abs(end.x - start.x);  // The difference between the x's
-    Int delta_y = abs(end.y - start.y);  // The difference between the y's
-    Int x = start.x;  // Start x off at the first pixel
-    Int y = start.y;  // Start y off at the first pixel
+                                        const ICoord2D& end,
+                                        PathfindLayerEnum layer,
+                                        CellVisitor&& visitor) {
+    const Int deltaX = std::abs(end.x - start.x);
+    const Int deltaY = std::abs(end.y - start.y);
+    Int x = start.x;
+    Int y = start.y;
 
-    Int xinc1, xinc2;
-    if (end.x >= start.x)  // The x-values are increasing
-    {
-        xinc1 = 1;
-        xinc2 = 1;
-    } else  // The x-values are decreasing
-    {
-        xinc1 = -1;
-        xinc2 = -1;
+    // The step of the minor axis (when the numerator reaches the denominator) and of the major axis (every step).
+    Int minorStepX = 1;
+    Int majorStepX = 1;
+    if (end.x < start.x) {
+        minorStepX = -1;
+        majorStepX = -1;
+    }
+    Int minorStepY = 1;
+    Int majorStepY = 1;
+    if (end.y < start.y) {
+        minorStepY = -1;
+        majorStepY = -1;
     }
 
-    Int yinc1, yinc2;
-    if (end.y >= start.y)  // The y-values are increasing
-    {
-        yinc1 = 1;
-        yinc2 = 1;
-    } else  // The y-values are decreasing
-    {
-        yinc1 = -1;
-        yinc2 = -1;
-    }
-
-    Bool checkY = true;
-    Int den, num, numadd, numpixels;
-    if (delta_x >= delta_y)  // There is at least one x-value for every y-value
-    {
-        xinc1 = 0;  // Don't change the x when numerator >= denominator
-        yinc2 = 0;  // Don't change the y for every iteration
-        den = delta_x;
-        num = delta_x / 2;
-        numadd = delta_y;
-        numpixels = delta_x;  // There are more x-values than y-values
-    } else  // There is at least one y-value for every x-value
-    {
-        checkY = false;
-        xinc2 = 0;  // Don't change the x for every iteration
-        yinc1 = 0;  // Don't change the y when numerator >= denominator
-        den = delta_y;
-        num = delta_y / 2;
-        numadd = delta_x;
-        numpixels = delta_y;  // There are more y-values than x-values
+    Int denominator = 0;
+    Int numerator = 0;
+    Int numeratorIncrement = 0;
+    Int majorStepCount = 0;
+    if (deltaX >= deltaY) {
+        // x is the major axis: at least one x-value for every y-value.
+        minorStepX = 0;
+        majorStepY = 0;
+        denominator = deltaX;
+        numerator = deltaX / 2;
+        numeratorIncrement = deltaY;
+        majorStepCount = deltaX;
+    } else {
+        // y is the major axis: at least one y-value for every x-value.
+        majorStepX = 0;
+        minorStepY = 0;
+        denominator = deltaY;
+        numerator = deltaY / 2;
+        numeratorIncrement = deltaX;
+        majorStepCount = deltaY;
     }
 
     PathfindCell* from = nullptr;
-    for (Int curpixel = 0; curpixel <= numpixels; curpixel++) {
+    for (Int majorStep = 0; majorStep <= majorStepCount; majorStep++) {
         PathfindCell* to = this->pathfinder.getCell(layer, x, y);
         if (to == nullptr) {
             return 0;
         }
-
-        Int ret = visitor(from, to, x, y);
-        if (ret != 0) {
-            return ret;
+        Int result = visitor(from, to, x, y);
+        if (result != 0) {
+            return result;
         }
 
-        num += numadd;  // Increase the numerator by the top of the fraction
-        if (num >= den)  // Check if numerator >= denominator
-        {
-            num -= den;  // Calculate the new numerator value
-            x += xinc1;  // Change the x as appropriate
-            y += yinc1;  // Change the y as appropriate
+        numerator += numeratorIncrement;
+        if (numerator >= denominator) {
+            numerator -= denominator;
+            x += minorStepX;
+            y += minorStepY;
             from = to;
             to = this->pathfinder.getCell(layer, x, y);
             if (to == nullptr) {
                 return 0;
             }
-            Int ret = visitor(from, to, x, y);
-            if (ret != 0) {
-                return ret;
+            result = visitor(from, to, x, y);
+            if (result != 0) {
+                return result;
             }
         }
-        x += xinc2;  // Change the x as appropriate
-        y += yinc2;  // Change the y as appropriate
+        x += majorStepX;
+        y += majorStepY;
 
         from = to;
     }

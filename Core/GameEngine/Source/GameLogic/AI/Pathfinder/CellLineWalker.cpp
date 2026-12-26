@@ -33,13 +33,15 @@ Int CellLineWalker::iterateCellsAlongLine(const Coord3D& startWorld,
                                           PathfindLayerEnum layer,
                                           Pathfinder::CellAlongLineProc proc,
                                           void* userData) {
-    ICoord2D start, end;
+    ICoord2D start{};
+    ICoord2D end{};
     this->pathfinder.worldToCell(&startWorld, &start);
     this->pathfinder.worldToCell(&endWorld, &end);
-    return iterateCellsAlongLine(start, end, layer, proc, userData);
+    return this->iterateCellsAlongLine(start, end, layer, proc, userData);
 }
+
 /**
- * Given two world-space points, call callback for each cell.
+ * Given two grid cells, call callback for each cell.
  * Uses Bresenham line algorithm from www.gamedev.net.
  */
 Int CellLineWalker::iterateCellsAlongLine(const ICoord2D& start,
@@ -47,10 +49,10 @@ Int CellLineWalker::iterateCellsAlongLine(const ICoord2D& start,
                                           PathfindLayerEnum layer,
                                           Pathfinder::CellAlongLineProc proc,
                                           void* userData) {
-    return visitCellsAlongLine(start,
-                               end,
-                               layer,
-                               [this, proc, userData](PathfindCell* from, PathfindCell* to, Int x, Int y) {
-                                   return (*proc)(&this->pathfinder, from, to, x, y, userData);
-                               });
+    return this->visitCellsAlongLine(start,
+                                     end,
+                                     layer,
+                                     [this, proc, userData](PathfindCell* from, PathfindCell* to, Int x, Int y) {
+                                         return (*proc)(&this->pathfinder, from, to, x, y, userData);
+                                     });
 }
