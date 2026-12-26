@@ -25,7 +25,7 @@ namespace etg {
 
     // A whole trigger set: its groups in the order the text prints them. A comment at the top level
     // belongs to the group of the item after it; comments at the end of the text are in triggers.
-    // The span of its Spanned<TriggerMap> is "etg 1".
+    // The span of its Spanned<TriggerMap> is its "etg N" line.
     struct TriggerMap {
         std::uint32_t formatVersion = etg::formatVersion;
         std::vector<std::variant<Spanned<Category>, Spanned<Comment>>> categories;
