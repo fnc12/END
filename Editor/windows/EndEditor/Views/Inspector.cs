@@ -88,6 +88,7 @@ public sealed class Inspector : StackPanel
         if (first.Owner.Length > 0 && editor.MapPlayers.All(p => p.Team != first.Owner)) owners.Add((first.Owner, first.Owner));
         Children.Add(Ui.Field("Owner", Ui.Choice(owners, sameOwner ? first.Owner : "", team => editor.Send(CommandText.Of("selection.owner", team)),
                                                  "inspector.owner")));
+        Children.Add(Ui.Field("For side", new ObjectForSideChoice(editor, objects)));
         Children.Add(Ui.Field("Name", Ui.CommitField(Shared("objectName")?.Value ?? "",
                                                      text => Set("objectName", Shared("objectName")?.Type == "unicode" ? "unicode" : "string", text),
                                                      "inspector.name")));

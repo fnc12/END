@@ -44,6 +44,10 @@ set(GAMEENGINE_SRC
     Include/Common/file.h
     Include/Common/FileSystem.h
     Include/Common/FramePacer.h
+    Include/Common/FramePacerSettings.h
+    Include/Common/FramePacerSettingsImpl.h
+    Include/Common/GameFramePacing.h
+    Include/Common/TickRatePreference.h
     Include/Common/FrameRateLimit.h
 #    Include/Common/FunctionLexicon.h
     Include/Common/GameAudio.h
@@ -143,6 +147,7 @@ set(GAMEENGINE_SRC
     Include/Common/TestMapAgentOrderParser.h
     Include/Common/HealthBarBand.h
     Include/Common/TestMapProjectileSighting.h
+    Include/Common/TestMapAIDifficulties.h
     Include/Common/TestMapAnimationReport.h
     Include/Common/TestMapAttackOrders.h
     Include/Common/TestMapBuildOrders.h
@@ -150,6 +155,8 @@ set(GAMEENGINE_SRC
     Include/Common/TestMapCanMakeName.h
     Include/Common/TestMapCellReport.h
     Include/Common/TestMapCrcTraceXfer.h
+    Include/Common/TestMapDeath.h
+    Include/Common/TestMapDeathLog.h
     Include/Common/TestMapFollowKey.h
     Include/Common/TestMapFrameCrcReport.h
     Include/Common/TestMapGameStarter.h
@@ -161,8 +168,11 @@ set(GAMEENGINE_SRC
     Include/Common/TestMapMusicScriptReport.h
     Include/Common/TestMapObjectListReport.h
     Include/Common/TestMapObjectReport.h
+    Include/Common/TestMapPlayerName.h
+    Include/Common/TestMapPlayerReport.h
     Include/Common/TestMapProjectileReport.h
     Include/Common/TestMapRallyPoint.h
+    Include/Common/TestMapResultReport.h
     Include/Common/TestMapRoadReport.h
     Include/Common/TestMapSaveLoadCheck.h
     Include/Common/TestMapSelectAndMoveOrders.h
@@ -198,6 +208,8 @@ set(GAMEENGINE_SRC
     Include/Common/DefaultResolutionChoice.h
     Include/Common/DisplayMode.h
     Include/Common/DisplayModeFilter.h
+    Include/Common/StartPositionSideRule.h
+    Include/Common/StartPositionTeam.h
     Include/Common/ResolutionSource.h
     Include/Common/EndVersionText.h
     Include/Common/BotRoomConfiguration.h
@@ -745,8 +757,14 @@ set(GAMEENGINE_SRC
     Include/GameNetwork/NetPacket.h
     Include/GameNetwork/NetPacketStructs.h
     Include/GameNetwork/NetworkDefs.h
+    Include/GameNetwork/GameStartSlotRules.h
+    Include/GameNetwork/LobbySlotRules.h
+    Include/GameNetwork/LobbySlots.h
+    Include/GameNetwork/LobbySlotsImpl.h
     Include/GameNetwork/LobbyTooltips.h
     Include/GameNetwork/NetworkInterface.h
+    Include/GameNetwork/PlayerTemplateIndexes.h
+    Include/GameNetwork/PlayerTemplateIndexesImpl.h
     Include/GameNetwork/networkutil.h
     Include/GameNetwork/RankPointValue.h
     Include/GameNetwork/Transport.h
@@ -773,10 +791,13 @@ set(GAMEENGINE_SRC
     Source/Common/Dict.cpp
     Source/Common/DiscreteCircle.cpp
     Source/Common/FramePacer.cpp
+    Source/Common/FramePacerSettingsImpl.cpp
     Source/Common/FrameRateLimit.cpp
 #    Source/Common/GameEngine.cpp
 #    Source/Common/GameLOD.cpp
 #    Source/Common/GameMain.cpp
+    Source/Common/GameFramePacing.cpp
+    Source/Common/TickRatePreference.cpp
     Source/Common/GameUtility.cpp
 #    Source/Common/GlobalData.cpp
     Source/Common/INI/DeathTypeFlagsParser.cpp
@@ -824,6 +845,8 @@ set(GAMEENGINE_SRC
     Source/Common/TerrainTextureSize.cpp
     Source/Common/DefaultResolutionChoice.cpp
     Source/Common/DisplayModeFilter.cpp
+    Source/Common/StartPositionSideRule.cpp
+    Source/Common/StartPositionTeam.cpp
     Source/Common/EndVersionText.cpp
     Source/Common/BotRoomConfiguration.cpp
     Source/Common/BotRoomName.cpp
@@ -849,6 +872,7 @@ set(GAMEENGINE_SRC
     Source/Common/TestMapAgentChannel.cpp
     Source/Common/TestMapAgentOrder.cpp
     Source/Common/TestMapAgentOrderParser.cpp
+    Source/Common/TestMapAIDifficulties.cpp
     Source/Common/TestMapAnimationReport.cpp
     Source/Common/TestMapAttackOrders.cpp
     Source/Common/TestMapBuildOrders.cpp
@@ -856,6 +880,7 @@ set(GAMEENGINE_SRC
     Source/Common/TestMapCanMakeName.cpp
     Source/Common/TestMapCellReport.cpp
     Source/Common/TestMapCrcTraceXfer.cpp
+    Source/Common/TestMapDeathLog.cpp
     Source/Common/TestMapFollowKey.cpp
     Source/Common/TestMapFrameCrcReport.cpp
     Source/Common/TestMapGameStarter.cpp
@@ -866,8 +891,11 @@ set(GAMEENGINE_SRC
     Source/Common/TestMapMusicScriptReport.cpp
     Source/Common/TestMapObjectListReport.cpp
     Source/Common/TestMapObjectReport.cpp
+    Source/Common/TestMapPlayerName.cpp
+    Source/Common/TestMapPlayerReport.cpp
     Source/Common/TestMapProjectileReport.cpp
     Source/Common/TestMapRallyPoint.cpp
+    Source/Common/TestMapResultReport.cpp
     Source/Common/TestMapRoadReport.cpp
     Source/Common/TestMapSaveLoadCheck.cpp
     Source/Common/TestMapSelectAndMoveOrders.cpp
@@ -1468,7 +1496,11 @@ set(GAMEENGINE_SRC
     Source/GameNetwork/Network.cpp
     Source/GameNetwork/NetworkUtil.cpp
     Source/GameNetwork/Transport.cpp
+    Source/GameNetwork/GameStartSlotRules.cpp
+    Source/GameNetwork/LobbySlotRules.cpp
+    Source/GameNetwork/LobbySlotsImpl.cpp
     Source/GameNetwork/LobbyTooltips.cpp
+    Source/GameNetwork/PlayerTemplateIndexesImpl.cpp
     Source/GameNetwork/udp.cpp
     Source/GameNetwork/User.cpp
     Source/Precompiled/PreRTS.cpp

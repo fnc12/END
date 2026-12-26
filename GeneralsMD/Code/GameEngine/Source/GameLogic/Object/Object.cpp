@@ -43,6 +43,7 @@
 #include "Common/Radar.h"
 #include "Common/SpecialPower.h"
 #include "Common/Team.h"
+#include "Common/TestMap.h"
 #include "Common/ThingFactory.h"
 #include "Common/ThingTemplate.h"
 #if RTS_GENERALS && RETAIL_COMPATIBLE_CRC
@@ -4344,8 +4345,12 @@ void Object::onDie(DamageInfo* damageInfo) {
     if (TheReplayTrace->isOn()) {
         TheReplayTrace->objectDied(*this, *damageInfo);
     }
+    // -testMapDeathLog: the death's line (Common/TestMap.h).
+    if (TestMap* testMap = TheGameEngine->getTestMap()) {
+        testMap->noteObjectDied(*this, *damageInfo);
+    }
 
-    checkAndDetonateBoobyTrap(nullptr);  // Already dying, so no need to handle death case of explosion
+    this->checkAndDetonateBoobyTrap(nullptr);  // Already dying, so no need to handle death case of explosion
 
 #if defined(RTS_DEBUG)
     DEBUG_ASSERTCRASH(m_hasDiedAlready == false,
@@ -4353,7 +4358,7 @@ void Object::onDie(DamageInfo* damageInfo) {
     m_hasDiedAlready = true;
 #endif
 
-    Bool selfInflicted = (damageInfo->in.m_sourceID == getID());
+    const Bool selfInflicted = damageInfo->in.m_sourceID == this->getID();
 
     // FIRST, call our die modules: those this death reaches (DieModuleDeathRule: a SWALLOWED death reaches only the
     // remains modules whose DeathTypes name it, and every bookkeeping module).

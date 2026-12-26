@@ -31,6 +31,8 @@
 #include "PreRTS.h"
 #include <array>
 #include <cstdio>
+#include <format>
+#include <iostream>
 #ifndef _WIN32
 #include <filesystem>  // std::filesystem for Linux directory operations
 #include "socket_compat.h"  // CreateDirectory stub for Linux
@@ -38,6 +40,8 @@
 #include "Common/file.h"
 #include "Lib/PathUtil.h"
 #include "Common/FramePacer.h"
+#include "Common/FramePacerSettingsImpl.h"
+#include "Common/GameFramePacing.h"
 #include "Common/GameEngine.h"
 #include "Common/GameState.h"
 #include "Common/GameStateFolders.h"
@@ -670,22 +674,19 @@ SaveCode GameState::loadGame(AvailableGameInfo gameInfo, LoadGamePurpose loadGam
         error = TRUE;
     }
 
-    // Re-evaluate the logic time scale after the engine reset (#334)
+    // Set the logic time scale again after the engine reset (#334)
     // TheGameEngine->reset() runs ScriptEngine::reset(), which restores the global render FPS limit
-    // (for example 30 -> 60) but leaves the logic time scale flag untouched. A Skirmish started with the
-    // game speed slider at the tick rate (30) has the scale disabled (30 < 30 is false), so after an
-    // in-game load the logic ran once per render frame at 60 FPS: double speed. Loading from the main
-    // menu was fine because clearGameData() re-evaluates the flag when leaving the previous game.
-    if (TheFramePacer != nullptr) {
-        const Int tickRate = TheFramePacer->getLogicTimeScaleFps();
-        const Int maxFPS = TheFramePacer->getFramesPerSecondLimit();
-        TheFramePacer->enableLogicTimeScale(tickRate < maxFPS);
-        fprintf(stderr,
-                "[SAVELOAD] Logic time scale re-evaluated after load: tick=%d Hz, render cap=%d FPS, scale=%s\n",
-                tickRate,
-                maxFPS,
-                (tickRate < maxFPS) ? "on" : "off");
-        fflush(stderr);
+    // (for example 30 -> 60) but leaves the logic time scale flag untouched (GameFramePacing::applyLoadedGame).
+    if (FramePacer* framePacer = TheFramePacer) {
+        FramePacerSettingsImpl framePacerSettings(*framePacer);
+        GameFramePacing gameFramePacing(framePacerSettings);
+        gameFramePacing.applyLoadedGame();
+        std::cerr << std::format(
+                         "[SAVELOAD] Logic time scale set after load: tick={} Hz, render cap={} FPS, scale={}\n",
+                         framePacer->getLogicTimeScaleFps(),
+                         framePacer->getFramesPerSecondLimit(),
+                         framePacer->isLogicTimeScaleEnabled() ? "on" : "off")
+                  << std::flush;
     }
 
     // check for error

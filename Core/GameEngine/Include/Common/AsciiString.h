@@ -46,6 +46,7 @@
 #pragma once
 
 #include <stdarg.h>
+#include <string_view>
 #include "Lib/BaseType.h"
 #include "Common/Debug.h"
 #include "Common/Errors.h"
@@ -76,283 +77,290 @@ class UnicodeString;
 	AsciiStrings are suitable for use as automatic, member, or static variables.
 */
 
-class AsciiString
-{
-private:
+class AsciiString {
+  private:
+    // Note, this is a Plain Old Data Structure... don't
+    // add a ctor/dtor, 'cuz they won't ever be called.
+    struct AsciiStringData {
+        unsigned short m_refCount;  // reference count
+        unsigned short m_numCharsAllocated;  // length of data allocated
+        // char m_stringdata[];
 
-	// Note, this is a Plain Old Data Structure... don't
-	// add a ctor/dtor, 'cuz they won't ever be called.
-	struct AsciiStringData
-	{
-		unsigned short	m_refCount;						// reference count
-		unsigned short	m_numCharsAllocated;  // length of data allocated
-		// char m_stringdata[];
+        char* peek() {
+            return (char*)(this + 1);
+        }
+    };
 
-		char* peek() { return (char*)(this+1); }
-	};
+#ifdef RTS_DEBUG
+    void validate() const;
+#else
+    void validate() const {}
+#endif
 
-	#ifdef RTS_DEBUG
-	void validate() const;
-	#else
-	void validate() const { }
-	#endif
+  protected:
+    AsciiStringData* m_data;  // pointer to ref counted string data
 
-protected:
-	AsciiStringData* m_data;   // pointer to ref counted string data
+    char* peek() const;
+    void releaseBuffer();
+    void ensureUniqueBufferOfSize(int numCharsNeeded, Bool preserveData, const char* strToCpy, const char* strToCat);
 
-	char* peek() const;
-	void releaseBuffer();
-	void ensureUniqueBufferOfSize(int numCharsNeeded, Bool preserveData, const char* strToCpy, const char* strToCat);
+  public:
+    typedef Char value_type;
+    typedef value_type* pointer;
+    typedef const value_type* const_pointer;
 
-public:
+    enum {
+        MAX_FORMAT_BUF_LEN = 2048,  ///< max total len of string created by format/format_va
+        MAX_LEN = 32767  ///< max total len of any AsciiString, in chars
+    };
 
-	typedef Char value_type;
-	typedef value_type* pointer;
-	typedef const value_type* const_pointer;
-
-	enum
-	{
-		MAX_FORMAT_BUF_LEN = 2048,		///< max total len of string created by format/format_va
-		MAX_LEN = 32767							///< max total len of any AsciiString, in chars
-	};
-
-
-	/**
+    /**
 		This is a convenient global used to indicate the empty
 		string, so we don't need to construct temporaries
 		for such a common thing.
 	*/
-	static const AsciiString TheEmptyString;
+    static const AsciiString TheEmptyString;
 
-	/**
+    /**
 		Default constructor -- construct a new, empty AsciiString.
 	*/
-	AsciiString();
-	/**
+    AsciiString();
+    /**
 		Copy constructor -- make this AsciiString identical to the
 		other AsciiString. (This is actually quite efficient, because
 		they will simply share the same string and increment the
 		refcount.)
 	*/
-	AsciiString(const AsciiString& stringSrc);
-	/**
+    AsciiString(const AsciiString& stringSrc);
+    /**
 		Constructor -- from a literal string. Constructs an AsciiString
 		with the given string. Note that a copy of the string is made;
 		the input ptr is not saved.
 		Note that this is no longer explicit, as the conversion is almost
 		always wanted, anyhow.
 	*/
-	AsciiString(const char* s);
+    AsciiString(const char* s);
 
-	/**
+    /**
 		Constructs an AsciiString with the given string and length.
 		The length must not be larger than the actual string length.
 	*/
-	AsciiString(const char* s, int len);
+    AsciiString(const char* s, int len);
 
-	/**
+    /**
 		Destructor. Not too exciting... clean up the works and such.
 	*/
-	~AsciiString();
+    ~AsciiString();
 
-	/**
+    /**
 		Return the length, in characters, of the string up to the first zero or null terminator.
 	*/
-	int getLength() const;
+    int getLength() const;
 
-	/**
+    /**
 		Return the number of bytes used by the string up to the first zero or null terminator.
 	*/
-	int getByteCount() const;
-	/**
+    int getByteCount() const;
+    /**
 		Return true iff the length of the string is zero. Equivalent
 		to (getLength() == 0) but slightly more efficient.
 	*/
-	Bool isEmpty() const;
-	/**
+    Bool isEmpty() const;
+    /**
 		Make the string empty. Equivalent to (str = "") but slightly more efficient.
 	*/
-	void clear();
+    void clear();
 
-	/**
+    /**
 		Return the character and the given (zero-based) index into the string.
 		No range checking is done (except in debug mode).
 	*/
-	char getCharAt(int index) const;
+    char getCharAt(int index) const;
 
-	// Requires a nonempty string.
-	char front() const;
-	char back() const;
+    // Requires a nonempty string.
+    char front() const;
+    char back() const;
 
-	/**
+    /**
 		Return a pointer to the (null-terminated) string. Note that this is
 		a const pointer: do NOT change this! It is imperative that it be
 		impossible (or at least, really difficuly) for someone to change our
 		private data, since it might be shared amongst other AsciiStrings.
 	*/
-	const char* str() const;
+    const char* str() const;
 
-	/**
+    /**
 		Makes sure there is room for a string of len+1 characters, and
 		returns a pointer to the string buffer.  This ensures that the
 		string buffer is NOT shared.  This is intended for the file reader,
 		that is reading new strings in from a file. jba.
 	*/
-	char* getBufferForRead(Int len);
+    char* getBufferForRead(Int len);
 
-	/**
+    /**
 		Replace the contents of self with the given string.
 		(This is actually quite efficient, because
 		they will simply share the same string and increment the
 		refcount.)
 	*/
-	void set(const AsciiString& stringSrc);
+    void set(const AsciiString& stringSrc);
 
-	/**
+    /**
 		Replace the contents of self with the given string.
 		Note that a copy of the string is made; the input ptr is not saved.
 	*/
-	void set(const char* s);
+    void set(const char* s);
 
-	/**
+    /**
 		Replace the contents of self with the given string and length.
 		Note that a copy of the string is made; the input ptr is not saved.
 		The length must not be larger than the actual string length.
 	*/
-	void set(const char* s, int len);
+    void set(const char* s, int len);
 
-	/**
+    /**
 		replace contents of self with the given string. Note the
 		nomenclature is translate rather than set; this is because
 		not all single-byte strings translate one-for-one into
 		UnicodeStrings, so some data manipulation may be necessary,
 		and the resulting strings may not be equivalent.
 	*/
-	void translate(const UnicodeString& stringSrc);
+    void translate(const UnicodeString& stringSrc);
 
-	/**
+    /**
 		Concatenate the given string onto self.
 	*/
-	void concat(const AsciiString& stringSrc);
-	/**
+    void concat(const AsciiString& stringSrc);
+    /**
 		Concatenate the given string onto self.
 	*/
-	void concat(const char* s);
-	/**
+    void concat(const char* s);
+    /**
 		Concatenate the given character onto self.
 	*/
-	void concat(const char c);
+    void concat(const char c);
 
-	/**
+    /**
 	  Remove leading and trailing whitespace from the string.
 	*/
-	void trim();
+    void trim();
 
-	/**
+    /**
 	  Remove trailing whitespace from the string.
 	*/
-	void trimEnd();
+    void trimEnd();
 
-	/**
+    /**
 	  Remove all consecutive occurrences of c from the end of the string.
 	*/
-	void trimEnd(const char c);
+    void trimEnd(const char c);
 
-	/**
+    /**
 	  Make the string lowercase
 	*/
-	void toLower();
+    void toLower();
 
-	/**
+    /**
 	  Make the string uppercase
 	*/
-	void toUpper();
+    void toUpper();
 
-	/**
+    /**
 		Remove the final character in the string. If the string is empty,
 		do nothing. (This is a rather dorky method, but used a lot in
 		text editing, thus its presence here.)
 	*/
-	void removeLastChar();
+    void removeLastChar();
 
-	/**
+    /**
 		Remove the final charCount characters in the string. If the string is empty,
 		do nothing.
 	*/
-	void truncateBy(const Int charCount);
+    void truncateBy(const Int charCount);
 
-	/**
+    /**
 		Truncate the string to a length of maxLength characters, not including null termination,
 		by removing from the end. If the string is empty or shorter than maxLength, do nothing.
 	*/
-	void truncateTo(const Int maxLength);
+    void truncateTo(const Int maxLength);
 
-	/**
+    /**
 		Analogous to sprintf() -- this formats a string according to the
 		given sprintf-style format string (and the variable argument list)
 		and stores the result in self.
 	*/
-	void format(AsciiString format, ...);
-	void format(const char* format, ...);
-	/**
+    void format(AsciiString format, ...);
+    void format(const char* format, ...);
+    /**
 		Identical to format(), but takes a va_list rather than
 		a variable argument list. (i.e., analogous to vsprintf.)
 	*/
-	void format_va(const AsciiString& format, va_list args);
-	void format_va(const char* format, va_list args);
+    void format_va(const AsciiString& format, va_list args);
+    void format_va(const char* format, va_list args);
 
-	/**
+    /**
 		Conceptually identical to strcmp().
 	*/
-	int compare(const AsciiString& stringSrc) const;
-	/**
+    int compare(const AsciiString& stringSrc) const;
+    /**
 		Conceptually identical to strcmp().
 	*/
-	int compare(const char* s) const;
-	/**
+    int compare(const char* s) const;
+    /**
 		Conceptually identical to _stricmp().
 	*/
-	int compareNoCase(const AsciiString& stringSrc) const;
-	/**
+    int compareNoCase(const AsciiString& stringSrc) const;
+    /**
 		Conceptually identical to _stricmp().
 	*/
-	int compareNoCase(const char* s) const;
+    int compareNoCase(const char* s) const;
+    // Like _stricmp() over text that need not be terminated: equal only for text of the same length,
+    // a shorter text that starts the other is less. Nothing is allocated.
+    int compareNoCase(std::string_view text) const;
 
-	/**
+    /**
 		Conceptually identical to strchr().
 	*/
-	const char* find(char c) const;
+    const char* find(char c) const;
 
-	/**
+    /**
 		Conceptually identical to strrchr().
 	*/
-	const char* reverseFind(char c) const;
+    const char* reverseFind(char c) const;
 
-	/**
+    /**
 		return true iff self starts with the given string.
 	*/
-	Bool startsWith(const char* p) const;
-	Bool startsWith(const AsciiString& stringSrc) const { return startsWith(stringSrc.str()); }
+    Bool startsWith(const char* p) const;
+    Bool startsWith(const AsciiString& stringSrc) const {
+        return startsWith(stringSrc.str());
+    }
 
-	/**
+    /**
 		return true iff self starts with the given string. (case insensitive)
 	*/
-	Bool startsWithNoCase(const char* p) const;
-	Bool startsWithNoCase(const AsciiString& stringSrc) const { return startsWithNoCase(stringSrc.str()); }
+    Bool startsWithNoCase(const char* p) const;
+    Bool startsWithNoCase(const AsciiString& stringSrc) const {
+        return startsWithNoCase(stringSrc.str());
+    }
 
-	/**
+    /**
 		return true iff self ends with the given string.
 	*/
-	Bool endsWith(const char* p) const;
-	Bool endsWith(const AsciiString& stringSrc) const { return endsWith(stringSrc.str()); }
+    Bool endsWith(const char* p) const;
+    Bool endsWith(const AsciiString& stringSrc) const {
+        return endsWith(stringSrc.str());
+    }
 
-	/**
+    /**
 		return true iff self ends with the given string. (case insensitive)
 	*/
-	Bool endsWithNoCase(const char* p) const;
-	Bool endsWithNoCase(const AsciiString& stringSrc) const { return endsWithNoCase(stringSrc.str()); }
+    Bool endsWithNoCase(const char* p) const;
+    Bool endsWithNoCase(const AsciiString& stringSrc) const {
+        return endsWithNoCase(stringSrc.str());
+    }
 
-	/**
+    /**
 		conceptually similar to strtok():
 
 		extract the next separators-delimited token from the front
@@ -360,256 +368,226 @@ public:
 		token was found. (note that this modifies 'this' as well, stripping
 		the token off!)
 	*/
-	Bool nextToken(AsciiString* token, const char* separators = nullptr);
+    Bool nextToken(AsciiString* token, const char* separators = nullptr);
 
-	/**
+    /**
 		return true iff the string is "NONE" (case-insensitive).
 		Hey, hokey, but we use it a ton.
 	*/
-	Bool isNone() const;
+    Bool isNone() const;
 
-	Bool isNotEmpty() const { return !isEmpty(); }
-	Bool isNotNone() const { return !isNone(); }
+    Bool isNotEmpty() const {
+        return !isEmpty();
+    }
+    Bool isNotNone() const {
+        return !isNone();
+    }
 
-//
-// You might think it would be a good idea to overload the * operator
-// to allow for an implicit conversion to an char*. This is
-// (in theory) a good idea, but in practice, there's lots of code
-// that assumes it should check text fields for null, which
-// is meaningless for us, since we never return a null ptr.
-//
-//	operator const char*() const { return str(); }
-//
+    //
+    // You might think it would be a good idea to overload the * operator
+    // to allow for an implicit conversion to an char*. This is
+    // (in theory) a good idea, but in practice, there's lots of code
+    // that assumes it should check text fields for null, which
+    // is meaningless for us, since we never return a null ptr.
+    //
+    //	operator const char*() const { return str(); }
+    //
 
-	AsciiString& operator=(const AsciiString& stringSrc);	///< the same as set()
-	AsciiString& operator=(const char* s);				///< the same as set()
+    AsciiString& operator=(const AsciiString& stringSrc);  ///< the same as set()
+    AsciiString& operator=(const char* s);  ///< the same as set()
 
-	void debugIgnoreLeaks();
-
+    void debugIgnoreLeaks();
 };
 
 // -----------------------------------------------------
-inline char* AsciiString::peek() const
-{
-	DEBUG_ASSERTCRASH(m_data, ("null string ptr"));
-	validate();
-	return m_data->peek();
+inline char* AsciiString::peek() const {
+    DEBUG_ASSERTCRASH(m_data, ("null string ptr"));
+    validate();
+    return m_data->peek();
 }
 
 // -----------------------------------------------------
-inline AsciiString::AsciiString() : m_data(0)
-{
-	validate();
+inline AsciiString::AsciiString() : m_data(0) {
+    validate();
 }
 
 // -----------------------------------------------------
-inline AsciiString::~AsciiString()
-{
-	validate();
-	releaseBuffer();
+inline AsciiString::~AsciiString() {
+    validate();
+    releaseBuffer();
 }
 
 // -----------------------------------------------------
-inline int AsciiString::getLength() const
-{
-	validate();
-	return m_data ? strlen(peek()) : 0;
+inline int AsciiString::getLength() const {
+    validate();
+    return m_data ? strlen(peek()) : 0;
 }
 
 // -----------------------------------------------------
-inline int AsciiString::getByteCount() const
-{
-	validate();
-	return m_data ? getLength() : 0;
+inline int AsciiString::getByteCount() const {
+    validate();
+    return m_data ? getLength() : 0;
 }
 
 // -----------------------------------------------------
-inline Bool AsciiString::isEmpty() const
-{
-	validate();
-	return m_data == nullptr || peek()[0] == 0;
+inline Bool AsciiString::isEmpty() const {
+    validate();
+    return m_data == nullptr || peek()[0] == 0;
 }
 
 // -----------------------------------------------------
-inline void AsciiString::clear()
-{
-	validate();
-	releaseBuffer();
-	validate();
+inline void AsciiString::clear() {
+    validate();
+    releaseBuffer();
+    validate();
 }
 
 // -----------------------------------------------------
-inline char AsciiString::getCharAt(int index) const
-{
-	DEBUG_ASSERTCRASH(index >= 0 && index < getLength(), ("bad index in getCharAt"));
-	validate();
-	return m_data ? peek()[index] : 0;
+inline char AsciiString::getCharAt(int index) const {
+    DEBUG_ASSERTCRASH(index >= 0 && index < getLength(), ("bad index in getCharAt"));
+    validate();
+    return m_data ? peek()[index] : 0;
 }
 
 // -----------------------------------------------------
-inline char AsciiString::front() const
-{
-	return getCharAt(0);
+inline char AsciiString::front() const {
+    return getCharAt(0);
 }
 
 // -----------------------------------------------------
-inline char AsciiString::back() const
-{
-	return getCharAt(getLength() - 1);
+inline char AsciiString::back() const {
+    return getCharAt(getLength() - 1);
 }
 
 // -----------------------------------------------------
-inline const char* AsciiString::str() const
-{
-	validate();
-	static const char TheNullChr = 0;
-	return m_data ? peek() : &TheNullChr;
+inline const char* AsciiString::str() const {
+    validate();
+    static const char TheNullChr = 0;
+    return m_data ? peek() : &TheNullChr;
 }
 
 // -----------------------------------------------------
-inline AsciiString& AsciiString::operator=(const AsciiString& stringSrc)
-{
-	validate();
-	set(stringSrc);
-	validate();
-	return *this;
+inline AsciiString& AsciiString::operator=(const AsciiString& stringSrc) {
+    validate();
+    set(stringSrc);
+    validate();
+    return *this;
 }
 
 // -----------------------------------------------------
-inline AsciiString& AsciiString::operator=(const char* s)
-{
-	validate();
-	set(s);
-	validate();
-	return *this;
+inline AsciiString& AsciiString::operator=(const char* s) {
+    validate();
+    set(s);
+    validate();
+    return *this;
 }
 
 // -----------------------------------------------------
-inline void AsciiString::concat(const AsciiString& stringSrc)
-{
-	validate();
-	concat(stringSrc.str());
-	validate();
+inline void AsciiString::concat(const AsciiString& stringSrc) {
+    validate();
+    concat(stringSrc.str());
+    validate();
 }
 
 // -----------------------------------------------------
-inline void AsciiString::concat(const char c)
-{
-	validate();
-	/// this can probably be made more efficient, if necessary
-	char tmp[2] = { c, 0 };
-	concat(tmp);
-	validate();
+inline void AsciiString::concat(const char c) {
+    validate();
+    /// this can probably be made more efficient, if necessary
+    char tmp[2] = {c, 0};
+    concat(tmp);
+    validate();
 }
 
 // -----------------------------------------------------
-inline int AsciiString::compare(const AsciiString& stringSrc) const
-{
-	validate();
-	return strcmp(this->str(), stringSrc.str());
+inline int AsciiString::compare(const AsciiString& stringSrc) const {
+    validate();
+    return strcmp(this->str(), stringSrc.str());
 }
 
 // -----------------------------------------------------
-inline int AsciiString::compare(const char* s) const
-{
-	validate();
-	return strcmp(this->str(), s);
+inline int AsciiString::compare(const char* s) const {
+    validate();
+    return strcmp(this->str(), s);
 }
 
 // -----------------------------------------------------
-inline int AsciiString::compareNoCase(const AsciiString& stringSrc) const
-{
-	validate();
-	return _stricmp(this->str(), stringSrc.str());
+inline int AsciiString::compareNoCase(const AsciiString& stringSrc) const {
+    validate();
+    return _stricmp(this->str(), stringSrc.str());
 }
 
 // -----------------------------------------------------
-inline int AsciiString::compareNoCase(const char* s) const
-{
-	validate();
-	return _stricmp(this->str(), s);
+inline int AsciiString::compareNoCase(const char* s) const {
+    validate();
+    return _stricmp(this->str(), s);
 }
 
 // -----------------------------------------------------
-inline const char* AsciiString::find(char c) const
-{
-	return strchr(this->str(), c);
+inline const char* AsciiString::find(char c) const {
+    return strchr(this->str(), c);
 }
 
 // -----------------------------------------------------
-inline const char* AsciiString::reverseFind(char c) const
-{
-	return strrchr(this->str(), c);
+inline const char* AsciiString::reverseFind(char c) const {
+    return strrchr(this->str(), c);
 }
 
 // -----------------------------------------------------
-inline Bool operator==(const AsciiString& s1, const AsciiString& s2)
-{
-	return strcmp(s1.str(), s2.str()) == 0;
+inline Bool operator==(const AsciiString& s1, const AsciiString& s2) {
+    return strcmp(s1.str(), s2.str()) == 0;
 }
 
 // -----------------------------------------------------
-inline Bool operator!=(const AsciiString& s1, const AsciiString& s2)
-{
-	return strcmp(s1.str(), s2.str()) != 0;
+inline Bool operator!=(const AsciiString& s1, const AsciiString& s2) {
+    return strcmp(s1.str(), s2.str()) != 0;
 }
 
 // -----------------------------------------------------
-inline Bool operator<(const AsciiString& s1, const AsciiString& s2)
-{
-	return strcmp(s1.str(), s2.str()) < 0;
+inline Bool operator<(const AsciiString& s1, const AsciiString& s2) {
+    return strcmp(s1.str(), s2.str()) < 0;
 }
 
 // -----------------------------------------------------
-inline Bool operator<=(const AsciiString& s1, const AsciiString& s2)
-{
-	return strcmp(s1.str(), s2.str()) <= 0;
+inline Bool operator<=(const AsciiString& s1, const AsciiString& s2) {
+    return strcmp(s1.str(), s2.str()) <= 0;
 }
 
 // -----------------------------------------------------
-inline Bool operator>(const AsciiString& s1, const AsciiString& s2)
-{
-	return strcmp(s1.str(), s2.str()) > 0;
+inline Bool operator>(const AsciiString& s1, const AsciiString& s2) {
+    return strcmp(s1.str(), s2.str()) > 0;
 }
 
 // -----------------------------------------------------
-inline Bool operator>=(const AsciiString& s1, const AsciiString& s2)
-{
-	return strcmp(s1.str(), s2.str()) >= 0;
+inline Bool operator>=(const AsciiString& s1, const AsciiString& s2) {
+    return strcmp(s1.str(), s2.str()) >= 0;
 }
 
 // -----------------------------------------------------
-inline Bool operator==(const AsciiString& s1, const char* s2)
-{
-	return strcmp(s1.str(), s2) == 0;
+inline Bool operator==(const AsciiString& s1, const char* s2) {
+    return strcmp(s1.str(), s2) == 0;
 }
 
 // -----------------------------------------------------
-inline Bool operator!=(const AsciiString& s1, const char* s2)
-{
-	return strcmp(s1.str(), s2) != 0;
+inline Bool operator!=(const AsciiString& s1, const char* s2) {
+    return strcmp(s1.str(), s2) != 0;
 }
 
 // -----------------------------------------------------
-inline Bool operator<(const AsciiString& s1, const char* s2)
-{
-	return strcmp(s1.str(), s2) < 0;
+inline Bool operator<(const AsciiString& s1, const char* s2) {
+    return strcmp(s1.str(), s2) < 0;
 }
 
 // -----------------------------------------------------
-inline Bool operator<=(const AsciiString& s1, const char* s2)
-{
-	return strcmp(s1.str(), s2) <= 0;
+inline Bool operator<=(const AsciiString& s1, const char* s2) {
+    return strcmp(s1.str(), s2) <= 0;
 }
 
 // -----------------------------------------------------
-inline Bool operator>(const AsciiString& s1, const char* s2)
-{
-	return strcmp(s1.str(), s2) > 0;
+inline Bool operator>(const AsciiString& s1, const char* s2) {
+    return strcmp(s1.str(), s2) > 0;
 }
 
 // -----------------------------------------------------
-inline Bool operator>=(const AsciiString& s1, const char* s2)
-{
-	return strcmp(s1.str(), s2) >= 0;
+inline Bool operator>=(const AsciiString& s1, const char* s2) {
+    return strcmp(s1.str(), s2) >= 0;
 }

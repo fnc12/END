@@ -1,6 +1,6 @@
 /*
 **	Command & Conquer Generals Zero Hour(tm)
-**	Copyright 2026 TheSuperHackers
+**	Copyright 2026 fnc12
 **
 **	This program is free software: you can redistribute it and/or modify
 **	it under the terms of the GNU General Public License as published by
@@ -18,19 +18,16 @@
 
 #include "Common/EndVersionText.h"
 
-std::string EndVersionText::text(std::string_view version, std::string_view shortHash, bool uncommittedChanges) const
-{
-	std::string result = "END ";
-	result.append(version.empty() ? std::string_view("0.0.0") : version);
-	if (!shortHash.empty())
-	{
-		result.append(" (");
-		if (uncommittedChanges)
-		{
-			result.push_back('~');
-		}
-		result.append(shortHash);
-		result.push_back(')');
-	}
-	return result;
+std::string EndVersionText::text(std::string_view version, std::string_view shortHash, bool uncommittedChanges) const {
+    std::string result = "END ";
+    result.append(version.empty() ? std::string_view("0.0.0") : version);
+    if (!shortHash.empty()) {
+        result.append(" (");
+        if (uncommittedChanges) {
+            result.push_back('~');
+        }
+        result.append(shortHash);
+        result.push_back(')');
+    }
+    return result;
 }

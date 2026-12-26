@@ -45,7 +45,14 @@
 #include "Common/PlayerTemplate.h"
 #include "GameNetwork/LANAPICallbacks.h"  // for acceptTrueColor, etc
 #include "GameClient/ChallengeGenerals.h"
+#include "GameNetwork/LANGameInfo.h"
+#include "GameNetwork/LobbySlotComboItems.h"
+#include "GameNetwork/LobbySlotRules.h"
+#include "GameNetwork/PlayerTemplateIndexesImpl.h"
+
+#include <algorithm>
 #include <cstdint>
+#include <vector>
 
 // -----------------------------------------------------------------------------
 
@@ -224,93 +231,64 @@ void PopulateColorComboBox(Int comboBox, GameWindow* comboArray[], GameInfo* myG
 
 // -----------------------------------------------------------------------------
 
-void PopulatePlayerTemplateComboBox(Int comboBox, GameWindow* comboArray[], GameInfo* myGame, Bool allowObservers) {
-    Int numPlayerTemplates = ThePlayerTemplateStore->getPlayerTemplateCount();
-    UnicodeString playerTemplateName;
-
+void PopulatePlayerTemplateComboBox(Int comboBox,
+                                    GameWindow* comboArray[],
+                                    GameInfo* myGame,
+                                    Bool allowObservers,
+                                    Bool selectsFirstItem) {
     GadgetComboBoxReset(comboArray[comboBox]);
 
-    MultiplayerColorDefinition* def = TheMultiplayerSettings->getColor(PLAYERTEMPLATE_RANDOM);
-    Int newIndex = GadgetComboBoxAddEntry(comboArray[comboBox], TheGameText->fetch("GUI:Random"), def->getColor());
-    GadgetComboBoxSetItemData(comboArray[comboBox], newIndex, (void*)PLAYERTEMPLATE_RANDOM);
-
-    std::set<AsciiString> seenSides;
-
-    for (Int c = 0; c < numPlayerTemplates; ++c) {
-        const PlayerTemplate* fac = ThePlayerTemplateStore->getNthPlayerTemplate(c);
-        if (!fac) {
-            continue;
+    const PlayerTemplateIndexesImpl playerTemplateIndexes(*ThePlayerTemplateStore);
+    const LobbySlotRules lobbySlotRules(myGame->getMapSlotRules(), playerTemplateIndexes);
+    const LobbySlotComboItems lobbySlotComboItems(*ThePlayerTemplateStore, TheChallengeGenerals, lobbySlotRules);
+    const MultiplayerColorDefinition* def = TheMultiplayerSettings->getColor(PLAYERTEMPLATE_RANDOM);
+    for (const Int playerTemplate: lobbySlotComboItems.playerTemplateItems(*myGame, comboBox, allowObservers)) {
+        Int newIndex = -1;
+        if (playerTemplate == PLAYERTEMPLATE_RANDOM) {
+            newIndex = GadgetComboBoxAddEntry(comboArray[comboBox], TheGameText->fetch("GUI:Random"), def->getColor());
+        } else if (playerTemplate == PLAYERTEMPLATE_OBSERVER) {
+            const MultiplayerColorDefinition* observerDef = TheMultiplayerSettings->getColor(PLAYERTEMPLATE_OBSERVER);
+            newIndex = GadgetComboBoxAddEntry(comboArray[comboBox],
+                                              TheGameText->fetch("GUI:Observer"),
+                                              observerDef->getColor());
+        } else {
+            AsciiString side;
+            side.format("SIDE:%s", ThePlayerTemplateStore->getNthPlayerTemplate(playerTemplate)->getSide().str());
+            newIndex = GadgetComboBoxAddEntry(comboArray[comboBox], TheGameText->fetch(side), def->getColor());
         }
-
-        if (fac->getStartingBuilding().isEmpty()) {
-            continue;
-        }
-
-        if (myGame->oldFactionsOnly() && !fac->isOldFaction()) {
-            continue;
-        }
-
-        // Prevent players from selecting the disabled Generals for use.
-        // This is also enforced at game loading (GameLogic.cpp and UserPreferences.cpp).
-        // GeneralsX @bugfix felipebraz 06/10/2026 Guard TheChallengeGenerals null-dereference and prevent FactionBossGeneral in multiplayer GUI dropdown
-        Bool disallowLockedGenerals = TRUE;
-        const GeneralPersona* general =
-            TheChallengeGenerals ? TheChallengeGenerals->getGeneralByTemplateName(fac->getName()) : nullptr;
-        Bool startsLocked = general ? !general->isStartingEnabled() : FALSE;
-        if (fac->getName().compareNoCase("FactionBossGeneral") == 0) {
-            startsLocked = TRUE;
-        }
-        if (disallowLockedGenerals && startsLocked) {
-            continue;
-        }
-
-        AsciiString side;
-        side.format("SIDE:%s", fac->getSide().str());
-        if (seenSides.find(side) != seenSides.end()) {
-            continue;
-        }
-
-        seenSides.insert(side);
-
-        newIndex = GadgetComboBoxAddEntry(comboArray[comboBox], TheGameText->fetch(side), def->getColor());
-        GadgetComboBoxSetItemData(comboArray[comboBox], newIndex, (void*)c);
+        GadgetComboBoxSetItemData(comboArray[comboBox], newIndex, (void*)(intptr_t)playerTemplate);
     }
-    seenSides.clear();
-
-    // disabling observers for Multiplayer test
-    if (allowObservers) {
-        def = TheMultiplayerSettings->getColor(PLAYERTEMPLATE_OBSERVER);
-        newIndex = GadgetComboBoxAddEntry(comboArray[comboBox], TheGameText->fetch("GUI:Observer"), def->getColor());
-        GadgetComboBoxSetItemData(comboArray[comboBox], newIndex, (void*)PLAYERTEMPLATE_OBSERVER);
+    if (selectsFirstItem) {
+        GadgetComboBoxSetSelectedPos(comboArray[comboBox], 0);
     }
-    GadgetComboBoxSetSelectedPos(comboArray[comboBox], 0);
 }
 
 // -----------------------------------------------------------------------------
 
-void PopulateTeamComboBox(Int comboBox, GameWindow* comboArray[], GameInfo* myGame, Bool isObserver) {
-    Int numTeams = MAX_SLOTS / 2;
-    UnicodeString teamName;
-
+void PopulateTeamComboBox(Int comboBox,
+                          GameWindow* comboArray[],
+                          GameInfo* myGame,
+                          Bool isObserver,
+                          Bool selectsFirstItem) {
     GadgetComboBoxReset(comboArray[comboBox]);
 
-    MultiplayerColorDefinition* def = TheMultiplayerSettings->getColor(PLAYERTEMPLATE_RANDOM);
-    Int newIndex = GadgetComboBoxAddEntry(comboArray[comboBox], TheGameText->fetch("Team:0"), def->getColor());
-    GadgetComboBoxSetItemData(comboArray[comboBox], newIndex, (void*)-1);
-
-    if (isObserver) {
+    const PlayerTemplateIndexesImpl playerTemplateIndexes(*ThePlayerTemplateStore);
+    const LobbySlotRules lobbySlotRules(myGame->getMapSlotRules(), playerTemplateIndexes);
+    const LobbySlotComboItems lobbySlotComboItems(*ThePlayerTemplateStore, TheChallengeGenerals, lobbySlotRules);
+    const MultiplayerColorDefinition* def = TheMultiplayerSettings->getColor(PLAYERTEMPLATE_RANDOM);
+    for (const Int teamNumber: lobbySlotComboItems.teamItems(comboBox)) {
+        if (isObserver && teamNumber != -1) {
+            break;
+        }
+        AsciiString teamLabel;
+        teamLabel.format("Team:%d", teamNumber + 1);
+        const Int newIndex =
+            GadgetComboBoxAddEntry(comboArray[comboBox], TheGameText->fetch(teamLabel), def->getColor());
+        GadgetComboBoxSetItemData(comboArray[comboBox], newIndex, (void*)(intptr_t)teamNumber);
+    }
+    if (selectsFirstItem) {
         GadgetComboBoxSetSelectedPos(comboArray[comboBox], 0);
-        return;
     }
-
-    for (Int c = 0; c < numTeams; ++c) {
-        AsciiString teamStr;
-        teamStr.format("Team:%d", c + 1);
-        teamName = TheGameText->fetch(teamStr.str());
-        newIndex = GadgetComboBoxAddEntry(comboArray[comboBox], teamName, def->getColor());
-        GadgetComboBoxSetItemData(comboArray[comboBox], newIndex, (void*)c);
-    }
-    GadgetComboBoxSetSelectedPos(comboArray[comboBox], 0);
 }
 
 // -----------------------------------------------------------------------------
@@ -384,10 +362,42 @@ void UpdateSlotList(GameInfo* myGame,
     }
 
     if (myGame) {
+        // The map's slot rules (GameNetwork/LobbySlotRules.h): the faction and team lists offer only what a slot's
+        // rules offer, what they lock is disabled, a hidden faction is not shown. A map without rules changes nothing.
+        const PlayerTemplateIndexesImpl playerTemplateIndexes(*ThePlayerTemplateStore);
+        const LobbySlotRules lobbySlotRules(myGame->getMapSlotRules(), playerTemplateIndexes);
+        const LobbySlotComboItems lobbySlotComboItems(*ThePlayerTemplateStore, TheChallengeGenerals, lobbySlotRules);
+        const Bool isLanGame = dynamic_cast<LANGameInfo*>(myGame) != nullptr;
+        const auto comboBoxItems = [](GameWindow* comboBox) {
+            std::vector<Int> items;
+            const Int length = GadgetComboBoxGetLength(comboBox);
+            for (Int index = 0; index < length; ++index) {
+                items.push_back((Int)(intptr_t)GadgetComboBoxGetItemData(comboBox, index));
+            }
+            return items;
+        };
+        // The lists of a map with rules, and the lists the rules of the map before left short (all the items they
+        // have are expected, fewer than expected), are filled again; any other list is as the lobby filled it.
+        const auto needsRefill = [&](const std::vector<Int>& items, const std::vector<Int>& expectedItems) -> Bool {
+            if (items == expectedItems) {
+                return FALSE;
+            }
+            if (lobbySlotRules.hasRules()) {
+                return TRUE;
+            }
+            return items.size() < expectedItems.size() &&
+                   std::all_of(
+                       items.begin(),
+                       items.end(),
+                       [&](Int item) {
+                           return std::find(expectedItems.begin(), expectedItems.end(), item) != expectedItems.end();
+                       });
+        };
+
         for (int i = 0; i < MAX_SLOTS; i++) {
             GameSlot* slot = myGame->getSlot(i);
 
-            // END @feature fnc12 13/12/2026 The row of a dedicated host (the END bot host, GameInfo::hasDedicatedHost)
+            // The row of a dedicated host (the END bot host, GameInfo::hasDedicatedHost)
             // is hidden: the host watches and is no player of the room. Shown again for any other game.
             const Bool hiddenRow = myGame->isDedicatedHostSlot(i);
             for (GameWindow* rowWindow: {comboPlayer[i], comboColor[i], comboPlayerTemplate[i], comboTeam[i]}) {
@@ -400,6 +410,22 @@ void UpdateSlotList(GameInfo* myGame,
                     buttonAccept[i]->winHide(TRUE);
                 }
                 continue;
+            }
+
+            if (comboPlayerTemplate[i] != nullptr) {
+                const std::vector<Int> items = comboBoxItems(comboPlayerTemplate[i]);
+                // Observers as the list had them; a list the rules left short gets them back as the LAN lobby gives
+                // them, to a slot that is no computer.
+                const Bool hadObservers = std::find(items.begin(), items.end(), PLAYERTEMPLATE_OBSERVER) != items.end();
+                const Bool allowObservers = hadObservers || (isLanGame && !slot->isAI());
+                if (needsRefill(items, lobbySlotComboItems.playerTemplateItems(*myGame, i, allowObservers))) {
+                    // Not selecting: the selection below takes the slot's own faction (a selection message of the
+                    // first item would change the slot).
+                    PopulatePlayerTemplateComboBox(i, comboPlayerTemplate, myGame, allowObservers, FALSE);
+                }
+            }
+            if (comboTeam[i] != nullptr && needsRefill(comboBoxItems(comboTeam[i]), lobbySlotComboItems.teamItems(i))) {
+                PopulateTeamComboBox(i, comboTeam, myGame, FALSE, FALSE);
             }
 
             // if i'm host, enable the controls for AI
@@ -490,7 +516,7 @@ void UpdateSlotList(GameInfo* myGame,
                     buttonAccept[i]->winHide(TRUE);
                 }
 
-                // GeneralsX @refactor fbraz3 25/08/2026 Support host migration and AI slot names
+                // Support host migration and AI slot names
                 GadgetComboBoxSetText(comboPlayer[i], slot->getName());
             }
             if (myGame->getLocalSlotNum() == i) {
@@ -544,6 +570,21 @@ void UpdateSlotList(GameInfo* myGame,
                         GadgetComboBoxSetSelectedPos(comboPlayerTemplate[i], idx, TRUE);
                         break;
                     }
+                }
+            }
+
+            if (lobbySlotRules.hasRules()) {
+                if (comboPlayer[i] != nullptr && lobbySlotRules.isControllerLocked(i)) {
+                    comboPlayer[i]->winEnable(FALSE);
+                }
+                if (comboPlayerTemplate[i] != nullptr && lobbySlotRules.isFactionHidden(i)) {
+                    comboPlayerTemplate[i]->winHide(TRUE);
+                }
+                // A computer the map's triggers drive: its difficulty, marked as the map's.
+                if (comboPlayer[i] != nullptr && slot->isAI() && lobbySlotRules.isMapControlled(i)) {
+                    UnicodeString mapComputerName = slot->getName();
+                    mapComputerName.concat(L" (map)");
+                    GadgetComboBoxSetText(comboPlayer[i], mapComputerName);
                 }
             }
         }

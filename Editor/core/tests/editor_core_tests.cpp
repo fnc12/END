@@ -1,6 +1,7 @@
 #include "editor_core.h"
 #include "end_editor/editor_core_c.h"
 #include "game_data.h"
+#include "storage.h"
 #include "temporary_folder.h"
 #include "test_commands.h"
 #include "test_big_writer.h"
@@ -58,6 +59,111 @@ TEST_CASE("Game folder scan errors") {
     CHECK_FALSE(scanGameData("/no/such/folder").error.empty());
     const TemporaryFolder temporaryFolder("empty");
     CHECK_FALSE(scanGameData(temporaryFolder.path()).error.empty());
+}
+
+TEST_CASE("makeStorage", "[sync_schema]") {
+    // A store an older editor wrote, before map_objects had side and hidden and map_editor had side_shown:
+    // sync_schema adds the columns with their defaults and keeps the rows (a NOT NULL column without a
+    // default cannot be added, and sqlite_orm would drop the table and make it again, empty).
+    TemporaryFolder temporaryFolder("old-store");
+    const auto path = (temporaryFolder.path() / "store.sqlite").string();
+    {
+        using namespace sqlite_orm;
+        auto oldStorage = make_storage(path,
+                                       make_table("map_objects",
+                                                  make_column("id", &MapObjectRow::id, primary_key()),
+                                                  make_column("template_name", &MapObjectRow::templateName),
+                                                  make_column("kind", &MapObjectRow::kind),
+                                                  make_column("x", &MapObjectRow::x),
+                                                  make_column("y", &MapObjectRow::y),
+                                                  make_column("z", &MapObjectRow::z),
+                                                  make_column("height", &MapObjectRow::height),
+                                                  make_column("angle", &MapObjectRow::angle),
+                                                  make_column("flags", &MapObjectRow::flags),
+                                                  make_column("model_id", &MapObjectRow::modelId),
+                                                  make_column("owner", &MapObjectRow::owner),
+                                                  make_column("color", &MapObjectRow::color),
+                                                  make_column("start", &MapObjectRow::start),
+                                                  make_column("scale", &MapObjectRow::scale),
+                                                  make_column("tint_r", &MapObjectRow::tintR),
+                                                  make_column("tint_g", &MapObjectRow::tintG),
+                                                  make_column("tint_b", &MapObjectRow::tintB)),
+                                       make_table("map_editor",
+                                                  make_column("id", &MapEditorRow::id, primary_key()),
+                                                  make_column("tool", &MapEditorRow::tool),
+                                                  make_column("template_name", &MapEditorRow::templateName),
+                                                  make_column("road_type", &MapEditorRow::roadType),
+                                                  make_column("team", &MapEditorRow::team),
+                                                  make_column("angle", &MapEditorRow::angle),
+                                                  make_column("picker", &MapEditorRow::picker),
+                                                  make_column("pending", &MapEditorRow::pending),
+                                                  make_column("pending_x", &MapEditorRow::pendingX),
+                                                  make_column("pending_y", &MapEditorRow::pendingY),
+                                                  make_column("road_start", &MapEditorRow::roadStart),
+                                                  make_column("road_x", &MapEditorRow::roadX),
+                                                  make_column("road_y", &MapEditorRow::roadY),
+                                                  make_column("gesture", &MapEditorRow::gesture),
+                                                  make_column("drag_dx", &MapEditorRow::dragX),
+                                                  make_column("drag_dy", &MapEditorRow::dragY),
+                                                  make_column("note", &MapEditorRow::note),
+                                                  make_column("note_kind", &MapEditorRow::noteKind),
+                                                  make_column("note_serial", &MapEditorRow::noteSerial),
+                                                  make_column("selection_revision", &MapEditorRow::selectionRevision),
+                                                  make_column("selection_count", &MapEditorRow::selectionCount),
+                                                  make_column("clipboard_count", &MapEditorRow::clipboardCount),
+                                                  make_column("polygons_shown", &MapEditorRow::polygonsShown),
+                                                  make_column("polygons_visible", &MapEditorRow::polygonsVisible),
+                                                  make_column("polygon_selected", &MapEditorRow::polygonSelected),
+                                                  make_column("polygon", &MapEditorRow::polygon),
+                                                  make_column("polygon_point", &MapEditorRow::polygonPoint),
+                                                  make_column("polygon_press_x", &MapEditorRow::polygonPressX),
+                                                  make_column("polygon_press_y", &MapEditorRow::polygonPressY),
+                                                  make_column("draft_count", &MapEditorRow::draftCount),
+                                                  make_column("water_areas_visible", &MapEditorRow::waterAreasVisible),
+                                                  make_column("water_mode", &MapEditorRow::waterMode),
+                                                  make_column("water_height", &MapEditorRow::waterHeight),
+                                                  make_column("brush_shape", &MapEditorRow::brushShape),
+                                                  make_column("brush_width", &MapEditorRow::brushWidth),
+                                                  make_column("brush_feather", &MapEditorRow::brushFeather),
+                                                  make_column("height_strength", &MapEditorRow::heightStrength),
+                                                  make_column("height_target", &MapEditorRow::heightTarget),
+                                                  make_column("smooth_rate", &MapEditorRow::smoothRate),
+                                                  make_column("smooth_radius", &MapEditorRow::smoothRadius),
+                                                  make_column("ramp_width", &MapEditorRow::rampWidth),
+                                                  make_column("ramp_active", &MapEditorRow::rampActive),
+                                                  make_column("ramp_x0", &MapEditorRow::rampX0),
+                                                  make_column("ramp_y0", &MapEditorRow::rampY0),
+                                                  make_column("ramp_x1", &MapEditorRow::rampX1),
+                                                  make_column("ramp_y1", &MapEditorRow::rampY1),
+                                                  make_column("texture", &MapEditorRow::texture),
+                                                  make_column("passability_mode", &MapEditorRow::passabilityMode),
+                                                  make_column("passability_shown", &MapEditorRow::passabilityShown),
+                                                  make_column("passability_visible", &MapEditorRow::passabilityVisible),
+                                                  make_column("revision", &MapEditorRow::revision)));
+        oldStorage.sync_schema();
+        MapObjectRow mapObjectRow;
+        mapObjectRow.id = 7;
+        mapObjectRow.templateName = "AmericaBarracks";
+        mapObjectRow.kind = "object";
+        oldStorage.replace(mapObjectRow);
+        MapEditorRow mapEditorRow;
+        mapEditorRow.tool = "select";
+        oldStorage.replace(mapEditorRow);
+    }
+
+    auto storage = makeStorage(path);
+    const auto results = storage.sync_schema();
+    CHECK(results.at("map_objects") == sqlite_orm::sync_schema_result::new_columns_added);
+    CHECK(results.at("map_editor") == sqlite_orm::sync_schema_result::new_columns_added);
+    const auto mapObjectRow = storage.get_pointer<MapObjectRow>(7);
+    REQUIRE(mapObjectRow != nullptr);
+    CHECK(mapObjectRow->templateName == "AmericaBarracks");
+    CHECK(mapObjectRow->side.empty());
+    CHECK_FALSE(mapObjectRow->hidden);
+    const auto mapEditorRow = storage.get_pointer<MapEditorRow>(1);
+    REQUIRE(mapEditorRow != nullptr);
+    CHECK(mapEditorRow->tool == "select");
+    CHECK(mapEditorRow->sideShown.empty());
 }
 
 TEST_CASE("EditorCore writes the store a client reads") {

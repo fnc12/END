@@ -2,6 +2,8 @@
 
 #include "Common/TestMap.h"
 
+#include <string>
+#include <string_view>
 #include <variant>
 #include <vector>
 
@@ -30,9 +32,22 @@ class TestMapMock final : public TestMap {
     };
 
     struct NoteStartPositionObjectCall {
-        const Team* team;
+        const Team* team = nullptr;
 
         bool operator==(const NoteStartPositionObjectCall&) const = default;
+    };
+
+    struct NoteStartingCameraCall {
+        std::string waypointName;
+
+        bool operator==(const NoteStartingCameraCall&) const = default;
+    };
+
+    struct NoteObjectDiedCall {
+        const Object* object = nullptr;
+        const DamageInfo* damageInfo = nullptr;
+
+        bool operator==(const NoteObjectDiedCall&) const = default;
     };
 
     using Call = std::variant<IsRequestedCall,
@@ -40,7 +55,9 @@ class TestMapMock final : public TestMap {
                               RunHeadlessCall,
                               StartQueuedCall,
                               UpdateOrdersCall,
-                              NoteStartPositionObjectCall>;
+                              NoteStartPositionObjectCall,
+                              NoteStartingCameraCall,
+                              NoteObjectDiedCall>;
 
     // The calls in the order they were made; the const methods (as the interface's) record too.
     mutable std::vector<Call> calls;
@@ -56,4 +73,6 @@ class TestMapMock final : public TestMap {
     void startQueued() override;
     void updateOrders() override;
     void noteStartPositionObject(const Team* team) override;
+    void noteStartingCamera(std::string_view waypointName) override;
+    void noteObjectDied(const Object& object, const DamageInfo& damageInfo) override;
 };

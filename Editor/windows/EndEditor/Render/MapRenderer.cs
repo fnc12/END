@@ -522,6 +522,7 @@ public sealed class MapRenderer : IViewRenderer
         var markers = new List<Instance>();
         foreach (var stored in Scene.Objects)
         {
+            if (stored.Hidden) continue;
             var item = Displayed(stored);
             if (DrawsModel(item))
             {
@@ -578,7 +579,7 @@ public sealed class MapRenderer : IViewRenderer
     }
 
     private bool IsShown(MapObjectItem item) =>
-        DrawsModel(item) ? ShowModels : ShowMarkers || (item.Kind == "model" && ShowModels);
+        !item.Hidden && (DrawsModel(item) ? ShowModels : ShowMarkers || (item.Kind == "model" && ShowModels));
 
     /// Where a ray enters an object's box (in its own space), null when it misses.
     private float? HitDistance(MapObjectItem item, (Vector3 Origin, Vector3 Direction) ray)
@@ -789,7 +790,7 @@ public sealed class MapRenderer : IViewRenderer
         context.IASetPrimitiveTopology(PrimitiveTopology.LineList);
         if (ShowMarkers && Scene.Links.Count > 0)
         {
-            var positions = Scene.Objects.ToDictionary(o => o.Id);
+            var positions = Scene.Objects.Where(o => !o.Hidden).ToDictionary(o => o.Id);
             var byKind = new Dictionary<string, List<Vector3>>();
             foreach (var link in Scene.Links)
             {
@@ -1128,7 +1129,7 @@ public sealed class MapRenderer : IViewRenderer
         var eye = Camera.Eye;
         foreach (var stored in Scene.Objects)
         {
-            if (stored.Start <= 0) continue;
+            if (stored.Start <= 0 || stored.Hidden) continue;
             var item = Displayed(stored);
             var top = item.Position + new Vector3(0, 0, 13);
             if (Camera.ViewPoint(top, size) is not { } point) continue;

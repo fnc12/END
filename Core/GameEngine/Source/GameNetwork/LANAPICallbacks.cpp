@@ -51,6 +51,8 @@
 #include "GameNetwork/GameSpy/ThreadUtils.h"
 #include "GameNetwork/OnlineRelay.h"
 #include "GameNetwork/LANAPICallbacks.h"
+#include "GameNetwork/LobbySlotRules.h"
+#include "GameNetwork/PlayerTemplateIndexesImpl.h"
 #include "GameNetwork/networkutil.h"
 
 LANAPI* TheLAN = nullptr;
@@ -245,7 +247,7 @@ void LANAPI::OnGameStart() {
             return;
         }
 
-        // END @feature fnc12 13/12/2026 Online, the game port is open and the map is here (transferred if need
+        // Online, the game port is open and the map is here (transferred if need
         // be): the match's game report for the server's statistics (the map without the map list's player count, the
         // computer players).
         if (TheOnlineRelay.isActive()) {
@@ -260,7 +262,7 @@ void LANAPI::OnGameStart() {
             TheOnlineRelay.reportGame(BotRoomName().mapTitle(mapName), m_currentGame->getMapCRC(), computerPlayers);
         }
 
-        // GeneralsX @bugfix felipebraz 07/11/2026 Keep portable map identity in m_currentGame for protocol integrity, use verified local path for loader pendingFile.
+        // Keep portable map identity in m_currentGame for protocol integrity, use verified local path for loader pendingFile.
         m_currentGame->startGame(0);
 
         // shutdown the top, but do not pop it off the stack
@@ -272,7 +274,7 @@ void LANAPI::OnGameStart() {
         GameMessage* msg = TheMessageStream->appendMessage(GameMessage::MSG_NEW_GAME);
         msg->appendIntegerArgument(GAME_LAN);
 
-        // TheWritableGlobalData->m_useFpsLimit = false; // GeneralsX @bugfix fbraz3 21/07/2026 Keep FPS limiter active in multiplayer to avoid rendering at uncapped 500+ FPS
+        // TheWritableGlobalData->m_useFpsLimit = false; // Keep FPS limiter active in multiplayer to avoid rendering at uncapped 500+ FPS
 
         // Set the seeds
         InitRandom(m_currentGame->getSeed());
@@ -352,6 +354,9 @@ void LANAPI::OnGameOptions(UnsignedInt playerIP, Int playerSlot, AsciiString opt
                 if (!slot) {
                     return;
                 }
+                // The map's slot rules: a player asks only for what they offer his slot (his lobby offers no more).
+                const PlayerTemplateIndexesImpl playerTemplateIndexes(*ThePlayerTemplateStore);
+                const LobbySlotRules lobbySlotRules(m_currentGame->getMapSlotRules(), playerTemplateIndexes);
 
                 if (key == "Color") {
                     if (val >= -1 && val < TheMultiplayerSettings->getNumColors() && val != slot->getColor() &&
@@ -375,7 +380,7 @@ void LANAPI::OnGameOptions(UnsignedInt playerIP, Int playerSlot, AsciiString opt
                     }
                 } else if (key == "PlayerTemplate") {
                     if (val >= PLAYERTEMPLATE_MIN && val < ThePlayerTemplateStore->getPlayerTemplateCount() &&
-                        val != slot->getPlayerTemplate()) {
+                        val != slot->getPlayerTemplate() && lobbySlotRules.allowsPlayerTemplate(playerSlot, val)) {
                         slot->setPlayerTemplate(val);
                         if (val == PLAYERTEMPLATE_OBSERVER) {
                             slot->setColor(-1);
@@ -389,7 +394,8 @@ void LANAPI::OnGameOptions(UnsignedInt playerIP, Int playerSlot, AsciiString opt
                     }
                 } else if (key == "StartPos" && slot->getPlayerTemplate() != PLAYERTEMPLATE_OBSERVER) {
 
-                    if (val >= -1 && val < MAX_SLOTS && val != slot->getStartPos()) {
+                    if (val >= -1 && val < MAX_SLOTS && val != slot->getStartPos() &&
+                        lobbySlotRules.allowsStartPosition(playerSlot, val)) {
                         Bool startPosAvailable = TRUE;
                         if (val != -1) {
                             for (Int i = 0; i < MAX_SLOTS; i++) {
@@ -410,7 +416,8 @@ void LANAPI::OnGameOptions(UnsignedInt playerIP, Int playerSlot, AsciiString opt
                     }
                 } else if (key == "Team") {
                     if (val >= -1 && val < MAX_SLOTS / 2 && val != slot->getTeamNumber() &&
-                        slot->getPlayerTemplate() != PLAYERTEMPLATE_OBSERVER) {
+                        slot->getPlayerTemplate() != PLAYERTEMPLATE_OBSERVER &&
+                        lobbySlotRules.allowsTeam(playerSlot, val)) {
                         slot->setTeamNumber(val);
                         change = true;
                         shouldUnaccept = true;
@@ -476,6 +483,8 @@ void LANAPI::OnPlayerJoin(Int slot, UnicodeString playerName) {
     if (AmIHost()) {
         // Someone New Joined.. lets reset the accepts
         m_currentGame->resetAccepted();
+        // The map's slot rules: the newcomer's faction and team are ones his slot offers.
+        m_currentGame->keepSlotsWithinMapSlotRules();
 
         // Send out the game options
         RequestGameOptions(GenerateGameOptionsString(), true);
@@ -508,7 +517,7 @@ void LANAPI::OnGameJoin(ReturnType ret, LANGameInfo* theGame) {
         UnicodeString title, body;
         title = TheGameText->fetch("LAN:JoinFailed");
         body = getErrorStringFromReturnType(ret);
-        // END @feature fnc12 17/12/2026 Why, in the log as well (the headless tests read it).
+        // Why, in the log as well (the headless tests read it).
         fprintf(stderr, "[LAN] could not join the game: return type %d\n", Int(ret));
         MessageBoxOk(title, body, nullptr);
     }

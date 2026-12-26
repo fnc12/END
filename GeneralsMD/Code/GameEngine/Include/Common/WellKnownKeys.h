@@ -48,9 +48,11 @@
 #include "Common/NameKeyGenerator.h"
 
 #ifdef INSTANTIATE_WELL_KNOWN_KEYS
-	#define DEFINE_KEY(NAME) 	extern const StaticNameKey TheKey_##NAME; const StaticNameKey TheKey_##NAME(#NAME);
+#define DEFINE_KEY(NAME)                                                                                               \
+    extern const StaticNameKey TheKey_##NAME;                                                                          \
+    const StaticNameKey TheKey_##NAME(#NAME);
 #else
-	#define DEFINE_KEY(NAME) 	extern const StaticNameKey TheKey_##NAME;
+#define DEFINE_KEY(NAME) extern const StaticNameKey TheKey_##NAME;
 #endif
 
 // ---------------------------------------------------------------------------------------
@@ -147,7 +149,6 @@ DEFINE_KEY(teamUnitMinCount3)
 	Usage: Maximum number of units of type 3 to build.
 */
 DEFINE_KEY(teamUnitMaxCount3)
-
 
 /**
 	Which: Team
@@ -440,9 +441,6 @@ DEFINE_KEY(teamExecutesActionsOnCreate)
 */
 DEFINE_KEY(teamGenericScriptHook)
 
-
-
-
 // ---------------------------------------------------------------------------------------
 // well-known keys in MapObject dicts.
 // ---------------------------------------------------------------------------------------
@@ -524,14 +522,12 @@ DEFINE_KEY(waypointPathLabel2)
 */
 DEFINE_KEY(waypointPathLabel3)
 
-
 /**
 	Which: MapObject Properties
 	Type: Bool
 	Usage: If object is a waypoint, bi-directional flag.
 */
 DEFINE_KEY(waypointPathBiDirectional)
-
 
 /**
 	Which: MapObject Properties
@@ -581,6 +577,14 @@ DEFINE_KEY(objectIndestructible)
 	Usage: Can the AI sell this object for some loot
 */
 DEFINE_KEY(objectUnsellable)
+
+/**
+	Which: MapObject Properties
+	Type: AsciiString
+	Usage: An object owned by a start position ("teamStart<N>") is created only for a player of this side
+	(PlayerTemplate Side, e.g. America); empty or missing: for every side (Common/StartPositionSideRule.h)
+*/
+DEFINE_KEY(objectForSide)
 
 /**
 	Which: MapObject Properties
@@ -658,7 +662,6 @@ DEFINE_KEY(objectVeterancy)
 	Usage: 0 map default, 1 daytime, 2 nighttime
 */
 DEFINE_KEY(objectTime)
-
 
 /**
 	Which: MapObject Properties
@@ -785,8 +788,6 @@ DEFINE_KEY(objectSoundAmbientMaxRange)
 */
 DEFINE_KEY(objectSoundAmbientPriority)
 
-
-
 // ---------------------------------------------------------------------------------------
 // well-known keys in Player dicts.
 // ---------------------------------------------------------------------------------------
@@ -901,7 +902,6 @@ DEFINE_KEY(playerIsPreorder)
 DEFINE_KEY(weather)
 DEFINE_KEY(mapName)
 DEFINE_KEY(compression)
-
 
 // ---------------------------------------------------------------------------------------
 // well-known Waypoints.

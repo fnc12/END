@@ -238,7 +238,7 @@ namespace end_editor::commands {
             return Command{SaveMapAs{std::string(name), arguments[1] == "replace"}};
         }
 
-        // The editor's commands: map.*, edit.*, placement.*, selection.*, waypoint.link, note.clear.
+        // The editor's commands: map.*, edit.*, placement.*, selection.*, waypoint.link, note.clear, view.side.
         Parsed parseEdit(std::string_view name, const CommandArguments& arguments) {
             std::optional<Point> at;
             if (name == "map.place") {
@@ -380,6 +380,9 @@ namespace end_editor::commands {
             }
             if (name == "waypoint.link") {
                 return edit(LinkWaypoints{});
+            }
+            if (name == "view.side") {
+                return edit(ShowSide{std::string(arguments[0])});
             }
             if (name == "selection.property") {
                 return parseProperty(name, arguments);
@@ -750,6 +753,10 @@ namespace end_editor::commands {
                                      [](const ClearNote&) {
                                          return false;
                                      },
+                                     [](const ShowSide&) {
+                                         // The view's filter, like the polygon triggers' layer.
+                                         return false;
+                                     },
                                      [](const auto&) {
                                          return true;
                                      }},
@@ -927,7 +934,7 @@ namespace end_editor::commands {
             return Command{std::get<TriggerEdit>(std::move(parsed))};
         }
         if (startsWith(name, "map.") || startsWith(name, "edit.") || startsWith(name, "selection.") ||
-            startsWith(name, "placement.") || name == "waypoint.link" || name == "note.clear") {
+            startsWith(name, "placement.") || name == "waypoint.link" || name == "note.clear" || name == "view.side") {
             return parseEdit(name, arguments);
         }
         return fail("error:unknown_command");

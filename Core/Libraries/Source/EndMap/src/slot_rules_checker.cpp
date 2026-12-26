@@ -105,6 +105,12 @@ namespace end_map {
         if (!humanCanPlay) {
             return "map_slots: no slot a human may take";
         }
+        // The lobbies seat the local player of a skirmish and the host of a network game in slot 0.
+        const auto& firstSlotController = mapContent.mapSlots.front().controller;
+        if (firstSlotController != SlotRuleValues::humanController &&
+            firstSlotController != SlotRuleValues::anyController) {
+            return "map_slots: slot 0 is the host's, so a human must be able to take it";
+        }
         // A list of one number (no separator) is the only start position the slot may take.
         const auto isOneNumber = [](std::string_view numbers) {
             return !numbers.empty() && numbers != SlotRuleValues::noStartPosition &&

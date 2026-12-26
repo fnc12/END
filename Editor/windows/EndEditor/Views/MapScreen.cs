@@ -39,6 +39,7 @@ public sealed class MapScreen : Grid
     private readonly ScrollViewer inspectorScroll;
     private readonly CheckBox showPolygons, showPassability;
     private readonly StackPanel polygonsHelp, passabilityHelp;
+    private readonly MapSideFilter sideFilter;
     private bool showingPolygons, showingPassability;
     private int polygonTermCount = -1;
     private Dictionary<string, EditorTerm>? passabilityTerms;
@@ -132,7 +133,9 @@ public sealed class MapScreen : Grid
                 editor.Send("terrain.passability_overlay\t" + (on ? "1" : "0"));
         }, "map.showPassability").Tip("The impassable cells in red: what the game's pathfinder reads");
         passabilityHelp = new StackPanel { Orientation = Orientation.Horizontal };
-        var checks = Ui.Row(showModels, showMarkers, showWater, showPassability, passabilityHelp, showPolygons, polygonsHelp);
+        sideFilter = new MapSideFilter(editor);
+        var checks = Ui.Row(showModels, showMarkers, showWater, showPassability, passabilityHelp, showPolygons, polygonsHelp,
+                            sideFilter);
         DockPanel.SetDock(checks, Dock.Left);
         togglePanel.Children.Add(checks);
         modelProgress = new ProgressBar { Width = 100, Height = 10, Margin = new Thickness(8, 0, 4, 0), Visibility = Visibility.Collapsed };
@@ -275,6 +278,7 @@ public sealed class MapScreen : Grid
             ShowPane();
             Inspector.Refresh(changes);
         }
+        sideFilter.Refresh(changes);
         if ((changes & (Changes.Editor | Changes.Map | Changes.Properties)) != 0)
         {
             showingPassability = true;

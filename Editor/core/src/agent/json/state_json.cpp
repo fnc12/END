@@ -108,6 +108,7 @@ namespace end_editor::agent {
         json["passability_mode"] = mapEditorState.passabilityMode;
         json["passability_shown"] = mapEditorState.passabilityShown;
         json["passability_visible"] = mapEditorState.passabilityVisible;
+        json["side_shown"] = mapEditorState.sideShown;
     }
 
     void from_json(const Json& json, MapEditorState& mapEditorState) {
@@ -146,6 +147,7 @@ namespace end_editor::agent {
         json.at("passability_mode").get_to(mapEditorState.passabilityMode);
         json.at("passability_shown").get_to(mapEditorState.passabilityShown);
         json.at("passability_visible").get_to(mapEditorState.passabilityVisible);
+        json.at("side_shown").get_to(mapEditorState.sideShown);
     }
 
     void to_json(Json& json, const ModelState& modelState) {

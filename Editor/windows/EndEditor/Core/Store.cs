@@ -69,9 +69,11 @@ public sealed record ObjectsData(List<ObjectItem> Objects, Dictionary<string, st
 
 public sealed record MapListItem(long Id, string Path, string Name, string Source);
 
-/// A placed object (map_objects). Kind: "model", "marker", "waypoint", "road", "bridge".
+/// A placed object (map_objects). Kind: "model", "marker", "waypoint", "road", "bridge". Side: the side it is for
+/// (objectForSide, "" every side); Hidden: the view's side filter (view.side) hides it, so it is neither drawn nor picked.
 public sealed record MapObjectItem(long Id, string TemplateName, string Kind, Vector3 Position, float Height, float Angle,
-                                   int Flags, long ModelId, string Owner, uint Color, int Start, float Scale, Vector3 Tint)
+                                   int Flags, long ModelId, string Owner, uint Color, int Start, float Scale, Vector3 Tint,
+                                   string Side = "", bool Hidden = false)
 {
     public MapObjectItem At(Vector3 position) => this with { Position = position };
 }
@@ -148,13 +150,14 @@ public record struct MapEditState(long ObjectRevision, int UndoCount, int RedoCo
 /// The map_editor row: tool, template, owner, angle, picker, waiting points, note (map_editor.h); Texture: the
 /// Terrain.ini texture Paint and Fill use; PassabilityMode: what the Passability brush paints ("passable" |
 /// "impassable"); PassabilityShown: the overlay switched on (terrain.passability_overlay); PassabilityVisible: the
-/// overlay is drawn (switched on, or the Passability brush is the tool).
+/// overlay is drawn (switched on, or the Passability brush is the tool); SideShown: the side whose objects the view
+/// shows, "" every side (view.side).
 public record struct MapEditorState(string Tool, string TemplateName, string RoadType, string Team, double Angle,
                                     bool Picker, Vector2? Pending, Vector2? RoadStart, string Note, string NoteKind,
                                     long NoteSerial, long SelectionRevision, int SelectionCount, int ClipboardCount,
                                     long Revision, HeightToolSettings? Heights = null, string Texture = "",
                                     string PassabilityMode = "impassable", bool PassabilityShown = false,
-                                    bool PassabilityVisible = false)
+                                    bool PassabilityVisible = false, string SideShown = "")
 {
     /// The tools of the Textures segment, WorldBuilder's texture panel: paint, fill, eyedropper, blend (its Tile and Big
     /// Tile, Flood Fill, Eyedropper and Auto Edge Out tools), cliff_texture (Flood Fill's cliff mode) and passability
@@ -541,11 +544,12 @@ public sealed partial class StoreReader : IDisposable
         var result = new List<MapObjectItem>();
         Rows("""
              SELECT id, template_name, kind, x, y, z, angle, flags, model_id, owner, color, height, start, scale, tint_r,
-                    tint_g, tint_b FROM map_objects ORDER BY id
+                    tint_g, tint_b, side, hidden FROM map_objects ORDER BY id
              """,
              r => result.Add(new MapObjectItem(r.GetInt64(0), Text(r, 1), Text(r, 2), new Vector3(F(r, 3), F(r, 4), F(r, 5)),
                                                F(r, 11), F(r, 6), r.GetInt32(7), r.GetInt64(8), Text(r, 9), Rgb(r, 10),
-                                               r.GetInt32(12), F(r, 13), new Vector3(F(r, 14), F(r, 15), F(r, 16)))));
+                                               r.GetInt32(12), F(r, 13), new Vector3(F(r, 14), F(r, 15), F(r, 16)),
+                                               Text(r, 17), r.GetInt32(18) != 0)));
         return result;
     }
 
@@ -565,7 +569,7 @@ public sealed partial class StoreReader : IDisposable
                     road_y, gesture, drag_dx, drag_dy, note, note_kind, note_serial, selection_revision, selection_count,
                     clipboard_count, revision, brush_shape, brush_width, brush_feather, height_strength, height_target,
                     smooth_rate, smooth_radius, ramp_width, ramp_active, ramp_x0, ramp_y0, ramp_x1, ramp_y1, texture,
-                    passability_mode, passability_shown, passability_visible
+                    passability_mode, passability_shown, passability_visible, side_shown
              FROM map_editor WHERE id = 1
              """, r =>
         {
@@ -578,7 +582,7 @@ public sealed partial class StoreReader : IDisposable
             var state = new MapEditorState(Text(r, 0), Text(r, 1), Text(r, 2), Text(r, 3), r.GetDouble(4), r.GetInt32(5) != 0,
                                            Point(6, 7), Point(9, 10), Text(r, 15), Text(r, 16), r.GetInt64(17),
                                            r.GetInt64(18), r.GetInt32(19), r.GetInt32(20), r.GetInt64(21), heights, Text(r, 35),
-                                           Text(r, 36), r.GetInt32(37) != 0, r.GetInt32(38) != 0);
+                                           Text(r, 36), r.GetInt32(37) != 0, r.GetInt32(38) != 0, Text(r, 39));
             result = (state, new MapGesture(Text(r, 12), new Vector2(F(r, 13), F(r, 14))));
         });
         return result;

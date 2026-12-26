@@ -58,6 +58,9 @@
 #include "Common/MultiplayerSettings.h"
 #include "GameClient/GameText.h"
 #include "GameNetwork/GUIUtil.h"
+#include "GameNetwork/LobbySlotRules.h"
+#include "GameNetwork/LobbySlotsImpl.h"
+#include "GameNetwork/PlayerTemplateIndexesImpl.h"
 
 #include <array>
 
@@ -79,7 +82,6 @@ static NameKeyType comboBoxPlayerID[MAX_SLOTS] = {NAMEKEY_INVALID,
                                                   NAMEKEY_INVALID,
                                                   NAMEKEY_INVALID};
 
-// END @refactor fnc12 07/12/2026 std::array instead of a C array.
 static std::array<NameKeyType, MAX_SLOTS> buttonAcceptID = {NAMEKEY_INVALID,
                                                             NAMEKEY_INVALID,
                                                             NAMEKEY_INVALID,
@@ -151,7 +153,6 @@ static GameWindow* checkboxLimitSuperweapons = nullptr;
 static GameWindow* comboBoxStartingCash = nullptr;
 static GameWindow* windowMap = nullptr;
 
-// END @refactor fnc12 09/12/2026 Style: value-initialized, no 0 for pointers.
 static GameWindow* comboBoxPlayer[MAX_SLOTS] = {};
 static GameWindow* buttonAccept[MAX_SLOTS] = {0};
 
@@ -170,16 +171,20 @@ GameWindow* listboxChatWindowLanGame = nullptr;
 NameKeyType listboxChatWindowLanGameID = NAMEKEY_INVALID;
 WindowLayout* mapSelectLayout = nullptr;
 
-static Int getNextSelectablePlayer(Int start) {
+// The next player from start without a start position that may take startPosition (the map's slot rules).
+static Int getNextSelectablePlayer(Int start, Int startPosition) {
     LANGameInfo* game = TheLAN->GetMyGame();
     if (!game->amIHost()) {
         return -1;
     }
+    const PlayerTemplateIndexesImpl playerTemplateIndexes(*ThePlayerTemplateStore);
+    const LobbySlotRules lobbySlotRules(game->getMapSlotRules(), playerTemplateIndexes);
     for (Int j = start; j < MAX_SLOTS; ++j) {
         LANGameSlot* slot = game->getLANSlot(j);
         if (slot && slot->getStartPos() == -1 &&
             ((j == game->getLocalSlotNum() && game->getConstSlot(j)->getPlayerTemplate() != PLAYERTEMPLATE_OBSERVER) ||
-             slot->isAI())) {
+             slot->isAI()) &&
+            lobbySlotRules.allowsStartPosition(j, startPosition)) {
             return j;
         }
     }
@@ -267,9 +272,31 @@ void StartPressed() {
         }
     }
 
+    // The map's slot rules: the setup must keep them, and a slot that starts at none takes none of the map's start
+    // positions.
+    const PlayerTemplateIndexesImpl playerTemplateIndexes(*ThePlayerTemplateStore);
+    const LobbySlotRules lobbySlotRules(myGame->getMapSlotRules(), playerTemplateIndexes);
+    const LobbySlotsImpl lobbySlots(*myGame);
+    if (const std::optional<std::string> slotRulesProblem = lobbySlotRules.findSetupProblem(lobbySlots)) {
+        if (TheLAN->AmIHost()) {
+            UnicodeString text;
+            text.translate(AsciiString(slotRulesProblem->c_str()));
+            TheLAN->OnChat(L"SYSTEM", TheLAN->GetLocalIP(), text, LANAPI::LANCHAT_SYSTEM);
+        }
+        return;
+    }
+    Int numStartPositionUsers = numUsers;
+    for (i = 0; i < MAX_SLOTS; ++i) {
+        GameSlot* slot = myGame->getSlot(i);
+        if (slot && slot->isOccupied() && slot->getPlayerTemplate() != PLAYERTEMPLATE_OBSERVER &&
+            !lobbySlotRules.takesStartPosition(i)) {
+            --numStartPositionUsers;
+        }
+    }
+
     // Check for too many players
     const MapMetaData* md = TheMapCache->findMap(myGame->getMap());
-    if (!md || md->m_numPlayers < numUsers) {
+    if (!md || md->m_numPlayers < numStartPositionUsers) {
         if (TheLAN->AmIHost()) {
             UnicodeString text;
             text.format(TheGameText->fetch("LAN:TooManyPlayers"), (md) ? md->m_numPlayers : 0);
@@ -383,7 +410,7 @@ void StartPressed() {
 }
 
 void LANEnableStartButton(Bool enabled) {
-    // END @bugfix fnc12 07/12/2026 The lobby code calls this (LANGameInfo::resetAccepted) also when the menu has no
+    // The lobby code calls this (LANGameInfo::resetAccepted) also when the menu has no
     // windows: a headless LAN game (-lanTest, Common/LanTest.h).
     if (buttonStart == nullptr || buttonSelectMap == nullptr) {
         return;
@@ -504,8 +531,11 @@ static void handleStartPositionSelection(Int player, int startPos) {
         }
 
         if (!skip) {
-            Bool isAvailable = TRUE;
-            for (Int i = 0; i < MAX_SLOTS; ++i) {
+            // The map's slot rules may not offer the slot this position.
+            const PlayerTemplateIndexesImpl playerTemplateIndexes(*ThePlayerTemplateStore);
+            const LobbySlotRules lobbySlotRules(myGame->getMapSlotRules(), playerTemplateIndexes);
+            Bool isAvailable = lobbySlotRules.allowsStartPosition(player, startPos);
+            for (Int i = 0; i < MAX_SLOTS && isAvailable; ++i) {
                 if (i != player && myGame->getSlot(i)->getStartPos() == startPos) {
                     isAvailable = FALSE;
                     break;
@@ -635,7 +665,7 @@ void lanUpdateSlotList() {
 //-------------------------------------------------------------------------------------------------
 /** Initialize the Gadgets Options Menu */
 //-------------------------------------------------------------------------------------------------
-// END @bugfix fnc12 09/12/2026 Player names of 20 letters (LANAPI.h) lost their last letters in EA's Players
+// Player names of 20 letters (LANAPI.h) lost their last letters in EA's Players
 // column (a 20-letter Russian name in the check). The column takes a ninth more width from the Army column, which
 // keeps room for the longest faction name (Russian "China Tank General", 26 letters); Color keeps its width and moves along.
 static void widenPlayerColumn() {
@@ -858,7 +888,7 @@ void LanGameOptionsMenuInit(WindowLayout* layout, void* userData) {
         game->setMap(pref.getPreferredMap());
         game->setStartingCash(pref.getStartingCash());
         game->setSuperweaponRestriction(pref.getSuperweaponRestricted() ? 1 : 0);
-        // GeneralsX @bugfix felipebraz 06/11/2026 Use findMap to handle mixed/normalized path separators on macOS/Linux (Issue #372).
+        // Use findMap to handle mixed/normalized path separators on macOS/Linux (Issue #372).
         const MapMetaData* md = TheMapCache ? TheMapCache->findMap(pref.getPreferredMap()) : nullptr;
         if (md != nullptr) {
             TheLAN->GetMyGame()->getSlot(0)->setMapAvailability(true);
@@ -1141,6 +1171,13 @@ LanGameOptionsMenuSystem(GameWindow* window, UnsignedInt msg, WindowMsgData mDat
                         // Get
                         Int pos = -1;
                         GadgetComboBoxGetSelectedPos(comboBoxPlayer[i], &pos);
+                        // A state the map's slot rules do not offer the slot: the list goes back to the slot's own.
+                        const PlayerTemplateIndexesImpl playerTemplateIndexes(*ThePlayerTemplateStore);
+                        const LobbySlotRules lobbySlotRules(myGame->getMapSlotRules(), playerTemplateIndexes);
+                        if (pos >= 0 && pos != SLOT_PLAYER && !lobbySlotRules.allowsState(i, SlotState(pos))) {
+                            lanUpdateSlotList();
+                            break;
+                        }
                         if (pos != SLOT_PLAYER && pos >= 0) {
                             if (myGame->getLANSlot(i)->getState() == SLOT_PLAYER) {
                                 UnicodeString name = myGame->getPlayerName(i);
@@ -1157,6 +1194,7 @@ LanGameOptionsMenuSystem(GameWindow* window, UnsignedInt msg, WindowMsgData mDat
                                 if (wasAI ^ isAI) {
                                     PopulatePlayerTemplateComboBox(i, comboBoxPlayerTemplate, myGame, wasAI);
                                 }
+                                myGame->keepSlotsWithinMapSlotRules();
                                 if (!s_isIniting) {
                                     TheLAN->RequestGameOptions(GenerateGameOptionsString(), true);
                                     lanUpdateSlotList();
@@ -1243,7 +1281,7 @@ LanGameOptionsMenuSystem(GameWindow* window, UnsignedInt msg, WindowMsgData mDat
                             if (playerIdxInPos == game->getLocalSlotNum() ||
                                 (game->amIHost() && slot && slot->isAI())) {
                                 // it's one of my type.  Try to change it.
-                                Int nextPlayer = getNextSelectablePlayer(playerIdxInPos + 1);
+                                Int nextPlayer = getNextSelectablePlayer(playerIdxInPos + 1, i);
                                 handleStartPositionSelection(playerIdxInPos, -1);
                                 if (nextPlayer >= 0) {
                                     handleStartPositionSelection(nextPlayer, i);
@@ -1251,7 +1289,7 @@ LanGameOptionsMenuSystem(GameWindow* window, UnsignedInt msg, WindowMsgData mDat
                             }
                         } else {
                             // nobody in the slot - put us in
-                            Int nextPlayer = getNextSelectablePlayer(0);
+                            Int nextPlayer = getNextSelectablePlayer(0, i);
                             if (nextPlayer < 0) {
                                 nextPlayer = getFirstSelectablePlayer(game);
                             }

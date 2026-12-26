@@ -1,6 +1,6 @@
 /*
 **	Command & Conquer Generals Zero Hour(tm)
-**	Copyright 2026 TheSuperHackers
+**	Copyright 2026 fnc12
 **
 **	This program is free software: you can redistribute it and/or modify
 **	it under the terms of the GNU General Public License as published by
@@ -26,7 +26,9 @@ struct TestMapSettings {
     AsciiString map;
     AsciiString faction = "FactionAmerica";
     Int aiCount = 1;
-    Int aiDifficulty = 1;  // 0 easy, 1 medium, 2 hard
+    // -testMapAIDifficulty: "easy", "medium" or "hard" for every AI slot, or "easy;hard" one per AI slot
+    // (TestMapAIDifficulties; empty: medium).
+    AsciiString aiDifficulty;
     Int startPosition = 1;  // 1-based, 0 random
     Int color = -1;  // MultiplayerColor index, -1 random
     Int frames = 300;
@@ -45,6 +47,7 @@ struct TestMapSettings {
     Bool roads = FALSE;  // -testMapRoads: the drawn road segments
     AsciiString aiFactions;  // -testMapAIFaction: "FactionX;FactionY", one per AI slot
     AsciiString aiStarts;  // -testMapAIStart: "1;3", one per AI slot
+    AsciiString aiTeams;  // -testMapAITeam: "1;2", one per AI slot
     AsciiString attack;  // -testMapAttack: "name,target,frame;..."
     AsciiString attackGround;  // -testMapAttackGround: "name,x,y,frame;..."
     AsciiString shots;  // -testMapShots: "template;template"
@@ -84,4 +87,9 @@ struct TestMapSettings {
     AsciiString agentCounters;  // -testMapAgentCounters: "name;name", the script counters of each view
     AsciiString kill;  // -testMapKill: "name,DEATH_TYPE,frame;..."
     AsciiString follow;  // -testMapFollow: "frame;frame", the frames the follow key is pressed at
+    // -testMapTeam: the local player's team as written, 1-based as the lobby shows it (empty or "0": no team;
+    // TestMapGameStarter::teamNumberOf).
+    AsciiString team;
+    Bool result = FALSE;  // -testMapResult: the run ends when the game is decided, and its result line
+    Bool deathLog = FALSE;  // -testMapDeathLog: a line for each death
 };

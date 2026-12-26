@@ -538,6 +538,93 @@ TEST_CASE("Flow: a multiplayer map's start positions own objects; Start 1's are 
     CHECK(flow.reader->count<MapPlayerRow>(sqlite_orm::where(sqlite_orm::c(&MapPlayerRow::start) > 0)) == 2);
 }
 
+TEST_CASE("Flow: objects for a side (objectForSide) and the view's side filter (view.side)") {
+    Flow flow("flow-sides", 2);
+    // Three variants of one object of start position 2: for America, for China, for every side.
+    flow.send("placement.owner\tteamStart2");
+    flow.send("placement.template\tTestTank");
+    flow.send("map.click_right\t8\t8\t");
+    const auto american = flow.objects().back().id;
+    flow.send("selection.property\tobjectForSide\tstring\tAmerica");
+    flow.send("map.click_right\t8\t8\t");
+    const auto chinese = flow.objects().back().id;
+    flow.send("selection.property\tobjectForSide\tstring\tChina");
+    flow.send("map.click_right\t8\t8\t");
+    const auto anySide = flow.objects().back().id;
+    CHECK(flow.object(american)->side == "America");
+    CHECK(flow.object(chinese)->side == "China");
+    CHECK(flow.object(anySide)->side.empty());
+    CHECK(flow.property(chinese, "objectForSide") == "string:China");
+    for (const auto& row: flow.objects()) {
+        CHECK_FALSE(row.hidden);
+    }
+    // The game reads it as an ASCII string: another type is refused, no undo step.
+    flow.send("selection.set\t" + std::to_string(chinese));
+    const auto steps = flow.reader->get<MapRow>(1).undoCount;
+    flow.send("selection.property\tobjectForSide\tint\t2");
+    CHECK(flow.editor().noteKind == "error");
+    CHECK(flow.reader->get<MapRow>(1).undoCount == steps);
+    flow.send("selection.property\tobjectForSide\tunicode\tChina");
+    CHECK(flow.editor().noteKind == "error");
+    CHECK(flow.property(chinese, "objectForSide") == "string:China");
+
+    // Only America's: China's object is hidden and leaves the selection; the map's revision tells the client.
+    const auto revision = flow.reader->get<MapRow>(1).objectRevision;
+    flow.send("view.side\tAmerica");
+    CHECK(flow.editor().sideShown == "America");
+    CHECK(flow.reader->get<MapRow>(1).objectRevision > revision);
+    CHECK(flow.object(chinese)->hidden);
+    CHECK_FALSE(flow.object(american)->hidden);
+    CHECK_FALSE(flow.object(anySide)->hidden);
+    CHECK_FALSE(flow.object(1)->hidden);
+    CHECK(flow.selection().empty());
+    CHECK(flow.reader->get<MapRow>(1).undoCount == steps);  // a view setting, no edit
+    // Nobody selects a hidden object: select all, selection.set, a click, a rubber band.
+    flow.send("edit.select_all");
+    const auto selected = flow.selection();
+    CHECK(std::find(selected.begin(), selected.end(), chinese) == selected.end());
+    CHECK(std::find(selected.begin(), selected.end(), american) != selected.end());
+    CHECK(selected.size() == flow.objects().size() - 1);
+    flow.send("selection.set\t" + std::to_string(chinese));
+    CHECK(flow.selection().empty());
+    flow.send("map.press\t8\t8\t\t" + std::to_string(chinese) + "," + std::to_string(anySide));
+    flow.send("map.release\t");
+    CHECK(flow.selection() == Ids{anySide});  // the nearest one shown
+    flow.send("map.press\t0\t0\tshift\t");
+    flow.send("map.drag\t30\t30");
+    flow.send("map.release\t" + std::to_string(chinese) + "," + std::to_string(american));
+    CHECK(flow.selection() == Ids{anySide, american});
+    // An object given another side is hidden at once.
+    flow.send("selection.set\t" + std::to_string(american));
+    flow.send("selection.property\tobjectForSide\tstring\tGLA");
+    CHECK(flow.object(american)->hidden);
+    CHECK(flow.selection().empty());
+    flow.send("map.undo");
+    CHECK_FALSE(flow.object(american)->hidden);
+
+    // Every side again: nothing hidden. The filter is the view's: kept with no map, not saved.
+    flow.send("view.side\t");
+    CHECK(flow.editor().sideShown.empty());
+    for (const auto& row: flow.objects()) {
+        CHECK_FALSE(row.hidden);
+    }
+    const auto file = flow.save("sides");
+    REQUIRE(file.objects.size() == flow.objects().size());
+    CHECK(findDictValue(file.objects.back().properties, "objectForSide") == nullptr);
+    CHECK(findDictValue(file.objects.at(file.objects.size() - 2).properties, "objectForSide")->data ==
+          DictValue::Data(AsciiText{"China"}));
+    flow.send("view.side\tChina");
+    flow.send("map.open\t" + argument(flow.saved / "sides.endmap"));
+    REQUIRE(flow.reader->get<MapRow>(1).state == "ready");
+    CHECK(flow.editor().sideShown == "China");
+    std::size_t hidden = 0;
+    for (const auto& row: flow.objects()) {
+        hidden += row.hidden ? 1 : 0;
+        CHECK(row.hidden == (row.side == "America"));
+    }
+    CHECK(hidden == 1);
+}
+
 TEST_CASE("Flow: waypoints are placed as linked paths") {
     Flow flow("flow-waypoints");
     flow.send("placement.waypoint");

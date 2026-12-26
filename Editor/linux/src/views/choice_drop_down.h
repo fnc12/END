@@ -22,6 +22,9 @@ namespace end_editor::client {
                        std::string_view selected,
                        Chosen chosen);
 
+        // Replaces the choices in place and chooses `selected`'s entry, without calling `chosen`.
+        void setChoices(const std::vector<std::pair<std::string, std::string>>& choices, std::string_view selected);
+
         // Chooses the value's entry without calling `chosen`.
         void select(std::string_view value);
 

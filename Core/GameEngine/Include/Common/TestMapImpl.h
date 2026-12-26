@@ -1,6 +1,6 @@
 /*
 **	Command & Conquer Generals Zero Hour(tm)
-**	Copyright 2026 TheSuperHackers
+**	Copyright 2026 fnc12
 **
 **	This program is free software: you can redistribute it and/or modify
 **	it under the terms of the GNU General Public License as published by
@@ -19,12 +19,14 @@
 #pragma once
 
 #include "Common/TestMap.h"
+#include "Common/TestMapAIDifficulties.h"
 #include "Common/TestMapAnimationReport.h"
 #include "Common/TestMapAttackOrders.h"
 #include "Common/TestMapBuildOrders.h"
 #include "Common/TestMapCameraOrders.h"
 #include "Common/TestMapCanMakeName.h"
 #include "Common/TestMapCellReport.h"
+#include "Common/TestMapDeathLog.h"
 #include "Common/TestMapFollowKey.h"
 #include "Common/TestMapFrameCrcReport.h"
 #include "Common/TestMapGameStarter.h"
@@ -34,8 +36,11 @@
 #include "Common/TestMapMusicScriptReport.h"
 #include "Common/TestMapObjectListReport.h"
 #include "Common/TestMapObjectReport.h"
+#include "Common/TestMapPlayerName.h"
+#include "Common/TestMapPlayerReport.h"
 #include "Common/TestMapProjectileReport.h"
 #include "Common/TestMapRallyPoint.h"
+#include "Common/TestMapResultReport.h"
 #include "Common/TestMapRoadReport.h"
 #include "Common/TestMapSaveLoadCheck.h"
 #include "Common/TestMapSelectAndMoveOrders.h"
@@ -81,9 +86,24 @@ class TestMapImpl final : public TestMap {
     // (null: nobody starts there, it was left out). Counted for the -headless result line.
     void noteStartPositionObject(const Team* team) override;
 
+    // The local player's starting camera: its "TEST_MAP starting_camera" line, in a game this test map started that
+    // prints the player lines.
+    void noteStartingCamera(std::string_view waypointName) override;
+
+    // An object died: its -testMapDeathLog line, in a game this test map started.
+    void noteObjectDied(const Object& object, const DamageInfo& damageInfo) override;
+
   private:
     // The frames of the headless game; FALSE when the map load failed the way a malformed map.ini does.
     Bool runFrames(UnsignedInt frames);
+
+    // Whether the player lines are printed: with -testMapResult, -testMapDeathLog or -testMapTeam (they name the
+    // players those lines give).
+    Bool reportsPlayers() const;
+
+    // A skirmish whose local player is to own objects at the start: not when the map's slot rules give the local
+    // player's slot no starting objects (GameNetwork/GameStartSlotRules.h).
+    Bool expectsLocalObjects() const;
 
     TestMapSettings testMapSettings;
     Bool testPlay = FALSE;
@@ -96,6 +116,8 @@ class TestMapImpl final : public TestMap {
     // Shared by the parts below (pure, no state).
     TestMapListParser testMapListParser;
     TestMapCanMakeName testMapCanMakeName;
+    TestMapPlayerName testMapPlayerName;
+    TestMapAIDifficulties testMapAIDifficulties;
 
     TestMapGameStarter testMapGameStarter;
     TestMapSaveLoadCheck testMapSaveLoadCheck;
@@ -112,6 +134,11 @@ class TestMapImpl final : public TestMap {
     TestMapProjectileReport testMapProjectileReport;
     TestMapTrackedObjectReport testMapTrackedObjectReport;
     TestMapFrameCrcReport testMapFrameCrcReport;
+    TestMapResultReport testMapResultReport;
+    // At each death.
+    TestMapDeathLog testMapDeathLog;
+    // Once the map has loaded.
+    TestMapPlayerReport testMapPlayerReport;
     // After the last frame.
     TestMapGameStateReport testMapGameStateReport;
     TestMapCellReport testMapCellReport;

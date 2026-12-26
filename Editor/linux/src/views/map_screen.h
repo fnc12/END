@@ -3,6 +3,7 @@
 #include "model/change_set.h"
 #include "model/editor_model.h"
 #include "views/inspector.h"
+#include "views/map_side_filter.h"
 #include "views/map_view.h"
 #include "views/placement_bar.h"
 #include "views/polygon_trigger_panel.h"
@@ -93,6 +94,7 @@ namespace end_editor::client {
         Gtk::Box passabilityHelp{Gtk::Orientation::HORIZONTAL, 0};
         Gtk::CheckButton showPolygons{"Polygon triggers"};
         Gtk::Box polygonsHelp{Gtk::Orientation::HORIZONTAL, 0};
+        MapSideFilter sideFilter{this->editorModel};
         Gtk::ProgressBar modelProgress;
         Gtk::Label modelText;
         Gtk::Label mapMessage;

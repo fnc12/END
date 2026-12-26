@@ -495,6 +495,7 @@ set(GAMEENGINE_SRC
     Include/GameLogic/EndTriggerFunctions.h
     Include/GameLogic/EndTriggerMapNames.h
     Include/GameLogic/EndTriggers.h
+    Include/GameLogic/RandomPlayerTemplates.h
     Include/GameLogic/ReplayTrace.h
     Include/GameLogic/ReplayTraceObjectState.h
     Include/GameLogic/ReplayTracePendingUpgrade.h
@@ -542,6 +543,7 @@ set(GAMEENGINE_SRC
 #    Include/GameNetwork/GameSpyOverlay.h
 #    Include/GameNetwork/GameSpyThread.h
     Include/GameNetwork/GUIUtil.h
+    Include/GameNetwork/LobbySlotComboItems.h
 #    Include/GameNetwork/IPEnumeration.h
 #    Include/GameNetwork/LANAPI.h
 #    Include/GameNetwork/LANAPICallbacks.h
@@ -1100,6 +1102,7 @@ set(GAMEENGINE_SRC
     Source/GameLogic/System/EndTriggerFunctions.cpp
     Source/GameLogic/System/EndTriggerMapNames.cpp
     Source/GameLogic/System/EndTriggers.cpp
+    Source/GameLogic/System/RandomPlayerTemplates.cpp
     Source/GameLogic/System/ReplayTrace.cpp
 #    Source/GameLogic/System/GameLogicDispatch.cpp
 #    Source/GameLogic/System/RankInfo.cpp
@@ -1132,6 +1135,7 @@ set(GAMEENGINE_SRC
 #    Source/GameNetwork/GameSpy/Thread/ThreadUtils.cpp
 #    Source/GameNetwork/GameSpyOverlay.cpp
     Source/GameNetwork/GUIUtil.cpp
+    Source/GameNetwork/LobbySlotComboItems.cpp
     Include/GameNetwork/GeneralsOnline/OnlineServices_Manager.h
     Include/GameNetwork/GeneralsOnline/OnlineServices_Auth.h
     Include/GameNetwork/GeneralsOnline/OnlineServices_LobbyInterface.h

@@ -29,35 +29,49 @@ add_executable(z_engine_tests
     GameStateFoldersMock.cpp
     MenuWindows.cpp
     CameraFollowContextMock.cpp
+    FramePacerSettingsMock.cpp
+    LobbySlotsMock.cpp
+    PlayerTemplateIndexesMock.cpp
     FakePathfindServices.cpp
     SyntheticPathfindGrid.cpp
     PathfindRequestQueueXfer.cpp
     armor_store_tests.cpp
+    ascii_string_tests.cpp
     camera_follow_tests.cpp
     container_swallow_rule_tests.cpp
     death_type_flags_parser_tests.cpp
     default_modules_rule_tests.cpp
     die_module_death_rule_tests.cpp
     game_engine_tests.cpp
+    game_frame_pacing_tests.cpp
+    game_start_slot_rules_tests.cpp
     game_state_tests.cpp
+    lobby_slot_rules_tests.cpp
     main_menu_transition_tests.cpp
     map_ini_layer_tests.cpp
     object_definition_rule_tests.cpp
+    random_player_templates_tests.cpp
     save_file_type_tests.cpp
     test_map_tests.cpp
+    test_map_ai_difficulties_tests.cpp
     test_map_animation_report_tests.cpp
     test_map_attack_orders_tests.cpp
     test_map_build_orders_tests.cpp
     test_map_camera_orders_tests.cpp
     test_map_can_make_name_tests.cpp
     test_map_cell_report_tests.cpp
+    test_map_death_log_tests.cpp
     test_map_frame_crc_report_tests.cpp
     test_map_game_starter_tests.cpp
     test_map_kill_orders_tests.cpp
     test_map_list_parser_tests.cpp
+    test_map_player_name_tests.cpp
+    test_map_player_report_tests.cpp
     test_map_rally_point_tests.cpp
+    test_map_result_report_tests.cpp
     test_map_road_report_tests.cpp
     test_map_sound_report_tests.cpp
+    tick_rate_preference_tests.cpp
     pathfind_request_queue_tests.cpp
     pathfind_zone_manager_tests.cpp
     xfer_load_block_tests.cpp

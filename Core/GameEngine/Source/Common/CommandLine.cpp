@@ -1124,22 +1124,6 @@ Int parseTestMapAI(char* args[], int num) {
     return 1;
 }
 
-Int parseTestMapAIDifficulty(char* args[], int num) {
-    if (num > 1) {
-        const AsciiString difficulty = args[1];
-        TestMapSettings& testMapSettings = TheWritableGlobalData->m_commandLineData.testMapSettings;
-        if (difficulty.compareNoCase("easy") == 0) {
-            testMapSettings.aiDifficulty = 0;
-        } else if (difficulty.compareNoCase("hard") == 0 || difficulty.compareNoCase("brutal") == 0) {
-            testMapSettings.aiDifficulty = 2;
-        } else {
-            testMapSettings.aiDifficulty = 1;
-        }
-        return 2;
-    }
-    return 1;
-}
-
 Int parseTestMapStart(char* args[], int num) {
     if (num > 1) {
         TheWritableGlobalData->m_commandLineData.testMapSettings.startPosition = atoi(args[1]);
@@ -1310,11 +1294,11 @@ Int parseUpdateCheckDevBuild(char*[], int) {
     return 1;
 }
 
-// -testMapAIFaction, -testMapAIStart, -testMapAttack, -testMapAttackGround and
+// -testMapAIFaction, -testMapAIStart, -testMapAITeam, -testMapAIDifficulty, -testMapAttack, -testMapAttackGround and
 // -testMapShots (Common/TestMap.h): each takes one argument, kept as written.
-Int parseTestMapSetting(char* args[], int num, AsciiString& setting) {
-    if (num > 1) {
-        setting = args[1];
+Int parseTestMapSetting(char* arguments[], int argumentCount, AsciiString& setting) {
+    if (argumentCount > 1) {
+        setting = arguments[1];
         return 2;
     }
     return 1;
@@ -1326,6 +1310,18 @@ Int parseTestMapAIFaction(char* args[], int num) {
 
 Int parseTestMapAIStart(char* args[], int num) {
     return parseTestMapSetting(args, num, TheWritableGlobalData->m_commandLineData.testMapSettings.aiStarts);
+}
+
+Int parseTestMapAITeam(char* arguments[], int argumentCount) {
+    return parseTestMapSetting(arguments,
+                               argumentCount,
+                               TheWritableGlobalData->m_commandLineData.testMapSettings.aiTeams);
+}
+
+Int parseTestMapAIDifficulty(char* arguments[], int argumentCount) {
+    return parseTestMapSetting(arguments,
+                               argumentCount,
+                               TheWritableGlobalData->m_commandLineData.testMapSettings.aiDifficulty);
 }
 
 Int parseTestMapAttack(char* args[], int num) {
@@ -1373,20 +1369,14 @@ Int parseTestMapCrcTrace(char* args[], int num) {
 }
 
 // -testMapSelect, -testMapMove, -testMapAudioLog (Common/TestMap.h).
-Int parseTestMapSelect(char* args[], int num) {
-    if (num > 1) {
-        TheWritableGlobalData->m_commandLineData.testMapSettings.select = args[1];
-        return 2;
-    }
-    return 1;
+Int parseTestMapSelect(char* arguments[], int argumentCount) {
+    return parseTestMapSetting(arguments,
+                               argumentCount,
+                               TheWritableGlobalData->m_commandLineData.testMapSettings.select);
 }
 
-Int parseTestMapMove(char* args[], int num) {
-    if (num > 1) {
-        TheWritableGlobalData->m_commandLineData.testMapSettings.move = args[1];
-        return 2;
-    }
-    return 1;
+Int parseTestMapMove(char* arguments[], int argumentCount) {
+    return parseTestMapSetting(arguments, argumentCount, TheWritableGlobalData->m_commandLineData.testMapSettings.move);
 }
 
 Int parseTestMapAgent(char* args[], int num) {
@@ -1416,13 +1406,27 @@ Int parseTestMapFollow(char* args[], int num) {
     return parseTestMapSetting(args, num, TheWritableGlobalData->m_commandLineData.testMapSettings.follow);
 }
 
-// -testMapCameraAt <x,y,frame[,zoom];...> (Common/TestMap.h)
-Int parseTestMapCameraAt(char* args[], int num) {
-    if (num > 1) {
-        TheWritableGlobalData->m_commandLineData.testMapSettings.cameraAt = args[1];
-        return 2;
-    }
+// -testMapTeam <n> (Common/TestMap.h)
+Int parseTestMapTeam(char* arguments[], int argumentCount) {
+    return parseTestMapSetting(arguments, argumentCount, TheWritableGlobalData->m_commandLineData.testMapSettings.team);
+}
+
+// -testMapResult and -testMapDeathLog (Common/TestMap.h)
+Int parseTestMapResult(char*[], int) {
+    TheWritableGlobalData->m_commandLineData.testMapSettings.result = TRUE;
     return 1;
+}
+
+Int parseTestMapDeathLog(char*[], int) {
+    TheWritableGlobalData->m_commandLineData.testMapSettings.deathLog = TRUE;
+    return 1;
+}
+
+// -testMapCameraAt <x,y,frame[,zoom];...> (Common/TestMap.h)
+Int parseTestMapCameraAt(char* arguments[], int argumentCount) {
+    return parseTestMapSetting(arguments,
+                               argumentCount,
+                               TheWritableGlobalData->m_commandLineData.testMapSettings.cameraAt);
 }
 
 // -testMapRoads: the drawn road segments (Common/TestMap.h).
@@ -1790,6 +1794,7 @@ static const auto parametersForStartup = std::to_array<CommandLineParam>({
     {"-testMapRoads", parseTestMapRoads},
     {"-testMapAIFaction", parseTestMapAIFaction},
     {"-testMapAIStart", parseTestMapAIStart},
+    {"-testMapAITeam", parseTestMapAITeam},
     {"-testMapAttack", parseTestMapAttack},
     {"-testMapAttackGround", parseTestMapAttackGround},
     {"-testMapShots", parseTestMapShots},
@@ -1806,6 +1811,9 @@ static const auto parametersForStartup = std::to_array<CommandLineParam>({
     {"-testMapAgentCounters", parseTestMapAgentCounters},
     {"-testMapAudioLog", parseTestMapAudioLog},
     {"-testMapKill", parseTestMapKill},
+    {"-testMapTeam", parseTestMapTeam},
+    {"-testMapResult", parseTestMapResult},
+    {"-testMapDeathLog", parseTestMapDeathLog},
     {"-testMapFollow", parseTestMapFollow},
     {"-testMapCrcLog", parseTestMapCrcLog},
     {"-testMapCrcTrace", parseTestMapCrcTrace},

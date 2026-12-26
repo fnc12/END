@@ -5,7 +5,8 @@
 //   values (SlotRuleValues); factions PlayerTemplate names (letters, digits, '_') without repeats; startPositions
 //   and teams numbers in range, strictly increasing; a human slot without a difficulty; a locked difficulty set;
 //   a hidden faction from a list of the map's;
-// - across the slots: one slot at least that a human may take; no start position that two slots must both take;
+// - across the slots: one slot at least that a human may take, slot 0 among them (the lobbies seat the local player
+//   and a network game's host there); no start position that two slots must both take;
 //   with the engine's victory, not every slot in the same single team (the game would end as it starts);
 // - map_rules: names strictly increasing, each a rule of MapRuleNames with one of its values.
 // What needs the map's terrain (as many start positions as the slots ask for) is the map list's to check.
