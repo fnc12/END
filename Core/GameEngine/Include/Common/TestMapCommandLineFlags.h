@@ -18,9 +18,65 @@
 
 #pragma once
 
-#include "Common/CommandLineParam.h"
+#include "Common/CommandLineFlags.h"
 
-#include <span>
+#include <string_view>
 
-// The -testMap flags (Common/TestMap.h), parsed at startup.
-std::span<const CommandLineParam> testMapParametersForStartup();
+class GlobalData;
+struct TestMapSettings;
+
+// The -testMap flags (Common/TestMap.h), parsed at startup: they fill the -testMap settings of the command line
+// data, and a -testMap run skips the shell map and the intro.
+class TestMapCommandLineFlags : public CommandLineFlags {
+  public:
+    explicit TestMapCommandLineFlags(GlobalData& globalData);
+
+    bool parse(std::string_view flag, CommandLineArguments& arguments) override;
+
+  private:
+    void parseTestMap(CommandLineArguments& arguments);
+    void parseTestMapFaction(CommandLineArguments& arguments);
+    void parseTestMapAI(CommandLineArguments& arguments);
+    void parseTestMapStart(CommandLineArguments& arguments);
+    void parseTestMapColor(CommandLineArguments& arguments);
+    void parseTestMapSeed(CommandLineArguments& arguments);
+    void parseTestMapObject(CommandLineArguments& arguments);
+    void parseTestMapCells(CommandLineArguments& arguments);
+    void parseTestMapListObjects(CommandLineArguments& arguments);
+    void parseTestMapRallyPoint(CommandLineArguments& arguments);
+    void parseTestMapBuild(CommandLineArguments& arguments);
+    void parseTestMapLookAt(CommandLineArguments& arguments);
+    void parseTestMapAIFaction(CommandLineArguments& arguments);
+    void parseTestMapAIStart(CommandLineArguments& arguments);
+    void parseTestMapAITeam(CommandLineArguments& arguments);
+    void parseTestMapAIDifficulty(CommandLineArguments& arguments);
+    void parseTestMapAttack(CommandLineArguments& arguments);
+    void parseTestMapAttackGround(CommandLineArguments& arguments);
+    void parseTestMapShots(CommandLineArguments& arguments);
+    void parseTestMapProjectiles(CommandLineArguments& arguments);
+    void parseTestMapFirstMap(CommandLineArguments& arguments);
+    void parseTestMapTrackObjects(CommandLineArguments& arguments);
+    void parseTestMapCrcLog(CommandLineArguments& arguments);
+    void parseTestMapCrcTrace(CommandLineArguments& arguments);
+    void parseTestMapSelect(CommandLineArguments& arguments);
+    void parseTestMapMove(CommandLineArguments& arguments);
+    void parseTestMapAgent(CommandLineArguments& arguments);
+    void parseTestMapAgentCounters(CommandLineArguments& arguments);
+    void parseTestMapAudioLog(CommandLineArguments& arguments);
+    void parseTestMapKill(CommandLineArguments& arguments);
+    void parseTestMapFollow(CommandLineArguments& arguments);
+    void parseTestMapTeam(CommandLineArguments& arguments);
+    void parseTestMapResult(CommandLineArguments& arguments);
+    void parseTestMapDeathLog(CommandLineArguments& arguments);
+    void parseTestMapCameraAt(CommandLineArguments& arguments);
+    void parseTestMapRoads(CommandLineArguments& arguments);
+    void parseTestMapMusicScripts(CommandLineArguments& arguments);
+    void parseTestMapThen(CommandLineArguments& arguments);
+    void parseTestMapAnimations(CommandLineArguments& arguments);
+    void parseTestMapRealTime(CommandLineArguments& arguments);
+    void parseTestMapSaveFrame(CommandLineArguments& arguments);
+    void parseTestMapLoadFile(CommandLineArguments& arguments);
+
+    GlobalData& globalData;
+    TestMapSettings& testMapSettings;
+};

@@ -1567,8 +1567,9 @@ void CommandLine::parseCommandLineForStartup() {
     TheWritableGlobalData->m_commandLineData.m_hasParsedCommandLineForStartup = true;
 
     CommandLineFlagTable startupFlags(parametersForStartup);
-    CommandLineFlagTable testMapFlags(testMapParametersForStartup());
-    parseCommandLine({startupFlags, testMapFlags}, TheWritableGlobalData->m_commandLineData.m_parsedArguments);
+    TestMapCommandLineFlags testMapCommandLineFlags(*TheWritableGlobalData);
+    parseCommandLine({startupFlags, testMapCommandLineFlags},
+                     TheWritableGlobalData->m_commandLineData.m_parsedArguments);
 
     // Restrict default executable working directory fallback to Windows
     // On POSIX/Linux/Flatpak, binaries reside in system paths (/app/bin) while game assets reside in CWD/data dirs.

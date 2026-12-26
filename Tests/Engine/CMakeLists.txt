@@ -78,6 +78,8 @@ add_executable(z_engine_tests
     command_line_arguments_tests.cpp
     command_line_flag_name_tests.cpp
     command_line_flag_table_tests.cpp
+    GlobalDataOwner.cpp
+    test_map_command_line_flags_tests.cpp
 )
 
 target_link_libraries(z_engine_tests PRIVATE

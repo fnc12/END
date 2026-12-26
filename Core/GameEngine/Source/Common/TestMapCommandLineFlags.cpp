@@ -21,263 +21,273 @@
 #include "Common/TestMapCommandLineFlags.h"
 
 #include "Common/CommandLineArguments.h"
+#include "Common/CommandLineFlagName.h"
+#include "Common/CommandLineMemberFlag.h"
 #include "Common/GlobalData.h"
 #include "GameClient/ClientInstance.h"
 
 #include <array>
 
+TestMapCommandLineFlags::TestMapCommandLineFlags(GlobalData& globalData) :
+    globalData(globalData), testMapSettings(globalData.m_commandLineData.testMapSettings) {}
+
+bool TestMapCommandLineFlags::parse(std::string_view flag, CommandLineArguments& arguments) {
+    static constexpr auto flags = std::to_array<CommandLineMemberFlag<TestMapCommandLineFlags>>({
+        // Start a map at once, as a skirmish or a mission (Common/TestMap.h)
+        {"-testMap", &TestMapCommandLineFlags::parseTestMap},
+        {"-testMapFaction", &TestMapCommandLineFlags::parseTestMapFaction},
+        {"-testMapAI", &TestMapCommandLineFlags::parseTestMapAI},
+        {"-testMapAIDifficulty", &TestMapCommandLineFlags::parseTestMapAIDifficulty},
+        {"-testMapStart", &TestMapCommandLineFlags::parseTestMapStart},
+        {"-testMapColor", &TestMapCommandLineFlags::parseTestMapColor},
+        {"-testMapFrames", &TestMapCommandLineFlags::parseTestMapFrames},
+        {"-testMapSeed", &TestMapCommandLineFlags::parseTestMapSeed},
+        {"-testMapObject", &TestMapCommandLineFlags::parseTestMapObject},
+        {"-testMapSaveFrame", &TestMapCommandLineFlags::parseTestMapSaveFrame},
+        {"-testMapLoadFile", &TestMapCommandLineFlags::parseTestMapLoadFile},
+        {"-testMapCells", &TestMapCommandLineFlags::parseTestMapCells},
+        {"-testMapListObjects", &TestMapCommandLineFlags::parseTestMapListObjects},
+        {"-testMapRallyPoint", &TestMapCommandLineFlags::parseTestMapRallyPoint},
+        {"-testMapBuild", &TestMapCommandLineFlags::parseTestMapBuild},
+        {"-testMapLookAt", &TestMapCommandLineFlags::parseTestMapLookAt},
+        {"-testMapCameraAt", &TestMapCommandLineFlags::parseTestMapCameraAt},
+        {"-testMapRoads", &TestMapCommandLineFlags::parseTestMapRoads},
+        {"-testMapAIFaction", &TestMapCommandLineFlags::parseTestMapAIFaction},
+        {"-testMapAIStart", &TestMapCommandLineFlags::parseTestMapAIStart},
+        {"-testMapAITeam", &TestMapCommandLineFlags::parseTestMapAITeam},
+        {"-testMapAttack", &TestMapCommandLineFlags::parseTestMapAttack},
+        {"-testMapAttackGround", &TestMapCommandLineFlags::parseTestMapAttackGround},
+        {"-testMapShots", &TestMapCommandLineFlags::parseTestMapShots},
+        {"-testMapProjectiles", &TestMapCommandLineFlags::parseTestMapProjectiles},
+        {"-testMapFirstMap", &TestMapCommandLineFlags::parseTestMapFirstMap},
+        {"-testMapTrackObjects", &TestMapCommandLineFlags::parseTestMapTrackObjects},
+        {"-testMapRealTime", &TestMapCommandLineFlags::parseTestMapRealTime},
+        {"-testMapMusicScripts", &TestMapCommandLineFlags::parseTestMapMusicScripts},
+        {"-testMapAnimations", &TestMapCommandLineFlags::parseTestMapAnimations},
+        {"-testMapThen", &TestMapCommandLineFlags::parseTestMapThen},
+        {"-testMapSelect", &TestMapCommandLineFlags::parseTestMapSelect},
+        {"-testMapMove", &TestMapCommandLineFlags::parseTestMapMove},
+        {"-testMapAgent", &TestMapCommandLineFlags::parseTestMapAgent},
+        {"-testMapAgentCounters", &TestMapCommandLineFlags::parseTestMapAgentCounters},
+        {"-testMapAudioLog", &TestMapCommandLineFlags::parseTestMapAudioLog},
+        {"-testMapKill", &TestMapCommandLineFlags::parseTestMapKill},
+        {"-testMapTeam", &TestMapCommandLineFlags::parseTestMapTeam},
+        {"-testMapResult", &TestMapCommandLineFlags::parseTestMapResult},
+        {"-testMapDeathLog", &TestMapCommandLineFlags::parseTestMapDeathLog},
+        {"-testMapFollow", &TestMapCommandLineFlags::parseTestMapFollow},
+        {"-testMapCrcLog", &TestMapCommandLineFlags::parseTestMapCrcLog},
+        {"-testMapCrcTrace", &TestMapCommandLineFlags::parseTestMapCrcTrace},
+    });
+    for (const CommandLineMemberFlag<TestMapCommandLineFlags>& memberFlag: flags) {
+        if (CommandLineFlagName::matches(flag, memberFlag.name)) {
+            (this->*memberFlag.handler)(arguments);
+            return true;
+        }
+    }
+    return false;
+}
+
 // -testMap and its options: start a map straight from the
 // command line (see Common/TestMap.h). Parsed at startup: a test run may start while the game
 // already runs, so it is a second instance.
-void parseTestMap(CommandLineArguments& arguments) {
-    if (arguments.readText(TheWritableGlobalData->m_commandLineData.testMapSettings.map)) {
-        TheWritableGlobalData->m_shellMapOn = FALSE;
-        TheWritableGlobalData->m_playIntro = FALSE;
-        TheWritableGlobalData->m_playSizzle = FALSE;
+void TestMapCommandLineFlags::parseTestMap(CommandLineArguments& arguments) {
+    if (arguments.readText(this->testMapSettings.map)) {
+        this->globalData.m_shellMapOn = FALSE;
+        this->globalData.m_playIntro = FALSE;
+        this->globalData.m_playSizzle = FALSE;
         rts::ClientInstance::setMultiInstance(TRUE);
     }
 }
 
-void parseTestMapFaction(CommandLineArguments& arguments) {
-    arguments.readText(TheWritableGlobalData->m_commandLineData.testMapSettings.faction);
+void TestMapCommandLineFlags::parseTestMapFaction(CommandLineArguments& arguments) {
+    arguments.readText(this->testMapSettings.faction);
 }
 
-void parseTestMapAI(CommandLineArguments& arguments) {
-    arguments.readInteger(TheWritableGlobalData->m_commandLineData.testMapSettings.aiCount);
+void TestMapCommandLineFlags::parseTestMapAI(CommandLineArguments& arguments) {
+    arguments.readInteger(this->testMapSettings.aiCount);
 }
 
-void parseTestMapStart(CommandLineArguments& arguments) {
-    arguments.readInteger(TheWritableGlobalData->m_commandLineData.testMapSettings.startPosition);
+void TestMapCommandLineFlags::parseTestMapStart(CommandLineArguments& arguments) {
+    arguments.readInteger(this->testMapSettings.startPosition);
 }
 
-void parseTestMapColor(CommandLineArguments& arguments) {
-    arguments.readInteger(TheWritableGlobalData->m_commandLineData.testMapSettings.color);
+void TestMapCommandLineFlags::parseTestMapColor(CommandLineArguments& arguments) {
+    arguments.readInteger(this->testMapSettings.color);
 }
 
-void parseTestMapSeed(CommandLineArguments& arguments) {
-    arguments.readInteger(TheWritableGlobalData->m_commandLineData.testMapSettings.seed);
+void TestMapCommandLineFlags::parseTestMapSeed(CommandLineArguments& arguments) {
+    arguments.readInteger(this->testMapSettings.seed);
 }
 
 // -testMapObject <template> (Common/TestMap.h)
-void parseTestMapObject(CommandLineArguments& arguments) {
-    arguments.readText(TheWritableGlobalData->m_commandLineData.testMapSettings.reportObject);
+void TestMapCommandLineFlags::parseTestMapObject(CommandLineArguments& arguments) {
+    arguments.readText(this->testMapSettings.reportObject);
 }
 
 // -testMapCells <x,y;x,y;...> (Common/TestMap.h)
-void parseTestMapCells(CommandLineArguments& arguments) {
-    arguments.readText(TheWritableGlobalData->m_commandLineData.testMapSettings.cells);
+void TestMapCommandLineFlags::parseTestMapCells(CommandLineArguments& arguments) {
+    arguments.readText(this->testMapSettings.cells);
 }
 
 // -testMapListObjects <template;template;...> (Common/TestMap.h)
-void parseTestMapListObjects(CommandLineArguments& arguments) {
-    arguments.readText(TheWritableGlobalData->m_commandLineData.testMapSettings.listObjects);
+void TestMapCommandLineFlags::parseTestMapListObjects(CommandLineArguments& arguments) {
+    arguments.readText(this->testMapSettings.listObjects);
 }
 
 // -testMapRallyPoint <name,x,y,frame> (Common/TestMap.h)
-void parseTestMapRallyPoint(CommandLineArguments& arguments) {
-    arguments.readText(TheWritableGlobalData->m_commandLineData.testMapSettings.rallyPoint);
+void TestMapCommandLineFlags::parseTestMapRallyPoint(CommandLineArguments& arguments) {
+    arguments.readText(this->testMapSettings.rallyPoint);
 }
 
 // -testMapBuild <name,button,frame;...> (Common/TestMap.h)
-void parseTestMapBuild(CommandLineArguments& arguments) {
-    arguments.readText(TheWritableGlobalData->m_commandLineData.testMapSettings.build);
+void TestMapCommandLineFlags::parseTestMapBuild(CommandLineArguments& arguments) {
+    arguments.readText(this->testMapSettings.build);
 }
 
 // -testMapLookAt <name,frame;...> (Common/TestMap.h)
-void parseTestMapLookAt(CommandLineArguments& arguments) {
-    arguments.readText(TheWritableGlobalData->m_commandLineData.testMapSettings.lookAt);
+void TestMapCommandLineFlags::parseTestMapLookAt(CommandLineArguments& arguments) {
+    arguments.readText(this->testMapSettings.lookAt);
 }
 
 // -testMapAIFaction, -testMapAIStart, -testMapAITeam, -testMapAIDifficulty, -testMapAttack, -testMapAttackGround and
 // -testMapShots (Common/TestMap.h): each takes one argument, kept as written.
-void parseTestMapAIFaction(CommandLineArguments& arguments) {
-    arguments.readText(TheWritableGlobalData->m_commandLineData.testMapSettings.aiFactions);
+void TestMapCommandLineFlags::parseTestMapAIFaction(CommandLineArguments& arguments) {
+    arguments.readText(this->testMapSettings.aiFactions);
 }
 
-void parseTestMapAIStart(CommandLineArguments& arguments) {
-    arguments.readText(TheWritableGlobalData->m_commandLineData.testMapSettings.aiStarts);
+void TestMapCommandLineFlags::parseTestMapAIStart(CommandLineArguments& arguments) {
+    arguments.readText(this->testMapSettings.aiStarts);
 }
 
-void parseTestMapAITeam(CommandLineArguments& arguments) {
-    arguments.readText(TheWritableGlobalData->m_commandLineData.testMapSettings.aiTeams);
+void TestMapCommandLineFlags::parseTestMapAITeam(CommandLineArguments& arguments) {
+    arguments.readText(this->testMapSettings.aiTeams);
 }
 
-void parseTestMapAIDifficulty(CommandLineArguments& arguments) {
-    arguments.readText(TheWritableGlobalData->m_commandLineData.testMapSettings.aiDifficulty);
+void TestMapCommandLineFlags::parseTestMapAIDifficulty(CommandLineArguments& arguments) {
+    arguments.readText(this->testMapSettings.aiDifficulty);
 }
 
-void parseTestMapAttack(CommandLineArguments& arguments) {
-    arguments.readText(TheWritableGlobalData->m_commandLineData.testMapSettings.attack);
+void TestMapCommandLineFlags::parseTestMapAttack(CommandLineArguments& arguments) {
+    arguments.readText(this->testMapSettings.attack);
 }
 
-void parseTestMapAttackGround(CommandLineArguments& arguments) {
-    arguments.readText(TheWritableGlobalData->m_commandLineData.testMapSettings.attackGround);
+void TestMapCommandLineFlags::parseTestMapAttackGround(CommandLineArguments& arguments) {
+    arguments.readText(this->testMapSettings.attackGround);
 }
 
-void parseTestMapShots(CommandLineArguments& arguments) {
-    arguments.readText(TheWritableGlobalData->m_commandLineData.testMapSettings.shots);
+void TestMapCommandLineFlags::parseTestMapShots(CommandLineArguments& arguments) {
+    arguments.readText(this->testMapSettings.shots);
 }
 
 // -testMapProjectiles <template;...> (Common/TestMap.h).
-void parseTestMapProjectiles(CommandLineArguments& arguments) {
-    arguments.readText(TheWritableGlobalData->m_commandLineData.testMapSettings.projectiles);
+void TestMapCommandLineFlags::parseTestMapProjectiles(CommandLineArguments& arguments) {
+    arguments.readText(this->testMapSettings.projectiles);
 }
 
 // -testMapFirstMap <map> (Common/TestMap.h).
-void parseTestMapFirstMap(CommandLineArguments& arguments) {
-    arguments.readText(TheWritableGlobalData->m_commandLineData.testMapSettings.firstMap);
+void TestMapCommandLineFlags::parseTestMapFirstMap(CommandLineArguments& arguments) {
+    arguments.readText(this->testMapSettings.firstMap);
 }
 
 // -testMapTrackObjects <frames> (Common/TestMap.h).
-void parseTestMapTrackObjects(CommandLineArguments& arguments) {
-    arguments.readInteger(TheWritableGlobalData->m_commandLineData.testMapSettings.trackObjectsFrames);
+void TestMapCommandLineFlags::parseTestMapTrackObjects(CommandLineArguments& arguments) {
+    arguments.readInteger(this->testMapSettings.trackObjectsFrames);
 }
 
 // -testMapCrcLog <first>-<last> and -testMapCrcTrace <frame> (Common/TestMap.h).
-void parseTestMapCrcLog(CommandLineArguments& arguments) {
-    arguments.readText(TheWritableGlobalData->m_commandLineData.testMapSettings.crcLog);
+void TestMapCommandLineFlags::parseTestMapCrcLog(CommandLineArguments& arguments) {
+    arguments.readText(this->testMapSettings.crcLog);
 }
 
-void parseTestMapCrcTrace(CommandLineArguments& arguments) {
-    arguments.readInteger(TheWritableGlobalData->m_commandLineData.testMapSettings.crcTraceFrame);
+void TestMapCommandLineFlags::parseTestMapCrcTrace(CommandLineArguments& arguments) {
+    arguments.readInteger(this->testMapSettings.crcTraceFrame);
 }
 
 // -testMapSelect, -testMapMove, -testMapAudioLog (Common/TestMap.h).
-void parseTestMapSelect(CommandLineArguments& arguments) {
-    arguments.readText(TheWritableGlobalData->m_commandLineData.testMapSettings.select);
+void TestMapCommandLineFlags::parseTestMapSelect(CommandLineArguments& arguments) {
+    arguments.readText(this->testMapSettings.select);
 }
 
-void parseTestMapMove(CommandLineArguments& arguments) {
-    arguments.readText(TheWritableGlobalData->m_commandLineData.testMapSettings.move);
+void TestMapCommandLineFlags::parseTestMapMove(CommandLineArguments& arguments) {
+    arguments.readText(this->testMapSettings.move);
 }
 
-void parseTestMapAgent(CommandLineArguments& arguments) {
-    arguments.readInteger(TheWritableGlobalData->m_commandLineData.testMapSettings.agentFrames);
+void TestMapCommandLineFlags::parseTestMapAgent(CommandLineArguments& arguments) {
+    arguments.readInteger(this->testMapSettings.agentFrames);
 }
 
-void parseTestMapAgentCounters(CommandLineArguments& arguments) {
-    arguments.readText(TheWritableGlobalData->m_commandLineData.testMapSettings.agentCounters);
+void TestMapCommandLineFlags::parseTestMapAgentCounters(CommandLineArguments& arguments) {
+    arguments.readText(this->testMapSettings.agentCounters);
 }
 
-void parseTestMapAudioLog(CommandLineArguments& arguments) {
-    TheWritableGlobalData->m_commandLineData.testMapSettings.audioLog = TRUE;
+void TestMapCommandLineFlags::parseTestMapAudioLog(CommandLineArguments& arguments) {
+    this->testMapSettings.audioLog = TRUE;
 }
 
 // -testMapKill <name,DEATH_TYPE,frame;...> (Common/TestMap.h)
-void parseTestMapKill(CommandLineArguments& arguments) {
-    arguments.readText(TheWritableGlobalData->m_commandLineData.testMapSettings.kill);
+void TestMapCommandLineFlags::parseTestMapKill(CommandLineArguments& arguments) {
+    arguments.readText(this->testMapSettings.kill);
 }
 
 // -testMapFollow <frame;...> (Common/TestMap.h)
-void parseTestMapFollow(CommandLineArguments& arguments) {
-    arguments.readText(TheWritableGlobalData->m_commandLineData.testMapSettings.follow);
+void TestMapCommandLineFlags::parseTestMapFollow(CommandLineArguments& arguments) {
+    arguments.readText(this->testMapSettings.follow);
 }
 
 // -testMapTeam <n> (Common/TestMap.h)
-void parseTestMapTeam(CommandLineArguments& arguments) {
-    arguments.readText(TheWritableGlobalData->m_commandLineData.testMapSettings.team);
+void TestMapCommandLineFlags::parseTestMapTeam(CommandLineArguments& arguments) {
+    arguments.readText(this->testMapSettings.team);
 }
 
 // -testMapResult and -testMapDeathLog (Common/TestMap.h)
-void parseTestMapResult(CommandLineArguments& arguments) {
-    TheWritableGlobalData->m_commandLineData.testMapSettings.result = TRUE;
+void TestMapCommandLineFlags::parseTestMapResult(CommandLineArguments& arguments) {
+    this->testMapSettings.result = TRUE;
 }
 
-void parseTestMapDeathLog(CommandLineArguments& arguments) {
-    TheWritableGlobalData->m_commandLineData.testMapSettings.deathLog = TRUE;
+void TestMapCommandLineFlags::parseTestMapDeathLog(CommandLineArguments& arguments) {
+    this->testMapSettings.deathLog = TRUE;
 }
 
 // -testMapCameraAt <x,y,frame[,zoom];...> (Common/TestMap.h)
-void parseTestMapCameraAt(CommandLineArguments& arguments) {
-    arguments.readText(TheWritableGlobalData->m_commandLineData.testMapSettings.cameraAt);
+void TestMapCommandLineFlags::parseTestMapCameraAt(CommandLineArguments& arguments) {
+    arguments.readText(this->testMapSettings.cameraAt);
 }
 
 // -testMapRoads: the drawn road segments (Common/TestMap.h).
-void parseTestMapRoads(CommandLineArguments& arguments) {
-    TheWritableGlobalData->m_commandLineData.testMapSettings.roads = TRUE;
+void TestMapCommandLineFlags::parseTestMapRoads(CommandLineArguments& arguments) {
+    this->testMapSettings.roads = TRUE;
 }
 
 // -testMapMusicScripts: the music scripts after the run (Common/TestMap.h).
-void parseTestMapMusicScripts(CommandLineArguments& arguments) {
-    TheWritableGlobalData->m_commandLineData.testMapSettings.musicScripts = TRUE;
+void TestMapCommandLineFlags::parseTestMapMusicScripts(CommandLineArguments& arguments) {
+    this->testMapSettings.musicScripts = TRUE;
 }
 
 // -testMapThen <map> (Common/TestMap.h).
-void parseTestMapThen(CommandLineArguments& arguments) {
-    arguments.readText(TheWritableGlobalData->m_commandLineData.testMapSettings.thenMap);
+void TestMapCommandLineFlags::parseTestMapThen(CommandLineArguments& arguments) {
+    arguments.readText(this->testMapSettings.thenMap);
 }
 
 // -testMapAnimations <skeleton.clip;...> (Common/TestMap.h).
-void parseTestMapAnimations(CommandLineArguments& arguments) {
-    arguments.readText(TheWritableGlobalData->m_commandLineData.testMapSettings.animations);
+void TestMapCommandLineFlags::parseTestMapAnimations(CommandLineArguments& arguments) {
+    arguments.readText(this->testMapSettings.animations);
 }
 
 // -testMapRealTime: headless frames at the game's speed (Common/TestMap.h).
-void parseTestMapRealTime(CommandLineArguments& arguments) {
-    TheWritableGlobalData->m_commandLineData.testMapSettings.realTime = TRUE;
+void TestMapCommandLineFlags::parseTestMapRealTime(CommandLineArguments& arguments) {
+    this->testMapSettings.realTime = TRUE;
 }
 
 // -testMapSaveFrame <frame> (Common/TestMap.h)
-void parseTestMapSaveFrame(CommandLineArguments& arguments) {
-    arguments.readInteger(TheWritableGlobalData->m_commandLineData.testMapSettings.saveFrame);
+void TestMapCommandLineFlags::parseTestMapSaveFrame(CommandLineArguments& arguments) {
+    arguments.readInteger(this->testMapSettings.saveFrame);
 }
 
 // -testMapLoadFile <save> (Common/TestMap.h)
-void parseTestMapLoadFile(CommandLineArguments& arguments) {
-    arguments.readText(TheWritableGlobalData->m_commandLineData.testMapSettings.loadFile);
+void TestMapCommandLineFlags::parseTestMapLoadFile(CommandLineArguments& arguments) {
+    arguments.readText(this->testMapSettings.loadFile);
 }
 
-void parseTestMapFrames(CommandLineArguments& arguments) {
-    arguments.readInteger(TheWritableGlobalData->m_commandLineData.testMapSettings.frames);
-}
-
-static const auto testMapParameters = std::to_array<CommandLineParam>({
-    // Start a map at once, as a skirmish or a mission (Common/TestMap.h)
-    {"-testMap", parseTestMap},
-    {"-testMapFaction", parseTestMapFaction},
-    {"-testMapAI", parseTestMapAI},
-    {"-testMapAIDifficulty", parseTestMapAIDifficulty},
-    {"-testMapStart", parseTestMapStart},
-    {"-testMapColor", parseTestMapColor},
-    {"-testMapFrames", parseTestMapFrames},
-    {"-testMapSeed", parseTestMapSeed},
-    {"-testMapObject", parseTestMapObject},
-    {"-testMapSaveFrame", parseTestMapSaveFrame},
-    {"-testMapLoadFile", parseTestMapLoadFile},
-    {"-testMapCells", parseTestMapCells},
-    {"-testMapListObjects", parseTestMapListObjects},
-    {"-testMapRallyPoint", parseTestMapRallyPoint},
-    {"-testMapBuild", parseTestMapBuild},
-    {"-testMapLookAt", parseTestMapLookAt},
-    {"-testMapCameraAt", parseTestMapCameraAt},
-    {"-testMapRoads", parseTestMapRoads},
-    {"-testMapAIFaction", parseTestMapAIFaction},
-    {"-testMapAIStart", parseTestMapAIStart},
-    {"-testMapAITeam", parseTestMapAITeam},
-    {"-testMapAttack", parseTestMapAttack},
-    {"-testMapAttackGround", parseTestMapAttackGround},
-    {"-testMapShots", parseTestMapShots},
-    {"-testMapProjectiles", parseTestMapProjectiles},
-    {"-testMapFirstMap", parseTestMapFirstMap},
-    {"-testMapTrackObjects", parseTestMapTrackObjects},
-    {"-testMapRealTime", parseTestMapRealTime},
-    {"-testMapMusicScripts", parseTestMapMusicScripts},
-    {"-testMapAnimations", parseTestMapAnimations},
-    {"-testMapThen", parseTestMapThen},
-    {"-testMapSelect", parseTestMapSelect},
-    {"-testMapMove", parseTestMapMove},
-    {"-testMapAgent", parseTestMapAgent},
-    {"-testMapAgentCounters", parseTestMapAgentCounters},
-    {"-testMapAudioLog", parseTestMapAudioLog},
-    {"-testMapKill", parseTestMapKill},
-    {"-testMapTeam", parseTestMapTeam},
-    {"-testMapResult", parseTestMapResult},
-    {"-testMapDeathLog", parseTestMapDeathLog},
-    {"-testMapFollow", parseTestMapFollow},
-    {"-testMapCrcLog", parseTestMapCrcLog},
-    {"-testMapCrcTrace", parseTestMapCrcTrace},
-});
-
-std::span<const CommandLineParam> testMapParametersForStartup() {
-    return testMapParameters;
+void TestMapCommandLineFlags::parseTestMapFrames(CommandLineArguments& arguments) {
+    arguments.readInteger(this->testMapSettings.frames);
 }
