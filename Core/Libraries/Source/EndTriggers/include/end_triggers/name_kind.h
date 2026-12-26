@@ -16,5 +16,6 @@ namespace etg {
         deathType,  // the engine's DeathType names (death_type_names.h)
         radarEventType,  // the engine's RadarEventType names (radar_event_type_names.h)
         objectName,  // the names of the map's placed objects (MapNames::hasObjectName)
+        waypointName,  // the names of the map's waypoints (MapNames::hasWaypointName)
     };
 }

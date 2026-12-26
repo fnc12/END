@@ -5,7 +5,7 @@
 namespace etg {
 
     // The format version of the trigger text (the "etg N" line) this library writes for a new set. 2: object
-    // variables (variable object X = no_object()).
+    // and position variables (variable object X = no_object(), variable position P = waypoint("Home")).
     inline constexpr std::uint32_t formatVersion = 2;
 
     // The oldest format version this library still reads. Every version up to formatVersion is read as it was
