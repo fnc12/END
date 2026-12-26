@@ -24,9 +24,9 @@
 
 class EndTriggerFunctions;
 
-// END @feature fnc12 02/12/2026 The names of the map being loaded, for the END trigger checker at
-// load (END-TRIGGERS-DESIGN.md 5.4): its areas (polygon triggers), the object types after its INI
-// layer, and the string labels of its map strings and the game's.
+// The names of the map being loaded, for the END trigger checker at load (END-TRIGGERS-DESIGN.md 5.4):
+// its areas (polygon triggers), the object types after its INI layer, the string labels of its map
+// strings and the game's, and the names of its placed objects (their objectName).
 class EndTriggerMapNames : public etg::MapNames {
   public:
     explicit EndTriggerMapNames(const EndTriggerFunctions& endTriggerFunctions);
@@ -36,6 +36,8 @@ class EndTriggerMapNames : public etg::MapNames {
     bool hasObjectType(std::string_view name) const override;
 
     bool hasLabel(std::string_view label) const override;
+
+    bool hasObjectName(std::string_view name) const override;
 
   private:
     const EndTriggerFunctions& endTriggerFunctions;
