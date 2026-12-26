@@ -37,6 +37,10 @@
 #include "Common/Team.h"
 #include "GameClient/GameClient.h"
 #include "GameClient/MapUtil.h"
+#include "GameNetwork/GameInfo.h"
+#include "GameNetwork/GameStartSlotRules.h"
+#include "GameNetwork/LobbySlotRules.h"
+#include "GameNetwork/PlayerTemplateIndexesImpl.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/Object.h"
 #if RTS_ZEROHOUR
@@ -80,6 +84,12 @@ void TestMapImpl::noteStartPositionObject(const Team* team) {
     }
 }
 
+void TestMapImpl::noteStartingCamera(std::string_view waypointName) {
+    if (this->testPlay && this->reportsPlayers()) {
+        std::cerr << std::format("TEST_MAP starting_camera waypoint={}\n", waypointName);
+    }
+}
+
 void TestMapImpl::noteObjectDied(const Object& object, const DamageInfo& damageInfo) {
     if (this->testPlay && this->testMapSettings.deathLog) {
         this->testMapDeathLog.print(object, damageInfo);
@@ -88,6 +98,21 @@ void TestMapImpl::noteObjectDied(const Object& object, const DamageInfo& damageI
 
 Bool TestMapImpl::reportsPlayers() const {
     return this->testMapSettings.result || this->testMapSettings.deathLog || this->testMapSettings.team.isNotEmpty();
+}
+
+Bool TestMapImpl::expectsLocalObjects() const {
+    if (TheGameInfo == nullptr || ThePlayerTemplateStore == nullptr) {
+        return TRUE;
+    }
+    const Int localSlotIndex = TheGameInfo->getLocalSlotNum();
+    const GameSlot* localSlot = localSlotIndex >= 0 ? TheGameInfo->getConstSlot(localSlotIndex) : nullptr;
+    if (localSlot == nullptr) {
+        return TRUE;
+    }
+    const PlayerTemplateIndexesImpl playerTemplateIndexes(*ThePlayerTemplateStore);
+    const LobbySlotRules lobbySlotRules(TheGameInfo->getMapSlotRules(), playerTemplateIndexes);
+    const GameStartSlotRules gameStartSlotRules(lobbySlotRules);
+    return gameStartSlotRules.placesStartingObjects(localSlotIndex, localSlot->getStartPos());
 }
 
 Bool TestMapImpl::isRequested() const {
@@ -333,7 +358,8 @@ Int TestMapImpl::runHeadless() {
     // A mission may have no objects at all (a cinematic); a skirmish gives the local player its start. With
     // -testMapResult a decided game is a run that ran to its end, also when the local player lost.
     const Bool decided = this->testMapSettings.result && this->testMapResultReport.isDecided();
-    const Bool ok = decided || (TheGameLogic->getFrame() >= frames && (!skirmish || localObjects > 0));
+    const Bool ok = decided || (TheGameLogic->getFrame() >= frames &&
+                                (!skirmish || localObjects > 0 || !this->expectsLocalObjects()));
     if (this->testMapSettings.result) {
         this->testMapResultReport.print(TheGameLogic->getFrame());
     }

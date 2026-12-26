@@ -133,6 +133,7 @@ int GeneralsXBrowserShouldHoldMatch(void);
 #include "GameLogic/Module/OpenContain.h"
 #include "GameLogic/PartitionManager.h"
 #include "GameLogic/PolygonTrigger.h"
+#include "GameLogic/RandomPlayerTemplates.h"
 #include "GameLogic/ScriptActions.h"
 #include "GameLogic/ScriptConditions.h"
 #include "GameLogic/ScriptEngine.h"
@@ -153,8 +154,12 @@ int GeneralsXBrowserShouldHoldMatch(void);
 #include "GameNetwork/GameSpy/PersistentStorageThread.h"
 #endif
 #include "GameNetwork/GameSpy/ThreadUtils.h"
+#include "GameNetwork/GameStartSlotRules.h"
 #include "GameNetwork/LANAPICallbacks.h"
+#include "GameNetwork/LobbySlotRules.h"
+#include "GameNetwork/LobbySlotsImpl.h"
 #include "GameNetwork/NetworkInterface.h"
+#include "GameNetwork/PlayerTemplateIndexesImpl.h"
 #if defined(SAGE_USE_NGMP)
 #include "GameNetwork/GeneralsOnline/NGMPGame.h"
 #include "GameNetwork/GeneralsOnline/OnlineServices_Manager.h"
@@ -163,6 +168,14 @@ int GeneralsXBrowserShouldHoldMatch(void);
 #endif
 
 #include "Lib/Profile.h"
+#include "Common/INIException.h"
+
+#include <format>
+#include <iostream>
+#include <optional>
+#include <span>
+#include <string>
+#include <vector>
 
 struct QuitGameException {};
 
@@ -780,8 +793,10 @@ static void checkForDuplicateColors(GameInfo* game) {
 }
 
 // ------------------------------------------------------------------------------------------------
+// A random faction is picked among the slot's own by the map's slot rules (gameStartSlotRules; all of them for a map
+// without rules).
 // ------------------------------------------------------------------------------------------------
-static void populateRandomSideAndColor(GameInfo* game) {
+static void populateRandomSideAndColor(GameInfo* game, const GameStartSlotRules& gameStartSlotRules) {
     if (!game) {
         return;
     }
@@ -789,37 +804,8 @@ static void populateRandomSideAndColor(GameInfo* game) {
 
 #define MORE_RANDOM
 #ifdef MORE_RANDOM
-    std::vector<Int> startSlots;
-    for (i = 0; i < ThePlayerTemplateStore->getPlayerTemplateCount(); ++i) {
-        const PlayerTemplate* ptTest = ThePlayerTemplateStore->getNthPlayerTemplate(i);
-        if (!ptTest || ptTest->getStartingBuilding().isEmpty()) {
-            continue;
-        }
-
-        if (game->oldFactionsOnly() && !ptTest->isOldFaction()) {
-            continue;
-        }
-
-        // Prevent from selecting the disabled Generals.
-        // This is also enforced at GUI setup (GUIUtil.cpp).
-        // @todo: unlock these when something rad happens
-
-        // TheSuperHackers @logic-client-separation helmutbuhler 11/04/2025
-        // TheChallengeGenerals belongs to client, we shouldn't depend on that here.
-        // Guard TheChallengeGenerals null-dereference and ensure FactionBossGeneral is never in the random faction pool to guarantee cross-platform determinism
-        Bool disallowLockedGenerals = TRUE;
-        const GeneralPersona* general =
-            TheChallengeGenerals ? TheChallengeGenerals->getGeneralByTemplateName(ptTest->getName()) : nullptr;
-        Bool startsLocked = general ? !general->isStartingEnabled() : FALSE;
-        if (ptTest->getName().compareNoCase("FactionBossGeneral") == 0) {
-            startsLocked = TRUE;
-        }
-        if (disallowLockedGenerals && startsLocked) {
-            continue;
-        }
-
-        startSlots.push_back(i);
-    }
+    const RandomPlayerTemplates randomPlayerTemplates(*ThePlayerTemplateStore, TheChallengeGenerals);
+    const std::vector<Int> startSlots = randomPlayerTemplates.find(game->oldFactionsOnly());
 #endif
 
     for (i = 0; i < MAX_SLOTS; ++i) {
@@ -844,8 +830,10 @@ static void populateRandomSideAndColor(GameInfo* game) {
             for (UnsignedInt poo = 0; poo < silly; ++poo) {
                 GameLogicRandomValue(0, 1);  // ignore result
             }
-            Int idxIdx = GameLogicRandomValue(0, 1000) % startSlots.size();
-            playerTemplateIdx = startSlots[idxIdx];
+            // Never empty: the game does not start with a slot that has no faction to pick (findStartProblem).
+            const std::vector<Int> slotPlayerTemplates = gameStartSlotRules.findRandomPlayerTemplates(i, startSlots);
+            Int idxIdx = GameLogicRandomValue(0, 1000) % slotPlayerTemplates.size();
+            playerTemplateIdx = slotPlayerTemplates.at(idxIdx);
 #else
             playerTemplateIdx = GameLogicRandomValue(0, ThePlayerTemplateStore->getPlayerTemplateCount() - 1);
 #endif
@@ -880,7 +868,9 @@ static void populateRandomSideAndColor(GameInfo* game) {
 // ------------------------------------------------------------------------------------------------
 static const WaypointMap s_emptyWaypoints = WaypointMap();
 
-static void populateRandomStartPosition(GameInfo* game) {
+// A slot that takes no start position by the map's slot rules (lobbySlotRules) gets none, and a random start position
+// is one the slot's rules offer; a map without rules picks as always.
+static void populateRandomStartPosition(GameInfo* game, const LobbySlotRules& lobbySlotRules) {
     if (!game) {
         return;
     }
@@ -1022,6 +1012,9 @@ static void populateRandomStartPosition(GameInfo* game) {
         if (!slot || !slot->isOccupied() || slot->getPlayerTemplate() == PLAYERTEMPLATE_OBSERVER) {
             continue;  //slot not used
         }
+        if (!lobbySlotRules.takesStartPosition(i)) {
+            continue;  // the slot starts at none (its camera starts at an ally's)
+        }
 
         Int posIdx = slot->getStartPos();
         if (posIdx >= 0 && posIdx < numPlayers) {
@@ -1032,11 +1025,24 @@ static void populateRandomStartPosition(GameInfo* game) {
         //choose a starting position
         Int team = slot->getTeamNumber();
         if (!hasStartSpotBeenPicked) {
+            // A slot whose map's slot rules offer it no free start position stays without one.
+            Bool hasFreeStartPosition = TRUE;
+            if (lobbySlotRules.hasRules()) {
+                hasFreeStartPosition = FALSE;
+                for (Int n = 0; n < numPlayers; ++n) {
+                    if (!taken[n] && lobbySlotRules.allowsStartPosition(i, n)) {
+                        hasFreeStartPosition = TRUE;
+                    }
+                }
+            }
+            if (!hasFreeStartPosition) {
+                continue;
+            }
             // We're the first real spot.  Pick randomly.
             while (posIdx == -1) {
                 // This while loop shouldn't be neccessary, since we're first.  Why not, though?
                 posIdx = GameLogicRandomValue(0, numPlayers - 1);
-                if (game->isStartPositionTaken(posIdx)) {
+                if (game->isStartPositionTaken(posIdx) || !lobbySlotRules.allowsStartPosition(i, posIdx)) {
                     posIdx = -1;
                 }
             }
@@ -1055,8 +1061,8 @@ static void populateRandomStartPosition(GameInfo* game) {
                 Real farthestDistance = 0.0f;
                 Int farthestIndex = -1;
                 for (posIdx = 0; posIdx < numPlayers; ++posIdx) {
-                    if (taken[posIdx]) {
-                        continue;  //skip occupied positions
+                    if (taken[posIdx] || !lobbySlotRules.allowsStartPosition(i, posIdx)) {
+                        continue;  //skip occupied positions and those the slot's rules do not offer
                     }
 
                     if (farthestIndex < 0) {
@@ -1084,7 +1090,9 @@ static void populateRandomStartPosition(GameInfo* game) {
 
                 DEBUG_ASSERTCRASH(farthestIndex >= 0, ("Couldn't find a farthest spot!"));
                 slot->setStartPos(farthestIndex);
-                taken[farthestIndex] = TRUE;
+                if (farthestIndex >= 0) {
+                    taken[farthestIndex] = TRUE;
+                }
                 if (team > -1) {
                     teamPosIdx[team] = farthestIndex;  //remember where this team is
                 }
@@ -1092,10 +1100,11 @@ static void populateRandomStartPosition(GameInfo* game) {
             {
                 //pick position closest to team
                 Real closestDist = FLT_MAX;
-                Int closestIdx = 0;
+                // Without one the slot's rules offer free, a slot of a map with rules gets none.
+                Int closestIdx = lobbySlotRules.hasRules() ? -1 : 0;
                 for (Int n = 0; n < numPlayers; ++n) {
                     Real dist = startSpotDistance[teamPosIdx[team]][n];
-                    if (!taken[n] && dist < closestDist) {
+                    if (!taken[n] && lobbySlotRules.allowsStartPosition(i, n) && dist < closestDist) {
                         //found a better match
                         closestDist = dist;
                         closestIdx = n;
@@ -1103,7 +1112,9 @@ static void populateRandomStartPosition(GameInfo* game) {
                 }
                 DEBUG_ASSERTCRASH(closestDist < FLT_MAX, ("Couldn't find a closest starting position!"));
                 slot->setStartPos(closestIdx);
-                taken[closestIdx] = TRUE;
+                if (closestIdx >= 0) {
+                    taken[closestIdx] = TRUE;
+                }
             }
         }
     }
@@ -1364,8 +1375,31 @@ void GameLogic::tryStartNewGame(Bool loadingSaveGame) {
         }
     }
 
-    populateRandomSideAndColor(TheGameInfo);
-    populateRandomStartPosition(TheGameInfo);
+    // The map's slot rules (none for most maps and for a game without slots): the start refuses slots that break them,
+    // as a malformed map is refused, before anything of the game is made (every peer runs the same check on the
+    // same slots, so all of them refuse); then the random picks, the starting objects and the camera follow them.
+    std::span<const end_map::MapSlotRow> mapSlotRules;
+    if (TheGameInfo != nullptr) {
+        mapSlotRules = TheGameInfo->getMapSlotRules();
+    }
+    const PlayerTemplateIndexesImpl playerTemplateIndexes(*ThePlayerTemplateStore);
+    const LobbySlotRules lobbySlotRules(mapSlotRules, playerTemplateIndexes);
+    const GameStartSlotRules gameStartSlotRules(lobbySlotRules);
+    if (TheGameInfo != nullptr && !loadingSaveGame) {
+        const LobbySlotsImpl lobbySlots(*TheGameInfo);
+        const RandomPlayerTemplates randomPlayerTemplates(*ThePlayerTemplateStore, TheChallengeGenerals);
+        if (const std::optional<std::string> startProblem =
+                gameStartSlotRules.findStartProblem(lobbySlots,
+                                                    randomPlayerTemplates.find(TheGameInfo->oldFactionsOnly()))) {
+            const std::string text =
+                std::format("Error in map '{}': {}", TheGlobalData->m_mapName.str(), *startProblem);
+            std::cerr << std::format("[GameStart] ERROR {}\n", text);
+            throw INIException(text.c_str());
+        }
+    }
+
+    populateRandomSideAndColor(TheGameInfo, gameStartSlotRules);
+    populateRandomStartPosition(TheGameInfo, lobbySlotRules);
 
     //****************************//
     // Start the LoadScreen Now!	//
@@ -2164,7 +2198,10 @@ void GameLogic::tryStartNewGame(Bool loadingSaveGame) {
                     }
                 }
 
-                placeNetworkBuildingsForPlayer(i, slot, player, pt);
+                // A slot without a start position, or whose map's slot rules give it no starting objects, gets none.
+                if (gameStartSlotRules.placesStartingObjects(i, slot->getStartPos())) {
+                    placeNetworkBuildingsForPlayer(i, slot, player, pt);
+                }
             }
 
             updateLoadProgress(progressCount++);
@@ -2214,10 +2251,17 @@ void GameLogic::tryStartNewGame(Bool loadingSaveGame) {
         DEBUG_ASSERTCRASH(slot, ("Starting a LAN game without ourselves!"));
 
         if (slot->isHuman()) {
-            Int startPos = slot->getStartPos();
-            startingCamName.format("Player_%d_Start", startPos + 1);  // start pos waypoints are 1-based
+            // Its own start position, or for a slot without one by the map's slot rules its first ally's.
+            const LobbySlotsImpl lobbySlots(*TheGameInfo);
+            const Int startPos = gameStartSlotRules.findCameraStartPosition(localSlot, lobbySlots);
+            if (startPos >= 0) {
+                startingCamName.format("Player_%d_Start", startPos + 1);  // start pos waypoints are 1-based
+            }
             DEBUG_LOG(("Using %s as the multiplayer initial camera position", startingCamName.str()));
         }
+    }
+    if (TestMap* testMap = TheGameEngine != nullptr ? TheGameEngine->getTestMap() : nullptr) {
+        testMap->noteStartingCamera(startingCamName.str());
     }
 
     // update the loadscreen

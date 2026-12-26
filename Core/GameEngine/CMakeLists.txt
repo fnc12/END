@@ -757,6 +757,7 @@ set(GAMEENGINE_SRC
     Include/GameNetwork/NetPacket.h
     Include/GameNetwork/NetPacketStructs.h
     Include/GameNetwork/NetworkDefs.h
+    Include/GameNetwork/GameStartSlotRules.h
     Include/GameNetwork/LobbySlotRules.h
     Include/GameNetwork/LobbySlots.h
     Include/GameNetwork/LobbySlotsImpl.h
@@ -1495,6 +1496,7 @@ set(GAMEENGINE_SRC
     Source/GameNetwork/Network.cpp
     Source/GameNetwork/NetworkUtil.cpp
     Source/GameNetwork/Transport.cpp
+    Source/GameNetwork/GameStartSlotRules.cpp
     Source/GameNetwork/LobbySlotRules.cpp
     Source/GameNetwork/LobbySlotsImpl.cpp
     Source/GameNetwork/LobbyTooltips.cpp

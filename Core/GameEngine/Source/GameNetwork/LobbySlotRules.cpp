@@ -217,6 +217,11 @@ Bool LobbySlotRules::takesStartPosition(Int slotIndex) const {
     return mapSlotRow == nullptr || mapSlotRow->startPositions != SlotRuleValues::noStartPosition;
 }
 
+Bool LobbySlotRules::givesStartingObjects(Int slotIndex) const {
+    const MapSlotRow* mapSlotRow = this->findMapSlotRow(slotIndex);
+    return mapSlotRow == nullptr || mapSlotRow->startingObjects != SlotRuleValues::noStartingObjects;
+}
+
 std::optional<std::string> LobbySlotRules::findSetupProblem(const LobbySlots& lobbySlots) const {
     if (!this->hasRules()) {
         return std::nullopt;

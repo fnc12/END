@@ -8,6 +8,7 @@
 
 #include "Common/TestMapImpl.h"
 #include "Common/TestMapSettings.h"
+#include "StandardErrorCapture.h"
 
 namespace {
     TestMapSettings testMapSettingsOfMap(const char* map) {
@@ -39,6 +40,7 @@ TEST_CASE("TestMapSettings", "[constructor]") {
     CHECK(testMapSettings.team.isEmpty());
     CHECK(testMapSettings.result == FALSE);
     CHECK(testMapSettings.deathLog == FALSE);
+    CHECK(testMapSettings.aiTeams.isEmpty());
 }
 
 TEST_CASE("TestMapImpl", "[constructor]") {
@@ -94,5 +96,18 @@ TEST_CASE("TestMapImpl", "[updateOrders]") {
 
         CHECK(testMapImpl.isRequested());
         CHECK_FALSE(testMapImpl.isTestPlay());
+    }
+}
+
+TEST_CASE("TestMapImpl", "[noteStartingCamera]") {
+    SECTION("not a test play: no line") {
+        TestMapSettings testMapSettings = testMapSettingsOfMap("Test");
+        testMapSettings.result = TRUE;
+        TestMapImpl testMapImpl(testMapSettings);
+        StandardErrorCapture standardErrorCapture;
+
+        testMapImpl.noteStartingCamera("Player_2_Start");
+
+        CHECK(standardErrorCapture.text().empty());
     }
 }

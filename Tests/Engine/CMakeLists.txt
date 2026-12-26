@@ -44,11 +44,13 @@ add_executable(z_engine_tests
     die_module_death_rule_tests.cpp
     game_engine_tests.cpp
     game_frame_pacing_tests.cpp
+    game_start_slot_rules_tests.cpp
     game_state_tests.cpp
     lobby_slot_rules_tests.cpp
     main_menu_transition_tests.cpp
     map_ini_layer_tests.cpp
     object_definition_rule_tests.cpp
+    random_player_templates_tests.cpp
     save_file_type_tests.cpp
     test_map_tests.cpp
     test_map_ai_difficulties_tests.cpp

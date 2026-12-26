@@ -495,6 +495,7 @@ set(GAMEENGINE_SRC
     Include/GameLogic/EndTriggerFunctions.h
     Include/GameLogic/EndTriggerMapNames.h
     Include/GameLogic/EndTriggers.h
+    Include/GameLogic/RandomPlayerTemplates.h
     Include/GameLogic/ReplayTrace.h
     Include/GameLogic/ReplayTraceObjectState.h
     Include/GameLogic/ReplayTracePendingUpgrade.h
@@ -1101,6 +1102,7 @@ set(GAMEENGINE_SRC
     Source/GameLogic/System/EndTriggerFunctions.cpp
     Source/GameLogic/System/EndTriggerMapNames.cpp
     Source/GameLogic/System/EndTriggers.cpp
+    Source/GameLogic/System/RandomPlayerTemplates.cpp
     Source/GameLogic/System/ReplayTrace.cpp
 #    Source/GameLogic/System/GameLogicDispatch.cpp
 #    Source/GameLogic/System/RankInfo.cpp
