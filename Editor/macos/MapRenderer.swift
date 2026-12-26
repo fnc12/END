@@ -5,30 +5,6 @@ import AppKit
 import MetalKit
 import simd
 
-private struct MapUniforms {
-    var viewProjection: simd_float4x4
-    var terrainToLight: SIMD4<Float>
-    var terrainAmbient: SIMD4<Float>
-    var terrainDiffuse: SIMD4<Float>
-    var objectToLight: SIMD4<Float>
-    var objectAmbient: SIMD4<Float>
-    var objectDiffuse: SIMD4<Float>
-    var playable: SIMD4<Float>
-    var water: SIMD4<Float>
-    var params: SIMD4<Float>
-}
-
-private struct PartUniforms {
-    var flags: SIMD4<UInt32>
-    var baseColor: SIMD4<Float>
-}
-
-private struct Instance {
-    var transform: simd_float4x4
-    var color: SIMD4<Float>
-    var tint = SIMD4<Float>(repeating: 1)
-}
-
 final class MapRenderer: NSObject, MTKViewDelegate {
     let device: MTLDevice
     let state: MapViewState
