@@ -1434,8 +1434,8 @@ void CommandLine::parseCommandLineForStartup() {
 
     CommandLineFlagTable startupFlags(parametersForStartup);
     TestMapCommandLineFlags testMapCommandLineFlags(*TheWritableGlobalData);
-    CommandLineFlagTable lanTestFlags(lanTestParametersForStartup());
-    parseCommandLine({startupFlags, testMapCommandLineFlags, lanTestFlags},
+    LanTestCommandLineFlags lanTestCommandLineFlags(TheLanTest.settings, *TheWritableGlobalData);
+    parseCommandLine({startupFlags, testMapCommandLineFlags, lanTestCommandLineFlags},
                      TheWritableGlobalData->m_commandLineData.m_parsedArguments);
 
     // Restrict default executable working directory fallback to Windows

@@ -18,9 +18,41 @@
 
 #pragma once
 
-#include "Common/CommandLineParam.h"
+#include "Common/CommandLineFlags.h"
 
-#include <span>
+#include <string_view>
 
-// The -lanTest flags (Common/LanTest.h) and -botRoom, parsed at startup.
-std::span<const CommandLineParam> lanTestParametersForStartup();
+class GlobalData;
+struct LanTestSettings;
+
+// The -lanTest flags (Common/LanTest.h) and -botRoom, parsed at startup: they fill the LAN test's settings, and a
+// LAN test skips the shell map and the intro.
+class LanTestCommandLineFlags : public CommandLineFlags {
+  public:
+    LanTestCommandLineFlags(LanTestSettings& lanTestSettings, GlobalData& globalData);
+
+    bool parse(std::string_view flag, CommandLineArguments& arguments) override;
+
+  private:
+    void parseLanTest(CommandLineArguments& arguments);
+    void parseLanTestName(CommandLineArguments& arguments);
+    void parseLanTestMap(CommandLineArguments& arguments);
+    void parseLanTestPlayers(CommandLineArguments& arguments);
+    void parseLanTestAI(CommandLineArguments& arguments);
+    void parseLanTestSlots(CommandLineArguments& arguments);
+    void parseLanTestSeed(CommandLineArguments& arguments);
+    void parseLanTestFrames(CommandLineArguments& arguments);
+    void parseLanTestCRCInterval(CommandLineArguments& arguments);
+    void parseLanTestLocalIP(CommandLineArguments& arguments);
+    void parseLanTestJoinIP(CommandLineArguments& arguments);
+    void parseLanTestEndBuild(CommandLineArguments& arguments);
+    void parseLanTestTimeout(CommandLineArguments& arguments);
+    void parseLanTestCount(CommandLineArguments& arguments);
+    void parseLanTestBot(CommandLineArguments& arguments);
+    void parseLanTestQuit(CommandLineArguments& arguments);
+    void parseLanTestSignIn(CommandLineArguments& arguments);
+    void parseLanTestSurrender(CommandLineArguments& arguments);
+
+    LanTestSettings& lanTestSettings;
+    GlobalData& globalData;
+};

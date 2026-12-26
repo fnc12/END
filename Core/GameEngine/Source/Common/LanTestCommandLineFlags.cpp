@@ -22,108 +22,145 @@
 
 #include "Common/BotRoomConfiguration.h"
 #include "Common/CommandLineArguments.h"
+#include "Common/CommandLineFlagName.h"
+#include "Common/CommandLineMemberFlag.h"
 #include "Common/GlobalData.h"
-#include "Common/LanTest.h"
+#include "Common/LanTestSettings.h"
 
 #include <array>
 
+LanTestCommandLineFlags::LanTestCommandLineFlags(LanTestSettings& lanTestSettings, GlobalData& globalData) :
+    lanTestSettings(lanTestSettings), globalData(globalData) {}
+
+bool LanTestCommandLineFlags::parse(std::string_view flag, CommandLineArguments& arguments) {
+    static constexpr auto flags = std::to_array<CommandLineMemberFlag<LanTestCommandLineFlags>>({
+        // A LAN game without a window, for tests (Common/LanTest.h)
+        {"-lanTest", &LanTestCommandLineFlags::parseLanTest},
+        {"-lanTestName", &LanTestCommandLineFlags::parseLanTestName},
+        {"-lanTestMap", &LanTestCommandLineFlags::parseLanTestMap},
+        {"-lanTestPlayers", &LanTestCommandLineFlags::parseLanTestPlayers},
+        {"-lanTestAI", &LanTestCommandLineFlags::parseLanTestAI},
+        {"-lanTestSlots", &LanTestCommandLineFlags::parseLanTestSlots},
+        {"-lanTestSeed", &LanTestCommandLineFlags::parseLanTestSeed},
+        {"-lanTestFrames", &LanTestCommandLineFlags::parseLanTestFrames},
+        {"-lanTestCRCInterval", &LanTestCommandLineFlags::parseLanTestCRCInterval},
+        {"-lanTestLocalIP", &LanTestCommandLineFlags::parseLanTestLocalIP},
+        {"-lanTestJoinIP", &LanTestCommandLineFlags::parseLanTestJoinIP},
+        {"-lanTestEndBuild", &LanTestCommandLineFlags::parseLanTestEndBuild},
+        {"-lanTestTimeout", &LanTestCommandLineFlags::parseLanTestTimeout},
+        {"-lanTestCount", &LanTestCommandLineFlags::parseLanTestCount},
+        {"-lanTestQuit", &LanTestCommandLineFlags::parseLanTestQuit},
+        {"-botRoom", &LanTestCommandLineFlags::parseBotRoom},
+        {"-lanTestBot", &LanTestCommandLineFlags::parseLanTestBot},
+        {"-lanTestSignIn", &LanTestCommandLineFlags::parseLanTestSignIn},
+        {"-lanTestSurrender", &LanTestCommandLineFlags::parseLanTestSurrender},
+    });
+    for (const CommandLineMemberFlag<LanTestCommandLineFlags>& memberFlag: flags) {
+        if (CommandLineFlagName::matches(flag, memberFlag.name)) {
+            (this->*memberFlag.handler)(arguments);
+            return true;
+        }
+    }
+    return false;
+}
+
 // -lanTest: a LAN game without a window (Common/LanTest.h).
-void parseLanTest(CommandLineArguments& arguments) {
+void LanTestCommandLineFlags::parseLanTest(CommandLineArguments& arguments) {
     if (const std::optional<std::string_view> role = arguments.next()) {
         if (*role == "host") {
-            TheLanTest.settings.role = LanTestRole::host;
+            this->lanTestSettings.role = LanTestRole::host;
         } else if (*role == "join") {
-            TheLanTest.settings.role = LanTestRole::join;
+            this->lanTestSettings.role = LanTestRole::join;
         }
-        TheWritableGlobalData->m_shellMapOn = FALSE;
-        TheWritableGlobalData->m_playIntro = FALSE;
-        TheWritableGlobalData->m_playSizzle = FALSE;
+        this->globalData.m_shellMapOn = FALSE;
+        this->globalData.m_playIntro = FALSE;
+        this->globalData.m_playSizzle = FALSE;
         // Not a "multi instance" client (as -testMap is): that puts a 127.0.0.x address of its own first in the
         // adapter list, and on Windows it is then the only one, so the lobby would not pick what a player's does.
     }
 }
 
-void parseLanTestName(CommandLineArguments& arguments) {
-    arguments.readText(TheLanTest.settings.name);
+void LanTestCommandLineFlags::parseLanTestName(CommandLineArguments& arguments) {
+    arguments.readText(this->lanTestSettings.name);
 }
 
-void parseLanTestMap(CommandLineArguments& arguments) {
-    arguments.readText(TheLanTest.settings.map);
+void LanTestCommandLineFlags::parseLanTestMap(CommandLineArguments& arguments) {
+    arguments.readText(this->lanTestSettings.map);
 }
 
-void parseLanTestPlayers(CommandLineArguments& arguments) {
-    arguments.readInteger(TheLanTest.settings.players);
+void LanTestCommandLineFlags::parseLanTestPlayers(CommandLineArguments& arguments) {
+    arguments.readInteger(this->lanTestSettings.players);
 }
 
-void parseLanTestAI(CommandLineArguments& arguments) {
-    arguments.readText(TheLanTest.settings.ai);
+void LanTestCommandLineFlags::parseLanTestAI(CommandLineArguments& arguments) {
+    arguments.readText(this->lanTestSettings.ai);
 }
 
-void parseLanTestSlots(CommandLineArguments& arguments) {
-    arguments.readText(TheLanTest.settings.slots);
+void LanTestCommandLineFlags::parseLanTestSlots(CommandLineArguments& arguments) {
+    arguments.readText(this->lanTestSettings.slots);
 }
 
-void parseLanTestSeed(CommandLineArguments& arguments) {
-    arguments.readInteger(TheLanTest.settings.seed);
+void LanTestCommandLineFlags::parseLanTestSeed(CommandLineArguments& arguments) {
+    arguments.readInteger(this->lanTestSettings.seed);
 }
 
-void parseLanTestFrames(CommandLineArguments& arguments) {
-    arguments.readInteger(TheLanTest.settings.frames);
+void LanTestCommandLineFlags::parseLanTestFrames(CommandLineArguments& arguments) {
+    arguments.readInteger(this->lanTestSettings.frames);
 }
 
-void parseLanTestCRCInterval(CommandLineArguments& arguments) {
-    arguments.readInteger(TheLanTest.settings.crcInterval);
+void LanTestCommandLineFlags::parseLanTestCRCInterval(CommandLineArguments& arguments) {
+    arguments.readInteger(this->lanTestSettings.crcInterval);
 }
 
-void parseLanTestLocalIP(CommandLineArguments& arguments) {
-    arguments.readText(TheLanTest.settings.localIP);
+void LanTestCommandLineFlags::parseLanTestLocalIP(CommandLineArguments& arguments) {
+    arguments.readText(this->lanTestSettings.localIP);
 }
 
-void parseLanTestJoinIP(CommandLineArguments& arguments) {
-    arguments.readText(TheLanTest.settings.joinIP);
+void LanTestCommandLineFlags::parseLanTestJoinIP(CommandLineArguments& arguments) {
+    arguments.readText(this->lanTestSettings.joinIP);
 }
 
 // -lanTestEndBuild <identity> (Common/LanTest.h).
-void parseLanTestEndBuild(CommandLineArguments& arguments) {
-    arguments.readText(TheLanTest.settings.endBuild);
+void LanTestCommandLineFlags::parseLanTestEndBuild(CommandLineArguments& arguments) {
+    arguments.readText(this->lanTestSettings.endBuild);
 }
 
-void parseLanTestTimeout(CommandLineArguments& arguments) {
-    arguments.readInteger(TheLanTest.settings.timeoutSeconds);
+void LanTestCommandLineFlags::parseLanTestTimeout(CommandLineArguments& arguments) {
+    arguments.readInteger(this->lanTestSettings.timeoutSeconds);
 }
 
-void parseLanTestCount(CommandLineArguments& arguments) {
-    arguments.readText(TheLanTest.settings.count);
+void LanTestCommandLineFlags::parseLanTestCount(CommandLineArguments& arguments) {
+    arguments.readText(this->lanTestSettings.count);
 }
 
-void parseLanTestBot(CommandLineArguments& arguments) {
-    TheLanTest.settings.bot = TRUE;
+void LanTestCommandLineFlags::parseLanTestBot(CommandLineArguments& arguments) {
+    this->lanTestSettings.bot = TRUE;
 }
 
-void parseLanTestQuit(CommandLineArguments& arguments) {
-    TheLanTest.settings.quitWhenDone = TRUE;
+void LanTestCommandLineFlags::parseLanTestQuit(CommandLineArguments& arguments) {
+    this->lanTestSettings.quitWhenDone = TRUE;
 }
 
 // -lanTestSignIn <stored|telegram|apple|google>: the END bot host signs in to the
 // relay as an account (Common/LanTest.h).
-void parseLanTestSignIn(CommandLineArguments& arguments) {
-    arguments.readText(TheLanTest.settings.signIn);
+void LanTestCommandLineFlags::parseLanTestSignIn(CommandLineArguments& arguments) {
+    arguments.readText(this->lanTestSettings.signIn);
 }
 
 // -lanTestSurrender: the player surrenders after its last frame (Common/LanTest.h).
-void parseLanTestSurrender(CommandLineArguments& arguments) {
-    TheLanTest.settings.surrender = TRUE;
+void LanTestCommandLineFlags::parseLanTestSurrender(CommandLineArguments& arguments) {
+    this->lanTestSettings.surrender = TRUE;
 }
 
 // -botRoom <1v1|2v2|ffa>-<easy|medium|hard>: an END bot pool room, a dedicated
 // headless host signed in with its stored token that waits for one person for ever and plays to the end
 // (Common/BotRoomConfiguration.h, Common/LanTest.h). Options after it still change its settings.
-void parseBotRoom(CommandLineArguments& arguments) {
+void LanTestCommandLineFlags::parseBotRoom(CommandLineArguments& arguments) {
     const std::optional<std::string_view> botRoom = arguments.next();
     if (!botRoom.has_value()) {
         return;
     }
-    LanTestSettings& settings = TheLanTest.settings;
+    LanTestSettings& settings = this->lanTestSettings;
     settings.botRoom.set(botRoom->data(), static_cast<int>(botRoom->size()));
     BotRoomConfiguration configuration;
     settings.botRoomValid = configuration.parse(*botRoom);
@@ -140,31 +177,4 @@ void parseBotRoom(CommandLineArguments& arguments) {
     if (settings.signIn.isEmpty()) {
         settings.signIn = "stored";
     }
-}
-
-static const auto lanTestParameters = std::to_array<CommandLineParam>({
-    // A LAN game without a window, for tests (Common/LanTest.h)
-    {"-lanTest", parseLanTest},
-    {"-lanTestName", parseLanTestName},
-    {"-lanTestMap", parseLanTestMap},
-    {"-lanTestPlayers", parseLanTestPlayers},
-    {"-lanTestAI", parseLanTestAI},
-    {"-lanTestSlots", parseLanTestSlots},
-    {"-lanTestSeed", parseLanTestSeed},
-    {"-lanTestFrames", parseLanTestFrames},
-    {"-lanTestCRCInterval", parseLanTestCRCInterval},
-    {"-lanTestLocalIP", parseLanTestLocalIP},
-    {"-lanTestJoinIP", parseLanTestJoinIP},
-    {"-lanTestEndBuild", parseLanTestEndBuild},
-    {"-lanTestTimeout", parseLanTestTimeout},
-    {"-lanTestCount", parseLanTestCount},
-    {"-lanTestQuit", parseLanTestQuit},
-    {"-botRoom", parseBotRoom},
-    {"-lanTestBot", parseLanTestBot},
-    {"-lanTestSignIn", parseLanTestSignIn},
-    {"-lanTestSurrender", parseLanTestSurrender},
-});
-
-std::span<const CommandLineParam> lanTestParametersForStartup() {
-    return lanTestParameters;
 }
