@@ -50,6 +50,19 @@ class TestMapMock final : public TestMap {
         bool operator==(const NoteObjectDiedCall&) const = default;
     };
 
+    struct NoteObjectContentsCall {
+        UnsignedInt count = 0;
+
+        bool operator==(const NoteObjectContentsCall&) const = default;
+    };
+
+    struct NoteObjectContentsRefusedCall {
+        const Object* containerObject = nullptr;
+        std::string reason;
+
+        bool operator==(const NoteObjectContentsRefusedCall&) const = default;
+    };
+
     using Call = std::variant<IsRequestedCall,
                               IsTestPlayCall,
                               RunHeadlessCall,
@@ -57,7 +70,9 @@ class TestMapMock final : public TestMap {
                               UpdateOrdersCall,
                               NoteStartPositionObjectCall,
                               NoteStartingCameraCall,
-                              NoteObjectDiedCall>;
+                              NoteObjectDiedCall,
+                              NoteObjectContentsCall,
+                              NoteObjectContentsRefusedCall>;
 
     // The calls in the order they were made; the const methods (as the interface's) record too.
     mutable std::vector<Call> calls;
@@ -75,4 +90,6 @@ class TestMapMock final : public TestMap {
     void noteStartPositionObject(const Team* team) override;
     void noteStartingCamera(std::string_view waypointName) override;
     void noteObjectDied(const Object& object, const DamageInfo& damageInfo) override;
+    void noteObjectContents(UnsignedInt count) override;
+    void noteObjectContentsRefused(const Object& containerObject, std::string_view reason) override;
 };

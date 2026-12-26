@@ -35,6 +35,7 @@
 #include "Common/PlayerTemplate.h"
 #include "Common/Recorder.h"
 #include "Common/Team.h"
+#include "Common/ThingTemplate.h"
 #include "GameClient/GameClient.h"
 #include "GameClient/MapUtil.h"
 #include "GameNetwork/GameInfo.h"
@@ -84,6 +85,20 @@ void TestMapImpl::noteStartPositionObject(const Team* team) {
     }
 }
 
+void TestMapImpl::noteObjectContents(UnsignedInt count) {
+    this->objectContents += count;
+}
+
+void TestMapImpl::noteObjectContentsRefused(const Object& containerObject, std::string_view reason) {
+    ++this->objectContentsRefused;
+    if (this->testPlay) {
+        std::cerr << std::format("TEST_MAP object_contents_refused object={:d} template={} reason='{}'\n",
+                                 static_cast<UnsignedInt>(containerObject.getID()),
+                                 containerObject.getTemplate()->getName().str(),
+                                 reason);
+    }
+}
+
 void TestMapImpl::noteStartingCamera(std::string_view waypointName) {
     if (this->testPlay && this->reportsPlayers()) {
         std::cerr << std::format("TEST_MAP starting_camera waypoint={}\n", waypointName);
@@ -100,14 +115,18 @@ Bool TestMapImpl::reportsPlayers() const {
     return this->testMapSettings.result || this->testMapSettings.deathLog || this->testMapSettings.team.isNotEmpty();
 }
 
-Bool TestMapImpl::expectsLocalObjects() const {
+bool TestMapImpl::expectsLocalObjects() const {
     if (TheGameInfo == nullptr || ThePlayerTemplateStore == nullptr) {
-        return TRUE;
+        return true;
     }
     const Int localSlotIndex = TheGameInfo->getLocalSlotNum();
     const GameSlot* localSlot = localSlotIndex >= 0 ? TheGameInfo->getConstSlot(localSlotIndex) : nullptr;
     if (localSlot == nullptr) {
-        return TRUE;
+        return true;
+    }
+    // An observer (-testMapFaction observer) has no objects; GameLogic gives it a start position only for its camera.
+    if (localSlot->getOriginalPlayerTemplate() == PLAYERTEMPLATE_OBSERVER) {
+        return false;
     }
     const PlayerTemplateIndexesImpl playerTemplateIndexes(*ThePlayerTemplateStore);
     const LobbySlotRules lobbySlotRules(TheGameInfo->getMapSlotRules(), playerTemplateIndexes);
@@ -364,7 +383,7 @@ Int TestMapImpl::runHeadless() {
         this->testMapResultReport.print(TheGameLogic->getFrame());
     }
     std::cerr << std::format("TEST_MAP {} frames={:d} mode={} players={:d} loaded_objects={:d} objects={:d} "
-                             "local_objects={:d} local_faction={}"
+                             "local_objects={:d} local_faction={} object_contents={:d} object_contents_refused={:d}"
                              " start_owned_local={:d} start_owned={:d} start_owned_skipped={:d}\n",
                              ok ? "ok" : "error",
                              TheGameLogic->getFrame(),
@@ -374,6 +393,8 @@ Int TestMapImpl::runHeadless() {
                              objects,
                              localObjects,
                              localPlayerTemplate ? localPlayerTemplate->getName().str() : "-",
+                             this->objectContents,
+                             this->objectContentsRefused,
                              this->startObjectsLocal,
                              this->startObjects,
                              this->startObjectsSkipped);

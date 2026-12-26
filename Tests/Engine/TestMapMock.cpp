@@ -36,3 +36,11 @@ void TestMapMock::noteStartingCamera(std::string_view waypointName) {
 void TestMapMock::noteObjectDied(const Object& object, const DamageInfo& damageInfo) {
     this->calls.push_back(NoteObjectDiedCall{&object, &damageInfo});
 }
+
+void TestMapMock::noteObjectContents(UnsignedInt count) {
+    this->calls.push_back(NoteObjectContentsCall{count});
+}
+
+void TestMapMock::noteObjectContentsRefused(const Object& containerObject, std::string_view reason) {
+    this->calls.push_back(NoteObjectContentsRefusedCall{&containerObject, std::string(reason)});
+}

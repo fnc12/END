@@ -93,6 +93,10 @@ class TestMapImpl final : public TestMap {
     // An object died: its -testMapDeathLog line, in a game this test map started.
     void noteObjectDied(const Object& object, const DamageInfo& damageInfo) override;
 
+    void noteObjectContents(UnsignedInt count) override;
+
+    void noteObjectContentsRefused(const Object& containerObject, std::string_view reason) override;
+
   private:
     // The frames of the headless game; FALSE when the map load failed the way a malformed map.ini does.
     Bool runFrames(UnsignedInt frames);
@@ -103,7 +107,7 @@ class TestMapImpl final : public TestMap {
 
     // A skirmish whose local player is to own objects at the start: not when the map's slot rules give the local
     // player's slot no starting objects (GameNetwork/GameStartSlotRules.h).
-    Bool expectsLocalObjects() const;
+    bool expectsLocalObjects() const;
 
     TestMapSettings testMapSettings;
     Bool testPlay = FALSE;
@@ -111,6 +115,9 @@ class TestMapImpl final : public TestMap {
     Int startObjectsLocal = 0;
     Int startObjects = 0;
     Int startObjectsSkipped = 0;
+    // The objects map objects' objectContents put inside them, and the lists refused (noteObjectContents...).
+    UnsignedInt objectContents = 0;
+    UnsignedInt objectContentsRefused = 0;
     Int loadedObjects = 0;  // the objects right after the map load (-headless)
 
     // Shared by the parts below (pure, no state).

@@ -31,6 +31,7 @@ add_executable(z_engine_tests
     CameraFollowContextMock.cpp
     FramePacerSettingsMock.cpp
     LobbySlotsMock.cpp
+    ObjectContentsServicesMock.cpp
     PlayerTemplateIndexesMock.cpp
     FakePathfindServices.cpp
     SyntheticPathfindGrid.cpp
@@ -48,7 +49,10 @@ add_executable(z_engine_tests
     game_state_tests.cpp
     lobby_slot_rules_tests.cpp
     main_menu_transition_tests.cpp
+    name_key_generator_tests.cpp
     map_ini_layer_tests.cpp
+    object_contents_loader_tests.cpp
+    object_contents_parser_tests.cpp
     object_definition_rule_tests.cpp
     random_player_templates_tests.cpp
     save_file_type_tests.cpp
@@ -75,6 +79,15 @@ add_executable(z_engine_tests
     pathfind_request_queue_tests.cpp
     pathfind_zone_manager_tests.cpp
     xfer_load_block_tests.cpp
+    command_line_arguments_tests.cpp
+    command_line_flag_name_tests.cpp
+    command_line_flag_table_tests.cpp
+    GlobalDataOwner.cpp
+    test_map_command_line_flags_tests.cpp
+    lan_test_command_line_flags_tests.cpp
+    campaign_test_command_line_flags_tests.cpp
+    CommandLineFlagsMock.cpp
+    command_line_parser_tests.cpp
 )
 
 target_link_libraries(z_engine_tests PRIVATE

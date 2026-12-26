@@ -22,6 +22,13 @@ set(GAMEENGINE_SRC
 #    Include/Common/BuildAssistant.h
 #    Include/Common/ClientUpdateModule.h
     Include/Common/CommandLine.h
+    Include/Common/CommandLineArguments.h
+    Include/Common/CommandLineFlagName.h
+    Include/Common/CommandLineFlags.h
+    Include/Common/CommandLineFlagTable.h
+    Include/Common/CommandLineMemberFlag.h
+    Include/Common/CommandLineFlag.h
+    Include/Common/CommandLineParser.h
     Include/Common/crc.h
     Include/Common/CRCDebug.h
 #    Include/Common/CriticalSection.h
@@ -128,6 +135,7 @@ set(GAMEENGINE_SRC
     Include/Common/ReplaySimulation.h
     Include/Common/CampaignTest.h
     Include/Common/CampaignTestSettings.h
+    Include/Common/CampaignTestCommandLineFlags.h
     Include/Common/FrameHitchLog.h
     Include/Common/FrameHitchScope.h
     Include/Common/LanNamesCheck.h
@@ -136,10 +144,12 @@ set(GAMEENGINE_SRC
     Include/Common/LanTestProgress.h
     Include/Common/LanTestRole.h
     Include/Common/LanTestSettings.h
+    Include/Common/LanTestCommandLineFlags.h
     Include/Common/TestMap.h
     Include/Common/TestMapImpl.h
     Include/Common/TestMapFirstMap.h
     Include/Common/TestMapSettings.h
+    Include/Common/TestMapCommandLineFlags.h
     Include/Common/EndMapReport.h
     Include/Common/TestMapAgentChannel.h
     Include/Common/TestMapAgentOrder.h
@@ -784,6 +794,10 @@ set(GAMEENGINE_SRC
     Source/Common/Bezier/BezierSegment.cpp
 #    Source/Common/BitFlags.cpp
     Source/Common/CommandLine.cpp
+    Source/Common/CommandLineArguments.cpp
+    Source/Common/CommandLineFlagName.cpp
+    Source/Common/CommandLineFlagTable.cpp
+    Source/Common/CommandLineParser.cpp
     Source/Common/crc.cpp
     Source/Common/CRCDebug.cpp
     Source/Common/DamageFX.cpp
@@ -842,6 +856,7 @@ set(GAMEENGINE_SRC
 #    Source/Common/Recorder.cpp
     Source/Common/ReplaySimulation.cpp
     Source/Common/CampaignTest.cpp
+    Source/Common/CampaignTestCommandLineFlags.cpp
     Source/Common/TerrainTextureSize.cpp
     Source/Common/DefaultResolutionChoice.cpp
     Source/Common/DisplayModeFilter.cpp
@@ -866,7 +881,9 @@ set(GAMEENGINE_SRC
     Source/Common/LanNamesCheck.cpp
     Source/Common/MapListReport.cpp
     Source/Common/LanTest.cpp
+    Source/Common/LanTestCommandLineFlags.cpp
     Source/Common/TestMap.cpp
+    Source/Common/TestMapCommandLineFlags.cpp
     Source/Common/TestMapFirstMap.cpp
     Source/Common/EndMapReport.cpp
     Source/Common/TestMapAgentChannel.cpp

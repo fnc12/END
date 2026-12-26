@@ -184,7 +184,11 @@ steps:
       - follow=0; ./scripts/qa/maps/run-camera-follow-test-macos.sh "$${END_CI_ROOT}/app/GeneralsXZH.app" || follow=$$?
       # The start of a game obeys the map's slot rules: no starting objects, no start position, a wrong setup refused.
       - slots=0; ./scripts/qa/maps/run-map-slot-rules-start-test-macos.sh "$${END_CI_ROOT}/app/GeneralsXZH.app" build/editor-cli/end-editor-cli || slots=$$?
-      - exit $$((shipyard + hormuz + bop + pripyat + order + picture + layer + follow + slots))
+      # Map objects with contents: garrisons shoot from the first frames, refused lists, save and load.
+      - contents=0; ./scripts/qa/maps/run-object-contents-test-macos.sh "$${END_CI_ROOT}/app/GeneralsXZH.app" build/editor-cli/end-editor-cli || contents=$$?
+      # -testMapFaction observer: the local seat observes, four AI players play the whole map.
+      - observer=0; ./scripts/qa/maps/run-test-map-observer-test-macos.sh "$${END_CI_ROOT}/app/GeneralsXZH.app" || observer=$$?
+      - exit $$((shipyard + hormuz + bop + pripyat + order + picture + layer + follow + slots + contents + observer))
     when:
       - event: [push, manual]
         status: [success, failure]

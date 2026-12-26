@@ -30,9 +30,11 @@ class Team;
 // World Editor's "Test Map" (used by the END Editor's Play button):
 //   -testMap <map>                 a .map file (absolute, or relative like Maps\X\X.map), or the
 //                                  name of a map in the user Maps folder (<name>\<name>.map)
-//   -testMapFaction <name|Random>  the local player's PlayerTemplate (default FactionAmerica)
-//   -testMapAI <count>             AI opponents (default 1, at most the map's start positions - 1; on a map with slot
-//                                  rules, MapMetaData::mapSlots, at most its slots - 1)
+//   -testMapFaction <name|Random|observer>  the local player's PlayerTemplate (default FactionAmerica); observer: the
+//                                  local seat observes as the lobby's observer slot (no start position, no objects,
+//                                  sees the whole map), the AI players play the game
+//   -testMapAI <count>             AI opponents (default 1, at most the map's start positions - 1, all of them for an
+//                                  observer; on a map with slot rules, MapMetaData::mapSlots, at most its slots - 1)
 //   -testMapAIDifficulty <easy|medium|hard[;...]>  the AI opponents' difficulty (default medium); a list gives one
 //                                  per AI slot in slot order, the slots past its end take its last one
 //                                  (Common/TestMapAIDifficulties.h)
@@ -223,4 +225,12 @@ class TestMap {
 
     // An object died (Object::onDie, before its die modules): its -testMapDeathLog line.
     virtual void noteObjectDied(const Object& object, const DamageInfo& damageInfo) = 0;
+
+    // A map object's objectContents put `count` objects inside it at the map load (GameLogic/ObjectContentsLoader.h).
+    // Counted for the -headless result line.
+    virtual void noteObjectContents(UnsignedInt count) = 0;
+
+    // A map object's objectContents was refused for `reason`; the container stays empty (GameLogic/ObjectContentsLoader.h).
+    // Counted for the -headless result line; a test play prints "TEST_MAP object_contents_refused ...".
+    virtual void noteObjectContentsRefused(const Object& containerObject, std::string_view reason) = 0;
 };

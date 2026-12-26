@@ -1,6 +1,6 @@
-// TestMapGameStarter (Common/TestMapGameStarter.h): what needs no engine global. startGame and factionIndex need the
-// map cache, the player templates and the game info: covered by the headless -testMap scripts (scripts/qa/maps/) until
-// those singletons are injected.
+// TestMapGameStarter (Common/TestMapGameStarter.h): what needs no engine global. startGame and factionIndex of a
+// playable faction need the map cache, the player templates and the game info: covered by the headless -testMap
+// scripts (scripts/qa/maps/) until those singletons are injected.
 #include "Precompiled/PreRTS.h"  // first in every engine .cpp: the platform types the engine headers need
 
 #include <catch2/catch_test_macros.hpp>
@@ -139,12 +139,24 @@ TEST_CASE("TestMapGameStarter", "[maximumAICount]") {
             {12, 7},
         }));
 
-        CHECK(testMapGameStarter.maximumAICount(startPositions, {}) == expectedCount);
+        CHECK(testMapGameStarter.maximumAICount(startPositions, {}, false) == expectedCount);
     }
-    SECTION("a map with slot rules: its slots - 1, also beyond its start positions") {
-        const std::vector<end_map::MapSlotRow> mapSlots = threeSlotsWithoutHumanStart();
+    SECTION("a map without slot rules and an observing local player: every start position, at most the lobby's slots "
+            "- 1") {
+        const auto [startPositions, expectedCount] = GENERATE(table<Int, Int>({
+            {2, 2},
+            {4, 4},
+            {7, 7},
+            {8, 7},
+        }));
 
-        CHECK(testMapGameStarter.maximumAICount(2, mapSlots) == 2);
+        CHECK(testMapGameStarter.maximumAICount(startPositions, {}, true) == expectedCount);
+    }
+    SECTION("a map with slot rules: its slots - 1, also beyond its start positions, also for an observer") {
+        const std::vector<end_map::MapSlotRow> mapSlots = threeSlotsWithoutHumanStart();
+        const bool localObserves = GENERATE(false, true);
+
+        CHECK(testMapGameStarter.maximumAICount(2, mapSlots, localObserves) == 2);
     }
 }
 
@@ -181,4 +193,40 @@ TEST_CASE("TestMapGameStarter", "[slotStartPosition]") {
         CHECK(testMapGameStarter.slotStartPosition(1, 0, 2, lobbySlotRules) == -1);
     }
     REQUIRE(playerTemplateIndexesMock.calls.empty());
+}
+
+TEST_CASE("TestMapGameStarter", "[observes]") {
+    const TestMapListParser testMapListParser;
+    const TestMapAIDifficulties testMapAIDifficulties("", testMapListParser);
+    const TestMapGameStarter testMapGameStarter(testMapListParser, testMapAIDifficulties);
+
+    SECTION("observer in any case: observes") {
+        const std::string faction = GENERATE(std::string("observer"), std::string("Observer"), std::string("OBSERVER"));
+
+        CHECK(testMapGameStarter.observes(faction.c_str()));
+    }
+    SECTION("a faction, Random or nothing: plays") {
+        const std::string faction = GENERATE(std::string("FactionAmerica"),
+                                             std::string("FactionObserver"),
+                                             std::string("Random"),
+                                             std::string(""),
+                                             std::string("observers"));
+
+        CHECK_FALSE(testMapGameStarter.observes(faction.c_str()));
+    }
+}
+
+TEST_CASE("TestMapGameStarter", "[factionIndex]") {
+    const TestMapListParser testMapListParser;
+    const TestMapAIDifficulties testMapAIDifficulties("", testMapListParser);
+    const TestMapGameStarter testMapGameStarter(testMapListParser, testMapAIDifficulties);
+
+    SECTION("observer: the lobby's observer slot, no player template looked up") {
+        CHECK(testMapGameStarter.factionIndex("observer") == PLAYERTEMPLATE_OBSERVER);
+    }
+    SECTION("Random or nothing: random, no player template looked up") {
+        const std::string faction = GENERATE(std::string("Random"), std::string(""));
+
+        CHECK(testMapGameStarter.factionIndex(faction.c_str()) == PLAYERTEMPLATE_RANDOM);
+    }
 }
