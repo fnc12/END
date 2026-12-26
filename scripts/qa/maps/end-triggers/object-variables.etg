@@ -1,0 +1,37 @@
+etg 2
+
+category "Test"
+
+variable object Creature = no_object()
+variable integer CreatureFound = 0
+variable integer CreatureIsInfantry = 0
+variable integer StillTheSame = 0
+
+trigger "Find the creature" category "Test" {
+  // Test data for scripts/qa/maps/run-end-trigger-tests-macos.sh: object_named finds the placed object in map.init.
+  events {
+    map.init()
+  }
+  actions {
+    set Creature = object_named("Creature")
+    if Creature != no_object() {
+      set CreatureFound = 1
+    }
+    if object.is_kind_of(Creature, kind_of("INFANTRY")) {
+      set CreatureIsInfantry = 1
+    }
+  }
+}
+
+trigger "Keep the creature" category "Test" {
+  // Every 5 s: the variable still holds the object of that name (also after a save and a load).
+  events {
+    time.every(5)
+  }
+  conditions {
+    Creature == object_named("Creature")
+  }
+  actions {
+    set StillTheSame = StillTheSame + 1
+  }
+}
