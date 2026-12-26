@@ -186,7 +186,10 @@ steps:
       - slots=0; ./scripts/qa/maps/run-map-slot-rules-start-test-macos.sh "$${END_CI_ROOT}/app/GeneralsXZH.app" build/editor-cli/end-editor-cli || slots=$$?
       # Map objects with contents: garrisons shoot from the first frames, refused lists, save and load.
       - contents=0; ./scripts/qa/maps/run-object-contents-test-macos.sh "$${END_CI_ROOT}/app/GeneralsXZH.app" build/editor-cli/end-editor-cli || contents=$$?
-      - exit $$((shipyard + hormuz + bop + pripyat + order + picture + layer + follow + slots + contents))
+      # A game with a computer player goes on after a save and a load exactly as without them (the AI's groups,
+      # enemy and supply checks are in the save).
+      - aisave=0; ./scripts/qa/maps/run-ai-save-load-test-macos.sh "$${END_CI_ROOT}/app/GeneralsXZH.app" build/editor-cli/end-editor-cli || aisave=$$?
+      - exit $$((shipyard + hormuz + bop + pripyat + order + picture + layer + follow + slots + contents + aisave))
     when:
       - event: [push, manual]
         status: [success, failure]
