@@ -379,6 +379,15 @@ namespace {
     }
 }
 
+TEST_CASE("Commands: a map's slot rules (map.slots.*, map.rules.*) go to its parser, not the map editor's") {
+    CHECK(core<SlotRulesEdit>("map.slots.add") == SlotRulesEdit{AddMapSlot{}});
+    CHECK(core<SlotRulesEdit>("map.slots.set\t1\tteams\t1;2") ==
+          SlotRulesEdit{SetMapSlot{1, MapSlotColumn::teams, "1;2"}});
+    CHECK(core<SlotRulesEdit>("map.rules.set\tvictory\ttriggers") == SlotRulesEdit{SetMapRule{"victory", "triggers"}});
+    CHECK(code("map.slots.set\t1\tcolour\tred") == "error:bad_argument");
+    CHECK(code("map.slots.fly") == "error:unknown_command");
+}
+
 TEST_CASE("Commands: polygon triggers") {
     const auto create = polygonEdit<CreatePolygonTrigger>("polygon.create\tStrait\t100,200;300.5,200;300,-400;");
     CHECK(create.name == "Strait");

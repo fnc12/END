@@ -107,6 +107,9 @@ namespace end_editor {
         // The trigger set's text: as an edit left it, or as the map was opened or saved with it.
         void setTriggers(std::string text);
         void loadTriggers(std::string text);
+        // The map's slot rules: as an edit left them, or as the map was opened or saved with them.
+        void setSlotRules(MapSlotRules mapSlotRules);
+        void loadSlotRules(MapSlotRules mapSlotRules);
 
         // The objects of this map, in map.ini order (overridden command sets last).
         const std::vector<LayerObject>& objects() const {

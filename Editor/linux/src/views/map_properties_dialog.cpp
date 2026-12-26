@@ -22,13 +22,14 @@ namespace end_editor::client {
         }
     }
 
-    MapPropertiesDialog::MapPropertiesDialog(EditorModel& editorModel, Gtk::Window& parent) : editorModel(editorModel) {
+    MapPropertiesDialog::MapPropertiesDialog(EditorModel& editorModel, Gtk::Window& parent) :
+        editorModel(editorModel), slotRulesSection(editorModel) {
         this->set_title("Map Properties");
         this->set_name("properties.sheet");
         this->set_transient_for(parent);
         this->set_resizable(false);
         this->content.set_margin(16);
-        this->content.set_size_request(600, -1);
+        this->content.set_size_request(720, -1);
         auto* title = Gtk::make_managed<Gtk::Label>("Map Properties");
         title->add_css_class("title-4");
         title->set_xalign(0);
@@ -110,6 +111,7 @@ namespace end_editor::client {
         });
         editRow->append(this->setString);
         this->content.append(*editRow);
+        this->content.append(this->slotRulesSection);
         auto* bottom = Gtk::make_managed<Gtk::Box>(Gtk::Orientation::HORIZONTAL, 6);
         bottom->set_margin_top(10);
         this->note.set_name("properties.note");
@@ -315,6 +317,7 @@ namespace end_editor::client {
             this->strings.append(*row);
         }
         const auto& editorRow = this->editorModel.mapEditorRow;
+        this->slotRulesSection.fill();
         this->note.set_text(editorRow.note);
         this->note.remove_css_class("error");
         if (editorRow.noteKind == "error") {

@@ -31,6 +31,7 @@ add_executable(z_engine_tests
     CameraFollowContextMock.cpp
     FramePacerSettingsMock.cpp
     LobbySlotsMock.cpp
+    ObjectContentsServicesMock.cpp
     PlayerTemplateIndexesMock.cpp
     FakePathfindServices.cpp
     SyntheticPathfindGrid.cpp
@@ -48,7 +49,10 @@ add_executable(z_engine_tests
     game_state_tests.cpp
     lobby_slot_rules_tests.cpp
     main_menu_transition_tests.cpp
+    name_key_generator_tests.cpp
     map_ini_layer_tests.cpp
+    object_contents_loader_tests.cpp
+    object_contents_parser_tests.cpp
     object_definition_rule_tests.cpp
     random_player_templates_tests.cpp
     save_file_type_tests.cpp

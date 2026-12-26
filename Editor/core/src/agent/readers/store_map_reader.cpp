@@ -206,6 +206,34 @@ namespace end_editor::agent {
         return mapProperties;
     }
 
+    std::optional<MapSlotRules> StoreMapReader::mapSlotRules() const {
+        using namespace sqlite_orm;
+        // The check's row is there while a map is open.
+        auto checkRows =
+            this->storage.get_all<MapSlotRulesCheckRow>(where(c(&MapSlotRulesCheckRow::id) == 1), limit(1));
+        if (checkRows.empty()) {
+            return std::nullopt;
+        }
+        MapSlotRules mapSlotRules;
+        mapSlotRules.problem = std::move(checkRows.front().problem);
+        for (auto& mapSlotRow: this->storage.iterate<end_map::MapSlotRow>(order_by(&end_map::MapSlotRow::position))) {
+            mapSlotRules.slots.push_back(MapSlot{mapSlotRow.position,
+                                                 std::move(mapSlotRow.controller),
+                                                 mapSlotRow.controllerLocked,
+                                                 std::move(mapSlotRow.factions),
+                                                 mapSlotRow.factionHidden,
+                                                 std::move(mapSlotRow.difficulty),
+                                                 mapSlotRow.difficultyLocked,
+                                                 std::move(mapSlotRow.startPositions),
+                                                 std::move(mapSlotRow.teams),
+                                                 std::move(mapSlotRow.startingObjects)});
+        }
+        for (auto& mapRuleRow: this->storage.iterate<end_map::MapRuleRow>(order_by(&end_map::MapRuleRow::key))) {
+            mapSlotRules.rules.push_back(MapRule{std::move(mapRuleRow.key), std::move(mapRuleRow.value)});
+        }
+        return mapSlotRules;
+    }
+
     std::vector<MapString> StoreMapReader::mapStrings() const {
         using namespace sqlite_orm;
         std::vector<MapString> mapStrings;

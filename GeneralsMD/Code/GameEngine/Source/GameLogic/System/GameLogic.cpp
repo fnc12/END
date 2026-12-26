@@ -126,6 +126,8 @@ int GeneralsXBrowserShouldHoldMatch(void);
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/Locomotor.h"
 #include "GameLogic/Object.h"
+#include "GameLogic/ObjectContentsLoader.h"
+#include "GameLogic/ObjectContentsServicesImpl.h"
 #include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/Module/BodyModule.h"
 #include "GameLogic/Module/CreateModule.h"
@@ -2013,6 +2015,12 @@ void GameLogic::tryStartNewGame(Bool loadingSaveGame) {
         // The teams of the objects owned by a start position ("teamStart<N>").
         const StartPositionSideRule startPositionSideRule;
         const StartPositionTeam startPositionTeam(TheGameInfo, *ThePlayerList, startPositionSideRule);
+        // The objects created inside a map object (objectContents). The property's key is only looked up: a map
+        // without the property gets no new name key (GameLogic/ObjectContentsLoader.h).
+        TestMap* objectContentsTestMap = TheGameEngine != nullptr ? TheGameEngine->getTestMap() : nullptr;
+        ObjectContentsServicesImpl objectContentsServices;
+        ObjectContentsLoader objectContentsLoader(objectContentsServices, objectContentsTestMap);
+        const NameKeyType objectContentsKey = TheNameKeyGenerator->findKey(end_map::ObjectContentsParser::propertyName);
         for (MapObject* pMapObj = MapObject::getFirstMapObject(); pMapObj; pMapObj = pMapObj->getNext()) {
 
             if (pMapObj->getFlag(FLAG_BRIDGE_FLAGS) || pMapObj->getFlag(FLAG_ROAD_FLAGS)) {
@@ -2123,6 +2131,14 @@ void GameLogic::tryStartNewGame(Bool loadingSaveGame) {
                 // Since the team now has members, activate it.
                 team->setActive();
                 TheAI->pathfinder()->addObjectToPathfindMap(obj);
+
+                if (objectContentsKey != NAMEKEY_INVALID &&
+                    pMapObj->getProperties()->getType(objectContentsKey) == Dict::DICT_ASCIISTRING) {
+                    const AsciiString objectContents = pMapObj->getProperties()->getAsciiString(objectContentsKey);
+                    objectContentsLoader.load(*obj,
+                                              *team,
+                                              std::string_view(objectContents.str(), objectContents.getLength()));
+                }
             }
 
             if (timeGetTime() > timer + 500) {

@@ -161,6 +161,7 @@ add_library(end_editor_core STATIC
     src/agent/json/player_json.cpp
     src/agent/json/polygon_trigger_json.cpp
     src/agent/json/map_properties_json.cpp
+    src/agent/json/map_slot_rules_json.cpp
     src/agent/json/layer_json.cpp
     src/agent/json/catalog_json.cpp
     src/agent/json/script_json.cpp
@@ -194,6 +195,13 @@ add_library(end_editor_core STATIC
     src/triggers/map_predefined_defaults.cpp
     src/triggers/editor_map_names.cpp
     src/editor_core_triggers.cpp
+    src/slot_rules/map_slot_column_names.cpp
+    src/slot_rules/slot_rules_command_parser.cpp
+    src/slot_rules/slot_rules_editor.cpp
+    src/slot_rules/slot_rules_template.cpp
+    src/slot_rules/slot_start_position_check.cpp
+    src/slot_rules/slot_rules_check.cpp
+    src/editor_core_slot_rules.cpp
     src/play/trigger_error_line_parser.cpp
     src/play/play_log_reader.cpp
     src/editor_core_play_errors.cpp
@@ -300,7 +308,7 @@ if(END_EDITOR_BUILD_TESTS)
         tests/map_scripts_tests.cpp tests/end_triggers_text_tests.cpp tests/end_triggers_highlight_tests.cpp tests/end_triggers_check_tests.cpp tests/pinned_sqlite_tests.cpp
         tests/end_map_file_tests.cpp tests/end_map_animation_tests.cpp tests/end_map_string_tests.cpp tests/temporary_folder.cpp tests/end_map_converter_tests.cpp tests/end_map_slot_rules_tests.cpp tests/end_map_slot_rules_cache_text_tests.cpp tests/editor_triggers_tests.cpp
         tests/end_triggers_machine_tests.cpp tests/end_triggers_saved_process_tests.cpp tests/end_triggers_save_migration_tests.cpp tests/end_triggers_fixtures.cpp tests/play_trigger_errors_tests.cpp
-        tests/map_properties_tests.cpp tests/scripts_import_tests.cpp tests/terrain_tests.cpp tests/heights_tests.cpp tests/textures_tests.cpp tests/passability_tests.cpp tests/water_tests.cpp tests/new_map_tests.cpp
+        tests/map_properties_tests.cpp tests/map_slot_rules_flow_tests.cpp tests/slot_rules_tests.cpp tests/scripts_import_tests.cpp tests/terrain_tests.cpp tests/heights_tests.cpp tests/textures_tests.cpp tests/passability_tests.cpp tests/water_tests.cpp tests/new_map_tests.cpp
         tools/script_template_source.cpp
         ${END_EDITOR_MANIFEST})
     # The EndMap tests edit files the way hostile ones are made, with the library's own schema (src/schema.h).

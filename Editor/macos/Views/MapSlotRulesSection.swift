@@ -1,0 +1,80 @@
+/*
+**	Command & Conquer Generals Zero Hour(tm)
+**	Copyright 2026 fnc12
+**
+**	This program is free software: you can redistribute it and/or modify
+**	it under the terms of the GNU General Public License as published by
+**	the Free Software Foundation, either version 3 of the License, or
+**	(at your option) any later version.
+**
+**	This program is distributed in the hope that it will be useful,
+**	but WITHOUT ANY WARRANTY; without even the implied warranty of
+**	MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+**	GNU General Public License for more details.
+**
+**	You should have received a copy of the GNU General Public License
+**	along with this program.  If not, see <http://www.gnu.org/licenses/>.
+*/
+
+// The Slots section of the Map Properties sheet: the map's slot rules (map_slot_rules), its victory rule (map_rules),
+// the template of armies on triggers and one human, and what is wrong with them (map_slot_rules_check). The core
+// decides everything (map.slots.*, map.rules.set; one undo step each); Save refuses rules the game cannot play.
+import SwiftUI
+
+struct MapSlotRulesSection: View {
+    @Environment(EditorModel.self) private var editor
+
+    private var slotRules: MapSlotRulesData { editor.mapProperties.slotRules }
+
+    private func help(_ term: String) -> String { editor.editorTerms[term]?.help ?? "" }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text("Slots: \(slotRules.slots.count)").font(.subheadline.bold())
+                    .accessibilityIdentifier("properties.slotCount")
+                HelpMark(text: help("slot_rules"), id: "properties.help.slot_rules")
+                Spacer()
+                Picker("Victory", selection: Binding(get: { slotRules.victory },
+                                                     set: { editor.send(editorCommand("map.rules.set", "victory", $0)) })) {
+                    Text("By the engine").tag("engine")
+                    Text("By the triggers").tag("triggers")
+                }
+                .frame(width: 240)
+                .accessibilityIdentifier("properties.victory")
+                HelpMark(text: help("victory"), id: "properties.help.victory")
+            }
+            if slotRules.slots.isEmpty {
+                Text("No slot rules: the lobby offers its usual slots").foregroundStyle(.secondary)
+                    .accessibilityIdentifier("properties.slots.none")
+            } else {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 6) {
+                        ForEach(slotRules.slots) { slot in
+                            MapSlotRuleRow(slot: slot)
+                            Divider()
+                        }
+                    }
+                }
+                .frame(minHeight: 80, maxHeight: 240)
+            }
+            if !slotRules.problem.isEmpty {
+                Text(slotRules.problem).font(.caption).foregroundStyle(.red)
+                    .accessibilityIdentifier("properties.slots.problem")
+            }
+            HStack {
+                Button("Add Slot") { editor.send("map.slots.add") }
+                    .disabled(slotRules.slots.count >= 8)
+                    .accessibilityIdentifier("properties.slots.add")
+                Button("Armies on Triggers + One Human") { editor.send(editorCommand("map.slots.template", "trigger_armies")) }
+                    .disabled(editor.mapProperties.name.startPositions < 2)
+                    .help("Slot 0 a human without a start position, slots 1 and 2 computer armies the map's triggers "
+                          + "drive, one per team; victory by the triggers. Needs two start positions")
+                    .accessibilityIdentifier("properties.slots.template")
+                Button("Clear", role: .destructive) { editor.send("map.slots.clear") }
+                    .disabled(slotRules == MapSlotRulesData())
+                    .accessibilityIdentifier("properties.slots.clear")
+            }
+        }
+    }
+}

@@ -163,6 +163,14 @@
  *   line, a line break in it written \n), "map.str.delete\t<label>"; table map_strings (each entry, whether
  *   the game's string table has its label too, what of the map uses it), the "?" help in editor_terms;
  *   map.properties_revision grows when they change
+ *   The open map's slot rules (README "Slot rules"; the END map's map_slots and map_rules; one undo step each):
+ *   "map.slots.add" (a slot any player may take, after the others), "map.slots.delete\t<position>" (the
+ *   slots after it move up), "map.slots.set\t<position>\t<column>\t<value>" (controller human|computer|map|any,
+ *   controller_locked 1|0, factions, faction_hidden 1|0, difficulty easy|medium|hard|"", difficulty_locked 1|0,
+ *   start_positions, teams, starting_objects faction|none), "map.slots.clear", "map.slots.template\ttrigger_armies",
+ *   "map.rules.set\tvictory\t<engine|triggers>"; rules the game cannot play are kept while they are made and
+ *   refused by map.save; tables map_slot_rules, map_rules, map_slot_rules_check (why the game cannot play them),
+ *   written with the map's properties (map.properties_revision)
  *   The open map's END triggers (README "Triggers", END-TRIGGERS-DESIGN.md 12; one undo step each,
  *   saved in an .endmap only): "triggers.category.add|delete\t<name>",
  *   "triggers.category.rename\t<name>\t<new name>", "triggers.add\t<category>\t<name>" (runs last),

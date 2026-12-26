@@ -444,6 +444,13 @@ namespace end_editor {
                                                            return true;
                                                        });
                                                        return true;
+                                                   },
+                                                   [this](const EditSlotRules& edit) {
+                                                       this->storage->transaction([&] {
+                                                           this->runEditSlotRules(edit.edit);
+                                                           return true;
+                                                       });
+                                                       return true;
                                                    }},
                                         job);
             if (ran) {
@@ -981,7 +988,8 @@ namespace end_editor {
                                                 mapSources.iniText,
                                                 mapSources.stringsText,
                                                 mapSources.mapSideFiles,
-                                                mapSources.triggersText);
+                                                mapSources.triggersText,
+                                                mapSources.mapSlotRules);
             if (!error.empty()) {
                 this->storage->transaction([&] {
                     this->clearMap();
@@ -1048,6 +1056,7 @@ namespace end_editor {
                 this->triggers.clear();
             }
             this->layer.loadTriggers(this->triggers.text());
+            this->layer.loadSlotRules(std::move(mapSources.mapSlotRules));
             this->opening = std::move(opened);
             return true;
         });

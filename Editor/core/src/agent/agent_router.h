@@ -67,6 +67,8 @@ namespace end_editor::agent {
 
         Reply reply(const GetMapProperties& getMapProperties) const;
 
+        Reply reply(const GetMapSlotRules& getMapSlotRules) const;
+
         Reply reply(const GetMapStrings& getMapStrings) const;
 
         Reply reply(const GetTerrain& getTerrain) const;
