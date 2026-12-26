@@ -33,6 +33,7 @@ add_executable(z_engine_tests
     LobbySlotsMock.cpp
     ObjectContentsServicesMock.cpp
     PlayerTemplateIndexesMock.cpp
+    RallyPointTargetMock.cpp
     FakePathfindServices.cpp
     SyntheticPathfindGrid.cpp
     PathfindRequestQueueXfer.cpp
@@ -54,6 +55,7 @@ add_executable(z_engine_tests
     object_contents_loader_tests.cpp
     object_contents_parser_tests.cpp
     object_definition_rule_tests.cpp
+    rally_point_target_rule_tests.cpp
     random_player_templates_tests.cpp
     save_file_type_tests.cpp
     test_map_tests.cpp

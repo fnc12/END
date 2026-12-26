@@ -38,6 +38,8 @@
 #include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/Module/DefaultProductionExitUpdate.h"
 #include "GameLogic/Object.h"
+#include "GameLogic/ProducedUnitRallyExit.h"
+#include "GameLogic/RallyPointTargetRule.h"
 //#include "GameLogic/PartitionManager.h"
 
 //-------------------------------------------------------------------------------------------------
@@ -60,7 +62,7 @@ void DefaultProductionExitUpdate::exitObjectViaDoor(Object* newObj, ExitDoorType
     if (creationObject) {
         const DefaultProductionExitUpdateModuleData* md = getDefaultProductionExitUpdateModuleData();
 
-        // END @refactor fnc12 06/12/2026 const.
+        // const.
         const Real exitAngle = creationObject->getOrientation();
         const Matrix3D* transform = creationObject->getTransformMatrix();
         Vector3 loc;
@@ -97,8 +99,16 @@ void DefaultProductionExitUpdate::exitObjectViaDoor(Object* newObj, ExitDoorType
 
         AIUpdateInterface* ai = newObj->getAIUpdateInterface();
         if (m_rallyPointExists) {
-            tmp = m_rallyPoint;
-            // END @bugfix fnc12 06/12/2026 A ship made on the water has no locomotor chosen yet, so it was not
+            // A rally point on a building: the unit goes into it or attacks it, or moves next to it.
+            const RallyPointTargetRule rallyPointTargetRule;
+            const ProducedUnitRallyExit producedUnitRallyExit(rallyPointTargetRule);
+            const ProducedUnitRallyOrder producedUnitRallyOrder =
+                producedUnitRallyExit.orderFor(*newObj, this->rallyPointTargetID, m_rallyPoint);
+            if (ai && producedUnitRallyExit.giveTargetOrder(*ai, producedUnitRallyOrder)) {
+                return;
+            }
+            tmp = producedUnitRallyOrder.position;
+            // A ship made on the water has no locomotor chosen yet, so it was not
             // "doing ground movement" and never went on to its shipyard's rally point: a unit that moves on water goes
             // there too (no game unit made by a factory does).
             const Bool movesOnWater = ai && (ai->getLocomotorSet().getValidSurfaces() & LOCOMOTORSURFACE_WATER) != 0;
@@ -165,6 +175,23 @@ Bool DefaultProductionExitUpdate::getNaturalRallyPoint(Coord3D& rallyPoint, Bool
     return TRUE;
 }
 
+//-------------------------------------------------------------------------------------------------
+void DefaultProductionExitUpdate::setRallyPoint(const Coord3D* pos) {
+    m_rallyPoint = *pos;
+    m_rallyPointExists = true;
+    this->rallyPointTargetID = INVALID_ID;
+}
+
+//-------------------------------------------------------------------------------------------------
+void DefaultProductionExitUpdate::setRallyPointTarget(ObjectID rallyPointTargetID) {
+    this->rallyPointTargetID = rallyPointTargetID;
+}
+
+//-------------------------------------------------------------------------------------------------
+ObjectID DefaultProductionExitUpdate::getRallyPointTargetID() const {
+    return this->rallyPointTargetID;
+}
+
 // ------------------------------------------------------------------------------------------------
 /** CRC */
 // ------------------------------------------------------------------------------------------------
@@ -177,12 +204,13 @@ void DefaultProductionExitUpdate::crc(Xfer* xfer) {
 // ------------------------------------------------------------------------------------------------
 /** Xfer method
 	* Version Info:
-	* 1: Initial version */
+	* 1: Initial version
+	* 2: the building the rally point is on */
 // ------------------------------------------------------------------------------------------------
 void DefaultProductionExitUpdate::xfer(Xfer* xfer) {
 
     // version
-    XferVersion currentVersion = 1;
+    XferVersion currentVersion = 2;
     XferVersion version = currentVersion;
     xfer->xferVersion(&version, currentVersion);
 
@@ -194,6 +222,11 @@ void DefaultProductionExitUpdate::xfer(Xfer* xfer) {
 
     // rally point exists
     xfer->xferBool(&m_rallyPointExists);
+
+    // the building the rally point is on (an older save has none: on the ground)
+    if (version >= 2) {
+        xfer->xferObjectID(&this->rallyPointTargetID);
+    }
 }
 
 // ------------------------------------------------------------------------------------------------

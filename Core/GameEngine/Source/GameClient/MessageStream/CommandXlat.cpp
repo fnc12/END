@@ -86,6 +86,8 @@
 #include "Common/ThingFactory.h"
 #include "GameLogic/Module/ContainModule.h"
 
+#include "GameLogic/RallyPointTargetImpl.h"
+#include "GameLogic/RallyPointTargetRule.h"
 #include "GameNetwork/NetworkInterface.h"
 #include "GameNetwork/GameInfo.h"
 #if defined(SAGE_USE_GAMESPY)
@@ -2032,6 +2034,28 @@ GameMessage::Type CommandTranslator::handleSetRallyPointCommand(const Coord3D* p
     return msgType;
 }
 
+// The building under the cursor holds the rally point if clicked (GUICommandTranslator's doSetRallyPointCommand): the
+// cursor shows what the units leaving will do there, enter it (the garrison cursor) or attack it (an enemy's).
+// MSG_INVALID when it does not: the cursor stays the button's.
+GameMessage::Type CommandTranslator::handleSetRallyPointTargetHint(Object* obj) {
+    Drawable* producerDrawable = TheInGameUI->getFirstSelectedDrawable();
+    Object* producer = producerDrawable ? producerDrawable->getObject() : nullptr;
+    if (producer == nullptr || obj == nullptr) {
+        return GameMessage::MSG_INVALID;
+    }
+    const RallyPointTargetImpl rallyPointTarget(obj, *producer);
+    const RallyPointTargetRule rallyPointTargetRule;
+    if (!rallyPointTargetRule.canBeRallyPointTarget(rallyPointTarget)) {
+        return GameMessage::MSG_INVALID;
+    }
+    const GameMessage::Type msgType = rallyPointTarget.isEnemyOfRallyingObject()
+                                          ? GameMessage::MSG_DO_ATTACK_OBJECT_HINT
+                                          : GameMessage::MSG_ENTER_HINT;
+    GameMessage* hintMessage = TheMessageStream->appendMessage(msgType);
+    hintMessage->appendObjectIDArgument(obj->getID());
+    return msgType;
+}
+
 GameMessage::Type CommandTranslator::handleInvalidShotCommand(const Coord3D* pos) {
     GameMessage::Type msgType = GameMessage::MSG_IMPOSSIBLE_ATTACK_HINT;
     GameMessage* hintMessage = TheMessageStream->appendMessage(msgType);
@@ -2055,12 +2079,12 @@ GameMessage::Type CommandTranslator::handleDefaultMoveCommand(Drawable* draw,
     //
 
     //Before we issue a move order or hint, check to see if we can even move there!
-    Bool validQuickPath = FALSE;
+    bool validQuickPath = false;
     // Make sure to only to the check if the shroud is CLEARED.  If it is fogged or shrouded, SKIP THE CHECK.  jba [3/11/2003]
     if (ThePartitionManager->getShroudStatusForPlayer(ThePlayerList->getLocalPlayer()->getPlayerIndex(), pos) !=
         CELLSHROUD_CLEAR) {
         //If it's in the shroud, pretend we can move there -- skip the check.
-        validQuickPath = TRUE;
+        validQuickPath = true;
     } else {
         //Can we path there?
         const DrawableList* allSelectedDrawables = TheInGameUI->getAllSelectedDrawables();
@@ -2069,7 +2093,7 @@ GameMessage::Type CommandTranslator::handleDefaultMoveCommand(Drawable* draw,
             AIUpdateInterface* ai = obj ? obj->getAI() : nullptr;
             if (ai) {
                 if (ai->isQuickPathAvailable(pos)) {
-                    validQuickPath = TRUE;
+                    validQuickPath = true;
                     break;
                 }
                 // Wait! there are some units that CAN moveTo positions that Quickpath will reject,
@@ -2078,7 +2102,7 @@ GameMessage::Type CommandTranslator::handleDefaultMoveCommand(Drawable* draw,
                 // out of hand.
                 if (ai->hasLocomotorForSurface(LOCOMOTORSURFACE_CLIFF)) {
                     if (TheTerrainLogic->isCliffCell(pos->x, pos->y)) {
-                        validQuickPath = TRUE;  // yeah, not really quick, but you know...
+                        validQuickPath = true;  // yeah, not really quick, but you know...
                         break;
                     }
                 }
@@ -2156,6 +2180,12 @@ CommandTranslator::evaluateContextCommand(Drawable* draw, const Coord3D* pos, Co
 
     if (TheInGameUI->isInWaypointMode()) {
         return handleWaypointModeCommand(pos, draw, type);
+    }
+
+    if (type == DO_HINT && command && command->getCommandType() == GUI_COMMAND_SET_RALLY_POINT) {
+        if (const GameMessage::Type msgType = handleSetRallyPointTargetHint(obj); msgType != GameMessage::MSG_INVALID) {
+            return msgType;
+        }
     }
 
     CanAttackResult result = ATTACKRESULT_NOT_POSSIBLE;

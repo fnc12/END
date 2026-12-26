@@ -1,0 +1,19 @@
+{
+  "comment": "run-rally-point-target-tests-macos.sh: buildings of the local player on Tournament Desert (MapsZH.big) around its start: an American Barracks (DefaultProductionExitUpdate) and a China Barracks (QueueProductionExitUpdate) with a China Bunker (holds 5) east of them; a GLA Barracks with two Tunnel Networks (the player's network holds 10, shared): TunnelSouth holds 8 Rebels from the start and a ninth, Walker, walks to it from far away (on its way in when the Barracks' Rebels come out); a China Power Plant given to the computer player1 at the start (the enemy's building), south of the American Barracks.",
+  "objects": [
+    {"type": "AmericaBarracks", "x": 650, "y": 800, "angle": 0.0, "properties": {"originalOwner": "teamplayer0", "objectName": "Barracks"}},
+    {"type": "ChinaBarracks", "x": 650, "y": 650, "angle": 0.0, "properties": {"originalOwner": "teamplayer0", "objectName": "ChinaBarracks"}},
+    {"type": "ChinaBunker", "x": 900, "y": 800, "angle": 0.0, "properties": {"originalOwner": "teamplayer0", "objectName": "Bunker"}},
+    {"type": "ChinaPowerPlant", "x": 700, "y": 980, "angle": 0.0, "properties": {"originalOwner": "teamplayer0", "objectName": "EnemyPlant"}},
+    {"type": "GLABarracks", "x": 1150, "y": 750, "angle": 0.0, "properties": {"originalOwner": "teamplayer0", "objectName": "GlaBarracks"}},
+    {"type": "GLATunnelNetwork", "x": 1380, "y": 750, "angle": 0.0, "properties": {"originalOwner": "teamplayer0", "objectName": "TunnelNorth"}},
+    {"type": "GLATunnelNetwork", "x": 1380, "y": 950, "angle": 0.0, "properties": {"originalOwner": "teamplayer0", "objectName": "TunnelSouth", "objectContents": "GLAInfantryRebel:8"}},
+    {"type": "GLAInfantryRebel", "x": 400, "y": 1400, "angle": 0.0, "properties": {"originalOwner": "teamplayer0", "objectName": "Walker"}}
+  ],
+  "scripts": [
+    {"name": "Setup", "comment": "The Power Plant becomes the computer's (a map object cannot start on the computer's team); Walker sets off into TunnelSouth.", "oneShot": true, "active": true,
+     "conditions": [[{"type": "CONDITION_TRUE"}]],
+     "actions": [{"type": "NAMED_TRANSFER_OWNERSHIP_PLAYER", "params": [["UNIT", "EnemyPlant"], ["SIDE", "player1"]]},
+                 {"type": "NAMED_ENTER_NAMED", "params": [["UNIT", "Walker"], ["UNIT", "TunnelSouth"]]}]}
+  ]
+}

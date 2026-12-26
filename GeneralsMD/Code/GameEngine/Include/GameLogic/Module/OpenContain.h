@@ -303,6 +303,11 @@ class OpenContain : public UpdateModule,
     // returns true iff there are objects currently waiting to enter.
     Bool hasObjectsWantingToEnterOrExit() const override;
 
+    Int getSlotsWantedByObjectsWantingToEnter() const override;
+    Int getSlotsTakenBy(const Object& object) const override;
+    // The room only this container's own objects on their way in will take (a tunnel's, for its network's sum).
+    Int getSlotsWantedByObjectsWantingToEnterThisContainer() const;
+
     void processDamageToContained(Real percentDamage) override;  ///< Do our % damage to units now.
 #if RETAIL_COMPATIBLE_CRC
     void processDamageToContainedInternal(Object* const* objects, size_t size, Real percentDamage);
