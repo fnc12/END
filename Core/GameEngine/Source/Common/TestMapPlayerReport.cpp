@@ -56,6 +56,13 @@ std::string TestMapPlayerReport::teamName(Int teamNumber) const {
     return std::to_string(teamNumber + 1);
 }
 
+std::string TestMapPlayerReport::startPositionName(Int startPosition) const {
+    if (startPosition < 0) {
+        return "-";
+    }
+    return std::to_string(startPosition + 1);
+}
+
 void TestMapPlayerReport::print() const {
     if (ThePlayerList == nullptr) {
         return;
@@ -79,5 +86,8 @@ void TestMapPlayerReport::print() const {
                                  this->difficultyName(computer, player->getPlayerDifficulty()),
                                  this->teamName(gameSlot != nullptr ? gameSlot->getTeamNumber() : -1),
                                  player->isLocalPlayer() ? "yes" : "no");
+        std::cerr << std::format("TEST_MAP slot_start index={:d} start={}\n",
+                                 slotIndex,
+                                 this->startPositionName(gameSlot != nullptr ? gameSlot->getStartPos() : -1));
     }
 }

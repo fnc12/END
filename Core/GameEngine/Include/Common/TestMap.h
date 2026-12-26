@@ -20,6 +20,8 @@
 
 #include "Lib/BaseType.h"
 
+#include <string_view>
+
 class DamageInfo;
 class Object;
 class Team;
@@ -29,14 +31,16 @@ class Team;
 //   -testMap <map>                 a .map file (absolute, or relative like Maps\X\X.map), or the
 //                                  name of a map in the user Maps folder (<name>\<name>.map)
 //   -testMapFaction <name|Random>  the local player's PlayerTemplate (default FactionAmerica)
-//   -testMapAI <count>             AI opponents (default 1, at most the map's start positions - 1)
+//   -testMapAI <count>             AI opponents (default 1, at most the map's start positions - 1; on a map with slot
+//                                  rules, MapMetaData::mapSlots, at most its slots - 1)
 //   -testMapAIDifficulty <easy|medium|hard[;...]>  the AI opponents' difficulty (default medium); a list gives one
 //                                  per AI slot in slot order, the slots past its end take its last one
 //                                  (Common/TestMapAIDifficulties.h)
 //   -testMapTeam <n>               the local player's team, 1-4 as the lobby shows it (default 0: no team); any other
 //                                  text is refused with a "TEST_MAP unknown team ..." line (no team then). The AI
 //                                  opponents keep no team
-//   -testMapStart <n>              the local player's start position, 1-based; 0 = random (default 1)
+//   -testMapStart <n>              the local player's start position, 1-based; 0 = random (default 1); none on a map
+//                                  whose slot rules give the local player's slot (slot 1) no start position
 //   -testMapColor <n>              the local player's color: an index of Multiplayer.ini's
 //                                  MultiplayerColor entries in file order; -1 = random (default)
 //   -testMapFrames <n>             with -headless: run n logic frames, then exit (default 300)
@@ -95,6 +99,8 @@ class Team;
 //   -testMapAIFaction <name;...>   the AI opponents' PlayerTemplates in slot order (Random or missing: random, as before)
 //   -testMapAIStart <n;...>        the AI opponents' start positions in slot order, 1-based (0 or missing: random)
 //                                  (to replay a playtest's setup headless)
+//   -testMapAITeam <n;...>         the AI opponents' teams in slot order, 1-4 as the lobby shows them (0 or missing: no
+//                                  team); a text -testMapTeam refuses is refused the same way ("TEST_MAP unknown team")
 //   -testMapAttack <name,target,frame[,force];...>  at that frame the local player orders the named object to attack the
 //                                  named target as a click does (the object selected, then MSG_DO_ATTACK_OBJECT through the
 //                                  message stream; with "force" the Ctrl click, MSG_DO_FORCE_ATTACK_OBJECT): "TEST_MAP attack
@@ -164,7 +170,9 @@ class Team;
 // With -testMapResult, -testMapDeathLog or -testMapTeam, once the map has loaded each player of a game slot is printed,
 // "TEST_MAP slot index=... player_index=... player_name=... faction=... controller=... difficulty=... team=...
 // local=..." (Common/TestMapPlayerReport.h): the names the result and death lines give, and the teams and difficulties
-// the game made of the settings.
+// the game made of the settings; after each, "TEST_MAP slot_start index=... start=..." its start position (1-based,
+// "-" for none). And the start position the local player's camera started at, "TEST_MAP starting_camera
+// waypoint=..." (InitialCameraPosition when there is none).
 // -testMapListObjects takes "*" for every object.
 // Each listed object's line also has veterancy= (its rank, 0 regular to 3 heroic), experience= (its experience
 // points) and trainable= (IsTrainable: whether kills raise them).
@@ -177,7 +185,8 @@ class Team;
 // opponents at start positions, the default starting cash); any other map as a single player
 // mission, like -file does. No intro, shell map or main menu is shown before it. In -headless mode
 // the result is printed as one "TEST_MAP ..." line and the exit code is 0 only when the map
-// loaded and ran all frames, and in a skirmish the local player owns objects. That line also
+// loaded and ran all frames, and in a skirmish the local player owns objects (or the map's slot rules give the local
+// player's slot no starting objects: GameNetwork/GameStartSlotRules.h). That line also
 // counts the map objects owned by a start position (Common/StartPositionOwner.h): given to the
 // local player, to anyone, and left out. Before it, a
 // "TEST_MAP end_map ..." line says how the map was read (an END map file or an EA map converted, its
@@ -208,6 +217,9 @@ class TestMap {
     // A map object owned by a start position was given to `team`
     // (null: nobody starts there, it was left out). Counted for the -headless result line.
     virtual void noteStartPositionObject(const Team* team) = 0;
+
+    // The waypoint the local player's camera starts at (GameLogic::startNewGame): its "TEST_MAP starting_camera" line.
+    virtual void noteStartingCamera(std::string_view waypointName) = 0;
 
     // An object died (Object::onDie, before its die modules): its -testMapDeathLog line.
     virtual void noteObjectDied(const Object& object, const DamageInfo& damageInfo) = 0;

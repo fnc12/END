@@ -1294,7 +1294,7 @@ Int parseUpdateCheckDevBuild(char*[], int) {
     return 1;
 }
 
-// -testMapAIFaction, -testMapAIStart, -testMapAIDifficulty, -testMapAttack, -testMapAttackGround and
+// -testMapAIFaction, -testMapAIStart, -testMapAITeam, -testMapAIDifficulty, -testMapAttack, -testMapAttackGround and
 // -testMapShots (Common/TestMap.h): each takes one argument, kept as written.
 Int parseTestMapSetting(char* arguments[], int argumentCount, AsciiString& setting) {
     if (argumentCount > 1) {
@@ -1310,6 +1310,12 @@ Int parseTestMapAIFaction(char* args[], int num) {
 
 Int parseTestMapAIStart(char* args[], int num) {
     return parseTestMapSetting(args, num, TheWritableGlobalData->m_commandLineData.testMapSettings.aiStarts);
+}
+
+Int parseTestMapAITeam(char* arguments[], int argumentCount) {
+    return parseTestMapSetting(arguments,
+                               argumentCount,
+                               TheWritableGlobalData->m_commandLineData.testMapSettings.aiTeams);
 }
 
 Int parseTestMapAIDifficulty(char* arguments[], int argumentCount) {
@@ -1788,6 +1794,7 @@ static const auto parametersForStartup = std::to_array<CommandLineParam>({
     {"-testMapRoads", parseTestMapRoads},
     {"-testMapAIFaction", parseTestMapAIFaction},
     {"-testMapAIStart", parseTestMapAIStart},
+    {"-testMapAITeam", parseTestMapAITeam},
     {"-testMapAttack", parseTestMapAttack},
     {"-testMapAttackGround", parseTestMapAttackGround},
     {"-testMapShots", parseTestMapShots},

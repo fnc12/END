@@ -47,6 +47,7 @@ struct TestMapSettings {
     Bool roads = FALSE;  // -testMapRoads: the drawn road segments
     AsciiString aiFactions;  // -testMapAIFaction: "FactionX;FactionY", one per AI slot
     AsciiString aiStarts;  // -testMapAIStart: "1;3", one per AI slot
+    AsciiString aiTeams;  // -testMapAITeam: "1;2", one per AI slot
     AsciiString attack;  // -testMapAttack: "name,target,frame;..."
     AsciiString attackGround;  // -testMapAttackGround: "name,x,y,frame;..."
     AsciiString shots;  // -testMapShots: "template;template"

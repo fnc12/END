@@ -86,6 +86,10 @@ class TestMapImpl final : public TestMap {
     // (null: nobody starts there, it was left out). Counted for the -headless result line.
     void noteStartPositionObject(const Team* team) override;
 
+    // The local player's starting camera: its "TEST_MAP starting_camera" line, in a game this test map started that
+    // prints the player lines.
+    void noteStartingCamera(std::string_view waypointName) override;
+
     // An object died: its -testMapDeathLog line, in a game this test map started.
     void noteObjectDied(const Object& object, const DamageInfo& damageInfo) override;
 
@@ -96,6 +100,10 @@ class TestMapImpl final : public TestMap {
     // Whether the player lines are printed: with -testMapResult, -testMapDeathLog or -testMapTeam (they name the
     // players those lines give).
     Bool reportsPlayers() const;
+
+    // A skirmish whose local player is to own objects at the start: not when the map's slot rules give the local
+    // player's slot no starting objects (GameNetwork/GameStartSlotRules.h).
+    Bool expectsLocalObjects() const;
 
     TestMapSettings testMapSettings;
     Bool testPlay = FALSE;

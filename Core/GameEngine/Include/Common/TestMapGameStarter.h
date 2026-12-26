@@ -22,9 +22,13 @@
 #include "GameLogic/GameMode.h"
 #include "GameNetwork/GameInfo.h"
 
+#include "end_map/map_slot_row.h"
+
 #include <optional>
+#include <span>
 #include <string_view>
 
+class LobbySlotRules;
 class MapMetaData;
 class TestMapAIDifficulties;
 class TestMapListParser;
@@ -61,6 +65,18 @@ class TestMapGameStarter {
     // (no team) for an empty text or "0", none for any other text (not a whole decimal number, or a team the game does
     // not have).
     std::optional<Int> teamNumberOf(std::string_view team) const;
+
+    // teamNumberOf's team number, or -1 (no team) after a "TEST_MAP unknown team ..." line for a text it refuses.
+    Int teamNumberOrNoTeam(std::string_view team) const;
+
+    // How many AI slots -testMapAI may fill: the map's start positions - 1, or on a map with slot rules
+    // (MapMetaData::mapSlots) its slots - 1; at most the lobby's slots - 1.
+    Int maximumAICount(Int startPositions, std::span<const end_map::MapSlotRow> mapSlots) const;
+
+    // The game slot's start position (from 0, -1 random) of a 1-based setting (-testMapStart, -testMapAIStart; 0
+    // random): -1 for a position the map does not have, and always for a slot its slot rules give no start position.
+    Int
+    slotStartPosition(Int slotIndex, Int startPosition, Int startPositions, const LobbySlotRules& lobbySlotRules) const;
 
     // The playable faction's PlayerTemplate index, PLAYERTEMPLATE_RANDOM for "Random" or an unknown name.
     Int factionIndex(const AsciiString& name) const;

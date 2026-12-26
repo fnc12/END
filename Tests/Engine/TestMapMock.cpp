@@ -29,6 +29,10 @@ void TestMapMock::noteStartPositionObject(const Team* team) {
     this->calls.push_back(NoteStartPositionObjectCall{team});
 }
 
+void TestMapMock::noteStartingCamera(std::string_view waypointName) {
+    this->calls.push_back(NoteStartingCameraCall{std::string(waypointName)});
+}
+
 void TestMapMock::noteObjectDied(const Object& object, const DamageInfo& damageInfo) {
     this->calls.push_back(NoteObjectDiedCall{&object, &damageInfo});
 }

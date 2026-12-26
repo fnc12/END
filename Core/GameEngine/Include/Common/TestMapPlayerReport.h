@@ -27,8 +27,9 @@ class TestMapPlayerName;
 
 // The players of a -testMap skirmish (Common/TestMap.h), once the map has loaded: "TEST_MAP slot index=...
 // player_index=... player_name=... faction=... controller=human|computer difficulty=... team=... local=yes|no", one
-// line for each player of a game slot. The names the result and death lines give (-testMapResult, -testMapDeathLog),
-// and what the game made of -testMapTeam and -testMapAIDifficulty. Read only.
+// line for each player of a game slot, then "TEST_MAP slot_start index=... start=..." its start position. The names
+// the result and death lines give (-testMapResult, -testMapDeathLog), and what the game made of -testMapTeam,
+// -testMapAIDifficulty and a map's slot rules. Read only.
 class TestMapPlayerReport {
   public:
     explicit TestMapPlayerReport(const TestMapPlayerName& testMapPlayerName);
@@ -42,6 +43,10 @@ class TestMapPlayerReport {
 
     // The team= of a game slot's team number: 1 to 4 as the lobby shows them, "-" for no team (-1).
     std::string teamName(Int teamNumber) const;
+
+    // The start= of a game slot's start position: 1 to 8 as the lobby shows them, "-" for none (-1: a slot that
+    // starts at none by the map's slot rules).
+    std::string startPositionName(Int startPosition) const;
 
   private:
     const TestMapPlayerName& testMapPlayerName;

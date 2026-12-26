@@ -30,9 +30,12 @@
 #include "Common/TestMapSettings.h"
 #include "GameClient/MapUtil.h"
 #include "GameLogic/GameLogic.h"
+#include "GameNetwork/LobbySlotRules.h"
+#include "GameNetwork/PlayerTemplateIndexesImpl.h"
 
 #include "end_map/utf8_text.h"
 
+#include <algorithm>
 #include <array>
 #include <charconv>
 #include <cstdlib>
@@ -134,6 +137,30 @@ std::optional<Int> TestMapGameStarter::teamNumberOf(std::string_view team) const
     return number - 1;
 }
 
+Int TestMapGameStarter::teamNumberOrNoTeam(std::string_view team) const {
+    const std::optional<Int> teamNumber = this->teamNumberOf(team);
+    if (!teamNumber.has_value()) {
+        std::cerr << std::format("TEST_MAP unknown team {}, using no team (teams 1 to {:d})\n", team, MAX_SLOTS / 2);
+        return -1;
+    }
+    return *teamNumber;
+}
+
+Int TestMapGameStarter::maximumAICount(Int startPositions, std::span<const end_map::MapSlotRow> mapSlots) const {
+    const Int players = mapSlots.empty() ? startPositions : static_cast<Int>(mapSlots.size());
+    return std::min(players - 1, MAX_SLOTS - 1);
+}
+
+Int TestMapGameStarter::slotStartPosition(Int slotIndex,
+                                          Int startPosition,
+                                          Int startPositions,
+                                          const LobbySlotRules& lobbySlotRules) const {
+    if (!lobbySlotRules.takesStartPosition(slotIndex) || startPosition < 1 || startPosition > startPositions) {
+        return -1;
+    }
+    return startPosition - 1;
+}
+
 Int TestMapGameStarter::factionIndex(const AsciiString& name) const {
     if (name.isEmpty() || name.compareNoCase("Random") == 0) {
         return PLAYERTEMPLATE_RANDOM;
@@ -192,20 +219,12 @@ void TestMapGameStarter::startGame(const MapMetaData& mapMetaData,
     TheSkirmishGameInfo->enterGame();
 
     const Int positions = mapMetaData.m_numPlayers;
-    Int startPosition = testMapSettings.startPosition - 1;
-    if (startPosition < 0 || startPosition >= positions) {
-        startPosition = -1;
-    }
-    Int aiCount = testMapSettings.aiCount;
-    if (aiCount < 0) {
-        aiCount = 0;
-    }
-    if (aiCount > positions - 1) {
-        aiCount = positions - 1;
-    }
-    if (aiCount > MAX_SLOTS - 1) {
-        aiCount = MAX_SLOTS - 1;
-    }
+    // The map's slot rules (none for most maps): the slots -testMapAI fills and the slots without a start position.
+    const PlayerTemplateIndexesImpl playerTemplateIndexes(*ThePlayerTemplateStore);
+    const LobbySlotRules lobbySlotRules(mapMetaData.mapSlots, playerTemplateIndexes);
+    const Int startPosition = this->slotStartPosition(0, testMapSettings.startPosition, positions, lobbySlotRules);
+    const Int aiCount =
+        std::min(std::max(testMapSettings.aiCount, 0), this->maximumAICount(positions, mapMetaData.mapSlots));
 
     GameSlot local;
     local.setState(SLOT_PLAYER, UnicodeString(L"Player"));
@@ -218,19 +237,14 @@ void TestMapGameStarter::startGame(const MapMetaData& mapMetaData,
         color = -1;
     }
     local.setColor(color);
-    // -testMapTeam: the local player's team (the AI slots keep none).
-    const std::optional<Int> teamNumber = this->teamNumberOf(testMapSettings.team.str());
-    if (!teamNumber.has_value()) {
-        std::cerr << std::format("TEST_MAP unknown team {}, using no team (teams 1 to {:d})\n",
-                                 testMapSettings.team.str(),
-                                 MAX_SLOTS / 2);
-    }
-    local.setTeamNumber(teamNumber.value_or(-1));
+    // -testMapTeam: the local player's team.
+    local.setTeamNumber(this->teamNumberOrNoTeam(testMapSettings.team.str()));
     TheSkirmishGameInfo->setSlot(0, local);
-    // Each AI slot's faction, start position and difficulty (-testMapAIFaction, -testMapAIStart,
-    // -testMapAIDifficulty).
+    // Each AI slot's faction, start position, team and difficulty (-testMapAIFaction, -testMapAIStart,
+    // -testMapAITeam, -testMapAIDifficulty).
     const std::vector<std::string> aiFactions = this->testMapListParser.items(testMapSettings.aiFactions.str());
     const std::vector<std::string> aiStarts = this->testMapListParser.items(testMapSettings.aiStarts.str());
+    const std::vector<std::string> aiTeams = this->testMapListParser.items(testMapSettings.aiTeams.str());
     for (Int i = 1; i < MAX_SLOTS; ++i) {
         GameSlot slot;
         if (i <= aiCount) {
@@ -238,11 +252,11 @@ void TestMapGameStarter::startGame(const MapMetaData& mapMetaData,
             slot.setState(this->aiSlotState(this->testMapAIDifficulties.ofSlot(aiIndex)));
             slot.setPlayerTemplate(aiIndex < aiFactions.size() ? this->factionIndex(aiFactions.at(aiIndex).c_str())
                                                                : PLAYERTEMPLATE_RANDOM);
-            Int aiStart = aiIndex < aiStarts.size() ? atoi(aiStarts.at(aiIndex).c_str()) - 1 : -1;
-            if (aiStart < 0 || aiStart >= positions) {
-                aiStart = -1;
+            const Int aiStart = aiIndex < aiStarts.size() ? atoi(aiStarts.at(aiIndex).c_str()) : 0;
+            slot.setStartPos(this->slotStartPosition(i, aiStart, positions, lobbySlotRules));
+            if (aiIndex < aiTeams.size()) {
+                slot.setTeamNumber(this->teamNumberOrNoTeam(aiTeams.at(aiIndex)));
             }
-            slot.setStartPos(aiStart);
             slot.setColor(-1);
         } else {
             slot.setState(SLOT_CLOSED);
