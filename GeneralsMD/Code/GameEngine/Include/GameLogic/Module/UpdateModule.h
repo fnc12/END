@@ -155,11 +155,11 @@ class UpdateModule : public BehaviorModule, public UpdateModuleInterface {
     }
 
     // BehaviorModule
-    virtual UpdateModuleInterface* getUpdate() override {
+    UpdateModuleInterface* getUpdate() override {
         return this;
     }
 
-    virtual DisabledMaskType getDisabledTypesToProcess() const override {
+    DisabledMaskType getDisabledTypesToProcess() const override {
         return DISABLEDMASK_NONE;
     }
 
@@ -355,6 +355,13 @@ class ExitInterface {
 
     virtual void setRallyPoint(const Coord3D* pos) = 0;  ///< define a "rally point" for units to move towards
     virtual const Coord3D* getRallyPoint() const = 0;  ///< define a "rally point" for units to move towards
+    // The building the rally point is set on (a click on it: units leaving go into it or attack it, ProducedUnitRallyExit),
+    // set after setRallyPoint (which clears it). INVALID_ID: the rally point is on the ground. Only the factories'
+    // exit modules keep one; the others ignore it.
+    virtual void setRallyPointTarget(ObjectID rallyPointTargetID) {}
+    virtual ObjectID getRallyPointTargetID() const {
+        return INVALID_ID;
+    }
     virtual Bool useSpawnRallyPoint() const {
         return FALSE;
     }

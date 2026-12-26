@@ -88,7 +88,7 @@ class QueueProductionExitUpdate : public UpdateModule, public ExitInterface {
     MAKE_STANDARD_MODULE_MACRO_WITH_MODULE_DATA(QueueProductionExitUpdate, QueueProductionExitUpdateModuleData)
 
   public:
-    virtual ExitInterface* getUpdateExitInterface() override {
+    ExitInterface* getUpdateExitInterface() override {
         return this;
     }
 
@@ -96,37 +96,35 @@ class QueueProductionExitUpdate : public UpdateModule, public ExitInterface {
     // virtual destructor prototype provided by memory pool declaration
 
     // Required funcs to fulfill interface requirements
-    virtual Bool isExitBusy() const override {
+    Bool isExitBusy() const override {
         return FALSE;
     }  ///< Contain style exiters are getting the ability to space out exits, so ask this before reserveDoor as a kind of no-commitment check.
-    virtual ExitDoorType reserveDoorForExit(const ThingTemplate* objType, Object* specificObject) override;
-    virtual void exitObjectViaDoor(Object* newObj, ExitDoorType exitDoor) override;
-    virtual void exitObjectByBudding(Object* newObj, Object* budHost) override;
-    virtual void unreserveDoorForExit(ExitDoorType exitDoor) override;
+    ExitDoorType reserveDoorForExit(const ThingTemplate* objType, Object* specificObject) override;
+    void exitObjectViaDoor(Object* newObj, ExitDoorType exitDoor) override;
+    void exitObjectByBudding(Object* newObj, Object* budHost) override;
+    void unreserveDoorForExit(ExitDoorType exitDoor) override;
 
-    virtual void setRallyPoint(const Coord3D* pos) override;  ///< define a "rally point" for units to move towards
-    virtual const Coord3D* getRallyPoint() const override;  ///< define a "rally point" for units to move towards
-    virtual Bool
+    void setRallyPoint(const Coord3D* pos) override;  ///< define a "rally point" for units to move towards
+    const Coord3D* getRallyPoint() const override;  ///< define a "rally point" for units to move towards
+    void setRallyPointTarget(ObjectID rallyPointTargetID) override;
+    ObjectID getRallyPointTargetID() const override;
+    Bool
     getExitPosition(Coord3D& exitPosition) const override;  ///< access to the "Door" position of the production object
-    virtual Bool getNaturalRallyPoint(Coord3D& rallyPoint, Bool offset = TRUE)
+    Bool getNaturalRallyPoint(Coord3D& rallyPoint, Bool offset = TRUE)
         const override;  ///< get the natural "rally point" for units to move towards
 
-    virtual UpdateSleepTime update() override;
+    UpdateSleepTime update() override;
 
   protected:
     UnsignedInt m_currentDelay;  ///< When this hits zero, I can exit again
     Coord3D m_rallyPoint;  ///< Where units should move to after they have reached the "natural" rally point
     Bool m_rallyPointExists;  ///< Only move to the rally point if this is true
+    ObjectID rallyPointTargetID = INVALID_ID;  ///< The building the rally point is on (INVALID_ID: on the ground)
     Real m_creationClearDistance;  ///< I can think of myself as ready when the previous guy is this far away.
     UnsignedInt m_currentBurstCount;  ///< how many times must I still override the delay timer
 
     Bool isFreeToExit() const;
 };
-
-inline void QueueProductionExitUpdate::setRallyPoint(const Coord3D* pos) {
-    m_rallyPoint = *pos;
-    m_rallyPointExists = true;
-}
 
 inline const Coord3D* QueueProductionExitUpdate::getRallyPoint() const {
     if (m_rallyPointExists) {

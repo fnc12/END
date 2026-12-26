@@ -76,7 +76,7 @@ class DefaultProductionExitUpdate : public UpdateModule, public ExitInterface {
     MAKE_STANDARD_MODULE_MACRO_WITH_MODULE_DATA(DefaultProductionExitUpdate, DefaultProductionExitUpdateModuleData)
 
   public:
-    virtual ExitInterface* getUpdateExitInterface() override {
+    ExitInterface* getUpdateExitInterface() override {
         return this;
     }
 
@@ -84,39 +84,36 @@ class DefaultProductionExitUpdate : public UpdateModule, public ExitInterface {
     // virtual destructor prototype provided by memory pool declaration
 
     // Required funcs to fulfill interface requirements
-    virtual Bool isExitBusy() const override {
+    Bool isExitBusy() const override {
         return FALSE;
     }  ///< Contain style exiters are getting the ability to space out exits, so ask this before reserveDoor as a kind of no-commitment check.
-    virtual ExitDoorType reserveDoorForExit(const ThingTemplate* objType, Object* specificObject) override {
+    ExitDoorType reserveDoorForExit(const ThingTemplate* objType, Object* specificObject) override {
         return DOOR_1;
     }
-    virtual void exitObjectViaDoor(Object* newObj, ExitDoorType exitDoor) override;
-    virtual void unreserveDoorForExit(ExitDoorType exitDoor) override { /* nothing */ }
-    virtual void exitObjectByBudding(Object* newObj, Object* budHost) override {
+    void exitObjectViaDoor(Object* newObj, ExitDoorType exitDoor) override;
+    void unreserveDoorForExit(ExitDoorType exitDoor) override { /* nothing */ }
+    void exitObjectByBudding(Object* newObj, Object* budHost) override {
         return;
     }
 
-    virtual void setRallyPoint(const Coord3D* pos) override;  ///< define a "rally point" for units to move towards
-    virtual const Coord3D* getRallyPoint() const override;  ///< define a "rally point" for units to move towards
-    virtual Bool useSpawnRallyPoint() const override;
-    virtual Bool getNaturalRallyPoint(Coord3D& rallyPoint, Bool offset = TRUE)
+    void setRallyPoint(const Coord3D* pos) override;  ///< define a "rally point" for units to move towards
+    const Coord3D* getRallyPoint() const override;  ///< define a "rally point" for units to move towards
+    void setRallyPointTarget(ObjectID rallyPointTargetID) override;
+    ObjectID getRallyPointTargetID() const override;
+    Bool useSpawnRallyPoint() const override;
+    Bool getNaturalRallyPoint(Coord3D& rallyPoint, Bool offset = TRUE)
         const override;  ///< get the natural "rally point" for units to move towards
-    virtual Bool
+    Bool
     getExitPosition(Coord3D& exitPosition) const override;  ///< access to the "Door" position of the production object
-    virtual UpdateSleepTime update() override {
+    UpdateSleepTime update() override {
         return UPDATE_SLEEP_FOREVER;
     }
 
   protected:
     Coord3D m_rallyPoint;  ///< Where units should move to after they have reached the "natural" rally point
     Bool m_rallyPointExists;  ///< Only move to the rally point if this is true
+    ObjectID rallyPointTargetID = INVALID_ID;  ///< The building the rally point is on (INVALID_ID: on the ground)
 };
-
-//-------------------------------------------------------------------------------------------------
-inline void DefaultProductionExitUpdate::setRallyPoint(const Coord3D* pos) {
-    m_rallyPoint = *pos;
-    m_rallyPointExists = true;
-}
 
 //-------------------------------------------------------------------------------------------------
 inline const Coord3D* DefaultProductionExitUpdate::getRallyPoint() const {

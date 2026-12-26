@@ -39,6 +39,8 @@
 #include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/Module/PhysicsUpdate.h"
 #include "GameLogic/Module/QueueProductionExitUpdate.h"
+#include "GameLogic/ProducedUnitRallyExit.h"
+#include "GameLogic/RallyPointTargetRule.h"
 
 //-------------------------------------------------------------------------------------------------
 QueueProductionExitUpdate::QueueProductionExitUpdate(Thing* thing, const ModuleData* moduleData) :
@@ -131,9 +133,17 @@ void QueueProductionExitUpdate::exitObjectViaDoor(Object* newObj, ExitDoorType e
         exitPath.push_back(tmp);
 
         AIUpdateInterface* ai = newObj->getAIUpdateInterface();
+        // A rally point on a building: the unit goes into it or attacks it (it leaves along the exit path first), or
+        // moves next to it.
+        bool targetOrderGiven = false;
         if (m_rallyPointExists) {
-            tmp = m_rallyPoint;
-            if (ai && ai->isDoingGroundMovement()) {
+            const RallyPointTargetRule rallyPointTargetRule;
+            const ProducedUnitRallyExit producedUnitRallyExit(rallyPointTargetRule);
+            const ProducedUnitRallyOrder producedUnitRallyOrder =
+                producedUnitRallyExit.orderFor(*newObj, this->rallyPointTargetID, m_rallyPoint);
+            targetOrderGiven = ai && producedUnitRallyExit.giveTargetOrder(*ai, producedUnitRallyOrder, exitPath);
+            tmp = producedUnitRallyOrder.position;
+            if (!targetOrderGiven && ai && ai->isDoingGroundMovement()) {
                 if (TheAI->pathfinder()->adjustDestination(newObj, ai->getLocomotorSet(), &tmp)) {
                     exitPath.push_back(tmp);
                 }
@@ -142,7 +152,7 @@ void QueueProductionExitUpdate::exitObjectViaDoor(Object* newObj, ExitDoorType e
             // Double the destination to keep redguards from stacking.
             exitPath.push_back(tmp);
         }
-        if (ai) {
+        if (ai && !targetOrderGiven) {
             ai->aiFollowExitProductionPath(&exitPath, creationObject, CMD_FROM_AI);
         }
         m_currentDelay = md->m_exitDelayData;
@@ -268,6 +278,23 @@ Bool QueueProductionExitUpdate::getNaturalRallyPoint(Coord3D& rallyPoint, Bool o
     return TRUE;
 }
 
+//-------------------------------------------------------------------------------------------------
+void QueueProductionExitUpdate::setRallyPoint(const Coord3D* pos) {
+    m_rallyPoint = *pos;
+    m_rallyPointExists = true;
+    this->rallyPointTargetID = INVALID_ID;
+}
+
+//-------------------------------------------------------------------------------------------------
+void QueueProductionExitUpdate::setRallyPointTarget(ObjectID rallyPointTargetID) {
+    this->rallyPointTargetID = rallyPointTargetID;
+}
+
+//-------------------------------------------------------------------------------------------------
+ObjectID QueueProductionExitUpdate::getRallyPointTargetID() const {
+    return this->rallyPointTargetID;
+}
+
 // ------------------------------------------------------------------------------------------------
 /** CRC */
 // ------------------------------------------------------------------------------------------------
@@ -280,12 +307,13 @@ void QueueProductionExitUpdate::crc(Xfer* xfer) {
 // ------------------------------------------------------------------------------------------------
 /** Xfer method
 	* Version Info:
-	* 1: Initial version */
+	* 1: Initial version
+	* 2: the building the rally point is on */
 // ------------------------------------------------------------------------------------------------
 void QueueProductionExitUpdate::xfer(Xfer* xfer) {
 
     // version
-    XferVersion currentVersion = 1;
+    XferVersion currentVersion = 2;
     XferVersion version = currentVersion;
     xfer->xferVersion(&version, currentVersion);
 
@@ -306,6 +334,11 @@ void QueueProductionExitUpdate::xfer(Xfer* xfer) {
 
     // current burst count
     xfer->xferUnsignedInt(&m_currentBurstCount);
+
+    // the building the rally point is on (an older save has none: on the ground)
+    if (version >= 2) {
+        xfer->xferObjectID(&this->rallyPointTargetID);
+    }
 }
 
 // ------------------------------------------------------------------------------------------------
