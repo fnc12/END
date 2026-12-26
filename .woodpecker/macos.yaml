@@ -182,7 +182,9 @@ steps:
       - layer=0; ./scripts/qa/maps/run-map-ini-layer-tests-macos.sh "$${END_CI_ROOT}/app/GeneralsXZH.app" || layer=$$?
       # The follow key (F): the camera follows the selected unit, the logic stays the same.
       - follow=0; ./scripts/qa/maps/run-camera-follow-test-macos.sh "$${END_CI_ROOT}/app/GeneralsXZH.app" || follow=$$?
-      - exit $$((shipyard + hormuz + bop + pripyat + order + picture + layer + follow))
+      # The start of a game obeys the map's slot rules: no starting objects, no start position, a wrong setup refused.
+      - slots=0; ./scripts/qa/maps/run-map-slot-rules-start-test-macos.sh "$${END_CI_ROOT}/app/GeneralsXZH.app" build/editor-cli/end-editor-cli || slots=$$?
+      - exit $$((shipyard + hormuz + bop + pripyat + order + picture + layer + follow + slots))
     when:
       - event: [push, manual]
         status: [success, failure]
