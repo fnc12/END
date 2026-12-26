@@ -28,6 +28,7 @@ set(GAMEENGINE_SRC
     Include/Common/CommandLineFlagTable.h
     Include/Common/CommandLineMemberFlag.h
     Include/Common/CommandLineParam.h
+    Include/Common/CommandLineParser.h
     Include/Common/crc.h
     Include/Common/CRCDebug.h
 #    Include/Common/CriticalSection.h
@@ -796,6 +797,7 @@ set(GAMEENGINE_SRC
     Source/Common/CommandLineArguments.cpp
     Source/Common/CommandLineFlagName.cpp
     Source/Common/CommandLineFlagTable.cpp
+    Source/Common/CommandLineParser.cpp
     Source/Common/crc.cpp
     Source/Common/CRCDebug.cpp
     Source/Common/DamageFX.cpp

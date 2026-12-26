@@ -37,6 +37,7 @@
 #include "Common/CommandLineFlagTable.h"
 #include "Common/CampaignTestCommandLineFlags.h"
 #include "Common/CommandLineParam.h"
+#include "Common/CommandLineParser.h"
 #include "Common/LanTestCommandLineFlags.h"
 #include "Common/TestMapCommandLineFlags.h"
 #include "Common/CRCDebug.h"
@@ -1303,52 +1304,8 @@ static void parseCommandLine(std::initializer_list<std::reference_wrapper<Comman
         argv += 1;
     }
 
-    // Preserve arguments recorded by the earlier parsing phase.
-    parsedArguments.resize(argc, FALSE);
-
-#ifdef DEBUG_LOGGING
-    DEBUG_LOG(("Command-line args:"));
-    int debugFlags = DebugGetFlags();
-    DebugSetFlags(debugFlags & ~DEBUG_FLAG_PREPEND_TIME);  // turn off timestamps
-    for (int debugArg = 0; debugArg < argc; ++debugArg) {
-        DEBUG_LOG((" %s", argv[debugArg]));
-    }
-    DEBUG_LOG_RAW(("\n"));
-    DebugSetFlags(debugFlags);  // turn timestamps back on iff they were on before
-#endif  // DEBUG_LOGGING
-
-    // Match complete option names without case sensitivity. Each handler reads
-    // the arguments it consumes after the option.
-    for (int parsedArgCount, arg = 0; arg < argc; arg += parsedArgCount) {
-        parsedArgCount = 1;
-        // Skip when already parsed by another pass.
-        // .at() instead of [] (the vector holds argc entries).
-        if (parsedArguments.at(arg)) {
-            continue;
-        }
-
-        // Accept GNU-style "--flag" aliases for existing "-flag" command line options.
-        const char* normalizedArg = argv[arg];
-        if (normalizedArg != nullptr && normalizedArg[0] == '-' && normalizedArg[1] == '-') {
-            normalizedArg += 1;
-        }
-
-        for (CommandLineFlags& flags: flagGroups) {
-            CommandLineArguments arguments(std::span<char* const>(argv, argc), arg);
-            if (!flags.parse(normalizedArg, arguments)) {
-                continue;
-            }
-
-            parsedArgCount = static_cast<int>(arguments.consumedCount());
-            for (const std::string& error: arguments.errors()) {
-                std::cerr << std::format("COMMAND_LINE error: {}\n", error);
-            }
-            for (int i = 0; i < parsedArgCount && arg + i < argc; ++i) {
-                parsedArguments.at(arg + i) = TRUE;
-            }
-            break;
-        }
-    }
+    CommandLineParser commandLineParser(std::span<char* const>(argv, argc), parsedArguments, std::cerr);
+    commandLineParser.parse(flagGroups);
 }
 
 // No abbreviation: argumentIndex.

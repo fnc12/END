@@ -82,6 +82,8 @@ add_executable(z_engine_tests
     test_map_command_line_flags_tests.cpp
     lan_test_command_line_flags_tests.cpp
     campaign_test_command_line_flags_tests.cpp
+    CommandLineFlagsMock.cpp
+    command_line_parser_tests.cpp
 )
 
 target_link_libraries(z_engine_tests PRIVATE
