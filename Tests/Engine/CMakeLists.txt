@@ -29,6 +29,7 @@ add_executable(z_engine_tests
     GameStateFoldersMock.cpp
     MenuWindows.cpp
     CameraFollowContextMock.cpp
+    FramePacerSettingsMock.cpp
     FakePathfindServices.cpp
     SyntheticPathfindGrid.cpp
     PathfindRequestQueueXfer.cpp
@@ -39,6 +40,7 @@ add_executable(z_engine_tests
     default_modules_rule_tests.cpp
     die_module_death_rule_tests.cpp
     game_engine_tests.cpp
+    game_frame_pacing_tests.cpp
     game_state_tests.cpp
     main_menu_transition_tests.cpp
     map_ini_layer_tests.cpp
@@ -63,6 +65,7 @@ add_executable(z_engine_tests
     test_map_result_report_tests.cpp
     test_map_road_report_tests.cpp
     test_map_sound_report_tests.cpp
+    tick_rate_preference_tests.cpp
     pathfind_request_queue_tests.cpp
     pathfind_zone_manager_tests.cpp
     xfer_load_block_tests.cpp

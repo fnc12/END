@@ -36,6 +36,7 @@
 #include "Common/GameLOD.h"
 #include "Common/GlobalData.h"
 #include "Common/OptionPreferences.h"
+#include "Common/TickRatePreference.h"
 #include "GameClient/MapListTabs.h"
 
 #include "GameClient/ClientInstance.h"
@@ -169,7 +170,7 @@ void OptionPreferences::setOnlineIPAddress(UnsignedInt IP) {
     (*this)["GameSpyIPAddress"] = tmp;
 }
 
-// END @tweak fnc12 03/12/2026 Archive every replay unless the player turned it off: a missing
+// Archive every replay unless the player turned it off: a missing
 // ArchiveReplays key means on, only an explicit "no" keeps it off.
 Bool OptionPreferences::getArchiveReplaysEnabled() const {
     OptionPreferences::const_iterator it = find("ArchiveReplays");
@@ -180,12 +181,12 @@ Bool OptionPreferences::getArchiveReplaysEnabled() const {
     return stricmp(it->second.str(), "no") != 0;
 }
 
-// END @feature fnc12 03/12/2026 Written by the "Archive Every Replay" checkbox of the GeneralsX menu.
+// Written by the "Archive Every Replay" checkbox of the GeneralsX menu.
 void OptionPreferences::setArchiveReplaysEnabled(Bool enabled) {
     (*this)["ArchiveReplays"] = enabled ? "yes" : "no";
 }
 
-// END @feature fnc12 15/12/2026 The update check (Common/UpdateCheck.h) unless "UpdateCheck = no".
+// The update check (Common/UpdateCheck.h) unless "UpdateCheck = no".
 Bool OptionPreferences::getUpdateCheckEnabled() const {
     OptionPreferences::const_iterator it = find("UpdateCheck");
     if (it == end()) {
@@ -219,7 +220,7 @@ Bool OptionPreferences::getRightMouseScrollWithAlternateMouseEnabled() const {
     return FALSE;
 }
 
-// GeneralsX @feature fbraz3 20/11/2026 Option to enable/disable Command+Left-Click-Drag map panning on macOS
+// Option to enable/disable Command+Left-Click-Drag map panning on macOS
 Bool OptionPreferences::getCommandDragScrollEnabled() const {
     OptionPreferences::const_iterator it = find("UseCommandDragScroll");
     if (it == end()) {
@@ -236,7 +237,7 @@ void OptionPreferences::setCommandDragScrollEnabled(Bool enabled) {
     (*this)["UseCommandDragScroll"] = enabled ? "yes" : "no";
 }
 
-// GeneralsX @feature ClaudeCode 22/11/2026 Hor+ camera projection switch for displays wider than 16:9.
+// Hor+ camera projection switch for displays wider than 16:9.
 // The GENERALSX_ULTRAWIDE_HORPLUS environment variable overrides the Options.ini key UltrawideHorPlus.
 Bool OptionPreferences::getUltrawideHorPlusEnabled() const {
     const char* value = getenv("GENERALSX_ULTRAWIDE_HORPLUS");
@@ -261,7 +262,7 @@ void OptionPreferences::setUltrawideHorPlusEnabled(Bool val) {
     (*this)["UltrawideHorPlus"] = val ? "yes" : "no";
 }
 
-// GeneralsX @feature ClaudeCode 22/11/2026 Upper limit in degrees for the Hor+ horizontal field of view.
+// Upper limit in degrees for the Hor+ horizontal field of view.
 // The GENERALSX_ULTRAWIDE_MAX_HFOV environment variable overrides the Options.ini key UltrawideMaxHorizontalFOV.
 Real OptionPreferences::getUltrawideMaxHorizontalFOV() const {
     constexpr const Real minFOV = 50.0f;
@@ -299,7 +300,7 @@ void OptionPreferences::setUltrawideMaxHorizontalFOV(Real val) {
     (*this)["UltrawideMaxHorizontalFOV"] = s;
 }
 
-// GeneralsX @feature ClaudeCode 22/11/2026 Centred 16:9 layout for menus and the HUD on displays wider than 16:9.
+// Centred 16:9 layout for menus and the HUD on displays wider than 16:9.
 // The GENERALSX_ULTRAWIDE_UI environment variable overrides the Options.ini key UltrawideUI.
 Bool OptionPreferences::getUltrawideUIEnabled() const {
     const char* value = getenv("GENERALSX_ULTRAWIDE_UI");
@@ -336,7 +337,6 @@ Bool OptionPreferences::getRetaliationModeEnabled() const {
     return FALSE;
 }
 
-// END @refactor fnc12 14/12/2026 const: it only reads.
 Bool OptionPreferences::getDoubleClickAttackMoveEnabled() const {
     OptionPreferences::const_iterator it = find("UseDoubleClickAttackMove");
     if (it == end()) {
@@ -362,7 +362,7 @@ Int OptionPreferences::getJpegQuality() const {
     return clamp(50, quality, 95);
 }
 
-// END @feature fnc12 07/12/2026 The frame hitch log's threshold (Common/FrameHitchLog.h); missing or 0: off.
+// The frame hitch log's threshold (Common/FrameHitchLog.h); missing or 0: off.
 UnsignedInt OptionPreferences::getFrameHitchLogMilliseconds() const {
     OptionPreferences::const_iterator it = find("FrameHitchLogMs");
     if (it == end()) {
@@ -373,7 +373,7 @@ UnsignedInt OptionPreferences::getFrameHitchLogMilliseconds() const {
     return milliseconds > 0 ? static_cast<UnsignedInt>(milliseconds) : 0;
 }
 
-// END @feature fnc12 14/12/2026 The map dialog's last chosen tab; missing or unknown: none.
+// The map dialog's last chosen tab; missing or unknown: none.
 std::optional<MapListTab> OptionPreferences::getMapDialogTab() const {
     OptionPreferences::const_iterator it = find("MapDialogTab");
     if (it == end()) {
@@ -793,7 +793,7 @@ Bool OptionPreferences::getDynamicLODEnabled() {
 Bool OptionPreferences::getFPSLimitEnabled() {
     OptionPreferences::const_iterator it = find("FPSLimit");
     if (it == end()) {
-        // GeneralsX @bugfix Copilot 11/05/2026 Keep the FPS limiter enabled by default when no explicit preference exists.
+        // Keep the FPS limiter enabled by default when no explicit preference exists.
         return TRUE;
     }
 
@@ -1021,7 +1021,7 @@ Bool OptionPreferences::getShowMoneyPerMinute() const {
     return FALSE;
 }
 
-// GeneralsX @bugfix fbraz3 15/10/2026 Guard against non-finite values for cross-platform determinism
+// Guard against non-finite values for cross-platform determinism
 Real OptionPreferences::getMaxCameraHeight() const {
     OptionPreferences::const_iterator it = find("MaxCameraHeight");
     if (it == end()) {
@@ -1094,7 +1094,7 @@ Real OptionPreferences::getTerrainDrawDistanceScale() const {
     return val;
 }
 
-// GeneralsX @feature fbraz3 14/10/2026 Camera height preference setter
+// Camera height preference setter
 void OptionPreferences::setMaxCameraHeight(Real val) {
     if (!isFinite(val) || val < 100.0f) {
         val = 100.0f;
@@ -1106,7 +1106,7 @@ void OptionPreferences::setMaxCameraHeight(Real val) {
     (*this)["MaxCameraHeight"] = s;
 }
 
-// GeneralsX @feature fbraz3 14/10/2026 Terrain draw distance scale preference setter
+// Terrain draw distance scale preference setter
 void OptionPreferences::setTerrainDrawDistanceScale(Real val) {
     if (!isFinite(val) || val < 1.0f) {
         val = 1.0f;
@@ -1128,28 +1128,13 @@ Real OptionPreferences::getGameWindowTransitionSpeedMultiplier() const {
     return clamp(1.0f, speed, 1000.0f);
 }
 
-// GeneralsX @feature felipebraz 17/09/2026 Skirmish simulation tick rate configuration (#281)
+// Skirmish simulation tick rate configuration (#281)
 Int OptionPreferences::getSkirmishTickRate() const {
-    OptionPreferences::const_iterator it = find("TickRate");
-    if (it == end()) {
-        it = find("GameSpeed");
-    }
-    if (it == end()) {
-        it = find("SkirmishTickRate");
-    }
-    if (it == end()) {
-        return LOGICFRAMES_PER_SECOND;
-    }
-
-    Int rate = atoi(it->second.str());
-    if (rate <= 0) {
-        return LOGICFRAMES_PER_SECOND;
-    }
-
-    return clamp(5, rate, 120);
+    const TickRatePreference tickRatePreference;
+    return tickRatePreference.find(*this).value_or(LOGICFRAMES_PER_SECOND);
 }
 
-// GeneralsX @feature fbraz3 08/10/2026 Enhanced graphics & lighting options helpers
+// Enhanced graphics & lighting options helpers
 static Bool
 parsePrefBool(OptionPreferences::const_iterator it, OptionPreferences::const_iterator endIt, Bool defaultVal) {
     if (it == endIt) {
@@ -1225,7 +1210,7 @@ Bool OptionPreferences::getPostProcessFXAA(Bool defaultVal) const {
     return parsePrefBool(find("PostProcessFXAA"), end(), defaultVal);
 }
 
-// GeneralsX @feature Mr. Meeseeks 16/10/2026 Option to toggle air unit ground indicator
+// Option to toggle air unit ground indicator
 Bool OptionPreferences::getAirUnitGroundIndicator(Bool defaultVal) const {
     return parsePrefBool(find("AirUnitGroundIndicator"), end(), defaultVal);
 }

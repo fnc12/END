@@ -32,8 +32,10 @@
 
 #include "Common/CRCDebug.h"
 #include "Common/FramePacer.h"
+#include "Common/FramePacerSettingsImpl.h"
 #include "Common/GameAudio.h"
 #include "Common/GameEngine.h"
+#include "Common/GameFramePacing.h"
 #include "Common/GlobalData.h"
 #include "Common/NameKeyGenerator.h"
 #include "Common/ThingFactory.h"
@@ -86,6 +88,9 @@
 
 #include "GameNetwork/NetworkInterface.h"
 
+#include <format>
+#include <iostream>
+
 #define MAX_PATH_SUBJECTS 64
 static Bool theBuildPlan = false;
 static Object* thePlanSubject[MAX_PATH_SUBJECTS];
@@ -126,14 +131,13 @@ static void doMoveTo(Object* obj, const Coord3D* pos) {
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
 static void doSetRallyPoint(Object* obj, const Coord3D& pos) {
-    // END @refactor fnc12 06/12/2026 const.
     const Bool isLocalPlayer = obj->isLocallyControlled();
 
     //
     // we must be able to find a path from the object to the point they have chosen, cause setting
     // a rally point at a invalid location would suck.
     //
-    // END @feature fnc12 06/12/2026 For the basic soldier from the building, as before, or for a unit
+    // For the basic soldier from the building, as before, or for a unit
     // the building builds from its exit (RallyPointPathCheck): a shipyard's rally point on the water.
     const RallyPointPathCheck rallyPointPathCheck(*obj);
     if (rallyPointPathCheck.pathExists(pos) == FALSE) {
@@ -248,15 +252,14 @@ void GameLogic::clearGameData(Bool showScoreScreen) {
     if ((!isInShellGame() || !isInGame()) && showScoreScreen && !TheGlobalData->m_headless) {
         shellGame = TRUE;
 #ifdef ALLOW_DEBUG_UTILS
-        // GeneralsX @bugfix Copilot 22/03/2026 Emit runtime diagnostics when ScoreScreen is pushed after game end.
-        fprintf(stderr,
-                "[SKIRMISH_DIAG] clearGameData showScoreScreen=%d isInShellGame=%d isInGame=%d headless=%d -> pushing "
-                "ScoreScreen\n",
-                showScoreScreen ? 1 : 0,
-                isInShellGame() ? 1 : 0,
-                isInGame() ? 1 : 0,
-                TheGlobalData->m_headless ? 1 : 0);
-        fflush(stderr);
+        // Runtime diagnostics when the ScoreScreen is pushed after the game's end.
+        std::cerr << std::format("[SKIRMISH_DIAG] clearGameData showScoreScreen={} isInShellGame={} isInGame={} "
+                                 "headless={} -> pushing ScoreScreen\n",
+                                 showScoreScreen ? 1 : 0,
+                                 isInShellGame() ? 1 : 0,
+                                 isInGame() ? 1 : 0,
+                                 TheGlobalData->m_headless ? 1 : 0)
+                  << std::flush;
 #endif
         TheTransitionHandler->setGroup("FadeWholeScreen");
         TheShell->push("Menus/ScoreScreen.wnd");
@@ -272,14 +275,16 @@ void GameLogic::clearGameData(Bool showScoreScreen) {
 
     TheGameEngine->reset();
     setGameMode(GAME_NONE);
-    // GeneralsX @bugfix fbraz3 22/09/2026 Ensure replay playback is terminated when match data is cleared (#315)
+    // Ensure replay playback is terminated when match data is cleared (#315)
     if (TheRecorder && TheRecorder->isPlaybackMode()) {
         TheRecorder->stopPlayback();
     }
-    // GeneralsX @feature felipebraz 17/09/2026 Reset simulation tick rate and FPS cap to global defaults (#281)
-    TheFramePacer->setLogicTimeScaleFps(LOGICFRAMES_PER_SECOND);
-    TheFramePacer->setFramesPerSecondLimit(TheGlobalData->m_framesPerSecondLimit);
-    TheFramePacer->enableLogicTimeScale(LOGICFRAMES_PER_SECOND < TheGlobalData->m_framesPerSecondLimit);
+    // Reset the simulation tick rate and the render FPS cap to the global defaults (#281).
+    if (FramePacer* framePacer = TheFramePacer) {
+        FramePacerSettingsImpl framePacerSettings(*framePacer);
+        GameFramePacing gameFramePacing(framePacerSettings);
+        gameFramePacing.applyClearedGame(TheGlobalData->m_framesPerSecondLimit);
+    }
     //	m_background->bringForward();
     //	if(shellGame)
 
@@ -808,29 +813,17 @@ bool GameLogic::onNewGame(MAYBE_UNUSED GameMessage* msg) {
         TheWritableGlobalData->m_useFpsLimit = true;
     }
 
-    // GeneralsX @feature felipebraz 17/09/2026 Apply configured Skirmish simulation tick rate (#281)
-    if (gameMode == GAME_SKIRMISH) {
-        Int tickRate = TheGlobalData->m_skirmishTickRate;
-        if (tickRate <= 0) {
-            tickRate = LOGICFRAMES_PER_SECOND;
+    // The simulation tick rate: the configured one in a Skirmish (#281), the standard one in every other game.
+    if (FramePacer* framePacer = TheFramePacer) {
+        FramePacerSettingsImpl framePacerSettings(*framePacer);
+        GameFramePacing gameFramePacing(framePacerSettings);
+        const Int tickRate = gameFramePacing.applyNewGame(gameMode, TheGlobalData->m_skirmishTickRate);
+        if (gameMode == GAME_SKIRMISH) {
+            std::cerr << std::format("[SKIRMISH] Simulation tick rate configured: {} Hz (base: {} Hz)\n",
+                                     tickRate,
+                                     static_cast<Int>(LOGICFRAMES_PER_SECOND))
+                      << std::flush;
         }
-
-        // Ensure render FPS limit is at least equal to logic tick rate so simulation is not starved
-        if (TheFramePacer->getFramesPerSecondLimit() < tickRate) {
-            TheFramePacer->setFramesPerSecondLimit(tickRate);
-        }
-
-        TheFramePacer->setLogicTimeScaleFps(tickRate);
-        TheFramePacer->enableLogicTimeScale(tickRate < TheFramePacer->getFramesPerSecondLimit());
-
-        fprintf(stderr,
-                "[SKIRMISH] Simulation tick rate configured: %d Hz (base: %d Hz)\n",
-                tickRate,
-                LOGICFRAMES_PER_SECOND);
-        fflush(stderr);
-    } else {
-        TheFramePacer->setLogicTimeScaleFps(LOGICFRAMES_PER_SECOND);
-        TheFramePacer->enableLogicTimeScale(LOGICFRAMES_PER_SECOND < TheFramePacer->getFramesPerSecondLimit());
     }
 
     // prepare for new game
@@ -2253,7 +2246,7 @@ bool GameLogic::onLogicCrc(MAYBE_UNUSED GameMessage* msg) {
             return false;
         }
 
-        // GeneralsX @bugfix felipebraz 05/07/2026 Use pre-computed slot index to avoid string comparisons
+        // Use pre-computed slot index to avoid string comparisons
         const Int slotIndex = ThePlayerList->getSlotIndex(msgPlayer->getPlayerIndex());
         if (slotIndex < 0 || !TheNetwork->isPlayerConnected(slotIndex)) {
             return false;
