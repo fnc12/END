@@ -161,6 +161,7 @@ add_library(end_editor_core STATIC
     src/agent/json/player_json.cpp
     src/agent/json/polygon_trigger_json.cpp
     src/agent/json/map_properties_json.cpp
+    src/agent/json/map_slot_rules_json.cpp
     src/agent/json/layer_json.cpp
     src/agent/json/catalog_json.cpp
     src/agent/json/script_json.cpp
@@ -194,6 +195,13 @@ add_library(end_editor_core STATIC
     src/triggers/map_predefined_defaults.cpp
     src/triggers/editor_map_names.cpp
     src/editor_core_triggers.cpp
+    src/slot_rules/map_slot_column_names.cpp
+    src/slot_rules/slot_rules_command_parser.cpp
+    src/slot_rules/slot_rules_editor.cpp
+    src/slot_rules/slot_rules_template.cpp
+    src/slot_rules/slot_start_position_check.cpp
+    src/slot_rules/slot_rules_check.cpp
+    src/editor_core_slot_rules.cpp
     src/play/trigger_error_line_parser.cpp
     src/play/play_log_reader.cpp
     src/editor_core_play_errors.cpp

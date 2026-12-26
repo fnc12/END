@@ -4,11 +4,15 @@
 
 #include <sqlite_orm/sqlite_orm.h>
 
+#include "end_map/map_rule_row.h"
+#include "end_map/map_slot_row.h"
+
 #include "map_properties/editor_term_row.h"
 #include "map_properties/map_properties_row.h"
 #include "map_properties/map_string_entry_row.h"
 #include "map_properties/map_world_info_row.h"
 #include "new_map/new_map_row.h"
+#include "slot_rules/map_slot_rules_check_row.h"
 #include "new_map/terrain_texture_row.h"
 #include "terrain/map_terrain_boundary_row.h"
 #include "terrain/map_terrain_class_row.h"
@@ -1300,6 +1304,25 @@ namespace end_editor {
                                        make_column("list_name_source", &MapPropertiesRow::listNameSource),
                                        make_column("start_positions", &MapPropertiesRow::startPositions),
                                        make_column("purple", &MapPropertiesRow::purple)),
+                            // The open map's slot rules (LayerFiles, END map's map_slots and map_rules), the same
+                            // columns as in the END map file, and what SlotRulesCheck says of them.
+                            make_table("map_slot_rules",
+                                       make_column("position", &end_map::MapSlotRow::position, primary_key()),
+                                       make_column("controller", &end_map::MapSlotRow::controller),
+                                       make_column("controller_locked", &end_map::MapSlotRow::controllerLocked),
+                                       make_column("factions", &end_map::MapSlotRow::factions),
+                                       make_column("faction_hidden", &end_map::MapSlotRow::factionHidden),
+                                       make_column("difficulty", &end_map::MapSlotRow::difficulty),
+                                       make_column("difficulty_locked", &end_map::MapSlotRow::difficultyLocked),
+                                       make_column("start_positions", &end_map::MapSlotRow::startPositions),
+                                       make_column("teams", &end_map::MapSlotRow::teams),
+                                       make_column("starting_objects", &end_map::MapSlotRow::startingObjects)),
+                            make_table("map_rules",
+                                       make_column("key", &end_map::MapRuleRow::key, primary_key()),
+                                       make_column("value", &end_map::MapRuleRow::value)),
+                            make_table("map_slot_rules_check",
+                                       make_column("id", &MapSlotRulesCheckRow::id, primary_key()),
+                                       make_column("problem", &MapSlotRulesCheckRow::problem)),
                             make_table("map_world_info",
                                        make_column("id", &MapWorldInfoRow::id, primary_key().autoincrement()),
                                        make_column("position", &MapWorldInfoRow::position),

@@ -2,6 +2,7 @@
 
 #include "ini_text.h"
 #include "map_strings.h"
+#include "slot_rules/map_slot_rules.h"
 
 namespace end_editor {
 
@@ -14,6 +15,9 @@ namespace end_editor {
         // The END trigger set's canonical text (MapTriggers; END-TRIGGERS-DESIGN.md 12.3): an undo
         // step of a trigger edit goes back to the exact text.
         std::string triggers;
+        // The map's slot rules (map_slots and map_rules of the END map): an undo step of an edit of them goes back
+        // to the rows as they were.
+        MapSlotRules mapSlotRules;
         bool operator==(const LayerFiles&) const = default;
     };
 }
