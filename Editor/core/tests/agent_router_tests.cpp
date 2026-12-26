@@ -136,6 +136,15 @@ namespace {
                                   {{0, 0, 5}, {100, 0, 5}, {100, 50, 6}}};
         }
 
+        std::optional<MapSlotRules> mapSlotRules() const override {
+            if (!this->mapOpen) {
+                return std::nullopt;
+            }
+            return MapSlotRules{{MapSlot{0, "human", true, "FactionAmerica", true, "", false, "none", "1;2", "none"}},
+                                {MapRule{"victory", "triggers"}},
+                                ""};
+        }
+
         std::optional<MapProperties> mapProperties() const override {
             if (!this->mapOpen) {
                 return std::nullopt;
@@ -399,6 +408,11 @@ TEST_CASE("Agent router: reads answered from the readers, wrapped in ok") {
         routerFixture.reply(GetMapProperties{}).body ==
         R"json({"ok":true,"properties":{"map_name":"MAP:Strait","list_name":"Strait (2)","list_name_source":"map.str",)json"
         R"json("start_positions":2,"purple":true,"world_info":[{"key":"mapName","type":"string","value":"MAP:Strait"}]}})json");
+    CHECK(routerFixture.reply(GetMapSlotRules{}).body ==
+          R"({"ok":true,"slot_rules":{"slots":[{"position":0,"controller":"human","controller_locked":true,)"
+          R"("factions":"FactionAmerica","faction_hidden":true,"difficulty":"","difficulty_locked":false,)"
+          R"("start_positions":"none","teams":"1;2","starting_objects":"none"}],)"
+          R"("rules":[{"key":"victory","value":"triggers"}],"problem":""}})");
     CHECK(routerFixture.reply(GetMapStrings{}).body ==
           R"({"ok":true,"strings":[{"label":"MAP:Strait","text":"Strait","game_label":false,"used_by":"map name"}]})");
 }
@@ -426,6 +440,9 @@ TEST_CASE("Agent router: what is not there is a 404, a request that cannot be re
     CHECK(bodyOf(reply).at("error") == "no_polygon_trigger");
     routerFixture.fakeMapReader.mapOpen = false;
     reply = routerFixture.reply(GetMapProperties{});
+    CHECK(reply.status == 404);
+    CHECK(bodyOf(reply).at("error") == "no_map");
+    reply = routerFixture.reply(GetMapSlotRules{});
     CHECK(reply.status == 404);
     CHECK(bodyOf(reply).at("error") == "no_map");
 
