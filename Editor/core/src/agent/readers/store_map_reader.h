@@ -26,6 +26,8 @@ namespace end_editor::agent {
 
         std::optional<MapProperties> mapProperties() const override;
 
+        std::optional<MapSlotRules> mapSlotRules() const override;
+
         std::vector<MapString> mapStrings() const override;
 
       private:

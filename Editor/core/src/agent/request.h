@@ -7,6 +7,7 @@
 #include "agent/requests/get_map_cameos.h"
 #include "agent/requests/get_map_objects.h"
 #include "agent/requests/get_map_properties.h"
+#include "agent/requests/get_map_slot_rules.h"
 #include "agent/requests/get_map_snapshot.h"
 #include "agent/requests/get_map_strings.h"
 #include "agent/requests/get_maps.h"
@@ -47,6 +48,7 @@ namespace end_editor::agent {
                                  GetPlayers,
                                  GetLayer,
                                  GetMapProperties,
+                                 GetMapSlotRules,
                                  GetMapStrings,
                                  GetTerrain,
                                  GetTerrainPoint,
