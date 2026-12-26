@@ -813,7 +813,8 @@ void Player::initFromDict(const Dict* d) {
         setPlayerType(PLAYER_COMPUTER, skirmish);
         // A computer of a game slot without the skirmish AI (one the map's triggers drive) keeps its slot's difficulty
         // for the triggers to read; the skirmish AI's is set below, and a map's own computers have none.
-        if (const Int difficulty = d->getInt(TheKey_skirmishDifficulty, &exists); !skirmish && exists && m_ai != nullptr) {
+        if (const Int difficulty = d->getInt(TheKey_skirmishDifficulty, &exists);
+            !skirmish && exists && m_ai != nullptr) {
             m_ai->setAIDifficulty(static_cast<GameDifficulty>(difficulty));
         }
     }
