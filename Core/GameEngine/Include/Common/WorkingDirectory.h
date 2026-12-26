@@ -18,29 +18,27 @@
 
 #pragma once
 
-namespace rts
-{
+namespace rts {
 
-// TheSuperHackers @feature CryoTheRenegade 14/08/2026
-// Saves and restores the process working directory.
-class WorkingDirectory
-{
-public:
-	static Bool setStartupWorkingDirectory();
-	static Bool setExecutableWorkingDirectory();
-	// Relative paths are resolved from the current working directory.
-	static Bool setCustomWorkingDirectory(const char *path);
-	// Returns true after a setter successfully changes the working directory.
-	static Bool hasSetWorkingDirectory();
+    // TheSuperHackers @feature CryoTheRenegade 14/08/2026
+    // Saves and restores the process working directory.
+    class WorkingDirectory {
+      public:
+        static Bool setStartupWorkingDirectory();
+        static Bool setExecutableWorkingDirectory();
+        // Relative paths are resolved from the current working directory.
+        static Bool setCustomWorkingDirectory(const char* path);
+        // Returns true after a setter successfully changes the working directory.
+        static Bool hasSetWorkingDirectory();
 
-private:
-	friend struct WorkingDirectoryInitializer;
+      private:
+        friend struct WorkingDirectoryInitializer;
 
-	static Bool saveStartupWorkingDirectory();
-	static Bool setWorkingDirectory(const char *path);
+        static Bool saveStartupWorkingDirectory();
+        static Bool setWorkingDirectory(const char* path);
 
-	static Bool s_hasSetWorkingDirectory;
-	static Char s_startupWorkingDirectory[];
-};
+        static Bool s_hasSetWorkingDirectory;
+        static Char s_startupWorkingDirectory[];
+    };
 
-} // namespace rts
+}  // namespace rts
