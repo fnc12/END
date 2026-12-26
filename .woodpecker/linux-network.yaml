@@ -5,7 +5,8 @@
 # WOODPECKER-CI.md), with the game runtime and end-editor-cli the linux workflow built for this commit (its "handover"
 # step copies them to /mnt/data/ci/woodpecker/work/snapshots/<pipeline>):
 #   - LAN games on the Hormuz map (scripts/qa/network/run-lan-tests-linux.sh): 2 and 4 humans, an observer, the map
-#     transfer to the joiners, every instance's CRCs equal
+#     transfer to the joiners, every instance's CRCs equal; a computer the map's slot rules drive
+#     (scripts/qa/network/run-lan-map-controller-test-linux.sh)
 #   - online games through the END relay (scripts/qa/online/run-online-tests-linux.sh; the relay server is built from
 #     its private checkout in /mnt/data/ci/end-server): 2 players, 4 players with 150 ms between them (run-ahead and
 #     frame rate checked), 3 players on a bad network with a stranger sending malformed packets
@@ -69,6 +70,15 @@ steps:
     commands:
       - cd "$${END_CI_ROOT}/END"
       - LAN_DOCKER_IMAGE="$${GENERALSX_DOCKER_IMAGE}" WORK_DIR="$${END_CI_ROOT}/tmp" ./scripts/qa/network/run-lan-tests-linux.sh build/linux64-deploy/GeneralsMD/END build/editor-cli/end-editor-cli
+
+  # A slot the map drives over LAN: a plain AIPlayer on every instance, equal CRCs (its own map).
+  - name: lan-map-controller
+    image: bash
+    commands:
+      - cd "$${END_CI_ROOT}/END"
+      - LAN_DOCKER_IMAGE="$${GENERALSX_DOCKER_IMAGE}" WORK_DIR="$${END_CI_ROOT}/tmp" ./scripts/qa/network/run-lan-map-controller-test-linux.sh build/linux64-deploy/GeneralsMD/END build/editor-cli/end-editor-cli
+    when:
+      - status: [success, failure]
 
   # Uses the Hormuz map the LAN step made (build/lan-maps).
   - name: online
