@@ -884,11 +884,12 @@ TEST_CASE("Checker", "[check]") {
         expectOne(set(objectVariable, "    map.init()\n", "", ""), ErrorKind::notAVariableType, 3, 1);
     }
     SECTION("object_named is no constant, so it cannot be an initial value") {
-        expectOne(formatTwo(set("variable object Creature = object_named(\"Creature\")\n\n", "    map.init()\n", "", "")),
-                  ErrorKind::notConstant,
-                  3,
-                  28,
-                  creatureOptions);
+        expectOne(
+            formatTwo(set("variable object Creature = object_named(\"Creature\")\n\n", "    map.init()\n", "", "")),
+            ErrorKind::notConstant,
+            3,
+            28,
+            creatureOptions);
     }
     SECTION("object_named takes the name of a placed object of the map") {
         expectOne(formatTwo(action("set Creature = object_named(\"Nobody\")", objectVariable)),

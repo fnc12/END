@@ -918,9 +918,9 @@ TEST_CASE("Triggers: the run order is one list for the map, kept by every comman
 TEST_CASE("EditorCore", "[triggerPresets]") {
     TriggerFlow flow("end-editor-triggers-object-presets");
     using namespace sqlite_orm;
-    const auto objectPresets = flow.reader->get_all<MapTriggerPresetRow>(
-        where(c(&MapTriggerPresetRow::valueType) == std::string("object")),
-        order_by(&MapTriggerPresetRow::id));
+    const auto objectPresets =
+        flow.reader->get_all<MapTriggerPresetRow>(where(c(&MapTriggerPresetRow::valueType) == std::string("object")),
+                                                  order_by(&MapTriggerPresetRow::id));
     // No object, then each placed object of the map that has a name (the test map's tree "Oak"): the
     // picker of object_named's names (END-SANDWORM-PLAN.md 9.2).
     REQUIRE(objectPresets.size() == 2);
@@ -943,6 +943,6 @@ TEST_CASE("EditorCore", "[checkTriggers]") {
     SECTION("object_named of a name no placed object has is an error at its line") {
         flow.send("triggers.line.add\tFind\tactions/0\tset Creature = object_named(\"Elm\")");
         CHECK(flow.map().triggerErrors == 1);
-        CHECK(flow.line("Find", "actions/0").error.find("no object named \"Elm\"") != std::string::npos);
+        CHECK(flow.line("Find", "actions/0").error.find("no object named 'Elm'") != std::string::npos);
     }
 }

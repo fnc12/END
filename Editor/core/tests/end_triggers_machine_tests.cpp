@@ -1258,8 +1258,8 @@ TEST_CASE("EndTriggers VM: the bytecode is deterministic and its hash is the sam
     // (and must bump virtualMachineVersion); a platform that computes another value would desync. The
     // program also holds its source texts, so a change of the fixture's text changes it too (02/12/2026:
     // event.unit() and unit.is_structure became event.object() and object.is_structure; 08/12/2026:
-    // virtualMachineVersion 4, object.did_take_damage).
-    CHECK(programWriter.hash(designProgram) == "293d03050e74f6082607a65e756721a7ba089ad045c7f47a778dade3270c39fa");
+    // virtualMachineVersion 4, object.did_take_damage; 27/12/2026: virtualMachineVersion 5, object variables).
+    CHECK(programWriter.hash(designProgram) == "389eb18982bfe441a2b26b51fd03608c3a27c7305e9e38f0bf60367dc3ace956");
     const std::string arithmetic =
         oneTrigger("variable integer A = -2147483648\nvariable integer B = 7\n"
                    "variable integer R = 0\nvariable boolean S = false\n",
@@ -1267,7 +1267,7 @@ TEST_CASE("EndTriggers VM: the bytecode is deterministic and its hash is the sam
                    "    if S {\n      set R = -R\n    } else {\n      set R = clamp(R, 0, 9)\n    }\n",
                    "    A != B\n");
     CHECK(programWriter.hash(compiled(arithmetic)) ==
-          "4611a377b92efdfa6c8526e06c42d04a1d4f95262c6a32b1e9adf44841598a62");
+          "9af43fc048d0cbcb5de2723a1154eb6d41378149d44ad81e4f703ae616342224");
 }
 
 namespace {
@@ -1304,9 +1304,10 @@ TEST_CASE("Compiler", "[compile]") {
     SECTION("no_object() is the constant 0, the engine's INVALID_ID") {
         const Program program = compiled(creatureSet("    set Creature = no_object()\n"));
         CHECK(program.linkRequests.empty());
-        CHECK(std::none_of(program.instructions.begin(), program.instructions.end(), [](const Instruction& instruction) {
-            return std::holds_alternative<CallFunction>(instruction.operation);
-        }));
+        CHECK(
+            std::none_of(program.instructions.begin(), program.instructions.end(), [](const Instruction& instruction) {
+                return std::holds_alternative<CallFunction>(instruction.operation);
+            }));
     }
 }
 

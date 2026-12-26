@@ -213,7 +213,9 @@ TEST_CASE("ProcessMapper", "[save]") {
         const SavedProcessRecords savedProcessRecords;
         const std::vector<SavedRecord> savedRecords = savedProcessRecords.records(savedProcess);
         const std::vector<SavedRecord> expectedRecords{
-            SavedRecord{"process", {SavedField{"program_hash", SavedValue{hash}}, SavedField{"map_initialized", SavedValue{true}}}},
+            SavedRecord{
+                "process",
+                {SavedField{"program_hash", SavedValue{hash}}, SavedField{"map_initialized", SavedValue{true}}}},
             SavedRecord{"variable",
                         {SavedField{"name", SavedValue{std::string("Creature")}},
                          SavedField{"type", SavedValue{std::string("object")}},
