@@ -2131,18 +2131,7 @@ struct MapScreen: View {
                         .toggleStyle(.checkbox)
                         .accessibilityIdentifier("map.showPolygons")
                     PolygonTriggerHelpMark(term: "polygon_trigger", id: "polygon.help.layer")
-                    // The core's side filter (view.side): the objects for one side, and those for every side.
-                    Picker("Side", selection: Binding(get: { editor.mapEditor.sideShown },
-                                                      set: { editor.send(editorCommand("view.side", $0)) })) {
-                        Text("All sides").tag("")
-                        ForEach(editor.sideChoices, id: \.self) { side in Text(side).tag(side) }
-                        if !editor.mapEditor.sideShown.isEmpty && !editor.sideChoices.contains(editor.mapEditor.sideShown) {
-                            Text(editor.mapEditor.sideShown).tag(editor.mapEditor.sideShown)
-                        }
-                    }
-                    .fixedSize()
-                    .accessibilityIdentifier("map.sideShown")
-                    .help("Show only the objects for one side (their For side) and the objects for every side")
+                    MapSideFilter()
                     Spacer()
                     if editor.mapModelCount > 0 && editor.mapModelsLoaded < editor.mapModelCount {
                         ProgressView(value: Double(editor.mapModelsLoaded), total: Double(editor.mapModelCount))
@@ -2552,18 +2541,6 @@ struct CommitField: View {
     }
 }
 
-extension EditorModel {
-    /// The sides the side pickers offer: the game's playable factions' sides, then the other sides the map's
-    /// objects are for, each once.
-    var sideChoices: [String] {
-        var sides: [String] = []
-        for side in factions.map(\.side) + mapScene.objects.map(\.side) where !side.isEmpty && !sides.contains(side) {
-            sides.append(side)
-        }
-        return sides
-    }
-}
-
 /// The selection: one object with every field, or several with what they share. Every change is
 /// a selection.* command; the core applies it to all of them as one undo step.
 struct MapObjectInspector: View {
@@ -2662,22 +2639,7 @@ private struct SelectionForm: View {
                     }
                 }
                 .accessibilityIdentifier("inspector.owner")
-                // objectForSide: an object of a start position is made in the game only for a player of that side.
-                Picker("For side", selection: Binding(get: { objects.allSatisfy { $0.side == first.side } ? first.side : Self.severalSides },
-                                                      set: { side in
-                                                          if side.isEmpty {
-                                                              editor.send(editorCommand("selection.unset", "objectForSide"))
-                                                          } else if side != Self.severalSides {
-                                                              set("objectForSide", "string", side)
-                                                          }
-                                                      })) {
-                    if !objects.allSatisfy({ $0.side == first.side }) { Text("Several").tag(Self.severalSides) }
-                    Text("Every side").tag("")
-                    ForEach(editor.sideChoices, id: \.self) { side in Text(side).tag(side) }
-                }
-                .accessibilityIdentifier("inspector.forSide")
-                .help("An object of a start position is made in the game only when the player who starts there is of "
-                      + "this side; Every side: always")
+                ObjectForSidePicker(objects: objects)
                 LabeledContent("Name") {
                     CommitField(title: "Name", value: shared("objectName")?.value ?? "", identifier: "inspector.name") {
                         set("objectName", shared("objectName")?.type == "unicode" ? "unicode" : "string", $0)
@@ -2743,9 +2705,6 @@ private struct SelectionForm: View {
         }
         .formStyle(.grouped)
     }
-
-    /// The "For side" picker's tag when the selected objects are for different sides.
-    private static let severalSides = "\u{1}several"
 
     private static func degrees(_ radians: Float) -> String { String(format: "%.1f", radians * 180 / .pi) }
     static func color(_ rgb: UInt32) -> Color {
