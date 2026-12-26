@@ -59,12 +59,14 @@ bool RallyPointTargetImpl::hasContain() const {
 }
 
 bool RallyPointTargetImpl::canBeEnteredByRallyingObject() const {
-    return TheActionManager->canEnterObject(&this->rallyingObject, this->targetObject, CMD_FROM_AI, CHECK_CAPACITY);
+    return TheActionManager->canEnterObject(&this->rallyingObject, this->targetObject, CMD_FROM_PLAYER, CHECK_CAPACITY);
 }
 
 bool RallyPointTargetImpl::canBeAttackedByRallyingObject() const {
-    const CanAttackResult result =
-        TheActionManager->getCanAttackObject(&this->rallyingObject, this->targetObject, CMD_FROM_AI, ATTACK_NEW_TARGET);
+    const CanAttackResult result = TheActionManager->getCanAttackObject(&this->rallyingObject,
+                                                                        this->targetObject,
+                                                                        CMD_FROM_PLAYER,
+                                                                        ATTACK_NEW_TARGET);
     return result == ATTACKRESULT_POSSIBLE || result == ATTACKRESULT_POSSIBLE_AFTER_MOVING;
 }
 

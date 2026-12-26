@@ -46,12 +46,14 @@ bool ProducedUnitRallyExit::giveTargetOrder(AIUpdateInterface& ai, const Produce
     if (targetObject == nullptr) {
         return false;
     }
+    // The player's order: the rally point is where the player clicked. From the AI (CMD_FROM_AI) a human player's
+    // unit does not go after its target (AIAttackApproachTargetState: not allowed to chase), it attacks only in range.
     switch (order.type) {
         case ProducedUnitRallyOrderType::enterContainer:
-            ai.aiEnter(targetObject, CMD_FROM_AI);
+            ai.aiEnter(targetObject, CMD_FROM_PLAYER);
             break;
         case ProducedUnitRallyOrderType::attackObject:
-            ai.aiAttackObject(targetObject, NO_MAX_SHOTS_LIMIT, CMD_FROM_AI);
+            ai.aiAttackObject(targetObject, NO_MAX_SHOTS_LIMIT, CMD_FROM_PLAYER);
             break;
         case ProducedUnitRallyOrderType::moveToPosition:
             return false;
