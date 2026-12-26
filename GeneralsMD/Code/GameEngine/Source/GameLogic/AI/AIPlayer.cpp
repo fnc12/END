@@ -67,7 +67,7 @@
 
 #define USE_DOZER 1
 
-// END @feature fnc12 15/12/2026 How often a skirmish computer looks for empty transports to send home (twice a second).
+// How often a skirmish computer looks for empty transports to send home (twice a second).
 constexpr UnsignedInt TRANSPORT_RETURN_CHECK_FRAMES = LOGICFRAMES_PER_SECOND / 2;
 
 // ------------------------------------------------------------------------------------------------
@@ -1473,7 +1473,7 @@ Object* AIPlayer::findFactory(const ThingTemplate* thing, Bool busyOK) {
             }
         }
     }
-    // END @feature fnc12 06/12/2026 A production building the player captured is in no build list: a tech
+    // A production building the player captured is in no build list: a tech
     // building that produces units (END's tech shipyard, END-SHIPYARD-DESIGN.md) counts too, after the player's own
     // factories. No tech building of the retail game produces, so its AI is unchanged.
     CapturedFactorySearch search(*m_player, *thing);
@@ -3153,7 +3153,7 @@ void AIPlayer::update() {
     sendEmptyTransportsHome();  // Send the transports that have unloaded back home.
 }
 
-// END @feature fnc12 15/12/2026 EA's team option "Transports Return" (TeamTemplateInfo::m_transportsReturn,
+// EA's team option "Transports Return" (TeamTemplateInfo::m_transportsReturn,
 // WorldBuilder's Team Behavior page: "transports return to base after unloading") was read from every map and never
 // acted on. A skirmish computer's transport on such a team, once it is empty, leaves the team for the player's own team
 // and goes home: to the player's building that can make it nearest the centre of its base (END's naval transport: a
@@ -3505,12 +3505,14 @@ void AIPlayer::crc(Xfer* xfer) {}
 	* 2: added m_teamSeconds delay.
 	* 3: Added m_curWarehouseID.
 	* 1: Reset back to 1 with major save file changes.
+	* 2: when the supply centres are checked again for an attack and the attacked one (EA saved neither: after a load
+	*    the check ran at once)
 */
 // ------------------------------------------------------------------------------------------------
 void AIPlayer::xfer(Xfer* xfer) {
 
     // version
-    XferVersion currentVersion = 1;
+    XferVersion currentVersion = 2;
     XferVersion version = currentVersion;
     xfer->xferVersion(&version, currentVersion);
 
@@ -3648,6 +3650,11 @@ void AIPlayer::xfer(Xfer* xfer) {
     xfer->xferBool(&m_dozerQueuedForRepair);
     xfer->xferBool(&m_dozerIsRepairing);
     xfer->xferInt(&m_bridgeTimer);
+
+    if (version >= 2) {
+        xfer->xferUnsignedInt(&m_supplySourceAttackCheckFrame);
+        xfer->xferObjectID(&m_attackedSupplyCenter);
+    }
 }
 
 // ------------------------------------------------------------------------------------------------
