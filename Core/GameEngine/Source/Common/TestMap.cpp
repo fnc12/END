@@ -115,14 +115,18 @@ Bool TestMapImpl::reportsPlayers() const {
     return this->testMapSettings.result || this->testMapSettings.deathLog || this->testMapSettings.team.isNotEmpty();
 }
 
-Bool TestMapImpl::expectsLocalObjects() const {
+bool TestMapImpl::expectsLocalObjects() const {
     if (TheGameInfo == nullptr || ThePlayerTemplateStore == nullptr) {
-        return TRUE;
+        return true;
     }
     const Int localSlotIndex = TheGameInfo->getLocalSlotNum();
     const GameSlot* localSlot = localSlotIndex >= 0 ? TheGameInfo->getConstSlot(localSlotIndex) : nullptr;
     if (localSlot == nullptr) {
-        return TRUE;
+        return true;
+    }
+    // An observer (-testMapFaction observer) has no objects; GameLogic gives it a start position only for its camera.
+    if (localSlot->getOriginalPlayerTemplate() == PLAYERTEMPLATE_OBSERVER) {
+        return false;
     }
     const PlayerTemplateIndexesImpl playerTemplateIndexes(*ThePlayerTemplateStore);
     const LobbySlotRules lobbySlotRules(TheGameInfo->getMapSlotRules(), playerTemplateIndexes);

@@ -107,7 +107,7 @@ class TestMapImpl final : public TestMap {
 
     // A skirmish whose local player is to own objects at the start: not when the map's slot rules give the local
     // player's slot no starting objects (GameNetwork/GameStartSlotRules.h).
-    Bool expectsLocalObjects() const;
+    bool expectsLocalObjects() const;
 
     TestMapSettings testMapSettings;
     Bool testPlay = FALSE;
