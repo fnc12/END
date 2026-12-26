@@ -391,7 +391,7 @@ void parseJobs(CommandLineArguments& arguments) {
     if (arguments.readInteger(TheWritableGlobalData->m_simulateReplayJobs)) {
         if (TheGlobalData->m_simulateReplayJobs < SIMULATE_REPLAYS_SEQUENTIAL ||
             TheGlobalData->m_simulateReplayJobs == 0) {
-            printf("Invalid number of jobs: %d\n", TheGlobalData->m_simulateReplayJobs);
+            std::cout << std::format("Invalid number of jobs: {}\n", TheGlobalData->m_simulateReplayJobs);
             exit(1);
         }
     }
