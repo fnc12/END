@@ -536,16 +536,23 @@ TEST_CASE("Triggers: the \"?\" help of the engine terms, from the core, and the 
             CHECK(function.help.find("Radar::createEvent") != std::string::npos);
         }
     }
-    // object.create is in both pickers: a value (an object) and an action line, the same function.
-    CHECK(helped == 36);
+    // object.create is in both pickers: a value (an object) and an action line, the same function; player.defeat
+    // only among the actions.
+    CHECK(helped == 37);
     std::vector<std::pair<std::string, std::string>> objectCreateRows;
+    std::vector<std::pair<std::string, std::string>> defeatPlayerRows;
     for (const auto& function: functions) {
         if (function.functionId == "object.create") {
             objectCreateRows.emplace_back(function.kind, function.returnType);
         }
+        if (function.functionId == "player.defeat") {
+            defeatPlayerRows.emplace_back(function.kind, function.returnType);
+        }
     }
     const std::vector<std::pair<std::string, std::string>> expectedObjectCreateRows{{"call", "object"}, {"action", ""}};
     CHECK(objectCreateRows == expectedObjectCreateRows);
+    const std::vector<std::pair<std::string, std::string>> expectedDefeatPlayerRows{{"action", ""}};
+    CHECK(defeatPlayerRows == expectedDefeatPlayerRows);
 
     // The argument dialog's presets: every engine name of the four enumerations, in its order.
     const auto presets = [&](const std::string& valueType) {

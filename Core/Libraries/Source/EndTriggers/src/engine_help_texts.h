@@ -253,4 +253,15 @@ namespace etg {
         "MaxSimultaneousOfType and the prerequisites are not checked (a map's hero comes back after he died). "
         "Stands as an action line, or gives the object: set Wave = object.create(...). It makes nothing and gives "
         "no_object() for no player, no_position() or an object type the game does not have.";
+
+    inline constexpr std::string_view defeatPlayerHelp =
+        "The player loses the game (VictoryConditions), in this frame on every computer, the way a player with nothing "
+        "left loses by the engine's victory: everyone reads that he has been defeated, the map is revealed to him, "
+        "then "
+        "Player::killPlayer: his units and buildings die and he watches the rest of the game. The game ends with the "
+        "victory and defeat screens when one alliance is left (its defeated players win with it). This is how a map "
+        "with the rule victory = triggers decides who loses: there the engine never defeats a player for having "
+        "nothing left, only player.defeat, a surrender or leaving the game do. With the engine's victory it defeats "
+        "the player too. Only the players of the game's slots: nothing for no player, the neutral or the civilian "
+        "player, an observer, a player already defeated, or in a mission of a campaign.";
 }
