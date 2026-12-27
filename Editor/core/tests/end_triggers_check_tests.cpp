@@ -597,7 +597,9 @@ TEST_CASE("end triggers: the function table", "[end_triggers]") {
                                             "player.defeat",
                                             "object.attack",
                                             "object.stop",
-                                            "object.move_to"});
+                                            "object.move_to",
+                                            "object.attack_move_to",
+                                            "object.attack_move_path"});
     const PredefinedVariableEntry* deposit = functionTable.findPredefinedVariable("DepositAmount");
     REQUIRE(deposit);
     CHECK(deposit->valueType == ValueType::integer);
@@ -854,7 +856,10 @@ TEST_CASE("end triggers: the engine's names and the \"?\" help of the engine ter
                                                  // The orders (END-SANDWORM-PLAN.md 6.3, S18).
                                                  "object.attack",
                                                  "object.stop",
-                                                 "object.move_to"};
+                                                 "object.move_to",
+                                                 // The attack-move orders (END-CORRIDORS, C11).
+                                                 "object.attack_move_to",
+                                                 "object.attack_move_path"};
     for (const FunctionEntry& functionEntry: functionTable.functions()) {
         INFO(functionEntry.id);
         CHECK(functionEntry.help.empty() == !engineTerms.contains(functionEntry.id));
@@ -917,7 +922,17 @@ TEST_CASE("end triggers: the engine's names and the \"?\" help of the engine ter
     CHECK(help("object.attack").find("not an enemy") != std::string_view::npos);
     CHECK(help("object.stop").find("aiIdle") != std::string_view::npos);
     CHECK(help("object.move_to").find("aiMoveToPosition") != std::string_view::npos);
-    for (const std::string_view order: {"object.attack", "object.stop", "object.move_to"}) {
+    CHECK(help("object.attack_move_to").find("aiAttackMoveToPosition") != std::string_view::npos);
+    CHECK(help("object.attack_move_to").find("NO_MAX_SHOTS_LIMIT") != std::string_view::npos);
+    CHECK(help("object.attack_move_path").find("aiAttackFollowWaypointPath") != std::string_view::npos);
+    CHECK(help("object.attack_move_path").find("linked") != std::string_view::npos);
+    for (const std::string_view order: {"object.attack_move_to", "object.attack_move_path"}) {
+        INFO(order);
+        CHECK(help(order).find("CMD_FROM_SCRIPT") != std::string_view::npos);
+        CHECK(help(order).find("attack-move") != std::string_view::npos);
+    }
+    for (const std::string_view order:
+         {"object.attack", "object.stop", "object.move_to", "object.attack_move_to", "object.attack_move_path"}) {
         INFO(order);
         CHECK(help(order).find("end of the trigger pass") != std::string_view::npos);
         CHECK(help(order).find("inside a transport, a building or a tunnel") != std::string_view::npos);
@@ -1071,12 +1086,51 @@ TEST_CASE("Checker", "[check]") {
         expectKind(formatTwo(action("object.move_to(Creature, Creature)", positionVariables)), ErrorKind::typeMismatch);
         expectKind(formatTwo(action("object.move_to(Home, Home)", positionVariables)), ErrorKind::typeMismatch);
     }
+    SECTION("the attack-move orders take an object and a position, or an object and a waypoint's name") {
+        expectClean(
+            formatTwo(action("object.attack_move_to(Creature, Home)\n"
+                             "    object.attack_move_to(Creature, waypoint(\"Home\"))\n"
+                             "    object.attack_move_to(Creature, object.position(object_named(\"Creature\")))\n"
+                             "    object.attack_move_to(no_object(), no_position())\n"
+                             "    object.attack_move_path(Creature, \"Home\")\n"
+                             "    object.attack_move_path(no_object(), \"Home\")",
+                             positionVariables)),
+            homeOptions);
+        expectKind(formatTwo(action("object.attack_move_to(Creature, Creature)", positionVariables)),
+                   ErrorKind::typeMismatch);
+        expectKind(formatTwo(action("object.attack_move_to(Home, Home)", positionVariables)), ErrorKind::typeMismatch);
+        expectKind(formatTwo(action("object.attack_move_path(Home, \"Home\")", positionVariables)),
+                   ErrorKind::typeMismatch,
+                   homeOptions);
+    }
+    SECTION("object.attack_move_path takes the name of a waypoint of the map, written in quotes") {
+        expectKind(formatTwo(action("object.attack_move_path(Creature, \"Away\")", positionVariables)),
+                   ErrorKind::unknownName,
+                   homeOptions);
+        expectKind(formatTwo(action("object.attack_move_path(Creature, \"\")", positionVariables)),
+                   ErrorKind::unknownName,
+                   homeOptions);
+        expectKind(formatTwo(action("object.attack_move_path(Creature, label(\"MAP:Home\"))", positionVariables)),
+                   ErrorKind::notConstant,
+                   homeOptions);
+        expectKind(formatTwo(action("object.attack_move_path(Creature, Home)", positionVariables)),
+                   ErrorKind::typeMismatch,
+                   homeOptions);
+    }
     SECTION("an order is no value and no condition") {
         expectKind(formatTwo(action("set Far = object.stop(Creature)", positionVariables)), ErrorKind::wrongKind);
         expectKind(formatTwo(set(positionVariables, "    map.init()\n", "    object.stop(Creature)\n", "")),
                    ErrorKind::wrongKind,
                    homeOptions);
-        for (const std::string_view order: {"object.attack", "object.stop", "object.move_to"}) {
+        expectKind(formatTwo(action("set Far = object.attack_move_to(Creature, Home)", positionVariables)),
+                   ErrorKind::wrongKind);
+        expectKind(
+            formatTwo(
+                set(positionVariables, "    map.init()\n", "    object.attack_move_path(Creature, \"Home\")\n", "")),
+            ErrorKind::wrongKind,
+            homeOptions);
+        for (const std::string_view order:
+             {"object.attack", "object.stop", "object.move_to", "object.attack_move_to", "object.attack_move_path"}) {
             INFO(order);
             const FunctionEntry& functionEntry = builtInFunctionTable().at(*builtInFunctionTable().findFunction(order));
             CHECK(functionEntry.functionKind == FunctionKind::action);

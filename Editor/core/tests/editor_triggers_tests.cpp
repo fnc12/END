@@ -537,8 +537,8 @@ TEST_CASE("Triggers: the \"?\" help of the engine terms, from the core, and the 
         }
     }
     // object.create is in both pickers: a value (an object) and an action line, the same function; player.defeat
-    // and the three orders only among the actions.
-    CHECK(helped == 40);
+    // and the five orders only among the actions.
+    CHECK(helped == 42);
     std::vector<std::pair<std::string, std::string>> objectCreateRows;
     std::vector<std::pair<std::string, std::string>> defeatPlayerRows;
     std::vector<std::pair<std::string, std::string>> orderRows;
@@ -550,7 +550,8 @@ TEST_CASE("Triggers: the \"?\" help of the engine terms, from the core, and the 
             defeatPlayerRows.emplace_back(function.kind, function.returnType);
         }
         if (function.functionId == "object.attack" || function.functionId == "object.stop" ||
-            function.functionId == "object.move_to") {
+            function.functionId == "object.move_to" || function.functionId == "object.attack_move_to" ||
+            function.functionId == "object.attack_move_path") {
             orderRows.emplace_back(function.kind, function.returnType);
         }
     }
@@ -559,6 +560,8 @@ TEST_CASE("Triggers: the \"?\" help of the engine terms, from the core, and the 
     const std::vector<std::pair<std::string, std::string>> expectedDefeatPlayerRows{{"action", ""}};
     CHECK(defeatPlayerRows == expectedDefeatPlayerRows);
     const std::vector<std::pair<std::string, std::string>> expectedOrderRows{{"action", ""},
+                                                                             {"action", ""},
+                                                                             {"action", ""},
                                                                              {"action", ""},
                                                                              {"action", ""}};
     CHECK(orderRows == expectedOrderRows);
