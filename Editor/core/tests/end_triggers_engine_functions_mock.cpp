@@ -125,6 +125,9 @@ namespace end_triggers_tests {
             const auto found = this->objectPositions.find(arguments[0]);
             return found == this->objectPositions.end() ? noPositionValue : found->second;
         }
+        if (functionEntry.id == "object.create") {
+            return this->createdObject;
+        }
         if (functionEntry.id == "start_player" || functionEntry.id == "player") {
             return 100 + arguments[0];
         }

@@ -1356,6 +1356,13 @@ TEST_CASE("Compiler", "[compile]") {
         CHECK(callsOf(program, "distance") == 1);
         CHECK(builtInFunctionTable().at(*builtInFunctionTable().findFunction("distance")).builtin == Builtin::distance);
     }
+    SECTION("object.create is called each time it runs, as an action line and as a value") {
+        const Program program =
+            compiled(positionSet("    object.create(object_type(\"AmericaInfantryRanger\"), start_player(1), Home)\n"
+                                 "    set Creature = object.create(object_type(\"AmericaInfantryRanger\"), "
+                                 "start_player(1), Home)\n"));
+        CHECK(callsOf(program, "object.create") == 2);
+    }
 }
 
 TEST_CASE("VirtualMachine", "[runPass]") {
@@ -1427,5 +1434,38 @@ TEST_CASE("VirtualMachine", "[runPass]") {
         CHECK(runningSet.variable("Seen") == noPositionValue);
         CHECK(runningSet.variable("Far") == -1);
         CHECK(runningSet.messages() == std::vector<std::string>{"nowhere"});
+    }
+    SECTION("object.create as an action line asks the engine for the object and drops what it gives") {
+        RunningSet runningSet(
+            positionSet("    object.create(object_type(\"AmericaInfantryRanger\"), start_player(1), Home)\n"));
+        runningSet.engineFunctionsMock.calls.clear();
+        runningSet.engineFunctionsMock.createdObject = 42;
+        runningSet.pass(0);
+        const FunctionId objectCreate = *builtInFunctionTable().findFunction("object.create");
+        const std::vector<EngineFunctionsMock::Call> expectedCalls{
+            EngineFunctionsMock::CallCall{objectCreate, {8, 101, Position{1000, 2000}.cell()}}};
+        CHECK(runningSet.engineFunctionsMock.calls == expectedCalls);
+        CHECK(runningSet.variable("Creature") == 0);
+    }
+    SECTION("object.create as a value gives the object it made, or no object when it made none") {
+        const std::int32_t createdObject = GENERATE(42, 0);
+        RunningSet runningSet(positionSet("    set Creature = object.create(object_type(\"AmericaInfantryRanger\"), "
+                                          "start_player(1), no_position())\n"
+                                          "    if Creature == no_object() {\n"
+                                          "      message.all(\"none\")\n"
+                                          "    }\n"));
+        runningSet.engineFunctionsMock.calls.clear();
+        runningSet.engineFunctionsMock.createdObject = createdObject;
+        runningSet.pass(0);
+        const FunctionId objectCreate = *builtInFunctionTable().findFunction("object.create");
+        std::vector<EngineFunctionsMock::Call> expectedCalls{
+            EngineFunctionsMock::CallCall{objectCreate, {8, 101, noPositionValue}}};
+        if (createdObject == 0) {
+            const FunctionId messageToAll = *builtInFunctionTable().findFunction("message.all");
+            expectedCalls.push_back(
+                EngineFunctionsMock::CallCall{messageToAll, {textConstantIndex(runningSet.program, "none")}});
+        }
+        CHECK(runningSet.engineFunctionsMock.calls == expectedCalls);
+        CHECK(runningSet.variable("Creature") == createdObject);
     }
 }

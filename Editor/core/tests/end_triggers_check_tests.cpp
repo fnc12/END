@@ -592,7 +592,8 @@ TEST_CASE("end triggers: the function table", "[end_triggers]") {
                                             "no_position",
                                             "waypoint",
                                             "object.position",
-                                            "distance"});
+                                            "distance",
+                                            "object.create"});
     const PredefinedVariableEntry* deposit = functionTable.findPredefinedVariable("DepositAmount");
     REQUIRE(deposit);
     CHECK(deposit->valueType == ValueType::integer);
@@ -841,7 +842,9 @@ TEST_CASE("end triggers: the engine's names and the \"?\" help of the engine ter
                                                  "no_position",
                                                  "waypoint",
                                                  "object.position",
-                                                 "distance"};
+                                                 "distance",
+                                                 // The objects triggers make (END-CORRIDORS, C10).
+                                                 "object.create"};
     for (const FunctionEntry& functionEntry: functionTable.functions()) {
         INFO(functionEntry.id);
         CHECK(functionEntry.help.empty() == !engineTerms.contains(functionEntry.id));
@@ -892,6 +895,9 @@ TEST_CASE("end triggers: the engine's names and the \"?\" help of the engine ter
     CHECK(help("object.position").find("no_position()") != std::string_view::npos);
     CHECK(help("distance").find("-1 when either is no_position()") != std::string_view::npos);
     CHECK(valueTypeHelp(ValueType::position).find("-32767 to 32767") != std::string_view::npos);
+    CHECK(help("object.create").find("ThingFactory::newObject") != std::string_view::npos);
+    CHECK(help("object.create").find("no_object()") != std::string_view::npos);
+    CHECK(help("object.create").find("money spent") != std::string_view::npos);
 }
 
 TEST_CASE("Checker", "[check]") {
@@ -985,5 +991,42 @@ TEST_CASE("Checker", "[check]") {
                    ErrorKind::typeMismatch);
         expectKind(formatTwo(action("set Seen = distance(Seen, Home)", positionVariables)), ErrorKind::typeMismatch);
         expectKind(formatTwo(action("set Far = distance(Seen, Creature)", positionVariables)), ErrorKind::typeMismatch);
+    }
+    SECTION("object.create stands as an action, and as a value its object goes into an object variable") {
+        expectClean(formatTwo(action("object.create(object_type(\"AmericaInfantryRanger\"), player(1), Home)\n"
+                                     "    set Creature = object.create(object_type(\"AmericaInfantryRanger\"), "
+                                     "start_player(2), waypoint(\"Home\"))\n"
+                                     "    object.create(object_type(\"AmericaInfantryRanger\"), "
+                                     "object.controlling_player(Creature), object.position(Creature))",
+                                     positionVariables)),
+                    homeOptions);
+    }
+    SECTION("a value without usableAsAction still is no action line") {
+        expectOne(formatTwo(action("object.position(Creature)", positionVariables)),
+                  ErrorKind::wrongKind,
+                  actionLine + 3,
+                  5);
+        CHECK_FALSE(builtInFunctionTable().at(*builtInFunctionTable().findFunction("object.position")).usableAsAction);
+        CHECK(builtInFunctionTable().at(*builtInFunctionTable().findFunction("object.create")).usableAsAction);
+    }
+    SECTION("object.create makes one type, never every type, and takes an object type, a player and a position") {
+        expectKind(formatTwo(action("object.create(object_type(\"\"), player(1), Home)", positionVariables)),
+                   ErrorKind::everyTypeNotAllowed);
+        expectKind(formatTwo(action("object.create(object_type(\"AmericaInfantryRanger\"), player(1), Creature)",
+                                    positionVariables)),
+                   ErrorKind::typeMismatch);
+        expectKind(formatTwo(action("set Far = object.create(object_type(\"AmericaInfantryRanger\"), player(1), Home)",
+                                    positionVariables)),
+                   ErrorKind::typeMismatch);
+    }
+    SECTION("object.create makes an object each time it runs, so it cannot be an initial value") {
+        expectKind(formatTwo(set("variable position Home = waypoint(\"Home\")\n"
+                                 "variable object Creature = object.create(object_type(\"AmericaInfantryRanger\"), "
+                                 "player(1), Home)\n\n",
+                                 "    map.init()\n",
+                                 "",
+                                 "")),
+                   ErrorKind::notConstant,
+                   homeOptions);
     }
 }
