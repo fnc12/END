@@ -244,4 +244,13 @@ namespace etg {
         "root of dx * dx + dy * dy rounded down, computed with integers only, so every computer gets the same "
         "number. -1 when either is no_position(). Compare it with a number: distance(object.position(Unit), "
         "waypoint(\"Home\")) < 300.";
+
+    inline constexpr std::string_view objectCreateHelp =
+        "A new object of the type for the player, as if it were built there now by nobody: ThingFactory::newObject in "
+        "the player's default team, on the ground at the point, facing east (angle 0), at once complete. The player "
+        "counts it as built (units built or buildings built in the score), a building gives its power, its "
+        "create modules run as for a built one, but it is free: no money is taken and none counts as money spent. "
+        "MaxSimultaneousOfType and the prerequisites are not checked (a map's hero comes back after he died). "
+        "Stands as an action line, or gives the object: set Wave = object.create(...). It makes nothing and gives "
+        "no_object() for no player, no_position() or an object type the game does not have.";
 }

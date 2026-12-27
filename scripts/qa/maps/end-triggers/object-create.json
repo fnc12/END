@@ -1,0 +1,8 @@
+{
+  "comment": "run-end-trigger-tests-macos.sh, EndTriggerCreateTest: the waypoints Spawn and Plant on Tournament Desert near Player_1_Start, where object-create.etg creates a Ranger, Burton and a power plant of player0 (END-CORRIDORS, C10). Test data.",
+  "objects": [],
+  "waypoints": [
+    {"name": "Spawn", "x": 900, "y": 700},
+    {"name": "Plant", "x": 1100, "y": 1100}
+  ]
+}

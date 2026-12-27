@@ -60,6 +60,13 @@
 #     330 frames, StillThere = 2. The cells: Home 72090700 (1100 * 65536 + 1100), Seen 52429500 (800 * 65536 + 700).
 #     The same with -testMapSaveFrame 160: the same trigger lines (position variables are saved as their cells by
 #     the type's name).
+#   - EndTriggerCreateTest (end-triggers/object-create.etg, format 2): map.init creates two Rangers (one as an action
+#     line), Colonel Burton and a power plant for player(1) at the waypoints Spawn (900, 700) and Plant (1100, 1100)
+#     (end-triggers/object-create.json): each belongs to player(1), the Ranger stands exactly at Spawn, and no
+#     position or a slot without a player (player(8)) makes nothing (no object). Every 5 s they are still there:
+#     330 frames, StillThere = 2. EndTriggerCreateControl is the same map without triggers: the test's score counts
+#     3 units and 1 building more and the same money spent (object.create is free). The same with
+#     -testMapSaveFrame 160: the logic CRC is the same after the load, and so are the trigger and score lines.
 #   - EndTriggerTypeError (end-triggers/type-error.etg): a type error ends the game at the load,
 #     with the message.
 #   - EndTriggerBrokenRow (an empty set plus end-triggers/broken-row.txt as a raw row): a trigger row
@@ -131,6 +138,9 @@ python3 -I "${TOOL}" "${PROFILE}/stock.map" "${PROFILE}/source-objects/source-ob
 mkdir -p "${PROFILE}/source-positions"
 python3 -I "${TOOL}" "${PROFILE}/stock.map" "${PROFILE}/source-positions/source-positions.map" "${TEST_DIR}/positions.json" \
     || exit 100
+mkdir -p "${PROFILE}/source-create"
+python3 -I "${TOOL}" "${PROFILE}/stock.map" "${PROFILE}/source-create/source-create.map" "${TEST_DIR}/object-create.json" \
+    || exit 100
 printf 'etg 1\n' > "${PROFILE}/empty.etg"
 
 make_map() {  # name, trigger set, [raw row]
@@ -144,6 +154,13 @@ mkdir -p "${USER_MAPS}/EndTriggerObjectTest"
 mkdir -p "${USER_MAPS}/EndTriggerPositionTest"
 "${CLI}" --end-map "${PROFILE}/source-positions/source-positions.map" "${TEST_DIR}/positions.etg" \
     "${USER_MAPS}/EndTriggerPositionTest/EndTriggerPositionTest.endmap" || exit 100
+for created in EndTriggerCreateTest:object-create.etg EndTriggerCreateControl:-; do
+    created_map="${created%%:*}" created_set="${TEST_DIR}/${created#*:}"
+    [[ "${created#*:}" == - ]] && created_set="${PROFILE}/empty.etg"
+    mkdir -p "${USER_MAPS}/${created_map}"
+    "${CLI}" --end-map "${PROFILE}/source-create/source-create.map" "${created_set}" \
+        "${USER_MAPS}/${created_map}/${created_map}.endmap" || exit 100
+done
 make_map EndTriggerTypeError "${TEST_DIR}/type-error.etg"
 make_map EndTriggerBrokenRow "${PROFILE}/empty.etg" "${TEST_DIR}/broken-row.txt"
 python3 -I "${PROJECT_ROOT}/scripts/qa/maps/make_test_maps.py" "${ZH_DATA}" "${CLI}" "${USER_MAPS}" HormuzTest HormuzProbe > /dev/null \
@@ -185,6 +202,9 @@ PLAY_FRAMES=330 play EndTriggerObjectTest EndTriggerObjectTest
 PLAY_FRAMES=330 play EndTriggerObjectTest EndTriggerObjectSaveLoad -testMapSaveFrame 160
 PLAY_FRAMES=330 play EndTriggerPositionTest EndTriggerPositionTest
 PLAY_FRAMES=330 play EndTriggerPositionTest EndTriggerPositionSaveLoad -testMapSaveFrame 160
+PLAY_FRAMES=330 play EndTriggerCreateTest EndTriggerCreateTest
+PLAY_FRAMES=330 play EndTriggerCreateTest EndTriggerCreateSaveLoad -testMapSaveFrame 160
+PLAY_FRAMES=330 play EndTriggerCreateControl EndTriggerCreateControl
 play EndTriggerTypeError EndTriggerTypeError
 play EndTriggerBrokenRow EndTriggerBrokenRow
 for frames in 60 390 690 1650 3330; do
@@ -325,6 +345,50 @@ if diff <(grep -a -E '^TEST_MAP trigger' "${positions}") <(grep -a -E '^TEST_MAP
 else
     echo "FAIL  positions, save and load: the trigger lines differ from the run without"
     diff <(grep -a -E '^TEST_MAP trigger' "${positions}") <(grep -a -E '^TEST_MAP trigger' "${positions_saved}") | sed 's/^/  /'
+    fail=$((fail + 1))
+fi
+
+created="${LOG_DIR}/EndTriggerCreateTest.log"
+grep -a -E "^(TEST_MAP (trigger|ok|end_triggers |score )|TRIGGER_ERROR)" "${created}" | sed "s/^/  EndTriggerCreateTest: /"
+check "object.create: the map ran" "${created}" "^TEST_MAP ok frames=330 "
+check "object.create: two triggers, eleven variables, every function implemented" "${created}" \
+    "^TEST_MAP end_triggers active=yes triggers=2 variables=11 .* missing_functions=-$"
+for owned in RangerIsMine BurtonIsMine PlantIsMine; do
+    check "object.create: ${owned} = 1 (the created object belongs to player(1))" "${created}" \
+        "^TEST_MAP trigger_variable name=${owned} value=1$"
+done
+check "object.create: the Ranger stands exactly at Spawn" "${created}" "^TEST_MAP trigger_variable name=RangerOnSpawn value=1$"
+check "object.create: no position and no player make nothing" "${created}" "^TEST_MAP trigger_variable name=MadeNothing value=1$"
+check "object.create: StillThere = 2 (frames 150 and 300)" "${created}" "^TEST_MAP trigger_variable name=StillThere value=2$"
+check_count "object.create: no trigger failed" "${created}" "^(TRIGGER_ERROR|TEST_MAP trigger name=.* failed=1)" 0
+score_of() {  # log: player0's score line, without its index
+    local index
+    index="$(grep -a -E -o "^TEST_MAP player index=[0-9]+ name='player0' " "$1" | head -1 | sed -E 's/.*index=([0-9]+) .*/\1/')"
+    grep -a -E "^TEST_MAP score index=${index:-none} " "$1" | tail -1 | sed -E 's/^TEST_MAP score index=[0-9]+ //'
+}
+score_field() {  # score, field
+    sed -E "s/.*$2=(-?[0-9]+).*/\1/" <<< "$1"
+}
+created_score="$(score_of "${created}")"
+control_score="$(score_of "${LOG_DIR}/EndTriggerCreateControl.log")"
+echo "  object.create: player0's score '${created_score}', without the triggers '${control_score}'"
+if [[ -n "${created_score}" && -n "${control_score}" ]] &&
+    (( $(score_field "${created_score}" units_built) == $(score_field "${control_score}" units_built) + 3 )) &&
+    (( $(score_field "${created_score}" buildings_built) == $(score_field "${control_score}" buildings_built) + 1 )) &&
+    (( $(score_field "${created_score}" money_spent) == $(score_field "${control_score}" money_spent) )); then
+    echo "PASS  object.create: counted as built (3 units, 1 building more), no money spent"
+else
+    echo "FAIL  object.create: the score is not 3 units and 1 building more with the same money spent"
+    fail=$((fail + 1))
+fi
+created_saved="${LOG_DIR}/EndTriggerCreateSaveLoad.log"
+check "object.create, save and load: the same logic CRC after the load of frame 160" "${created_saved}" \
+    "^TEST_MAP save_load frame=160 loaded_frame=160 crc_before=([0-9A-F]{8}) crc_after=\1 "
+if diff <(grep -a -E '^TEST_MAP (trigger|score )' "${created}") <(grep -a -E '^TEST_MAP (trigger|score )' "${created_saved}") > /dev/null; then
+    echo "PASS  object.create, save and load: the same trigger and score lines as without"
+else
+    echo "FAIL  object.create, save and load: the trigger or score lines differ from the run without"
+    diff <(grep -a -E '^TEST_MAP (trigger|score )' "${created}") <(grep -a -E '^TEST_MAP (trigger|score )' "${created_saved}") | sed 's/^/  /'
     fail=$((fail + 1))
 fi
 

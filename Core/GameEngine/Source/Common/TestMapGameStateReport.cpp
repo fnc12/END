@@ -22,6 +22,7 @@
 
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
+#include "Common/ScoreKeeper.h"
 #include "Common/SpecialPower.h"
 #include "Common/ThingTemplate.h"
 #include "GameClient/Drawable.h"
@@ -45,6 +46,13 @@ void TestMapGameStateReport::print() const {
                                  TheNameKeyGenerator->keyToName(player->getPlayerNameKey()).str(),
                                  player->getMoney()->countMoney(),
                                  player->getScoreKeeper()->getTotalMoneyEarned());
+        // What the score counts as built and spent (what the score screen shows).
+        ScoreKeeper* scoreKeeper = player->getScoreKeeper();
+        std::cerr << std::format("TEST_MAP score index={:d} units_built={:d} buildings_built={:d} money_spent={:d}\n",
+                                 i,
+                                 scoreKeeper->getTotalUnitsBuilt(),
+                                 scoreKeeper->getTotalBuildingsBuilt(),
+                                 scoreKeeper->getTotalMoneySpent());
     }
 
     // By object type: the number of drawables and the tint (the drawables' template's).

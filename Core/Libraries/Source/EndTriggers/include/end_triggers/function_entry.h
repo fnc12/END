@@ -33,6 +33,9 @@ namespace etg {
         // A lookup by constant arguments that reads the game's state, so it is called each time it runs and
         // never linked at the load (object_named: the map's objects do not exist yet when the set links).
         bool evaluatedAtRunTime = false;
+        // A call that also stands as an action line, its result dropped: one that makes something and gives it
+        // (object.create). Every other call is refused as an action line.
+        bool usableAsAction = false;
         Builtin builtin = Builtin::none;
         GameSet gameSet = GameSet::both;
     };

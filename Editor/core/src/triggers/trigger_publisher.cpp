@@ -338,36 +338,44 @@ namespace end_editor {
     void TriggerPublisher::publishFunctions() const {
         this->storage.remove_all<TriggerFunctionRow>();
         for (const auto& functionEntry: this->functionTable.functions()) {
-            TriggerFunctionRow row;
-            row.functionId = std::string(functionEntry.id);
-            row.kind = std::string(functionKindName(functionEntry.functionKind));
-            row.category = std::string(functionEntry.category);
-            row.name = std::string(functionEntry.name);
-            row.phrase = std::string(functionEntry.phrase);
-            row.hint = std::string(functionEntry.hint);
-            row.help = std::string(functionEntry.help);
-            row.defaultText = std::string(functionEntry.id) + "(";
-            for (std::size_t index = 0; index < functionEntry.parameters.size(); ++index) {
-                const auto& parameter = functionEntry.parameters[index];
-                if (index > 0) {
-                    row.parameterTypes += ',';
-                    row.defaultText += ", ";
-                }
-                row.parameterTypes += etg::valueTypeName(parameter.valueType);
-                row.defaultText += parameter.defaultText;
+            this->publishFunction(functionEntry, functionEntry.functionKind);
+            if (functionEntry.usableAsAction) {
+                this->publishFunction(functionEntry, etg::FunctionKind::action);
             }
-            row.defaultText += ")";
-            if (functionEntry.functionKind == etg::FunctionKind::call) {
-                row.returnType = std::string(etg::valueTypeName(functionEntry.returnValueType));
-            }
-            if (etg::contains(functionEntry.gameSet, etg::Game::zeroHour)) {
-                row.games = "zero_hour";
-            }
-            if (etg::contains(functionEntry.gameSet, etg::Game::generals)) {
-                row.games += row.games.empty() ? "generals" : ",generals";
-            }
-            this->storage.insert(row);
         }
+    }
+
+    void TriggerPublisher::publishFunction(const etg::FunctionEntry& functionEntry,
+                                           etg::FunctionKind functionKind) const {
+        TriggerFunctionRow row;
+        row.functionId = std::string(functionEntry.id);
+        row.kind = std::string(functionKindName(functionKind));
+        row.category = std::string(functionEntry.category);
+        row.name = std::string(functionEntry.name);
+        row.phrase = std::string(functionEntry.phrase);
+        row.hint = std::string(functionEntry.hint);
+        row.help = std::string(functionEntry.help);
+        row.defaultText = std::string(functionEntry.id) + "(";
+        for (std::size_t index = 0; index < functionEntry.parameters.size(); ++index) {
+            const auto& parameter = functionEntry.parameters[index];
+            if (index > 0) {
+                row.parameterTypes += ',';
+                row.defaultText += ", ";
+            }
+            row.parameterTypes += etg::valueTypeName(parameter.valueType);
+            row.defaultText += parameter.defaultText;
+        }
+        row.defaultText += ")";
+        if (functionKind == etg::FunctionKind::call) {
+            row.returnType = std::string(etg::valueTypeName(functionEntry.returnValueType));
+        }
+        if (etg::contains(functionEntry.gameSet, etg::Game::zeroHour)) {
+            row.games = "zero_hour";
+        }
+        if (etg::contains(functionEntry.gameSet, etg::Game::generals)) {
+            row.games += row.games.empty() ? "generals" : ",generals";
+        }
+        this->storage.insert(row);
     }
 
     int TriggerPublisher::publish(const MapTriggers& mapTriggers,

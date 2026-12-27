@@ -1,0 +1,60 @@
+etg 2
+
+category "Test"
+
+variable object Ranger = no_object()
+variable object Burton = no_object()
+variable object Plant = no_object()
+variable object Nowhere = no_object()
+variable object Nobody = no_object()
+variable integer RangerIsMine = 0
+variable integer BurtonIsMine = 0
+variable integer PlantIsMine = 0
+variable integer RangerOnSpawn = 0
+variable integer MadeNothing = 0
+variable integer StillThere = 0
+
+trigger "Create the objects" category "Test" {
+  // Test data for scripts/qa/maps/run-end-trigger-tests-macos.sh: object.create as a value and as an action line.
+  events {
+    map.init()
+  }
+  actions {
+    set Ranger = object.create(object_type("AmericaInfantryRanger"), player(1), waypoint("Spawn"))
+    object.create(object_type("AmericaInfantryRanger"), player(1), waypoint("Spawn"))
+    set Burton = object.create(object_type("AmericaInfantryColonelBurton"), player(1), waypoint("Spawn"))
+    set Plant = object.create(object_type("AmericaPowerPlant"), player(1), waypoint("Plant"))
+    set Nowhere = object.create(object_type("AmericaInfantryRanger"), player(1), no_position())
+    set Nobody = object.create(object_type("AmericaInfantryRanger"), player(8), waypoint("Spawn"))
+    if object.controlling_player(Ranger) == player(1) {
+      set RangerIsMine = 1
+    }
+    if object.controlling_player(Burton) == player(1) {
+      set BurtonIsMine = 1
+    }
+    if object.controlling_player(Plant) == player(1) {
+      set PlantIsMine = 1
+    }
+    if object.position(Ranger) == waypoint("Spawn") {
+      set RangerOnSpawn = 1
+    }
+    if Nowhere == no_object() and Nobody == no_object() {
+      set MadeNothing = 1
+    }
+  }
+}
+
+trigger "Keep counting" category "Test" {
+  // Every 5 s: the created objects are still there (also after a save and a load).
+  events {
+    time.every(5)
+  }
+  conditions {
+    object.position(Ranger) != no_position()
+    object.position(Burton) != no_position()
+    object.position(Plant) != no_position()
+  }
+  actions {
+    set StillThere = StillThere + 1
+  }
+}

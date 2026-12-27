@@ -189,6 +189,12 @@ namespace etg {
             Parameter{.name = "to", .valueType = ValueType::position, .defaultText = "no_position()"},
         };
 
+        constexpr std::array<Parameter, 3> createObjectParameters{
+            Parameter{.name = "type", .valueType = ValueType::objectType, .defaultText = "object_type(\"\")"},
+            Parameter{.name = "player", .valueType = ValueType::player, .defaultText = "player(1)"},
+            Parameter{.name = "position", .valueType = ValueType::position, .defaultText = "no_position()"},
+        };
+
         constexpr std::array<Parameter, 2> enableTriggerParameters{
             Parameter{.name = "trigger", .valueType = ValueType::trigger, .defaultText = "trigger(\"\")"},
             Parameter{.name = "on", .valueType = ValueType::boolean, .defaultText = "true"},
@@ -255,6 +261,12 @@ namespace etg {
             return functionEntry;
         }
 
+        // A call that may also stand as an action line, its result dropped.
+        constexpr FunctionEntry usableAsAction(FunctionEntry functionEntry) {
+            functionEntry.usableAsAction = true;
+            return functionEntry;
+        }
+
         // An entry the trigger library computes itself (builtin.h).
         constexpr FunctionEntry computedBy(FunctionEntry functionEntry, Builtin builtin) {
             functionEntry.builtin = builtin;
@@ -281,9 +293,9 @@ namespace etg {
         // The Hormuz set (13), then the object events and conditions in the engine's terms, then the
         // radar event (13.2), then the object's player and the playable side (13.3), then the damage
         // event and its responses, then the object variables' calls, then the positions' (END-SANDWORM-PLAN.md 5.1,
-        // 6.2). Ids are stable forever: append new entries, never reorder or remove
+        // 6.2), then the objects triggers make. Ids are stable forever: append new entries, never reorder or remove
         // after release (the FunctionId is the index).
-        constexpr std::array<FunctionEntry, 43> functionEntries{
+        constexpr std::array<FunctionEntry, 44> functionEntries{
             computedBy(
                 event("map.init", "Map", "Map initialization", "Map initialization", "Once, when the game starts."),
                 Builtin::mapInitialization),
@@ -634,6 +646,15 @@ namespace etg {
                                    ValueType::integer),
                               Builtin::distance),
                    distanceHelp),
+            helped(usableAsAction(call("object.create",
+                                       "Object",
+                                       "Create an object",
+                                       "Create {0} for {1} at {2}",
+                                       "A new object of the type for the player, on the ground there; no object when "
+                                       "it cannot be made.",
+                                       createObjectParameters,
+                                       ValueType::object)),
+                   objectCreateHelp),
         };
 
         constexpr std::array<ValueType, 1> depositKeyValueTypes{ValueType::objectType};
