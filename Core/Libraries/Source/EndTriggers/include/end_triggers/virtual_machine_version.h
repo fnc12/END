@@ -14,7 +14,8 @@ namespace etg {
     // 5: object variables; no_object() (the constant 0) and object_named, called when it runs, never linked;
     // position variables, no_position(), waypoint (linked), object.position and distance (computed by the library);
     // object.create, a call that may stand as an action line (its result is dropped); the action player.defeat;
-    // the orders object.attack, object.stop and object.move_to.
+    // the orders object.attack, object.stop and object.move_to; the attack-move orders object.attack_move_to and
+    // object.attack_move_path.
     inline constexpr std::uint32_t virtualMachineVersion = 5;
 
     // The instructions one run of a trigger may execute (END-TRIGGERS-DESIGN.md 9.5).

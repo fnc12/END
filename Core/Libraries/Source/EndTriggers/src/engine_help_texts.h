@@ -292,4 +292,31 @@ namespace etg {
         "reach. The order is given at the end of the trigger pass, or at the end of the logic frame when a trigger of "
         "an object event gives it, on every computer at the same moment. Nothing for no object, no_position(), a "
         "dead or destroyed object, one inside a transport, a building or a tunnel, or one without AI.";
+
+    inline constexpr std::string_view objectAttackMoveToHelp =
+        "The object goes to the point (on the ground there) and fights on the way: the attack-move of a player's "
+        "A-click. It attacks the enemies it meets (those its weapons can hit, by its mood, as an idle unit picks its "
+        "targets), then goes on to the point; at the point it stands. The point is any position: a constant, "
+        "waypoint(\"...\"), object.position(...) of another object, a position variable. Given as EA's scripts give "
+        "an order: its waypoint queue is cleared, it leaves its group, takes its normal locomotor set, its temporary "
+        "weapon lock is released (as the player's attack-move does), then AIUpdateInterface::aiAttackMoveToPosition"
+        "(NO_MAX_SHOTS_LIMIT, CMD_FROM_SCRIPT). The order is given at the end of the trigger pass, or at the end of "
+        "the logic frame when a trigger of an object event gives it, on every computer at the same moment. Nothing "
+        "for no object, no_position(), a dead or destroyed object, one inside a transport, a building or a tunnel, "
+        "or one without AI or that cannot move (a building).";
+
+    inline constexpr std::string_view objectAttackMovePathHelp =
+        "The object follows the waypoint path that starts at the named waypoint and fights on the way: the attack-"
+        "move along a path. The path is the waypoints linked from that one in the map editor (each to the next; "
+        "where a waypoint links to several, the engine picks one at random, never the one it came from when there "
+        "is another, the same on every computer), to its last waypoint, where it stands. It attacks the enemies it "
+        "meets (those its weapons can hit, by its mood), "
+        "then goes back to the path and on. It goes to the named waypoint first, wherever it stands. Given as EA's "
+        "scripts give an order: its waypoint queue is cleared, it leaves its group, takes its normal locomotor set, "
+        "its temporary weapon lock is released, then AIUpdateInterface::aiAttackFollowWaypointPath(NO_MAX_SHOTS_LIMIT, "
+        "CMD_FROM_SCRIPT), each unit on its own (not as a team). The name is written in quotes: a name no waypoint of "
+        "the map has is an error in the editor and at the load. The order is given at the end of the trigger pass, "
+        "or at the end of the logic frame when a trigger of an object event gives it, on every computer at the same "
+        "moment. Nothing for no object, a dead or destroyed object, one inside a transport, a building or a tunnel, "
+        "or one without AI or that cannot move (a building).";
 }
