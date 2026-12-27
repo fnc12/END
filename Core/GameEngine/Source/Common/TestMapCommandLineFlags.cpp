@@ -134,7 +134,7 @@ void TestMapCommandLineFlags::parseTestMapListObjects(CommandLineArguments& argu
     arguments.readText(this->testMapSettings.listObjects);
 }
 
-// -testMapRallyPoint <name,x,y,frame> (Common/TestMap.h)
+// -testMapRallyPoint <name,x,y,frame> or <name,target,frame> (Common/TestMap.h)
 void TestMapCommandLineFlags::parseTestMapRallyPoint(CommandLineArguments& arguments) {
     arguments.readText(this->testMapSettings.rallyPoint);
 }

@@ -72,10 +72,12 @@ class Team;
 //                                  (for END's tech shipyard). Each object's
 //                                  shroud= is how the local player sees it (clear, partial, fogged, shrouded;
 //                                  PartitionData's shroud status: fogged objects show as their ghost)
-//   -testMapRallyPoint <name,x,y,frame>  with -headless: at that frame the local player sets the rally point of the
-//                                  named object at x,y as a click does (MSG_SET_RALLY_POINT through the message
-//                                  stream); after the last frame "TEST_MAP rally_point ..." says where it is
-//                                  (a shipyard's rally point on the water)
+//   -testMapRallyPoint <name,x,y,frame> or <name,target,frame>  with -headless: at that frame the local player sets
+//                                  the rally point of the named object at x,y, or on the named target object (its
+//                                  position plus its object id, as a click on a building does), through
+//                                  MSG_SET_RALLY_POINT in the message stream; after the last frame
+//                                  "TEST_MAP rally_point ..." says where it is (a shipyard's rally point on the
+//                                  water) and on which target
 //   -testMapBuild <name,button,frame;...>  with -headless: at each frame the local player orders a unit from the named
 //                                  object with its command button as a click does (the object selected, then
 //                                  MSG_QUEUE_UNIT_CREATE with the button's template id through the message stream,
