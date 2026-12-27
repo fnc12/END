@@ -594,7 +594,10 @@ TEST_CASE("end triggers: the function table", "[end_triggers]") {
                                             "object.position",
                                             "distance",
                                             "object.create",
-                                            "player.defeat"});
+                                            "player.defeat",
+                                            "object.attack",
+                                            "object.stop",
+                                            "object.move_to"});
     const PredefinedVariableEntry* deposit = functionTable.findPredefinedVariable("DepositAmount");
     REQUIRE(deposit);
     CHECK(deposit->valueType == ValueType::integer);
@@ -847,7 +850,11 @@ TEST_CASE("end triggers: the engine's names and the \"?\" help of the engine ter
                                                  // The objects triggers make (END-CORRIDORS, C10).
                                                  "object.create",
                                                  // Victory by the map's triggers (END-CORRIDORS, C6).
-                                                 "player.defeat"};
+                                                 "player.defeat",
+                                                 // The orders (END-SANDWORM-PLAN.md 6.3, S18).
+                                                 "object.attack",
+                                                 "object.stop",
+                                                 "object.move_to"};
     for (const FunctionEntry& functionEntry: functionTable.functions()) {
         INFO(functionEntry.id);
         CHECK(functionEntry.help.empty() == !engineTerms.contains(functionEntry.id));
@@ -904,6 +911,14 @@ TEST_CASE("end triggers: the engine's names and the \"?\" help of the engine ter
     CHECK(help("player.defeat").find("victory = triggers") != std::string_view::npos);
     CHECK(help("player.defeat").find("Player::killPlayer") != std::string_view::npos);
     CHECK(help("player.defeat").find("one alliance") != std::string_view::npos);
+    CHECK(help("object.attack").find("aiForceAttackObject") != std::string_view::npos);
+    CHECK(help("object.attack").find("CMD_FROM_SCRIPT") != std::string_view::npos);
+    CHECK(help("object.stop").find("aiIdle") != std::string_view::npos);
+    CHECK(help("object.move_to").find("aiMoveToPosition") != std::string_view::npos);
+    for (const std::string_view order: {"object.attack", "object.stop", "object.move_to"}) {
+        INFO(order);
+        CHECK(help(order).find("end of the trigger pass") != std::string_view::npos);
+    }
 }
 
 TEST_CASE("Checker", "[check]") {
@@ -1034,6 +1049,36 @@ TEST_CASE("Checker", "[check]") {
         expectKind(formatTwo(set(positionVariables, "    map.init()\n", "    player.defeat(player(1))\n", "")),
                    ErrorKind::wrongKind,
                    homeOptions);
+    }
+    SECTION("the orders are action lines that take objects and a position") {
+        expectClean(formatTwo(action("object.attack(Creature, object_named(\"Creature\"))\n"
+                                     "    object.stop(Creature)\n"
+                                     "    object.move_to(Creature, Home)\n"
+                                     "    object.move_to(Creature, waypoint(\"Home\"))\n"
+                                     "    object.move_to(Creature, object.position(Creature))\n"
+                                     "    object.attack(no_object(), no_object())\n"
+                                     "    object.move_to(no_object(), no_position())",
+                                     positionVariables)),
+                    homeOptions);
+    }
+    SECTION("an order takes an object where it wants one and a position where it wants one") {
+        expectKind(formatTwo(action("object.attack(Creature, Home)", positionVariables)), ErrorKind::typeMismatch);
+        expectKind(formatTwo(action("object.attack(Home, Creature)", positionVariables)), ErrorKind::typeMismatch);
+        expectKind(formatTwo(action("object.stop(Home)", positionVariables)), ErrorKind::typeMismatch);
+        expectKind(formatTwo(action("object.move_to(Creature, Creature)", positionVariables)), ErrorKind::typeMismatch);
+        expectKind(formatTwo(action("object.move_to(Home, Home)", positionVariables)), ErrorKind::typeMismatch);
+    }
+    SECTION("an order is no value and no condition") {
+        expectKind(formatTwo(action("set Far = object.stop(Creature)", positionVariables)), ErrorKind::wrongKind);
+        expectKind(formatTwo(set(positionVariables, "    map.init()\n", "    object.stop(Creature)\n", "")),
+                   ErrorKind::wrongKind,
+                   homeOptions);
+        for (const std::string_view order: {"object.attack", "object.stop", "object.move_to"}) {
+            INFO(order);
+            const FunctionEntry& functionEntry = builtInFunctionTable().at(*builtInFunctionTable().findFunction(order));
+            CHECK(functionEntry.functionKind == FunctionKind::action);
+            CHECK_FALSE(functionEntry.usableAsAction);
+        }
     }
     SECTION("object.create makes an object each time it runs, so it cannot be an initial value") {
         expectKind(formatTwo(set("variable position Home = waypoint(\"Home\")\n"
