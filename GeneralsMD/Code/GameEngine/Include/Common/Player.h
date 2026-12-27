@@ -58,6 +58,7 @@
 #include "Common/Thing.h"
 #include "Common/STLTypedefs.h"
 #include "Common/ScoreKeeper.h"
+#include "Common/StructureCompletionScore.h"
 #include "Common/Team.h"
 #include "Common/Upgrade.h"
 
@@ -520,6 +521,11 @@ class Player : public Snapshot {
 
     /// a structure that was under construction has become completed
     void onStructureConstructionComplete(Object* builder, Object* structure, Bool isRebuild);
+
+    /// the same, with what the score counts for it (a structure made free is counted as built without its cost)
+    void onStructureConstructionComplete(Object* builder,
+                                         Object& structure,
+                                         StructureCompletionScore structureCompletionScore);
 
     /// a structure that was created has been pre-emptively removed and shouldn't be counted in the score.
     void onStructureUndone(Object* structure);

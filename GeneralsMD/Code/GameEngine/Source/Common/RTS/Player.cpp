@@ -1510,31 +1510,46 @@ void Player::onStructureCreated(Object* builder, Object* structure) {}
 /// a structure that was under construction has become completed
 //-------------------------------------------------------------------------------------------------
 void Player::onStructureConstructionComplete(Object* builder, Object* structure, Bool isRebuild) {
+    StructureCompletionScore structureCompletionScore = StructureCompletionScore::builtAndPaid;
+    if (isRebuild) {
+        structureCompletionScore = StructureCompletionScore::notCounted;
+    }
+    this->onStructureConstructionComplete(builder, *structure, structureCompletionScore);
+}
+
+//-------------------------------------------------------------------------------------------------
+/// a structure that was under construction has become completed, with what the score counts for it
+//-------------------------------------------------------------------------------------------------
+void Player::onStructureConstructionComplete(Object* builder,
+                                             Object& structure,
+                                             StructureCompletionScore structureCompletionScore) {
     // When a a structure is completed, it becomes "real" as far as scripting is
     // concerned. jba.
     TheScriptEngine->notifyOfObjectCreationOrDestruction();
 
     // Update the pathfind footprint.  Sometimes when rubble has to be removed
     // to build, the initial footprint while building is goofy.  jba.
-    TheAI->pathfinder()->removeObjectFromPathfindMap(structure);
-    TheAI->pathfinder()->addObjectToPathfindMap(structure);
+    TheAI->pathfinder()->removeObjectFromPathfindMap(&structure);
+    TheAI->pathfinder()->addObjectToPathfindMap(&structure);
 
     // -replayTrace: a "built" line.
     if (TheReplayTrace->isOn()) {
-        TheReplayTrace->constructionCompleted(*structure);
+        TheReplayTrace->constructionCompleted(structure);
     }
 
     // increment our scorekeeper
-    if (isRebuild == FALSE) {
-        m_scoreKeeper.addObjectBuilt(structure);
-        m_scoreKeeper.addMoneySpent(structure->getTemplate()->calcCostToBuild(this));
+    if (structureCompletionScore != StructureCompletionScore::notCounted) {
+        m_scoreKeeper.addObjectBuilt(&structure);
+    }
+    if (structureCompletionScore == StructureCompletionScore::builtAndPaid) {
+        m_scoreKeeper.addMoneySpent(structure.getTemplate()->calcCostToBuild(this));
     }
 
-    structure->friend_adjustPowerForPlayer(TRUE);
+    structure.friend_adjustPowerForPlayer(true);
 
     // ai notification callback
     if (m_ai) {
-        m_ai->onStructureProduced(builder, structure);
+        m_ai->onStructureProduced(builder, &structure);
     }
 
     // the GUI needs to re-evaluate the information being displayed to the user now
@@ -1545,12 +1560,12 @@ void Player::onStructureConstructionComplete(Object* builder, Object* structure,
     // This object may require us to play some EVA sounds.
     Player* localPlayer = ThePlayerList->getLocalPlayer();
 
-    if (structure->hasSpecialPower(SPECIAL_PARTICLE_UPLINK_CANNON) ||
-        structure->hasSpecialPower(SUPW_SPECIAL_PARTICLE_UPLINK_CANNON) ||
-        structure->hasSpecialPower(LAZR_SPECIAL_PARTICLE_UPLINK_CANNON)) {
-        if (localPlayer == structure->getControllingPlayer()) {
+    if (structure.hasSpecialPower(SPECIAL_PARTICLE_UPLINK_CANNON) ||
+        structure.hasSpecialPower(SUPW_SPECIAL_PARTICLE_UPLINK_CANNON) ||
+        structure.hasSpecialPower(LAZR_SPECIAL_PARTICLE_UPLINK_CANNON)) {
+        if (localPlayer == structure.getControllingPlayer()) {
             TheEva->setShouldPlay(EVA_SuperweaponDetected_Own_ParticleCannon);
-        } else if (localPlayer->getRelationship(structure->getTeam()) != ENEMIES) {
+        } else if (localPlayer->getRelationship(structure.getTeam()) != ENEMIES) {
             // Note: treating NEUTRAL as ally. Is this correct?
             TheEva->setShouldPlay(EVA_SuperweaponDetected_Ally_ParticleCannon);
         } else {
@@ -1558,12 +1573,11 @@ void Player::onStructureConstructionComplete(Object* builder, Object* structure,
         }
     }
 
-    if (structure->hasSpecialPower(SPECIAL_NEUTRON_MISSILE) ||
-        structure->hasSpecialPower(NUKE_SPECIAL_NEUTRON_MISSILE) ||
-        structure->hasSpecialPower(SUPW_SPECIAL_NEUTRON_MISSILE)) {
-        if (localPlayer == structure->getControllingPlayer()) {
+    if (structure.hasSpecialPower(SPECIAL_NEUTRON_MISSILE) || structure.hasSpecialPower(NUKE_SPECIAL_NEUTRON_MISSILE) ||
+        structure.hasSpecialPower(SUPW_SPECIAL_NEUTRON_MISSILE)) {
+        if (localPlayer == structure.getControllingPlayer()) {
             TheEva->setShouldPlay(EVA_SuperweaponDetected_Own_Nuke);
-        } else if (localPlayer->getRelationship(structure->getTeam()) != ENEMIES) {
+        } else if (localPlayer->getRelationship(structure.getTeam()) != ENEMIES) {
             // Note: treating NEUTRAL as ally. Is this correct?
             TheEva->setShouldPlay(EVA_SuperweaponDetected_Ally_Nuke);
         } else {
@@ -1571,10 +1585,10 @@ void Player::onStructureConstructionComplete(Object* builder, Object* structure,
         }
     }
 
-    if (structure->hasSpecialPower(SPECIAL_SCUD_STORM)) {
-        if (localPlayer == structure->getControllingPlayer()) {
+    if (structure.hasSpecialPower(SPECIAL_SCUD_STORM)) {
+        if (localPlayer == structure.getControllingPlayer()) {
             TheEva->setShouldPlay(EVA_SuperweaponDetected_Own_ScudStorm);
-        } else if (localPlayer->getRelationship(structure->getTeam()) != ENEMIES) {
+        } else if (localPlayer->getRelationship(structure.getTeam()) != ENEMIES) {
             // Note: treating NEUTRAL as ally. Is this correct?
             TheEva->setShouldPlay(EVA_SuperweaponDetected_Ally_ScudStorm);
         } else {
