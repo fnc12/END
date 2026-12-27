@@ -10,6 +10,7 @@
 
 #include "end_triggers/checker.h"
 #include "end_triggers/death_type_names.h"
+#include "end_triggers/difficulty_names.h"
 #include "end_triggers/kind_of_names.h"
 #include "end_triggers/object_status_names.h"
 #include "end_triggers/radar_event_type_names.h"
@@ -98,7 +99,8 @@ namespace end_editor {
                 return this->findObject(std::string(name)) != nullptr;
             },
             &this->layer.state().strings,
-            &this->catalog.strings);
+            &this->catalog.strings,
+            this->playableFactions);
         etg::CheckOptions checkOptions;
         checkOptions.mapNames = &editorMapNames;
         if (!this->userMapsFolder.empty() && isBaseGameUserMaps(this->userMapsFolder)) {
@@ -222,6 +224,16 @@ namespace end_editor {
         for (const std::string_view name: etg::radarEventTypeNames) {
             presets.push_back(
                 TriggerPreset{"radar_event_type", std::string(name), "radar_event_type(" + quotedText(name) + ")"});
+        }
+        for (const std::string_view name: etg::difficultyNames) {
+            presets.push_back(TriggerPreset{"difficulty", std::string(name), "difficulty(" + quotedText(name) + ")"});
+        }
+        // The sides of the game's playable factions (PlayerTemplate.ini), each once, in the file's order.
+        std::set<std::string> sides;
+        for (const Faction& faction: this->playableFactions) {
+            if (!faction.side.empty() && sides.insert(faction.side).second) {
+                presets.push_back(TriggerPreset{"side", faction.side, "side(" + quotedText(faction.side) + ")"});
+            }
         }
         return presets;
     }

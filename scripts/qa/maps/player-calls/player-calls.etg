@@ -1,0 +1,73 @@
+etg 2
+
+category "Test"
+
+variable integer Ticks = 0
+variable integer HumanAmerica = 0
+variable integer ComputerChina = 0
+variable integer MapToxinGeneral = 0
+variable integer MapBaseSideGLA = 0
+variable integer HumanMedium = 0
+variable integer ComputerEasy = 0
+variable integer MapHard = 0
+variable integer HumanMapAllies = 0
+variable integer MapHumanAllies = 0
+variable integer HumanComputerAllies = 0
+variable integer ComputerMapAllies = 0
+variable integer HumanSelfAllies = 0
+variable integer EmptySlotNoPlayer = 0
+variable integer EmptySlotNoSideNoDifficulty = 0
+
+trigger "Player calls" category "Test" {
+  // Test data for scripts/qa/maps/run-player-calls-test-macos.sh: every 5 s each fact about the players of the three
+  // slots (a human of USA, a computer of China, a computer of the GLA Toxin General the map drives) and of the empty
+  // slot 4 is asked again, and its variable counts the ticks it held.
+  events {
+    time.every(5)
+  }
+  actions {
+    set Ticks = Ticks + 1
+    if player.side(player(1)) == side("America") {
+      set HumanAmerica = HumanAmerica + 1
+    }
+    if player.side(player(2)) == side("China") {
+      set ComputerChina = ComputerChina + 1
+    }
+    if player.side(player(3)) == side("GLAToxinGeneral") {
+      set MapToxinGeneral = MapToxinGeneral + 1
+    }
+    if player.side(player(3)) == side("GLA") {
+      set MapBaseSideGLA = MapBaseSideGLA + 1
+    }
+    if player.difficulty(player(1)) == difficulty("medium") {
+      set HumanMedium = HumanMedium + 1
+    }
+    if player.difficulty(player(2)) == difficulty("easy") {
+      set ComputerEasy = ComputerEasy + 1
+    }
+    if player.difficulty(player(3)) == difficulty("hard") {
+      set MapHard = MapHard + 1
+    }
+    if player.are_allies(player(1), player(3)) {
+      set HumanMapAllies = HumanMapAllies + 1
+    }
+    if player.are_allies(player(3), player(1)) {
+      set MapHumanAllies = MapHumanAllies + 1
+    }
+    if player.are_allies(player(1), player(2)) {
+      set HumanComputerAllies = HumanComputerAllies + 1
+    }
+    if player.are_allies(player(2), player(3)) {
+      set ComputerMapAllies = ComputerMapAllies + 1
+    }
+    if player.are_allies(player(1), player(1)) {
+      set HumanSelfAllies = HumanSelfAllies + 1
+    }
+    if player(4) == object.controlling_player(no_object()) {
+      set EmptySlotNoPlayer = EmptySlotNoPlayer + 1
+    }
+    if player.side(player(4)) != side("America") and player.side(player(4)) != side("China") and player.difficulty(player(4)) != difficulty("easy") and player.difficulty(player(4)) != difficulty("medium") and player.difficulty(player(4)) != difficulty("hard") {
+      set EmptySlotNoSideNoDifficulty = EmptySlotNoSideNoDifficulty + 1
+    }
+  }
+}

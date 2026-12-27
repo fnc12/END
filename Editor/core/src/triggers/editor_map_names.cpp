@@ -9,8 +9,10 @@ namespace end_editor {
     EditorMapNames::EditorMapNames(const MapDocument* mapDocument,
                                    std::function<bool(std::string_view)> hasObject,
                                    const MapStrings* mapStrings,
-                                   const StringTable* stringTable) :
-        mapDocument(mapDocument), hasObject(std::move(hasObject)), mapStrings(mapStrings), stringTable(stringTable) {}
+                                   const StringTable* stringTable,
+                                   std::span<const Faction> playableFactions) :
+        mapDocument(mapDocument), hasObject(std::move(hasObject)), mapStrings(mapStrings), stringTable(stringTable),
+        playableFactions(playableFactions) {}
 
     bool EditorMapNames::hasArea(std::string_view name) const {
         if (!this->mapDocument) {
@@ -60,5 +62,13 @@ namespace end_editor {
             const DictValue* waypointName = findDictValue(documentObject.object.properties, "waypointName");
             return waypointName && waypointName->text() == name;
         });
+    }
+
+    bool EditorMapNames::hasSide(std::string_view name) const {
+        return std::any_of(this->playableFactions.begin(),
+                           this->playableFactions.end(),
+                           [name](const Faction& faction) {
+                               return faction.side == name;
+                           });
     }
 }

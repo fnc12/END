@@ -203,7 +203,10 @@ steps:
       # Victory by the map's triggers: a player owning nothing is not defeated, player.defeat ends the game for the last
       # alliance, also after a save and a load; a map without the rule as always.
       - victory=0; ./scripts/qa/maps/run-victory-triggers-test-macos.sh "$${END_CI_ROOT}/app/GeneralsXZH.app" build/editor-cli/end-editor-cli || victory=$$?
-      - exit $$((shipyard + hormuz + bop + pripyat + order + picture + layer + follow + slots + contents + aisave + movesave + fightsave + observer + controller + victory))
+      # The trigger calls about a player: sides, difficulties, allies and an empty slot in a game of three slots, also
+      # after a save and a load.
+      - players=0; ./scripts/qa/maps/run-player-calls-test-macos.sh "$${END_CI_ROOT}/app/GeneralsXZH.app" build/editor-cli/end-editor-cli || players=$$?
+      - exit $$((shipyard + hormuz + bop + pripyat + order + picture + layer + follow + slots + contents + aisave + movesave + fightsave + observer + controller + victory + players))
     when:
       - event: [push, manual]
         status: [success, failure]

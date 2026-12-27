@@ -19,6 +19,7 @@
 #include "end_triggers_engine_functions_mock.h"
 
 #include "end_triggers/death_type_names.h"
+#include "end_triggers/difficulty_names.h"
 #include "end_triggers/function_table.h"
 #include "end_triggers/kind_of_names.h"
 #include "end_triggers/object_status_names.h"
@@ -50,6 +51,13 @@ namespace end_triggers_tests {
         }
         if (functionEntry.id == "radar_event_type") {
             return enumerator(radarEventTypeNames) + 1;  // RADAR_EVENT_INVALID is 0
+        }
+        if (functionEntry.id == "difficulty") {
+            return enumerator(difficultyNames);
+        }
+        if (functionEntry.id == "side") {
+            const auto found = this->sides.find(std::get<std::string>(linkArgument.value));
+            return found == this->sides.end() ? -1 : found->second;
         }
         if (functionEntry.id == "area") {
             const auto found = this->areas.find(std::get<std::string>(linkArgument.value));
@@ -127,6 +135,17 @@ namespace end_triggers_tests {
         }
         if (functionEntry.id == "object.create") {
             return this->createdObject;
+        }
+        if (functionEntry.id == "player.side") {
+            const auto found = this->playerSides.find(arguments[0]);
+            return found == this->playerSides.end() ? -1 : found->second;
+        }
+        if (functionEntry.id == "player.difficulty") {
+            const auto found = this->playerDifficulties.find(arguments[0]);
+            return found == this->playerDifficulties.end() ? -1 : found->second;
+        }
+        if (functionEntry.id == "player.are_allies") {
+            return this->alliances.contains({arguments[0], arguments[1]}) ? 1 : 0;
         }
         if (functionEntry.id == "start_player" || functionEntry.id == "player") {
             return 100 + arguments[0];

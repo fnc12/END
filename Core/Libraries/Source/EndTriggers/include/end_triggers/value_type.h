@@ -9,10 +9,12 @@
 namespace etg {
 
     // The value types of the trigger language. Text form: integer, boolean, player, object,
-    // object_type, area, text, trigger, kind_of, object_status, death_type, radar_event_type, position. kind_of
-    // to radar_event_type are the engine's own enumerations (KindOfType, ObjectStatusTypes, DeathType,
-    // RadarEventType): a value is the engine's enumerator, linked from its engine name (kind_of("STRUCTURE")). A
-    // position is a point of the map in whole world units packed in one cell (position.h).
+    // object_type, area, text, trigger, kind_of, object_status, death_type, radar_event_type, position, side,
+    // difficulty. kind_of to radar_event_type and difficulty are the engine's own enumerations (KindOfType,
+    // ObjectStatusTypes, DeathType, RadarEventType, GameDifficulty): a value is the engine's enumerator, linked from its
+    // engine name (kind_of("STRUCTURE")). A position is a point of the map in whole world units packed in one cell
+    // (position.h). A side is the Side of a PlayerTemplate (PlayerTemplate.ini: "America", "ChinaTankGeneral"), linked
+    // from its name (side("America")).
     enum class ValueType : std::uint8_t {
         integer,
         boolean,
@@ -27,10 +29,12 @@ namespace etg {
         deathType,
         radarEventType,
         position,
+        side,
+        difficulty,
     };
 
     // The text form's names of the types, in the order of ValueType.
-    inline constexpr std::array<std::string_view, 13> valueTypeNames{
+    inline constexpr std::array<std::string_view, 15> valueTypeNames{
         "integer",
         "boolean",
         "player",
@@ -44,6 +48,8 @@ namespace etg {
         "death_type",
         "radar_event_type",
         "position",
+        "side",
+        "difficulty",
     };
 
     // The text form's name of a type: "object_type" for ValueType::objectType.
