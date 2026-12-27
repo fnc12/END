@@ -39,7 +39,7 @@ class Waypoint;
 // The engine's implementations of the END trigger function table
 // (docs/WORKDIR/planning/END-TRIGGERS-DESIGN.md 4, 11, 13): areas, objects, players, object types, the oil
 // actions, messages, radar events, the players of objects, the placed objects by name, the positions of waypoints
-// and objects, the objects triggers create, and the live value behind DepositAmount (the live deposit table). Each entry of
+// and objects, the objects triggers create, the defeat of a player, and the live value behind DepositAmount (the live deposit table). Each entry of
 // the table that the trigger library does not compute itself is paired with its implementation by
 // its id when the object is made; missingImplementations() names an entry without one (the headless
 // test map prints it, and a debug build stops).
@@ -162,6 +162,9 @@ class EndTriggerFunctions : public etg::EngineFunctions {
     // nobody, free (no money spent); its object ID, no object (INVALID_ID) for no player, no position or no type.
     std::int32_t createObject(const etg::Program& program, std::span<const std::int32_t> arguments);
 
+    // player.defeat: VictoryConditions::defeat, the player loses in this frame's VictoryConditions::update (nothing for
+    // no player and a player the victory conditions do not count).
+    std::int32_t defeatPlayer(const etg::Program& program, std::span<const std::int32_t> arguments);
     // The game side of a made object, as for one built: a unit is created for the player, a structure is
     // completed (its power, the AI and the scripts told) and counted as built free (StructureCompletionScore::builtFree),
     // then the create modules' onBuildComplete.

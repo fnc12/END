@@ -51,6 +51,7 @@
 #include "GameLogic/ScriptEngine.h"
 #include "GameLogic/Scripts.h"
 #include "GameLogic/TerrainLogic.h"
+#include "GameLogic/VictoryConditions.h"
 #include "GameNetwork/GameInfo.h"
 
 #include "end_map/utf8_text.h"
@@ -105,7 +106,7 @@ EndTriggerFunctions::EndTriggerFunctions() {
     const std::span<const etg::FunctionEntry> functionEntries = functionTable.functions();
     this->implementations.assign(functionEntries.size(), nullptr);
     this->linkImplementations.assign(functionEntries.size(), nullptr);
-    const std::array<std::pair<std::string_view, Implementation>, 16> namedImplementations{{
+    const std::array<std::pair<std::string_view, Implementation>, 17> namedImplementations{{
         {"area.contains", &EndTriggerFunctions::areaContains},
         {"object.is_structure", &EndTriggerFunctions::objectIsStructure},
         {"object.is_kind_of", &EndTriggerFunctions::objectIsKindOf},
@@ -122,6 +123,7 @@ EndTriggerFunctions::EndTriggerFunctions() {
         {"object_named", &EndTriggerFunctions::objectNamed},
         {"object.position", &EndTriggerFunctions::objectPosition},
         {"object.create", &EndTriggerFunctions::createObject},
+        {"player.defeat", &EndTriggerFunctions::defeatPlayer},
     }};
     const std::array<std::pair<std::string_view, LinkImplementation>, 9> namedLinkImplementations{{
         {"area", &EndTriggerFunctions::linkArea},
@@ -264,7 +266,7 @@ const ThingTemplate* EndTriggerFunctions::findObjectType(std::string_view name) 
 bool EndTriggerFunctions::hasPlacedObjectNamed(std::string_view name) const {
     for (MapObject* mapObject = MapObject::getFirstMapObject(); mapObject != nullptr;
          mapObject = mapObject->getNext()) {
-        Bool exists = FALSE;
+        bool exists = false;
         const AsciiString objectName = mapObject->getProperties()->getAsciiString(TheKey_objectName, &exists);
         if (exists && std::string_view(objectName.str()) == name) {
             return true;
@@ -606,7 +608,7 @@ std::int32_t EndTriggerFunctions::objectPosition(const etg::Program&, std::span<
 UnicodeString EndTriggerFunctions::text(const etg::Program& program, std::int32_t textIndex) const {
     const etg::TextConstant& textConstant = program.textConstants.at(static_cast<std::size_t>(textIndex));
     if (textConstant.textKind == etg::TextKind::label && TheGameText != nullptr) {
-        Bool exists = FALSE;
+        bool exists = false;
         UnicodeString labelText = TheGameText->fetch(AsciiString(textConstant.utf8.c_str()), &exists);
         if (exists) {
             return labelText;
@@ -680,6 +682,14 @@ void EndTriggerFunctions::completeCreatedObject(Player& owningPlayer, Object& cr
             create->onBuildComplete();
         }
     }
+}
+
+std::int32_t EndTriggerFunctions::defeatPlayer(const etg::Program&, std::span<const std::int32_t> arguments) {
+    if (Player* defeatedPlayer = this->playerOf(arguments[0]);
+        defeatedPlayer != nullptr && TheVictoryConditions != nullptr) {
+        TheVictoryConditions->defeat(*defeatedPlayer);
+    }
+    return 0;
 }
 
 Player* EndTriggerFunctions::playerOf(std::int32_t playerIndex) const {
