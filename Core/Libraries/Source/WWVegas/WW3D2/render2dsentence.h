@@ -46,6 +46,9 @@
 #if defined(SAGE_USE_FREETYPE) && !defined(_WIN32)
 #include <ft2build.h>
 #include FT_FREETYPE_H
+#include "WW3D2/GdiStyleFontRasterizer.h"
+
+#include <optional>
 #if defined(__APPLE__)
 #include <TargetConditionals.h>
 #endif
@@ -184,6 +187,8 @@ class FontCharsClass : public RefCountClass {
     FT_Library FTLibrary;
     FT_Face FTFace;
     StringClass FreetypeFontPath;
+    // Draws the glyphs of FTFace as GDI does on Windows; empty until Create_Freetype_Font sized the face.
+    std::optional<GdiStyleFontRasterizer> gdiStyleFontRasterizer;
 #endif
 
     FontCharsClassCharDataStruct* ASCIICharArray[256];
