@@ -1,12 +1,16 @@
-// END @build fnc12 17/12/2026 The pathfinder's zones (PathfindZoneManager) on small synthetic grids
-// (SyntheticPathfindGrid): which cells a locomotor can get between, by the surfaces it moves on.
+// The pathfinder's zones (PathfindZoneManager) on small synthetic grids
+// (SyntheticPathfindGrid): which cells a locomotor can get between, by the surfaces it moves on, and the frame they
+// are calculated next as a save keeps it.
 #include "Precompiled/PreRTS.h"  // first in every engine .cpp: the platform types the engine headers need
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "Common/XferLoad.h"
+#include "Common/XferSave.h"
 #include "GameLogic/AIPathfind.h"
 
 #include "SyntheticPathfindGrid.h"
+#include "TemporaryFile.h"
 
 #include <string>
 #include <vector>
@@ -26,6 +30,20 @@ namespace {
         "....~~~~....",
         "....~~~~....",
     };
+
+    void saveCalculationFrame(PathfindZoneManager& zoneManager, const TemporaryFile& saveFile) {
+        XferSave xferSave;
+        xferSave.open(saveFile.path().c_str());
+        zoneManager.xferCalculationFrame(xferSave);
+        xferSave.close();
+    }
+
+    void loadCalculationFrame(PathfindZoneManager& zoneManager, const TemporaryFile& saveFile) {
+        XferLoad xferLoad;
+        xferLoad.open(saveFile.path().c_str());
+        zoneManager.xferCalculationFrame(xferLoad);
+        xferLoad.close();
+    }
 }
 
 TEST_CASE("Open ground is one zone for a ground locomotor", "[engine][pathfinder][zones]") {
@@ -111,4 +129,74 @@ TEST_CASE("Ground walled in by impassable cells is a zone of its own", "[engine]
           zoneManager.getEffectiveZone(LOCOMOTORSURFACE_GROUND, false, outsideFarCorner.getZone()));
     CHECK(zoneManager.getEffectiveZone(LOCOMOTORSURFACE_GROUND, false, outside.getZone()) !=
           zoneManager.getEffectiveZone(LOCOMOTORSURFACE_GROUND, false, walledIn.getZone()));
+}
+
+TEST_CASE("PathfindZoneManager", "[xferCalculationFrame]") {
+    const TemporaryFile saveFile("pathfind_zone_manager_calculation_frame.sav");
+    // A new zone manager calculates at once (frame 0).
+    PathfindZoneManager saved;
+    saveCalculationFrame(saved, saveFile);
+
+    SyntheticPathfindGrid grid(std::vector<std::string>(4, std::string(4, '.')));
+    PathfindZoneManager loaded;
+    loaded.allocateBlocks(grid.bounds());
+    loaded.calculateZones(grid.map(), grid.layers(), grid.bounds());
+
+    SECTION("the load keeps the frame it has until restoreCalculationFrameFromSave") {
+        loadCalculationFrame(loaded, saveFile);
+        CHECK(loaded.getNextCalculationFrame() == 0xffffffff);
+    }
+    SECTION("a save keeps the frame the zones are calculated next") {
+        saveCalculationFrame(loaded, saveFile);
+        PathfindZoneManager other;
+        loadCalculationFrame(other, saveFile);
+        other.restoreCalculationFrameFromSave();
+        CHECK(other.getNextCalculationFrame() == 0xffffffff);
+    }
+}
+
+TEST_CASE("PathfindZoneManager", "[restoreCalculationFrameFromSave]") {
+    const TemporaryFile saveFile("pathfind_zone_manager_restore.sav");
+    PathfindZoneManager saved;
+    saveCalculationFrame(saved, saveFile);
+    SyntheticPathfindGrid grid(std::vector<std::string>(4, std::string(4, '.')));
+    PathfindZoneManager loaded;
+    loaded.allocateBlocks(grid.bounds());
+    loaded.calculateZones(grid.map(), grid.layers(), grid.bounds());
+
+    SECTION("after a load: the saved frame") {
+        loadCalculationFrame(loaded, saveFile);
+        loaded.restoreCalculationFrameFromSave();
+        CHECK(loaded.getNextCalculationFrame() == 0);
+    }
+    SECTION("only once: a later calculation stands") {
+        loadCalculationFrame(loaded, saveFile);
+        loaded.restoreCalculationFrameFromSave();
+        loaded.calculateZones(grid.map(), grid.layers(), grid.bounds());
+        loaded.restoreCalculationFrameFromSave();
+        CHECK(loaded.getNextCalculationFrame() == 0xffffffff);
+    }
+    SECTION("without a load (an older save): the frame stays") {
+        loaded.restoreCalculationFrameFromSave();
+        CHECK(loaded.getNextCalculationFrame() == 0xffffffff);
+    }
+    SECTION("reset forgets the loaded frame (a new map)") {
+        loadCalculationFrame(loaded, saveFile);
+        loaded.reset();
+        loaded.restoreCalculationFrameFromSave();
+        CHECK(loaded.getNextCalculationFrame() == 0xffffffff);
+    }
+}
+
+TEST_CASE("PathfindZoneManager", "[getNextCalculationFrame]") {
+    PathfindZoneManager zoneManager;
+    SECTION("a new zone manager: at once") {
+        CHECK(zoneManager.getNextCalculationFrame() == 0);
+    }
+    SECTION("after a calculation: none planned") {
+        SyntheticPathfindGrid grid(std::vector<std::string>(4, std::string(4, '.')));
+        zoneManager.allocateBlocks(grid.bounds());
+        zoneManager.calculateZones(grid.map(), grid.layers(), grid.bounds());
+        CHECK(zoneManager.getNextCalculationFrame() == 0xffffffff);
+    }
 }

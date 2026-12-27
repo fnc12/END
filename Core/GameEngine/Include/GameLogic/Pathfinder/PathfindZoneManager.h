@@ -21,8 +21,11 @@
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/LocomotorSet.h"
 
+#include <optional>
+
 class PathfindCell;
 class PathfindLayer;
+class Xfer;
 class ZoneBlock;
 
 typedef UnsignedShort zoneStorageType;
@@ -35,58 +38,80 @@ typedef UnsignedShort zoneStorageType;
  * There are equivalency tables for meta-zones.  For example, an amphibious craft can
  * travel through water and clear cells.
  */
-class PathfindZoneManager
-{
-public:
-	enum {INITIAL_ZONES = 256};
-	enum {ZONE_BLOCK_SIZE = 10};	// Zones are calculated in blocks of 20x20.  This way, the raw zone numbers can be used to
-	enum {UNINITIALIZED_ZONE = 0};
-																// compute hierarchically between the 20x20 blocks of cells. jba.
-	PathfindZoneManager();
-	~PathfindZoneManager();
+class PathfindZoneManager {
+  public:
+    enum { INITIAL_ZONES = 256 };
+    // Zones are calculated in blocks of 20x20.  This way, the raw zone numbers can be used to
+    // compute hierarchically between the 20x20 blocks of cells. jba.
+    enum { ZONE_BLOCK_SIZE = 10 };
+    enum { UNINITIALIZED_ZONE = 0 };
+    PathfindZoneManager();
+    ~PathfindZoneManager();
 
-	void reset();
+    void reset();
 
-	Bool needToCalculateZones() const {return m_nextFrameToCalculateZones <= TheGameLogic->getFrame() ;} ///< Returns true if the zones need to be recalculated.
-	void markZonesDirty() ; ///< Called when the zones need to be recalculated.
-	void updateZonesForModify( PathfindCell **map,  PathfindLayer layers[], const IRegion2D &structureBounds, const IRegion2D &globalBounds ) ; ///< Called to recalculate an area when a structure has been removed.
-	void calculateZones(	PathfindCell **map, PathfindLayer layers[], const IRegion2D &bounds);	///< Does zone calculations.
-	zoneStorageType getEffectiveZone(LocomotorSurfaceTypeMask acceptableSurfaces, Bool crusher, zoneStorageType zone) const;
-	zoneStorageType getEffectiveTerrainZone(zoneStorageType zone) const;
+    Bool needToCalculateZones() const {
+        return m_nextFrameToCalculateZones <= TheGameLogic->getFrame();
+    }  ///< Returns true if the zones need to be recalculated.
+    void markZonesDirty();  ///< Called when the zones need to be recalculated.
 
-	void getExtent(ICoord2D &extent) const {extent = m_zoneBlockExtent;}
+    /// The frame the zones are calculated next, as a save keeps it (Pathfinder::xfer version 3): the load waits
+    /// with it until restoreCalculationFrameFromSave, as the objects it loads before mark the zones dirty.
+    void xferCalculationFrame(Xfer& xfer);
+    /// The frame the zones are calculated next back as the saved game had it (Pathfinder::loadPostProcess).
+    void restoreCalculationFrameFromSave();
+    UnsignedInt getNextCalculationFrame() const;
+    void updateZonesForModify(
+        PathfindCell** map,
+        PathfindLayer layers[],
+        const IRegion2D& structureBounds,
+        const IRegion2D& globalBounds);  ///< Called to recalculate an area when a structure has been removed.
+    void
+    calculateZones(PathfindCell** map, PathfindLayer layers[], const IRegion2D& bounds);  ///< Does zone calculations.
+    zoneStorageType
+    getEffectiveZone(LocomotorSurfaceTypeMask acceptableSurfaces, Bool crusher, zoneStorageType zone) const;
+    zoneStorageType getEffectiveTerrainZone(zoneStorageType zone) const;
 
-	/// return zone relative the the block zone that this cell resides in.
-	zoneStorageType getBlockZone(LocomotorSurfaceTypeMask acceptableSurfaces, Bool crusher, Int cellX, Int cellY, PathfindCell **map) const;
-	void allocateBlocks(const IRegion2D &globalBounds);
+    void getExtent(ICoord2D& extent) const {
+        extent = m_zoneBlockExtent;
+    }
 
-	void clearPassableFlags();
-	Bool isPassable(Int cellX, Int cellY) const;
-	Bool clipIsPassable(Int cellX, Int cellY) const;
-	void setPassable(Int cellX, Int cellY, Bool passable);
+    /// return zone relative the the block zone that this cell resides in.
+    zoneStorageType getBlockZone(LocomotorSurfaceTypeMask acceptableSurfaces,
+                                 Bool crusher,
+                                 Int cellX,
+                                 Int cellY,
+                                 PathfindCell** map) const;
+    void allocateBlocks(const IRegion2D& globalBounds);
 
-	void setAllPassable();
+    void clearPassableFlags();
+    Bool isPassable(Int cellX, Int cellY) const;
+    Bool clipIsPassable(Int cellX, Int cellY) const;
+    void setPassable(Int cellX, Int cellY, Bool passable);
 
-	void setBridge(Int cellX, Int cellY, Bool bridge);
-	Bool interactsWithBridge(Int cellX, Int cellY) const;
+    void setAllPassable();
 
-private:
-	void allocateZones();
-	void freeZones();
-	void freeBlocks();
+    void setBridge(Int cellX, Int cellY, Bool bridge);
+    Bool interactsWithBridge(Int cellX, Int cellY) const;
 
-private:
-	ZoneBlock			*m_blockOfZoneBlocks;			///< Zone blocks - Info for hierarchical pathfinding at a "blocky" level.
-	ZoneBlock			**m_zoneBlocks;						///< Zone blocks as a matrix - contains matrix indexing into the map.
-	ICoord2D			m_zoneBlockExtent;				///< Zone block extents. Not the same scale as the pathfind extents.
+  private:
+    void allocateZones();
+    void freeZones();
+    void freeBlocks();
 
-	UnsignedShort m_maxZone;								///< Max zone used.
-	UnsignedInt		m_nextFrameToCalculateZones;		///< When should I recalculate, next?.
-	UnsignedShort m_zonesAllocated;
-	zoneStorageType *m_groundCliffZones;
-	zoneStorageType *m_groundWaterZones;
-	zoneStorageType *m_groundRubbleZones;
-	zoneStorageType *m_terrainZones;
-	zoneStorageType *m_crusherZones;
-	zoneStorageType *m_hierarchicalZones;
+  private:
+    ZoneBlock* m_blockOfZoneBlocks;  ///< Zone blocks - Info for hierarchical pathfinding at a "blocky" level.
+    ZoneBlock** m_zoneBlocks;  ///< Zone blocks as a matrix - contains matrix indexing into the map.
+    ICoord2D m_zoneBlockExtent;  ///< Zone block extents. Not the same scale as the pathfind extents.
+
+    UnsignedShort m_maxZone;  ///< Max zone used.
+    UnsignedInt m_nextFrameToCalculateZones;  ///< When should I recalculate, next?.
+    UnsignedShort m_zonesAllocated;
+    zoneStorageType* m_groundCliffZones;
+    zoneStorageType* m_groundWaterZones;
+    zoneStorageType* m_groundRubbleZones;
+    zoneStorageType* m_terrainZones;
+    zoneStorageType* m_crusherZones;
+    zoneStorageType* m_hierarchicalZones;
+    std::optional<UnsignedInt> calculationFrameFromSave;
 };

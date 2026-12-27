@@ -190,6 +190,9 @@ steps:
       # A game with a computer player goes on after a save and a load exactly as without them (the AI's groups,
       # enemy and supply checks are in the save).
       - aisave=0; ./scripts/qa/maps/run-ai-save-load-test-macos.sh "$${END_CI_ROOT}/app/GeneralsXZH.app" build/editor-cli/end-editor-cli || aisave=$$?
+      # Units pushed aside and blocking each other go on after a save and a load exactly as without them (the
+      # pathfinder's cells and zones, paths and the blocked state are in the save).
+      - movesave=0; ./scripts/qa/maps/run-move-save-load-test-macos.sh "$${END_CI_ROOT}/app/GeneralsXZH.app" build/editor-cli/end-editor-cli || movesave=$$?
       # -testMapFaction observer: the local seat observes, four AI players play the whole map.
       - observer=0; ./scripts/qa/maps/run-test-map-observer-test-macos.sh "$${END_CI_ROOT}/app/GeneralsXZH.app" || observer=$$?
       # A slot the map drives: a plain AIPlayer that builds and moves nothing for 5 minutes, its unit still fights.
@@ -197,7 +200,7 @@ steps:
       # Victory by the map's triggers: a player owning nothing is not defeated, player.defeat ends the game for the last
       # alliance, also after a save and a load; a map without the rule as always.
       - victory=0; ./scripts/qa/maps/run-victory-triggers-test-macos.sh "$${END_CI_ROOT}/app/GeneralsXZH.app" build/editor-cli/end-editor-cli || victory=$$?
-      - exit $$((shipyard + hormuz + bop + pripyat + order + picture + layer + follow + slots + contents + aisave + observer + controller + victory))
+      - exit $$((shipyard + hormuz + bop + pripyat + order + picture + layer + follow + slots + contents + aisave + movesave + observer + controller + victory))
     when:
       - event: [push, manual]
         status: [success, failure]

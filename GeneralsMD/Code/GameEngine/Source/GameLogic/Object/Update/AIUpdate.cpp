@@ -437,7 +437,7 @@ void AIUpdateInterface::doPathfind(PathfindServicesInterface* pathfinder) {
         m_isAttackPath = FALSE;
         if (victim) {
             m_requestedDestination = *victim->getPosition();
-            // END @bugfix fnc12 17/12/2026 A victim where this unit cannot go (a target on land for a ship, a ship for
+            // A victim where this unit cannot go (a target on land for a ship, a ship for
             // a soldier): go to a spot it can reach and fire from (FiringSpotSearch), the approach stops once in range. The
             // destination near the victim below is then the shore nearest it: a ship sailed to the end of a bay or a creek
             // out of range and stayed there against the beach (the owner's Bay of Pigs playtest of 17/12/2026), its
@@ -4862,6 +4862,8 @@ void AIUpdateInterface::crc(Xfer* x) {
 	* 3: Removed lastFrameMoved and repulsorCountdown; removed surrender and demoralize variables
 	* 4: Read m_curLocomotorSet from ini
 	* 5: TheSuperHackers @fix Fixed out-of-bounds xfer of m_guardTargetType
+	* 6: the moving and blocked state: the path's frame, whether the path is retried, whether the unit is moving,
+	*    blocked (for how many frames, the speed that keeps it off what blocks it, the speed after a bump) and stuck
 	*/
 // ------------------------------------------------------------------------------------------------
 void AIUpdateInterface::xfer(Xfer* xfer) {
@@ -4869,7 +4871,7 @@ void AIUpdateInterface::xfer(Xfer* xfer) {
 #if RETAIL_COMPATIBLE_CRC || RETAIL_COMPATIBLE_XFER_SAVE
     const XferVersion currentVersion = 4;
 #else
-    const XferVersion currentVersion = 5;
+    const XferVersion currentVersion = 6;
 #endif
     XferVersion version = currentVersion;
     xfer->xferVersion(&version, currentVersion);
@@ -4963,19 +4965,27 @@ void AIUpdateInterface::xfer(Xfer* xfer) {
     xfer->xferCoord3D(&m_requestedDestination);
     xfer->xferCoord3D(&m_requestedDestination2);
 
-    // Not needed - we will recompute paths on load.
-    //xfer->xferUnsignedInt(&m_pathTimestamp);
-
     xfer->xferObjectID(&m_ignoreObstacleID);
     xfer->xferReal(&m_pathExtraDistance);
     xfer->xferICoord2D(&m_pathfindGoalCell);
     xfer->xferICoord2D(&m_pathfindCurCell);
 
+    // A collision after this unit moved in a frame marks it blocked and lowers its speed limit; its next frame's
+    // move reads both (doLocomotor), the blocked frames count on across frames and a bump slows it for some frames.
+    // A path asked for within 3 frames of the last one waits (requestPath). A unit in a move state is moving even
+    // with no locomotor goal (isMoving, which the collisions read). A load without these moved a blocked unit at
+    // full speed, or at none (the limit starts at 0), and the game went another way (a tank pushing through units).
+    if (version >= 6) {
+        xfer->xferUnsignedInt(&m_pathTimestamp);
+        xfer->xferBool(&m_retryPath);
+        xfer->xferBool(&m_isMoving);
+        xfer->xferInt(&m_blockedFrames);
+        xfer->xferReal(&m_curMaxBlockedSpeed);
+        xfer->xferReal(&m_bumpSpeedLimit);
+        xfer->xferBool(&m_isBlocked);
+        xfer->xferBool(&m_isBlockedAndStuck);
+    }
     // Not needed - jba.
-    //Int					m_blockedFrames;						///< Number of frames we've been blocked.
-    //Real				m_curMaxBlockedSpeed;				///< Max speed we can have and not run into blocking things.
-    //Bool				m_isBlocked;
-    //Bool				m_isBlockedAndStuck;				///< True if we are stuck & need to recompute path.
     //Bool				m_isInUpdate;
     //Bool				m_fixLocoInPostProcess;
 
@@ -5103,15 +5113,17 @@ void AIUpdateInterface::loadPostProcess() {
         chooseLocomotorSet(lst);
     }
 
-    if (!isMoving()) {
-        m_pathfindGoalCell.x = -1;
-        m_pathfindGoalCell.y = -1;
-        TheAI->pathfinder()->updateGoal(getObject(), getObject()->getPosition(), getObject()->getLayer());
-        m_pathfindCurCell.x = -1;
-        m_pathfindCurCell.y = -1;
-        TheAI->pathfinder()->updatePos(getObject(), getObject()->getPosition());
-    } else {
-        if (m_pathfindGoalCell.x >= 0 && m_pathfindGoalCell.y >= 0) {
+    // A save that holds the cells units hold (Pathfinder::xfer version 3) has this unit's goal and position cells,
+    // and the pathfinder puts its marks back as they were (Pathfinder::loadPostProcess). An older save marks them anew.
+    if (!TheAI->pathfinder()->areUnitCellsFromSave()) {
+        if (!isMoving()) {
+            m_pathfindGoalCell.x = -1;
+            m_pathfindGoalCell.y = -1;
+            TheAI->pathfinder()->updateGoal(getObject(), getObject()->getPosition(), getObject()->getLayer());
+            m_pathfindCurCell.x = -1;
+            m_pathfindCurCell.y = -1;
+            TheAI->pathfinder()->updatePos(getObject(), getObject()->getPosition());
+        } else if (m_pathfindGoalCell.x >= 0 && m_pathfindGoalCell.y >= 0) {
             Coord3D goalPos;
             goalPos.x = m_pathfindGoalCell.x * PATHFIND_CELL_SIZE_F + PATHFIND_CELL_SIZE_F * 0.5f;
             goalPos.y = m_pathfindGoalCell.y * PATHFIND_CELL_SIZE_F + PATHFIND_CELL_SIZE_F * 0.5f;
@@ -5122,7 +5134,7 @@ void AIUpdateInterface::loadPostProcess() {
     }
 
     // TheSuperHackers @bugfix bobtista 11/10/2026 The pathfind queue is not saved, so queue the pending request again.
-    // END @bugfix fnc12 04/12/2026 Only for a save without the queue: a save that holds it (Pathfinder::xfer
+    // Only for a save without the queue: a save that holds it (Pathfinder::xfer
     // version 2) restored the requests in their order, and a unit waiting for a path that was not queued when the
     // game was saved must not get a path computed that the saved game never computed.
     if (m_waitingForPath && m_queueForPathFrame == 0 && !TheAI->pathfinder()->isQueueFromSave()) {
