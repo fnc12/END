@@ -47,7 +47,7 @@ class TestMapGameStarter {
 
     // Queues the new game of the map: through TheMessageStream when the client runs, straight to
     // TheCommandList in -headless mode (the message stream is not processed there).
-    void startGame(const MapMetaData& mapMetaData, const TestMapSettings& testMapSettings, Bool toCommandList) const;
+    void startGame(const MapMetaData& mapMetaData, const TestMapSettings& testMapSettings, bool toCommandList) const;
 
     // The name the map list shows for the map (MapCache's display
     // name, from its map.str or the game's strings), printed as UTF-8.
@@ -69,20 +69,24 @@ class TestMapGameStarter {
     // teamNumberOf's team number, or -1 (no team) after a "TEST_MAP unknown team ..." line for a text it refuses.
     Int teamNumberOrNoTeam(std::string_view team) const;
 
-    // How many AI slots -testMapAI may fill: the map's start positions - 1, or on a map with slot rules
-    // (MapMetaData::mapSlots) its slots - 1; at most the lobby's slots - 1.
-    Int maximumAICount(Int startPositions, std::span<const end_map::MapSlotRow> mapSlots) const;
+    // How many AI slots -testMapAI may fill: the map's start positions - 1 (all of them when the local player observes
+    // and takes none), or on a map with slot rules (MapMetaData::mapSlots) its slots - 1; at most the lobby's slots - 1.
+    Int maximumAICount(Int startPositions, std::span<const end_map::MapSlotRow> mapSlots, bool localObserves) const;
 
     // The game slot's start position (from 0, -1 random) of a 1-based setting (-testMapStart, -testMapAIStart; 0
     // random): -1 for a position the map does not have, and always for a slot its slot rules give no start position.
     Int
     slotStartPosition(Int slotIndex, Int startPosition, Int startPositions, const LobbySlotRules& lobbySlotRules) const;
 
-    // The playable faction's PlayerTemplate index, PLAYERTEMPLATE_RANDOM for "Random" or an unknown name.
+    // Whether -testMapFaction's name is "observer" (any case): the local seat observes.
+    bool observes(const AsciiString& faction) const;
+
+    // The playable faction's PlayerTemplate index, PLAYERTEMPLATE_OBSERVER for "observer" (observes),
+    // PLAYERTEMPLATE_RANDOM for "Random" or an unknown name.
     Int factionIndex(const AsciiString& name) const;
 
   private:
-    void appendNewGame(Bool toCommandList, GameMode mode) const;
+    void appendNewGame(bool toCommandList, GameMode mode) const;
 
     const TestMapListParser& testMapListParser;
     const TestMapAIDifficulties& testMapAIDifficulties;

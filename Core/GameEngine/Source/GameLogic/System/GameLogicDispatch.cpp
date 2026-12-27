@@ -59,6 +59,8 @@
 #include "GameLogic/ObjectCreationList.h"
 #include "GameLogic/ObjectIter.h"
 #include "GameLogic/RallyPointPathCheck.h"
+#include "GameLogic/RallyPointTargetImpl.h"
+#include "GameLogic/RallyPointTargetRule.h"
 //#include "GameLogic/PartitionManager.h"
 #include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/Module/BodyModule.h"
@@ -130,8 +132,15 @@ static void doMoveTo(Object* obj, const Coord3D* pos) {
 
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
-static void doSetRallyPoint(Object* obj, const Coord3D& pos) {
-    const Bool isLocalPlayer = obj->isLocallyControlled();
+// rallyPointTarget: the building the click was on (MSG_SET_RALLY_POINT's third argument), or null. When it may be a
+// rally point target (RallyPointTargetRule) the rally point is set on it: at its position, units leaving go into it or
+// attack it (ProducedUnitRallyExit). Otherwise the rally point is set on the ground at clickPosition, as before.
+static void doSetRallyPoint(Object* obj, const Coord3D& clickPosition, Object* rallyPointTarget) {
+    const bool isLocalPlayer = obj->isLocallyControlled();
+    const RallyPointTargetRule rallyPointTargetRule;
+    const bool onTarget = rallyPointTarget != nullptr &&
+                          rallyPointTargetRule.canBeRallyPointTarget(RallyPointTargetImpl(rallyPointTarget, *obj));
+    const Coord3D pos = onTarget ? *rallyPointTarget->getPosition() : clickPosition;
 
     //
     // we must be able to find a path from the object to the point they have chosen, cause setting
@@ -139,8 +148,10 @@ static void doSetRallyPoint(Object* obj, const Coord3D& pos) {
     //
     // For the basic soldier from the building, as before, or for a unit
     // the building builds from its exit (RallyPointPathCheck): a shipyard's rally point on the water.
+    // A building's position is inside its footprint, where no path ends: units go to it as to an enter or an attack
+    // order, which find their own way to the building.
     const RallyPointPathCheck rallyPointPathCheck(*obj);
-    if (rallyPointPathCheck.pathExists(pos) == FALSE) {
+    if (!onTarget && !rallyPointPathCheck.pathExists(pos)) {
 
         // user feedback
         if (isLocalPlayer) {
@@ -184,6 +195,9 @@ static void doSetRallyPoint(Object* obj, const Coord3D& pos) {
     if (exitInterface) {
         // set the rally point
         exitInterface->setRallyPoint(&pos);
+        if (onTarget) {
+            exitInterface->setRallyPointTarget(rallyPointTarget->getID());
+        }
     }
 }
 
@@ -916,7 +930,13 @@ bool GameLogic::onSetRallyPoint(MAYBE_UNUSED GameMessage* msg) {
     }
 #endif
 
-    doSetRallyPoint(obj, dest);
+    // A click on a building sends it as a third argument; older messages (replays) have two: the ground, as before.
+    Object* rallyPointTarget = nullptr;
+    if (msg->getArgumentCount() >= 3 && msg->getArgumentDataType(2) == ARGUMENTDATATYPE_OBJECTID) {
+        rallyPointTarget = findObjectByID(msg->getArgument(2)->objectID);
+    }
+
+    doSetRallyPoint(obj, dest, rallyPointTarget);
 
     return true;
 }

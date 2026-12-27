@@ -325,6 +325,9 @@ namespace etg {
                 this->emit(LoadInteger{index, targetRegister}, sourceIndex);
                 return;
             }
+            case Builtin::noObject:
+                this->emit(LoadInteger{noObjectValue, targetRegister}, sourceIndex);
+                return;
             case Builtin::label: {
                 const auto index =
                     static_cast<std::int32_t>(this->textIndex(TextKind::label, this->textArgument(call, 0)));
@@ -349,7 +352,8 @@ namespace etg {
     }
 
     bool CompilePass::isLinked(const FunctionEntry& functionEntry) const {
-        if (functionEntry.builtin != Builtin::none || functionEntry.functionKind != FunctionKind::call) {
+        if (functionEntry.builtin != Builtin::none || functionEntry.functionKind != FunctionKind::call ||
+            functionEntry.evaluatedAtRunTime) {
             return false;
         }
         if (functionEntry.constant) {

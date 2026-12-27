@@ -33,13 +33,19 @@
 #include "Common/CampaignTest.h"
 #include "GameClient/ShellClicks.h"
 #include "Common/CommandLine.h"
+#include "Common/CommandLineArguments.h"
+#include "Common/CommandLineFlagTable.h"
+#include "Common/CampaignTestCommandLineFlags.h"
+#include "Common/CommandLineFlag.h"
+#include "Common/CommandLineParser.h"
+#include "Common/LanTestCommandLineFlags.h"
+#include "Common/TestMapCommandLineFlags.h"
 #include "Common/CRCDebug.h"
 #include "Common/FrameHitchLog.h"
 #include "Common/LocalFileSystem.h"
 #include "Common/ReplaySimulation.h"
 #include "Common/LanNamesCheck.h"
 #include "Common/MapListReport.h"
-#include "Common/BotRoomConfiguration.h"
 #include "Common/LanTest.h"
 #include "Common/UpdateCheck.h"
 #include "GameNetwork/OnlineRelay.h"
@@ -54,6 +60,13 @@
 
 #include <array>
 #include <cstdlib>
+#include <format>
+#include <functional>
+#include <initializer_list>
+#include <iostream>
+#include <optional>
+#include <span>
+#include <string>
 #include <string_view>
 
 Bool TheDebugIgnoreSyncErrors = FALSE;
@@ -77,19 +90,8 @@ Bool g_logObjectCRCs = FALSE;
 extern Bool g_useStringFile;
 #endif
 
-// Retval is number of cmd-line args eaten
-// A named alias without abbreviations.
-using ParameterParser = Int (*)(char* args[], int num);
-
 // A constexpr constant.
 constexpr UnsignedByte F_NOCASE = 1;  // Case-insensitive
-
-struct CommandLineParam {
-    // A std::string_view, not a char pointer (each is a string literal).
-    std::string_view name;
-    // No abbreviation: parser, not func.
-    ParameterParser parser;
-};
 
 // actualPath, not actualpath.
 static void ConvertShortMapPathToLongMapPath(AsciiString& mapName) {
@@ -125,225 +127,184 @@ static void ConvertShortMapPathToLongMapPath(AsciiString& mapName) {
 
 //=============================================================================
 //=============================================================================
-Int parseNoLogOrCrash(char* args[], int) {
+void parseNoLogOrCrash(CommandLineArguments& arguments) {
     DEBUG_CRASH(("-NoLogOrCrash not supported in this build"));
-    return 1;
 }
 
 //=============================================================================
 //=============================================================================
-Int parseWin(char* args[], int) {
+void parseWin(CommandLineArguments& arguments) {
     TheWritableGlobalData->m_windowed = true;
-
-    return 1;
 }
 
 //=============================================================================
 //=============================================================================
-Int parseNoMusic(char* args[], int) {
+void parseNoMusic(CommandLineArguments& arguments) {
     TheWritableGlobalData->m_musicOn = false;
-
-    return 1;
 }
 
 //=============================================================================
 //=============================================================================
-Int parseNoVideo(char* args[], int) {
+void parseNoVideo(CommandLineArguments& arguments) {
     TheWritableGlobalData->m_videoOn = false;
-
-    return 1;
 }
 
 //=============================================================================
 //=============================================================================
-Int parseFPUPreserve(char* args[], int argc) {
-    if (argc > 1) {
-        DX8Wrapper_PreserveFPU = atoi(args[1]);
-    }
-    return 2;
+void parseFPUPreserve(CommandLineArguments& arguments) {
+    arguments.readInteger(DX8Wrapper_PreserveFPU);
 }
 
 //=============================================================================
 //=============================================================================
-Int parseUseWaveEditor(char* args[], int num) {
+void parseUseWaveEditor(CommandLineArguments& arguments) {
     TheWritableGlobalData->m_usingWaterTrackEditor = TRUE;
-
-    return 1;
 }
 
 //=============================================================================
 //=============================================================================
-Int parseFullViewport(char* args[], int num) {
+void parseFullViewport(CommandLineArguments& arguments) {
     TheWritableGlobalData->m_viewportHeightScale = 1.0f;
-
-    return 1;
 }
 
 #if defined(RTS_DEBUG)
 
 //=============================================================================
 //=============================================================================
-Int parseUseCSF(char* args[], int) {
+void parseUseCSF(CommandLineArguments& arguments) {
     g_useStringFile = FALSE;
-    return 1;
 }
 
 //=============================================================================
 //=============================================================================
-Int parseNoInputDisable(char* args[], int) {
+void parseNoInputDisable(CommandLineArguments& arguments) {
     TheWritableGlobalData->m_disableScriptedInputDisabling = true;
-
-    return 1;
 }
 
 //=============================================================================
 //=============================================================================
-Int parseNoFade(char* args[], int) {
+void parseNoFade(CommandLineArguments& arguments) {
     TheWritableGlobalData->m_disableCameraFade = true;
-
-    return 1;
 }
 
 //=============================================================================
 //=============================================================================
-Int parseNoMilCap(char* args[], int) {
+void parseNoMilCap(CommandLineArguments& arguments) {
     TheWritableGlobalData->m_disableMilitaryCaption = true;
-
-    return 1;
 }
 #endif  // RTS_DEBUG
 
 //=============================================================================
 //=============================================================================
-Int parseDebugCRCFromFrame(char* args[], int argc) {
+void parseDebugCRCFromFrame(CommandLineArguments& arguments) {
 #ifdef DEBUG_CRC
-    if (argc > 1) {
-        TheCRCFirstFrameToLog = atoi(args[1]);
-    }
+    arguments.readInteger(TheCRCFirstFrameToLog);
 #endif
-    return 2;
 }
 
 //=============================================================================
 //=============================================================================
-Int parseDebugCRCUntilFrame(char* args[], int argc) {
+void parseDebugCRCUntilFrame(CommandLineArguments& arguments) {
 #ifdef DEBUG_CRC
-    if (argc > 1) {
-        TheCRCLastFrameToLog = atoi(args[1]);
+    if (const std::optional<Int> frame = arguments.nextInteger()) {
+        TheCRCLastFrameToLog = *frame;
     }
 #endif
-    return 2;
 }
 
 //=============================================================================
 //=============================================================================
-Int parseKeepCRCSave(char* args[], int argc) {
+void parseKeepCRCSave(CommandLineArguments& arguments) {
 #ifdef DEBUG_CRC
     g_keepCRCSaves = TRUE;
 #endif
-    return 1;
 }
 
 //=============================================================================
 //=============================================================================
-Int parseSaveDebugCRCPerFrame(char* args[], int argc) {
+void parseSaveDebugCRCPerFrame(CommandLineArguments& arguments) {
 #ifdef DEBUG_CRC
-    if (argc > 1) {
+    if (arguments.readText(g_saveDebugCRCPerFrameDir)) {
         g_saveDebugCRCPerFrame = TRUE;
-        g_saveDebugCRCPerFrameDir = args[1];
         if (TheCRCFirstFrameToLog == -1) {
             TheCRCFirstFrameToLog = 0;
         }
     }
 #endif
-    return 2;
 }
 
 //=============================================================================
 //=============================================================================
-Int parseCRCLogicModuleData(char* args[], int argc) {
+void parseCRCLogicModuleData(CommandLineArguments& arguments) {
 #ifdef DEBUG_CRC
     g_crcModuleDataFromLogic = TRUE;
 #endif
-    return 1;
 }
 
 //=============================================================================
 //=============================================================================
-Int parseCRCClientModuleData(char* args[], int argc) {
+void parseCRCClientModuleData(CommandLineArguments& arguments) {
 #ifdef DEBUG_CRC
     g_crcModuleDataFromClient = TRUE;
 #endif
-    return 1;
 }
 
 //=============================================================================
 //=============================================================================
-Int parseClientDeepCRC(char* args[], int argc) {
+void parseClientDeepCRC(CommandLineArguments& arguments) {
 #ifdef DEBUG_CRC
     g_clientDeepCRC = TRUE;
 #endif
-    return 1;
 }
 
 //=============================================================================
 //=============================================================================
-Int parseVerifyClientCRC(char* args[], int argc) {
+void parseVerifyClientCRC(CommandLineArguments& arguments) {
 #ifdef DEBUG_CRC
     g_verifyClientCRC = TRUE;
 #endif
-    return 1;
 }
 
 //=============================================================================
 //=============================================================================
-Int parseLogObjectCRCs(char* args[], int argc) {
+void parseLogObjectCRCs(CommandLineArguments& arguments) {
 #ifdef DEBUG_CRC
     g_logObjectCRCs = TRUE;
 #endif
-    return 1;
 }
 
 //=============================================================================
 //=============================================================================
-Int parseNetCRCInterval(char* args[], int argc) {
+void parseNetCRCInterval(CommandLineArguments& arguments) {
 #if defined(DEBUG_CRC) && !RETAIL_COMPATIBLE_NETWORKING
-    if (argc > 1) {
-        NET_CRC_INTERVAL = atoi(args[1]);
-    }
+    arguments.readInteger(NET_CRC_INTERVAL);
 #endif
-    return 2;
 }
 
 //=============================================================================
 //=============================================================================
-Int parseReplayCRCInterval(char* args[], int argc) {
+void parseReplayCRCInterval(CommandLineArguments& arguments) {
 #ifdef DEBUG_CRC
-    if (argc > 1) {
-        REPLAY_CRC_INTERVAL = atoi(args[1]);
-    }
+    arguments.readInteger(REPLAY_CRC_INTERVAL);
 #endif
-    return 2;
 }
 
 //=============================================================================
 //=============================================================================
-Int parseNoDraw(char* args[], int argc) {
+void parseNoDraw(CommandLineArguments& arguments) {
 #ifdef DEBUG_CRC
     TheWritableGlobalData->m_noDraw = TRUE;
 #endif
-    return 1;
 }
 
 #if defined(RTS_DEBUG)
 
 //=============================================================================
 //=============================================================================
-Int parseLogToConsole(char* args[], int) {
+void parseLogToConsole(CommandLineArguments& arguments) {
 #ifdef ALLOW_DEBUG_UTILS
     DebugSetFlags(DebugGetFlags() | DEBUG_FLAG_LOG_TO_CONSOLE);
 #endif
-    return 1;
 }
 
 #endif  // RTS_DEBUG
@@ -358,43 +319,40 @@ static void turnAudioOff() {
     TheWritableGlobalData->m_musicOn = false;
 }
 
-Int parseNoAudio(char* args[], int) {
+void parseNoAudio(CommandLineArguments& arguments) {
     turnAudioOff();
-
-    return 1;
 }
 
 //=============================================================================
 //=============================================================================
-Int parseNoWin(char* args[], int) {
+void parseNoWin(CommandLineArguments& arguments) {
     TheWritableGlobalData->m_windowed = false;
-
-    return 1;
 }
 
-Int parseFullVersion(char* args[], int num) {
-    if (TheVersion && num > 1) {
-        TheVersion->setShowFullVersion(atoi(args[1]) != 0);
+void parseFullVersion(CommandLineArguments& arguments) {
+    // The value is looked at, not consumed (as EA's parser did).
+    if (TheVersion && arguments.remaining() > 0) {
+        if (const std::optional<Int> showFullVersion = arguments.peekInteger()) {
+            TheVersion->setShowFullVersion(*showFullVersion != 0);
+        }
     }
-    return 1;
 }
 
-Int parseNoShadows(char* args[], int) {
+void parseNoShadows(CommandLineArguments& arguments) {
     TheWritableGlobalData->m_useShadowVolumes = false;
     TheWritableGlobalData->m_useShadowDecals = false;
-
-    return 1;
 }
 
-Int parseMapName(char* args[], int num) {
-    if (num == 2) {
-        TheWritableGlobalData->m_mapName.set(args[1]);
+void parseMapName(CommandLineArguments& arguments) {
+    // Only as the last argument, and the map is looked at, not consumed (as EA's parser did).
+    if (arguments.remaining() == 1) {
+        const std::string_view mapName = *arguments.peek();
+        TheWritableGlobalData->m_mapName.set(mapName.data(), static_cast<int>(mapName.size()));
         ConvertShortMapPathToLongMapPath(TheWritableGlobalData->m_mapName);
     }
-    return 1;
 }
 
-Int parseHeadless(char* args[], int num) {
+void parseHeadless(CommandLineArguments& arguments) {
     TheWritableGlobalData->m_headless = TRUE;
     TheWritableGlobalData->m_playIntro = FALSE;
     TheWritableGlobalData->m_playSizzle = FALSE;
@@ -407,19 +365,17 @@ Int parseHeadless(char* args[], int num) {
     // including during shutdown after TheGlobalData has been destroyed.
     extern bool DX8Wrapper_IsWindowed;
     DX8Wrapper_IsWindowed = false;
-
-    return 1;
 }
 
 // Headless, but with the data only drawing uses loaded (GlobalData::isHeadlessSlim).
-Int parseHeadlessFullData(char* args[], int num) {
+void parseHeadlessFullData(CommandLineArguments& arguments) {
     TheWritableGlobalData->m_headlessFullData = TRUE;
-    return 1;
 }
 
-Int parseReplay(char* args[], int num) {
-    if (num > 1) {
-        TheWritableGlobalData->m_simulateReplays.push_back(args[1]);
+void parseReplay(CommandLineArguments& arguments) {
+    if (const std::optional<std::string_view> replay = arguments.next()) {
+        TheWritableGlobalData->m_simulateReplays.push_back(
+            AsciiString(replay->data(), static_cast<int>(replay->size())));
 
         TheWritableGlobalData->m_playIntro = FALSE;
         TheWritableGlobalData->m_playSizzle = FALSE;
@@ -428,420 +384,296 @@ Int parseReplay(char* args[], int num) {
         // Make replay playback possible while other clients (possible retail) are running
         rts::ClientInstance::setMultiInstance(TRUE);
         rts::ClientInstance::skipPrimaryInstance();
-
-        return 2;
     }
-    return 1;
 }
 
-Int parseJobs(char* args[], int num) {
-    if (num > 1) {
-        TheWritableGlobalData->m_simulateReplayJobs = atoi(args[1]);
+void parseJobs(CommandLineArguments& arguments) {
+    if (arguments.readInteger(TheWritableGlobalData->m_simulateReplayJobs)) {
         if (TheGlobalData->m_simulateReplayJobs < SIMULATE_REPLAYS_SEQUENTIAL ||
             TheGlobalData->m_simulateReplayJobs == 0) {
-            printf("Invalid number of jobs: %d\n", TheGlobalData->m_simulateReplayJobs);
+            std::cout << std::format("Invalid number of jobs: {}\n", TheGlobalData->m_simulateReplayJobs);
             exit(1);
         }
-        return 2;
     }
-    return 1;
 }
 
-Int parseUseCwd(char*[], int) {
+void parseUseCwd(CommandLineArguments& arguments) {
     // -useCwd restores the startup working directory.
     rts::WorkingDirectory::setStartupWorkingDirectory();
-    return 1;
 }
 
-Int parseSetCwd(char* args[], int num) {
+void parseSetCwd(CommandLineArguments& arguments) {
     // -setCwd <path> overrides the working directory.
-    if (num > 1) {
-        rts::WorkingDirectory::setCustomWorkingDirectory(args[1]);
-        return 2;
+    if (const std::optional<std::string_view> path = arguments.next()) {
+        rts::WorkingDirectory::setCustomWorkingDirectory(*path);
     }
-    return 1;
 }
 
 // Support -assetPath and -generalsAssetPath for launcher workspaces
-Int parseAssetPath(char* args[], int num) {
-    if (num > 1) {
-        TheWritableGlobalData->m_assetPath = args[1];
-        return 2;
-    }
-    return 1;
+void parseAssetPath(CommandLineArguments& arguments) {
+    arguments.readText(TheWritableGlobalData->m_assetPath);
 }
 
 #if RTS_ZEROHOUR
-Int parseGeneralsAssetPath(char* args[], int num) {
-    if (num > 1) {
-        TheWritableGlobalData->m_generalsAssetPath = args[1];
-        return 2;
-    }
-    return 1;
+void parseGeneralsAssetPath(CommandLineArguments& arguments) {
+    arguments.readText(TheWritableGlobalData->m_generalsAssetPath);
 }
 #endif
 
 // -userDataDir <folder>: the user data folder (Options.ini, maps, saves, replays),
 // as GENERALSX_USER_DATA_DIR. The folder is applied before GlobalData makes its path (exportLauncherFolderArguments);
 // here it is only consumed.
-Int parseUserDataDirectory(char* args[], int num) {
-    if (num > 1) {
-        return 2;
-    }
-    return 1;
+void parseUserDataDirectory(CommandLineArguments& arguments) {
+    arguments.next();
 }
 
 // A resolution on the command line is the player's choice
 // (m_resolutionSource): the display does not replace it with the desktop's.
-Int parseXRes(char* args[], int num) {
-    if (num > 1) {
-        TheWritableGlobalData->m_xResolution = atoi(args[1]);
+void parseXRes(CommandLineArguments& arguments) {
+    if (arguments.readInteger(TheWritableGlobalData->m_xResolution)) {
         TheWritableGlobalData->m_resolutionSource = ResolutionSource::CommandLine;
-        return 2;
     }
-    return 1;
 }
 
-Int parseYRes(char* args[], int num) {
-    if (num > 1) {
-        TheWritableGlobalData->m_yResolution = atoi(args[1]);
+void parseYRes(CommandLineArguments& arguments) {
+    if (arguments.readInteger(TheWritableGlobalData->m_yResolution)) {
         TheWritableGlobalData->m_resolutionSource = ResolutionSource::CommandLine;
-        return 2;
     }
-    return 1;
 }
 
 #if defined(RTS_DEBUG)
 //=============================================================================
 //=============================================================================
-Int parseLatencyAverage(char* args[], int num) {
-    if (num > 1) {
-        TheWritableGlobalData->m_latencyAverage = atoi(args[1]);
-    }
-    return 2;
+void parseLatencyAverage(CommandLineArguments& arguments) {
+    arguments.readInteger(TheWritableGlobalData->m_latencyAverage);
 }
 
 //=============================================================================
 //=============================================================================
-Int parseLatencyAmplitude(char* args[], int num) {
-    if (num > 1) {
-        TheWritableGlobalData->m_latencyAmplitude = atoi(args[1]);
-    }
-    return 2;
+void parseLatencyAmplitude(CommandLineArguments& arguments) {
+    arguments.readInteger(TheWritableGlobalData->m_latencyAmplitude);
 }
 
 //=============================================================================
 //=============================================================================
-Int parseLatencyPeriod(char* args[], int num) {
-    if (num > 1) {
-        TheWritableGlobalData->m_latencyPeriod = atoi(args[1]);
-    }
-    return 2;
+void parseLatencyPeriod(CommandLineArguments& arguments) {
+    arguments.readInteger(TheWritableGlobalData->m_latencyPeriod);
 }
 
 //=============================================================================
 //=============================================================================
-Int parseLatencyNoise(char* args[], int num) {
-    if (num > 1) {
-        TheWritableGlobalData->m_latencyNoise = atoi(args[1]);
-    }
-    return 2;
+void parseLatencyNoise(CommandLineArguments& arguments) {
+    arguments.readInteger(TheWritableGlobalData->m_latencyNoise);
 }
 
 //=============================================================================
 //=============================================================================
-Int parsePacketLoss(char* args[], int num) {
-    if (num > 1) {
-        TheWritableGlobalData->m_packetLoss = atoi(args[1]);
-    }
-    return 2;
+void parsePacketLoss(CommandLineArguments& arguments) {
+    arguments.readInteger(TheWritableGlobalData->m_packetLoss);
 }
 
 //=============================================================================
 //=============================================================================
-Int parseLowDetail(char* args[], int num) {
+void parseLowDetail(CommandLineArguments& arguments) {
     TheWritableGlobalData->m_terrainLOD = TERRAIN_LOD_MIN;
-
-    return 1;
 }
 
 //=============================================================================
 //=============================================================================
-Int parseNoDynamicLOD(char* args[], int num) {
+void parseNoDynamicLOD(CommandLineArguments& arguments) {
     TheWritableGlobalData->m_enableDynamicLOD = FALSE;
-
-    return 1;
 }
 
 //=============================================================================
 //=============================================================================
-Int parseNoStaticLOD(char* args[], int num) {
+void parseNoStaticLOD(CommandLineArguments& arguments) {
     TheWritableGlobalData->m_enableStaticLOD = FALSE;
-
-    return 1;
 }
 
 //=============================================================================
 //=============================================================================
-Int parseFPSLimit(char* args[], int num) {
-    if (num > 1) {
-        TheWritableGlobalData->m_framesPerSecondLimit = atoi(args[1]);
-    }
-    return 2;
+void parseFPSLimit(CommandLineArguments& arguments) {
+    arguments.readInteger(TheWritableGlobalData->m_framesPerSecondLimit);
 }
 
 //=============================================================================
-Int parseNoViewLimit(char* args[], int) {
+void parseNoViewLimit(CommandLineArguments& arguments) {
     TheWritableGlobalData->m_useCameraConstraints = FALSE;
-
-    return 1;
 }
 
-Int parseWireframe(char* args[], int) {
+void parseWireframe(CommandLineArguments& arguments) {
     TheWritableGlobalData->m_wireframe = TRUE;
-
-    return 1;
 }
 
-Int parseShowCollision(char* args[], int) {
+void parseShowCollision(CommandLineArguments& arguments) {
     TheWritableGlobalData->m_showCollisionExtents = TRUE;
-
-    return 1;
 }
 
-Int parseNoShowClientPhysics(char* args[], int) {
+void parseNoShowClientPhysics(CommandLineArguments& arguments) {
     TheWritableGlobalData->m_showClientPhysics = FALSE;
-
-    return 1;
 }
 
-Int parseShowTerrainNormals(char* args[], int) {
+void parseShowTerrainNormals(CommandLineArguments& arguments) {
     TheWritableGlobalData->m_showTerrainNormals = TRUE;
-
-    return 1;
 }
 
-Int parseStateMachineDebug(char* args[], int) {
+void parseStateMachineDebug(CommandLineArguments& arguments) {
     TheWritableGlobalData->m_stateMachineDebug = TRUE;
-
-    return 1;
 }
 
-Int parseJabber(char* args[], int) {
+void parseJabber(CommandLineArguments& arguments) {
     TheWritableGlobalData->m_jabberOn = TRUE;
-
-    return 1;
 }
 
-Int parseMunkee(char* args[], int) {
+void parseMunkee(CommandLineArguments& arguments) {
     TheWritableGlobalData->m_munkeeOn = TRUE;
-
-    return 1;
 }
 #endif  // defined(RTS_DEBUG)
 
-Int parseScriptDebug(char* args[], int) {
+void parseScriptDebug(CommandLineArguments& arguments) {
     TheWritableGlobalData->m_scriptDebug = TRUE;
     TheWritableGlobalData->m_winCursors = TRUE;
-
-    return 1;
 }
 
-Int parseParticleEdit(char* args[], int) {
+void parseParticleEdit(CommandLineArguments& arguments) {
     TheWritableGlobalData->m_particleEdit = TRUE;
     TheWritableGlobalData->m_winCursors = TRUE;
     TheWritableGlobalData->m_windowed = TRUE;
-
-    return 1;
 }
 
-Int parseBuildMapCache(char* args[], int) {
+void parseBuildMapCache(CommandLineArguments& arguments) {
     TheWritableGlobalData->m_buildMapCache = true;
-
-    return 1;
 }
 
 #if defined(RTS_DEBUG) || defined(_ALLOW_DEBUG_CHEATS_IN_RELEASE)
-Int parsePreload(char* args[], int num) {
+void parsePreload(CommandLineArguments& arguments) {
     TheWritableGlobalData->m_preloadAssets = TRUE;
-
-    return 1;
 }
 #endif
 
 #if defined(RTS_DEBUG)
-Int parseDisplayDebug(char* args[], int) {
+void parseDisplayDebug(CommandLineArguments& arguments) {
     TheWritableGlobalData->m_displayDebug = TRUE;
-
-    return 1;
 }
 
-Int parseFile(char* args[], int num) {
-    if (num > 1) {
-        TheWritableGlobalData->m_initialFile = args[1];
+void parseFile(CommandLineArguments& arguments) {
+    if (arguments.readText(TheWritableGlobalData->m_initialFile)) {
         ConvertShortMapPathToLongMapPath(TheWritableGlobalData->m_initialFile);
     }
-    return 2;
 }
 
-Int parsePreloadEverything(char* args[], int num) {
+void parsePreloadEverything(CommandLineArguments& arguments) {
     TheWritableGlobalData->m_preloadAssets = TRUE;
     TheWritableGlobalData->m_preloadEverything = TRUE;
-
-    return 1;
 }
 
-Int parseLogAssets(char* args[], int num) {
+void parseLogAssets(CommandLineArguments& arguments) {
     if (FILE* logFile = fopen("PreloadedAssets.txt", "w")) {  //clear the file
         fclose(logFile);
     }
     TheWritableGlobalData->m_preloadReport = TRUE;
-
-    return 1;
 }
 
 /// begin stuff for VTUNE
-Int parseVTune(char* args[], int num) {
+void parseVTune(CommandLineArguments& arguments) {
     TheWritableGlobalData->m_vTune = TRUE;
-
-    return 1;
 }
 /// end stuff for VTUNE
 
 #endif  // defined(RTS_DEBUG)
 
-Int parseLoadSave(char* args[], int num) {
-    if (num > 1) {
-        TheWritableGlobalData->m_loadSaveGame = args[1];
+void parseLoadSave(CommandLineArguments& arguments) {
+    if (arguments.readText(TheWritableGlobalData->m_loadSaveGame)) {
         TheWritableGlobalData->m_shellMapOn = FALSE;
         TheWritableGlobalData->m_playIntro = FALSE;
         TheWritableGlobalData->m_playSizzle = FALSE;
-
-        return 2;
     }
-    return 1;
 }
 
-Int parseLoadReplay(char* args[], int num) {
-    if (num > 1) {
-        TheWritableGlobalData->m_loadReplayGame = args[1];
+void parseLoadReplay(CommandLineArguments& arguments) {
+    if (arguments.readText(TheWritableGlobalData->m_loadReplayGame)) {
         TheWritableGlobalData->m_shellMapOn = FALSE;
         TheWritableGlobalData->m_playIntro = FALSE;
         TheWritableGlobalData->m_playSizzle = FALSE;
-
-        return 2;
     }
-    return 1;
 }
 
-Int parseIgnoreReplaySyncErrors(char* args[], int) {
+void parseIgnoreReplaySyncErrors(CommandLineArguments& arguments) {
     TheDebugIgnoreReplaySyncErrors = true;
-
-    return 1;
 }
 
 //=============================================================================
 //=============================================================================
 
-Int parseNoFX(char* args[], int) {
+void parseNoFX(CommandLineArguments& arguments) {
     TheWritableGlobalData->m_useFX = FALSE;
-
-    return 1;
 }
 
 #if defined(RTS_DEBUG) && ENABLE_CONFIGURABLE_SHROUD
-Int parseNoShroud(char* args[], int) {
+void parseNoShroud(CommandLineArguments& arguments) {
     TheWritableGlobalData->m_shroudOn = FALSE;
-
-    return 1;
 }
 #endif
 
-Int parseForceBenchmark(char* args[], int) {
+void parseForceBenchmark(CommandLineArguments& arguments) {
     TheWritableGlobalData->m_forceBenchmark = TRUE;
-
-    return 1;
 }
 
-Int parseNoMoveCamera(char* args[], int) {
+void parseNoMoveCamera(CommandLineArguments& arguments) {
     TheWritableGlobalData->m_disableCameraMovement = true;
-
-    return 1;
 }
 
 #if defined(RTS_DEBUG)
-Int parseNoCinematic(char* args[], int) {
+void parseNoCinematic(CommandLineArguments& arguments) {
     TheWritableGlobalData->m_disableCameraMovement = true;
     TheWritableGlobalData->m_disableMilitaryCaption = true;
     TheWritableGlobalData->m_disableCameraFade = true;
     TheWritableGlobalData->m_disableScriptedInputDisabling = true;
-
-    return 1;
 }
 #endif
 
-Int parseSync(char* args[], int) {
+void parseSync(CommandLineArguments& arguments) {
     TheDebugIgnoreSyncErrors = true;
-
-    return 1;
 }
 
-Int parseNoShellMap(char* args[], int) {
+void parseNoShellMap(CommandLineArguments& arguments) {
     TheWritableGlobalData->m_shellMapOn = FALSE;
-
-    return 1;
 }
 
-Int parseNoShaders(char* args[], int) {
+void parseNoShaders(CommandLineArguments& arguments) {
     TheWritableGlobalData->m_chipSetType = 1;  //force to a voodoo card which uses least amount of features.
-
-    return 1;
 }
 
-Int parseNoLogo(char* args[], int) {
+void parseNoLogo(CommandLineArguments& arguments) {
     TheWritableGlobalData->m_playIntro = FALSE;
     TheWritableGlobalData->m_playSizzle = FALSE;
-
-    return 1;
 }
 
-Int parseShellMap(char* args[], int num) {
-    if (num > 1) {
-        TheWritableGlobalData->m_shellMapName = args[1];
-    }
-    return 2;
+void parseShellMap(CommandLineArguments& arguments) {
+    arguments.readText(TheWritableGlobalData->m_shellMapName);
 }
 
-Int parseNoWindowAnimation(char* args[], int num) {
+void parseNoWindowAnimation(CommandLineArguments& arguments) {
     TheWritableGlobalData->m_animateWindows = FALSE;
-
-    return 1;
 }
 
-Int parseWinCursors(char* args[], int num) {
+void parseWinCursors(CommandLineArguments& arguments) {
     TheWritableGlobalData->m_winCursors = TRUE;
-
-    return 1;
 }
 
-Int parseQuickStart(char* args[], int num) {
-    parseNoLogo(args, num);
-    parseNoShellMap(args, num);
-    parseNoWindowAnimation(args, num);
-    return 1;
+void parseQuickStart(CommandLineArguments& arguments) {
+    parseNoLogo(arguments);
+    parseNoShellMap(arguments);
+    parseNoWindowAnimation(arguments);
 }
 
-Int parseConstantDebug(char* args[], int num) {
+void parseConstantDebug(CommandLineArguments& arguments) {
     TheWritableGlobalData->m_constantDebugUpdate = TRUE;
-
-    return 1;
 }
 
 #if defined(RTS_DEBUG)
-Int parseExtraLogging(char* args[], int num) {
+void parseExtraLogging(CommandLineArguments& arguments) {
     TheWritableGlobalData->m_extraLogging = TRUE;
-
-    return 1;
 }
 #endif
 
@@ -855,189 +687,156 @@ Int parseAllAdvice( char *args[], int num )
 }
 */
 
-Int parseShowTeamDot(char* args[], int num) {
+void parseShowTeamDot(CommandLineArguments& arguments) {
     TheWritableGlobalData->m_showTeamDot = TRUE;
-
-    return 1;
 }
 
 #if defined(RTS_DEBUG)
-Int parseSelectAll(char* args[], int num) {
+void parseSelectAll(CommandLineArguments& arguments) {
     TheWritableGlobalData->m_allowUnselectableSelection = TRUE;
-
-    return 1;
 }
 
-Int parseRunAhead(char* args[], Int num) {
-    if (num > 2) {
-        MIN_RUNAHEAD = atoi(args[1]);
-        MAX_FRAMES_AHEAD = atoi(args[2]);
+void parseRunAhead(CommandLineArguments& arguments) {
+    // Both numbers or none; a single one left is consumed all the same (as EA's parser did).
+    if (arguments.remaining() < 2) {
+        arguments.next();
+        return;
+    }
+    const std::optional<Int> minimumRunAhead = arguments.nextInteger();
+    const std::optional<Int> maximumFramesAhead = arguments.nextInteger();
+    if (minimumRunAhead.has_value() && maximumFramesAhead.has_value()) {
+        MIN_RUNAHEAD = *minimumRunAhead;
+        MAX_FRAMES_AHEAD = *maximumFramesAhead;
         FRAME_DATA_LENGTH = (MAX_FRAMES_AHEAD + 1) * 2;
     }
-    return 3;
 }
 #endif
 
-Int parseSeed(char* args[], int num) {
-    if (num > 1) {
-        TheWritableGlobalData->m_fixedSeed = atoi(args[1]);
-    }
-    return 2;
+void parseSeed(CommandLineArguments& arguments) {
+    arguments.readInteger(TheWritableGlobalData->m_fixedSeed);
 }
 
-Int parseIncrAGPBuf(char* args[], int num) {
+void parseIncrAGPBuf(CommandLineArguments& arguments) {
     TheWritableGlobalData->m_incrementalAGPBuf = TRUE;
-
-    return 1;
 }
 
-Int parseNetMinPlayers(char* args[], int num) {
-    if (num > 1) {
-        TheWritableGlobalData->m_netMinPlayers = atoi(args[1]);
-    }
-    return 2;
+void parseNetMinPlayers(CommandLineArguments& arguments) {
+    arguments.readInteger(TheWritableGlobalData->m_netMinPlayers);
 }
 
-Int parsePlayStats(char* args[], int num) {
-    if (num > 1) {
-        TheWritableGlobalData->m_playStats = atoi(args[1]);
-    }
-    return 2;
+void parsePlayStats(CommandLineArguments& arguments) {
+    arguments.readInteger(TheWritableGlobalData->m_playStats);
 }
 
-Int parseDemoLoadScreen(char* args[], int num) {
+void parseDemoLoadScreen(CommandLineArguments& arguments) {
     TheWritableGlobalData->m_loadScreenDemo = TRUE;
-
-    return 1;
 }
 
 #if defined(RTS_DEBUG)
-Int parseSaveStats(char* args[], int num) {
-    if (num > 1) {
+void parseSaveStats(CommandLineArguments& arguments) {
+    if (arguments.readText(TheWritableGlobalData->m_baseStatsDir)) {
         TheWritableGlobalData->m_saveStats = TRUE;
-        TheWritableGlobalData->m_baseStatsDir = args[1];
     }
-    return 2;
 }
 #endif
 
 #if defined(RTS_DEBUG)
-Int parseSaveAllStats(char* args[], int num) {
-    if (num > 1) {
+void parseSaveAllStats(CommandLineArguments& arguments) {
+    if (arguments.readText(TheWritableGlobalData->m_baseStatsDir)) {
         TheWritableGlobalData->m_saveStats = TRUE;
-        TheWritableGlobalData->m_baseStatsDir = args[1];
         TheWritableGlobalData->m_saveAllStats = TRUE;
     }
-    return 2;
 }
 #endif
 
 #if defined(RTS_DEBUG)
-Int parseLocalMOTD(char* args[], int num) {
-    if (num > 1) {
+void parseLocalMOTD(CommandLineArguments& arguments) {
+    if (arguments.readText(TheWritableGlobalData->m_MOTDPath)) {
         TheWritableGlobalData->m_useLocalMOTD = TRUE;
-        TheWritableGlobalData->m_MOTDPath = args[1];
     }
-    return 2;
 }
 #endif
 
 #if defined(RTS_DEBUG)
-Int parseCameraDebug(char* args[], int num) {
+void parseCameraDebug(CommandLineArguments& arguments) {
     TheWritableGlobalData->m_debugCamera = TRUE;
-
-    return 1;
 }
 #endif
 
 #if defined(RTS_DEBUG)
-Int parseBenchmark(char* args[], int num) {
-    if (num > 1) {
-        TheWritableGlobalData->m_benchmarkTimer = atoi(args[1]);
-        TheWritableGlobalData->m_playStats = atoi(args[1]);
+void parseBenchmark(CommandLineArguments& arguments) {
+    if (const std::optional<Int> benchmarkTime = arguments.nextInteger()) {
+        TheWritableGlobalData->m_benchmarkTimer = *benchmarkTime;
+        TheWritableGlobalData->m_playStats = *benchmarkTime;
     }
-    return 2;
 }
 #endif
 
 #if defined(RTS_DEBUG)
 #ifdef DUMP_PERF_STATS
-Int parseStats(char* args[], int num) {
-    if (num > 1) {
+void parseStats(CommandLineArguments& arguments) {
+    if (arguments.readInteger(TheWritableGlobalData->m_statsInterval)) {
         TheWritableGlobalData->m_dumpStatsAtInterval = TRUE;
-        TheWritableGlobalData->m_statsInterval = atoi(args[1]);
     }
-    return 2;
 }
 #endif
 #endif
 
 #ifdef DEBUG_CRASHING
-Int parseIgnoreAsserts(char* args[], int num) {
-    if (num > 0) {
-        TheWritableGlobalData->m_debugIgnoreAsserts = true;
-    }
-    return 1;
+void parseIgnoreAsserts(CommandLineArguments& arguments) {
+    TheWritableGlobalData->m_debugIgnoreAsserts = true;
 }
 #endif
 
 #ifdef DEBUG_STACKTRACE
-Int parseIgnoreStackTrace(char* args[], int num) {
-    if (num > 0) {
-        TheWritableGlobalData->m_debugIgnoreStackTrace = true;
-    }
-    return 1;
+void parseIgnoreStackTrace(CommandLineArguments& arguments) {
+    TheWritableGlobalData->m_debugIgnoreStackTrace = true;
 }
 #endif
 
-Int parseNoFPSLimit(char* args[], int num) {
+void parseNoFPSLimit(CommandLineArguments& arguments) {
     TheWritableGlobalData->m_useFpsLimit = false;
     TheWritableGlobalData->m_framesPerSecondLimit = 30000;
-
-    return 1;
 }
 
-Int parseDumpAssetUsage(char* args[], int num) {
+void parseDumpAssetUsage(CommandLineArguments& arguments) {
     TheWritableGlobalData->m_dumpAssetUsage = true;
-
-    return 1;
 }
 
-Int parseJumpToFrame(char* args[], int num) {
-    if (num > 1) {
-        parseNoFPSLimit(args, num);
-        TheWritableGlobalData->m_noDraw = atoi(args[1]);
-        return 2;
+void parseJumpToFrame(CommandLineArguments& arguments) {
+    if (arguments.remaining() > 0) {
+        parseNoFPSLimit(arguments);
+        if (const std::optional<Int> frame = arguments.nextInteger()) {
+            TheWritableGlobalData->m_noDraw = *frame;
+        }
     }
-    return 1;
 }
 
-Int parseUpdateImages(char* args[], int num) {
+void parseUpdateImages(CommandLineArguments& arguments) {
     TheWritableGlobalData->m_shouldUpdateTGAToDDS = TRUE;
-
-    return 1;
 }
 
-Int parseMod(char* args[], Int num) {
-    if (num > 1) {
-        AsciiString modPath = args[1];
+void parseMod(CommandLineArguments& arguments) {
+    if (const std::optional<std::string_view> modArgument = arguments.next()) {
+        const AsciiString modName(modArgument->data(), static_cast<int>(modArgument->size()));
+        AsciiString modPath = modName;
         if (strchr(modPath.str(), ':') || modPath.startsWith("/") || modPath.startsWith("\\")) {
             // full path passed in.  Don't append base path.
         } else {
-            modPath.format("%s%s", TheGlobalData->getPath_UserData().str(), args[1]);
+            modPath.format("%s%s", TheGlobalData->getPath_UserData().str(), modName.str());
         }
         DEBUG_LOG(("Looking for mod '%s'", modPath.str()));
 
         if (!TheLocalFileSystem->doesFileExist(modPath.str())) {
             DEBUG_LOG(("Mod does not exist."));
-            return 2;  // no such file/dir.
+            return;  // no such file/dir.
         }
 
         // now check for dir-ness
         struct _stat statBuf;
         if (_stat(modPath.str(), &statBuf) != 0) {
             DEBUG_LOG(("Could not _stat() mod."));
-            return 2;  // could not stat the file/dir.
+            return;  // could not stat the file/dir.
         }
 
         if (statBuf.st_mode & _S_IFDIR) {
@@ -1050,674 +849,158 @@ Int parseMod(char* args[], Int num) {
             DEBUG_LOG(("Mod file is '%s'.", modPath.str()));
             TheWritableGlobalData->m_modBIG = modPath;
         }
-
-        return 2;
     }
-    return 1;
 }
 
 #ifdef DEBUG_LOGGING
-Int parseSetDebugLevel(char* args[], int num) {
-    if (num > 1) {
-        // Style: names without abbreviations.
-        const AsciiString levelName = args[1];
+void parseSetDebugLevel(CommandLineArguments& arguments) {
+    if (const std::optional<std::string_view> levelName = arguments.next()) {
         for (Int level = 0; level < DEBUG_LEVEL_MAX; ++level) {
-            if (levelName == TheDebugLevels[level]) {
+            if (*levelName == TheDebugLevels[level]) {
                 DebugLevelMask |= 1 << level;
                 break;
             }
         }
     }
-    return 2;
 }
 
-Int parseClearDebugLevel(char* args[], int num) {
-    if (num > 1) {
-        AsciiString val = args[1];
+void parseClearDebugLevel(CommandLineArguments& arguments) {
+    if (const std::optional<std::string_view> levelName = arguments.next()) {
         for (Int debugLevel = 0; debugLevel < DEBUG_LEVEL_MAX; ++debugLevel) {
-            if (val == TheDebugLevels[debugLevel]) {
+            if (*levelName == TheDebugLevels[debugLevel]) {
                 DebugLevelMask &= ~(1 << debugLevel);
                 break;
             }
         }
     }
-    return 2;
 }
 #endif
 
 // Allow loose files on disk to override mod archives (#397)
-Int parseLooseWins(char* args[], int num) {
+void parseLooseWins(CommandLineArguments& arguments) {
     if (TheWritableGlobalData) {
         TheWritableGlobalData->m_looseFilesWin = TRUE;
     }
-    return 1;
-}
-
-// -testMap and its options: start a map straight from the
-// command line (see Common/TestMap.h). Parsed at startup: a test run may start while the game
-// already runs, so it is a second instance.
-Int parseTestMap(char* args[], int num) {
-    if (num > 1) {
-        TheWritableGlobalData->m_commandLineData.testMapSettings.map = args[1];
-        TheWritableGlobalData->m_shellMapOn = FALSE;
-        TheWritableGlobalData->m_playIntro = FALSE;
-        TheWritableGlobalData->m_playSizzle = FALSE;
-        rts::ClientInstance::setMultiInstance(TRUE);
-        return 2;
-    }
-    return 1;
-}
-
-Int parseTestMapFaction(char* args[], int num) {
-    if (num > 1) {
-        TheWritableGlobalData->m_commandLineData.testMapSettings.faction = args[1];
-        return 2;
-    }
-    return 1;
-}
-
-Int parseTestMapAI(char* args[], int num) {
-    if (num > 1) {
-        TheWritableGlobalData->m_commandLineData.testMapSettings.aiCount = atoi(args[1]);
-        return 2;
-    }
-    return 1;
-}
-
-Int parseTestMapStart(char* args[], int num) {
-    if (num > 1) {
-        TheWritableGlobalData->m_commandLineData.testMapSettings.startPosition = atoi(args[1]);
-        return 2;
-    }
-    return 1;
-}
-
-Int parseTestMapColor(char* args[], int num) {
-    if (num > 1) {
-        TheWritableGlobalData->m_commandLineData.testMapSettings.color = atoi(args[1]);
-        return 2;
-    }
-    return 1;
-}
-
-Int parseTestMapSeed(char* args[], int num) {
-    if (num > 1) {
-        TheWritableGlobalData->m_commandLineData.testMapSettings.seed = atoi(args[1]);
-        return 2;
-    }
-    return 1;
-}
-
-// -testMapObject <template> (Common/TestMap.h)
-Int parseTestMapObject(char* args[], int num) {
-    if (num > 1) {
-        TheWritableGlobalData->m_commandLineData.testMapSettings.reportObject = args[1];
-        return 2;
-    }
-    return 1;
 }
 
 // -replaySaveFrame <frame> (Common/ReplaySimulation.h)
-Int parseReplaySaveFrame(char* args[], int num) {
-    if (num > 1) {
-        ReplaySimulation::setSaveFrame(static_cast<UnsignedInt>(atoi(args[1])));
-        return 2;
+void parseReplaySaveFrame(CommandLineArguments& arguments) {
+    if (const std::optional<Int> frame = arguments.nextInteger()) {
+        ReplaySimulation::setSaveFrame(static_cast<UnsignedInt>(*frame));
     }
-    return 1;
 }
 
 #if RTS_ZEROHOUR
 // -replayTrace <file> and its options (GameLogic/ReplayTrace.h).
-Int parseReplayTrace(char* args[], int num) {
-    if (num > 1) {
-        TheWritableGlobalData->m_replayTraceOptions.file = args[1];
-        return 2;
-    }
-    return 1;
+void parseReplayTrace(CommandLineArguments& arguments) {
+    arguments.readText(TheWritableGlobalData->m_replayTraceOptions.file);
 }
 
-Int parseReplayTraceMoney(char* args[], int num) {
-    if (num > 1) {
-        TheWritableGlobalData->m_replayTraceOptions.moneyFrames = static_cast<UnsignedInt>(atoi(args[1]));
-        return 2;
+void parseReplayTraceMoney(CommandLineArguments& arguments) {
+    if (const std::optional<Int> frames = arguments.nextInteger()) {
+        TheWritableGlobalData->m_replayTraceOptions.moneyFrames = static_cast<UnsignedInt>(*frames);
     }
-    return 1;
 }
 
-Int parseReplayTracePositions(char* args[], int num) {
-    if (num > 1) {
-        TheWritableGlobalData->m_replayTraceOptions.positionFrames = static_cast<UnsignedInt>(atoi(args[1]));
-        return 2;
+void parseReplayTracePositions(CommandLineArguments& arguments) {
+    if (const std::optional<Int> frames = arguments.nextInteger()) {
+        TheWritableGlobalData->m_replayTraceOptions.positionFrames = static_cast<UnsignedInt>(*frames);
     }
-    return 1;
 }
 
-Int parseReplayTraceTerrain(char* args[], int num) {
-    if (num > 1) {
-        TheWritableGlobalData->m_replayTraceOptions.terrainCellSize = atoi(args[1]);
-        return 2;
-    }
-    return 1;
+void parseReplayTraceTerrain(CommandLineArguments& arguments) {
+    arguments.readInteger(TheWritableGlobalData->m_replayTraceOptions.terrainCellSize);
 }
 
-Int parseReplayTraceAll(char* args[], int) {
+void parseReplayTraceAll(CommandLineArguments& arguments) {
     TheWritableGlobalData->m_replayTraceOptions.allObjects = true;
-    return 1;
 }
 #endif
 
 // -logicProfile <milliseconds>: print logic frames slower than that, with what they
 // were spent on, and a summary at the end (Common/LogicFrameProfiler.h).
-Int parseLogicProfile(char* args[], int num) {
-    if (num > 1 && args[1][0] >= '0' && args[1][0] <= '9') {
-        TheLogicFrameProfiler.start(atof(args[1]));
-        return 2;
+void parseLogicProfile(CommandLineArguments& arguments) {
+    if (arguments.nextStartsWithDigit()) {
+        if (const std::optional<double> milliseconds = arguments.nextDouble()) {
+            TheLogicFrameProfiler.start(*milliseconds);
+            return;
+        }
     }
     TheLogicFrameProfiler.start(16.0);  // no number: 16 ms, one frame at 60 fps
-    return 1;
-}
-
-// -testMapCells <x,y;x,y;...> (Common/TestMap.h)
-Int parseTestMapCells(char* args[], int num) {
-    if (num > 1) {
-        TheWritableGlobalData->m_commandLineData.testMapSettings.cells = args[1];
-        return 2;
-    }
-    return 1;
-}
-
-// -testMapListObjects <template;template;...> (Common/TestMap.h)
-Int parseTestMapListObjects(char* args[], int num) {
-    if (num > 1) {
-        TheWritableGlobalData->m_commandLineData.testMapSettings.listObjects = args[1];
-        return 2;
-    }
-    return 1;
-}
-
-// -testMapRallyPoint <name,x,y,frame> (Common/TestMap.h)
-Int parseTestMapRallyPoint(char* args[], int num) {
-    if (num > 1) {
-        TheWritableGlobalData->m_commandLineData.testMapSettings.rallyPoint = args[1];
-        return 2;
-    }
-    return 1;
-}
-
-// -testMapBuild <name,button,frame;...> (Common/TestMap.h)
-Int parseTestMapBuild(char* args[], int num) {
-    if (num > 1) {
-        TheWritableGlobalData->m_commandLineData.testMapSettings.build = args[1];
-        return 2;
-    }
-    return 1;
-}
-
-// -testMapLookAt <name,frame;...> (Common/TestMap.h)
-Int parseTestMapLookAt(char* args[], int num) {
-    if (num > 1) {
-        TheWritableGlobalData->m_commandLineData.testMapSettings.lookAt = args[1];
-        return 2;
-    }
-    return 1;
 }
 
 // -onlineServer <url>: the END relay server of the Online button
 // (GameNetwork/OnlineRelay.h), e.g. ws://127.0.0.1:8790/relay for a test server.
-Int parseOnlineServer(char* args[], int num) {
-    if (num > 1) {
-        TheOnlineRelay.setServerOverride(args[1]);
-        return 2;
+void parseOnlineServer(CommandLineArguments& arguments) {
+    if (const std::optional<std::string_view> url = arguments.next()) {
+        TheOnlineRelay.setServerOverride(*url);
     }
-    return 1;
 }
 
 // The main menu's check for a newer END (Common/UpdateCheck.h): -noUpdateCheck
 // switches it off (the test scripts pass it), -updateCheckUrl <url> reads another latest.json (a file:// path is read
 // from the disk, nothing goes to the network: the UI check), -updateCheckDevBuild checks in a build with uncommitted
 // changes or a debug build too.
-Int parseNoUpdateCheck(char*[], int) {
+void parseNoUpdateCheck(CommandLineArguments& arguments) {
     TheUpdateCheck.disable();
-    return 1;
 }
 
-Int parseUpdateCheckUrl(char* args[], int num) {
-    if (num > 1) {
-        TheUpdateCheck.setSourceOverride(args[1]);
-        return 2;
+void parseUpdateCheckUrl(CommandLineArguments& arguments) {
+    if (const std::optional<std::string_view> url = arguments.next()) {
+        TheUpdateCheck.setSourceOverride(*url);
     }
-    return 1;
 }
 
-Int parseUpdateCheckDevBuild(char*[], int) {
+void parseUpdateCheckDevBuild(CommandLineArguments& arguments) {
     TheUpdateCheck.allowDevelopmentBuild();
-    return 1;
-}
-
-// -testMapAIFaction, -testMapAIStart, -testMapAITeam, -testMapAIDifficulty, -testMapAttack, -testMapAttackGround and
-// -testMapShots (Common/TestMap.h): each takes one argument, kept as written.
-Int parseTestMapSetting(char* arguments[], int argumentCount, AsciiString& setting) {
-    if (argumentCount > 1) {
-        setting = arguments[1];
-        return 2;
-    }
-    return 1;
-}
-
-Int parseTestMapAIFaction(char* args[], int num) {
-    return parseTestMapSetting(args, num, TheWritableGlobalData->m_commandLineData.testMapSettings.aiFactions);
-}
-
-Int parseTestMapAIStart(char* args[], int num) {
-    return parseTestMapSetting(args, num, TheWritableGlobalData->m_commandLineData.testMapSettings.aiStarts);
-}
-
-Int parseTestMapAITeam(char* arguments[], int argumentCount) {
-    return parseTestMapSetting(arguments,
-                               argumentCount,
-                               TheWritableGlobalData->m_commandLineData.testMapSettings.aiTeams);
-}
-
-Int parseTestMapAIDifficulty(char* arguments[], int argumentCount) {
-    return parseTestMapSetting(arguments,
-                               argumentCount,
-                               TheWritableGlobalData->m_commandLineData.testMapSettings.aiDifficulty);
-}
-
-Int parseTestMapAttack(char* args[], int num) {
-    return parseTestMapSetting(args, num, TheWritableGlobalData->m_commandLineData.testMapSettings.attack);
-}
-
-Int parseTestMapAttackGround(char* args[], int num) {
-    return parseTestMapSetting(args, num, TheWritableGlobalData->m_commandLineData.testMapSettings.attackGround);
-}
-
-Int parseTestMapShots(char* args[], int num) {
-    return parseTestMapSetting(args, num, TheWritableGlobalData->m_commandLineData.testMapSettings.shots);
-}
-
-// -testMapProjectiles <template;...> (Common/TestMap.h).
-Int parseTestMapProjectiles(char* args[], int num) {
-    return parseTestMapSetting(args, num, TheWritableGlobalData->m_commandLineData.testMapSettings.projectiles);
-}
-
-// -testMapFirstMap <map> (Common/TestMap.h).
-Int parseTestMapFirstMap(char* args[], int num) {
-    return parseTestMapSetting(args, num, TheWritableGlobalData->m_commandLineData.testMapSettings.firstMap);
-}
-
-// -testMapTrackObjects <frames> (Common/TestMap.h).
-Int parseTestMapTrackObjects(char* args[], int num) {
-    if (num > 1) {
-        TheWritableGlobalData->m_commandLineData.testMapSettings.trackObjectsFrames = atoi(args[1]);
-        return 2;
-    }
-    return 1;
-}
-
-// -testMapCrcLog <first>-<last> and -testMapCrcTrace <frame> (Common/TestMap.h).
-Int parseTestMapCrcLog(char* args[], int num) {
-    return parseTestMapSetting(args, num, TheWritableGlobalData->m_commandLineData.testMapSettings.crcLog);
-}
-
-Int parseTestMapCrcTrace(char* args[], int num) {
-    if (num > 1) {
-        TheWritableGlobalData->m_commandLineData.testMapSettings.crcTraceFrame = atoi(args[1]);
-        return 2;
-    }
-    return 1;
-}
-
-// -testMapSelect, -testMapMove, -testMapAudioLog (Common/TestMap.h).
-Int parseTestMapSelect(char* arguments[], int argumentCount) {
-    return parseTestMapSetting(arguments,
-                               argumentCount,
-                               TheWritableGlobalData->m_commandLineData.testMapSettings.select);
-}
-
-Int parseTestMapMove(char* arguments[], int argumentCount) {
-    return parseTestMapSetting(arguments, argumentCount, TheWritableGlobalData->m_commandLineData.testMapSettings.move);
-}
-
-Int parseTestMapAgent(char* args[], int num) {
-    if (num > 1) {
-        TheWritableGlobalData->m_commandLineData.testMapSettings.agentFrames = atoi(args[1]);
-        return 2;
-    }
-    return 1;
-}
-
-Int parseTestMapAgentCounters(char* args[], int num) {
-    return parseTestMapSetting(args, num, TheWritableGlobalData->m_commandLineData.testMapSettings.agentCounters);
-}
-
-Int parseTestMapAudioLog(char*[], int) {
-    TheWritableGlobalData->m_commandLineData.testMapSettings.audioLog = TRUE;
-    return 1;
-}
-
-// -testMapKill <name,DEATH_TYPE,frame;...> (Common/TestMap.h)
-Int parseTestMapKill(char* args[], int num) {
-    return parseTestMapSetting(args, num, TheWritableGlobalData->m_commandLineData.testMapSettings.kill);
-}
-
-// -testMapFollow <frame;...> (Common/TestMap.h)
-Int parseTestMapFollow(char* args[], int num) {
-    return parseTestMapSetting(args, num, TheWritableGlobalData->m_commandLineData.testMapSettings.follow);
-}
-
-// -testMapTeam <n> (Common/TestMap.h)
-Int parseTestMapTeam(char* arguments[], int argumentCount) {
-    return parseTestMapSetting(arguments, argumentCount, TheWritableGlobalData->m_commandLineData.testMapSettings.team);
-}
-
-// -testMapResult and -testMapDeathLog (Common/TestMap.h)
-Int parseTestMapResult(char*[], int) {
-    TheWritableGlobalData->m_commandLineData.testMapSettings.result = TRUE;
-    return 1;
-}
-
-Int parseTestMapDeathLog(char*[], int) {
-    TheWritableGlobalData->m_commandLineData.testMapSettings.deathLog = TRUE;
-    return 1;
-}
-
-// -testMapCameraAt <x,y,frame[,zoom];...> (Common/TestMap.h)
-Int parseTestMapCameraAt(char* arguments[], int argumentCount) {
-    return parseTestMapSetting(arguments,
-                               argumentCount,
-                               TheWritableGlobalData->m_commandLineData.testMapSettings.cameraAt);
-}
-
-// -testMapRoads: the drawn road segments (Common/TestMap.h).
-Int parseTestMapRoads(char*[], int) {
-    TheWritableGlobalData->m_commandLineData.testMapSettings.roads = TRUE;
-    return 1;
-}
-
-// -testMapMusicScripts: the music scripts after the run (Common/TestMap.h).
-Int parseTestMapMusicScripts(char*[], int) {
-    TheWritableGlobalData->m_commandLineData.testMapSettings.musicScripts = TRUE;
-    return 1;
-}
-
-// -testMapThen <map> (Common/TestMap.h).
-Int parseTestMapThen(char* args[], int num) {
-    if (num > 1) {
-        TheWritableGlobalData->m_commandLineData.testMapSettings.thenMap = args[1];
-        return 2;
-    }
-    return 1;
-}
-
-// -testMapAnimations <skeleton.clip;...> (Common/TestMap.h).
-Int parseTestMapAnimations(char* args[], int num) {
-    if (num > 1) {
-        TheWritableGlobalData->m_commandLineData.testMapSettings.animations = args[1];
-        return 2;
-    }
-    return 1;
-}
-
-// -testMapRealTime: headless frames at the game's speed (Common/TestMap.h).
-Int parseTestMapRealTime(char*[], int) {
-    TheWritableGlobalData->m_commandLineData.testMapSettings.realTime = TRUE;
-    return 1;
-}
-
-// -testMapSaveFrame <frame> (Common/TestMap.h)
-Int parseTestMapSaveFrame(char* args[], int num) {
-    if (num > 1) {
-        TheWritableGlobalData->m_commandLineData.testMapSettings.saveFrame = atoi(args[1]);
-        return 2;
-    }
-    return 1;
 }
 
 // -shellClicks "<window>,<seconds>;..." (GameClient/ShellClicks.h)
-Int parseShellClicks(char* args[], int num) {
-    if (num > 1) {
-        if (!TheShellClicks.parse(args[1])) {
-            fprintf(stderr, "SHELL_CLICK error: -shellClicks '%s' is not \"<window>,<seconds>;...\"\n", args[1]);
+void parseShellClicks(CommandLineArguments& arguments) {
+    if (const std::optional<std::string_view> clicks = arguments.next()) {
+        if (!TheShellClicks.parse(*clicks)) {
+            std::cerr << std::format("SHELL_CLICK error: -shellClicks '{}' is not \"<window>,<seconds>;...\"\n",
+                                     *clicks);
         }
         // A scripted run: no update check unless -updateCheckUrl names one.
         TheUpdateCheck.markScriptedRun();
-        return 2;
     }
-    return 1;
-}
-
-// -testMapLoadFile <save> (Common/TestMap.h)
-Int parseTestMapLoadFile(char* args[], int num) {
-    if (num > 1) {
-        TheWritableGlobalData->m_commandLineData.testMapSettings.loadFile = args[1];
-        return 2;
-    }
-    return 1;
-}
-
-Int parseTestMapFrames(char* args[], int num) {
-    if (num > 1) {
-        TheWritableGlobalData->m_commandLineData.testMapSettings.frames = atoi(args[1]);
-        return 2;
-    }
-    return 1;
 }
 
 // -frameHitchLog [milliseconds]: write every frame longer than that (default 50)
 // to FrameHitches.log in the user data folder (Common/FrameHitchLog.h).
-Int parseFrameHitchLog(char* args[], int num) {
-    if (num > 1 && args[1][0] >= '0' && args[1][0] <= '9') {
-        TheFrameHitchLog.setCommandLineThreshold(static_cast<std::uint32_t>(atoi(args[1])));
-        return 2;
+void parseFrameHitchLog(CommandLineArguments& arguments) {
+    if (arguments.nextStartsWithDigit()) {
+        if (const std::optional<Int> milliseconds = arguments.nextInteger()) {
+            TheFrameHitchLog.setCommandLineThreshold(static_cast<std::uint32_t>(*milliseconds));
+            return;
+        }
     }
     TheFrameHitchLog.setCommandLineThreshold(50);
-    return 1;
 }
 
 // -lanNamesCheck: 8 long Cyrillic names through the game options (Common/LanNamesCheck.h).
 // -listMaps: print the map dialog's lists and exit (Common/MapListReport.h). Headless
 // and a second instance: it may run while the player's game runs and leaves it alone.
-Int parseListMaps(char* args[], int num) {
+void parseListMaps(CommandLineArguments& arguments) {
     MapListReport::request();
-    parseHeadless(args, num);
+    parseHeadless(arguments);
     TheWritableGlobalData->m_shellMapOn = FALSE;
     rts::ClientInstance::setMultiInstance(TRUE);
     rts::ClientInstance::skipPrimaryInstance();
-    return 1;
 }
 
-Int parseLanNamesCheck(char* args[], int num) {
+void parseLanNamesCheck(CommandLineArguments& arguments) {
     TheLanNamesCheck.requested = TRUE;
     TheWritableGlobalData->m_shellMapOn = FALSE;
     TheWritableGlobalData->m_playIntro = FALSE;
     TheWritableGlobalData->m_playSizzle = FALSE;
-    return 1;
-}
-
-// -lanTest: a LAN game without a window (Common/LanTest.h).
-Int parseLanTest(char* args[], int num) {
-    if (num > 1) {
-        const std::string_view role = args[1];
-        if (role == "host") {
-            TheLanTest.settings.role = LanTestRole::host;
-        } else if (role == "join") {
-            TheLanTest.settings.role = LanTestRole::join;
-        }
-        TheWritableGlobalData->m_shellMapOn = FALSE;
-        TheWritableGlobalData->m_playIntro = FALSE;
-        TheWritableGlobalData->m_playSizzle = FALSE;
-        // Not a "multi instance" client (as -testMap is): that puts a 127.0.0.x address of its own first in the
-        // adapter list, and on Windows it is then the only one, so the lobby would not pick what a player's does.
-        return 2;
-    }
-    return 1;
-}
-
-Int parseLanTestInteger(char* args[], int num, Int& setting) {
-    if (num > 1) {
-        setting = atoi(args[1]);
-        return 2;
-    }
-    return 1;
-}
-
-Int parseLanTestName(char* args[], int num) {
-    return parseTestMapSetting(args, num, TheLanTest.settings.name);
-}
-
-Int parseLanTestMap(char* args[], int num) {
-    return parseTestMapSetting(args, num, TheLanTest.settings.map);
-}
-
-Int parseLanTestPlayers(char* args[], int num) {
-    return parseLanTestInteger(args, num, TheLanTest.settings.players);
-}
-
-Int parseLanTestAI(char* args[], int num) {
-    return parseTestMapSetting(args, num, TheLanTest.settings.ai);
-}
-
-Int parseLanTestSlots(char* args[], int num) {
-    return parseTestMapSetting(args, num, TheLanTest.settings.slots);
-}
-
-Int parseLanTestSeed(char* args[], int num) {
-    return parseLanTestInteger(args, num, TheLanTest.settings.seed);
-}
-
-Int parseLanTestFrames(char* args[], int num) {
-    return parseLanTestInteger(args, num, TheLanTest.settings.frames);
-}
-
-Int parseLanTestCRCInterval(char* args[], int num) {
-    return parseLanTestInteger(args, num, TheLanTest.settings.crcInterval);
-}
-
-Int parseLanTestLocalIP(char* args[], int num) {
-    return parseTestMapSetting(args, num, TheLanTest.settings.localIP);
-}
-
-Int parseLanTestJoinIP(char* args[], int num) {
-    return parseTestMapSetting(args, num, TheLanTest.settings.joinIP);
-}
-
-// -lanTestEndBuild <identity> (Common/LanTest.h).
-Int parseLanTestEndBuild(char* args[], int num) {
-    return parseTestMapSetting(args, num, TheLanTest.settings.endBuild);
-}
-
-Int parseLanTestTimeout(char* args[], int num) {
-    return parseLanTestInteger(args, num, TheLanTest.settings.timeoutSeconds);
-}
-
-Int parseLanTestCount(char* args[], int num) {
-    return parseTestMapSetting(args, num, TheLanTest.settings.count);
-}
-
-Int parseLanTestBot(char* args[], int num) {
-    TheLanTest.settings.bot = TRUE;
-    return 1;
-}
-
-Int parseLanTestQuit(char* args[], int num) {
-    TheLanTest.settings.quitWhenDone = TRUE;
-    return 1;
-}
-
-// -lanTestSignIn <stored|telegram|apple|google>: the END bot host signs in to the
-// relay as an account (Common/LanTest.h).
-Int parseLanTestSignIn(char* args[], int num) {
-    return parseTestMapSetting(args, num, TheLanTest.settings.signIn);
-}
-
-// -lanTestSurrender: the player surrenders after its last frame (Common/LanTest.h).
-Int parseLanTestSurrender(char* args[], int num) {
-    TheLanTest.settings.surrender = TRUE;
-    return 1;
-}
-
-// -botRoom <1v1|2v2|ffa>-<easy|medium|hard>: an END bot pool room, a dedicated
-// headless host signed in with its stored token that waits for one person for ever and plays to the end
-// (Common/BotRoomConfiguration.h, Common/LanTest.h). Options after it still change its settings.
-Int parseBotRoom(char* args[], int num) {
-    if (num <= 1) {
-        return 1;
-    }
-    LanTestSettings& settings = TheLanTest.settings;
-    settings.botRoom = args[1];
-    BotRoomConfiguration configuration;
-    settings.botRoomValid = configuration.parse(args[1]);
-    if (!settings.botRoomValid) {
-        return 2;
-    }
-    settings.role = LanTestRole::host;
-    settings.players = configuration.humans();
-    settings.ai = configuration.computerPlayers().c_str();
-    settings.slots = configuration.slots().c_str();
-    settings.frames = 0;
-    settings.timeoutSeconds = 0;
-    settings.dedicatedHost = TRUE;
-    if (settings.signIn.isEmpty()) {
-        settings.signIn = "stored";
-    }
-    return 2;
-}
-
-// -campaignTest: a campaign's missions one after another (Common/CampaignTest.h).
-Int parseCampaignTest(char* args[], int num) {
-    if (num > 1) {
-        TheCampaignTest.settings.campaign = args[1];
-        TheWritableGlobalData->m_shellMapOn = FALSE;
-        TheWritableGlobalData->m_playIntro = FALSE;
-        TheWritableGlobalData->m_playSizzle = FALSE;
-        rts::ClientInstance::setMultiInstance(TRUE);
-        return 2;
-    }
-    return 1;
-}
-
-Int parseCampaignTestMission(char* args[], int num) {
-    return parseLanTestInteger(args, num, TheCampaignTest.settings.firstMission);
-}
-
-Int parseCampaignTestMissions(char* args[], int num) {
-    return parseLanTestInteger(args, num, TheCampaignTest.settings.missions);
-}
-
-Int parseCampaignTestFrames(char* args[], int num) {
-    return parseLanTestInteger(args, num, TheCampaignTest.settings.frames);
-}
-
-Int parseCampaignTestSeed(char* args[], int num) {
-    return parseLanTestInteger(args, num, TheCampaignTest.settings.seed);
-}
-
-Int parseCampaignTestDifficulty(char* args[], int num) {
-    if (num > 1) {
-        const std::string_view difficulty = args[1];
-        if (difficulty == "easy") {
-            TheCampaignTest.settings.difficulty = DIFFICULTY_EASY;
-        } else if (difficulty == "hard") {
-            TheCampaignTest.settings.difficulty = DIFFICULTY_HARD;
-        } else {
-            TheCampaignTest.settings.difficulty = DIFFICULTY_NORMAL;
-        }
-        return 2;
-    }
-    return 1;
-}
-
-Int parseCampaignTestQuit(char* args[], int num) {
-    TheCampaignTest.settings.quitWhenDone = TRUE;
-    return 1;
 }
 
 // Initial Params are parsed before Windows Creation.
 // Note that except for TheGlobalData, no other global objects exist yet when these are parsed.
 // std::array instead of a C array (std::to_array counts the entries).
-// parametersForStartup and parametersForEngineInit, not params...: no abbreviations.
-static const auto parametersForStartup = std::to_array<CommandLineParam>({
+static const auto flagsForStartup = std::to_array<CommandLineFlag>({
     // Force loose files on disk to override mod archives (#397)
     {"-looseWins", parseLooseWins},
     // The END relay server (GameNetwork/OnlineRelay.h)
@@ -1772,84 +1055,12 @@ static const auto parametersForStartup = std::to_array<CommandLineParam>({
     // The user data folder (the endrts:// command passes it: MapLinkStartCommand).
     {"-userDataDir", parseUserDataDirectory},
 
-    // Start a map at once, as a skirmish or a mission (Common/TestMap.h)
-    {"-testMap", parseTestMap},
-    {"-testMapFaction", parseTestMapFaction},
-    {"-testMapAI", parseTestMapAI},
-    {"-testMapAIDifficulty", parseTestMapAIDifficulty},
-    {"-testMapStart", parseTestMapStart},
-    {"-testMapColor", parseTestMapColor},
-    {"-testMapFrames", parseTestMapFrames},
-    {"-testMapSeed", parseTestMapSeed},
-    {"-testMapObject", parseTestMapObject},
-    {"-testMapSaveFrame", parseTestMapSaveFrame},
-    {"-testMapLoadFile", parseTestMapLoadFile},
     {"-shellClicks", parseShellClicks},
-    {"-testMapCells", parseTestMapCells},
-    {"-testMapListObjects", parseTestMapListObjects},
-    {"-testMapRallyPoint", parseTestMapRallyPoint},
-    {"-testMapBuild", parseTestMapBuild},
-    {"-testMapLookAt", parseTestMapLookAt},
-    {"-testMapCameraAt", parseTestMapCameraAt},
-    {"-testMapRoads", parseTestMapRoads},
-    {"-testMapAIFaction", parseTestMapAIFaction},
-    {"-testMapAIStart", parseTestMapAIStart},
-    {"-testMapAITeam", parseTestMapAITeam},
-    {"-testMapAttack", parseTestMapAttack},
-    {"-testMapAttackGround", parseTestMapAttackGround},
-    {"-testMapShots", parseTestMapShots},
-    {"-testMapProjectiles", parseTestMapProjectiles},
-    {"-testMapFirstMap", parseTestMapFirstMap},
-    {"-testMapTrackObjects", parseTestMapTrackObjects},
-    {"-testMapRealTime", parseTestMapRealTime},
-    {"-testMapMusicScripts", parseTestMapMusicScripts},
-    {"-testMapAnimations", parseTestMapAnimations},
-    {"-testMapThen", parseTestMapThen},
-    {"-testMapSelect", parseTestMapSelect},
-    {"-testMapMove", parseTestMapMove},
-    {"-testMapAgent", parseTestMapAgent},
-    {"-testMapAgentCounters", parseTestMapAgentCounters},
-    {"-testMapAudioLog", parseTestMapAudioLog},
-    {"-testMapKill", parseTestMapKill},
-    {"-testMapTeam", parseTestMapTeam},
-    {"-testMapResult", parseTestMapResult},
-    {"-testMapDeathLog", parseTestMapDeathLog},
-    {"-testMapFollow", parseTestMapFollow},
-    {"-testMapCrcLog", parseTestMapCrcLog},
-    {"-testMapCrcTrace", parseTestMapCrcTrace},
     {"-frameHitchLog", parseFrameHitchLog},
 
-    // A LAN game without a window, for tests (Common/LanTest.h)
-    {"-lanTest", parseLanTest},
     {"-lanNamesCheck", parseLanNamesCheck},
     // The map dialog's lists, printed (Common/MapListReport.h)
     {"-listMaps", parseListMaps},
-    {"-lanTestName", parseLanTestName},
-    {"-lanTestMap", parseLanTestMap},
-    {"-lanTestPlayers", parseLanTestPlayers},
-    {"-lanTestAI", parseLanTestAI},
-    {"-lanTestSlots", parseLanTestSlots},
-    {"-lanTestSeed", parseLanTestSeed},
-    {"-lanTestFrames", parseLanTestFrames},
-    {"-lanTestCRCInterval", parseLanTestCRCInterval},
-    {"-lanTestLocalIP", parseLanTestLocalIP},
-    {"-lanTestJoinIP", parseLanTestJoinIP},
-    {"-lanTestEndBuild", parseLanTestEndBuild},
-    {"-lanTestTimeout", parseLanTestTimeout},
-    {"-lanTestCount", parseLanTestCount},
-    {"-lanTestQuit", parseLanTestQuit},
-    {"-botRoom", parseBotRoom},
-    {"-lanTestBot", parseLanTestBot},
-    {"-lanTestSignIn", parseLanTestSignIn},
-    {"-lanTestSurrender", parseLanTestSurrender},
-    // A campaign's missions in one process, for tests (Common/CampaignTest.h)
-    {"-campaignTest", parseCampaignTest},
-    {"-campaignTestMission", parseCampaignTestMission},
-    {"-campaignTestMissions", parseCampaignTestMissions},
-    {"-campaignTestFrames", parseCampaignTestFrames},
-    {"-campaignTestSeed", parseCampaignTestSeed},
-    {"-campaignTestDifficulty", parseCampaignTestDifficulty},
-    {"-campaignTestQuit", parseCampaignTestQuit},
 });
 
 // The folders a launcher chooses with variables (a .cmd setting GENERALSX_USER_DATA_DIR
@@ -1895,13 +1106,13 @@ static void exportLauncherFolderArguments() {
 // Parsed on its own, before GameData.ini is loaded, so the mod's archives are mounted
 // in time for its GameData.ini to override the retail one.
 // std::array instead of a C array.
-static const std::array<CommandLineParam, 1> paramsForModInit = {{
+static const std::array<CommandLineFlag, 1> flagsForModInit = {{
     {"-mod", parseMod},
 }};
 
 // These Params are parsed during Engine Init after GameData.ini is loaded
 // std::array instead of a C array (std::to_array counts the entries).
-static const auto parametersForEngineInit = std::to_array<CommandLineParam>({
+static const auto flagsForEngineInit = std::to_array<CommandLineFlag>({
     {"-nologo", parseNoLogo},  // TheSuperHackers @tweak Is now available in Release builds.
     {"-noshellmap", parseNoShellMap},
     {"-noShellAnim", parseNoWindowAnimation},  // TheSuperHackers @tweak Is now available in Release builds.
@@ -2075,7 +1286,9 @@ static const auto parametersForEngineInit = std::to_array<CommandLineParam>({
 
 });
 
-static void parseCommandLine(const CommandLineParam* params, int numParams, BoolVector& parsedArguments) {
+// Each argument is looked for in the groups in their order, the first group that knows it handles it.
+static void parseCommandLine(std::initializer_list<std::reference_wrapper<CommandLineFlags>> flagGroups,
+                             BoolVector& parsedArguments) {
     // Startup parsing can run from static constructors, before WinMain.
 #ifndef _WIN32
     extern int __argc;
@@ -2089,48 +1302,8 @@ static void parseCommandLine(const CommandLineParam* params, int numParams, Bool
         argv += 1;
     }
 
-    // Preserve arguments recorded by the earlier parsing phase.
-    parsedArguments.resize(argc, FALSE);
-
-#ifdef DEBUG_LOGGING
-    DEBUG_LOG(("Command-line args:"));
-    int debugFlags = DebugGetFlags();
-    DebugSetFlags(debugFlags & ~DEBUG_FLAG_PREPEND_TIME);  // turn off timestamps
-    for (int debugArg = 0; debugArg < argc; ++debugArg) {
-        DEBUG_LOG((" %s", argv[debugArg]));
-    }
-    DEBUG_LOG_RAW(("\n"));
-    DebugSetFlags(debugFlags);  // turn timestamps back on iff they were on before
-#endif  // DEBUG_LOGGING
-
-    // Match complete option names without case sensitivity. Each handler returns
-    // the number of arguments consumed, including the option itself.
-    for (int parsedArgCount, arg = 0; arg < argc; arg += parsedArgCount) {
-        parsedArgCount = 1;
-        // Skip when already parsed by another pass.
-        // .at() instead of [] (the vector holds argc entries).
-        if (parsedArguments.at(arg)) {
-            continue;
-        }
-
-        // Accept GNU-style "--flag" aliases for existing "-flag" command line options.
-        const char* normalizedArg = argv[arg];
-        if (normalizedArg != nullptr && normalizedArg[0] == '-' && normalizedArg[1] == '-') {
-            normalizedArg += 1;
-        }
-
-        for (int param = 0; param < numParams; ++param) {
-            if (stricmp(normalizedArg, params[param].name.data()) != 0) {
-                continue;
-            }
-
-            parsedArgCount = params[param].parser(argv + arg, argc - arg);
-            for (int i = 0; i < parsedArgCount && arg + i < argc; ++i) {
-                parsedArguments.at(arg + i) = TRUE;
-            }
-            break;
-        }
-    }
+    CommandLineParser commandLineParser(std::span<char* const>(argv, argc), parsedArguments, std::cerr);
+    commandLineParser.parse(flagGroups);
 }
 
 // No abbreviation: argumentIndex.
@@ -2165,8 +1338,11 @@ void CommandLine::parseCommandLineForStartup() {
     }
     TheWritableGlobalData->m_commandLineData.m_hasParsedCommandLineForStartup = true;
 
-    parseCommandLine(parametersForStartup.data(),
-                     static_cast<int>(parametersForStartup.size()),
+    CommandLineFlagTable startupFlags(flagsForStartup);
+    TestMapCommandLineFlags testMapCommandLineFlags(*TheWritableGlobalData);
+    LanTestCommandLineFlags lanTestCommandLineFlags(TheLanTest.settings, *TheWritableGlobalData);
+    CampaignTestCommandLineFlags campaignTestCommandLineFlags(TheCampaignTest.settings, *TheWritableGlobalData);
+    parseCommandLine({startupFlags, testMapCommandLineFlags, lanTestCommandLineFlags, campaignTestCommandLineFlags},
                      TheWritableGlobalData->m_commandLineData.m_parsedArguments);
 
     // Restrict default executable working directory fallback to Windows
@@ -2186,9 +1362,8 @@ void CommandLine::parseCommandLineForModInit() {
     DEBUG_ASSERTCRASH(!TheGlobalData->m_commandLineData.m_hasParsedCommandLineForEngineInit,
                       ("parseCommandLineForModInit is expected to be called before parseCommandLineForEngineInit\n"));
 
-    parseCommandLine(paramsForModInit.data(),
-                     static_cast<int>(paramsForModInit.size()),
-                     TheWritableGlobalData->m_commandLineData.m_parsedArguments);
+    CommandLineFlagTable modInitFlags(flagsForModInit);
+    parseCommandLine({modInitFlags}, TheWritableGlobalData->m_commandLineData.m_parsedArguments);
 }
 
 void CommandLine::parseCommandLineForEngineInit() {
@@ -2200,9 +1375,8 @@ void CommandLine::parseCommandLineForEngineInit() {
                       ("parseCommandLineForEngineInit is expected to be called once only\n"));
     TheWritableGlobalData->m_commandLineData.m_hasParsedCommandLineForEngineInit = true;
 
-    parseCommandLine(parametersForEngineInit.data(),
-                     static_cast<int>(parametersForEngineInit.size()),
-                     TheWritableGlobalData->m_commandLineData.m_parsedArguments);
+    CommandLineFlagTable engineInitFlags(flagsForEngineInit);
+    parseCommandLine({engineInitFlags}, TheWritableGlobalData->m_commandLineData.m_parsedArguments);
 
     // Headless runs and test harnesses are silent. GameData.ini (AudioOn = Yes)
     // has just undone what parseHeadless set, so it is applied again here. GENERALSX_NO_AUDIO=1 does what -noaudio

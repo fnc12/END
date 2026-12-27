@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// END @feature fnc12 02/12/2026 The names of the map being loaded (see EndTriggerMapNames.h).
+// The names of the map being loaded (see EndTriggerMapNames.h).
 
 #include "PreRTS.h"  // This must go first in EVERY cpp file in the GameEngine
 
@@ -36,6 +36,10 @@ bool EndTriggerMapNames::hasArea(std::string_view name) const {
 
 bool EndTriggerMapNames::hasObjectType(std::string_view name) const {
     return this->endTriggerFunctions.findObjectType(name) != nullptr;
+}
+
+bool EndTriggerMapNames::hasObjectName(std::string_view name) const {
+    return this->endTriggerFunctions.hasPlacedObjectNamed(name);
 }
 
 bool EndTriggerMapNames::hasLabel(std::string_view label) const {

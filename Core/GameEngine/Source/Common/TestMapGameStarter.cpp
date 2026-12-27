@@ -146,9 +146,15 @@ Int TestMapGameStarter::teamNumberOrNoTeam(std::string_view team) const {
     return *teamNumber;
 }
 
-Int TestMapGameStarter::maximumAICount(Int startPositions, std::span<const end_map::MapSlotRow> mapSlots) const {
-    const Int players = mapSlots.empty() ? startPositions : static_cast<Int>(mapSlots.size());
-    return std::min(players - 1, MAX_SLOTS - 1);
+Int TestMapGameStarter::maximumAICount(Int startPositions,
+                                       std::span<const end_map::MapSlotRow> mapSlots,
+                                       bool localObserves) const {
+    if (!mapSlots.empty()) {
+        return std::min(static_cast<Int>(mapSlots.size()) - 1, MAX_SLOTS - 1);
+    }
+    // An observer takes no start position: the AI players may take them all.
+    const Int aiStartPositions = localObserves ? startPositions : startPositions - 1;
+    return std::min(aiStartPositions, MAX_SLOTS - 1);
 }
 
 Int TestMapGameStarter::slotStartPosition(Int slotIndex,
@@ -161,7 +167,14 @@ Int TestMapGameStarter::slotStartPosition(Int slotIndex,
     return startPosition - 1;
 }
 
+bool TestMapGameStarter::observes(const AsciiString& faction) const {
+    return faction.compareNoCase("Observer") == 0;
+}
+
 Int TestMapGameStarter::factionIndex(const AsciiString& name) const {
+    if (this->observes(name)) {
+        return PLAYERTEMPLATE_OBSERVER;
+    }
     if (name.isEmpty() || name.compareNoCase("Random") == 0) {
         return PLAYERTEMPLATE_RANDOM;
     }
@@ -182,7 +195,7 @@ Int TestMapGameStarter::factionIndex(const AsciiString& name) const {
     return PLAYERTEMPLATE_RANDOM;
 }
 
-void TestMapGameStarter::appendNewGame(Bool toCommandList, GameMode mode) const {
+void TestMapGameStarter::appendNewGame(bool toCommandList, GameMode mode) const {
     GameMessage* newGameMessage = toCommandList ? newInstance(GameMessage)(GameMessage::MSG_NEW_GAME)
                                                 : TheMessageStream->appendMessage(GameMessage::MSG_NEW_GAME);
     newGameMessage->appendIntegerArgument(mode);
@@ -195,7 +208,7 @@ void TestMapGameStarter::appendNewGame(Bool toCommandList, GameMode mode) const 
 
 void TestMapGameStarter::startGame(const MapMetaData& mapMetaData,
                                    const TestMapSettings& testMapSettings,
-                                   Bool toCommandList) const {
+                                   bool toCommandList) const {
     this->printMapName(mapMetaData, "map_name");
 
     if (!mapMetaData.m_isMultiplayer) {
@@ -222,9 +235,15 @@ void TestMapGameStarter::startGame(const MapMetaData& mapMetaData,
     // The map's slot rules (none for most maps): the slots -testMapAI fills and the slots without a start position.
     const PlayerTemplateIndexesImpl playerTemplateIndexes(*ThePlayerTemplateStore);
     const LobbySlotRules lobbySlotRules(mapMetaData.mapSlots, playerTemplateIndexes);
-    const Int startPosition = this->slotStartPosition(0, testMapSettings.startPosition, positions, lobbySlotRules);
-    const Int aiCount =
-        std::min(std::max(testMapSettings.aiCount, 0), this->maximumAICount(positions, mapMetaData.mapSlots));
+    // -testMapFaction observer: the local seat is an observer slot as the lobby makes one (no start position, color or
+    // team; GameLogic gives it the observer's player, which sees the whole map and plays no part in the victory).
+    const bool localObserves = this->observes(testMapSettings.faction);
+    Int startPosition = -1;
+    if (!localObserves) {
+        startPosition = this->slotStartPosition(0, testMapSettings.startPosition, positions, lobbySlotRules);
+    }
+    const Int aiCount = std::min(std::max(testMapSettings.aiCount, 0),
+                                 this->maximumAICount(positions, mapMetaData.mapSlots, localObserves));
 
     GameSlot local;
     local.setState(SLOT_PLAYER, UnicodeString(L"Player"));
@@ -233,12 +252,13 @@ void TestMapGameStarter::startGame(const MapMetaData& mapMetaData,
     // A color index the game does not have is random. The AI slots stay random: the game gives them
     // colors nobody has taken (populateRandomSideAndColor).
     Int color = testMapSettings.color;
-    if (color < 0 || TheMultiplayerSettings == nullptr || color >= TheMultiplayerSettings->getNumColors()) {
+    if (localObserves || color < 0 || TheMultiplayerSettings == nullptr ||
+        color >= TheMultiplayerSettings->getNumColors()) {
         color = -1;
     }
     local.setColor(color);
-    // -testMapTeam: the local player's team.
-    local.setTeamNumber(this->teamNumberOrNoTeam(testMapSettings.team.str()));
+    // -testMapTeam: the local player's team (an observer has none).
+    local.setTeamNumber(localObserves ? -1 : this->teamNumberOrNoTeam(testMapSettings.team.str()));
     TheSkirmishGameInfo->setSlot(0, local);
     // Each AI slot's faction, start position, team and difficulty (-testMapAIFaction, -testMapAIStart,
     // -testMapAITeam, -testMapAIDifficulty).

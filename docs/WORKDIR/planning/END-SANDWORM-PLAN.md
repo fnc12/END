@@ -588,6 +588,16 @@ remembering a point need the following general parts.
   `variable position LastInside = waypoint("Creature home")`.
 - Saved as their cell (an ID, a packed point) in `variable` records with the type's text name (design 9.13).
 
+  **Built (PR 14, 27/12/2026): object variables.** Trigger text format 2 allows `variable object`; the parser reads
+  formats 1 and 2 and keeps the version a text was written in (both print back byte for byte), format 1 still refuses
+  object variables, and the map file's trigger rows (which carry no version) are format 2. `no_object()` is a library
+  builtin, the constant 0 (`INVALID_ID`). `object_named(name)` is called each time it runs and never linked
+  (`FunctionEntry::evaluatedAtRunTime`): the map's objects do not exist when the set links. So it is no constant and
+  cannot be an initial value; a map sets the variable in `map.init`. Its name is checked against the map's placed
+  objects (`NameKind::objectName`, `MapNames::hasObjectName`). The `variable` record already saved the type by name,
+  so the save format did not change. The editor's object presets (`no_object()` and each named placed object) came
+  forward from PR 35; the clients needed no change (`object` was already in their variable types).
+
 ### 5.2 Keyed variables: dropped
 
 The first revision had `variable integer EnteredDesertAt[object] = 0` to measure how long a unit lingered. **(owner,
