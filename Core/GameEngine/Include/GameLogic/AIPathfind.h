@@ -46,10 +46,13 @@
 #include "Pathfinder/PathfindZoneManager.h"
 #include "Pathfinder/PathNode.h"
 #include "Pathfinder/PathfindRequestQueue.h"
+#include "Pathfinder/PathfindUnitCell.h"
 #include "Pathfinder/ShoreDistances.h"
 #include "Pathfinder/ZoneBlock.h"
 
 #include <array>
+#include <optional>
+#include <vector>
 
 class Bridge;
 class Object;
@@ -243,6 +246,10 @@ class Pathfinder : PathfindServicesInterface, public Snapshot {
 
     // Whether the queue of path requests came from the loaded save (version 2).
     Bool isQueueFromSave() const;
+
+    /// Whether the loaded save holds the cells units hold (version 3): from the load until loadPostProcess puts them
+    /// back, a unit's AI must not mark its cells anew (AIUpdateInterface::loadPostProcess).
+    bool areUnitCellsFromSave() const;
 
     /**
 		return 0 to continue iterating the line, nonzero to terminate the iteration.
@@ -675,6 +682,18 @@ class Pathfinder : PathfindServicesInterface, public Snapshot {
     // The debug output and the queue of path requests, moved out of Pathfinder.
     PathfinderDebugDisplay debugDisplay;
     PathfindRequestQueue requestQueue;
+
+    /// The cells units hold as the loaded save had them (version 3), until loadPostProcess puts them back.
+    std::optional<std::vector<PathfindUnitCell>> unitCellsFromSave;
+
+    /// The cells of a layer in use: the ground, a bridge, the wall layer (nullptr outside it or for a layer not used).
+    PathfindCell* usedCell(PathfindLayerEnum layer, Int cellX, Int cellY);
+
+    /// Pathfinder::xfer version 3: every cell a unit holds, the ground first, then each layer in use, by x then y.
+    void xferUnitCells(Xfer& xfer);
+
+    /// Takes every unit off every cell and puts back the loaded save's marks (loadPostProcess).
+    void restoreUnitCellsFromSave();
 
 #if RTS_ZEROHOUR && RETAIL_COMPATIBLE_CRC
   public:

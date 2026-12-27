@@ -692,6 +692,7 @@ set(GAMEENGINE_SRC
      Include/GameLogic/Pathfinder/PathfindZoneManager.h
      Include/GameLogic/Pathfinder/PathNode.h
      Include/GameLogic/Pathfinder/PathfindRequestQueue.h
+     Include/GameLogic/Pathfinder/PathfindUnitCell.h
      Include/GameLogic/Pathfinder/ShoreDistances.h
      Include/GameLogic/Pathfinder/TCheckMovementInfo.h
      Include/GameLogic/Pathfinder/ZoneBlock.h
@@ -1212,6 +1213,7 @@ set(GAMEENGINE_SRC
     Source/GameLogic/AI/Pathfinder/PathfindZoneManager.cpp
     Source/GameLogic/AI/Pathfinder/PathNode.cpp
     Source/GameLogic/AI/Pathfinder/PathfindRequestQueue.cpp
+    Source/GameLogic/AI/Pathfinder/PathfindUnitCell.cpp
     Source/GameLogic/AI/Pathfinder/ShoreDistances.cpp
     Source/GameLogic/AI/Pathfinder/ZoneBlock.cpp
 #    Source/GameLogic/AI/Squad.cpp

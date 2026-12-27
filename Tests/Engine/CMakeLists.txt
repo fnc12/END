@@ -37,6 +37,7 @@ add_executable(z_engine_tests
     FakePathfindServices.cpp
     SyntheticPathfindGrid.cpp
     PathfindRequestQueueXfer.cpp
+    PathfinderXfer.cpp
     armor_store_tests.cpp
     ascii_string_tests.cpp
     camera_follow_tests.cpp
@@ -80,6 +81,7 @@ add_executable(z_engine_tests
     tick_rate_preference_tests.cpp
     pathfind_request_queue_tests.cpp
     pathfind_zone_manager_tests.cpp
+    pathfinder_unit_cells_tests.cpp
     xfer_load_block_tests.cpp
     CellAlongLineProcMock.cpp
     TestablePathfinder.cpp

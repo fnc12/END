@@ -437,7 +437,7 @@ void AIUpdateInterface::doPathfind(PathfindServicesInterface* pathfinder) {
         m_isAttackPath = FALSE;
         if (victim) {
             m_requestedDestination = *victim->getPosition();
-            // END @bugfix fnc12 17/12/2026 A victim where this unit cannot go (a target on land for a ship, a ship for
+            // A victim where this unit cannot go (a target on land for a ship, a ship for
             // a soldier): go to a spot it can reach and fire from (FiringSpotSearch), the approach stops once in range. The
             // destination near the victim below is then the shore nearest it: a ship sailed to the end of a bay or a creek
             // out of range and stayed there against the beach (the owner's Bay of Pigs playtest of 17/12/2026), its
@@ -5103,15 +5103,17 @@ void AIUpdateInterface::loadPostProcess() {
         chooseLocomotorSet(lst);
     }
 
-    if (!isMoving()) {
-        m_pathfindGoalCell.x = -1;
-        m_pathfindGoalCell.y = -1;
-        TheAI->pathfinder()->updateGoal(getObject(), getObject()->getPosition(), getObject()->getLayer());
-        m_pathfindCurCell.x = -1;
-        m_pathfindCurCell.y = -1;
-        TheAI->pathfinder()->updatePos(getObject(), getObject()->getPosition());
-    } else {
-        if (m_pathfindGoalCell.x >= 0 && m_pathfindGoalCell.y >= 0) {
+    // A save that holds the cells units hold (Pathfinder::xfer version 3) has this unit's goal and position cells,
+    // and the pathfinder puts its marks back as they were (Pathfinder::loadPostProcess). An older save marks them anew.
+    if (!TheAI->pathfinder()->areUnitCellsFromSave()) {
+        if (!isMoving()) {
+            m_pathfindGoalCell.x = -1;
+            m_pathfindGoalCell.y = -1;
+            TheAI->pathfinder()->updateGoal(getObject(), getObject()->getPosition(), getObject()->getLayer());
+            m_pathfindCurCell.x = -1;
+            m_pathfindCurCell.y = -1;
+            TheAI->pathfinder()->updatePos(getObject(), getObject()->getPosition());
+        } else if (m_pathfindGoalCell.x >= 0 && m_pathfindGoalCell.y >= 0) {
             Coord3D goalPos;
             goalPos.x = m_pathfindGoalCell.x * PATHFIND_CELL_SIZE_F + PATHFIND_CELL_SIZE_F * 0.5f;
             goalPos.y = m_pathfindGoalCell.y * PATHFIND_CELL_SIZE_F + PATHFIND_CELL_SIZE_F * 0.5f;
@@ -5122,7 +5124,7 @@ void AIUpdateInterface::loadPostProcess() {
     }
 
     // TheSuperHackers @bugfix bobtista 11/10/2026 The pathfind queue is not saved, so queue the pending request again.
-    // END @bugfix fnc12 04/12/2026 Only for a save without the queue: a save that holds it (Pathfinder::xfer
+    // Only for a save without the queue: a save that holds it (Pathfinder::xfer
     // version 2) restored the requests in their order, and a unit waiting for a path that was not queued when the
     // game was saved must not get a path computed that the saved game never computed.
     if (m_waitingForPath && m_queueForPathFrame == 0 && !TheAI->pathfinder()->isQueueFromSave()) {
