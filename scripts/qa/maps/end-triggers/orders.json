@@ -1,14 +1,106 @@
 {
-  "comment": "run-end-trigger-tests-macos.sh, EndTriggerOrdersTest: the waypoints on Tournament Desert near Player_1_Start where orders.etg creates the units of player0 it gives orders to (END-SANDWORM-PLAN.md 6.3, S18). Test data.",
-  "objects": [],
+  "comment": "run-end-trigger-tests-macos.sh, EndTriggerOrdersTest: on Tournament Desert near Player_1_Start, the waypoints where orders.etg creates the units of player0 it gives orders to and the enemy Humvee of player1 (the computer, player(2)), a Humvee Transport of player0 and a Ranger Passenger that an EA script sends into it at the start (END-SANDWORM-PLAN.md 6.3, S18). Test data.",
+  "objects": [
+    {
+      "type": "AmericaVehicleHumvee",
+      "x": 1300,
+      "y": 1030,
+      "angle": 0.0,
+      "properties": {
+        "originalOwner": "teamplayer0",
+        "objectName": "Transport"
+      }
+    },
+    {
+      "type": "AmericaInfantryRanger",
+      "x": 1250,
+      "y": 1030,
+      "angle": 0.0,
+      "properties": {
+        "originalOwner": "teamplayer0",
+        "objectName": "Passenger"
+      }
+    }
+  ],
   "waypoints": [
-    {"name": "AttackerSpot", "x": 900, "y": 700},
-    {"name": "TargetSpot", "x": 1050, "y": 700},
-    {"name": "AttackerGoal", "x": 950, "y": 850},
-    {"name": "MoverSpot", "x": 900, "y": 900},
-    {"name": "MoverGoal", "x": 1100, "y": 900},
-    {"name": "StopperSpot", "x": 900, "y": 1000},
-    {"name": "StopperGoal", "x": 1400, "y": 1000},
-    {"name": "IdleSpot", "x": 800, "y": 800}
+    {
+      "name": "AttackerSpot",
+      "x": 900,
+      "y": 700
+    },
+    {
+      "name": "EnemySpot",
+      "x": 1300,
+      "y": 700
+    },
+    {
+      "name": "FriendSpot",
+      "x": 800,
+      "y": 520
+    },
+    {
+      "name": "PeacefulSpot",
+      "x": 800,
+      "y": 650
+    },
+    {
+      "name": "AttackerGoal",
+      "x": 1200,
+      "y": 850
+    },
+    {
+      "name": "MoverSpot",
+      "x": 900,
+      "y": 900
+    },
+    {
+      "name": "MoverGoal",
+      "x": 1100,
+      "y": 900
+    },
+    {
+      "name": "StopperSpot",
+      "x": 900,
+      "y": 1000
+    },
+    {
+      "name": "StopperGoal",
+      "x": 1400,
+      "y": 1300
+    },
+    {
+      "name": "IdleSpot",
+      "x": 800,
+      "y": 800
+    }
+  ],
+  "scripts": [
+    {
+      "name": "Board",
+      "comment": "Test data: at the start the Ranger Passenger boards the Humvee Transport (EA's NAMED_ENTER_NAMED).",
+      "oneShot": true,
+      "conditions": [
+        [
+          {
+            "type": "CONDITION_TRUE"
+          }
+        ]
+      ],
+      "actions": [
+        {
+          "type": "NAMED_ENTER_NAMED",
+          "params": [
+            [
+              "UNIT",
+              "Passenger"
+            ],
+            [
+              "UNIT",
+              "Transport"
+            ]
+          ]
+        }
+      ]
+    }
   ]
 }

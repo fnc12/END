@@ -911,13 +911,16 @@ TEST_CASE("end triggers: the engine's names and the \"?\" help of the engine ter
     CHECK(help("player.defeat").find("victory = triggers") != std::string_view::npos);
     CHECK(help("player.defeat").find("Player::killPlayer") != std::string_view::npos);
     CHECK(help("player.defeat").find("one alliance") != std::string_view::npos);
-    CHECK(help("object.attack").find("aiForceAttackObject") != std::string_view::npos);
+    CHECK(help("object.attack").find("aiAttackObject") != std::string_view::npos);
+    CHECK(help("object.attack").find("aiForceAttackObject") == std::string_view::npos);
     CHECK(help("object.attack").find("CMD_FROM_SCRIPT") != std::string_view::npos);
+    CHECK(help("object.attack").find("not an enemy") != std::string_view::npos);
     CHECK(help("object.stop").find("aiIdle") != std::string_view::npos);
     CHECK(help("object.move_to").find("aiMoveToPosition") != std::string_view::npos);
     for (const std::string_view order: {"object.attack", "object.stop", "object.move_to"}) {
         INFO(order);
         CHECK(help(order).find("end of the trigger pass") != std::string_view::npos);
+        CHECK(help(order).find("inside a transport, a building or a tunnel") != std::string_view::npos);
     }
 }
 

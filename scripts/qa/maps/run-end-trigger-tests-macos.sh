@@ -67,16 +67,21 @@
 #     330 frames, StillThere = 2. EndTriggerCreateControl is the same map without triggers: the test's score counts
 #     3 units and 1 building more and the same money spent (object.create is free). The same with
 #     -testMapSaveFrame 160: the logic CRC is the same after the load, and so are the trigger and score lines.
-#   - EndTriggerOrdersTest (end-triggers/orders.etg, format 2; END-SANDWORM-PLAN.md 6.3): map.init creates for player(1)
-#     a Crusader, a Humvee, and three Rangers at the waypoints of end-triggers/orders.json and orders the Crusader to
-#     attack the Humvee (a forced attack: the same player's), one Ranger to move to MoverGoal, another to StopperGoal,
-#     and gives orders that do nothing (no object, no position, the object itself as its target) to the third. At 2 s
-#     the second Ranger is ordered to stop. Each hit on the Humvee orders the attack again (an order given inside the
-#     Crusader's weapon, which waits for the end of the frame), its death sends the Crusader to AttackerGoal and gives
-#     the dying Humvee orders it does not take. At 18 s (frame 540 of 600): the Humvee died, the first Ranger and the
-#     Crusader stand at their goals, the stopped Ranger has not moved since 4 s, the third Ranger stands where it was
-#     made, and orders to the dead Humvee did nothing. The same with -testMapSaveFrame 160 (the attack and the moves
-#     under way): the same logic CRC after the load, the same trigger lines and the same objects (-testMapListObjects).
+#   - EndTriggerOrdersTest (end-triggers/orders.etg, format 2; END-SANDWORM-PLAN.md 6.3): on the map
+#     (end-triggers/orders.json) a Humvee Transport of player0 and a Ranger Passenger that an EA script sends into it
+#     at the start (NAMED_ENTER_NAMED). map.init creates an enemy Humvee for player(2) (the computer) and for player(1)
+#     a Crusader, a Humvee and four Rangers; it orders the Crusader to attack the enemy Humvee (out of its sight: only
+#     the order brings it there), a Ranger to attack the player's own Humvee (an ally: not a forced attack, nothing
+#     happens), one Ranger to move to MoverGoal, another to StopperGoal, and gives orders that do nothing (no object, no
+#     position, the object itself as its target) to the last. At 2 s the second mover is ordered to stop; at 5 s the
+#     Passenger, inside the Transport, is ordered to attack and to move: nothing happens. Each hit on the enemy Humvee
+#     orders the attack again (an order given inside the Crusader's weapon, which waits for the end of the frame), its
+#     death sends the Crusader to AttackerGoal and gives the dying Humvee orders it does not take. At 18 s (frame 540
+#     of 600): the enemy Humvee died, the first mover and the Crusader stand at their goals, the stopped Ranger has not
+#     moved since 4 s, the Ranger with orders that do nothing and the one told to attack its ally stand where they were
+#     made, the ally was never hit, the Passenger is still inside, and orders to the dead Humvee did nothing. The same
+#     with -testMapSaveFrame 160 (the attack and the moves under way): the same logic CRC after the load, the same
+#     trigger lines and the same objects (-testMapListObjects).
 #   - EndTriggerTypeError (end-triggers/type-error.etg): a type error ends the game at the load,
 #     with the message.
 #   - EndTriggerBrokenRow (an empty set plus end-triggers/broken-row.txt as a raw row): a trigger row
@@ -414,10 +419,10 @@ fi
 ordered="${LOG_DIR}/EndTriggerOrdersTest.log"
 grep -a -E "^(TEST_MAP (trigger|ok|end_triggers |list_object )|TRIGGER_ERROR)" "${ordered}" | sed "s/^/  EndTriggerOrdersTest: /"
 check "orders: the map ran" "${ordered}" "^TEST_MAP ok frames=600 "
-check "orders: four triggers, fourteen variables, every function implemented" "${ordered}" \
-    "^TEST_MAP end_triggers active=yes triggers=4 variables=14 .* missing_functions=-$"
-check "orders: object.attack, the Crusader destroyed the Humvee" "${ordered}" "^TEST_MAP trigger_variable name=TargetDied value=1$"
-check "orders: the Humvee was hit (and each hit ordered the attack again)" "${ordered}" \
+check "orders: five triggers, nineteen variables, every function implemented" "${ordered}" \
+    "^TEST_MAP end_triggers active=yes triggers=5 variables=19 .* missing_functions=-$"
+check "orders: object.attack, the Crusader destroyed the enemy Humvee" "${ordered}" "^TEST_MAP trigger_variable name=TargetDied value=1$"
+check "orders: the enemy Humvee was hit (and each hit ordered the attack again)" "${ordered}" \
     "^TEST_MAP trigger_variable name=Hits value=[1-9][0-9]*$"
 check "orders: object.move_to, the Ranger stands at MoverGoal" "${ordered}" "^TEST_MAP trigger_variable name=MoverAtGoal value=1$"
 check "orders: object.stop, the stopped Ranger stayed where it stopped, far from its goal" "${ordered}" \
@@ -426,8 +431,18 @@ check "orders: an order of object.did_die, the Crusader stands at AttackerGoal" 
     "^TEST_MAP trigger_variable name=AttackerAtGoal value=1$"
 check "orders: no object, no position and the object itself as its target did nothing" "${ordered}" \
     "^TEST_MAP trigger_variable name=IdleStayed value=1$"
-check_count "orders: the Humvee is gone (orders to it after its death did nothing)" "${ordered}" \
-    "^TEST_MAP list_object id=[0-9]+ template=AmericaVehicleHumvee " 0
+check_count "orders: the enemy Humvee is gone (orders to it after its death did nothing), the two of player0 are left" \
+    "${ordered}" "^TEST_MAP list_object id=[0-9]+ template=AmericaVehicleHumvee .* player_name='player0' " 2
+check_count "orders: no enemy Humvee is left" "${ordered}" \
+    "^TEST_MAP list_object id=[0-9]+ template=AmericaVehicleHumvee .* player_name='player1' " 0
+check "orders: object.attack of an ally does nothing (not forced): the ally was never hit" "${ordered}" \
+    "^TEST_MAP trigger_variable name=FriendHits value=0$"
+check "orders: object.attack of an ally does nothing: the Ranger stands where it was made" "${ordered}" \
+    "^TEST_MAP trigger_variable name=PeacefulStayed value=1$"
+check "orders: the Passenger inside the Transport was given orders at 5 s" "${ordered}" \
+    "^TEST_MAP trigger_variable name=PassengerOrdered value=1$"
+check_count "orders: orders to a contained Ranger do nothing, the Passenger is still inside" "${ordered}" \
+    "^TEST_MAP list_object id=[0-9]+ template=AmericaInfantryRanger name='Passenger' .* contained=yes " 1
 check_count "orders: no trigger failed" "${ordered}" "^(TRIGGER_ERROR|TEST_MAP trigger name=.* failed=1)" 0
 ordered_saved="${LOG_DIR}/EndTriggerOrdersSaveLoad.log"
 check "orders, save and load: the same logic CRC after the load of frame 160" "${ordered_saved}" \
