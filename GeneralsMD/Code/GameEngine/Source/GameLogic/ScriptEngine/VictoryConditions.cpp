@@ -54,6 +54,9 @@
 #include "GameNetwork/GameInfo.h"
 #include "GameNetwork/NetworkDefs.h"
 
+#include <array>
+#include <cstddef>
+
 //-------------------------------------------------------------------------------------------------
 #define ISSET(x) (m_victoryConditions & VICTORY_##x)
 
@@ -75,26 +78,31 @@ class VictoryConditions : public VictoryConditionsInterface {
   public:
     VictoryConditions();
 
-    virtual void init() override;
-    virtual void reset() override;
-    virtual void update() override;
+    void init() override;
+    void reset() override;
+    void update() override;
 
-    virtual Bool hasAchievedVictory(Player* player) override;  ///< has a specific player and his allies won?
-    virtual Bool hasBeenDefeated(Player* player) override;  ///< has a specific player and his allies lost?
-    virtual Bool hasSinglePlayerBeenDefeated(Player* player) override;  ///< has a specific player lost?
+    Bool hasAchievedVictory(Player* player) override;  ///< has a specific player and his allies won?
+    Bool hasBeenDefeated(Player* player) override;  ///< has a specific player and his allies lost?
+    Bool hasSinglePlayerBeenDefeated(Player* player) override;  ///< has a specific player lost?
 
-    virtual void cachePlayerPtrs() override;  ///< players have been created - cache the ones of interest
+    void defeat(Player& player) override;
 
-    virtual Bool isLocalAlliedVictory() override;  ///< convenience function
-    virtual Bool isLocalAlliedDefeat() override;  ///< convenience function
-    virtual Bool isLocalDefeat() override;  ///< convenience function
-    virtual Bool amIObserver() override {
+    void cachePlayerPtrs() override;  ///< players have been created - cache the ones of interest
+
+    Bool isLocalAlliedVictory() override;  ///< convenience function
+    Bool isLocalAlliedDefeat() override;  ///< convenience function
+    Bool isLocalDefeat() override;  ///< convenience function
+    Bool amIObserver() override {
         return m_isObserver;
     }  ///< Am I an observer?( need this for scripts )
-    virtual UnsignedInt getEndFrame() override {
+    UnsignedInt getEndFrame() override {
         return m_endFrame;
     }  ///< on which frame was the game effectively over?
   private:
+    // The index of the player among the players the victory conditions count (m_players), -1 when he is not one.
+    Int indexOf(const Player& player) const;
+
     Player* findFirstUndefeatedPlayer();  ///< Find the first player that has not been defeated.
     void
     markAllianceVictorious(Player* victoriousPlayer);  ///< Mark the victorious player and his allies as victorious.
@@ -108,6 +116,10 @@ class VictoryConditions : public VictoryConditionsInterface {
     Bool m_localPlayerDefeated;  ///< prevents condition from being signaled each frame
     Bool m_singleAllianceRemaining;  ///< prevents condition from being signaled each frame
     Bool m_isObserver;
+    // The players defeat() defeated (player.defeat), by their index in m_players. Not saved: this frame's update()
+    // kills such a player (Player::killPlayer), and a killed player's isPlayerDead is in the save; with the victory
+    // of a map's triggers (VICTORY_PLAYER_KILLED) that alone keeps him defeated after a load.
+    std::array<bool, MAX_PLAYER_COUNT> defeatedByTrigger = {};
 };
 
 //-------------------------------------------------------------------------------------------------
@@ -133,6 +145,7 @@ void VictoryConditions::reset() {
         m_isDefeated[i] = false;
         m_isVictorious[i] = false;
     }
+    this->defeatedByTrigger.fill(false);
     m_localSlotNum = -1;
 
     m_localPlayerDefeated = false;
@@ -186,12 +199,11 @@ void VictoryConditions::update() {
     }
 
     // check for player eliminations
-    // END @refactor fnc12 03/12/2026 The player named after its type.
     for (Int i = 0; i < MAX_PLAYER_COUNT; ++i) {
         Player* player = m_players[i];
         if (player && !m_isDefeated[i] && hasSinglePlayerBeenDefeated(player)) {
             m_isDefeated[i] = true;
-            // END @feature fnc12 03/12/2026 -replayTrace: a "defeat" line.
+            // -replayTrace: a "defeat" line.
             if (TheReplayTrace->isOn()) {
                 TheReplayTrace->playerDefeated(*player);
             }
@@ -257,7 +269,7 @@ void VictoryConditions::markAllianceVictorious(Player* victoriousPlayer) {
         Player* player = m_players[i];
         if (player == victoriousPlayer || (player && areAllies(player, victoriousPlayer))) {
             m_isVictorious[i] = true;
-            // END @feature fnc12 03/12/2026 -replayTrace: a "victory" line.
+            // -replayTrace: a "victory" line.
             if (TheReplayTrace->isOn()) {
                 TheReplayTrace->playerVictorious(*player);
             }
@@ -317,6 +329,15 @@ Bool VictoryConditions::hasSinglePlayerBeenDefeated(Player* player) {
         return false;
     }
 
+    if (const Int index = this->indexOf(*player);
+        index >= 0 && this->defeatedByTrigger.at(static_cast<std::size_t>(index))) {
+        return true;
+    }
+
+    if (ISSET(PLAYER_KILLED) && player->isPlayerDead()) {
+        return true;
+    }
+
     KindOfMaskType mask;
     mask.set(KINDOF_MP_COUNT_FOR_VICTORY);
 
@@ -335,6 +356,23 @@ Bool VictoryConditions::hasSinglePlayerBeenDefeated(Player* player) {
     }
 
     return false;
+}
+
+//-------------------------------------------------------------------------------------------------
+void VictoryConditions::defeat(Player& player) {
+    if (const Int index = this->indexOf(player); index >= 0) {
+        this->defeatedByTrigger.at(static_cast<std::size_t>(index)) = true;
+    }
+}
+
+//-------------------------------------------------------------------------------------------------
+Int VictoryConditions::indexOf(const Player& player) const {
+    for (Int i = 0; i < MAX_PLAYER_COUNT; ++i) {
+        if (m_players[i] == &player) {
+            return i;
+        }
+    }
+    return -1;
 }
 
 //-------------------------------------------------------------------------------------------------
