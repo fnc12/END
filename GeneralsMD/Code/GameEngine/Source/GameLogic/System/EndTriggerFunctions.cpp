@@ -30,16 +30,21 @@
 #include "Common/ObjectStatusTypes.h"
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
+#include "Common/ScoreKeeper.h"
 #include "Common/Radar.h"
+#include "Common/Team.h"
 #include "Common/ThingFactory.h"
 #include "Common/ThingTemplate.h"
 #include "GameClient/GameText.h"
 #include "GameClient/InGameUI.h"
 #include "Common/MapObject.h"
 #include "Common/WellKnownKeys.h"
+#include "GameLogic/AI.h"
+#include "GameLogic/AIPathfind.h"
 #include "GameLogic/Damage.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/LiveDepositTable.h"
+#include "GameLogic/Module/CreateModule.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/PolygonTrigger.h"
 #include "GameLogic/ReplayTrace.h"
@@ -100,7 +105,7 @@ EndTriggerFunctions::EndTriggerFunctions() {
     const std::span<const etg::FunctionEntry> functionEntries = functionTable.functions();
     this->implementations.assign(functionEntries.size(), nullptr);
     this->linkImplementations.assign(functionEntries.size(), nullptr);
-    const std::array<std::pair<std::string_view, Implementation>, 15> namedImplementations{{
+    const std::array<std::pair<std::string_view, Implementation>, 16> namedImplementations{{
         {"area.contains", &EndTriggerFunctions::areaContains},
         {"object.is_structure", &EndTriggerFunctions::objectIsStructure},
         {"object.is_kind_of", &EndTriggerFunctions::objectIsKindOf},
@@ -116,6 +121,7 @@ EndTriggerFunctions::EndTriggerFunctions() {
         {"player.is_playable_side", &EndTriggerFunctions::playerIsPlayableSide},
         {"object_named", &EndTriggerFunctions::objectNamed},
         {"object.position", &EndTriggerFunctions::objectPosition},
+        {"object.create", &EndTriggerFunctions::createObject},
     }};
     const std::array<std::pair<std::string_view, LinkImplementation>, 9> namedLinkImplementations{{
         {"area", &EndTriggerFunctions::linkArea},
@@ -618,4 +624,69 @@ UnicodeString EndTriggerFunctions::text(const etg::Program& program, std::int32_
         }
     }
     return result;
+}
+
+std::int32_t EndTriggerFunctions::createObject(const etg::Program&, std::span<const std::int32_t> arguments) {
+    const ThingTemplate* thingTemplate = this->objectTypeOf(arguments[0]);
+    Player* owningPlayer = this->playerOf(arguments[1]);
+    const std::int32_t positionCell = arguments[2];
+    if (thingTemplate == nullptr || owningPlayer == nullptr || positionCell == etg::noPositionValue) {
+        return INVALID_ID;
+    }
+    Team* defaultTeam = owningPlayer->getDefaultTeam();
+    if (defaultTeam == nullptr) {
+        return INVALID_ID;
+    }
+    // A structure starts under construction, as BuildAssistant::buildObjectNow makes one, so that joining the team
+    // gives no power yet: completing it below does, once.
+    const bool structure = thingTemplate->isKindOf(KINDOF_STRUCTURE);
+    ObjectStatusMaskType startingStatus;
+    if (structure) {
+        startingStatus.set(MAKE_OBJECT_STATUS_MASK(OBJECT_STATUS_UNDER_CONSTRUCTION));
+    }
+    Object* createdObject = TheThingFactory->newObject(thingTemplate, defaultTeam, startingStatus);
+    if (createdObject == nullptr) {
+        return INVALID_ID;
+    }
+    // The exact point on the ground, facing angle 0, as ScriptActions::doCreateObject places one.
+    const etg::Position position = etg::Position::ofCell(positionCell);
+    Coord3D groundPosition;
+    groundPosition.x = static_cast<Real>(position.x);
+    groundPosition.y = static_cast<Real>(position.y);
+    groundPosition.z = TheTerrainLogic->getGroundHeight(groundPosition.x, groundPosition.y);
+    createdObject->setPosition(&groundPosition);
+    createdObject->setOrientation(0.0f);
+    TheAI->pathfinder()->addObjectToPathfindMap(createdObject);
+    this->completeCreatedObject(*owningPlayer, *createdObject);
+    // Creation is another time this is called (buildObjectNow): the object now looks.
+    createdObject->handlePartitionCellMaintenance();
+    return static_cast<std::int32_t>(createdObject->getID());
+}
+
+void EndTriggerFunctions::completeCreatedObject(Player& owningPlayer, Object& createdObject) const {
+    if (createdObject.isKindOf(KINDOF_STRUCTURE)) {
+        owningPlayer.onStructureCreated(nullptr, &createdObject);
+        // Complete, as a dozer completes a building: its construction status cleared, then the player's completion
+        // (its power, the pathfinding footprint, the AI and the scripts told). The completion is a rebuild for the
+        // score, which counts neither the building nor its cost there: the building is counted here, and it was free.
+        createdObject.clearStatus(MAKE_OBJECT_STATUS_MASK(OBJECT_STATUS_UNDER_CONSTRUCTION));
+        owningPlayer.onStructureConstructionComplete(nullptr, &createdObject, true);
+        owningPlayer.getScoreKeeper()->addObjectBuilt(&createdObject);
+    } else {
+        // Counts it as built and tells the scripts and the AI (a unit made by no factory, like the starting units).
+        owningPlayer.onUnitCreated(nullptr, &createdObject);
+    }
+    // The game side of the create modules, as for a produced or built object.
+    for (BehaviorModule** module = createdObject.getBehaviorModules(); *module; ++module) {
+        if (CreateModuleInterface* create = (*module)->getCreate()) {
+            create->onBuildComplete();
+        }
+    }
+}
+
+Player* EndTriggerFunctions::playerOf(std::int32_t playerIndex) const {
+    if (ThePlayerList == nullptr || playerIndex < 0 || playerIndex >= ThePlayerList->getPlayerCount()) {
+        return nullptr;
+    }
+    return ThePlayerList->getNthPlayer(playerIndex);
 }
