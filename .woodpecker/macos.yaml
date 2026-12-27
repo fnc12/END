@@ -200,7 +200,10 @@ steps:
       # Victory by the map's triggers: a player owning nothing is not defeated, player.defeat ends the game for the last
       # alliance, also after a save and a load; a map without the rule as always.
       - victory=0; ./scripts/qa/maps/run-victory-triggers-test-macos.sh "$${END_CI_ROOT}/app/GeneralsXZH.app" build/editor-cli/end-editor-cli || victory=$$?
-      - exit $$((shipyard + hormuz + bop + pripyat + order + picture + layer + follow + slots + contents + aisave + movesave + observer + controller + victory))
+      # The attack-move orders of the triggers: a squad along a bent waypoint path and a tank to a point fight the
+      # enemies on the way and arrive, also after a save and a load on the way.
+      - attackmove=0; ./scripts/qa/maps/run-attack-move-test-macos.sh "$${END_CI_ROOT}/app/GeneralsXZH.app" build/editor-cli/end-editor-cli || attackmove=$$?
+      - exit $$((shipyard + hormuz + bop + pripyat + order + picture + layer + follow + slots + contents + aisave + movesave + observer + controller + victory + attackmove))
     when:
       - event: [push, manual]
         status: [success, failure]
