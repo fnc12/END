@@ -1364,6 +1364,33 @@ TEST_CASE("Compiler", "[compile]") {
                                  "start_player(1), Home)\n"));
         CHECK(callsOf(program, "object.create") == 2);
     }
+    SECTION("side and difficulty are linked once per load; player.side, player.difficulty and player.are_allies are "
+            "called each time they run") {
+        const Program program = compiled(oneTrigger("variable integer Matches = 0\n",
+                                                    "    if player.side(player(1)) == side(\"America\") {\n"
+                                                    "      set Matches = Matches + 1\n"
+                                                    "    }\n"
+                                                    "    if player.difficulty(player(2)) == difficulty(\"HARD\") {\n"
+                                                    "      set Matches = Matches + 1\n"
+                                                    "    }\n"
+                                                    "    if player.are_allies(player(1), player(2)) {\n"
+                                                    "      set Matches = Matches + 1\n"
+                                                    "    }\n"));
+        const FunctionId side = *builtInFunctionTable().findFunction("side");
+        const FunctionId difficulty = *builtInFunctionTable().findFunction("difficulty");
+        const FunctionId player = *builtInFunctionTable().findFunction("player");
+        const std::vector<LinkRequest> expectedLinkRequests{
+            LinkRequest{player, {LinkArgument{std::int32_t(1)}}},
+            LinkRequest{side, {LinkArgument{std::string("America")}}},
+            LinkRequest{player, {LinkArgument{std::int32_t(2)}}},
+            LinkRequest{difficulty, {LinkArgument{std::string("HARD")}}}};
+        CHECK(program.linkRequests == expectedLinkRequests);
+        CHECK(callsOf(program, "side") == 0);
+        CHECK(callsOf(program, "difficulty") == 0);
+        CHECK(callsOf(program, "player.side") == 1);
+        CHECK(callsOf(program, "player.difficulty") == 1);
+        CHECK(callsOf(program, "player.are_allies") == 1);
+    }
 }
 
 TEST_CASE("VirtualMachine", "[runPass]") {
@@ -1481,5 +1508,62 @@ TEST_CASE("VirtualMachine", "[runPass]") {
         }
         CHECK(runningSet.engineFunctionsMock.calls == expectedCalls);
         CHECK(runningSet.variable("Creature") == createdObject);
+    }
+    SECTION("player.side, player.difficulty and player.are_allies ask the engine and compare with the linked names") {
+        const bool allies = GENERATE(true, false);
+        RunningSet runningSet(oneTrigger("variable integer Matches = 0\n",
+                                         "    if player.side(player(1)) == side(\"America\") {\n"
+                                         "      set Matches = Matches + 1\n"
+                                         "    }\n"
+                                         "    if player.side(player(2)) == side(\"America\") {\n"
+                                         "      set Matches = Matches + 10\n"
+                                         "    }\n"
+                                         "    if player.difficulty(player(2)) == difficulty(\"HARD\") {\n"
+                                         "      set Matches = Matches + 100\n"
+                                         "    }\n"
+                                         "    if player.difficulty(player(1)) == difficulty(\"HARD\") {\n"
+                                         "      set Matches = Matches + 1000\n"
+                                         "    }\n"
+                                         "    if player.are_allies(player(1), player(2)) {\n"
+                                         "      set Matches = Matches + 10000\n"
+                                         "    }\n"));
+        // player(N) links to 100 + N in the mock, side("America") to 2, difficulty("HARD") to 2 (DIFFICULTY_HARD).
+        EngineFunctionsMock& engineFunctionsMock = runningSet.engineFunctionsMock;
+        engineFunctionsMock.playerSides = {{101, 2}, {102, 3}};
+        engineFunctionsMock.playerDifficulties = {{101, 0}, {102, 2}};
+        if (allies) {
+            engineFunctionsMock.alliances = {{101, 102}};
+        }
+        engineFunctionsMock.calls.clear();
+        runningSet.pass(0);
+        const FunctionId playerSide = *builtInFunctionTable().findFunction("player.side");
+        const FunctionId playerDifficulty = *builtInFunctionTable().findFunction("player.difficulty");
+        const FunctionId playersAreAllies = *builtInFunctionTable().findFunction("player.are_allies");
+        const std::vector<EngineFunctionsMock::Call> expectedCalls{
+            EngineFunctionsMock::CallCall{playerSide, {101}},
+            EngineFunctionsMock::CallCall{playerSide, {102}},
+            EngineFunctionsMock::CallCall{playerDifficulty, {102}},
+            EngineFunctionsMock::CallCall{playerDifficulty, {101}},
+            EngineFunctionsMock::CallCall{playersAreAllies, {101, 102}}};
+        CHECK(engineFunctionsMock.calls == expectedCalls);
+        if (allies) {
+            CHECK(runningSet.variable("Matches") == 10101);
+        } else {
+            CHECK(runningSet.variable("Matches") == 101);
+        }
+    }
+    SECTION("the side and the difficulty of no player are none: equal to each other, to no named one") {
+        RunningSet runningSet(oneTrigger("variable integer Matches = 0\n",
+                                         "    if player.side(player(4)) == player.side(player(5)) {\n"
+                                         "      set Matches = Matches + 1\n"
+                                         "    }\n"
+                                         "    if player.side(player(4)) == side(\"America\") {\n"
+                                         "      set Matches = Matches + 10\n"
+                                         "    }\n"
+                                         "    if player.difficulty(player(4)) == difficulty(\"EASY\") {\n"
+                                         "      set Matches = Matches + 100\n"
+                                         "    }\n"));
+        runningSet.pass(0);
+        CHECK(runningSet.variable("Matches") == 1);
     }
 }

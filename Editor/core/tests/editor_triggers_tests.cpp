@@ -64,10 +64,18 @@ End
             this->folder = this->gameTemporaryFolder.path();
             this->saved = this->savedTemporaryFolder.path();  // never inside the game folder
             writeBig(this->folder / "MapsZH.big", {{"Maps\\Test Map\\Test Map.map", refPack(testMap())}});
-            writeBig(this->folder / "INIZH.big",
-                     {{"Data\\INI\\Object\\Test.ini", std::string(objectsIni)},
-                      {"Data\\INI\\Default\\Object.ini",
-                       "Object DefaultThingTemplate\n  BuildCost = 0\n  BuildTime = 1\n  Scale = 1.0\nEnd\n"}});
+            writeBig(
+                this->folder / "INIZH.big",
+                {{"Data\\INI\\Object\\Test.ini", std::string(objectsIni)},
+                 // Three playable factions (America, its Laser General, China) and the civilians: the sides of side(...).
+                 {"Data\\INI\\PlayerTemplate.ini",
+                  "PlayerTemplate FactionCivilian\n  Side = Civilian\n  PlayableSide = No\nEnd\n"
+                  "PlayerTemplate FactionAmerica\n  Side = America\n  BaseSide = USA\n  PlayableSide = Yes\nEnd\n"
+                  "PlayerTemplate FactionAmericaLaserGeneral\n  Side = AmericaLaserGeneral\n  BaseSide = USA\n"
+                  "  PlayableSide = Yes\nEnd\n"
+                  "PlayerTemplate FactionChina\n  Side = China\n  PlayableSide = Yes\nEnd\n"},
+                 {"Data\\INI\\Default\\Object.ini",
+                  "Object DefaultThingTemplate\n  BuildCost = 0\n  BuildTime = 1\n  Scale = 1.0\nEnd\n"}});
             this->dbPath = (this->folder / "store.sqlite").string();
             REQUIRE(end_editor_initialize(this->dbPath.c_str()));
             this->reader.emplace(makeStorage(this->dbPath));
@@ -537,8 +545,9 @@ TEST_CASE("Triggers: the \"?\" help of the engine terms, from the core, and the 
         }
     }
     // object.create is in both pickers: a value (an object) and an action line, the same function; player.defeat
-    // only among the actions.
-    CHECK(helped == 37);
+    // only among the actions; the calls about a player (side, player.side, difficulty, player.difficulty,
+    // player.are_allies) among the values.
+    CHECK(helped == 42);
     std::vector<std::pair<std::string, std::string>> objectCreateRows;
     std::vector<std::pair<std::string, std::string>> defeatPlayerRows;
     for (const auto& function: functions) {
@@ -569,6 +578,34 @@ TEST_CASE("Triggers: the \"?\" help of the engine terms, from the core, and the 
     CHECK(presets("death_type").back().textForm == "death_type(\"SWALLOWED\")");
     CHECK(presets("radar_event_type").size() == 10);
     CHECK(presets("radar_event_type").at(3).textForm == "radar_event_type(\"INFORMATION\")");
+    // The difficulties in the engine's order, and the sides of the game's playable factions, each once, in the file's
+    // order (no civilians: not a playable side).
+    std::vector<std::string> difficultyTextForms;
+    for (const auto& preset: presets("difficulty")) {
+        difficultyTextForms.push_back(preset.textForm);
+    }
+    const std::vector<std::string> expectedDifficultyTextForms{"difficulty(\"EASY\")",
+                                                               "difficulty(\"NORMAL\")",
+                                                               "difficulty(\"HARD\")"};
+    CHECK(difficultyTextForms == expectedDifficultyTextForms);
+    std::vector<std::pair<std::string, std::string>> sidePresets;
+    for (const auto& preset: presets("side")) {
+        sidePresets.emplace_back(preset.label, preset.textForm);
+    }
+    const std::vector<std::pair<std::string, std::string>> expectedSidePresets{
+        {"America", "side(\"America\")"},
+        {"AmericaLaserGeneral", "side(\"AmericaLaserGeneral\")"},
+        {"China", "side(\"China\")"}};
+    CHECK(sidePresets == expectedSidePresets);
+
+    // The checker knows the game's sides: a playable faction's side is clean, another name is an error on its line.
+    flow.send("triggers.line.add\tDeaths\tconditions/2\tplayer.side(object.controlling_player(event.object())) == "
+              "side(\"AmericaLaserGeneral\")");
+    CHECK(flow.map().triggerErrors == 0);
+    flow.send("triggers.line.add\tDeaths\tconditions/3\tplayer.side(object.controlling_player(event.object())) == "
+              "side(\"Civilian\")");
+    CHECK(flow.map().triggerErrors == 1);
+    CHECK(flow.line("Deaths", "conditions/3").error.find("no side 'Civilian'") != std::string::npos);
 }
 
 TEST_CASE("Triggers: saved as an END map, undone, saved again byte for byte; opened again the same") {

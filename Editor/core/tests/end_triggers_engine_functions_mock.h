@@ -39,7 +39,8 @@ namespace end_triggers_tests {
     // EngineFunctions for the EndTriggers tests: records every call in `calls` with its arguments copied, and
     // answers with its public fields (object types and areas by name, a deposit amount per type, the KindOf and
     // ObjectStatus flags, the controlling players and playable sides, the areas objects stand in, the placed objects by
-    // name, the waypoints by name and the objects' positions, the object object.create makes). The program a call
+    // name, the waypoints by name and the objects' positions, the object object.create makes, the sides by name and the
+    // players' sides, difficulties and alliances). The program a call
     // gets is the program under test, the same for every call, so it is not recorded.
     class EngineFunctionsMock final : public etg::EngineFunctions {
       public:
@@ -106,6 +107,14 @@ namespace end_triggers_tests {
         std::map<std::int32_t, std::int32_t> objectPositions;
         // What object.create gives: the object ID of the object it made (0: it made none, no object).
         std::int32_t createdObject = 0;
+        // The sides by name (side("..."): its side value; none: no side, -1) and the side of each player (player
+        // index, side value; none: no side).
+        std::map<std::string, std::int32_t> sides{{"America", 2}, {"China", 3}, {"GLA", 4}};
+        std::map<std::int32_t, std::int32_t> playerSides;
+        // The difficulty of each player (player index, the engine's enumerator; none: no difficulty, -1).
+        std::map<std::int32_t, std::int32_t> playerDifficulties;
+        // The pairs of players that are allies (player.are_allies, in this order).
+        std::set<std::pair<std::int32_t, std::int32_t>> alliances;
         // The income displays on screen: (object type, text) by type; oil.show_income and oil.hide_income change
         // them.
         std::map<std::int32_t, std::string> incomeDisplays;
