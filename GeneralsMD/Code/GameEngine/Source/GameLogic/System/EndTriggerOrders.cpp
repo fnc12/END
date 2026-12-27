@@ -29,6 +29,7 @@
 #include "GameLogic/Object.h"
 #include "GameLogic/TerrainLogic.h"
 #include "GameLogic/Weapon.h"
+#include "GameLogic/WeaponSet.h"
 
 #include <utility>
 
@@ -67,20 +68,33 @@ void EndTriggerOrders::give(const EndTriggerOrder& endTriggerOrder) const {
     if (orderedObject == nullptr) {
         return;
     }
+    // Inside a transport, a building or a tunnel the object takes no orders, as a player cannot select it there.
+    if (orderedObject->isContained()) {
+        return;
+    }
     AIUpdateInterface* aiUpdateInterface = orderedObject->getAIUpdateInterface();
     if (aiUpdateInterface == nullptr) {
         return;
     }
     switch (endTriggerOrder.orderKind) {
         case EndTriggerOrderKind::attack: {
-            // As ScriptActions::doNamedAttack.
             Object* targetObject = this->livingObjectOf(endTriggerOrder.targetValue);
-            if (targetObject == nullptr || targetObject == orderedObject) {
+            if (targetObject == nullptr) {
                 return;
             }
+            // Not a forced attack: only a target the object may attack when its player clicks it (an enemy, with a
+            // weapon that can hit it; WeaponSet::getAbleToAttackSpecificObject refuses an ally or a neutral only for
+            // a player's command, so it is asked as one). Then the attack of the player's right click
+            // (GameLogic::onDoAttackObject, AIGroup::groupAttackObject), given as EA's scripts give theirs.
+            const CanAttackResult canAttackResult =
+                orderedObject->getAbleToAttackSpecificObject(ATTACK_NEW_TARGET, targetObject, CMD_FROM_PLAYER);
+            if (canAttackResult != ATTACKRESULT_POSSIBLE && canAttackResult != ATTACKRESULT_POSSIBLE_AFTER_MOVING) {
+                return;
+            }
+            orderedObject->releaseWeaponLock(LOCKED_TEMPORARILY);
             orderedObject->leaveGroup();
             aiUpdateInterface->chooseLocomotorSet(LOCOMOTORSET_NORMAL);
-            aiUpdateInterface->aiForceAttackObject(targetObject, NO_MAX_SHOTS_LIMIT, CMD_FROM_SCRIPT);
+            aiUpdateInterface->aiAttackObject(targetObject, NO_MAX_SHOTS_LIMIT, CMD_FROM_SCRIPT);
             return;
         }
         case EndTriggerOrderKind::stop:

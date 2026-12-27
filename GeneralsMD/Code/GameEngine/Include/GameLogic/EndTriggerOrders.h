@@ -33,9 +33,11 @@ class Object;
 // frame. Nothing waits from one frame to the next, so the orders are neither saved nor in the logic CRC; once given
 // they live in the objects' AI state, which is.
 //
-// Giving one is what EA's scripts do (ScriptActions: NAMED_ATTACK_NAMED, NAMED_STOP, MOVE_NAMED_UNIT_TO) with
-// CMD_FROM_SCRIPT. An order whose object (or target) no longer resolves, is dead or DESTROYED, or whose object has no
-// AI, does nothing; so does an attack of the object itself and a move to no position.
+// Giving one is what EA's scripts do (ScriptActions: NAMED_STOP, MOVE_NAMED_UNIT_TO) with CMD_FROM_SCRIPT; the
+// attack is the player's right click (aiAttackObject, not forced): only a target the player could order the object to
+// attack, an enemy its weapons can hit. An order whose object (or target) no longer resolves, is dead or DESTROYED,
+// whose object is inside a transport, a building or a tunnel (a player cannot select it there) or has no AI, does
+// nothing; so does an attack of the object itself, of an ally or of a neutral, and a move to no position.
 class EndTriggerOrders {
   public:
     void add(const EndTriggerOrder& endTriggerOrder);
