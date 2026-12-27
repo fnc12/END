@@ -1,0 +1,9 @@
+{
+  "comment": "run-player-calls-test-macos.sh (END-CORRIDORS, C9): Tournament Desert with three slots: a human of USA without a start position or starting objects in team 1, a skirmish computer of China (easy) at start position 1 in team 2, a computer of the GLA Toxin General (hard) the map drives at start position 2 in team 1; slot 4 stays empty; victory by the map's triggers (the human owning nothing is not defeated). Test data.",
+  "slots": [
+    [0, "human", 1, "FactionAmerica", 0, "", 0, "none", "1", "none"],
+    [1, "computer", 1, "FactionChina", 0, "easy", 0, "1", "2", "faction"],
+    [2, "map", 1, "FactionGLAToxinGeneral", 0, "hard", 0, "2", "1", "faction"]
+  ],
+  "rules": [["victory", "triggers"]]
+}

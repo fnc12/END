@@ -20,6 +20,10 @@ namespace etg {
                 return objectTypeHelp;
             case ValueType::position:
                 return positionHelp;
+            case ValueType::side:
+                return sideHelp;
+            case ValueType::difficulty:
+                return difficultyHelp;
             default:
                 return "";
         }

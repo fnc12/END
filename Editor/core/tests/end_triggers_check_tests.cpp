@@ -5,9 +5,11 @@
 // ObjectStatus, DeathType) with their "?" help.
 #include "end_triggers_fixtures.h"
 
+#include "end_map/slot_rule_values.h"
 #include "end_triggers/arithmetic.h"
 #include "end_triggers/checker.h"
 #include "end_triggers/death_type_names.h"
+#include "end_triggers/difficulty_names.h"
 #include "end_triggers/expression_helpers.h"
 #include "end_triggers/kind_of_names.h"
 #include "end_triggers/object_status_names.h"
@@ -598,6 +600,12 @@ TEST_CASE("end triggers: the function table", "[end_triggers]") {
                                             "object.attack",
                                             "object.stop",
                                             "object.move_to",
+
+                                            "side",
+                                            "player.side",
+                                            "difficulty",
+                                            "player.difficulty",
+                                            "player.are_allies",
                                             "object.attack_move_to",
                                             "object.attack_move_path"});
     const PredefinedVariableEntry* deposit = functionTable.findPredefinedVariable("DepositAmount");
@@ -639,7 +647,10 @@ TEST_CASE("end triggers: the function table", "[end_triggers]") {
                                        "kind_of",
                                        "object_status",
                                        "death_type",
-                                       "radar_event_type"}) {
+                                       "radar_event_type",
+                                       "position",
+                                       "side",
+                                       "difficulty"}) {
         const auto valueType = valueTypeFromName(name);
         REQUIRE(valueType);
         CHECK(valueTypeName(*valueType) == name);
@@ -799,10 +810,19 @@ TEST_CASE("end triggers: the engine's names and the \"?\" help of the engine ter
     CHECK(radarEventTypeNames.front() == "CONSTRUCTION");
     CHECK(radarEventTypeNames.at(3) == "INFORMATION");
     CHECK(radarEventTypeNames.back() == "FAKE");
+    CHECK(difficultyNames.size() == 3);  // GameDifficulty without DIFFICULTY_COUNT
+    CHECK(difficultyNames.front() == "easy");
+    CHECK(difficultyNames.at(1) == "medium");  // DIFFICULTY_NORMAL
+    CHECK(difficultyNames.back() == "hard");
+    // The same words as a map's slot rules (difficulty = easy, medium, hard).
+    CHECK(difficultyNames == std::array<std::string_view, 3>{end_map::SlotRuleValues::easyDifficulty,
+                                                             end_map::SlotRuleValues::mediumDifficulty,
+                                                             end_map::SlotRuleValues::hardDifficulty});
     for (const auto& names: {std::span<const std::string_view>(kindOfNames),
                              std::span<const std::string_view>(objectStatusNames),
                              std::span<const std::string_view>(deathTypeNames),
-                             std::span<const std::string_view>(radarEventTypeNames)}) {
+                             std::span<const std::string_view>(radarEventTypeNames),
+                             std::span<const std::string_view>(difficultyNames)}) {
         const std::set<std::string_view> unique(names.begin(), names.end());
         CHECK(unique.size() == names.size());
     }
@@ -857,6 +877,13 @@ TEST_CASE("end triggers: the engine's names and the \"?\" help of the engine ter
                                                  "object.attack",
                                                  "object.stop",
                                                  "object.move_to",
+
+                                                 // The calls about a player (END-CORRIDORS, C9).
+                                                 "side",
+                                                 "player.side",
+                                                 "difficulty",
+                                                 "player.difficulty",
+                                                 "player.are_allies",
                                                  // The attack-move orders (END-CORRIDORS, C11).
                                                  "object.attack_move_to",
                                                  "object.attack_move_path"};
@@ -936,6 +963,102 @@ TEST_CASE("end triggers: the engine's names and the \"?\" help of the engine ter
         INFO(order);
         CHECK(help(order).find("end of the trigger pass") != std::string_view::npos);
         CHECK(help(order).find("inside a transport, a building or a tunnel") != std::string_view::npos);
+    }
+    CHECK(help("side").find("Player::getSide") != std::string_view::npos);
+    CHECK(help("side").find("BaseSide") != std::string_view::npos);
+    CHECK(help("player.side") == help("side"));
+    CHECK(valueTypeHelp(ValueType::side) == help("side"));
+    CHECK(help("difficulty").find("GameDifficulty") != std::string_view::npos);
+    CHECK(help("difficulty").find("Player::getPlayerDifficulty") != std::string_view::npos);
+    CHECK(help("difficulty").find("controller = map") != std::string_view::npos);
+    CHECK(help("player.difficulty") == help("difficulty"));
+    CHECK(valueTypeHelp(ValueType::difficulty) == help("difficulty"));
+    CHECK(help("player.are_allies").find("Player::getRelationship") != std::string_view::npos);
+    CHECK(help("player.are_allies").find("VictoryConditions") != std::string_view::npos);
+    CHECK(help("player.are_allies").find("his own ally") != std::string_view::npos);
+}
+
+TEST_CASE("end triggers: the calls about a player: side, difficulty, allies", "[end_triggers]") {
+    // A game whose playable factions have the sides America, China and GLA.
+    class SideNames : public MapNames {
+      public:
+        bool hasSide(std::string_view name) const override {
+            return name == "America" || name == "China" || name == "GLA";
+        }
+    };
+
+    const SideNames sideNames;
+    CheckOptions sideOptions;
+    sideOptions.mapNames = &sideNames;
+    SECTION("a player's side and difficulty compare with named ones, two players may be allies") {
+        expectClean(set("",
+                        "    object.did_die()\n",
+                        "    player.side(object.controlling_player(event.object())) == side(\"America\")\n"
+                        "    player.difficulty(start_player(2)) != difficulty(\"hard\")\n"
+                        "    player.are_allies(player(1), object.controlling_player(event.object()))\n"
+                        "    player.side(player(1)) != player.side(player(2))\n",
+                        "    if player.difficulty(player(3)) == difficulty(\"easy\") {\n"
+                        "      message.all(\"easy\")\n"
+                        "    }\n"),
+                    sideOptions);
+    }
+    SECTION("side takes a side of the game's factions, written exactly; \"\" is none") {
+        expectOne(action("if player.side(player(1)) == side(\"Atlantis\") {\n    }"),
+                  ErrorKind::unknownName,
+                  actionLine,
+                  39,
+                  sideOptions);
+        expectKind(action("if player.side(player(1)) == side(\"america\") {\n    }"),
+                   ErrorKind::unknownName,
+                   sideOptions);
+        expectKind(action("if player.side(player(1)) == side(\"USA\") {\n    }"), ErrorKind::unknownName, sideOptions);
+        expectKind(action("if player.side(player(1)) == side(\"\") {\n    }"), ErrorKind::unknownName);
+    }
+    SECTION("without the game's factions every side name is accepted") {
+        expectClean(action("if player.side(player(1)) == side(\"Atlantis\") {\n    }"));
+    }
+    SECTION("difficulty takes the names of the slot rules, written exactly in lower case") {
+        expectClean(action("if player.difficulty(player(1)) == difficulty(\"medium\") {\n    }"));
+        expectOne(action("if player.difficulty(player(1)) == difficulty(\"NORMAL\") {\n    }"),
+                  ErrorKind::unknownName,
+                  actionLine,
+                  51);
+        expectKind(action("if player.difficulty(player(1)) == difficulty(\"normal\") {\n    }"),
+                   ErrorKind::unknownName);
+        expectKind(action("if player.difficulty(player(1)) == difficulty(\"EASY\") {\n    }"), ErrorKind::unknownName);
+        expectKind(action("if player.difficulty(player(1)) == difficulty(\"Hard\") {\n    }"), ErrorKind::unknownName);
+        expectKind(action("if player.difficulty(player(1)) == difficulty(\"DIFFICULTY_EASY\") {\n    }"),
+                   ErrorKind::unknownName);
+    }
+    SECTION("the names are written in quotes") {
+        expectKind(action("if player.side(player(1)) == side(label(\"MAP:Side\")) {\n    }"), ErrorKind::notConstant);
+        expectKind(action("if player.difficulty(player(1)) == difficulty(label(\"MAP:Hard\")) {\n    }"),
+                   ErrorKind::notConstant);
+    }
+    SECTION("a side, a difficulty and a player are different types, with no ordering") {
+        expectOne(action("if side(\"America\") == difficulty(\"easy\") {\n    }"),
+                  ErrorKind::typeMismatch,
+                  actionLine,
+                  8);
+        expectKind(action("if player.side(player(1)) == player(1) {\n    }"), ErrorKind::typeMismatch);
+        expectKind(action("if player.difficulty(player(1)) < difficulty(\"hard\") {\n    }"), ErrorKind::typeMismatch);
+        expectKind(action("if player.side(player(1)) {\n    }"), ErrorKind::typeMismatch);
+        expectKind(action("set X = player.difficulty(player(1))"), ErrorKind::typeMismatch);
+    }
+    SECTION("the calls take players") {
+        expectKind(set("", "    object.did_die()\n", "    player.side(event.object()) == side(\"GLA\")\n", ""),
+                   ErrorKind::typeMismatch);
+        expectKind(action("if player.are_allies(player(1), 2) {\n    }"), ErrorKind::typeMismatch);
+        expectKind(action("if player.are_allies(player(1)) {\n    }"), ErrorKind::wrongArgumentCount);
+    }
+    SECTION("they are values, not action lines") {
+        expectOne(action("player.are_allies(player(1), player(2))"), ErrorKind::wrongKind, actionLine, 5);
+    }
+    SECTION("side and difficulty are no variable types") {
+        expectKind(formatTwo(set("variable side Mine = side(\"America\")\n\n", "    map.init()\n", "", "")),
+                   ErrorKind::notAVariableType);
+        expectKind(formatTwo(set("variable difficulty Level = difficulty(\"hard\")\n\n", "    map.init()\n", "", "")),
+                   ErrorKind::notAVariableType);
     }
 }
 

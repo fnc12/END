@@ -14,7 +14,8 @@ namespace etg {
     // 5: object variables; no_object() (the constant 0) and object_named, called when it runs, never linked;
     // position variables, no_position(), waypoint (linked), object.position and distance (computed by the library);
     // object.create, a call that may stand as an action line (its result is dropped); the action player.defeat;
-    // the orders object.attack, object.stop and object.move_to; the attack-move orders object.attack_move_to and
+    // the orders object.attack, object.stop and object.move_to; the side and difficulty values: side and difficulty
+    // (linked), player.side, player.difficulty and player.are_allies; the attack-move orders object.attack_move_to and
     // object.attack_move_path.
     inline constexpr std::uint32_t virtualMachineVersion = 5;
 

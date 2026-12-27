@@ -1,6 +1,7 @@
 #include "check_pass.h"
 
 #include "end_triggers/death_type_names.h"
+#include "end_triggers/difficulty_names.h"
 #include "end_triggers/format_version.h"
 #include "end_triggers/keywords.h"
 #include "end_triggers/kind_of_names.h"
@@ -516,6 +517,16 @@ namespace etg {
             case NameKind::waypointName:
                 if (name.empty() || !this->mapNames.hasWaypointName(name)) {
                     this->report(ErrorKind::unknownName, argumentSourceSpan, "no waypoint " + quote(name));
+                }
+                break;
+            case NameKind::side:
+                if (name.empty() || !this->mapNames.hasSide(name)) {
+                    this->report(ErrorKind::unknownName, argumentSourceSpan, "no side " + quote(name));
+                }
+                break;
+            case NameKind::difficulty:
+                if (std::find(difficultyNames.begin(), difficultyNames.end(), name) == difficultyNames.end()) {
+                    this->report(ErrorKind::unknownName, argumentSourceSpan, "no difficulty " + quote(name));
                 }
                 break;
             case NameKind::none:
