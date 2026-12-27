@@ -8,6 +8,8 @@
 #include "storage.h"
 
 #include "end_triggers/error.h"
+#include "end_triggers/function_entry.h"
+#include "end_triggers/function_kind.h"
 
 #include <vector>
 
@@ -36,6 +38,10 @@ namespace end_editor {
         void publishFunctions() const;
 
       private:
+        // One row of the function table's pickers: the entry as this kind (a call usable as an action is published
+        // as a call and as an action).
+        void publishFunction(const etg::FunctionEntry& functionEntry, etg::FunctionKind functionKind) const;
+
         Storage& storage;
         const etg::FunctionTable& functionTable;
     };
