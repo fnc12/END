@@ -95,6 +95,32 @@ add_executable(z_engine_tests
     command_line_parser_tests.cpp
 )
 
+# The FreeType text of macOS, Linux and the mobile ports against what GDI draws on Windows (data/gdi-fonts).
+if(UNIX)
+    target_sources(z_engine_tests PRIVATE
+        FontconfigTestConfiguration.cpp
+        FreetypeFace.cpp
+        GdiFontReference.cpp
+        StbImageImplementation.cpp
+        fontconfig_family_lookup_tests.cpp
+        gdi_coverage_curve_tests.cpp
+        gdi_style_font_rasterizer_tests.cpp
+        sfnt_table_reader_tests.cpp
+        true_type_gasp_table_tests.cpp
+        true_type_vdmx_table_tests.cpp
+    )
+    target_compile_definitions(z_engine_tests PRIVATE
+        END_TEST_DATA_DIRECTORY="${CMAKE_CURRENT_SOURCE_DIR}/data"
+        END_REPOSITORY_FONTS_DIRECTORY="${CMAKE_SOURCE_DIR}/assets/fonts"
+    )
+    if(DEFINED VCPKG_INSTALLED_DIR AND DEFINED VCPKG_TARGET_TRIPLET)
+        target_compile_definitions(z_engine_tests PRIVATE
+            END_TEST_FONTCONFIG_FILE="${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/etc/fonts/fonts.conf"
+        )
+    endif()
+    target_link_libraries(z_engine_tests PRIVATE stb)
+endif()
+
 target_link_libraries(z_engine_tests PRIVATE
     core_profile_legacy
     d3dx8
