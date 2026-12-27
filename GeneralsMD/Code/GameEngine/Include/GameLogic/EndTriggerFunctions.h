@@ -163,8 +163,8 @@ class EndTriggerFunctions : public etg::EngineFunctions {
     std::int32_t createObject(const etg::Program& program, std::span<const std::int32_t> arguments);
 
     // The game side of a made object, as for one built: a unit is created for the player, a structure is
-    // completed (its power, the AI and the scripts told) and counted as built without money spent, then the
-    // create modules' onBuildComplete.
+    // completed (its power, the AI and the scripts told) and counted as built free (StructureCompletionScore::builtFree),
+    // then the create modules' onBuildComplete.
     void completeCreatedObject(Player& owningPlayer, Object& createdObject) const;
 
     // The player of a player value (a player index), null when there is none.

@@ -30,7 +30,7 @@
 #include "Common/ObjectStatusTypes.h"
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
-#include "Common/ScoreKeeper.h"
+#include "Common/StructureCompletionScore.h"
 #include "Common/Radar.h"
 #include "Common/Team.h"
 #include "Common/ThingFactory.h"
@@ -667,11 +667,9 @@ void EndTriggerFunctions::completeCreatedObject(Player& owningPlayer, Object& cr
     if (createdObject.isKindOf(KINDOF_STRUCTURE)) {
         owningPlayer.onStructureCreated(nullptr, &createdObject);
         // Complete, as a dozer completes a building: its construction status cleared, then the player's completion
-        // (its power, the pathfinding footprint, the AI and the scripts told). The completion is a rebuild for the
-        // score, which counts neither the building nor its cost there: the building is counted here, and it was free.
+        // (its power, the pathfinding footprint, the AI and the scripts told, counted as built), free: no money spent.
         createdObject.clearStatus(MAKE_OBJECT_STATUS_MASK(OBJECT_STATUS_UNDER_CONSTRUCTION));
-        owningPlayer.onStructureConstructionComplete(nullptr, &createdObject, true);
-        owningPlayer.getScoreKeeper()->addObjectBuilt(&createdObject);
+        owningPlayer.onStructureConstructionComplete(nullptr, createdObject, StructureCompletionScore::builtFree);
     } else {
         // Counts it as built and tells the scripts and the AI (a unit made by no factory, like the starting units).
         owningPlayer.onUnitCreated(nullptr, &createdObject);
