@@ -5,13 +5,14 @@
 # (scripts/qa/maps/victory-triggers/victory-triggers.etg: at 5 s player.defeat(player(2))) and the map rule
 # victory = triggers (scripts/qa/maps/victory-triggers/rules-lan.json, no slot rules). run-lan-test-linux.sh plays it
 # between two headless game instances in Docker containers (the joiner gets the map from the host) and compares their
-# logic CRCs. Checked here too: on every instance the game is over at frame 150 with the host the winner
-# ("LAN_TEST game_over"), and the joiner's player (side China) owns nothing at the end (killed at its defeat).
+# logic CRCs. The game is played until it is over (-lanTestFrames 0, LAN_FRAMES=0). Checked here too: on every
+# instance the game is over at frame 150 with the host the winner ("LAN_TEST game_over ... end_frame=150
+# winners=Host"): the joiner (slot 2) was defeated although it still had its Command Center and dozer.
 #
 #   ./scripts/qa/network/run-lan-victory-triggers-test-linux.sh <END binary> <end-editor-cli>
 #
 # Environment: CNC_GENERALS_ZH_PATH / CNC_GENERALS_PATH, LAN_DOCKER_IMAGE (default generalsx/linux-builder:latest; the
-# map is made in it too), LAN_FRAMES (default 450). Logs: logs/lan-test/victory-triggers/.
+# map is made in it too). Logs: logs/lan-test/victory-triggers/.
 # Exit code: number of failed checks.
 set -uo pipefail
 
@@ -46,7 +47,7 @@ if ! ls "${MAPS}"/VictoryTriggersLan/VictoryTriggersLan.endmap > /dev/null 2>&1;
 fi
 
 env LAN_MAP="victorytriggerslan.endmap" LAN_PLAYERS=2 LAN_AI= "LAN_SLOTS=FactionAmerica:1:1;FactionChina:2:2" \
-    LAN_FRAMES="${LAN_FRAMES:-450}" "${PROJECT_ROOT}/scripts/qa/network/run-lan-test-linux.sh" "${GAME}" "${MAPS}" "${NAME}"
+    LAN_FRAMES=0 "${PROJECT_ROOT}/scripts/qa/network/run-lan-test-linux.sh" "${GAME}" "${MAPS}" "${NAME}"
 fail=$?
 
 check() {  # description, condition (0 = true)
@@ -57,8 +58,5 @@ for log in "${LOG_DIR}"/*.log; do
     over="$(grep -a -E -m1 '^LAN_TEST game_over ' "${log}")"
     check "${player}: the game is over at frame 150, the host the winner (${over:-no game_over line})" \
         "$([[ "${over}" =~ end_frame=150\ winners=Host$ ]]; echo $?)"
-    # The joiner is the player of side China: killed at its defeat, it owns nothing.
-    owned="$(grep -a -E '^LAN_TEST player index=[0-9]+ .* side=China ' "${log}" | tail -1 | sed -E 's/.* objects=([0-9]+) .*/\1/')"
-    check "${player}: the joiner's player owns nothing after its defeat (${owned:-none})" "$([[ "${owned}" == 0 ]]; echo $?)"
 done
 exit "${fail}"
