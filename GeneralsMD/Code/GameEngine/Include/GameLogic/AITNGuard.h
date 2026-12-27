@@ -48,199 +48,213 @@
 
 // DEFINES ////////////////////////////////////////////////////////////////////
 // TYPE DEFINES ///////////////////////////////////////////////////////////////
-enum
-{
-	// prevent collisions with other states that we might use, (namely AI_IDLE)
-	AI_TN_GUARD_INNER = 5000,					///< Attack anything within this area till death
-	AI_TN_GUARD_IDLE,									///< Wait till something shows up to attack.
-	AI_TN_GUARD_OUTER,									///< Attack anything within this area that has been aggressive, until the timer expires
-	AI_TN_GUARD_RETURN,								///< Restore to a position within the inner circle
-	AI_TN_GUARD_GET_CRATE,							///< Pick up a crate from an enemy we killed.
-	AI_TN_GUARD_ATTACK_AGGRESSOR,			///< Attack something that attacked me (that I can attack)
+enum {
+    // prevent collisions with other states that we might use, (namely AI_IDLE)
+    AI_TN_GUARD_INNER = 5000,  ///< Attack anything within this area till death
+    AI_TN_GUARD_IDLE,  ///< Wait till something shows up to attack.
+    AI_TN_GUARD_OUTER,  ///< Attack anything within this area that has been aggressive, until the timer expires
+    AI_TN_GUARD_RETURN,  ///< Restore to a position within the inner circle
+    AI_TN_GUARD_GET_CRATE,  ///< Pick up a crate from an enemy we killed.
+    AI_TN_GUARD_ATTACK_AGGRESSOR,  ///< Attack something that attacked me (that I can attack)
 };
 
 //--------------------------------------------------------------------------------------
-class TunnelNetworkExitConditions : public AttackExitConditionsInterface
-{
-public:
+class TunnelNetworkExitConditions : public AttackExitConditionsInterface {
+  public:
+    UnsignedInt m_attackGiveUpFrame;  // frame at which we give up (if using)
 
-	UnsignedInt			m_attackGiveUpFrame;		// frame at which we give up (if using)
+    TunnelNetworkExitConditions() : m_attackGiveUpFrame(0) {}
 
-	TunnelNetworkExitConditions() : m_attackGiveUpFrame(0)
-	{
-	}
-
-	virtual Bool shouldExit(const StateMachine* machine) const override;
+    virtual Bool shouldExit(const StateMachine* machine) const override;
 };
-
 
 // FORWARD DECLARATIONS ///////////////////////////////////////////////////////
 
 //--------------------------------------------------------------------------------------
-class AITNGuardMachine : public StateMachine
-{
-	MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE( AITNGuardMachine, "AITNGuardMachinePool" );
+class AITNGuardMachine : public StateMachine {
+    MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(AITNGuardMachine, "AITNGuardMachinePool");
 
-private:
-	Coord3D									m_positionToGuard;
-	ObjectID								m_nemesisToAttack;
-	GuardMode								m_guardMode;
+  private:
+    Coord3D m_positionToGuard;
+    ObjectID m_nemesisToAttack;
+    GuardMode m_guardMode;
 
-protected:
-	// snapshot interface
-	virtual void crc( Xfer *xfer ) override;
-	virtual void xfer( Xfer *xfer ) override;
-	virtual void loadPostProcess() override;
+  protected:
+    // snapshot interface
+    virtual void crc(Xfer* xfer) override;
+    virtual void xfer(Xfer* xfer) override;
+    virtual void loadPostProcess() override;
 
-public:
-	/**
+  public:
+    /**
 	 * The implementation of this constructor defines the states
 	 * used by this machine.
 	 */
-	AITNGuardMachine( Object *owner );
+    AITNGuardMachine(Object* owner);
 
-	const Coord3D *getPositionToGuard() const { return &m_positionToGuard; }
-	void setTargetPositionToGuard( const Coord3D *pos) { m_positionToGuard = *pos; }
+    const Coord3D* getPositionToGuard() const {
+        return &m_positionToGuard;
+    }
+    void setTargetPositionToGuard(const Coord3D* pos) {
+        m_positionToGuard = *pos;
+    }
 
-	void setNemesisID(ObjectID id) { m_nemesisToAttack = id; }
-	ObjectID getNemesisID() const { return m_nemesisToAttack; }
+    void setNemesisID(ObjectID id) {
+        m_nemesisToAttack = id;
+    }
+    ObjectID getNemesisID() const {
+        return m_nemesisToAttack;
+    }
 
-	GuardMode getGuardMode() const { return m_guardMode; }
-	void setGuardMode(GuardMode guardMode) { m_guardMode = guardMode; }
+    GuardMode getGuardMode() const {
+        return m_guardMode;
+    }
+    void setGuardMode(GuardMode guardMode) {
+        m_guardMode = guardMode;
+    }
 
-	Bool lookForInnerTarget();
+    Bool lookForInnerTarget();
 
-	static Real getStdGuardRange(const Object* obj);
+    static Real getStdGuardRange(const Object* obj);
 };
 
 //--------------------------------------------------------------------------------------
-class AITNGuardInnerState : public State
-{
-	MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(AITNGuardInnerState, "AITNGuardInnerState")
-public:
-	AITNGuardInnerState( StateMachine *machine ) : State( machine, "AITNGuardInner" )
-	{
-		m_attackState = nullptr;
-	}
-	virtual StateReturnType onEnter() override;
-	virtual StateReturnType update() override;
-	virtual void onExit( StateExitType status ) override;
-protected:
-	// snapshot interface
-	virtual void crc( Xfer *xfer ) override;
-	virtual void xfer( Xfer *xfer ) override;
-	virtual void loadPostProcess() override;
-private:
-	AITNGuardMachine* getGuardMachine() { return (AITNGuardMachine*)getMachine(); }
+class AITNGuardInnerState : public State {
+    MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(AITNGuardInnerState, "AITNGuardInnerState")
+  public:
+    AITNGuardInnerState(StateMachine* machine) : State(machine, "AITNGuardInner") {
+        m_attackState = nullptr;
+    }
+    virtual StateReturnType onEnter() override;
+    virtual StateReturnType update() override;
+    virtual void onExit(StateExitType status) override;
 
-	TunnelNetworkExitConditions m_exitConditions;
-	Bool			m_scanForEnemy;
-	AIAttackState *m_attackState;
+  protected:
+    // snapshot interface
+    virtual void crc(Xfer* xfer) override;
+    virtual void xfer(Xfer* xfer) override;
+    virtual void loadPostProcess() override;
+
+  private:
+    AITNGuardMachine* getGuardMachine() {
+        return (AITNGuardMachine*)getMachine();
+    }
+
+    TunnelNetworkExitConditions m_exitConditions;
+    Bool m_scanForEnemy;
+    AIAttackState* m_attackState;
 };
 
 //--------------------------------------------------------------------------------------
-class AITNGuardIdleState : public State
-{
-	MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(AITNGuardIdleState, "AITNGuardIdleState")
-public:
-	AITNGuardIdleState( StateMachine *machine ) : State( machine, "AITNGuardIdleState" ) { }
-	virtual StateReturnType onEnter() override;
-	virtual StateReturnType update() override;
-	virtual void onExit( StateExitType status ) override;
-protected:
-	// snapshot interface
-	virtual void crc( Xfer *xfer ) override;
-	virtual void xfer( Xfer *xfer ) override;
-	virtual void loadPostProcess() override;
-private:
-	AITNGuardMachine* getGuardMachine() { return (AITNGuardMachine*)getMachine(); }
+class AITNGuardIdleState : public State {
+    MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(AITNGuardIdleState, "AITNGuardIdleState")
+  public:
+    AITNGuardIdleState(StateMachine* machine) : State(machine, "AITNGuardIdleState") {}
+    virtual StateReturnType onEnter() override;
+    virtual StateReturnType update() override;
+    virtual void onExit(StateExitType status) override;
 
-	UnsignedInt m_nextEnemyScanTime;
-	Coord3D			m_guardeePos;						///< Where the object we are guarding was last.
+  protected:
+    // snapshot interface
+    virtual void crc(Xfer* xfer) override;
+    virtual void xfer(Xfer* xfer) override;
+    virtual void loadPostProcess() override;
+
+  private:
+    AITNGuardMachine* getGuardMachine() {
+        return (AITNGuardMachine*)getMachine();
+    }
+
+    UnsignedInt m_nextEnemyScanTime;
+    Coord3D m_guardeePos;  ///< Where the object we are guarding was last.
 };
 EMPTY_DTOR(AITNGuardIdleState)
 
 //--------------------------------------------------------------------------------------
-class AITNGuardOuterState : public State
-{
-	MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(AITNGuardOuterState, "AITNGuardOuterState")
-public:
-	AITNGuardOuterState( StateMachine *machine ) : State( machine, "AITNGuardOuter" )
-	{
-		m_attackState = nullptr;
-	}
-	virtual StateReturnType onEnter() override;
-	virtual StateReturnType update() override;
-	virtual void onExit( StateExitType status ) override;
-protected:
-	// snapshot interface
-	virtual void crc( Xfer *xfer ) override;
-	virtual void xfer( Xfer *xfer ) override;
-	virtual void loadPostProcess() override;
-private:
-	AITNGuardMachine* getGuardMachine() { return (AITNGuardMachine*)getMachine(); }
+class AITNGuardOuterState : public State {
+    MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(AITNGuardOuterState, "AITNGuardOuterState")
+  public:
+    AITNGuardOuterState(StateMachine* machine) : State(machine, "AITNGuardOuter") {
+        m_attackState = nullptr;
+    }
+    virtual StateReturnType onEnter() override;
+    virtual StateReturnType update() override;
+    virtual void onExit(StateExitType status) override;
 
-	TunnelNetworkExitConditions m_exitConditions;
-	AIAttackState *m_attackState;
+  protected:
+    // snapshot interface
+    virtual void crc(Xfer* xfer) override;
+    virtual void xfer(Xfer* xfer) override;
+    virtual void loadPostProcess() override;
+
+  private:
+    AITNGuardMachine* getGuardMachine() {
+        return (AITNGuardMachine*)getMachine();
+    }
+
+    TunnelNetworkExitConditions m_exitConditions;
+    AIAttackState* m_attackState;
 };
 
 //--------------------------------------------------------------------------------------
-class AITNGuardReturnState : public AIEnterState
-{
-	MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(AITNGuardReturnState, "AITNGuardReturnState")
-private:
-	AITNGuardMachine* getGuardMachine() { return (AITNGuardMachine*)getMachine(); }
-public:
-	AITNGuardReturnState( StateMachine *machine ) : AIEnterState(machine )
-	{
-		m_nextReturnScanTime = 0;
-	}
-	virtual StateReturnType onEnter() override;
-	virtual StateReturnType update() override;
-	virtual void onExit( StateExitType status ) override;
+class AITNGuardReturnState : public AIEnterState {
+    MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(AITNGuardReturnState, "AITNGuardReturnState")
+  private:
+    AITNGuardMachine* getGuardMachine() {
+        return (AITNGuardMachine*)getMachine();
+    }
 
-protected:
-	UnsignedInt m_nextReturnScanTime;
+  public:
+    AITNGuardReturnState(StateMachine* machine) : AIEnterState(machine) {
+        m_nextReturnScanTime = 0;
+    }
+    virtual StateReturnType onEnter() override;
+    virtual StateReturnType update() override;
+    virtual void onExit(StateExitType status) override;
 
-protected:
-	// snapshot interface
-	virtual void crc( Xfer *xfer ) override;
-	virtual void xfer( Xfer *xfer ) override;
-	virtual void loadPostProcess() override;
+  protected:
+    UnsignedInt m_nextReturnScanTime;
+
+  protected:
+    // snapshot interface
+    virtual void crc(Xfer* xfer) override;
+    virtual void xfer(Xfer* xfer) override;
+    virtual void loadPostProcess() override;
 };
 EMPTY_DTOR(AITNGuardReturnState)
 
-
 //--------------------------------------------------------------------------------------
-class AITNGuardPickUpCrateState : public AIPickUpCrateState
-{
-	MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(AITNGuardPickUpCrateState, "AITNGuardPickUpCrateState")
-public:
-	AITNGuardPickUpCrateState( StateMachine *machine );
-	virtual StateReturnType onEnter() override;
-	virtual StateReturnType update() override;
-	virtual void onExit( StateExitType status ) override;
+class AITNGuardPickUpCrateState : public AIPickUpCrateState {
+    MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(AITNGuardPickUpCrateState, "AITNGuardPickUpCrateState")
+  public:
+    AITNGuardPickUpCrateState(StateMachine* machine);
+    virtual StateReturnType onEnter() override;
+    virtual StateReturnType update() override;
+    virtual void onExit(StateExitType status) override;
 };
 EMPTY_DTOR(AITNGuardPickUpCrateState)
 
 //--------------------------------------------------------------------------------------
-class AITNGuardAttackAggressorState : public State
-{
-	MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(AITNGuardAttackAggressorState, "AITNGuardAttackAggressorState")
-public:
-	AITNGuardAttackAggressorState( StateMachine *machine );
-	virtual StateReturnType onEnter() override;
-	virtual StateReturnType update() override;
-	virtual void onExit( StateExitType status ) override;
-protected:
-	// snapshot interface
-	virtual void crc( Xfer *xfer ) override;
-	virtual void xfer( Xfer *xfer ) override;
-	virtual void loadPostProcess() override;
-private:
-	AITNGuardMachine* getGuardMachine() { return (AITNGuardMachine*)getMachine(); }
-	TunnelNetworkExitConditions m_exitConditions;
-	AIAttackState *m_attackState;
+class AITNGuardAttackAggressorState : public State {
+    MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(AITNGuardAttackAggressorState, "AITNGuardAttackAggressorState")
+  public:
+    AITNGuardAttackAggressorState(StateMachine* machine);
+    virtual StateReturnType onEnter() override;
+    virtual StateReturnType update() override;
+    virtual void onExit(StateExitType status) override;
+
+  protected:
+    // snapshot interface
+    virtual void crc(Xfer* xfer) override;
+    virtual void xfer(Xfer* xfer) override;
+    virtual void loadPostProcess() override;
+
+  private:
+    AITNGuardMachine* getGuardMachine() {
+        return (AITNGuardMachine*)getMachine();
+    }
+    TunnelNetworkExitConditions m_exitConditions;
+    AIAttackState* m_attackState;
 };
 
 //--------------------------------------------------------------------------------------
