@@ -677,7 +677,8 @@ namespace etg {
                           "Object",
                           "Order an attack",
                           "{0} attacks {1}",
-                          "A forced attack of the target, as EA's NAMED_ATTACK_NAMED; nothing when either is gone.",
+                          "An attack of an enemy, as a player's right click; nothing for an ally, a neutral or one "
+                          "that is gone.",
                           attackParameters),
                    objectAttackHelp),
             helped(action("object.stop",
