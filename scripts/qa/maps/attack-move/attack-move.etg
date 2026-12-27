@@ -1,0 +1,145 @@
+etg 2
+
+category "Test"
+
+variable object Squad1 = no_object()
+variable object Squad2 = no_object()
+variable object Squad3 = no_object()
+variable object PathEnemy = no_object()
+variable object Tank = no_object()
+variable object LineEnemy = no_object()
+variable object Follower = no_object()
+variable object Marker = no_object()
+variable object Idle = no_object()
+variable integer Seconds = 0
+variable integer PathEnemyHitBySquad = 0
+variable integer PathEnemyDied = 0
+variable integer PathEnemyDiedAt = 0
+variable integer SquadPassedBend = 0
+variable integer SquadPassedBendAt = 0
+variable integer SquadAlive = 0
+variable integer SquadAtEnd = 0
+variable integer LineEnemyHitByTank = 0
+variable integer LineEnemyDied = 0
+variable integer TankAtGoal = 0
+variable integer FollowerAtMarker = 0
+variable integer IdleStayed = 0
+
+trigger "Give the orders" category "Test" {
+  // Test data for scripts/qa/maps/run-attack-move-test-macos.sh (END-CORRIDORS C11): a squad of three Rangers
+  // attack-moves along the linked path PathStart -> PathBend -> PathEnd past an enemy Ranger, a Crusader attack-moves
+  // to TankGoal past an enemy Humvee, a Ranger attack-moves to where another unit stands, and orders that do nothing.
+  events {
+    map.init()
+  }
+  actions {
+    set Squad1 = object.create(object_type("AmericaInfantryRanger"), player(1), waypoint("SquadSpot1"))
+    set Squad2 = object.create(object_type("AmericaInfantryRanger"), player(1), waypoint("SquadSpot2"))
+    set Squad3 = object.create(object_type("AmericaInfantryRanger"), player(1), waypoint("SquadSpot3"))
+    set PathEnemy = object.create(object_type("AmericaInfantryRanger"), player(2), waypoint("PathEnemySpot"))
+    set Tank = object.create(object_type("AmericaTankCrusader"), player(1), waypoint("TankSpot"))
+    set LineEnemy = object.create(object_type("AmericaVehicleHumvee"), player(2), waypoint("LineEnemySpot"))
+    set Follower = object.create(object_type("AmericaInfantryRanger"), player(1), waypoint("FollowerSpot"))
+    set Marker = object.create(object_type("AmericaVehicleHumvee"), player(1), waypoint("MarkerSpot"))
+    set Idle = object.create(object_type("AmericaInfantryRanger"), player(1), waypoint("IdleSpot"))
+    object.attack_move_path(Squad1, "PathStart")
+    object.attack_move_path(Squad2, "PathStart")
+    object.attack_move_path(Squad3, "PathStart")
+    object.attack_move_to(Tank, waypoint("TankGoal"))
+    // Any position: here the point where another object stands now.
+    object.attack_move_to(Follower, object.position(Marker))
+    object.attack_move_to(Idle, no_position())
+    object.attack_move_to(no_object(), waypoint("TankGoal"))
+    object.attack_move_path(no_object(), "PathStart")
+  }
+}
+
+trigger "Count the seconds" category "Test" {
+  events {
+    time.every(1)
+  }
+  actions {
+    set Seconds = Seconds + 1
+    if SquadPassedBend == 0 {
+      if distance(object.position(Squad1), waypoint("PathBend")) < 60 or distance(object.position(Squad2), waypoint("PathBend")) < 60 or distance(object.position(Squad3), waypoint("PathBend")) < 60 {
+        set SquadPassedBend = 1
+        set SquadPassedBendAt = Seconds
+      }
+    }
+    if Seconds == 58 {
+      set SquadAlive = 0
+      set SquadAtEnd = 0
+      if object.position(Squad1) != no_position() {
+        set SquadAlive = SquadAlive + 1
+        if distance(object.position(Squad1), waypoint("PathEnd")) < 60 {
+          set SquadAtEnd = SquadAtEnd + 1
+        }
+      }
+      if object.position(Squad2) != no_position() {
+        set SquadAlive = SquadAlive + 1
+        if distance(object.position(Squad2), waypoint("PathEnd")) < 60 {
+          set SquadAtEnd = SquadAtEnd + 1
+        }
+      }
+      if object.position(Squad3) != no_position() {
+        set SquadAlive = SquadAlive + 1
+        if distance(object.position(Squad3), waypoint("PathEnd")) < 60 {
+          set SquadAtEnd = SquadAtEnd + 1
+        }
+      }
+      if distance(object.position(Tank), waypoint("TankGoal")) >= 0 and distance(object.position(Tank), waypoint("TankGoal")) < 50 {
+        set TankAtGoal = 1
+      }
+      if distance(object.position(Follower), object.position(Marker)) >= 0 and distance(object.position(Follower), object.position(Marker)) < 60 {
+        set FollowerAtMarker = 1
+      }
+      if object.position(Idle) == waypoint("IdleSpot") {
+        set IdleStayed = 1
+      }
+    }
+  }
+}
+
+trigger "The path enemy is hit" category "Test" {
+  events {
+    object.did_take_damage()
+  }
+  conditions {
+    event.object() == PathEnemy
+    event.attacker() == Squad1 or event.attacker() == Squad2 or event.attacker() == Squad3
+  }
+  actions {
+    set PathEnemyHitBySquad = PathEnemyHitBySquad + 1
+  }
+}
+
+trigger "The line enemy is hit" category "Test" {
+  events {
+    object.did_take_damage()
+  }
+  conditions {
+    event.object() == LineEnemy
+    event.attacker() == Tank
+  }
+  actions {
+    set LineEnemyHitByTank = LineEnemyHitByTank + 1
+  }
+}
+
+trigger "An enemy died" category "Test" {
+  // Inside Object::onDie: the dying enemy gets orders it does not take.
+  events {
+    object.did_die()
+  }
+  actions {
+    if event.object() == PathEnemy {
+      set PathEnemyDied = 1
+      set PathEnemyDiedAt = Seconds
+      object.attack_move_path(PathEnemy, "PathStart")
+    }
+    if event.object() == LineEnemy {
+      set LineEnemyDied = 1
+      object.attack_move_to(LineEnemy, waypoint("TankSpot"))
+    }
+  }
+}
