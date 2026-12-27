@@ -57,6 +57,7 @@ bool TestMapCommandLineFlags::parse(std::string_view flag, CommandLineArguments&
         {"-testMapAITeam", &TestMapCommandLineFlags::parseTestMapAITeam},
         {"-testMapAttack", &TestMapCommandLineFlags::parseTestMapAttack},
         {"-testMapAttackGround", &TestMapCommandLineFlags::parseTestMapAttackGround},
+        {"-testMapGuard", &TestMapCommandLineFlags::parseTestMapGuard},
         {"-testMapShots", &TestMapCommandLineFlags::parseTestMapShots},
         {"-testMapProjectiles", &TestMapCommandLineFlags::parseTestMapProjectiles},
         {"-testMapFirstMap", &TestMapCommandLineFlags::parseTestMapFirstMap},
@@ -173,6 +174,11 @@ void TestMapCommandLineFlags::parseTestMapAttack(CommandLineArguments& arguments
 
 void TestMapCommandLineFlags::parseTestMapAttackGround(CommandLineArguments& arguments) {
     arguments.readText(this->testMapSettings.attackGround);
+}
+
+// -testMapGuard <name,x,y,frame[,mode];...> (Common/TestMap.h).
+void TestMapCommandLineFlags::parseTestMapGuard(CommandLineArguments& arguments) {
+    arguments.readText(this->testMapSettings.guard);
 }
 
 void TestMapCommandLineFlags::parseTestMapShots(CommandLineArguments& arguments) {

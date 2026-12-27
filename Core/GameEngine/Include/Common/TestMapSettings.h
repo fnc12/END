@@ -50,6 +50,7 @@ struct TestMapSettings {
     AsciiString aiTeams;  // -testMapAITeam: "1;2", one per AI slot
     AsciiString attack;  // -testMapAttack: "name,target,frame;..."
     AsciiString attackGround;  // -testMapAttackGround: "name,x,y,frame;..."
+    AsciiString guard;  // -testMapGuard: "name,x,y,frame[,mode];..."
     AsciiString shots;  // -testMapShots: "template;template"
     AsciiString projectiles;  // -testMapProjectiles: "template;template"
     AsciiString firstMap;  // -testMapFirstMap: a map played before the test map, as the shell map is

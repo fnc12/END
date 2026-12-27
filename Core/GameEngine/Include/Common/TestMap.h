@@ -112,6 +112,9 @@ class Team;
 //                                  what the cursor shows). Sent even when the cursor refuses it (the logic must refuse it too)
 //   -testMapAttackGround <name,x,y,frame;...>  the same with a force attack on the ground at x,y
 //                                  (MSG_DO_FORCE_ATTACK_GROUND, the Ctrl click): "TEST_MAP attack_ground ..."
+//   -testMapGuard <name,x,y,frame[,mode];...>  at that frame the local player orders the named object to guard the
+//                                  position x,y (the guard button, then a click on the ground: MSG_DO_GUARD_POSITION),
+//                                  mode normal (the default), without_pursuit or flying_only: "TEST_MAP guard ..."
 //   -testMapRealTime               with -headless: the frames run at the game's speed (30 a second), not as fast as
 //                                  they can, so work that runs on a wall clock timer happens as often as in a played
 //                                  game (with -frameHitchLog, the campaign stall test)
