@@ -7,7 +7,7 @@ variable integer HumanAmerica = 0
 variable integer ComputerChina = 0
 variable integer MapToxinGeneral = 0
 variable integer MapBaseSideGLA = 0
-variable integer HumanNormal = 0
+variable integer HumanMedium = 0
 variable integer ComputerEasy = 0
 variable integer MapHard = 0
 variable integer HumanMapAllies = 0
@@ -39,13 +39,13 @@ trigger "Player calls" category "Test" {
     if player.side(player(3)) == side("GLA") {
       set MapBaseSideGLA = MapBaseSideGLA + 1
     }
-    if player.difficulty(player(1)) == difficulty("NORMAL") {
-      set HumanNormal = HumanNormal + 1
+    if player.difficulty(player(1)) == difficulty("medium") {
+      set HumanMedium = HumanMedium + 1
     }
-    if player.difficulty(player(2)) == difficulty("EASY") {
+    if player.difficulty(player(2)) == difficulty("easy") {
       set ComputerEasy = ComputerEasy + 1
     }
-    if player.difficulty(player(3)) == difficulty("HARD") {
+    if player.difficulty(player(3)) == difficulty("hard") {
       set MapHard = MapHard + 1
     }
     if player.are_allies(player(1), player(3)) {
@@ -66,7 +66,7 @@ trigger "Player calls" category "Test" {
     if player(4) == object.controlling_player(no_object()) {
       set EmptySlotNoPlayer = EmptySlotNoPlayer + 1
     }
-    if player.side(player(4)) != side("America") and player.side(player(4)) != side("China") and player.difficulty(player(4)) != difficulty("EASY") and player.difficulty(player(4)) != difficulty("NORMAL") and player.difficulty(player(4)) != difficulty("HARD") {
+    if player.side(player(4)) != side("America") and player.side(player(4)) != side("China") and player.difficulty(player(4)) != difficulty("easy") and player.difficulty(player(4)) != difficulty("medium") and player.difficulty(player(4)) != difficulty("hard") {
       set EmptySlotNoSideNoDifficulty = EmptySlotNoSideNoDifficulty + 1
     }
   }

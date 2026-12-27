@@ -1370,7 +1370,7 @@ TEST_CASE("Compiler", "[compile]") {
                                                     "    if player.side(player(1)) == side(\"America\") {\n"
                                                     "      set Matches = Matches + 1\n"
                                                     "    }\n"
-                                                    "    if player.difficulty(player(2)) == difficulty(\"HARD\") {\n"
+                                                    "    if player.difficulty(player(2)) == difficulty(\"hard\") {\n"
                                                     "      set Matches = Matches + 1\n"
                                                     "    }\n"
                                                     "    if player.are_allies(player(1), player(2)) {\n"
@@ -1383,7 +1383,7 @@ TEST_CASE("Compiler", "[compile]") {
             LinkRequest{player, {LinkArgument{std::int32_t(1)}}},
             LinkRequest{side, {LinkArgument{std::string("America")}}},
             LinkRequest{player, {LinkArgument{std::int32_t(2)}}},
-            LinkRequest{difficulty, {LinkArgument{std::string("HARD")}}}};
+            LinkRequest{difficulty, {LinkArgument{std::string("hard")}}}};
         CHECK(program.linkRequests == expectedLinkRequests);
         CHECK(callsOf(program, "side") == 0);
         CHECK(callsOf(program, "difficulty") == 0);
@@ -1518,16 +1518,16 @@ TEST_CASE("VirtualMachine", "[runPass]") {
                                          "    if player.side(player(2)) == side(\"America\") {\n"
                                          "      set Matches = Matches + 10\n"
                                          "    }\n"
-                                         "    if player.difficulty(player(2)) == difficulty(\"HARD\") {\n"
+                                         "    if player.difficulty(player(2)) == difficulty(\"hard\") {\n"
                                          "      set Matches = Matches + 100\n"
                                          "    }\n"
-                                         "    if player.difficulty(player(1)) == difficulty(\"HARD\") {\n"
+                                         "    if player.difficulty(player(1)) == difficulty(\"hard\") {\n"
                                          "      set Matches = Matches + 1000\n"
                                          "    }\n"
                                          "    if player.are_allies(player(1), player(2)) {\n"
                                          "      set Matches = Matches + 10000\n"
                                          "    }\n"));
-        // player(N) links to 100 + N in the mock, side("America") to 2, difficulty("HARD") to 2 (DIFFICULTY_HARD).
+        // player(N) links to 100 + N in the mock, side("America") to 2, difficulty("hard") to 2 (DIFFICULTY_HARD).
         EngineFunctionsMock& engineFunctionsMock = runningSet.engineFunctionsMock;
         engineFunctionsMock.playerSides = {{101, 2}, {102, 3}};
         engineFunctionsMock.playerDifficulties = {{101, 0}, {102, 2}};
@@ -1560,7 +1560,7 @@ TEST_CASE("VirtualMachine", "[runPass]") {
                                          "    if player.side(player(4)) == side(\"America\") {\n"
                                          "      set Matches = Matches + 10\n"
                                          "    }\n"
-                                         "    if player.difficulty(player(4)) == difficulty(\"EASY\") {\n"
+                                         "    if player.difficulty(player(4)) == difficulty(\"easy\") {\n"
                                          "      set Matches = Matches + 100\n"
                                          "    }\n"));
         runningSet.pass(0);

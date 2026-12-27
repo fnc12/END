@@ -584,9 +584,9 @@ TEST_CASE("Triggers: the \"?\" help of the engine terms, from the core, and the 
     for (const auto& preset: presets("difficulty")) {
         difficultyTextForms.push_back(preset.textForm);
     }
-    const std::vector<std::string> expectedDifficultyTextForms{"difficulty(\"EASY\")",
-                                                               "difficulty(\"NORMAL\")",
-                                                               "difficulty(\"HARD\")"};
+    const std::vector<std::string> expectedDifficultyTextForms{"difficulty(\"easy\")",
+                                                               "difficulty(\"medium\")",
+                                                               "difficulty(\"hard\")"};
     CHECK(difficultyTextForms == expectedDifficultyTextForms);
     std::vector<std::pair<std::string, std::string>> sidePresets;
     for (const auto& preset: presets("side")) {

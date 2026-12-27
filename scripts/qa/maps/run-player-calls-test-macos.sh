@@ -14,7 +14,7 @@
 # drives (controller = map), at start position 2, in team 1; slot 4 empty; victory by the map's triggers. Every 5 s
 # (frames 150 and 300) the triggers ask each fact again and count the ticks it held in its variable:
 #   - the sides: America, China, GLAToxinGeneral (the general's own Side, not the BaseSide GLA);
-#   - the difficulties: the human's is the game's (NORMAL in a skirmish), the computers' their slots' (EASY; HARD for the
+#   - the difficulties: the human's is the game's (medium in a skirmish), the computers' their slots' (easy; hard for the
 #     one the map drives, whose difficulty no brain uses);
 #   - allies: the human and the map's computer (one team) both ways; not the human and the other computer, not the two
 #     computers, not the human and himself;
@@ -107,9 +107,9 @@ for name in PlayerCalls PlayerCallsSaveLoad; do
     variable "${name}: the computer's side is China" "${log}" ComputerChina 2
     variable "${name}: the map's computer's side is GLAToxinGeneral" "${log}" MapToxinGeneral 2
     variable "${name}: its side is not the BaseSide GLA" "${log}" MapBaseSideGLA 0
-    variable "${name}: the human's difficulty is the game's, NORMAL" "${log}" HumanNormal 2
-    variable "${name}: the skirmish computer's difficulty is EASY" "${log}" ComputerEasy 2
-    variable "${name}: the map's computer's difficulty is HARD" "${log}" MapHard 2
+    variable "${name}: the human's difficulty is the game's, medium" "${log}" HumanMedium 2
+    variable "${name}: the skirmish computer's difficulty is easy" "${log}" ComputerEasy 2
+    variable "${name}: the map's computer's difficulty is hard" "${log}" MapHard 2
     variable "${name}: the human and the map's computer are allies" "${log}" HumanMapAllies 2
     variable "${name}: so are the map's computer and the human" "${log}" MapHumanAllies 2
     variable "${name}: the human and the skirmish computer are not" "${log}" HumanComputerAllies 0
