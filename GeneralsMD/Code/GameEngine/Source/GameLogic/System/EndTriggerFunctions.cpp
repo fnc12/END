@@ -30,6 +30,7 @@
 #include "Common/ObjectStatusTypes.h"
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
+#include "Common/PlayerTemplate.h"
 #include "Common/StructureCompletionScore.h"
 #include "Common/Radar.h"
 #include "Common/Team.h"
@@ -56,6 +57,7 @@
 
 #include "end_map/utf8_text.h"
 #include "end_triggers/death_type_names.h"
+#include "end_triggers/difficulty_names.h"
 #include "end_triggers/function_table.h"
 #include "end_triggers/kind_of_names.h"
 #include "end_triggers/object_status_names.h"
@@ -77,6 +79,9 @@ static_assert(etg::deathTypeNames.size() == DEATH_NUM_TYPES,
 // RADAR_EVENT_INVALID, in order (the name at index i is the enumerator i + 1).
 static_assert(etg::radarEventTypeNames.size() == RADAR_EVENT_NUM_EVENTS - 1,
               "the trigger library's RadarEventType names are not the engine's");
+// Nor of GameDifficulty names: the library's names every enumerator but DIFFICULTY_COUNT, in order.
+static_assert(etg::difficultyNames.size() == DIFFICULTY_COUNT,
+              "the trigger library's difficulty names are not the engine's");
 
 namespace {
     // The index of a name in an engine name list (nullptr-terminated), -1 when it is not there.
@@ -106,7 +111,7 @@ EndTriggerFunctions::EndTriggerFunctions() {
     const std::span<const etg::FunctionEntry> functionEntries = functionTable.functions();
     this->implementations.assign(functionEntries.size(), nullptr);
     this->linkImplementations.assign(functionEntries.size(), nullptr);
-    const std::array<std::pair<std::string_view, Implementation>, 17> namedImplementations{{
+    const std::array<std::pair<std::string_view, Implementation>, 20> namedImplementations{{
         {"area.contains", &EndTriggerFunctions::areaContains},
         {"object.is_structure", &EndTriggerFunctions::objectIsStructure},
         {"object.is_kind_of", &EndTriggerFunctions::objectIsKindOf},
@@ -124,8 +129,11 @@ EndTriggerFunctions::EndTriggerFunctions() {
         {"object.position", &EndTriggerFunctions::objectPosition},
         {"object.create", &EndTriggerFunctions::createObject},
         {"player.defeat", &EndTriggerFunctions::defeatPlayer},
+        {"player.side", &EndTriggerFunctions::playerSide},
+        {"player.difficulty", &EndTriggerFunctions::playerDifficulty},
+        {"player.are_allies", &EndTriggerFunctions::playersAreAllies},
     }};
-    const std::array<std::pair<std::string_view, LinkImplementation>, 9> namedLinkImplementations{{
+    const std::array<std::pair<std::string_view, LinkImplementation>, 11> namedLinkImplementations{{
         {"area", &EndTriggerFunctions::linkArea},
         {"object_type", &EndTriggerFunctions::linkObjectType},
         {"start_player", &EndTriggerFunctions::linkStartPlayer},
@@ -135,6 +143,8 @@ EndTriggerFunctions::EndTriggerFunctions() {
         {"death_type", &EndTriggerFunctions::linkDeathType},
         {"radar_event_type", &EndTriggerFunctions::linkRadarEventType},
         {"waypoint", &EndTriggerFunctions::linkWaypoint},
+        {"side", &EndTriggerFunctions::linkSide},
+        {"difficulty", &EndTriggerFunctions::linkDifficulty},
     }};
     // The events the engine raises where it makes the change (EndTriggers): they are not called.
     const std::array<std::string_view, 4> raisedEvents{"object.did_die",
@@ -369,6 +379,19 @@ std::int32_t EndTriggerFunctions::linkWaypoint(const etg::LinkRequest& linkReque
     const Coord3D* location = waypoint->getLocation();
     return etg::Position::clamped(static_cast<std::int64_t>(location->x), static_cast<std::int64_t>(location->y))
         .cell();
+}
+
+std::int32_t EndTriggerFunctions::linkSide(const etg::LinkRequest& linkRequest) {
+    return this->sideOf(std::get<std::string>(linkRequest.linkArguments.at(0).value));
+}
+
+std::int32_t EndTriggerFunctions::linkDifficulty(const etg::LinkRequest& linkRequest) {
+    const std::string& name = std::get<std::string>(linkRequest.linkArguments.at(0).value);
+    const auto found = std::find(etg::difficultyNames.begin(), etg::difficultyNames.end(), name);
+    if (found == etg::difficultyNames.end()) {
+        return -1;
+    }
+    return static_cast<std::int32_t>(found - etg::difficultyNames.begin()) + DIFFICULTY_EASY;
 }
 
 const Object* EndTriggerFunctions::objectOf(std::int32_t objectID) const {
@@ -690,6 +713,49 @@ std::int32_t EndTriggerFunctions::defeatPlayer(const etg::Program&, std::span<co
         TheVictoryConditions->defeat(*defeatedPlayer);
     }
     return 0;
+}
+
+std::int32_t EndTriggerFunctions::playerSide(const etg::Program&, std::span<const std::int32_t> arguments) {
+    const Player* sidePlayer = this->playerOf(arguments[0]);
+    if (sidePlayer == nullptr) {
+        return -1;
+    }
+    return this->sideOf(sidePlayer->getSide().str());
+}
+
+std::int32_t EndTriggerFunctions::playerDifficulty(const etg::Program&, std::span<const std::int32_t> arguments) {
+    const Player* difficultyPlayer = this->playerOf(arguments[0]);
+    if (difficultyPlayer == nullptr) {
+        return -1;
+    }
+    return difficultyPlayer->getPlayerDifficulty();
+}
+
+std::int32_t EndTriggerFunctions::playersAreAllies(const etg::Program&, std::span<const std::int32_t> arguments) {
+    // VictoryConditions' areAllies: two different players, each ALLIES to the other's default team.
+    const Player* firstPlayer = this->playerOf(arguments[0]);
+    const Player* secondPlayer = this->playerOf(arguments[1]);
+    if (firstPlayer == nullptr || secondPlayer == nullptr || firstPlayer == secondPlayer) {
+        return 0;
+    }
+    if (firstPlayer->getRelationship(secondPlayer->getDefaultTeam()) == ALLIES &&
+        secondPlayer->getRelationship(firstPlayer->getDefaultTeam()) == ALLIES) {
+        return 1;
+    }
+    return 0;
+}
+
+std::int32_t EndTriggerFunctions::sideOf(std::string_view side) const {
+    if (side.empty() || ThePlayerTemplateStore == nullptr) {
+        return -1;
+    }
+    for (Int index = 0; index < ThePlayerTemplateStore->getPlayerTemplateCount(); ++index) {
+        const PlayerTemplate* playerTemplate = ThePlayerTemplateStore->getNthPlayerTemplate(index);
+        if (playerTemplate != nullptr && std::string_view(playerTemplate->getSide().str()) == side) {
+            return index;
+        }
+    }
+    return -1;
 }
 
 Player* EndTriggerFunctions::playerOf(std::int32_t playerIndex) const {

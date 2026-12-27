@@ -39,7 +39,8 @@ class Waypoint;
 // The engine's implementations of the END trigger function table
 // (docs/WORKDIR/planning/END-TRIGGERS-DESIGN.md 4, 11, 13): areas, objects, players, object types, the oil
 // actions, messages, radar events, the players of objects, the placed objects by name, the positions of waypoints
-// and objects, the objects triggers create, the defeat of a player, and the live value behind DepositAmount (the live deposit table). Each entry of
+// and objects, the objects triggers create, the defeat of a player, the players' sides, difficulties and alliances, and the
+// live value behind DepositAmount (the live deposit table). Each entry of
 // the table that the trigger library does not compute itself is paired with its implementation by
 // its id when the object is made; missingImplementations() names an entry without one (the headless
 // test map prints it, and a debug build stops).
@@ -47,8 +48,9 @@ class Waypoint;
 // Values are int32 cells: an area is its 1-based index in the areas linked this game (0: none), an
 // object type its 1-based index in the types linked (0: every type), an object its object ID (one that no
 // longer resolves is no object), a player its player index (-1: none), a KindOf, an ObjectStatus, a
-// DeathType or a RadarEventType the engine's enumerator (KindOfType, ObjectStatusTypes, DeathType,
-// RadarEventType; -1: a name the engine does not have, which the checker never lets through).
+// DeathType, a RadarEventType or a difficulty the engine's enumerator (KindOfType, ObjectStatusTypes, DeathType,
+// RadarEventType, GameDifficulty; -1: a name the engine does not have, which the checker never lets through), a side
+// the index in ThePlayerTemplateStore of the first PlayerTemplate with that Side (-1: no side; the neutral player's).
 //
 // An object of object.did_destroy is DESTROYED and is deleted at the end of the frame; until then
 // GameLogic::findObjectByID still finds it, with its id, type, position and owner as they were. The
@@ -92,6 +94,10 @@ class EndTriggerFunctions : public etg::EngineFunctions {
     // when there is none.
     const Waypoint* findWaypoint(std::string_view name) const;
 
+    // The side value of a side name: the index in ThePlayerTemplateStore of the first PlayerTemplate whose Side it is,
+    // -1 (no side) for "" and a name no template has.
+    std::int32_t sideOf(std::string_view side) const;
+
     // The names of the engine's KindOf, ObjectStatus and DeathType that differ from the trigger
     // library's lists (kind_of_names.h, ...), as "KindOf,DeathType"; "" when all are the same.
     std::string checkEngineNames() const;
@@ -120,6 +126,12 @@ class EndTriggerFunctions : public etg::EngineFunctions {
 
     // waypoint: the waypoint's point cut to whole world units (etg::Position's cell), linked once per load.
     std::int32_t linkWaypoint(const etg::LinkRequest& linkRequest);
+
+    // side: the side value of the name (sideOf).
+    std::int32_t linkSide(const etg::LinkRequest& linkRequest);
+
+    // difficulty: the GameDifficulty of the name (etg::difficultyNames), -1 for one the engine does not have.
+    std::int32_t linkDifficulty(const etg::LinkRequest& linkRequest);
 
     std::int32_t areaContains(const etg::Program& program, std::span<const std::int32_t> arguments);
 
@@ -165,6 +177,17 @@ class EndTriggerFunctions : public etg::EngineFunctions {
     // player.defeat: VictoryConditions::defeat, the player loses in this frame's VictoryConditions::update (nothing for
     // no player and a player the victory conditions do not count).
     std::int32_t defeatPlayer(const etg::Program& program, std::span<const std::int32_t> arguments);
+
+    // player.side: the side value of Player::getSide, no side (-1) for no player and the neutral player.
+    std::int32_t playerSide(const etg::Program& program, std::span<const std::int32_t> arguments);
+
+    // player.difficulty: Player::getPlayerDifficulty, -1 for no player.
+    std::int32_t playerDifficulty(const etg::Program& program, std::span<const std::int32_t> arguments);
+
+    // player.are_allies: each player's relationship to the other's default team is ALLIES, as VictoryConditions asks
+    // it (false for no player and for a player and himself).
+    std::int32_t playersAreAllies(const etg::Program& program, std::span<const std::int32_t> arguments);
+
     // The game side of a made object, as for one built: a unit is created for the player, a structure is
     // completed (its power, the AI and the scripts told) and counted as built free (StructureCompletionScore::builtFree),
     // then the create modules' onBuildComplete.
