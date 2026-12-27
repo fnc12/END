@@ -5,16 +5,18 @@
 #   ./scripts/qa/maps/run-map-slot-rules-start-test-macos.sh [GeneralsXZH.app] [end-editor-cli]
 #
 # The map is generated (nothing of the game's maps is used, nothing from the game is written into the repository):
-#   1. `end-editor-cli --serve` makes "SlotRules", 2 start positions, with a power plant owned by each start position
-#      (teamStart1, teamStart2); then Python's sqlite3 gives a copy of it three slots (the END map format's version 3):
-#      slot 1 a human of USA (hidden) without a start position or starting objects, in team 1 or 2; slots 2 and 3
-#      computers the map drives, of USA, China or GLA, at start position 1 or 2, in team 1 and team 2, without starting
-#      objects;
-#   2. the game (-headless -testMap, two seeds, the AI factions random): no Command Center and no dozer anywhere, each
-#      computer has its start position's power plant, the human has no start position, the computers start at 1 and 2,
-#      their random factions are the slot's, the local player's camera starts at its ally's start position, and the run
-#      passes although the human owns nothing (the engine defeats a player without objects at once: until the map's
-#      victory by triggers, a later change);
+#   1. `end-editor-cli --serve` makes "SlotRulesPlain", 2 start positions, with a power plant owned by each start
+#      position (teamStart1, teamStart2), and saves it; then the editor's own commands (map.slots.*, map.rules.set:
+#      what the Slots section of Map Properties sends) give it three slots and victory by the triggers, and the
+#      editor saves it as "SlotRules" (the END map format's version 3): slot 1 a human of USA (hidden) without a start
+#      position or starting objects, in team 1 or 2; slots 2 and 3 computers the map drives, of USA, China or GLA, at
+#      start position 1 or 2, in team 1 and team 2, without starting objects. GET /map/slots and the saved file are
+#      checked;
+#   2. the game (-headless -testMap, two seeds, the AI factions random) reads the rules from its map list (MapCache,
+#      the lobby's slot rules): no Command Center and no dozer anywhere, each computer has its start position's power
+#      plant, the human has no start position, the computers start at 1 and 2, their random factions are the slot's,
+#      the local player's camera starts at its ally's start position, and the run passes although the human owns
+#      nothing; the map list's MapCache.ini keeps the slots and the rule;
 #   3. a wrong setup is refused at the load, the way a broken map is (the "[GameStart] ERROR" line, the game exits,
 #      no game is played): a team the human's slot does not offer, a faction a computer's slot does not offer;
 #   4. the same map without slot rules plays as always: the local player and the AI get their Command Centers and
@@ -93,39 +95,46 @@ placed="$(objects | json 'sorted(o["owner"] for o in j["objects"] if o["template
 check "a ${BUILDING} owned by each start position (${placed})" \
     "$([[ "${placed}" == "['teamStart1', 'teamStart2']" ]]; echo $?)"
 send "map.save_as	SlotRulesPlain	replace" > /dev/null
+
+# The same map with slot rules, set by the editor's commands (what the Slots section of Map Properties sends) and saved
+# by the editor as SlotRules: the END map format's version 3 with map_slots and map_rules.
+target="${USER_MAPS}/SlotRules/SlotRules.endmap"
+set_slot() {  # position, then column and value pairs
+    local position="$1"
+    shift
+    while [[ $# -gt 0 ]]; do
+        send "$(printf 'map.slots.set\t%s\t%s\t%s' "${position}" "$1" "$2")" > /dev/null
+        shift 2
+    done
+}
+for _ in 0 1 2; do
+    send "map.slots.add" > /dev/null
+done
+set_slot 0 controller human controller_locked 1 factions FactionAmerica faction_hidden 1 start_positions none \
+    teams '1;2' starting_objects none
+for slot in 1 2; do
+    set_slot "${slot}" controller map controller_locked 1 factions 'FactionAmerica;FactionChina;FactionGLA' \
+        difficulty medium start_positions '1;2' teams "${slot}" starting_objects none
+done
+send "$(printf 'map.rules.set\tvictory\ttriggers')" > /dev/null
+slots="$(curl -s "${A}/map/slots" | json '"|".join(" ".join(str(s[k]) for k in ("position", "controller", "controller_locked", "factions", "faction_hidden", "difficulty", "start_positions", "teams", "starting_objects")) for s in j["slot_rules"]["slots"]) + " rules=" + ",".join(r["key"] + "=" + r["value"] for r in j["slot_rules"]["rules"]) + " problem=" + j["slot_rules"]["problem"]')"
+echo "  editor: ${slots}"
+expected_slots="0 human True FactionAmerica True  none 1;2 none|1 map True FactionAmerica;FactionChina;FactionGLA False medium 1;2 1 none|2 map True FactionAmerica;FactionChina;FactionGLA False medium 1;2 2 none rules=victory=triggers problem="
+check "editor: the three slots and victory by the triggers, set by its commands, nothing wrong with them" \
+    "$([[ "${slots}" == "${expected_slots}" ]]; echo $?)"
+answer="$(send "map.save_as	SlotRules	replace")"
+check "editor: saved as SlotRules" "$([[ "$(json 'j["ok"]' <<<"${answer}")" == True && -f "${target}" ]]; echo $?)"
 kill "${SERVER}" 2>/dev/null
 wait "${SERVER}" 2>/dev/null
 SERVER=""
-
-# The copy with slot rules: the tables and columns the END map writer makes for format version 3 (the reader compares
-# them with its own, column by column), the version in the header and map_info.
-target="${USER_MAPS}/SlotRules/SlotRules.endmap"
-mkdir -p "$(dirname "${target}")"
-python3 -I -c 'import shutil, sqlite3, sys
-shutil.copyfile(sys.argv[1], sys.argv[2])
-connection = sqlite3.connect(sys.argv[2])
-connection.executescript("""
-CREATE TABLE "map_slots" ("position" INTEGER PRIMARY KEY NOT NULL, "controller" TEXT NOT NULL,
-    "controller_locked" INTEGER NOT NULL, "factions" TEXT NOT NULL, "faction_hidden" INTEGER NOT NULL,
-    "difficulty" TEXT NOT NULL, "difficulty_locked" INTEGER NOT NULL, "start_positions" TEXT NOT NULL,
-    "teams" TEXT NOT NULL, "starting_objects" TEXT NOT NULL);
-CREATE TABLE "map_rules" ("key" TEXT PRIMARY KEY NOT NULL, "value" TEXT NOT NULL);
-""")
-rows = [
-    (0, "human", 1, "FactionAmerica", 1, "", 0, "none", "1;2", "none"),
-    (1, "map", 1, "FactionAmerica;FactionChina;FactionGLA", 0, "medium", 0, "1;2", "1", "none"),
-    (2, "map", 1, "FactionAmerica;FactionChina;FactionGLA", 0, "medium", 0, "1;2", "2", "none"),
-]
-connection.executemany("INSERT INTO map_slots VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", rows)
-columns = [row[1] for row in connection.execute("PRAGMA table_info(map_info)")]
-if "minimum_end_version" not in columns:
-    empty_text = chr(39) * 2
-    connection.execute("ALTER TABLE map_info ADD COLUMN \"minimum_end_version\" TEXT NOT NULL DEFAULT " + empty_text)
-connection.execute("UPDATE map_info SET format_version = 3, minimum_end_version = ?", ("0.1.7",))
-connection.commit()
-connection.execute("PRAGMA user_version = 3")
-connection.execute("VACUUM")
-connection.close()' "${plain}" "${target}" || { echo "could not add the slot rules" >&2; exit 100; }
+saved="$(python3 -I -c 'import sqlite3, sys
+connection = sqlite3.connect(sys.argv[1])
+version = connection.execute("SELECT format_version FROM map_info").fetchone()[0]
+slots = connection.execute("SELECT count(*) FROM map_slots").fetchone()[0]
+rules = ",".join(key + "=" + value for key, value in connection.execute("SELECT key, value FROM map_rules"))
+print(f"version={version} slots={slots} rules={rules}")' "${target}")"
+check "editor: the saved file is format version 3 with the slots and the rule (${saved})" \
+    "$([[ "${saved}" == "version=3 slots=3 rules=victory=triggers" ]]; echo $?)"
 
 play() {  # log name, map, more game arguments
     local name="$1"
@@ -171,6 +180,16 @@ for seed in 1 7; do
     check "${name}: the start position objects: 2 given, none to the human" \
         "$(has "${log}" '^TEST_MAP ok .* start_owned_local=0 start_owned=2 start_owned_skipped=0$')"
 done
+
+# The map list's cache (MapCache.ini in the user Maps folder, written by the runs above) keeps the rules the editor
+# saved, so the lobbies know them without opening the map.
+cache="${USER_MAPS}/MapCache.ini"
+cp "${cache}" "${LOG_DIR}/MapCache.ini" 2>/dev/null
+# Its entries are named by the path, '/' and '.' written _2F and _2E.
+entry="$(awk 'tolower($0) ~ /^mapcache .*_2fslotrules_2fslotrules_2eendmap$/ { inside = 1; next } inside && /^end/ { exit } inside' \
+    "${cache}" 2>/dev/null)"
+check "map list: MapCache.ini has SlotRules' three slots and its victory rule" \
+    "$([[ "$(grep -c -E '^ *mapSlot = ' <<<"${entry}")" == 3 && "$(grep -c -E '^ *mapRule = victory +triggers *$' <<<"${entry}")" == 1 ]]; echo $?)"
 
 # 3. Setups the rules refuse.
 refused() {  # log name, the problem's words
