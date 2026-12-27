@@ -1,0 +1,22 @@
+{
+  "comment": "run-rally-point-target-tests-macos.sh, the second map: more kinds of buildings as a rally point's target on Tournament Desert (MapsZH.big) around the local player's start. A GLA Barracks with a GLA Palace (GarrisonContain, holds 5) east of it; an American Barracks and an American War Factory with an American Firebase (GarrisonContain, holds 4, infantry only) east of them; two civilian Stan Apartments (GarrisonContain, hold 10) with no owner (the neutral player's): CivilianEmpty stays empty, CivilianTaken is garrisoned at the start by two Rangers given to the computer player1 (a map object cannot start on the computer's team), so it becomes the computer's.",
+  "objects": [
+    {"type": "GLABarracks", "x": 650, "y": 800, "angle": 0.0, "properties": {"originalOwner": "teamplayer0", "objectName": "GlaBarracks"}},
+    {"type": "GLAPalace", "x": 900, "y": 800, "angle": 0.0, "properties": {"originalOwner": "teamplayer0", "objectName": "Palace"}},
+    {"type": "AmericaBarracks", "x": 650, "y": 1050, "angle": 0.0, "properties": {"originalOwner": "teamplayer0", "objectName": "Barracks"}},
+    {"type": "AmericaWarFactory", "x": 650, "y": 1300, "angle": 0.0, "properties": {"originalOwner": "teamplayer0", "objectName": "WarFactory"}},
+    {"type": "AmericaFireBase", "x": 900, "y": 1100, "angle": 0.0, "properties": {"originalOwner": "teamplayer0", "objectName": "FireBase"}},
+    {"type": "StanApartment02", "x": 1250, "y": 700, "angle": 0.0, "properties": {"objectName": "CivilianEmpty"}},
+    {"type": "StanApartment02", "x": 1300, "y": 1200, "angle": 0.0, "properties": {"objectName": "CivilianTaken"}},
+    {"type": "AmericaInfantryRanger", "x": 1300, "y": 1250, "angle": 0.0, "properties": {"originalOwner": "teamplayer0", "objectName": "EnemyRanger1"}},
+    {"type": "AmericaInfantryRanger", "x": 1320, "y": 1250, "angle": 0.0, "properties": {"originalOwner": "teamplayer0", "objectName": "EnemyRanger2"}}
+  ],
+  "scripts": [
+    {"name": "Setup", "comment": "The two Rangers become the computer's and go into CivilianTaken.", "oneShot": true, "active": true,
+     "conditions": [[{"type": "CONDITION_TRUE"}]],
+     "actions": [{"type": "NAMED_TRANSFER_OWNERSHIP_PLAYER", "params": [["UNIT", "EnemyRanger1"], ["SIDE", "player1"]]},
+                 {"type": "NAMED_TRANSFER_OWNERSHIP_PLAYER", "params": [["UNIT", "EnemyRanger2"], ["SIDE", "player1"]]},
+                 {"type": "NAMED_ENTER_NAMED", "params": [["UNIT", "EnemyRanger1"], ["UNIT", "CivilianTaken"]]},
+                 {"type": "NAMED_ENTER_NAMED", "params": [["UNIT", "EnemyRanger2"], ["UNIT", "CivilianTaken"]]}]}
+  ]
+}
