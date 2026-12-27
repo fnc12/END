@@ -194,7 +194,10 @@ steps:
       - observer=0; ./scripts/qa/maps/run-test-map-observer-test-macos.sh "$${END_CI_ROOT}/app/GeneralsXZH.app" || observer=$$?
       # A slot the map drives: a plain AIPlayer that builds and moves nothing for 5 minutes, its unit still fights.
       - controller=0; ./scripts/qa/maps/run-map-controller-test-macos.sh "$${END_CI_ROOT}/app/GeneralsXZH.app" build/editor-cli/end-editor-cli || controller=$$?
-      - exit $$((shipyard + hormuz + bop + pripyat + order + picture + layer + follow + slots + contents + aisave + observer + controller))
+      # Victory by the map's triggers: a player owning nothing is not defeated, player.defeat ends the game for the last
+      # alliance, also after a save and a load; a map without the rule as always.
+      - victory=0; ./scripts/qa/maps/run-victory-triggers-test-macos.sh "$${END_CI_ROOT}/app/GeneralsXZH.app" build/editor-cli/end-editor-cli || victory=$$?
+      - exit $$((shipyard + hormuz + bop + pripyat + order + picture + layer + follow + slots + contents + aisave + observer + controller + victory))
     when:
       - event: [push, manual]
         status: [success, failure]

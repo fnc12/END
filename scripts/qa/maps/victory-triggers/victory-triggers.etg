@@ -1,0 +1,23 @@
+etg 2
+
+category "Test"
+
+variable integer Ticks = 0
+
+trigger "Defeat the players" category "Test" {
+  // Test data for scripts/qa/maps/run-victory-triggers-test-macos.sh and
+  // scripts/qa/network/run-lan-victory-triggers-test-linux.sh: at 5 s the player of slot 2 is defeated, at 10 s the
+  // player of slot 3 (none in the LAN game: nothing happens).
+  events {
+    time.every(5)
+  }
+  actions {
+    set Ticks = Ticks + 1
+    if Ticks == 1 {
+      player.defeat(player(2))
+    }
+    if Ticks == 2 {
+      player.defeat(player(3))
+    }
+  }
+}
