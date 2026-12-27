@@ -808,7 +808,8 @@ trigger "Measure" {
         CHECK(std::get<Call>(seen.initialExpression.node.node).functionId == functionId("no_position"));
         CHECK(printer.print(triggerMap) == text);
     }
-    SECTION("a text of format version 2 with fixed variables, decimal literals and fixed(n) prints back byte for byte") {
+    SECTION(
+        "a text of format version 2 with fixed variables, decimal literals and fixed(n) prints back byte for byte") {
         constexpr std::string_view text = R"(etg 2
 
 variable fixed Pause = 1.5

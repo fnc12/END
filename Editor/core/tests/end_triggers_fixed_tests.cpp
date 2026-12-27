@@ -266,8 +266,8 @@ TEST_CASE("Parser", "[parseExpression]") {
             binaryOperation(BinaryOperator::subtract, fixedLiteral(cell(2)), fixedLiteral(-cell(1, 32768)))));
     }
     SECTION("more than 4 decimals is a parse error where the number starts") {
-        const auto [text, column] = GENERATE(table<std::string_view, std::uint32_t>(
-            {{"1.23456", 1}, {"1 + -1.00000", 5}, {"(0.00001)", 2}}));
+        const auto [text, column] =
+            GENERATE(table<std::string_view, std::uint32_t>({{"1.23456", 1}, {"1 + -1.00000", 5}, {"(0.00001)", 2}}));
         INFO(text);
         const Error error = parseError(text);
         CHECK(error.errorKind == ErrorKind::tooManyDecimals);

@@ -198,10 +198,7 @@ namespace etg {
             return;
         }
         const std::uint32_t variableNumber = this->variableIndex(variableReference.name);
-        this->compileExpressionAs(expression,
-                                  this->program.programVariables.at(variableNumber).valueType,
-                                  linePath,
-                                  0);
+        this->compileExpressionAs(expression, this->program.programVariables.at(variableNumber).valueType, linePath, 0);
         this->emit(StoreVariable{variableNumber, 0}, sourceIndex);
     }
 

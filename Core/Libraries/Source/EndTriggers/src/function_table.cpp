@@ -228,7 +228,10 @@ namespace etg {
         };
 
         constexpr std::array<Parameter, 1> fixedOfIntegerParameters{
-            Parameter{.name = "number", .valueType = ValueType::integer, .defaultText = "0", .range = fixedIntegerRange},
+            Parameter{.name = "number",
+                      .valueType = ValueType::integer,
+                      .defaultText = "0",
+                      .range = fixedIntegerRange},
         };
 
         constexpr std::array<Parameter, 2> attackMovePathParameters{

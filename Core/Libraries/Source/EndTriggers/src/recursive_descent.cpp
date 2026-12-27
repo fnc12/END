@@ -783,7 +783,8 @@ namespace etg {
         return result;
     }
 
-    Expression RecursiveDescent::decimalLiteral(const Token& numberToken, const Token& startToken, bool negative) const {
+    Expression
+    RecursiveDescent::decimalLiteral(const Token& numberToken, const Token& startToken, bool negative) const {
         const FixedDecimal fixedDecimal;
         std::string written(numberToken.source);
         if (negative) {

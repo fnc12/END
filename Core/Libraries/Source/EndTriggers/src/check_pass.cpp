@@ -429,10 +429,10 @@ namespace etg {
             const std::size_t argumentIndex = index++;
             const Spanned<Expression>& argumentExpression = call.arguments.at(argumentIndex);
             const SourceSpan argumentSourceSpan = argumentExpression.sourceSpan;
-            const ExpressionFacts argumentFacts = this->readAs(argumentExpression,
-                                                               this->checkExpression(argumentExpression,
-                                                                                     parameter.everyType),
-                                                               parameter.valueType);
+            const ExpressionFacts argumentFacts =
+                this->readAs(argumentExpression,
+                             this->checkExpression(argumentExpression, parameter.everyType),
+                             parameter.valueType);
             if (!argumentFacts.valueType) {
                 constness = Constness::none;
                 continue;
@@ -604,8 +604,7 @@ namespace etg {
         if (this->triggerMap.formatVersion < 2) {
             this->report(ErrorKind::futureSyntax,
                          sourceSpan,
-                         "decimal numbers are not in format version " +
-                             std::to_string(this->triggerMap.formatVersion));
+                         "decimal numbers are not in format version " + std::to_string(this->triggerMap.formatVersion));
             return ExpressionFacts{};
         }
         return ExpressionFacts{ValueType::fixed, Constness::folded, fixedLiteral.value};
@@ -772,8 +771,7 @@ namespace etg {
             return ExpressionFacts{};
         }
         const BinaryOperator binaryOperator = binaryOperation.binaryOperator;
-        const bool fixedNumbers =
-            *leftFacts.valueType == ValueType::fixed && *rightFacts.valueType == ValueType::fixed;
+        const bool fixedNumbers = *leftFacts.valueType == ValueType::fixed && *rightFacts.valueType == ValueType::fixed;
         // An integer expression is made fixed only explicitly (5.5).
         constexpr std::string_view numbersText = "two integers or two fixed numbers (fixed(n) makes an integer fixed)";
         const auto mismatch = [&](std::string_view needs) {
@@ -798,10 +796,9 @@ namespace etg {
         result.constness = weakest(leftFacts.constness, rightFacts.constness);
         if (isArithmetic(binaryOperator) && fixedNumbers) {
             // + - * / on two fixed numbers (design 9.2); % and the wrapping operators are for integers only.
-            const bool fixedOperator = binaryOperator == BinaryOperator::add ||
-                                       binaryOperator == BinaryOperator::subtract ||
-                                       binaryOperator == BinaryOperator::multiply ||
-                                       binaryOperator == BinaryOperator::divide;
+            const bool fixedOperator =
+                binaryOperator == BinaryOperator::add || binaryOperator == BinaryOperator::subtract ||
+                binaryOperator == BinaryOperator::multiply || binaryOperator == BinaryOperator::divide;
             if (!fixedOperator) {
                 return mismatch("integers");
             }

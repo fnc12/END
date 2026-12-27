@@ -1276,7 +1276,8 @@ TEST_CASE("EndTriggers VM: the bytecode is deterministic and its hash is the sam
                    "    set Pause = (Pause * 2 - Rest) / fixed(Count) + 0.25\n"
                    "    if Pause >= 1 and -Rest < Pause {\n      set Rest = 0\n    }\n");
     fixedArithmetic.replace(0, 5, "etg 2");
-    CHECK(programWriter.hash(compiled(fixedArithmetic)) == "3df59ac5029225b18585e27e9c77296acf35da4075b97c74dcbc56eaa9ce31aa");
+    CHECK(programWriter.hash(compiled(fixedArithmetic)) ==
+          "3df59ac5029225b18585e27e9c77296acf35da4075b97c74dcbc56eaa9ce31aa");
 }
 
 namespace {

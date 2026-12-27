@@ -91,10 +91,10 @@ namespace etg {
         if (!isArithmetic(binaryOperation.binaryOperator)) {
             return ValueType::boolean;
         }
-        const bool fixedLeft = binaryOperation.leftExpression &&
-                               this->typeOf(binaryOperation.leftExpression->node) == ValueType::fixed;
-        const bool fixedRight = binaryOperation.rightExpression &&
-                                this->typeOf(binaryOperation.rightExpression->node) == ValueType::fixed;
+        const bool fixedLeft =
+            binaryOperation.leftExpression && this->typeOf(binaryOperation.leftExpression->node) == ValueType::fixed;
+        const bool fixedRight =
+            binaryOperation.rightExpression && this->typeOf(binaryOperation.rightExpression->node) == ValueType::fixed;
         if (fixedLeft || fixedRight) {
             return ValueType::fixed;
         }

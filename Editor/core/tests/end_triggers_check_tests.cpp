@@ -1353,12 +1353,11 @@ TEST_CASE("Checker", "[check]") {
         expectClean(formatTwo(action("set Pause = fixed(-32768) + 32767", fixedVariables)));
     }
     SECTION("fixed(n) of a variable is no constant, so it cannot be an initial value") {
-        expectOne(formatTwo(set("variable integer Count = 3\nvariable fixed Pause = fixed(Count)\n\n",
-                                "    map.init()\n",
-                                "",
-                                "")),
-                  ErrorKind::notConstant,
-                  4,
-                  24);
+        expectOne(
+            formatTwo(
+                set("variable integer Count = 3\nvariable fixed Pause = fixed(Count)\n\n", "    map.init()\n", "", "")),
+            ErrorKind::notConstant,
+            4,
+            24);
     }
 }
