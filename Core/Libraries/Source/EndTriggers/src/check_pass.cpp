@@ -387,7 +387,9 @@ namespace etg {
 
     void CheckPass::checkStatementCall(const Call& call, SourceSpan callSourceSpan, FunctionKind functionKind) {
         const FunctionEntry& functionEntry = this->functionTable.at(call.functionId);
-        if (functionEntry.functionKind != functionKind) {
+        const bool valueAsAction = functionKind == FunctionKind::action &&
+                                   functionEntry.functionKind == FunctionKind::call && functionEntry.usableAsAction;
+        if (functionEntry.functionKind != functionKind && !valueAsAction) {
             this->report(ErrorKind::wrongKind,
                          callSourceSpan,
                          quote(functionEntry.id) + " is " + std::string(kindName(functionEntry.functionKind)) +
