@@ -20,9 +20,12 @@
 
 #include <cstdint>
 
-// What an order of the END triggers tells an object's AI (END-SANDWORM-PLAN.md 6.3, EndTriggerOrders).
+// What an order of the END triggers tells an object's AI (END-SANDWORM-PLAN.md 6.3, END-CORRIDORS C11,
+// EndTriggerOrders).
 enum class EndTriggerOrderKind : std::uint8_t {
     attack = 0,
     stop = 1,
     moveTo = 2,
+    attackMoveTo = 3,
+    attackMovePath = 4,
 };

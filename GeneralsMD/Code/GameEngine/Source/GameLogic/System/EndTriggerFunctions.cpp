@@ -112,7 +112,7 @@ EndTriggerFunctions::EndTriggerFunctions(EndTriggerOrders& endTriggerOrders) : e
     const std::span<const etg::FunctionEntry> functionEntries = functionTable.functions();
     this->implementations.assign(functionEntries.size(), nullptr);
     this->linkImplementations.assign(functionEntries.size(), nullptr);
-    const std::array<std::pair<std::string_view, Implementation>, 23> namedImplementations{{
+    const std::array<std::pair<std::string_view, Implementation>, 25> namedImplementations{{
         {"area.contains", &EndTriggerFunctions::areaContains},
         {"object.is_structure", &EndTriggerFunctions::objectIsStructure},
         {"object.is_kind_of", &EndTriggerFunctions::objectIsKindOf},
@@ -136,6 +136,8 @@ EndTriggerFunctions::EndTriggerFunctions(EndTriggerOrders& endTriggerOrders) : e
         {"player.side", &EndTriggerFunctions::playerSide},
         {"player.difficulty", &EndTriggerFunctions::playerDifficulty},
         {"player.are_allies", &EndTriggerFunctions::playersAreAllies},
+        {"object.attack_move_to", &EndTriggerFunctions::orderAttackMoveTo},
+        {"object.attack_move_path", &EndTriggerFunctions::orderAttackMovePath},
     }};
     const std::array<std::pair<std::string_view, LinkImplementation>, 11> namedLinkImplementations{{
         {"area", &EndTriggerFunctions::linkArea},
@@ -779,6 +781,22 @@ std::int32_t EndTriggerFunctions::sideOf(std::string_view side) const {
         }
     }
     return -1;
+}
+
+std::int32_t EndTriggerFunctions::orderAttackMoveTo(const etg::Program&, std::span<const std::int32_t> arguments) {
+    this->endTriggerOrders.add(EndTriggerOrder{.orderKind = EndTriggerOrderKind::attackMoveTo,
+                                               .objectValue = arguments[0],
+                                               .positionCell = arguments[1]});
+    return 0;
+}
+
+std::int32_t EndTriggerFunctions::orderAttackMovePath(const etg::Program& program,
+                                                      std::span<const std::int32_t> arguments) {
+    const std::string& name = program.textConstants.at(static_cast<std::size_t>(arguments[1])).utf8;
+    this->endTriggerOrders.add(EndTriggerOrder{.orderKind = EndTriggerOrderKind::attackMovePath,
+                                               .objectValue = arguments[0],
+                                               .pathWaypoint = this->findWaypoint(name)});
+    return 0;
 }
 
 Player* EndTriggerFunctions::playerOf(std::int32_t playerIndex) const {
