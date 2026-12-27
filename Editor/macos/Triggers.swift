@@ -1044,7 +1044,7 @@ struct VariablesSheet: View {
             HStack {
                 TextField("New variable", text: $name).frame(width: 160).accessibilityIdentifier("variables.name")
                 Picker("", selection: $type) {
-                    ForEach(["integer", "boolean", "player", "object", "position", "object_type", "area", "text", "trigger"], id: \.self) {
+                    ForEach(["integer", "boolean", "player", "object", "position", "fixed", "object_type", "area", "text", "trigger"], id: \.self) {
                         Text($0).tag($0)
                     }
                 }

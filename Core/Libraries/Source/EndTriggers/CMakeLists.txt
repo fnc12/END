@@ -10,6 +10,8 @@ add_library(end_triggers STATIC
     src/model.cpp
     src/node_comparator.cpp
     src/expression_helpers.cpp
+    src/expression_typer.cpp
+    src/fixed_decimal.cpp
     src/error.cpp
     src/map_names.cpp
     src/function_table.cpp

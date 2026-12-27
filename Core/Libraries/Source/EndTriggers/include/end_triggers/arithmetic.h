@@ -5,10 +5,13 @@
 // int64 and range checked, so the check is exact and the same on every platform. / truncates
 // toward zero, % has the sign of the dividend; a zero divisor and INT32_MIN / -1 (or % -1) are
 // errors. The checker folds constants with it; the VM will run it. distance of two positions is an exact
-// integer square root: no floats, the same on every platform.
+// integer square root: no floats, the same on every platform. Fixed numbers (Q16.16 cells, fixed_point.h) follow
+// the same trap rules: + - as integers, * the 64-bit product shifted right by 16, / the dividend shifted left by 16
+// over the divisor; a result outside the cell is overflow, a zero divisor an error.
 
 #include "arithmetic_result.h"
 #include "binary_operator.h"
+#include "fixed_point.h"
 #include "position.h"
 
 #include <cstdint>
@@ -59,7 +62,40 @@ namespace etg {
             }
         }
 
-        // Unary -: traps on INT32_MIN.
+        // A fixed-number operator (add, subtract, multiply, divide) on two Q16.16 cells: + and - add and subtract
+        // the cells; * is the 64-bit product shifted right by 16, an arithmetic shift, so it rounds toward minus
+        // infinity (0.0001 * 0.5 is 0.0000457..., -0.0001 * 0.5 is -0.0000610...: one step down); / is the dividend
+        // times 2^16 over the divisor in 64 bits, truncated toward zero (1.0 / 3.0 is 0.3333 and a bit, -1.0 / 3.0 its
+        // negative). A result outside the cell is overflow, a zero divisor divisionByZero; the other operators
+        // (%, the wrapping ones, comparisons, and/or) give 0.
+        constexpr ArithmeticResult
+        applyFixed(BinaryOperator binaryOperator, std::int32_t leftValue, std::int32_t rightValue) const {
+            const auto wideLeft = static_cast<std::int64_t>(leftValue);
+            const auto wideRight = static_cast<std::int64_t>(rightValue);
+            switch (binaryOperator) {
+                case BinaryOperator::add:
+                    return checked(wideLeft + wideRight);
+                case BinaryOperator::subtract:
+                    return checked(wideLeft - wideRight);
+                case BinaryOperator::multiply:
+                    return checked((wideLeft * wideRight) >> fixedFractionBits);  // arithmetic since C++20
+                case BinaryOperator::divide:
+                    if (rightValue == 0) {
+                        return ArithmeticResult{0, ArithmeticError::divisionByZero};
+                    }
+                    return checked(wideLeft * fixedOne / wideRight);
+                default:
+                    return ArithmeticResult{0, std::nullopt};
+            }
+        }
+
+        // fixed(n) of the function table: the integer as a fixed number, its cell n * 2^16. n is in
+        // fixedIntegerRange (the parameter's range checks it first); a value outside it wraps, never undefined.
+        constexpr std::int32_t fixedOfInteger(std::int32_t value) const {
+            return static_cast<std::int32_t>(static_cast<std::uint32_t>(value) << fixedFractionBits);
+        }
+
+        // Unary -: traps on INT32_MIN (of an integer, and of a fixed number's cell: -(-32768.0)).
         constexpr ArithmeticResult negate(std::int32_t value) const {
             return checked(-static_cast<std::int64_t>(value));
         }

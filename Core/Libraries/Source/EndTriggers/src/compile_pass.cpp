@@ -1,5 +1,6 @@
 #include "compile_pass.h"
 
+#include "end_triggers/arithmetic.h"
 #include "end_triggers/logic_frames.h"
 #include "end_triggers/position.h"
 
@@ -9,7 +10,8 @@
 namespace etg {
 
     CompilePass::CompilePass(const TriggerMap& triggerMap, const FunctionTable& functionTable) :
-        triggerMap(triggerMap), functionTable(functionTable), printer(functionTable), constantFolder(functionTable) {}
+        triggerMap(triggerMap), functionTable(functionTable), printer(functionTable), constantFolder(functionTable),
+        expressionTyper(triggerMap, functionTable) {}
 
     Program CompilePass::run() {
         this->collectNames();
@@ -55,7 +57,7 @@ namespace etg {
             const Spanned<Expression>& initialExpression = variable->node.initialExpression;
             const std::uint32_t sourceIndex =
                 this->addSource(linePath, variable->sourceSpan, this->printer.print(initialExpression.node));
-            this->compileExpression(initialExpression.node, initialExpression.sourceSpan, linePath, 0);
+            this->compileExpressionAs(initialExpression, variable->node.valueType, linePath, 0);
             this->emit(StoreVariable{variableNumber, 0}, sourceIndex);
             ++variableNumber;
         }
@@ -190,12 +192,14 @@ namespace etg {
                 const Spanned<Expression>& key = variableReference.keys.at(keyNumber);
                 this->compileExpression(key.node, key.sourceSpan, linePath, keyNumber);
             }
-            this->compileExpression(expression.node, expression.sourceSpan, linePath, keyCount);
+            const ValueType valueType = this->functionTable.predefinedVariableAt(*predefinedIndex).valueType;
+            this->compileExpressionAs(expression, valueType, linePath, keyCount);
             this->emit(StorePredefinedVariable{*predefinedIndex, 0, keyCount, keyCount}, sourceIndex);
             return;
         }
-        this->compileExpression(expression.node, expression.sourceSpan, linePath, 0);
-        this->emit(StoreVariable{this->variableIndex(variableReference.name), 0}, sourceIndex);
+        const std::uint32_t variableNumber = this->variableIndex(variableReference.name);
+        this->compileExpressionAs(expression, this->program.programVariables.at(variableNumber).valueType, linePath, 0);
+        this->emit(StoreVariable{variableNumber, 0}, sourceIndex);
     }
 
     void CompilePass::compileExpression(const Expression& expression,
@@ -211,11 +215,33 @@ namespace etg {
             expression.node);
     }
 
+    void CompilePass::compileExpressionAs(const Spanned<Expression>& expression,
+                                          ValueType expectedType,
+                                          std::string_view linePath,
+                                          std::uint32_t targetRegister) {
+        const IntegerLiteral* integerLiteral = std::get_if<IntegerLiteral>(&expression.node.node);
+        if (expectedType != ValueType::fixed || !integerLiteral) {
+            this->compileExpression(expression.node, expression.sourceSpan, linePath, targetRegister);
+            return;
+        }
+        this->useRegisters(targetRegister + 1);
+        const std::uint32_t sourceIndex =
+            this->addSource(linePath, expression.sourceSpan, this->printer.print(expression.node));
+        this->emit(LoadInteger{Arithmetic().fixedOfInteger(integerLiteral->value), targetRegister}, sourceIndex);
+    }
+
     void CompilePass::compileExpressionNode(const IntegerLiteral& integerLiteral,
                                             std::string_view,
                                             std::uint32_t sourceIndex,
                                             std::uint32_t targetRegister) {
         this->emit(LoadInteger{integerLiteral.value, targetRegister}, sourceIndex);
+    }
+
+    void CompilePass::compileExpressionNode(const FixedLiteral& fixedLiteral,
+                                            std::string_view,
+                                            std::uint32_t sourceIndex,
+                                            std::uint32_t targetRegister) {
+        this->emit(LoadInteger{fixedLiteral.value, targetRegister}, sourceIndex);
     }
 
     void CompilePass::compileExpressionNode(const BooleanLiteral& booleanLiteral,
@@ -276,7 +302,14 @@ namespace etg {
                                             std::uint32_t targetRegister) {
         const Spanned<Expression>& leftExpression = *binaryOperation.leftExpression;
         const Spanned<Expression>& rightExpression = *binaryOperation.rightExpression;
-        this->compileExpression(leftExpression.node, leftExpression.sourceSpan, linePath, targetRegister);
+        // Arithmetic and comparisons of fixed numbers: either operand is fixed, the other one too or an integer
+        // literal read as fixed (the checker made sure).
+        ValueType operandType = ValueType::integer;
+        if (this->expressionTyper.typeOf(leftExpression.node) == ValueType::fixed ||
+            this->expressionTyper.typeOf(rightExpression.node) == ValueType::fixed) {
+            operandType = ValueType::fixed;
+        }
+        this->compileExpressionAs(leftExpression, operandType, linePath, targetRegister);
         if (isLogical(binaryOperation.binaryOperator)) {
             // Short-circuit: the left value decides when it is false (and) or true (or); the right
             // operand is not evaluated then. Booleans are 0/1, so the register holds the result.
@@ -290,7 +323,13 @@ namespace etg {
             this->patchJump(skipRightJump, this->nextInstruction());
             return;
         }
-        this->compileExpression(rightExpression.node, rightExpression.sourceSpan, linePath, targetRegister + 1);
+        this->compileExpressionAs(rightExpression, operandType, linePath, targetRegister + 1);
+        if (operandType == ValueType::fixed && isArithmetic(binaryOperation.binaryOperator)) {
+            this->emit(
+                ApplyFixedOperator{binaryOperation.binaryOperator, targetRegister, targetRegister + 1, targetRegister},
+                sourceIndex);
+            return;
+        }
         this->emit(
             ApplyBinaryOperator{binaryOperation.binaryOperator, targetRegister, targetRegister + 1, targetRegister},
             sourceIndex);
@@ -350,7 +389,10 @@ namespace etg {
         const auto argumentCount = static_cast<std::uint32_t>(call.arguments.size());
         for (std::uint32_t argumentNumber = 0; argumentNumber < argumentCount; ++argumentNumber) {
             const Spanned<Expression>& argument = call.arguments.at(argumentNumber);
-            this->compileExpression(argument.node, argument.sourceSpan, linePath, targetRegister + argumentNumber);
+            this->compileExpressionAs(argument,
+                                      functionEntry.parameters[argumentNumber].valueType,
+                                      linePath,
+                                      targetRegister + argumentNumber);
         }
         this->emit(CallFunction{call.functionId, targetRegister, argumentCount, targetRegister}, sourceIndex);
     }

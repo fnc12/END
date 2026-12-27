@@ -607,7 +607,8 @@ TEST_CASE("end triggers: the function table", "[end_triggers]") {
                                             "player.difficulty",
                                             "player.are_allies",
                                             "object.attack_move_to",
-                                            "object.attack_move_path"});
+                                            "object.attack_move_path",
+                                            "fixed"});
     const PredefinedVariableEntry* deposit = functionTable.findPredefinedVariable("DepositAmount");
     REQUIRE(deposit);
     CHECK(deposit->valueType == ValueType::integer);
@@ -886,7 +887,9 @@ TEST_CASE("end triggers: the engine's names and the \"?\" help of the engine ter
                                                  "player.are_allies",
                                                  // The attack-move orders (END-CORRIDORS, C11).
                                                  "object.attack_move_to",
-                                                 "object.attack_move_path"};
+                                                 "object.attack_move_path",
+                                                 // The decimal numbers (END-SANDWORM-PLAN.md 5.5).
+                                                 "fixed"};
     for (const FunctionEntry& functionEntry: functionTable.functions()) {
         INFO(functionEntry.id);
         CHECK(functionEntry.help.empty() == !engineTerms.contains(functionEntry.id));
@@ -1269,5 +1272,92 @@ TEST_CASE("Checker", "[check]") {
                                  "")),
                    ErrorKind::notConstant,
                    homeOptions);
+    }
+    const std::string_view fixedVariables = "variable fixed Pause = 1.0\n"
+                                            "variable fixed Half = 0.5\n"
+                                            "variable integer Count = 3\n\n";
+    const std::uint32_t fixedActionLine = actionLine + 2;
+    SECTION("fixed variables of format version 2 start from a decimal, an integer literal, fixed(n) or a constant "
+            "expression; + - * /, -, the comparisons and fixed(n) check clean") {
+        expectClean(formatTwo(set("variable fixed Pause = 1.0\n"
+                                  "variable fixed Two = 2\n"
+                                  "variable fixed Negative = -3\n"
+                                  "variable fixed Three = fixed(3)\n"
+                                  "variable fixed Mixed = 1.5 * 2.0 - 0.25 / 0.5 + -1\n"
+                                  "variable integer Count = 3\n\n",
+                                  "    time.every(5)\n",
+                                  "    Pause > 1\n    Pause >= Two\n    2 == Pause\n    Pause != Mixed\n",
+                                  "    set Pause = Pause * 2\n"
+                                  "    set Pause = -Pause\n"
+                                  "    set Pause = fixed(Count) / 3 - Two\n"
+                                  "    set Pause = 7\n"
+                                  "    if Pause < 0.25 or Three <= -1.5 {\n      set Count = Count + 1\n    }\n")));
+    }
+    SECTION("format version 1 has no fixed variables and no decimal literals") {
+        expectOne(set("variable fixed Pause = 1.0\n\n", "    map.init()\n", "", ""), ErrorKind::notAVariableType, 3, 1);
+        expectOne(action("if 1.5 < 2 {\n      set X = 1\n    }"), ErrorKind::futureSyntax, actionLine, 8);
+    }
+    SECTION("an integer expression is made fixed only by fixed(n), and a fixed number never goes into an integer") {
+        expectOne(formatTwo(action("set Pause = Count", fixedVariables)), ErrorKind::typeMismatch, fixedActionLine, 17);
+        expectOne(formatTwo(action("set Pause = Pause + Count", fixedVariables)),
+                  ErrorKind::typeMismatch,
+                  fixedActionLine,
+                  17);
+        expectKind(formatTwo(action("set Pause = Pause * (1 + 1)", fixedVariables)), ErrorKind::typeMismatch);
+        expectKind(formatTwo(action("set Count = Pause", fixedVariables)), ErrorKind::typeMismatch);
+        expectKind(formatTwo(action("set Count = 1.5", fixedVariables)), ErrorKind::typeMismatch);
+        expectKind(formatTwo(action("set Count = Count + 1.5", fixedVariables)), ErrorKind::typeMismatch);
+        expectKind(formatTwo(action("set Count = min(Count, 1.5)", fixedVariables)), ErrorKind::typeMismatch);
+        expectKind(formatTwo(action("set Pause = fixed(Pause)", fixedVariables)), ErrorKind::typeMismatch);
+        expectKind(formatTwo(action("if Pause == Count {\n      set Count = 1\n    }", fixedVariables)),
+                   ErrorKind::typeMismatch);
+        expectKind(formatTwo(action("if Pause < Count {\n      set Count = 1\n    }", fixedVariables)),
+                   ErrorKind::typeMismatch);
+        const std::vector<Error> errors = errorsOf(formatTwo(action("set Pause = Pause + Count", fixedVariables)));
+        REQUIRE(errors.size() == 1);
+        CHECK(errors.at(0).message.find("fixed(n)") != std::string::npos);
+    }
+    SECTION("% and the wrapping operators are for integers only; not is for booleans") {
+        for (const std::string_view operatorText: {"%", "&+", "&-", "&*"}) {
+            INFO(operatorText);
+            expectKind(formatTwo(action("set Pause = Pause " + std::string(operatorText) + " Half", fixedVariables)),
+                       ErrorKind::typeMismatch);
+        }
+        expectKind(formatTwo(action("if not Pause {\n      set Count = 1\n    }", fixedVariables)),
+                   ErrorKind::typeMismatch);
+    }
+    SECTION("a constant fixed expression that would fail at run time is a compile error") {
+        expectKind(formatTwo(set("variable fixed Big = 30000.0 + 30000.0\n\n", "    map.init()\n", "", "")),
+                   ErrorKind::overflow);
+        expectKind(formatTwo(set("variable fixed Big = 200.0 * 200.0\n\n", "    map.init()\n", "", "")),
+                   ErrorKind::overflow);
+        expectKind(formatTwo(set("variable fixed Big = -(-32768.0)\n\n", "    map.init()\n", "", "")),
+                   ErrorKind::overflow);
+        expectKind(formatTwo(action("set Pause = Pause / 0.0", fixedVariables)), ErrorKind::divisionByZero);
+        expectKind(formatTwo(action("set Pause = Pause / 0", fixedVariables)), ErrorKind::divisionByZero);
+        const std::vector<Error> errors = errorsOf(formatTwo(action("set Pause = 200.0 * 200.0", fixedVariables)));
+        REQUIRE(errors.size() == 1);
+        CHECK(errors.at(0).errorKind == ErrorKind::overflow);
+        CHECK(errors.at(0).sourceSpan.line == fixedActionLine);
+        CHECK(errors.at(0).sourceSpan.column == 17);
+        CHECK(errors.at(0).message == "fixed overflow in 200.0 * 200.0");
+    }
+    SECTION("an integer literal read as fixed and the argument of fixed(n) are whole numbers of -32768 .. 32767") {
+        expectOne(formatTwo(action("set Pause = 40000", fixedVariables)), ErrorKind::outOfRange, fixedActionLine, 17);
+        expectKind(formatTwo(action("set Pause = Pause * -32769", fixedVariables)), ErrorKind::outOfRange);
+        expectKind(formatTwo(set("variable fixed Big = 32768\n\n", "    map.init()\n", "", "")), ErrorKind::outOfRange);
+        expectOne(formatTwo(action("set Pause = fixed(40000)", fixedVariables)),
+                  ErrorKind::outOfRange,
+                  fixedActionLine,
+                  23);
+        expectClean(formatTwo(action("set Pause = fixed(-32768) + 32767", fixedVariables)));
+    }
+    SECTION("fixed(n) of a variable is no constant, so it cannot be an initial value") {
+        expectOne(
+            formatTwo(
+                set("variable integer Count = 3\nvariable fixed Pause = fixed(Count)\n\n", "    map.init()\n", "", "")),
+            ErrorKind::notConstant,
+            4,
+            24);
     }
 }

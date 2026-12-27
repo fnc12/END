@@ -120,6 +120,7 @@ namespace etg {
                                       afterVariableKeyword);
             }
             case TokenKind::integer:
+            case TokenKind::decimal:
                 return HighlightKind::number;
             case TokenKind::text:
                 return HighlightKind::text;
