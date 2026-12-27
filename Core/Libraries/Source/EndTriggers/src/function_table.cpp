@@ -205,6 +205,27 @@ namespace etg {
             Parameter{.name = "position", .valueType = ValueType::position, .defaultText = "no_position()"},
         };
 
+        constexpr std::array<Parameter, 1> sideNameParameters{
+            Parameter{.name = "name",
+                      .valueType = ValueType::text,
+                      .defaultText = "\"America\"",
+                      .constantOnly = true,
+                      .nameKind = NameKind::side},
+        };
+
+        constexpr std::array<Parameter, 1> difficultyNameParameters{
+            Parameter{.name = "name",
+                      .valueType = ValueType::text,
+                      .defaultText = "\"medium\"",
+                      .constantOnly = true,
+                      .nameKind = NameKind::difficulty},
+        };
+
+        constexpr std::array<Parameter, 2> twoPlayersParameters{
+            Parameter{.name = "player", .valueType = ValueType::player, .defaultText = "player(1)"},
+            Parameter{.name = "other", .valueType = ValueType::player, .defaultText = "player(2)"},
+        };
+
         constexpr std::array<Parameter, 2> enableTriggerParameters{
             Parameter{.name = "trigger", .valueType = ValueType::trigger, .defaultText = "trigger(\"\")"},
             Parameter{.name = "on", .valueType = ValueType::boolean, .defaultText = "true"},
@@ -304,9 +325,9 @@ namespace etg {
         // radar event (13.2), then the object's player and the playable side (13.3), then the damage
         // event and its responses, then the object variables' calls, then the positions' (END-SANDWORM-PLAN.md 5.1,
         // 6.2), then the objects triggers make, then the defeat of a player (victory by the map's triggers), then the
-        // orders (END-SANDWORM-PLAN.md 6.3). Ids are stable forever: append new entries, never reorder or remove
-        // after release (the FunctionId is the index).
-        constexpr std::array<FunctionEntry, 48> functionEntries{
+        // orders (END-SANDWORM-PLAN.md 6.3), then the player's side, difficulty and allies. Ids are stable forever:
+        // append new entries, never reorder or remove after release (the FunctionId is the index).
+        constexpr std::array<FunctionEntry, 53> functionEntries{
             computedBy(
                 event("map.init", "Map", "Map initialization", "Map initialization", "Once, when the game starts."),
                 Builtin::mapInitialization),
@@ -695,6 +716,47 @@ namespace etg {
                           "The object moves to the point, as EA's MOVE_NAMED_UNIT_TO; nothing for no position.",
                           moveToParameters),
                    objectMoveToHelp),
+            helped(constantCall(call("side",
+                                     "Player",
+                                     "Side by name",
+                                     "Side {0}",
+                                     "The Side of a faction in PlayerTemplate.ini (America, ChinaTankGeneral, ...).",
+                                     sideNameParameters,
+                                     ValueType::side)),
+                   sideHelp),
+            helped(call("player.side",
+                        "Player",
+                        "Player's side",
+                        "Side of {0}",
+                        "The side the player plays (Player::getSide); no side for no player.",
+                        playerValueParameters,
+                        ValueType::side),
+                   sideHelp),
+            helped(constantCall(
+                       call("difficulty",
+                            "Player",
+                            "Difficulty by name",
+                            "Difficulty {0}",
+                            "One of the engine's difficulties: easy, medium or hard, as the slot rules write them.",
+                            difficultyNameParameters,
+                            ValueType::difficulty)),
+                   difficultyHelp),
+            helped(call("player.difficulty",
+                        "Player",
+                        "Player's difficulty",
+                        "Difficulty of {0}",
+                        "The player's difficulty (Player::getPlayerDifficulty): a computer's is its slot's.",
+                        playerValueParameters,
+                        ValueType::difficulty),
+                   difficultyHelp),
+            helped(call("player.are_allies",
+                        "Player",
+                        "Players are allies",
+                        "{0} and {1} are allies",
+                        "Whether each player's relationship to the other is ALLIES (Player::getRelationship).",
+                        twoPlayersParameters,
+                        ValueType::boolean),
+                   areAlliesHelp),
         };
 
         constexpr std::array<ValueType, 1> depositKeyValueTypes{ValueType::objectType};

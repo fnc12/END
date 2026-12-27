@@ -26,7 +26,8 @@ class EndTriggerFunctions;
 
 // The names of the map being loaded, for the END trigger checker at load (END-TRIGGERS-DESIGN.md 5.4):
 // its areas (polygon triggers), the object types after its INI layer, the string labels of its map
-// strings and the game's, the names of its placed objects (their objectName) and of its waypoints.
+// strings and the game's, the names of its placed objects (their objectName) and of its waypoints, and the sides of the
+// game's player templates.
 class EndTriggerMapNames : public etg::MapNames {
   public:
     explicit EndTriggerMapNames(const EndTriggerFunctions& endTriggerFunctions);
@@ -40,6 +41,8 @@ class EndTriggerMapNames : public etg::MapNames {
     bool hasObjectName(std::string_view name) const override;
 
     bool hasWaypointName(std::string_view name) const override;
+
+    bool hasSide(std::string_view name) const override;
 
   private:
     const EndTriggerFunctions& endTriggerFunctions;

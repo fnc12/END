@@ -292,4 +292,28 @@ namespace etg {
         "reach. The order is given at the end of the trigger pass, or at the end of the logic frame when a trigger of "
         "an object event gives it, on every computer at the same moment. Nothing for no object, no_position(), a "
         "dead or destroyed object, one inside a transport, a building or a tunnel, or one without AI.";
+
+    inline constexpr std::string_view sideHelp =
+        "A side: the Side of a player's PlayerTemplate (PlayerTemplate.ini), what the engine's own code asks of a "
+        "player "
+        "(Player::getSide). Every faction has its own: \"America\", \"China\", \"GLA\", and each general of Zero Hour "
+        "another (\"AmericaLaserGeneral\", \"ChinaTankGeneral\", \"GLAToxinGeneral\", ...; the BaseSide those share, "
+        "USA, China or GLA, is not this), then \"Civilian\" and \"Observer\". side(\"America\") names one, "
+        "player.side(player) gives the side the player plays, and == compares two. The neutral player and no player "
+        "have no side: theirs equals no side(...) of a name.";
+
+    inline constexpr std::string_view difficultyHelp =
+        "A difficulty, the engine's GameDifficulty: easy, medium or hard (the lobby's Easy, Medium and Hard computer). "
+        "player.difficulty(player) gives the player's (Player::getPlayerDifficulty): a computer's is the one its slot "
+        "was set to, also for a computer the map drives (controller = map), whose difficulty no brain uses; a human's "
+        "is the game's (medium in a skirmish and a network game; the chosen one in a mission of a campaign). No player "
+        "has none: his equals no difficulty(...) of a name. difficulty(\"hard\") names one, == compares two. The names "
+        "are the ones of a map's slot rules (difficulty = easy, medium or hard), in lower case; the engine's "
+        "DIFFICULTY_NORMAL is medium.";
+
+    inline constexpr std::string_view areAlliesHelp =
+        "Whether the two players are allies: each one's relationship to the other is ALLIES "
+        "(Player::getRelationship, both ways), the test the engine's victory uses for an alliance "
+        "(VictoryConditions). The players of one team in the lobby are allies. A player is not his own ally, and no "
+        "player is nobody's: false for the same player twice and for no player. Read at the moment of the call.";
 }
