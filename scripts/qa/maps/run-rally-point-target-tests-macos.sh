@@ -19,6 +19,17 @@
 #             TunnelNorth, and Walker still finds room (10 inside);
 #   enemy:    the American Barracks' rally point on the computer's Power Plant, 2 Missile Defenders: they attack it;
 #   gone:     the same, the Power Plant killed before the first one comes out: it goes to where the plant stood.
+# The second map: Tournament Desert with the buildings of rally-point-target/buildings.json, the same players:
+#   palace:           the GLA Barracks' rally point on the GLA Palace (holds 5), 6 Rebels: 5 inside, the 6th next to it;
+#   fire-base:        the American Barracks' rally point on the Firebase (holds 4), 5 Missile Defenders: 4 inside, the
+#                     5th next to it;
+#   fire-base-humvee: the War Factory's rally point on the Firebase (infantry only): the Humvee stands still next to it;
+#   civilian:         the GLA Barracks' rally point on an empty civilian building (the neutral player's), 3 Rebels: all
+#                     3 inside, the building becomes the local player's;
+#   taken-ground:     a civilian building garrisoned by 2 Rangers of the computer (so the computer's), the American
+#                     Barracks' rally point on the ground next to it: the Missile Defenders walk up to it;
+#   taken:            the same with the rally point on the building: an enemy's building, so they attack it from their
+#                     weapons' range, none goes in.
 # Logs: logs/rally-point-target/. Exit code: number of failed checks.
 #
 # Environment: CNC_GENERALS_ZH_PATH / CNC_GENERALS_PATH (default ~/GeneralsX/GeneralsZH and ~/GeneralsX/Generals),
@@ -34,12 +45,17 @@ TOOL="${PROJECT_ROOT}/scripts/qa/maps/add_map_scripts.py"
 TEST_DIR="${PROJECT_ROOT}/scripts/qa/maps/rally-point-target"
 LOG_DIR="${PROJECT_ROOT}/logs/rally-point-target"
 MAP=RallyPointTargetTest
+BUILDINGS_MAP=RallyPointBuildingsTest
 DEFENDER=AmericaInfantryMissileDefender
 DEFENDER_BUTTON=Command_ConstructAmericaInfantryMissileDefender
 # Where the buildings stand (objects.json).
 BUNKER_AT="900 800"
 TUNNEL_NORTH_AT="1380 750"
 PLANT_AT="700 980"
+# Where the buildings of the second map stand (buildings.json).
+PALACE_AT="900 800"
+FIRE_BASE_AT="900 1100"
+CIVILIAN_TAKEN_AT="1300 1200"
 
 ZH_DATA="$(cd "${CNC_GENERALS_ZH_PATH:-${HOME}/GeneralsX/GeneralsZH}" && pwd -P)" || { echo "Zero Hour data not found" >&2; exit 100; }
 GEN_DATA="$(cd "${CNC_GENERALS_PATH:-${HOME}/GeneralsX/Generals}" && pwd -P)" || { echo "Generals data not found" >&2; exit 100; }
@@ -48,12 +64,14 @@ GEN_DATA="$(cd "${CNC_GENERALS_PATH:-${HOME}/GeneralsX/Generals}" && pwd -P)" ||
 PROFILE="$(mktemp -d)"
 trap 'rm -rf "${PROFILE}"' EXIT
 USER_DATA="${PROFILE}/Library/Application Support/GeneralsX/GeneralsZH"
-mkdir -p "${USER_DATA}/Maps/${MAP}" "${LOG_DIR}"
+mkdir -p "${USER_DATA}/Maps/${MAP}" "${USER_DATA}/Maps/${BUILDINGS_MAP}" "${LOG_DIR}"
 rm -f "${LOG_DIR}"/*.log "${LOG_DIR}"/*.rep
 
 python3 -I "${TOOL}" --extract "${ZH_DATA}/MapsZH.big" 'Maps\Tournament Desert\Tournament Desert.map' "${PROFILE}/stock.map" \
     || { echo "could not read Tournament Desert from MapsZH.big" >&2; exit 100; }
 python3 -I "${TOOL}" "${PROFILE}/stock.map" "${USER_DATA}/Maps/${MAP}/${MAP}.map" "${TEST_DIR}/objects.json" || exit 100
+python3 -I "${TOOL}" "${PROFILE}/stock.map" "${USER_DATA}/Maps/${BUILDINGS_MAP}/${BUILDINGS_MAP}.map" \
+    "${TEST_DIR}/buildings.json" || exit 100
 
 game() {  # log name, game arguments
     local log="${LOG_DIR}/$1.log"
@@ -63,11 +81,17 @@ game() {  # log name, game arguments
       "${PROJECT_ROOT}/scripts/ci/run-with-timeout.sh" "${TIMEOUT_SECONDS}" ./run.sh -headless -noaudio "$@" ) > "${log}" 2>&1
     echo "exit $?" >> "${log}"
 }
-play() {  # log name, frames, game arguments
-    local name="$1" frames="$2"
-    shift 2
+playMap() {  # map, log name, frames, game arguments
+    local map="$1" name="$2" frames="$3"
+    shift 3
     rm -f "${USER_DATA}/Replays/"*.rep
-    game "${name}" -testMap "${MAP}" -testMapFrames "${frames}" -testMapSeed 1 -testMapAI 1 -testMapAIFaction FactionAmerica "$@"
+    game "${name}" -testMap "${map}" -testMapFrames "${frames}" -testMapSeed 1 -testMapAI 1 -testMapAIFaction FactionAmerica "$@"
+}
+play() {  # log name, frames, game arguments: on the first map
+    playMap "${MAP}" "$@"
+}
+playBuildings() {  # log name, frames, game arguments: on the second map (buildings.json)
+    playMap "${BUILDINGS_MAP}" "$@"
 }
 builds() {  # producer, button, count: the -testMapBuild list
     local list="" i
@@ -88,14 +112,20 @@ counts() {
     lines="$(grep -a -E "^TEST_MAP list_object .* template=$2 " "$1")"
     echo "$(grep -c "contained=yes" <<<"${lines}") $(grep -c "contained=no" <<<"${lines}")"
 }
+# outsideBetween <log> <template> <x y> <min> <max>: 0 when every listed object of the template that is not inside
+# stands between min and max from x,y (and there is one).
+outsideBetween() {
+    grep -a -E "^TEST_MAP list_object .* template=$2 .* contained=no" "$1" | tr ' ' '\n' | grep -E "^[xy]=" | paste - - \
+        | sed -E 's/x=([-0-9.]+)\ty=([-0-9.]+)/\1 \2/' \
+        | awk -v at="$3" -v low="$4" -v high="$5" 'BEGIN { split(at, p, " ") }
+              { n++; d = sqrt(($1 - p[1])^2 + ($2 - p[2])^2); if (d < low || d > high) bad++ }
+              END { exit (n > 0 && bad == 0) ? 0 : 1 }'
+    echo $?
+}
 # outsideNear <log> <template> <x y> <distance>: 0 when every listed object of the template that is not inside stands
 # within the distance of x,y (and there is one).
 outsideNear() {
-    grep -a -E "^TEST_MAP list_object .* template=$2 .* contained=no" "$1" | tr ' ' '\n' | grep -E "^[xy]=" | paste - - \
-        | sed -E 's/x=([-0-9.]+)\ty=([-0-9.]+)/\1 \2/' \
-        | awk -v at="$3" -v limit="$4" 'BEGIN { split(at, p, " ") } { n++; d = sqrt(($1 - p[1])^2 + ($2 - p[2])^2); if (d > limit) bad++ }
-                                       END { exit (n > 0 && bad == 0) ? 0 : 1 }'
-    echo $?
+    outsideBetween "$1" "$2" "$3" 0 "$4"
 }
 health() {  # log, object name: "<health> <max_health>"
     grep -a -m1 -E "^TEST_MAP list_object .* name='$2' " "$1" | tr ' ' '\n' | sed -n -E 's/^(max_)?health=//p' | paste -sd' ' -
@@ -177,6 +207,80 @@ play gone 900 -testMapRallyPoint "Barracks,EnemyPlant,30" -testMapBuild "$(build
 log="${LOG_DIR}/gone.log"
 check "gone: the Power Plant was killed at frame 100" "$(line "${log}" "^TEST_MAP kill frame=100 name=EnemyPlant ")"
 check "gone: the Missile Defender went to where it stood" "$(outsideNear "${log}" "${DEFENDER}" "${PLANT_AT}" 60)"
+
+# The second map (buildings.json): more kinds of buildings.
+# player <log> <object name>: the player_name= of the object's line.
+player() {
+    grep -a -m1 -E "^TEST_MAP list_object .* name='$2' " "$1" | sed -n -E "s/.* player_name='([^']*)'.*/\1/p"
+}
+REBEL=GLAInfantryRebel
+REBEL_BUTTON=Command_ConstructGLAInfantryRebel
+RANGER=AmericaInfantryRanger
+
+playBuildings palace "${FRAMES}" -testMapRallyPoint "GlaBarracks,Palace,30" -testMapBuild "$(builds GlaBarracks "${REBEL_BUTTON}" 6)" \
+    -testMapListObjects "${REBEL}"
+log="${LOG_DIR}/palace.log"
+c="$(counts "${log}" "${REBEL}")"
+check "palace: the rally point is on the Palace" \
+    "$(line "${log}" "^TEST_MAP rally_point object=GlaBarracks set=yes x=900.0 y=800.0 target=Palace on_target=yes$")"
+check "palace: 5 Rebels in the Palace, 1 outside (inside, outside: ${c})" "$([[ "${c}" == "5 1" ]]; echo $?)"
+check "palace: the 6th stands next to the Palace" "$(outsideNear "${log}" "${REBEL}" "${PALACE_AT}" 120)"
+
+playBuildings fire-base "${FRAMES}" -testMapRallyPoint "Barracks,FireBase,30" -testMapBuild "$(builds Barracks "${DEFENDER_BUTTON}" 5)" \
+    -testMapListObjects "${DEFENDER}"
+log="${LOG_DIR}/fire-base.log"
+c="$(counts "${log}" "${DEFENDER}")"
+check "fire-base: the rally point is on the Firebase" \
+    "$(line "${log}" "^TEST_MAP rally_point object=Barracks set=yes x=900.0 y=1100.0 target=FireBase on_target=yes$")"
+check "fire-base: 4 Missile Defenders in the Firebase, 1 outside (inside, outside: ${c})" "$([[ "${c}" == "4 1" ]]; echo $?)"
+check "fire-base: the 5th stands next to the Firebase" "$(outsideNear "${log}" "${DEFENDER}" "${FIRE_BASE_AT}" 120)"
+
+# The Firebase takes infantry only (GarrisonContain: AllowInsideKindOf INFANTRY; no infantry of the American Barracks is
+# NO_GARRISON, only the Pilot is): a Humvee stands next to it, still, instead of trying to get in.
+playBuildings fire-base-humvee 1500 -testMapRallyPoint "WarFactory,FireBase,30" \
+    -testMapBuild "$(builds WarFactory Command_ConstructAmericaVehicleHumvee 1)" -testMapListObjects AmericaVehicleHumvee
+log="${LOG_DIR}/fire-base-humvee.log"
+c="$(counts "${log}" AmericaVehicleHumvee)"
+check "fire-base-humvee: the rally point is on the Firebase" \
+    "$(line "${log}" "^TEST_MAP rally_point object=WarFactory set=yes .* target=FireBase on_target=yes$")"
+check "fire-base-humvee: the Humvee is not inside (inside, outside: ${c})" "$([[ "${c}" == "0 1" ]]; echo $?)"
+check "fire-base-humvee: it stands next to the Firebase" "$(outsideNear "${log}" AmericaVehicleHumvee "${FIRE_BASE_AT}" 120)"
+check "fire-base-humvee: it stands still" \
+    "$(line "${log}" "^TEST_MAP list_object .* template=AmericaVehicleHumvee .* velocity=0,0,0 ")"
+
+playBuildings civilian "${FRAMES}" -testMapRallyPoint "GlaBarracks,CivilianEmpty,30" \
+    -testMapBuild "$(builds GlaBarracks "${REBEL_BUTTON}" 3)" -testMapListObjects "${REBEL};StanApartment02"
+log="${LOG_DIR}/civilian.log"
+c="$(counts "${log}" "${REBEL}")"
+check "civilian: the rally point is on the empty neutral building" \
+    "$(line "${log}" "^TEST_MAP rally_point object=GlaBarracks set=yes .* target=CivilianEmpty on_target=yes$")"
+check "civilian: 3 Rebels in it (inside, outside: ${c})" "$([[ "${c}" == "3 0" ]]; echo $?)"
+check "civilian: the building is now the local player's (owner: $(player "${log}" CivilianEmpty))" \
+    "$([[ "$(player "${log}" CivilianEmpty)" == player0 ]]; echo $?)"
+
+# A neutral building garrisoned by the computer's Rangers is the computer's (GarrisonContain takes its garrison's team):
+# an enemy's building, so the Missile Defenders attack it. Told to stand next to it (the rally point on the ground there:
+# taken-ground) they walk up to it; told to attack it they stop at their weapons' range.
+TAKEN_LIST="${DEFENDER};StanApartment02;${RANGER}"
+playBuildings taken-ground 1500 -testMapRallyPoint "Barracks,1230,1200,30" -testMapBuild "$(builds Barracks "${DEFENDER_BUTTON}" 2)" \
+    -testMapListObjects "${TAKEN_LIST}"
+log="${LOG_DIR}/taken-ground.log"
+check "taken-ground: the building is the computer's, its Rangers inside (owner: $(player "${log}" CivilianTaken))" \
+    "$([[ "$(player "${log}" CivilianTaken)" == player1 && \
+         "$(grep -a -c -E "^TEST_MAP list_object .* name='EnemyRanger[12]' .* contained=yes" "${log}")" == 2 ]]; echo $?)"
+check "taken-ground: with the rally point on the ground the Missile Defenders walk up to it" \
+    "$(outsideNear "${log}" "${DEFENDER}" "${CIVILIAN_TAKEN_AT}" 100)"
+playBuildings taken 1500 -testMapRallyPoint "Barracks,CivilianTaken,30" -testMapBuild "$(builds Barracks "${DEFENDER_BUTTON}" 2)" \
+    -testMapListObjects "${TAKEN_LIST}"
+log="${LOG_DIR}/taken.log"
+c="$(counts "${log}" "${DEFENDER}")"
+h="$(health "${log}" CivilianTaken)"
+check "taken: the rally point is on the garrisoned building" \
+    "$(line "${log}" "^TEST_MAP rally_point object=Barracks set=yes .* target=CivilianTaken on_target=yes$")"
+check "taken: no Missile Defender went in (inside, outside: ${c})" "$([[ "${c}" == "0 2" ]]; echo $?)"
+check "taken: they attack it from their weapons' range" "$(outsideBetween "${log}" "${DEFENDER}" "${CIVILIAN_TAKEN_AT}" 150 260)"
+check "taken: the building is damaged (health, max: ${h:-none})" \
+    "$(awk -v h="${h}" 'BEGIN { split(h, p, " "); exit (p[2] != "" && p[1] < p[2]) ? 0 : 1 }'; echo $?)"
 
 echo "rally point target tests: ${fail} failed"
 exit "${fail}"
