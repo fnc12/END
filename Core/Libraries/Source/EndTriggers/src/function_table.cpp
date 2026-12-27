@@ -195,6 +195,16 @@ namespace etg {
             Parameter{.name = "position", .valueType = ValueType::position, .defaultText = "no_position()"},
         };
 
+        constexpr std::array<Parameter, 2> attackParameters{
+            Parameter{.name = "object", .valueType = ValueType::object, .defaultText = "event.object()"},
+            Parameter{.name = "target", .valueType = ValueType::object, .defaultText = "no_object()"},
+        };
+
+        constexpr std::array<Parameter, 2> moveToParameters{
+            Parameter{.name = "object", .valueType = ValueType::object, .defaultText = "event.object()"},
+            Parameter{.name = "position", .valueType = ValueType::position, .defaultText = "no_position()"},
+        };
+
         constexpr std::array<Parameter, 2> enableTriggerParameters{
             Parameter{.name = "trigger", .valueType = ValueType::trigger, .defaultText = "trigger(\"\")"},
             Parameter{.name = "on", .valueType = ValueType::boolean, .defaultText = "true"},
@@ -293,10 +303,10 @@ namespace etg {
         // The Hormuz set (13), then the object events and conditions in the engine's terms, then the
         // radar event (13.2), then the object's player and the playable side (13.3), then the damage
         // event and its responses, then the object variables' calls, then the positions' (END-SANDWORM-PLAN.md 5.1,
-        // 6.2), then the objects triggers make, then the defeat of a player (victory by the map's triggers). Ids are
-        // stable forever: append new entries, never reorder or remove
+        // 6.2), then the objects triggers make, then the defeat of a player (victory by the map's triggers), then the
+        // orders (END-SANDWORM-PLAN.md 6.3). Ids are stable forever: append new entries, never reorder or remove
         // after release (the FunctionId is the index).
-        constexpr std::array<FunctionEntry, 45> functionEntries{
+        constexpr std::array<FunctionEntry, 48> functionEntries{
             computedBy(
                 event("map.init", "Map", "Map initialization", "Map initialization", "Once, when the game starts."),
                 Builtin::mapInitialization),
@@ -663,6 +673,27 @@ namespace etg {
                           "The player loses the game (VictoryConditions); it ends when one alliance is left.",
                           playerValueParameters),
                    defeatPlayerHelp),
+            helped(action("object.attack",
+                          "Object",
+                          "Order an attack",
+                          "{0} attacks {1}",
+                          "A forced attack of the target, as EA's NAMED_ATTACK_NAMED; nothing when either is gone.",
+                          attackParameters),
+                   objectAttackHelp),
+            helped(action("object.stop",
+                          "Object",
+                          "Order a stop",
+                          "{0} stops",
+                          "The object stops and stands idle, as EA's NAMED_STOP; nothing when it is gone.",
+                          objectParameters),
+                   objectStopHelp),
+            helped(action("object.move_to",
+                          "Object",
+                          "Order a move",
+                          "{0} moves to {1}",
+                          "The object moves to the point, as EA's MOVE_NAMED_UNIT_TO; nothing for no position.",
+                          moveToParameters),
+                   objectMoveToHelp),
         };
 
         constexpr std::array<ValueType, 1> depositKeyValueTypes{ValueType::objectType};
