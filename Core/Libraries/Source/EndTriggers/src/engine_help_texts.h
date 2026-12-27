@@ -264,4 +264,32 @@ namespace etg {
         "nothing left, only player.defeat, a surrender or leaving the game do. With the engine's victory it defeats "
         "the player too. Only the players of the game's slots: nothing for no player, the neutral or the civilian "
         "player, an observer, a player already defeated, or in a mission of a campaign.";
+
+    inline constexpr std::string_view objectAttackHelp =
+        "The object attacks the target until one of them dies or it is given another order: the attack of a "
+        "player's right click, not a forced one. Only a target the player could order it to attack: an enemy (by the "
+        "players' relationship) that its weapons can hit (no anti-air: nothing on a flying aircraft), not hidden "
+        "inside a container; it does nothing when the target is not an enemy (an ally, its own player's object, a "
+        "neutral). Then, as EA's scripts give an order, it leaves its group, takes its normal locomotor set and gets "
+        "AIUpdateInterface::aiAttackObject(target, no limit of shots, CMD_FROM_SCRIPT). The order is given at the end "
+        "of the trigger pass, or at the end of the logic frame when a trigger of an object event gives it (the engine "
+        "is then inside the work that raised the event), on every computer at the same moment. Nothing for no "
+        "object, an object or target that is dead or destroyed, an object inside a transport, a building or a tunnel "
+        "(a player cannot select it there either), an object without AI (most buildings) or the object itself as "
+        "its target.";
+
+    inline constexpr std::string_view objectStopHelp =
+        "The object stops what it does and stands idle, as EA's script NAMED_STOP does: "
+        "AIUpdateInterface::aiIdle(CMD_FROM_SCRIPT). Like any idle unit it may still fire at enemies in its range by "
+        "itself. The order is given at the end of the trigger pass, or at the end of the logic frame when a trigger "
+        "of an object event gives it, on every computer at the same moment. Nothing for no object, a dead or "
+        "destroyed one, one inside a transport, a building or a tunnel, or one without AI.";
+
+    inline constexpr std::string_view objectMoveToHelp =
+        "The object moves to the point (on the ground there), as EA's script MOVE_NAMED_UNIT_TO does for a waypoint: "
+        "its waypoint queue is cleared, it leaves its group, takes its normal locomotor set and gets "
+        "AIUpdateInterface::aiMoveToPosition(CMD_FROM_SCRIPT); the pathfinder takes it to the nearest place it can "
+        "reach. The order is given at the end of the trigger pass, or at the end of the logic frame when a trigger of "
+        "an object event gives it, on every computer at the same moment. Nothing for no object, no_position(), a "
+        "dead or destroyed object, one inside a transport, a building or a tunnel, or one without AI.";
 }
