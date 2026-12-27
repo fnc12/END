@@ -598,6 +598,20 @@ remembering a point need the following general parts.
   so the save format did not change. The editor's object presets (`no_object()` and each named placed object) came
   forward from PR 35; the clients needed no change (`object` was already in their variable types).
 
+  **Built (PR 15, 27/12/2026): positions.** `position` is a value type (appended to `ValueType`, its text name
+  `position`), allowed in variables from trigger text format 2. A cell holds x in its high 16 bits and y in its low
+  16 bits (`etg::Position`, `position.h`); a real point has each coordinate in -32767 .. 32767 (the engine clamps
+  into it), and `no_position()` is a library constant outside them (x = y = -32768, comparable with `==`).
+  `object.position` gives `no_position()` for no object, so a wave sent by mistake goes nowhere instead of to the map's
+  corner (0, 0); `distance` gives -1 when either side is `no_position()`. `waypoint(name)` is linked at the load (not
+  `evaluatedAtRunTime`): `TerrainLogic::loadMap` reads the waypoints before the triggers are checked and linked
+  (`GameLogic.cpp`, loadMap then `EndTriggers::compile` then `link`), so it may be an initial value; its name is
+  checked against the map's waypoints (`NameKind::waypointName`, `MapNames::hasWaypointName`). `distance` is a
+  library builtin (an exact integer square root in `Arithmetic`), never the engine's. `virtualMachineVersion` stays 5
+  (phase 1, not released). The editor's position presets (`no_position()` and each waypoint) came forward from PR 35,
+  and `position` joined the three clients' variable types (from PR 34). `scripts/qa/maps/test_map_extents.py` checks
+  that Bay of Pigs (-300 .. 6300), Straight to Hormuz and Pripyat V3 fit the positions.
+
 ### 5.2 Keyed variables: dropped
 
 The first revision had `variable integer EnteredDesertAt[object] = 0` to measure how long a unit lingered. **(owner,

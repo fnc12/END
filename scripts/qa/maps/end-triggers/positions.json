@@ -1,0 +1,9 @@
+{
+  "comment": "run-end-trigger-tests-macos.sh, EndTriggerPositionTest: a Ranger of player0 placed on Tournament Desert near Player_1_Start with the name Creature, and the waypoint Home 300 east and 400 north of it, its coordinates with fractions the game cuts off (END-SANDWORM-PLAN.md 5.1, 6.2). Test data.",
+  "objects": [
+    {"type": "AmericaInfantryRanger", "x": 800, "y": 700, "angle": 0.0, "properties": {"originalOwner": "teamplayer0", "objectName": "Creature"}}
+  ],
+  "waypoints": [
+    {"name": "Home", "x": 1100.75, "y": 1100.25}
+  ]
+}

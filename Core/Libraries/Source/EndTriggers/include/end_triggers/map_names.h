@@ -4,8 +4,8 @@
 
 namespace etg {
 
-    // The names of the map the triggers are for: its areas, object types, string labels and the names of its
-    // placed objects (WorldBuilder's object name, the map object's objectName). This
+    // The names of the map the triggers are for: its areas, object types, string labels, the names of its
+    // placed objects (WorldBuilder's object name, the map object's objectName) and of its waypoints. This
     // default knows nothing and accepts every name (a trigger set checked on its own); a map
     // overrides it.
     class MapNames {
@@ -19,5 +19,7 @@ namespace etg {
         virtual bool hasLabel(std::string_view label) const;
 
         virtual bool hasObjectName(std::string_view name) const;
+
+        virtual bool hasWaypointName(std::string_view name) const;
     };
 }

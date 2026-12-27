@@ -19,6 +19,7 @@
 #pragma once
 
 #include "end_triggers/engine_functions.h"
+#include "end_triggers/position.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -37,7 +38,8 @@ namespace end_triggers_tests {
 
     // EngineFunctions for the EndTriggers tests: records every call in `calls` with its arguments copied, and
     // answers with its public fields (object types and areas by name, a deposit amount per type, the KindOf and
-    // ObjectStatus flags, the controlling players and playable sides, the areas objects stand in, the placed objects by name). The program a call
+    // ObjectStatus flags, the controlling players and playable sides, the areas objects stand in, the placed objects by
+    // name, the waypoints by name and the objects' positions). The program a call
     // gets is the program under test, the same for every call, so it is not recorded.
     class EngineFunctionsMock final : public etg::EngineFunctions {
       public:
@@ -98,6 +100,10 @@ namespace end_triggers_tests {
         std::map<std::int32_t, std::int32_t> objectAreas;
         // The placed objects of the map by name (object_named("..."): its object ID; none: no object, 0).
         std::map<std::string, std::int32_t> objectsByName;
+        // The waypoints of the map by name (waypoint("..."): its position cell; none: no position), and the position
+        // cell of each object (object.position; none: no position).
+        std::map<std::string, std::int32_t> waypoints{{"Home", etg::Position{1000, 2000}.cell()}};
+        std::map<std::int32_t, std::int32_t> objectPositions;
         // The income displays on screen: (object type, text) by type; oil.show_income and oil.hide_income change
         // them.
         std::map<std::int32_t, std::string> incomeDisplays;

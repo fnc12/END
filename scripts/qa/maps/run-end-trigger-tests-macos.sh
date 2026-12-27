@@ -51,6 +51,15 @@
 #     INFANTRY (CreatureIsInfantry = 1), and every 5 s the variable is still the object of that name: 330 frames,
 #     StillTheSame = 2 (frames 150 and 300). The same with -testMapSaveFrame 160: saved and loaded after the first
 #     check, the same trigger lines (the object variable is saved by its type's name, design 9.13).
+#   - EndTriggerPositionTest (end-triggers/positions.etg, format 2): the same Ranger named Creature at (800, 700)
+#     and a waypoint Home at (1100.75, 1100.25) (end-triggers/positions.json). A position variable starts at
+#     waypoint("Home") (linked at the load: the waypoints exist before the triggers load), cut to whole world units
+#     (1100, 1100); map.init keeps object.position(Creature) (800, 700), so DistanceHome = 500 (the exact integer
+#     square root of 300 * 300 + 400 * 400), the distance from no_position() (the position of no object) is -1,
+#     Seen is not Home (SeenIsHome = 0), and every 5 s the creature still stands there at the same distance:
+#     330 frames, StillThere = 2. The cells: Home 72090700 (1100 * 65536 + 1100), Seen 52429500 (800 * 65536 + 700).
+#     The same with -testMapSaveFrame 160: the same trigger lines (position variables are saved as their cells by
+#     the type's name).
 #   - EndTriggerTypeError (end-triggers/type-error.etg): a type error ends the game at the load,
 #     with the message.
 #   - EndTriggerBrokenRow (an empty set plus end-triggers/broken-row.txt as a raw row): a trigger row
@@ -119,6 +128,9 @@ python3 -I "${TOOL}" "${PROFILE}/stock.map" "${PROFILE}/source/source.map" "${TE
 mkdir -p "${PROFILE}/source-objects"
 python3 -I "${TOOL}" "${PROFILE}/stock.map" "${PROFILE}/source-objects/source-objects.map" "${TEST_DIR}/object-variables.json" \
     || exit 100
+mkdir -p "${PROFILE}/source-positions"
+python3 -I "${TOOL}" "${PROFILE}/stock.map" "${PROFILE}/source-positions/source-positions.map" "${TEST_DIR}/positions.json" \
+    || exit 100
 printf 'etg 1\n' > "${PROFILE}/empty.etg"
 
 make_map() {  # name, trigger set, [raw row]
@@ -129,6 +141,9 @@ make_map EndTriggerTest "${TEST_DIR}/triggers.etg"
 mkdir -p "${USER_MAPS}/EndTriggerObjectTest"
 "${CLI}" --end-map "${PROFILE}/source-objects/source-objects.map" "${TEST_DIR}/object-variables.etg" \
     "${USER_MAPS}/EndTriggerObjectTest/EndTriggerObjectTest.endmap" || exit 100
+mkdir -p "${USER_MAPS}/EndTriggerPositionTest"
+"${CLI}" --end-map "${PROFILE}/source-positions/source-positions.map" "${TEST_DIR}/positions.etg" \
+    "${USER_MAPS}/EndTriggerPositionTest/EndTriggerPositionTest.endmap" || exit 100
 make_map EndTriggerTypeError "${TEST_DIR}/type-error.etg"
 make_map EndTriggerBrokenRow "${PROFILE}/empty.etg" "${TEST_DIR}/broken-row.txt"
 python3 -I "${PROJECT_ROOT}/scripts/qa/maps/make_test_maps.py" "${ZH_DATA}" "${CLI}" "${USER_MAPS}" HormuzTest HormuzProbe > /dev/null \
@@ -168,6 +183,8 @@ play EndTriggerTest EndTriggerTest
 play EndTriggerTest EndTriggerSaveLoad -testMapSaveFrame 900
 PLAY_FRAMES=330 play EndTriggerObjectTest EndTriggerObjectTest
 PLAY_FRAMES=330 play EndTriggerObjectTest EndTriggerObjectSaveLoad -testMapSaveFrame 160
+PLAY_FRAMES=330 play EndTriggerPositionTest EndTriggerPositionTest
+PLAY_FRAMES=330 play EndTriggerPositionTest EndTriggerPositionSaveLoad -testMapSaveFrame 160
 play EndTriggerTypeError EndTriggerTypeError
 play EndTriggerBrokenRow EndTriggerBrokenRow
 for frames in 60 390 690 1650 3330; do
@@ -283,6 +300,31 @@ if diff <(grep -a -E '^TEST_MAP trigger' "${objects}") <(grep -a -E '^TEST_MAP t
 else
     echo "FAIL  objects, save and load: the trigger lines differ from the run without"
     diff <(grep -a -E '^TEST_MAP trigger' "${objects}") <(grep -a -E '^TEST_MAP trigger' "${objects_saved}") | sed 's/^/  /'
+    fail=$((fail + 1))
+fi
+
+positions="${LOG_DIR}/EndTriggerPositionTest.log"
+grep -a -E "^(TEST_MAP (trigger|ok|end_triggers )|TRIGGER_ERROR)" "${positions}" | sed "s/^/  EndTriggerPositionTest: /"
+check "positions: the map ran" "${positions}" "^TEST_MAP ok frames=330 "
+check "positions: two triggers, seven variables, every function implemented" "${positions}" \
+    "^TEST_MAP end_triggers active=yes triggers=2 variables=7 .* missing_functions=-$"
+check "positions: Home is waypoint(\"Home\") cut to (1100, 1100)" "${positions}" \
+    "^TEST_MAP trigger_variable name=Home value=72090700$"
+check "positions: Seen is the creature's position (800, 700)" "${positions}" \
+    "^TEST_MAP trigger_variable name=Seen value=52429500$"
+check "positions: DistanceHome = 500" "${positions}" "^TEST_MAP trigger_variable name=DistanceHome value=500$"
+check "positions: the distance from no_position() is -1" "${positions}" \
+    "^TEST_MAP trigger_variable name=DistanceNowhere value=-1$"
+check "positions: SeenIsHome = 0" "${positions}" "^TEST_MAP trigger_variable name=SeenIsHome value=0$"
+check "positions: StillThere = 2 (frames 150 and 300)" "${positions}" "^TEST_MAP trigger_variable name=StillThere value=2$"
+check_count "positions: no trigger failed" "${positions}" "^(TRIGGER_ERROR|TEST_MAP trigger name=.* failed=1)" 0
+positions_saved="${LOG_DIR}/EndTriggerPositionSaveLoad.log"
+check "positions, save and load: saved and loaded at frame 160" "${positions_saved}" "^TEST_MAP save_load frame=160 loaded_frame=160 "
+if diff <(grep -a -E '^TEST_MAP trigger' "${positions}") <(grep -a -E '^TEST_MAP trigger' "${positions_saved}") > /dev/null; then
+    echo "PASS  positions, save and load: the same position variable and trigger lines as without"
+else
+    echo "FAIL  positions, save and load: the trigger lines differ from the run without"
+    diff <(grep -a -E '^TEST_MAP trigger' "${positions}") <(grep -a -E '^TEST_MAP trigger' "${positions_saved}") | sed 's/^/  /'
     fail=$((fail + 1))
 fi
 

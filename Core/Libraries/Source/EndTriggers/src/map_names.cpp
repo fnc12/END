@@ -17,4 +17,8 @@ namespace etg {
     bool MapNames::hasObjectName(std::string_view) const {
         return true;
     }
+
+    bool MapNames::hasWaypointName(std::string_view) const {
+        return true;
+    }
 }

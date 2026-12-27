@@ -17,6 +17,7 @@
 #include "end_triggers/linker.h"
 #include "end_triggers/object_status_names.h"
 #include "end_triggers/parser.h"
+#include "end_triggers/position.h"
 #include "end_triggers/program_writer.h"
 #include "end_triggers/radar_event_type_names.h"
 #include "end_triggers/runtime_error_printer.h"
@@ -1278,6 +1279,29 @@ namespace {
         return text;
     }
 
+    // A set of format version 2 with the position variables Home (the waypoint "Home") and Seen (no position),
+    // the integer Far, the object variable Creature and one trigger on map.init.
+    std::string positionSet(std::string_view actions) {
+        std::string text = oneTrigger("variable position Home = waypoint(\"Home\")\n"
+                                      "variable position Seen = no_position()\n"
+                                      "variable integer Far = 0\n"
+                                      "variable object Creature = no_object()\n",
+                                      actions);
+        text.replace(0, 5, "etg 2");
+        return text;
+    }
+
+    // Whether a program calls the function of that id (CallFunction), counted.
+    std::ptrdiff_t callsOf(const Program& program, std::string_view functionId) {
+        const FunctionId wanted = *builtInFunctionTable().findFunction(functionId);
+        return std::count_if(program.instructions.begin(),
+                             program.instructions.end(),
+                             [wanted](const Instruction& instruction) {
+                                 const auto* callFunction = std::get_if<CallFunction>(&instruction.operation);
+                                 return callFunction && callFunction->functionId == wanted;
+                             });
+    }
+
     // The index of a plain text constant of the program.
     std::int32_t textConstantIndex(const Program& program, std::string_view utf8) {
         for (std::size_t index = 0; index < program.textConstants.size(); ++index) {
@@ -1309,6 +1333,29 @@ TEST_CASE("Compiler", "[compile]") {
                 return std::holds_alternative<CallFunction>(instruction.operation);
             }));
     }
+    SECTION("waypoint is linked once per load, also as an initial value; no_position() is a constant") {
+        const Program program = compiled(positionSet("    set Seen = waypoint(\"Home\")\n"
+                                                     "    set Seen = no_position()\n"));
+        const FunctionId waypoint = *builtInFunctionTable().findFunction("waypoint");
+        const std::vector<LinkRequest> expectedLinkRequests{LinkRequest{waypoint, {LinkArgument{std::string("Home")}}}};
+        CHECK(program.linkRequests == expectedLinkRequests);
+        CHECK(
+            std::none_of(program.instructions.begin(), program.instructions.end(), [](const Instruction& instruction) {
+                return std::holds_alternative<CallFunction>(instruction.operation);
+            }));
+        const auto loadsNoPosition = [](const Instruction& instruction) {
+            const auto* loadInteger = std::get_if<LoadInteger>(&instruction.operation);
+            return loadInteger && loadInteger->value == noPositionValue;
+        };
+        CHECK(std::count_if(program.instructions.begin(), program.instructions.end(), loadsNoPosition) == 2);
+    }
+    SECTION("object.position is called each time it runs; distance is computed by the library") {
+        const Program program = compiled(positionSet("    set Seen = object.position(Creature)\n"
+                                                     "    set Far = distance(Seen, Home)\n"));
+        CHECK(callsOf(program, "object.position") == 1);
+        CHECK(callsOf(program, "distance") == 1);
+        CHECK(builtInFunctionTable().at(*builtInFunctionTable().findFunction("distance")).builtin == Builtin::distance);
+    }
 }
 
 TEST_CASE("VirtualMachine", "[runPass]") {
@@ -1338,5 +1385,47 @@ TEST_CASE("VirtualMachine", "[runPass]") {
         runningSet.engineFunctionsMock.objectsByName = {{"Creature", 42}};
         runningSet.pass(0);
         CHECK(runningSet.messages() == std::vector<std::string>{"found"});
+    }
+    SECTION("a position variable starts at its waypoint, linked by the engine at the load") {
+        RunningSet runningSet(positionSet(""));
+        const FunctionId waypoint = *builtInFunctionTable().findFunction("waypoint");
+        const std::vector<EngineFunctionsMock::Call> expectedCalls{
+            EngineFunctionsMock::LinkCall{LinkRequest{waypoint, {LinkArgument{std::string("Home")}}}}};
+        CHECK(runningSet.engineFunctionsMock.calls == expectedCalls);
+        CHECK(runningSet.variable("Home") == Position{1000, 2000}.cell());
+        CHECK(runningSet.variable("Seen") == noPositionValue);
+    }
+    SECTION("map.init reads an object's position and measures to the waypoint without the engine") {
+        RunningSet runningSet(positionSet("    set Creature = object_named(\"Creature\")\n"
+                                          "    set Seen = object.position(Creature)\n"
+                                          "    set Far = distance(Seen, Home)\n"
+                                          "    if Seen != Home {\n"
+                                          "      message.all(\"away\")\n"
+                                          "    }\n"));
+        runningSet.engineFunctionsMock.calls.clear();
+        runningSet.engineFunctionsMock.objectsByName = {{"Creature", 42}};
+        runningSet.engineFunctionsMock.objectPositions = {{42, Position{1300, 2400}.cell()}};
+        runningSet.pass(0);
+        const FunctionId objectNamed = *builtInFunctionTable().findFunction("object_named");
+        const FunctionId objectPosition = *builtInFunctionTable().findFunction("object.position");
+        const FunctionId messageToAll = *builtInFunctionTable().findFunction("message.all");
+        const std::vector<EngineFunctionsMock::Call> expectedCalls{
+            EngineFunctionsMock::CallCall{objectNamed, {textConstantIndex(runningSet.program, "Creature")}},
+            EngineFunctionsMock::CallCall{objectPosition, {42}},
+            EngineFunctionsMock::CallCall{messageToAll, {textConstantIndex(runningSet.program, "away")}}};
+        CHECK(runningSet.engineFunctionsMock.calls == expectedCalls);
+        CHECK(runningSet.variable("Seen") == Position{1300, 2400}.cell());
+        CHECK(runningSet.variable("Far") == 500);
+    }
+    SECTION("no object has no position, and the distance to no position is -1") {
+        RunningSet runningSet(positionSet("    set Seen = object.position(Creature)\n"
+                                          "    set Far = distance(Seen, Home)\n"
+                                          "    if Seen == no_position() {\n"
+                                          "      message.all(\"nowhere\")\n"
+                                          "    }\n"));
+        runningSet.pass(0);
+        CHECK(runningSet.variable("Seen") == noPositionValue);
+        CHECK(runningSet.variable("Far") == -1);
+        CHECK(runningSet.messages() == std::vector<std::string>{"nowhere"});
     }
 }

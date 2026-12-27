@@ -55,6 +55,10 @@ namespace end_triggers_tests {
             const auto found = this->areas.find(std::get<std::string>(linkArgument.value));
             return found == this->areas.end() ? 0 : found->second;
         }
+        if (functionEntry.id == "waypoint") {
+            const auto found = this->waypoints.find(std::get<std::string>(linkArgument.value));
+            return found == this->waypoints.end() ? noPositionValue : found->second;
+        }
         if (const auto* name = std::get_if<std::string>(&linkArgument.value)) {
             if (*name == "TechOilDerrick") {
                 return 7;
@@ -116,6 +120,10 @@ namespace end_triggers_tests {
             const std::string& name = program.textConstants.at(static_cast<std::size_t>(arguments[0])).utf8;
             const auto found = this->objectsByName.find(name);
             return found == this->objectsByName.end() ? 0 : found->second;
+        }
+        if (functionEntry.id == "object.position") {
+            const auto found = this->objectPositions.find(arguments[0]);
+            return found == this->objectPositions.end() ? noPositionValue : found->second;
         }
         if (functionEntry.id == "start_player" || functionEntry.id == "player") {
             return 100 + arguments[0];

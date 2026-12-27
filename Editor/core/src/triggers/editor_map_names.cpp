@@ -46,4 +46,19 @@ namespace end_editor {
             return objectName && objectName->text() == name;
         });
     }
+
+    bool EditorMapNames::hasWaypointName(std::string_view name) const {
+        if (!this->mapDocument) {
+            return false;
+        }
+        const std::vector<MapDocument::Object>& objects = this->mapDocument->objects();
+        return std::any_of(objects.begin(), objects.end(), [name](const MapDocument::Object& documentObject) {
+            if (documentObject.id == 0 || documentObject.removed ||
+                documentObject.object.templateName != waypointTemplate) {
+                return false;
+            }
+            const DictValue* waypointName = findDictValue(documentObject.object.properties, "waypointName");
+            return waypointName && waypointName->text() == name;
+        });
+    }
 }

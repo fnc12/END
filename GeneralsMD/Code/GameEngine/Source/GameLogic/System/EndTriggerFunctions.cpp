@@ -45,6 +45,7 @@
 #include "GameLogic/ReplayTrace.h"
 #include "GameLogic/ScriptEngine.h"
 #include "GameLogic/Scripts.h"
+#include "GameLogic/TerrainLogic.h"
 #include "GameNetwork/GameInfo.h"
 
 #include "end_map/utf8_text.h"
@@ -52,6 +53,7 @@
 #include "end_triggers/function_table.h"
 #include "end_triggers/kind_of_names.h"
 #include "end_triggers/object_status_names.h"
+#include "end_triggers/position.h"
 #include "end_triggers/radar_event_type_names.h"
 
 #include <algorithm>
@@ -98,7 +100,7 @@ EndTriggerFunctions::EndTriggerFunctions() {
     const std::span<const etg::FunctionEntry> functionEntries = functionTable.functions();
     this->implementations.assign(functionEntries.size(), nullptr);
     this->linkImplementations.assign(functionEntries.size(), nullptr);
-    const std::array<std::pair<std::string_view, Implementation>, 14> namedImplementations{{
+    const std::array<std::pair<std::string_view, Implementation>, 15> namedImplementations{{
         {"area.contains", &EndTriggerFunctions::areaContains},
         {"object.is_structure", &EndTriggerFunctions::objectIsStructure},
         {"object.is_kind_of", &EndTriggerFunctions::objectIsKindOf},
@@ -113,8 +115,9 @@ EndTriggerFunctions::EndTriggerFunctions() {
         {"object.controlling_player", &EndTriggerFunctions::objectControllingPlayer},
         {"player.is_playable_side", &EndTriggerFunctions::playerIsPlayableSide},
         {"object_named", &EndTriggerFunctions::objectNamed},
+        {"object.position", &EndTriggerFunctions::objectPosition},
     }};
-    const std::array<std::pair<std::string_view, LinkImplementation>, 8> namedLinkImplementations{{
+    const std::array<std::pair<std::string_view, LinkImplementation>, 9> namedLinkImplementations{{
         {"area", &EndTriggerFunctions::linkArea},
         {"object_type", &EndTriggerFunctions::linkObjectType},
         {"start_player", &EndTriggerFunctions::linkStartPlayer},
@@ -123,6 +126,7 @@ EndTriggerFunctions::EndTriggerFunctions() {
         {"object_status", &EndTriggerFunctions::linkObjectStatus},
         {"death_type", &EndTriggerFunctions::linkDeathType},
         {"radar_event_type", &EndTriggerFunctions::linkRadarEventType},
+        {"waypoint", &EndTriggerFunctions::linkWaypoint},
     }};
     // The events the engine raises where it makes the change (EndTriggers): they are not called.
     const std::array<std::string_view, 4> raisedEvents{"object.did_die",
@@ -263,6 +267,19 @@ bool EndTriggerFunctions::hasPlacedObjectNamed(std::string_view name) const {
     return false;
 }
 
+const Waypoint* EndTriggerFunctions::findWaypoint(std::string_view name) const {
+    if (TheTerrainLogic == nullptr) {
+        return nullptr;
+    }
+    for (const Waypoint* waypoint = TheTerrainLogic->getFirstWaypoint(); waypoint != nullptr;
+         waypoint = waypoint->getNext()) {
+        if (std::string_view(waypoint->getName().str()) == name) {
+            return waypoint;
+        }
+    }
+    return nullptr;
+}
+
 std::string EndTriggerFunctions::checkEngineNames() const {
     std::string different;
     const auto check =
@@ -333,6 +350,17 @@ std::int32_t EndTriggerFunctions::linkRadarEventType(const etg::LinkRequest& lin
         return -1;
     }
     return static_cast<std::int32_t>(found - etg::radarEventTypeNames.begin()) + RADAR_EVENT_CONSTRUCTION;
+}
+
+std::int32_t EndTriggerFunctions::linkWaypoint(const etg::LinkRequest& linkRequest) {
+    const Waypoint* waypoint = this->findWaypoint(std::get<std::string>(linkRequest.linkArguments.at(0).value));
+    if (waypoint == nullptr) {
+        return etg::noPositionValue;
+    }
+    // Whole world units, truncated toward zero (END-TRIGGERS-DESIGN.md 9.2).
+    const Coord3D* location = waypoint->getLocation();
+    return etg::Position::clamped(static_cast<std::int64_t>(location->x), static_cast<std::int64_t>(location->y))
+        .cell();
 }
 
 const Object* EndTriggerFunctions::objectOf(std::int32_t objectID) const {
@@ -556,6 +584,17 @@ std::int32_t EndTriggerFunctions::objectNamed(const etg::Program& program, std::
         return etg::noObjectValue;
     }
     return static_cast<std::int32_t>(object->getID());
+}
+
+std::int32_t EndTriggerFunctions::objectPosition(const etg::Program&, std::span<const std::int32_t> arguments) {
+    const Object* object = this->objectOf(arguments[0]);
+    if (object == nullptr) {
+        return etg::noPositionValue;
+    }
+    // Whole world units, truncated toward zero like area.contains (END-TRIGGERS-DESIGN.md 9.2).
+    const Coord3D* position = object->getPosition();
+    return etg::Position::clamped(static_cast<std::int64_t>(position->x), static_cast<std::int64_t>(position->y))
+        .cell();
 }
 
 UnicodeString EndTriggerFunctions::text(const etg::Program& program, std::int32_t textIndex) const {

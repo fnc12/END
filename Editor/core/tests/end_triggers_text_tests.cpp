@@ -778,6 +778,36 @@ trigger "Find the creature" {
         CHECK(std::get<Call>(creature.initialExpression.node.node).functionId == functionId("no_object"));
         CHECK(printer.print(triggerMap) == text);
     }
+    SECTION("a text of format version 2 with position variables and the position calls prints back byte for byte") {
+        constexpr std::string_view text = R"(etg 2
+
+variable position Home = waypoint("Home")
+variable position Seen = no_position()
+variable integer Far = 0
+
+trigger "Measure" {
+  events {
+    time.every(5)
+  }
+  conditions {
+    Seen != Home
+  }
+  actions {
+    set Seen = object.position(event.object())
+    set Far = distance(Seen, Home)
+  }
+}
+)";
+        const Spanned<TriggerMap> spannedTriggerMap = parsedValue(parser.parseTriggerMap(text));
+        const TriggerMap& triggerMap = spannedTriggerMap.node;
+        REQUIRE(triggerMap.variables.size() == 3);
+        const Variable& home = std::get<Spanned<Variable>>(triggerMap.variables.at(0)).node;
+        CHECK(home.valueType == ValueType::position);
+        CHECK(std::get<Call>(home.initialExpression.node.node).functionId == functionId("waypoint"));
+        const Variable& seen = std::get<Spanned<Variable>>(triggerMap.variables.at(1)).node;
+        CHECK(std::get<Call>(seen.initialExpression.node.node).functionId == functionId("no_position"));
+        CHECK(printer.print(triggerMap) == text);
+    }
     SECTION("a format version this build does not know is refused") {
         const std::string text = GENERATE(std::string("etg 0\n"), std::string("etg 3\n"));
         INFO(text);
