@@ -93,6 +93,7 @@ add_executable(z_engine_tests
     campaign_test_command_line_flags_tests.cpp
     CommandLineFlagsMock.cpp
     command_line_parser_tests.cpp
+    aligned_operator_new_tests.cpp
 )
 
 # The FreeType text of macOS, Linux and the mobile ports against what GDI draws on Windows (data/gdi-fonts).

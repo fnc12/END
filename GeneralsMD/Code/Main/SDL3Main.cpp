@@ -40,14 +40,10 @@
 #include <SDL3/SDL_main.h>
 #include "SDL3Device/Common/IOSApp.h"
 #endif
-#include <array>
 #include <cstdlib>
 #include <string>
-#include <cctype>
-#include <cstring>
 #include <cstdio>
 #include <unistd.h>  // _exit()
-#include <glob.h>  // glob() for Vulkan ICD discovery
 
 // USER INCLUDES (match WinMain.cpp pattern)
 #include "Lib/BaseType.h"
@@ -58,7 +54,7 @@
 #include "Common/GameEngine.h"
 #include "Common/GameMemory.h"
 #include "Common/Debug.h"
-#include "Common/version.h"  // GeneralsX @bugfix BenderAI 14/02/2026 Version class + TheVersion extern
+#include "Common/version.h"  // Version class + TheVersion extern
 #include "SDL3GameEngine.h"
 #include "StdDevice/Common/GameDataStartup.h"
 #include "SdlGameDataPrompt.h"
@@ -90,7 +86,6 @@ char** __argv = nullptr;  ///< global argument vector
 HWND ApplicationHWnd = nullptr;  ///< our application window handle
 
 // GLOBAL SDL3 WINDOW
-// GeneralsX @feature felipebraz 16/02/2026
 // SDL3 window created in main() before GameMain(), stored globally for engine access
 SDL_Window* TheSDL3Window = nullptr;
 
@@ -98,84 +93,12 @@ SDL_Window* TheSDL3Window = nullptr;
 // TheSuperHackers @build felipebraz 13/02/2026
 // GameText.cpp uses these paths to load CSF and STR files (game localization)
 // Format %s is replaced with language code in GameTextManager::init()
-// GeneralsX @bugfix BenderAI 13/02/2026 - Fix case-sensitivity on Linux (generals.csf vs Generals.csf)
+// Fix case-sensitivity on Linux (generals.csf vs Generals.csf)
 const Char* g_csfFile = "data/%s/generals.csf";  ///< CSF file path (lowercase for Linux compatibility)
 const Char* g_strFile = "data/Generals.str";  ///< STR file path
 
 // Extern declarations (from GameMain.cpp)
 extern Int GameMain();
-
-/**
- * FilterSoftwareVulkanICDs
- *
- * Sets VK_DRIVER_FILES to only hardware Vulkan ICDs, excluding LLVMpipe/lavapipe.
- *
- * Workaround for Mesa/LLVM 20.x bug: libvulkan_lvp.so (LLVMpipe Vulkan ICD) crashes
- * during dlopen() static initialization with a null-ptr deref in llvm::Regex::Regex().
- * The Vulkan loader loads ALL ICDs found in the ICD directories when
- * vkEnumerateInstanceExtensionProperties() is called, which triggers the crash.
- * Filtering hardware-only ICDs via VK_DRIVER_FILES prevents loading libvulkan_lvp.so.
- *
- * Only applied when neither VK_DRIVER_FILES nor VK_ICD_FILENAMES is already set,
- * so the user can always override by setting those variables externally.
- *
- * GeneralsX @bugfix BenderAI 06/03/2026
- */
-static void FilterSoftwareVulkanICDs() {
-    if (getenv("VK_DRIVER_FILES") || getenv("VK_ICD_FILENAMES")) {
-        return;
-    }
-
-    auto icd_is_software = [](const char* name) -> bool {
-        char low[256] = "";
-        // END @refactor fnc12 09/12/2026 Style: no one-letter names (AGENTS.md).
-        for (int index = 0; name[index] && index < 255; ++index) {
-            low[index] = (char)tolower((unsigned char)name[index]);
-        }
-        return strstr(low, "lvp") || strstr(low, "lavapipe") || strstr(low, "softpipe") || strstr(low, "llvmpipe");
-    };
-
-    static char hw_icds[4096] = "";
-    // END @refactor fnc12 08/12/2026 std::array, not a C array ended by a null.
-    constexpr std::array<const char*, 2> patterns = {
-        "/usr/share/vulkan/icd.d/*.json",
-        "/etc/vulkan/icd.d/*.json",
-    };
-
-    // END @refactor fnc12 10/12/2026 Style: no abbreviations (AGENTS.md).
-    glob_t globResult = {};
-    int globFlags = 0;
-    for (const char* pattern: patterns) {
-        if (glob(pattern, globFlags, nullptr, &globResult) == 0) {
-            globFlags = GLOB_APPEND;
-        }
-    }
-
-    bool found_hw = false;
-    for (size_t i = 0; i < globResult.gl_pathc; ++i) {
-        const char* path = globResult.gl_pathv[i];
-        const char* base = strrchr(path, '/');
-        base = base ? base + 1 : path;
-        if (icd_is_software(base)) {
-            fprintf(stderr, "INFO: Vulkan ICD filter: skipping software ICD '%s'\n", base);
-            continue;
-        }
-        if (found_hw) {
-            strncat(hw_icds, ":", sizeof(hw_icds) - strlen(hw_icds) - 1);
-        }
-        strncat(hw_icds, path, sizeof(hw_icds) - strlen(hw_icds) - 1);
-        found_hw = true;
-    }
-    globfree(&globResult);
-
-    if (found_hw) {
-        setenv("VK_DRIVER_FILES", hw_icds, 1);
-        fprintf(stderr, "INFO: Vulkan ICD filter: VK_DRIVER_FILES=%s\n", hw_icds);
-    } else {
-        fprintf(stderr, "WARNING: Vulkan ICD filter: no hardware ICDs found, LLVMpipe exclusion skipped\n");
-        fprintf(stderr, "WARNING: If startup crashes in libvulkan_lvp.so, set VK_DRIVER_FILES manually\n");
-    }
-}
 
 /**
  * FilterPipeWireOpenAL
@@ -196,11 +119,9 @@ static void FilterSoftwareVulkanICDs() {
  * etc.), which set ALSOFT_DRIVERS before the binary starts.
  *
  * Only applied when ALSOFT_DRIVERS is not already set by the user.
- *
- * GeneralsX @bugfix 09/03/2026
  */
 static void FilterPipeWireOpenAL() {
-// GeneralsX @bugfix Copilot 24/03/2026 PipeWire/OpenAL workaround is Linux-only; keep macOS CoreAudio backend selection untouched.
+// PipeWire/OpenAL workaround is Linux-only; keep macOS CoreAudio backend selection untouched.
 #if defined(__linux__)
     // Crash: alcOpenDevice() hits 'movaps %xmm1,0x26260(%rbx)' — SSE movaps requires
     // 16-byte alignment; a misaligned ALCdevice struct faults regardless of backend.
@@ -277,7 +198,7 @@ int main(int argc, char* argv[]) {
         // Initialize memory manager early (required by NEW operator)
         initMemoryManager();
 
-        // GeneralsX @bugfix BenderAI 14/02/2026 Initialize Version singleton
+        // Initialize Version singleton
         // GameEngine::init() calls updateWindowTitle() which uses TheVersion
         // Must be created before GameMain() to avoid nullptr dereference
         TheVersion = NEW Version;
@@ -289,7 +210,7 @@ int main(int argc, char* argv[]) {
         CommandLine::parseCommandLineForStartup();
 
 #if !(defined(TARGET_OS_IPHONE) && TARGET_OS_IPHONE)
-        // END @feature fnc12 09/12/2026 Map links from the web (Common/MapLinkInbox.h): a start with an endrts://
+        // Map links from the web (Common/MapLinkInbox.h): a start with an endrts://
         // link (Linux' .desktop file passes it) gives it to the game that already runs and quits, so there is never a
         // second game; otherwise the link waits for the main menu and this game listens for later starts.
         if (TheMapLinkInbox.handOffArguments(argc, argv)) {
@@ -298,12 +219,12 @@ int main(int argc, char* argv[]) {
         }
 #endif
 
-        // END @feature fnc12 08/12/2026 The END build, first in the log, and the player's Zero Hour data (Steam,
+        // The END build, first in the log, and the player's Zero Hour data (Steam,
         // Wine bottles, ~/GeneralsX/GeneralsZH), unless the player chose the folder; without it the game cannot
         // start, so the player is told what to do. (The iOS app and the browser build bring their own data.)
         fprintf(stderr, "[END] %s\n", TheVersion->getAsciiEndVersion().str());
 #if !(defined(TARGET_OS_IPHONE) && TARGET_OS_IPHONE) && !defined(SAGE_USE_WEBGPU)
-        // END @feature fnc12 10/12/2026 The folder is remembered; without one the player is asked where Zero Hour
+        // The folder is remembered; without one the player is asked where Zero Hour
         // is (Common/GameDataStartupFlow.h). Quit there ends the game here.
         {
             const GameDataStartup gameDataStartup;
@@ -315,7 +236,7 @@ int main(int argc, char* argv[]) {
         }
 #endif
 
-        // GeneralsX @bugfix Copilot 17/05/2026 Skip SDL3 window bootstrap for CLI/headless replay execution.
+        // Skip SDL3 window bootstrap for CLI/headless replay execution.
 #if defined(SAGE_USE_WEBGPU)
         setenv("CNC_GENERALS_ZH_PATH", "/GeneralsZH", 0);
         setenv("CNC_GENERALS_PATH", "/Generals", 0);
@@ -325,7 +246,6 @@ int main(int argc, char* argv[]) {
             fprintf(stderr, "INFO: Headless mode detected, skipping SDL3 video/Vulkan window initialization\n");
         } else {
 
-            // GeneralsX @bugfix felipebraz 16/02/2026
             // Initialize SDL3 and Vulkan BEFORE creating GameEngine (fighter19 pattern)
             // This prevents LLVM SIGSEGV crash during Vulkan driver enumeration
             // Must be done here, not in SDL3GameEngine::init() which is too late
@@ -345,10 +265,6 @@ int main(int argc, char* argv[]) {
 #else
             setenv("DXVK_WSI_DRIVER", "SDL3", 1);
 
-            // GeneralsX @bugfix BenderAI 06/03/2026 - Exclude LLVMpipe Vulkan ICD before loading Vulkan.
-            // libvulkan_lvp.so crashes during static initialization with LLVM 20.x when the Vulkan
-            // loader enumerates all ICDs. Restrict to hardware ICDs first.
-            FilterSoftwareVulkanICDs();
             FilterPipeWireOpenAL();
 
             // Load Vulkan library for DXVK DirectX8→Vulkan translation
@@ -369,7 +285,7 @@ int main(int argc, char* argv[]) {
                 SDL_WINDOW_VULKAN | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIDDEN;  // Start hidden, show after D3D init
 #endif
 #ifdef __APPLE__
-            // GeneralsX @bugfix macOS HiDPI: request a native-resolution (Retina) Metal drawable so the
+            // macOS HiDPI: request a native-resolution (Retina) Metal drawable so the
             // DXVK swapchain renders at physical pixels instead of being upscaled by the compositor.
             // Requires NSHighResolutionCapable=true in the app bundle, the DXVK SDL3 WSI querying pixels
             // (SDL_GetWindowSizeInPixels), and the density-aware pillarbox/mouse mapping in DX8Wrapper.
@@ -386,7 +302,7 @@ int main(int argc, char* argv[]) {
                 return 1;
             }
 
-            // GeneralsX @bugfix Claude 11/08/2026 Multi-monitor: SDL_CreateWindow() takes no position and
+            // Multi-monitor: SDL_CreateWindow() takes no position and
             // resolves to SDL_WINDOWPOS_UNDEFINED, which SDL maps to display index 0 of its own enumeration
             // order — not necessarily the OS primary display. On multi-monitor setups the game could open on
             // a secondary monitor, and fullscreen then inherited that same wrong display. Pin the initial
@@ -408,7 +324,7 @@ int main(int argc, char* argv[]) {
 #endif
 
 #ifdef END_WINDOW_ICON
-            // END @feature fnc12 10/12/2026 END's icon on the window (and the Dock on macOS), not SDL's default.
+            // END's icon on the window (and the Dock on macOS), not SDL's default.
             SdlWindowIcon().applyTo(*TheSDL3Window);
 #endif
 
@@ -442,13 +358,13 @@ int main(int argc, char* argv[]) {
     }
     SDL_Quit();
 
-    // GeneralsX @bugfix BenderAI 14/02/2026 Cleanup Version singleton
+    // Cleanup Version singleton
     if (TheVersion) {
         delete TheVersion;
         TheVersion = nullptr;
     }
 
-    // GeneralsX @bugfix BenderAI 19/02/2026 Shutdown memory manager BEFORE nulling critical
+    // Shutdown memory manager BEFORE nulling critical
     // sections. Without this, global pool destructors (ObjectPoolClass) crash during atexit()
     // because they call ::operator delete after the memory manager is already gone (SIGSEGV).
     // Matches WinMain.cpp cleanup order: TheVersion -> shutdownMemoryManager -> null critSecs.
@@ -462,7 +378,7 @@ int main(int argc, char* argv[]) {
 
     fprintf(stderr, "\nExiting with code %d\n", exitcode);
 
-    // GeneralsX @bugfix BenderAI 25/02/2026 — use _exit() to skip C++ global destructors.
+    // use _exit() to skip C++ global destructors.
     // On macOS, __cxa_finalize_ranges runs ObjectPoolClass<X,256> global dtors after main() returns.
     // Those dtors crash with a corrupted BlockListHead (SIGSEGV at 0x4ade32ec4ade0018) because
     // pool block memory was already reused/overwritten during game shutdown.

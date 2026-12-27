@@ -194,7 +194,7 @@ static Bool theMainInitFlag = false;
 // PRIVATE PROTOTYPES
 // ----------------------------------------------------------------------------
 
-// END @refactor fnc12 13/12/2026 constexpr, not a macro.
+// constexpr, not a macro.
 constexpr Int MEM_BOUND_ALIGNMENT = 8;
 static_assert((MEM_BOUND_ALIGNMENT & (MEM_BOUND_ALIGNMENT - 1)) == 0, "MEM_BOUND_ALIGNMENT must be a power of two");
 #ifdef MEMORYPOOL_BOUNDINGWALL
@@ -459,7 +459,7 @@ class MemoryPoolSingleBlock {
 #endif
 };
 
-// GeneralsX @bugfix 09/03/2026 Round user-data offset up to 16-byte boundary for 64-bit SSE/NEON alignment
+// Round user-data offset up to 16-byte boundary for 64-bit SSE/NEON alignment
 #ifdef MEMORYPOOL_BOUNDINGWALL
 static const Int SINGLEBLOCK_USERDATA_OFFSET = (sizeof(MemoryPoolSingleBlock) + WALLSIZE + 15) & ~15;
 #else
@@ -475,7 +475,7 @@ class MemoryPoolBlob {
     MemoryPoolBlob* m_nextBlob;  ///< next blob in this pool
     MemoryPoolBlob* m_prevBlob;  ///< prev blob in this pool
     PoolBlobFreeList<MemoryPoolSingleBlock>
-        m_freeList;  ///< the available blocks in this blob (END @tweak fnc12 13/12/2026 Common/PoolBlobFreeList.h: the never used ones stay untouched)
+        m_freeList;  ///< the available blocks in this blob (Common/PoolBlobFreeList.h: the never used ones stay untouched)
     Int m_usedBlocksInBlob;  ///< total allocated blocks in this blob
     Int m_totalBlocksInBlob;  ///< total blocks in this blob (allocated + available)
     char* m_blockData;  ///< ptr to the blocks (really a MemoryPoolSingleBlock*)
@@ -1174,7 +1174,7 @@ void MemoryPoolBlob::initBlob(MemoryPool* owningPool, Int allocationCount) {
     Int rawBlockSize = MemoryPoolSingleBlock::calcRawBlockSize(m_owningPool->getAllocationSize());
     m_blockData = (char*)::sysAllocateDoNotZero(rawBlockSize * m_totalBlocksInBlob);  // throws on failure
 
-    // END @tweak fnc12 13/12/2026 All the blocks are free; a block's header is written when it is first handed
+    // All the blocks are free; a block's header is written when it is first handed
     // out (allocateSingleBlock), so the pages of blocks never used are never touched (Common/PoolBlobFreeList.h).
     m_freeList.reset(m_blockData, rawBlockSize, m_totalBlocksInBlob);
 #ifdef MEMORYPOOL_DEBUG
@@ -3332,25 +3332,25 @@ void operator delete[](void* p, const char*, int) {
 // The game pool allocator only guarantees MEM_BOUND_ALIGNMENT (4-byte), so SSE
 // movaps instructions in library constructors crash on pool-allocated memory.
 // These overloads bypass the pool and use posix_memalign for such allocations.
-// GeneralsX @bugfix 09/03/2026
 #ifndef _WIN32
 #include <new>
 #include <cstdlib>
 
+// Any power of two may be asked for (LLVM in Mesa's lavapipe asks for 1, 2 and 4), but posix_memalign takes only
+// multiples of the size of a pointer and may give no memory for 0 bytes: as libstdc++ and libc++ do, at least
+// alignof(void*) and 1 byte.
 void* operator new(size_t size, std::align_val_t alignment) {
-    void* p = nullptr;
-    if (::posix_memalign(&p, static_cast<size_t>(alignment), size) != 0) {
+    const size_t requestedAlignment = static_cast<size_t>(alignment);
+    const size_t posixAlignment = requestedAlignment < alignof(void*) ? alignof(void*) : requestedAlignment;
+    void* memory = nullptr;
+    if (::posix_memalign(&memory, posixAlignment, size == 0 ? 1 : size) != 0) {
         throw std::bad_alloc();
     }
-    return p;
+    return memory;
 }
 
 void* operator new[](size_t size, std::align_val_t alignment) {
-    void* p = nullptr;
-    if (::posix_memalign(&p, static_cast<size_t>(alignment), size) != 0) {
-        throw std::bad_alloc();
-    }
-    return p;
+    return ::operator new(size, alignment);
 }
 
 void operator delete(void* p, std::align_val_t) noexcept {
