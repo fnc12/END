@@ -11,7 +11,8 @@ namespace etg {
     // object.will_destroy, object.did_destroy) and the engine enumerations as value types (kind_of,
     // object_status, death_type); LoadEventResponse loads event.death_type() and event.kill_scored().
     // 4: object.did_take_damage; LoadEventResponse loads event.attacker() and event.attacking_player().
-    // 5: object variables; no_object() (the constant 0) and object_named, called when it runs, never linked.
+    // 5: object variables; no_object() (the constant 0) and object_named, called when it runs, never linked;
+    // position variables, no_position(), waypoint (linked), object.position and distance (computed by the library).
     inline constexpr std::uint32_t virtualMachineVersion = 5;
 
     // The instructions one run of a trigger may execute (END-TRIGGERS-DESIGN.md 9.5).

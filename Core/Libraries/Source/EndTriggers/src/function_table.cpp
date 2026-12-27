@@ -176,6 +176,19 @@ namespace etg {
                       .nameKind = NameKind::objectName},
         };
 
+        constexpr std::array<Parameter, 1> waypointNameParameters{
+            Parameter{.name = "name",
+                      .valueType = ValueType::text,
+                      .defaultText = "\"\"",
+                      .constantOnly = true,
+                      .nameKind = NameKind::waypointName},
+        };
+
+        constexpr std::array<Parameter, 2> distanceParameters{
+            Parameter{.name = "from", .valueType = ValueType::position, .defaultText = "no_position()"},
+            Parameter{.name = "to", .valueType = ValueType::position, .defaultText = "no_position()"},
+        };
+
         constexpr std::array<Parameter, 2> enableTriggerParameters{
             Parameter{.name = "trigger", .valueType = ValueType::trigger, .defaultText = "trigger(\"\")"},
             Parameter{.name = "on", .valueType = ValueType::boolean, .defaultText = "true"},
@@ -267,9 +280,10 @@ namespace etg {
 
         // The Hormuz set (13), then the object events and conditions in the engine's terms, then the
         // radar event (13.2), then the object's player and the playable side (13.3), then the damage
-        // event and its responses, then the object variables' calls (END-SANDWORM-PLAN.md 5.1, 6.2). Ids are stable forever: append new entries, never reorder or remove
+        // event and its responses, then the object variables' calls, then the positions' (END-SANDWORM-PLAN.md 5.1,
+        // 6.2). Ids are stable forever: append new entries, never reorder or remove
         // after release (the FunctionId is the index).
-        constexpr std::array<FunctionEntry, 39> functionEntries{
+        constexpr std::array<FunctionEntry, 43> functionEntries{
             computedBy(
                 event("map.init", "Map", "Map initialization", "Map initialization", "Once, when the game starts."),
                 Builtin::mapInitialization),
@@ -586,6 +600,40 @@ namespace etg {
                                            objectNameParameters,
                                            ValueType::object)),
                    objectNamedHelp),
+            helped(constantCall(call("no_position",
+                                     "Position",
+                                     "No position",
+                                     "No position",
+                                     "The position that is no point of any map: object.position of no object.",
+                                     {},
+                                     ValueType::position),
+                                Builtin::noPosition),
+                   noPositionHelp),
+            helped(constantCall(call("waypoint",
+                                     "Position",
+                                     "Waypoint by name",
+                                     "Waypoint {0}",
+                                     "The point of a waypoint of the map, in whole world units.",
+                                     waypointNameParameters,
+                                     ValueType::position)),
+                   waypointHelp),
+            helped(call("object.position",
+                        "Object",
+                        "Object's position",
+                        "Position of {0}",
+                        "Where the object is now, in whole world units; no position for no object.",
+                        objectParameters,
+                        ValueType::position),
+                   objectPositionHelp),
+            helped(computedBy(call("distance",
+                                   "Position",
+                                   "Distance",
+                                   "Distance from {0} to {1}",
+                                   "The distance between two positions in whole world units; -1 for no position.",
+                                   distanceParameters,
+                                   ValueType::integer),
+                              Builtin::distance),
+                   distanceHelp),
         };
 
         constexpr std::array<ValueType, 1> depositKeyValueTypes{ValueType::objectType};

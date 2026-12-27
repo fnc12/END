@@ -18,6 +18,8 @@ namespace etg {
                 return areaHelp;
             case ValueType::objectType:
                 return objectTypeHelp;
+            case ValueType::position:
+                return positionHelp;
             default:
                 return "";
         }

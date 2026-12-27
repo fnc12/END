@@ -33,11 +33,12 @@ class Object;
 class PolygonTrigger;
 class ThingTemplate;
 class UnicodeString;
+class Waypoint;
 
 // The engine's implementations of the END trigger function table
 // (docs/WORKDIR/planning/END-TRIGGERS-DESIGN.md 4, 11, 13): areas, objects, players, object types, the oil
-// actions, messages, radar events, the players of objects, the placed objects by name, and the live value behind
-// DepositAmount (the live deposit table). Each entry of
+// actions, messages, radar events, the players of objects, the placed objects by name, the positions of waypoints
+// and objects, and the live value behind DepositAmount (the live deposit table). Each entry of
 // the table that the trigger library does not compute itself is paired with its implementation by
 // its id when the object is made; missingImplementations() names an entry without one (the headless
 // test map prints it, and a debug build stops).
@@ -86,6 +87,10 @@ class EndTriggerFunctions : public etg::EngineFunctions {
     // Whether a placed object of the map being played has that name (its objectName in the map file).
     bool hasPlacedObjectNamed(std::string_view name) const;
 
+    // The waypoint of that name on the map being played (TerrainLogic's, read before the triggers load), null
+    // when there is none.
+    const Waypoint* findWaypoint(std::string_view name) const;
+
     // The names of the engine's KindOf, ObjectStatus and DeathType that differ from the trigger
     // library's lists (kind_of_names.h, ...), as "KindOf,DeathType"; "" when all are the same.
     std::string checkEngineNames() const;
@@ -111,6 +116,9 @@ class EndTriggerFunctions : public etg::EngineFunctions {
     std::int32_t linkDeathType(const etg::LinkRequest& linkRequest);
 
     std::int32_t linkRadarEventType(const etg::LinkRequest& linkRequest);
+
+    // waypoint: the waypoint's point cut to whole world units (etg::Position's cell), linked once per load.
+    std::int32_t linkWaypoint(const etg::LinkRequest& linkRequest);
 
     std::int32_t areaContains(const etg::Program& program, std::span<const std::int32_t> arguments);
 
@@ -144,6 +152,10 @@ class EndTriggerFunctions : public etg::EngineFunctions {
     // object_named: the ID of the object of that name now (ScriptEngine::getUnitNamed), no object when there is
     // none or it was destroyed; EA's "<This Object>" names no object here.
     std::int32_t objectNamed(const etg::Program& program, std::span<const std::int32_t> arguments);
+
+    // object.position: the object's position now cut to whole world units (the rule of area.contains), no
+    // position (etg::noPositionValue) when the object does not resolve.
+    std::int32_t objectPosition(const etg::Program& program, std::span<const std::int32_t> arguments);
 
     // The object of an object value (an object ID), DESTROYED ones included; null when it no longer
     // resolves.

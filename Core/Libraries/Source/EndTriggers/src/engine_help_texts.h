@@ -213,4 +213,35 @@ namespace etg {
         "instead (set Creature = object_named(\"Creature\")). No object when the map has none of that name any "
         "more (it was destroyed). A name no placed object of the map has is an error in the editor and at "
         "the load.";
+
+    inline constexpr std::string_view positionHelp =
+        "A point of the map on the ground, in whole world units (a map cell is 10 units; the map's corner of "
+        "the playable area is 0, 0, the border lies below 0 and past the size). Made by waypoint(\"Name\"), "
+        "object.position(object) and no_position(); == compares two points, distance(from, to) measures between "
+        "them. The height is not part of it. Each of x and y is a 16-bit number, -32767 to 32767: every map "
+        "fits many times over.";
+
+    inline constexpr std::string_view noPositionHelp =
+        "No position: a value that is no point of any map (x and y both -32768, below every real point). "
+        "object.position gives it for no object (one that died or left the map), so a trigger can tell "
+        "\"nowhere\" from a real place: Point == no_position(). A position variable may start from it. "
+        "distance with it gives -1. A wave sent to it goes nowhere instead of to a corner of the map.";
+
+    inline constexpr std::string_view waypointHelp =
+        "The point of a waypoint of the map: the waypoint named so in the map editor (its waypointName, what "
+        "EA's scripts call a waypoint, the start positions Player_1_Start ... included), cut to whole world "
+        "units. Waypoints are map data that exist when the map's triggers load (TerrainLogic reads them first), "
+        "so it is a constant: it may be a variable's initial value (variable position Home = "
+        "waypoint(\"Home\")). A name no waypoint of the map has is an error in the editor and at the load.";
+
+    inline constexpr std::string_view objectPositionHelp =
+        "Where the object is now: its position on the map (Object::getPosition), x and y cut toward zero to "
+        "whole world units, the same rule as area.contains. Read each time it runs; the height is left out. "
+        "no_position() for no object (it died or left the map): compare with it before sending anything there.";
+
+    inline constexpr std::string_view distanceHelp =
+        "The distance between two positions on the ground in whole world units (a map cell is 10): the square "
+        "root of dx * dx + dy * dy rounded down, computed with integers only, so every computer gets the same "
+        "number. -1 when either is no_position(). Compare it with a number: distance(object.position(Unit), "
+        "waypoint(\"Home\")) < 300.";
 }

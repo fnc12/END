@@ -56,6 +56,9 @@ namespace etg {
         if (functionEntry.builtin == Builtin::noObject) {
             return noObjectValue;
         }
+        if (functionEntry.builtin == Builtin::noPosition) {
+            return noPositionValue;
+        }
         return this->arithmetic.clamp(values.at(0), values.at(1), values.at(2));
     }
 

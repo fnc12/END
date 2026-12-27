@@ -1,0 +1,41 @@
+etg 2
+
+category "Test"
+
+variable position Home = waypoint("Home")
+variable position Seen = no_position()
+variable object Creature = no_object()
+variable integer DistanceHome = 0
+variable integer DistanceNowhere = 0
+variable integer SeenIsHome = 0
+variable integer StillThere = 0
+
+trigger "Measure the creature" category "Test" {
+  // Test data for scripts/qa/maps/run-end-trigger-tests-macos.sh: the placed object's position and its distance to a waypoint.
+  events {
+    map.init()
+  }
+  actions {
+    set Creature = object_named("Creature")
+    set Seen = object.position(Creature)
+    set DistanceHome = distance(Seen, Home)
+    set DistanceNowhere = distance(object.position(no_object()), Home)
+    if Seen == Home {
+      set SeenIsHome = 1
+    }
+  }
+}
+
+trigger "Keep measuring" category "Test" {
+  // Every 5 s: the creature still stands where map.init saw it (also after a save and a load).
+  events {
+    time.every(5)
+  }
+  conditions {
+    object.position(Creature) == Seen
+    distance(object.position(Creature), waypoint("Home")) == DistanceHome
+  }
+  actions {
+    set StillThere = StillThere + 1
+  }
+}

@@ -264,6 +264,8 @@ namespace etg {
                 return this->arithmetic.maximum(arguments[0], arguments[1]);
             case Builtin::clamp:
                 return this->arithmetic.clamp(arguments[0], arguments[1], arguments[2]);
+            case Builtin::distance:
+                return this->arithmetic.distance(arguments[0], arguments[1]);
             case Builtin::enableTrigger:
                 this->process.triggerStates.at(static_cast<std::size_t>(arguments[0])).on = arguments[1] != 0;
                 return 0;

@@ -168,6 +168,25 @@ namespace end_editor {
                 }
             }
         }
+        // No position, then the waypoints of the map (waypoint's names).
+        presets.push_back(TriggerPreset{"position", "No position", "no_position()"});
+        if (this->document) {
+            std::set<std::string> waypointNames;
+            for (const MapDocument::Object& documentObject: this->document->objects()) {
+                if (documentObject.id == 0 || documentObject.removed ||
+                    documentObject.object.templateName != waypointTemplate) {
+                    continue;
+                }
+                const DictValue* waypointName = findDictValue(documentObject.object.properties, "waypointName");
+                if (!waypointName) {
+                    continue;
+                }
+                const std::string name(waypointName->text());
+                if (!name.empty() && waypointNames.insert(name).second) {
+                    presets.push_back(TriggerPreset{"position", name, "waypoint(" + quotedText(name) + ")"});
+                }
+            }
+        }
         presets.push_back(TriggerPreset{"object_type", "Every type with an oil income", "object_type(\"\")"});
         for (const auto& key: this->predefinedVariableKeys()) {
             presets.push_back(TriggerPreset{"object_type", key.label, "object_type(" + quotedText(key.label) + ")"});

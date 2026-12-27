@@ -1,6 +1,7 @@
 #include "compile_pass.h"
 
 #include "end_triggers/logic_frames.h"
+#include "end_triggers/position.h"
 
 #include <algorithm>
 #include <stdexcept>
@@ -327,6 +328,9 @@ namespace etg {
             }
             case Builtin::noObject:
                 this->emit(LoadInteger{noObjectValue, targetRegister}, sourceIndex);
+                return;
+            case Builtin::noPosition:
+                this->emit(LoadInteger{noPositionValue, targetRegister}, sourceIndex);
                 return;
             case Builtin::label: {
                 const auto index =

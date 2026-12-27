@@ -39,10 +39,10 @@ namespace etg {
         }
 
         // The variable types of a format version. 1: what the first map needs, and player for start_player(N)
-        // (5.4). 2: object too, starting from no_object() (END-SANDWORM-PLAN.md 5.1). The other types have no
-        // constant to start from yet.
+        // (5.4). 2: object and position too, starting from no_object(), no_position() or a waypoint
+        // (END-SANDWORM-PLAN.md 5.1). The other types have no constant to start from yet.
         bool isVariableType(ValueType valueType, std::uint32_t formatVersion) {
-            if (valueType == ValueType::object) {
+            if (valueType == ValueType::object || valueType == ValueType::position) {
                 return formatVersion >= 2;
             }
             return valueType == ValueType::integer || valueType == ValueType::boolean || valueType == ValueType::player;
@@ -511,6 +511,11 @@ namespace etg {
                     this->report(ErrorKind::unknownName, argumentSourceSpan, "no object named " + quote(name));
                 }
                 break;
+            case NameKind::waypointName:
+                if (name.empty() || !this->mapNames.hasWaypointName(name)) {
+                    this->report(ErrorKind::unknownName, argumentSourceSpan, "no waypoint " + quote(name));
+                }
+                break;
             case NameKind::none:
                 break;
         }
@@ -634,6 +639,8 @@ namespace etg {
                 return this->arithmetic.clamp(foldedArguments.at(0), foldedArguments.at(1), foldedArguments.at(2));
             case Builtin::noObject:
                 return noObjectValue;
+            case Builtin::noPosition:
+                return noPositionValue;
             default:
                 break;
         }

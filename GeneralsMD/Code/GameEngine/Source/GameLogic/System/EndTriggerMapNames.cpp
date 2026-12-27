@@ -42,6 +42,10 @@ bool EndTriggerMapNames::hasObjectName(std::string_view name) const {
     return this->endTriggerFunctions.hasPlacedObjectNamed(name);
 }
 
+bool EndTriggerMapNames::hasWaypointName(std::string_view name) const {
+    return this->endTriggerFunctions.findWaypoint(name) != nullptr;
+}
+
 bool EndTriggerMapNames::hasLabel(std::string_view label) const {
     if (TheGameText == nullptr) {
         return false;
