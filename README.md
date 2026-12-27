@@ -144,6 +144,11 @@ cmake --build build/linux64-deploy --target z_generals
 ./scripts/build/linux/run-linux-zh.sh -win
 ```
 
+For text that looks as on Windows, install Microsoft's core fonts (Arial): `sudo apt install
+ttf-mscorefonts-installer` on Ubuntu and Debian (the multiverse or contrib repository), the corefonts package
+of your distribution elsewhere. Without them the game draws with the bundled Liberation Sans: the same widths,
+a slightly different look.
+
 Without installing the packages, `./scripts/build/linux/docker-build-linux-zh.sh` builds the same
 preset in a Docker image (Ubuntu 26.04). The result needs a system at least that new (glibc 2.43);
 on an older one, build natively as above.
