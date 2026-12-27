@@ -3336,20 +3336,21 @@ void operator delete[](void* p, const char*, int) {
 #include <new>
 #include <cstdlib>
 
+// Any power of two may be asked for (LLVM in Mesa's lavapipe asks for 1, 2 and 4), but posix_memalign takes only
+// multiples of the size of a pointer and may give no memory for 0 bytes: as libstdc++ and libc++ do, at least
+// alignof(void*) and 1 byte.
 void* operator new(size_t size, std::align_val_t alignment) {
-    void* p = nullptr;
-    if (::posix_memalign(&p, static_cast<size_t>(alignment), size) != 0) {
+    const size_t requestedAlignment = static_cast<size_t>(alignment);
+    const size_t posixAlignment = requestedAlignment < alignof(void*) ? alignof(void*) : requestedAlignment;
+    void* memory = nullptr;
+    if (::posix_memalign(&memory, posixAlignment, size == 0 ? 1 : size) != 0) {
         throw std::bad_alloc();
     }
-    return p;
+    return memory;
 }
 
 void* operator new[](size_t size, std::align_val_t alignment) {
-    void* p = nullptr;
-    if (::posix_memalign(&p, static_cast<size_t>(alignment), size) != 0) {
-        throw std::bad_alloc();
-    }
-    return p;
+    return ::operator new(size, alignment);
 }
 
 void operator delete(void* p, std::align_val_t) noexcept {
