@@ -4307,7 +4307,7 @@ void AIUpdateInterface::wakeUpAndAttemptToTarget() {
         return;
     }
 
-    const UnsignedInt now = TheGameLogic->getFrame();
+    UnsignedInt now = TheGameLogic->getFrame();
     m_nextMoodCheckTime = now;
     m_randomlyOffsetMoodCheck = TRUE;
 }
@@ -4864,7 +4864,6 @@ void AIUpdateInterface::crc(Xfer* x) {
 	* 5: TheSuperHackers @fix Fixed out-of-bounds xfer of m_guardTargetType
 	* 6: the moving and blocked state: the path's frame, whether the path is retried, whether the unit is moving,
 	*    blocked (for how many frames, the speed that keeps it off what blocks it, the speed after a bump) and stuck
-	* 7: when an idle unit looks for a target next
 	*/
 // ------------------------------------------------------------------------------------------------
 void AIUpdateInterface::xfer(Xfer* xfer) {
@@ -4872,7 +4871,7 @@ void AIUpdateInterface::xfer(Xfer* xfer) {
 #if RETAIL_COMPATIBLE_CRC || RETAIL_COMPATIBLE_XFER_SAVE
     const XferVersion currentVersion = 4;
 #else
-    const XferVersion currentVersion = 7;
+    const XferVersion currentVersion = 6;
 #endif
     XferVersion version = currentVersion;
     xfer->xferVersion(&version, currentVersion);
@@ -4985,13 +4984,6 @@ void AIUpdateInterface::xfer(Xfer* xfer) {
         xfer->xferReal(&m_bumpSpeedLimit);
         xfer->xferBool(&m_isBlocked);
         xfer->xferBool(&m_isBlockedAndStuck);
-    }
-    // An idle unit looks for a target every MoodAttackCheckRate frames, the first time at a random offset. A load
-    // entered the idle state anew, which put the next look ForceIdleFramesCount frames after the load: the unit
-    // started its attack later than in the saved game, and the random numbers it drew came later too.
-    if (version >= 7) {
-        xfer->xferUnsignedInt(&m_nextMoodCheckTime);
-        xfer->xferBool(&m_randomlyOffsetMoodCheck);
     }
     // Not needed - jba.
     //Bool				m_isInUpdate;
