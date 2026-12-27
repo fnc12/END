@@ -4864,6 +4864,7 @@ void AIUpdateInterface::crc(Xfer* x) {
 	* 5: TheSuperHackers @fix Fixed out-of-bounds xfer of m_guardTargetType
 	* 6: the moving and blocked state: the path's frame, whether the path is retried, whether the unit is moving,
 	*    blocked (for how many frames, the speed that keeps it off what blocks it, the speed after a bump) and stuck
+	* 7: the guard mode (normal, without pursuit, flying units only)
 	*/
 // ------------------------------------------------------------------------------------------------
 void AIUpdateInterface::xfer(Xfer* xfer) {
@@ -4871,7 +4872,7 @@ void AIUpdateInterface::xfer(Xfer* xfer) {
 #if RETAIL_COMPATIBLE_CRC || RETAIL_COMPATIBLE_XFER_SAVE
     const XferVersion currentVersion = 4;
 #else
-    const XferVersion currentVersion = 6;
+    const XferVersion currentVersion = 7;
 #endif
     XferVersion version = currentVersion;
     xfer->xferVersion(&version, currentVersion);
@@ -4984,6 +4985,11 @@ void AIUpdateInterface::xfer(Xfer* xfer) {
         xfer->xferReal(&m_bumpSpeedLimit);
         xfer->xferBool(&m_isBlocked);
         xfer->xferBool(&m_isBlockedAndStuck);
+    }
+    // The guard order's mode: a guard state entered after the load (after an attack, a guard command again) got
+    // the normal mode, and a unit told to guard without pursuit chased its targets.
+    if (version >= 7) {
+        xfer->xferUser(&m_guardMode, sizeof(m_guardMode));
     }
     // Not needed - jba.
     //Bool				m_isInUpdate;
