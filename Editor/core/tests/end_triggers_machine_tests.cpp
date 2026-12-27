@@ -1270,6 +1270,13 @@ TEST_CASE("EndTriggers VM: the bytecode is deterministic and its hash is the sam
                    "    A != B\n");
     CHECK(programWriter.hash(compiled(arithmetic)) ==
           "9af43fc048d0cbcb5de2723a1154eb6d41378149d44ad81e4f703ae616342224");
+    // Decimal numbers (END-SANDWORM-PLAN.md 5.5): their literals, the fixed operators and fixed(n).
+    std::string fixedArithmetic =
+        oneTrigger("variable fixed Pause = 1.5\nvariable fixed Rest = -0.0001\nvariable integer Count = 3\n",
+                   "    set Pause = (Pause * 2 - Rest) / fixed(Count) + 0.25\n"
+                   "    if Pause >= 1 and -Rest < Pause {\n      set Rest = 0\n    }\n");
+    fixedArithmetic.replace(0, 5, "etg 2");
+    CHECK(programWriter.hash(compiled(fixedArithmetic)) == "3df59ac5029225b18585e27e9c77296acf35da4075b97c74dcbc56eaa9ce31aa");
 }
 
 namespace {
@@ -1290,6 +1297,27 @@ namespace {
                                       actions);
         text.replace(0, 5, "etg 2");
         return text;
+    }
+
+    // A set of format version 2 with the fixed variables Pause (1.5) and Two (the integer literal 2 read as 2.0), the
+    // integer Count (3) and one trigger on map.init.
+    std::string fixedSet(std::string_view actions) {
+        std::string text = oneTrigger("variable fixed Pause = 1.5\n"
+                                      "variable fixed Two = 2\n"
+                                      "variable integer Count = 3\n",
+                                      actions);
+        text.replace(0, 5, "etg 2");
+        return text;
+    }
+
+    // The instructions of a program that hold an operation of that kind, counted.
+    template<class OperationKind>
+    std::ptrdiff_t instructionsOf(const Program& program) {
+        return std::count_if(program.instructions.begin(),
+                             program.instructions.end(),
+                             [](const Instruction& instruction) {
+                                 return std::holds_alternative<OperationKind>(instruction.operation);
+                             });
     }
 
     // Whether a program calls the function of that id (CallFunction), counted.
@@ -1406,6 +1434,47 @@ TEST_CASE("Compiler", "[compile]") {
         CHECK(callsOf(program, "player.side") == 1);
         CHECK(callsOf(program, "player.difficulty") == 1);
         CHECK(callsOf(program, "player.are_allies") == 1);
+    }
+    SECTION("an integer literal where a fixed number is expected is loaded as one; + - * / of fixed numbers are "
+            "ApplyFixedOperator, their comparisons and - the integer instructions") {
+        const Program program = compiled(fixedSet("    set Pause = Pause * 2\n"
+                                                  "    set Pause = 1 - Pause / Two + -Pause\n"
+                                                  "    if Pause < 3 {\n      set Count = Count * 2\n    }\n"));
+        const auto loads = [&program](std::int32_t value) {
+            return std::count_if(program.instructions.begin(),
+                                 program.instructions.end(),
+                                 [value](const Instruction& instruction) {
+                                     const auto* loadInteger = std::get_if<LoadInteger>(&instruction.operation);
+                                     return loadInteger && loadInteger->value == value;
+                                 });
+        };
+        CHECK(loads(98304) == 1);  // 1.5
+        CHECK(loads(131072) == 2);  // the initial 2 of Two and Pause * 2
+        CHECK(loads(65536) == 1);  // 1 - ...
+        CHECK(loads(196608) == 1);  // Pause < 3
+        CHECK(loads(2) == 1);  // Count * 2 stays an integer
+        std::vector<BinaryOperator> fixedOperators;
+        std::vector<BinaryOperator> integerOperators;
+        for (const Instruction& instruction: program.instructions) {
+            if (const auto* applyFixedOperator = std::get_if<ApplyFixedOperator>(&instruction.operation)) {
+                fixedOperators.push_back(applyFixedOperator->binaryOperator);
+            } else if (const auto* applyBinaryOperator = std::get_if<ApplyBinaryOperator>(&instruction.operation)) {
+                integerOperators.push_back(applyBinaryOperator->binaryOperator);
+            }
+        }
+        CHECK(fixedOperators == std::vector<BinaryOperator>{BinaryOperator::multiply,
+                                                            BinaryOperator::divide,
+                                                            BinaryOperator::subtract,
+                                                            BinaryOperator::add});
+        CHECK(integerOperators == std::vector<BinaryOperator>{BinaryOperator::less, BinaryOperator::multiply});
+        CHECK(instructionsOf<ApplyUnaryOperator>(program) == 1);
+    }
+    SECTION("fixed(n) is computed by the library when it runs, never linked") {
+        const Program program = compiled(fixedSet("    set Pause = fixed(Count)\n"));
+        CHECK(program.linkRequests.empty());
+        CHECK(callsOf(program, "fixed") == 1);
+        CHECK(builtInFunctionTable().at(*builtInFunctionTable().findFunction("fixed")).builtin ==
+              Builtin::fixedOfInteger);
     }
 }
 
@@ -1637,5 +1706,43 @@ TEST_CASE("VirtualMachine", "[runPass]") {
                                          "    }\n"));
         runningSet.pass(0);
         CHECK(runningSet.variable("Matches") == 1);
+    }
+    SECTION("fixed numbers at run time: + - * / by the trap rules, the comparisons, - and fixed(n)") {
+        RunningSet runningSet(fixedSet("    set Pause = Pause * Two + 0.25\n"
+                                       "    set Two = Pause / 3 - fixed(Count)\n"
+                                       "    if Pause > 3 and -Two > 1.9166 {\n"
+                                       "      set Count = 0\n"
+                                       "    }\n"));
+        CHECK(runningSet.variable("Pause") == 98304);
+        CHECK(runningSet.variable("Two") == 131072);
+        runningSet.pass(0);
+        CHECK(runningSet.variable("Pause") == 212992);  // 3.25
+        CHECK(runningSet.variable("Two") == -125611);  // 3.25 / 3 = 1.0833 (truncated), minus 3.0
+        CHECK(runningSet.variable("Count") == 0);  // -Two is 1.9167 and a bit
+        CHECK(runningSet.engineFunctionsMock.calls.empty());
+    }
+    SECTION("a fixed operation outside the fixed numbers, or a division by zero, fails the run") {
+        const auto [actions, runtimeErrorKind, firstOperand, secondOperand] =
+            GENERATE(table<std::string_view, RuntimeErrorKind, std::int32_t, std::int32_t>({
+                {"    set Pause = Pause * 30000\n", RuntimeErrorKind::overflow, 98304, 1966080000},
+                {"    set Pause = Pause + fixed(32767)\n", RuntimeErrorKind::overflow, 98304, 2147418112},
+                {"    set Pause = Pause / fixed(Count - 3)\n", RuntimeErrorKind::divisionByZero, 98304, 0},
+                {"    set Pause = fixed(Count * 20000)\n", RuntimeErrorKind::outOfRange, 60000, 0},
+            }));
+        INFO(actions);
+        RunningSet runningSet(fixedSet(actions));
+        const std::optional<RuntimeError> error = runningSet.run(0);
+        REQUIRE(error);
+        CHECK(error->runtimeErrorKind == runtimeErrorKind);
+        CHECK(error->firstOperand == firstOperand);
+        CHECK(error->secondOperand == secondOperand);
+        CHECK(runningSet.variable("Pause") == 98304);  // the store did not run
+    }
+    SECTION("the error report of a fixed operation names it a fixed overflow and writes its operands as decimals") {
+        RunningSet runningSet(fixedSet("    set Pause = Pause * 30000\n"));
+        const std::optional<RuntimeError> error = runningSet.run(0);
+        REQUIRE(error);
+        CHECK(RuntimeErrorPrinter().describe(runningSet.program, *error) ==
+              "Trigger \"T\" failed: fixed overflow in actions/0 (Pause * 30000: 1.5 * 30000.0)");
     }
 }
