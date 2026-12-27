@@ -165,7 +165,7 @@ class EndTriggerFunctions : public etg::EngineFunctions {
     // The game side of a made object, as for one built: a unit is created for the player, a structure is
     // completed (its power, the AI and the scripts told) and counted as built without money spent, then the
     // create modules' onBuildComplete.
-    void completeCreatedObject(Player& player, Object& object) const;
+    void completeCreatedObject(Player& owningPlayer, Object& createdObject) const;
 
     // The player of a player value (a player index), null when there is none.
     Player* playerOf(std::int32_t playerIndex) const;
