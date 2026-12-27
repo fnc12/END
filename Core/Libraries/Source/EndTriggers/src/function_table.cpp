@@ -195,6 +195,16 @@ namespace etg {
             Parameter{.name = "position", .valueType = ValueType::position, .defaultText = "no_position()"},
         };
 
+        constexpr std::array<Parameter, 2> attackParameters{
+            Parameter{.name = "object", .valueType = ValueType::object, .defaultText = "event.object()"},
+            Parameter{.name = "target", .valueType = ValueType::object, .defaultText = "no_object()"},
+        };
+
+        constexpr std::array<Parameter, 2> moveToParameters{
+            Parameter{.name = "object", .valueType = ValueType::object, .defaultText = "event.object()"},
+            Parameter{.name = "position", .valueType = ValueType::position, .defaultText = "no_position()"},
+        };
+
         constexpr std::array<Parameter, 1> sideNameParameters{
             Parameter{.name = "name",
                       .valueType = ValueType::text,
@@ -315,9 +325,9 @@ namespace etg {
         // radar event (13.2), then the object's player and the playable side (13.3), then the damage
         // event and its responses, then the object variables' calls, then the positions' (END-SANDWORM-PLAN.md 5.1,
         // 6.2), then the objects triggers make, then the defeat of a player (victory by the map's triggers), then the
-        // player's side, difficulty and allies. Ids are stable forever: append new entries, never reorder or remove
-        // after release (the FunctionId is the index).
-        constexpr std::array<FunctionEntry, 50> functionEntries{
+        // orders (END-SANDWORM-PLAN.md 6.3), then the player's side, difficulty and allies. Ids are stable forever:
+        // append new entries, never reorder or remove after release (the FunctionId is the index).
+        constexpr std::array<FunctionEntry, 53> functionEntries{
             computedBy(
                 event("map.init", "Map", "Map initialization", "Map initialization", "Once, when the game starts."),
                 Builtin::mapInitialization),
@@ -684,6 +694,28 @@ namespace etg {
                           "The player loses the game (VictoryConditions); it ends when one alliance is left.",
                           playerValueParameters),
                    defeatPlayerHelp),
+            helped(action("object.attack",
+                          "Object",
+                          "Order an attack",
+                          "{0} attacks {1}",
+                          "An attack of an enemy, as a player's right click; nothing for an ally, a neutral or one "
+                          "that is gone.",
+                          attackParameters),
+                   objectAttackHelp),
+            helped(action("object.stop",
+                          "Object",
+                          "Order a stop",
+                          "{0} stops",
+                          "The object stops and stands idle, as EA's NAMED_STOP; nothing when it is gone.",
+                          objectParameters),
+                   objectStopHelp),
+            helped(action("object.move_to",
+                          "Object",
+                          "Order a move",
+                          "{0} moves to {1}",
+                          "The object moves to the point, as EA's MOVE_NAMED_UNIT_TO; nothing for no position.",
+                          moveToParameters),
+                   objectMoveToHelp),
             helped(constantCall(call("side",
                                      "Player",
                                      "Side by name",

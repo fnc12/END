@@ -1357,6 +1357,15 @@ TEST_CASE("Compiler", "[compile]") {
         CHECK(callsOf(program, "distance") == 1);
         CHECK(builtInFunctionTable().at(*builtInFunctionTable().findFunction("distance")).builtin == Builtin::distance);
     }
+    SECTION("the orders are called each time they run") {
+        const Program program = compiled(positionSet("    object.attack(Creature, Creature)\n"
+                                                     "    object.stop(Creature)\n"
+                                                     "    object.move_to(Creature, Home)\n"
+                                                     "    object.move_to(Creature, waypoint(\"Home\"))\n"));
+        CHECK(callsOf(program, "object.attack") == 1);
+        CHECK(callsOf(program, "object.stop") == 1);
+        CHECK(callsOf(program, "object.move_to") == 2);
+    }
     SECTION("object.create is called each time it runs, as an action line and as a value") {
         const Program program =
             compiled(positionSet("    object.create(object_type(\"AmericaInfantryRanger\"), start_player(1), Home)\n"
@@ -1487,6 +1496,31 @@ TEST_CASE("VirtualMachine", "[runPass]") {
             EngineFunctionsMock::CallCall{controllingPlayer, {0}},
             EngineFunctionsMock::CallCall{defeatPlayer, {-1}}};
         CHECK(runningSet.engineFunctionsMock.calls == expectedCalls);
+    }
+    SECTION("the orders ask the engine with the object, the target and the position, also no object and no position") {
+        RunningSet runningSet(positionSet("    set Creature = object_named(\"Creature\")\n"
+                                          "    object.attack(Creature, object_named(\"Victim\"))\n"
+                                          "    object.stop(Creature)\n"
+                                          "    object.move_to(Creature, Home)\n"
+                                          "    object.attack(no_object(), Creature)\n"
+                                          "    object.move_to(Creature, no_position())\n"));
+        runningSet.engineFunctionsMock.objectsByName = {{"Creature", 7}, {"Victim", 9}};
+        runningSet.engineFunctionsMock.calls.clear();
+        runningSet.pass(0);
+        const FunctionId objectNamed = *builtInFunctionTable().findFunction("object_named");
+        const FunctionId attack = *builtInFunctionTable().findFunction("object.attack");
+        const FunctionId stop = *builtInFunctionTable().findFunction("object.stop");
+        const FunctionId moveTo = *builtInFunctionTable().findFunction("object.move_to");
+        const std::vector<EngineFunctionsMock::Call> expectedCalls{
+            EngineFunctionsMock::CallCall{objectNamed, {textConstantIndex(runningSet.program, "Creature")}},
+            EngineFunctionsMock::CallCall{objectNamed, {textConstantIndex(runningSet.program, "Victim")}},
+            EngineFunctionsMock::CallCall{attack, {7, 9}},
+            EngineFunctionsMock::CallCall{stop, {7}},
+            EngineFunctionsMock::CallCall{moveTo, {7, Position{1000, 2000}.cell()}},
+            EngineFunctionsMock::CallCall{attack, {0, 7}},
+            EngineFunctionsMock::CallCall{moveTo, {7, noPositionValue}}};
+        CHECK(runningSet.engineFunctionsMock.calls == expectedCalls);
+        CHECK(runningSet.variable("Creature") == 7);
     }
     SECTION("object.create as a value gives the object it made, or no object when it made none") {
         const std::int32_t createdObject = GENERATE(42, 0);

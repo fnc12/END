@@ -180,6 +180,7 @@ void Pathfinder::reset() {
     this->debugDisplay.reset();
 
     this->requestQueue.reset();
+    this->unitCellsFromSave.reset();
 
     m_numWallPieces = 0;
     for (i = 0; i < MAX_WALL_PIECES; ++i) {
@@ -7875,17 +7876,24 @@ void Pathfinder::crc(Xfer* xfer) {
 	* Version Info:
 	* 1: Initial version (nothing saved)
 	* 2: the queue of path requests
+	* 3: the cells units hold (their goals and positions), the frame the zones are calculated next
 	*/
 //-----------------------------------------------------------------------------
 void Pathfinder::xfer(Xfer* xfer) {
 
     // version
-    XferVersion currentVersion = 2;
+    XferVersion currentVersion = 3;
     XferVersion version = currentVersion;
     xfer->xferVersion(&version, currentVersion);
 
     if (version >= 2) {
         this->requestQueue.xferRequests(*xfer);
+    }
+    if (version >= 3) {
+        this->xferUnitCells(*xfer);
+        m_zoneManager.xferCalculationFrame(*xfer);
+    } else if (xfer->getXferMode() == XFER_LOAD) {
+        this->unitCellsFromSave.reset();
     }
 }
 
@@ -7895,4 +7903,127 @@ Bool Pathfinder::isQueueFromSave() const {
 }
 
 //-----------------------------------------------------------------------------
-void Pathfinder::loadPostProcess() {}
+bool Pathfinder::areUnitCellsFromSave() const {
+    return this->unitCellsFromSave.has_value();
+}
+
+//-----------------------------------------------------------------------------
+PathfindCell* Pathfinder::usedCell(PathfindLayerEnum layer, Int cellX, Int cellY) {
+    if (layer != LAYER_GROUND && m_layers[layer].isUnused()) {
+        return nullptr;
+    }
+    return getCell(layer, cellX, cellY);
+}
+
+//-----------------------------------------------------------------------------
+// The marks units leave in the cells (goal, position, aircraft goal) depend on the order the units moved in: a cell
+// keeps the unit that marked it last, and a unit keeps its position mark where another unit already has its goal
+// and stands (PathfindCell::setPosUnit). A load could not work them out again from the units (AIUpdateInterface
+// marked a moving unit's goal only, at its current position when it moved out of the way, and its position not at
+// all), and other units then found free cells where the saved game had units: their paths, and the game, went
+// another way after the load.
+void Pathfinder::xferUnitCells(Xfer& xfer) {
+    if (xfer.getXferMode() == XFER_SAVE) {
+        std::vector<PathfindUnitCell> unitCells;
+        if (m_map != nullptr) {
+            for (Int layerIndex = LAYER_GROUND; layerIndex <= LAYER_LAST; ++layerIndex) {
+                const PathfindLayerEnum layer = static_cast<PathfindLayerEnum>(layerIndex);
+                for (Int cellX = m_extent.lo.x; cellX <= m_extent.hi.x; ++cellX) {
+                    for (Int cellY = m_extent.lo.y; cellY <= m_extent.hi.y; ++cellY) {
+                        const PathfindCell* cell = this->usedCell(layer, cellX, cellY);
+                        if (cell == nullptr || !cell->hasInfo()) {
+                            continue;
+                        }
+                        PathfindUnitCell unitCell;
+                        unitCell.layer = layer;
+                        unitCell.cellX = cellX;
+                        unitCell.cellY = cellY;
+                        unitCell.goalUnitID = cell->getGoalUnit();
+                        unitCell.positionUnitID = cell->getPosUnit();
+                        unitCell.goalAircraftID = cell->getGoalAircraft();
+                        if (unitCell.goalUnitID != INVALID_ID || unitCell.positionUnitID != INVALID_ID ||
+                            unitCell.goalAircraftID != INVALID_ID) {
+                            unitCells.push_back(unitCell);
+                        }
+                    }
+                }
+            }
+        }
+        Int count = static_cast<Int>(unitCells.size());
+        xfer.xferInt(&count);
+        for (PathfindUnitCell& unitCell: unitCells) {
+            unitCell.xfer(xfer);
+        }
+        return;
+    }
+    Int count = 0;
+    xfer.xferInt(&count);
+    if (count < 0) {
+        throw XFER_INVALID_PARAMETERS;
+    }
+    std::vector<PathfindUnitCell> unitCells(static_cast<size_t>(count));
+    for (PathfindUnitCell& unitCell: unitCells) {
+        unitCell.xfer(xfer);
+        if (unitCell.layer < LAYER_GROUND || unitCell.layer > LAYER_LAST) {
+            throw XFER_INVALID_PARAMETERS;
+        }
+    }
+    if (xfer.getXferMode() == XFER_LOAD) {
+        this->unitCellsFromSave = std::move(unitCells);
+    }
+}
+
+//-----------------------------------------------------------------------------
+void Pathfinder::restoreUnitCellsFromSave() {
+    if (!this->unitCellsFromSave.has_value()) {
+        return;
+    }
+    if (m_map != nullptr) {
+        for (Int layerIndex = LAYER_GROUND; layerIndex <= LAYER_LAST; ++layerIndex) {
+            const PathfindLayerEnum layer = static_cast<PathfindLayerEnum>(layerIndex);
+            for (Int cellX = m_extent.lo.x; cellX <= m_extent.hi.x; ++cellX) {
+                for (Int cellY = m_extent.lo.y; cellY <= m_extent.hi.y; ++cellY) {
+                    PathfindCell* cell = this->usedCell(layer, cellX, cellY);
+                    if (cell == nullptr || !cell->hasInfo()) {
+                        continue;
+                    }
+                    const ICoord2D cellIndex = {cellX, cellY};
+                    if (cell->getGoalAircraft() != INVALID_ID) {
+                        cell->setGoalAircraft(INVALID_ID, cellIndex);
+                    }
+                    if (cell->getPosUnit() != INVALID_ID) {
+                        cell->setPosUnit(INVALID_ID, cellIndex);
+                    }
+                    if (cell->getGoalUnit() != INVALID_ID) {
+                        cell->setGoalUnit(INVALID_ID, cellIndex);
+                    }
+                }
+            }
+        }
+    }
+    for (const PathfindUnitCell& unitCell: this->unitCellsFromSave.value()) {
+        PathfindCell* cell = this->usedCell(unitCell.layer, unitCell.cellX, unitCell.cellY);
+        if (cell == nullptr) {
+            continue;
+        }
+        const ICoord2D cellIndex = {unitCell.cellX, unitCell.cellY};
+        if (unitCell.goalUnitID != INVALID_ID) {
+            cell->setGoalUnit(unitCell.goalUnitID, cellIndex);
+        }
+        if (unitCell.positionUnitID != INVALID_ID) {
+            cell->setPosUnit(unitCell.positionUnitID, cellIndex);
+        }
+        if (unitCell.goalAircraftID != INVALID_ID) {
+            cell->setGoalAircraft(unitCell.goalAircraftID, cellIndex);
+        }
+    }
+    this->unitCellsFromSave.reset();
+}
+
+//-----------------------------------------------------------------------------
+// The AI of every object loaded before the pathfinder (GameLogic::xfer has the objects before TheAI), so each
+// AIUpdateInterface::loadPostProcess ran before this one.
+void Pathfinder::loadPostProcess() {
+    this->restoreUnitCellsFromSave();
+    m_zoneManager.restoreCalculationFrameFromSave();
+}

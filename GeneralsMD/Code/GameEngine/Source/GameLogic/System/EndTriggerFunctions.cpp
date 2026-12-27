@@ -43,6 +43,7 @@
 #include "GameLogic/AI.h"
 #include "GameLogic/AIPathfind.h"
 #include "GameLogic/Damage.h"
+#include "GameLogic/EndTriggerOrders.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/LiveDepositTable.h"
 #include "GameLogic/Module/CreateModule.h"
@@ -106,12 +107,12 @@ namespace {
     }
 }
 
-EndTriggerFunctions::EndTriggerFunctions() {
+EndTriggerFunctions::EndTriggerFunctions(EndTriggerOrders& endTriggerOrders) : endTriggerOrders(endTriggerOrders) {
     const etg::FunctionTable& functionTable = etg::builtInFunctionTable();
     const std::span<const etg::FunctionEntry> functionEntries = functionTable.functions();
     this->implementations.assign(functionEntries.size(), nullptr);
     this->linkImplementations.assign(functionEntries.size(), nullptr);
-    const std::array<std::pair<std::string_view, Implementation>, 20> namedImplementations{{
+    const std::array<std::pair<std::string_view, Implementation>, 23> namedImplementations{{
         {"area.contains", &EndTriggerFunctions::areaContains},
         {"object.is_structure", &EndTriggerFunctions::objectIsStructure},
         {"object.is_kind_of", &EndTriggerFunctions::objectIsKindOf},
@@ -129,6 +130,9 @@ EndTriggerFunctions::EndTriggerFunctions() {
         {"object.position", &EndTriggerFunctions::objectPosition},
         {"object.create", &EndTriggerFunctions::createObject},
         {"player.defeat", &EndTriggerFunctions::defeatPlayer},
+        {"object.attack", &EndTriggerFunctions::orderAttack},
+        {"object.stop", &EndTriggerFunctions::orderStop},
+        {"object.move_to", &EndTriggerFunctions::orderMoveTo},
         {"player.side", &EndTriggerFunctions::playerSide},
         {"player.difficulty", &EndTriggerFunctions::playerDifficulty},
         {"player.are_allies", &EndTriggerFunctions::playersAreAllies},
@@ -712,6 +716,25 @@ std::int32_t EndTriggerFunctions::defeatPlayer(const etg::Program&, std::span<co
         defeatedPlayer != nullptr && TheVictoryConditions != nullptr) {
         TheVictoryConditions->defeat(*defeatedPlayer);
     }
+    return 0;
+}
+
+std::int32_t EndTriggerFunctions::orderAttack(const etg::Program&, std::span<const std::int32_t> arguments) {
+    this->endTriggerOrders.add(EndTriggerOrder{.orderKind = EndTriggerOrderKind::attack,
+                                               .objectValue = arguments[0],
+                                               .targetValue = arguments[1]});
+    return 0;
+}
+
+std::int32_t EndTriggerFunctions::orderStop(const etg::Program&, std::span<const std::int32_t> arguments) {
+    this->endTriggerOrders.add(EndTriggerOrder{.orderKind = EndTriggerOrderKind::stop, .objectValue = arguments[0]});
+    return 0;
+}
+
+std::int32_t EndTriggerFunctions::orderMoveTo(const etg::Program&, std::span<const std::int32_t> arguments) {
+    this->endTriggerOrders.add(EndTriggerOrder{.orderKind = EndTriggerOrderKind::moveTo,
+                                               .objectValue = arguments[0],
+                                               .positionCell = arguments[1]});
     return 0;
 }
 

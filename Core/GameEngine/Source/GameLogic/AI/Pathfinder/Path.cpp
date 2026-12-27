@@ -53,11 +53,15 @@ Path::~Path() {
 void Path::crc(Xfer* xfer) {}
 
 // ------------------------------------------------------------------------------------------------
-/** Xfer Method */
+/** Xfer Method
+	* Version Info:
+	* 1: Initial version
+	* 2: the closest point on the path last computed (computePointOnPath) and the recent start node
+	*/
 // ------------------------------------------------------------------------------------------------
 void Path::xfer(Xfer* xfer) {
     // version
-    XferVersion currentVersion = 1;
+    XferVersion currentVersion = 2;
     XferVersion version = currentVersion;
     xfer->xferVersion(&version, currentVersion);
 
@@ -133,6 +137,33 @@ void Path::xfer(Xfer* xfer) {
     UnsignedInt obsolete2;
     xfer->xferUnsignedInt(&obsolete2);
     xfer->xferBool(&m_blockedByAlly);
+
+    // computePointOnPath gives the point it computed last again while the unit stays within 0.1 of where it was then,
+    // at most MAX_CPOP times: a unit that turns in place or creeps keeps steering at that point. A load without it
+    // computed the point anew at once, a little elsewhere, and the unit drove another way than in the saved game.
+    if (version >= 2) {
+        xfer->xferBool(&m_cpopValid);
+        xfer->xferInt(&m_cpopCountdown);
+        xfer->xferCoord3D(&m_cpopIn);
+        xfer->xferReal(&m_cpopOut.distAlongPath);
+        xfer->xferCoord3D(&m_cpopOut.posOnPath);
+        xfer->xferUser(&m_cpopOut.layer, sizeof(m_cpopOut.layer));
+        // The node's number from the list above (the head is 1), 0 for none.
+        Int recentStartID = 0;
+        if (xfer->getXferMode() == XFER_SAVE && m_cpopRecentStart != nullptr) {
+            recentStartID = m_cpopRecentStart->m_id;
+        }
+        xfer->xferInt(&recentStartID);
+        if (xfer->getXferMode() == XFER_LOAD) {
+            m_cpopRecentStart = nullptr;
+            for (const PathNode* node = m_path; node != nullptr && recentStartID > 0; node = node->getNext()) {
+                if (node->m_id == recentStartID) {
+                    m_cpopRecentStart = node;
+                    break;
+                }
+            }
+        }
+    }
 
 #if defined(RTS_DEBUG)
     if (TheGlobalData->m_debugAI == AI_DEBUG_PATHS) {
@@ -725,7 +756,7 @@ void Path::computePointOnPath(const Object* obj,
                     tryPos.y = (nextNodePos->y + next->getPosition()->y) * 0.5;
                     tryPos.z = nextNodePos->z;
                     CRCDEBUG_LOG(("Path::computePointOnPath() calling isLinePassable() 2"));
-                    // END @bugfix fnc12 15/12/2026 A ship steers ahead to the next segment only on a line
+                    // A ship steers ahead to the next segment only on a line
                     // clear of the shore: it cut the path's corners round a headland over the beach.
                     if (veryClose || (TheAI->pathfinder()->isLinePassable(obj,
                                                                           locomotorSet.getValidSurfaces(),

@@ -545,11 +545,12 @@ TEST_CASE("Triggers: the \"?\" help of the engine terms, from the core, and the 
         }
     }
     // object.create is in both pickers: a value (an object) and an action line, the same function; player.defeat
-    // only among the actions; the calls about a player (side, player.side, difficulty, player.difficulty,
-    // player.are_allies) among the values.
-    CHECK(helped == 42);
+    // and the three orders only among the actions; the calls about a player (side, player.side, difficulty,
+    // player.difficulty, player.are_allies) among the values.
+    CHECK(helped == 45);
     std::vector<std::pair<std::string, std::string>> objectCreateRows;
     std::vector<std::pair<std::string, std::string>> defeatPlayerRows;
+    std::vector<std::pair<std::string, std::string>> orderRows;
     for (const auto& function: functions) {
         if (function.functionId == "object.create") {
             objectCreateRows.emplace_back(function.kind, function.returnType);
@@ -557,11 +558,19 @@ TEST_CASE("Triggers: the \"?\" help of the engine terms, from the core, and the 
         if (function.functionId == "player.defeat") {
             defeatPlayerRows.emplace_back(function.kind, function.returnType);
         }
+        if (function.functionId == "object.attack" || function.functionId == "object.stop" ||
+            function.functionId == "object.move_to") {
+            orderRows.emplace_back(function.kind, function.returnType);
+        }
     }
     const std::vector<std::pair<std::string, std::string>> expectedObjectCreateRows{{"call", "object"}, {"action", ""}};
     CHECK(objectCreateRows == expectedObjectCreateRows);
     const std::vector<std::pair<std::string, std::string>> expectedDefeatPlayerRows{{"action", ""}};
     CHECK(defeatPlayerRows == expectedDefeatPlayerRows);
+    const std::vector<std::pair<std::string, std::string>> expectedOrderRows{{"action", ""},
+                                                                             {"action", ""},
+                                                                             {"action", ""}};
+    CHECK(orderRows == expectedOrderRows);
 
     // The argument dialog's presets: every engine name of the four enumerations, in its order.
     const auto presets = [&](const std::string& valueType) {
