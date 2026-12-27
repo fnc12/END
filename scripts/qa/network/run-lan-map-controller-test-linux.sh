@@ -38,7 +38,7 @@ if [[ -z "${computer_objects}" ]] || ! ls "${MAPS}"/*/*.endmap > /dev/null 2>&1;
     exit 1
 fi
 
-LAN_MAP="mapcontrollerlan.endmap" LAN_PLAYERS=2 LAN_AI= "LAN_SLOTS=FactionAmerica:1:1;FactionChina:2:1;FactionGLA:3:2" \
+env LAN_MAP="mapcontrollerlan.endmap" LAN_PLAYERS=2 LAN_AI= "LAN_SLOTS=FactionAmerica:1:1;FactionChina:2:1;FactionGLA:3:2" \
     LAN_FRAMES="${LAN_FRAMES:-3000}" "${PROJECT_ROOT}/scripts/qa/network/run-lan-test-linux.sh" "${GAME}" "${MAPS}" "${NAME}"
 fail=$?
 
