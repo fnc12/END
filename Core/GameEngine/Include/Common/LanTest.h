@@ -26,7 +26,7 @@
 class LANGameInfo;
 class MapMetaData;
 
-// A LAN game without a window, for tests: several game instances (on one
+// END @feature fnc12 07/12/2026 A LAN game without a window, for tests: several game instances (on one
 // network, each with its own address: containers, machines, VMs) meet in the stock LAN lobby (TheLAN, the
 // lobby's broadcasts or a direct join), the host picks the map, fills computer slots and starts; the map is
 // transferred to whoever lacks it (an .endmap as one file), every instance loads it and the game runs on the
@@ -41,7 +41,7 @@ class MapMetaData;
 //   -lanTestSeed <n>, -lanTestFrames <n>, -lanTestCRCInterval <n>, -lanTestTimeout <seconds>
 //   -lanTestLocalIP <a.b.c.d>         the adapter to play on (otherwise as the lobby picks it)
 //   -lanTestJoinIP <a.b.c.d>          (join) join the host directly ("Direct Connect"), no broadcast needed
-//   -lanTestEndBuild <identity>       the lobby tells others it is that END build
+//   -lanTestEndBuild <identity>       (END @feature fnc12 17/12/2026) the lobby tells others it is that END build
 //                                     (GameNetwork/EndLobbyBuild.h): a test of two builds in one relay room
 //   -lanTestCount <prefix;...>        objects whose template starts with a prefix, counted per player at the end
 //   -lanTestQuit                      (windowed) quit after the last frame
@@ -53,7 +53,7 @@ class MapMetaData;
 // Exit code 0 only when the game ran all frames and the network
 // saw no CRC mismatch.
 //
-// The END bot host: a headless host in the real online lobby that people play
+// END @feature fnc12 12/12/2026 The END bot host: a headless host in the real online lobby that people play
 // against (real network tests now, lobby fillers on the server later), for example
 //   -headless -noaudio -userDataDir ~/ENDBot -lanTest host -lanTestSignIn stored -lanTestAI hard
 //   -lanTestSlots Observer -lanTestPlayers 2 -lanTestFrames 0 -lanTestTimeout 0
@@ -68,9 +68,7 @@ class MapMetaData;
 //                                     "LAN_TEST game_over ..."), not a fixed number of frames; or until no human
 //                                     player is left in it (each one disconnected: left the game, or dropped by the
 //                                     disconnect manager; or defeated: surrendered), "LAN_TEST game_end reason=no_humans
-//                                     ...": the computers would fight on for nobody (13/12/2026). A won game that ends
-//                                     by itself in the seconds after it (the end game timer of the victory and defeat
-//                                     screens) ends the run the same way, "LAN_TEST game_ended ..."
+//                                     ...": the computers would fight on for nobody (13/12/2026)
 //   -lanTestTimeout 0                 wait in the lobby for ever (until -lanTestPlayers humans are in)
 //   -lanTestSlots Observer            the host watches (its own slot is set before anybody joins); an empty item
 //                                     ("Observer;;Random") leaves that slot as its player chose it
@@ -78,7 +76,7 @@ class MapMetaData;
 //   -lanTestSurrender                 (a test's human) after the last frame the player surrenders as the quit menu's
 //                                     Surrender does, so the others' game ends
 //
-// The END bot pool's rooms (scripts/server/bot-pool/): one option for a whole room,
+// END @feature fnc12 13/12/2026 The END bot pool's rooms (scripts/server/bot-pool/): one option for a whole room,
 //   -headless -noaudio -userDataDir <bot folder> -botRoom <1v1|2v2|ffa>-<easy|medium|hard> [-lanTestMap <text>]
 //   -botRoom <name>                   (Common/BotRoomConfiguration.h) a host signed in with its stored token
 //                                     (-lanTestSignIn stored unless given), -lanTestPlayers 2, the room's computers and
@@ -116,7 +114,7 @@ class LanTest {
     UnicodeString lobbyName() const;
     // The "LAN_TEST network" line.
     void printNetwork() const;
-    // The "LAN_TEST memory" line: when (lobby, loaded, end), whether the headless
+    // END @feature fnc12 13/12/2026 The "LAN_TEST memory" line: when (lobby, loaded, end), whether the headless
     // game is slim (GlobalData::isHeadlessSlim), its resident memory and the peak so far (Common/ProcessMemory.h).
     void printMemory(std::string_view when) const;
     // One pass of the headless lobby; TRUE once the game is starting (TheNetwork exists).
@@ -144,7 +142,7 @@ class LanTest {
     void printCounts() const;
     // -lanTestFrames 0: TRUE once one side has won; prints "LAN_TEST game_over ..." once.
     Bool updateGameOver(UnsignedInt frame);
-    // -lanTestFrames 0: TRUE once no human player is left in the game (each one
+    // END @bugfix fnc12 13/12/2026 -lanTestFrames 0: TRUE once no human player is left in the game (each one
     // disconnected or defeated); prints "LAN_TEST game_end reason=no_humans ..." once. A bot room's host would
     // otherwise simulate the computers' war for hours after the person left an FFA or 2v2 game.
     Bool updateNoHumansLeft(UnsignedInt frame);

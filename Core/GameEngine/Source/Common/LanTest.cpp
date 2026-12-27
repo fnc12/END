@@ -826,13 +826,6 @@ LanTestProgress LanTest::observeGame() {
     if (endTime != 0 && now - endTime > 5000) {
         return LanTestProgress::finished;
     }
-    // A won game ends by itself (the victory and defeat screens' end game timer, ScriptEngine::startEndGameTimer),
-    // also in the few seconds after its game_over line.
-    if (loaded && !TheGameLogic->isInGame() && this->gameOver) {
-        fprintf(stderr, "LAN_TEST game_ended frame=%u (won, ended by the end game timer)\n", frame);
-        fflush(stderr);
-        return LanTestProgress::finished;
-    }
     if (loaded && !TheGameLogic->isInGame()) {
         fprintf(stderr, "LAN_TEST error: the game ended at frame %u\n", frame);
         fflush(stderr);
@@ -853,12 +846,12 @@ LanTestProgress LanTest::observeGame() {
 
 Bool LanTest::updateGameOver(UnsignedInt frame) {
     if (gameOver) {
-        return true;
+        return TRUE;
     }
     if (TheVictoryConditions == nullptr || ThePlayerList == nullptr || TheVictoryConditions->getEndFrame() == 0) {
-        return false;
+        return FALSE;
     }
-    gameOver = true;
+    gameOver = TRUE;
     std::string winners;
     for (Int i = 0; i < ThePlayerList->getPlayerCount(); ++i) {
         Player* player = ThePlayerList->getNthPlayer(i);
@@ -877,7 +870,7 @@ Bool LanTest::updateGameOver(UnsignedInt frame) {
             TheVictoryConditions->getEndFrame(),
             winners.empty() ? "-" : winners.c_str());
     fflush(stderr);
-    return true;
+    return TRUE;
 }
 
 Bool LanTest::updateNoHumansLeft(UnsignedInt frame) {
