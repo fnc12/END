@@ -21,6 +21,7 @@
 #include "Common/GameType.h"
 #include "Common/Snapshot.h"
 #include "GameLogic/EndTriggerFunctions.h"
+#include "GameLogic/EndTriggerOrders.h"
 
 #include "end_map/map_content.h"
 #include "end_triggers/event_responses.h"
@@ -47,7 +48,7 @@
 class DamageInfo;
 class Object;
 
-// END @feature fnc12 02/12/2026 TheEndTriggers: the END triggers of the map being played
+// TheEndTriggers: the END triggers of the map being played
 // (docs/WORKDIR/planning/END-TRIGGERS-DESIGN.md 4, 9, 10). The map load compiles the trigger rows of
 // TheEndMap after the INI layer and the terrain (object types and areas exist then), links them after
 // TheScriptEngine->newMap() (the players exist) and starts the process; ScriptEngine::update runs one
@@ -89,7 +90,7 @@ class EndTriggers : public Snapshot {
     // event.death_type() and whether noteScoredKill() was told of this death as event.kill_scored().
     void raiseObjectDidDie(const Object& object, const DamageInfo& damageInfo);
 
-    // END @feature fnc12 08/12/2026 Object::attemptDamage, at its end, when the body dealt damage
+    // Object::attemptDamage, at its end, when the body dealt damage
     // (more than 0, not healing): the object.did_take_damage triggers run now, with the object as
     // event.object(), the damage's source as event.attacker() and its player as
     // event.attacking_player(). Nothing at all when no trigger listens to the event: it comes with every
@@ -108,6 +109,10 @@ class EndTriggers : public Snapshot {
     // kills or destroys the victim right after) gives event.kill_scored() true; any death takes the
     // note, so it never outlives the next one.
     void noteScoredKill(const Object& victim);
+
+    // The orders the triggers gave (EndTriggerOrders), given now: GameLogic::update calls it right after the script
+    // engine's update and at the end of the logic frame.
+    void giveOrders();
 
     void reset();
 
@@ -130,8 +135,8 @@ class EndTriggers : public Snapshot {
     void loadPostProcess() override;
 
   private:
-    // END @refactor fnc12 02/12/2026 The Xfer by reference (the Snapshot overrides take the pointer).
-    // END @feature fnc12 08/12/2026 The process by place: the logic CRC and the save layout of version 2.
+    // The Xfer by reference (the Snapshot overrides take the pointer).
+    // The process by place: the logic CRC and the save layout of version 2.
     void xferProcess(Xfer& xfer, etg::Process& process) const;
 
     // A load of the fixed layout of save version 3 (by names, the enumerations as numbers).
@@ -180,7 +185,10 @@ class EndTriggers : public Snapshot {
     // Whether the process is started (link()): an event raised before has no process to run on.
     bool started = false;
 
-    EndTriggerFunctions endTriggerFunctions;
+    // Before endTriggerFunctions, which keeps a reference to it.
+    EndTriggerOrders endTriggerOrders;
+
+    EndTriggerFunctions endTriggerFunctions{this->endTriggerOrders};
 
     etg::VirtualMachine virtualMachine;
 

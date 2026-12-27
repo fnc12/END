@@ -4022,6 +4022,8 @@ void GameLogic::update() {
     {
         LogicFramePartTimer partTimer(TheLogicFrameProfiler, LogicFramePart::Scripts);
         TheScriptEngine->UPDATE();
+        // The orders of the END triggers' pass and of the events raised in the scripts' update.
+        TheEndTriggers->giveOrders();
     }
 
     // TheSuperHackers @info Updates the frozen time status because it may have changed after the script engine update.
@@ -4231,6 +4233,10 @@ void GameLogic::update() {
         TheVictoryConditions->UPDATE();
     }
 
+    // The orders of the END triggers of the events raised since the scripts' update (EndTriggerOrders): nothing waits
+    // into the next frame.
+    TheEndTriggers->giveOrders();
+
     {
         LogicFramePartTimer partTimer(TheLogicFrameProfiler, LogicFramePart::DisabledObjects);
         //Handle disabled statii (and re-enable objects once frame matches)
@@ -4251,7 +4257,7 @@ void GameLogic::update() {
     // increment world time
     if (!m_startNewGame) {
         m_frame++;
-        m_hasUpdated = TRUE;
+        m_hasUpdated = true;
     }
 }
 

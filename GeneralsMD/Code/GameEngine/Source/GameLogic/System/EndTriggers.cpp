@@ -84,6 +84,14 @@ void EndTriggers::reset() {
     this->scoredKillVictimID = INVALID_ID;
     this->scoredKillFrame = 0;
     this->listensToDamage = false;
+    this->endTriggerOrders.clear();
+}
+
+void EndTriggers::giveOrders() {
+    if (!this->isActive()) {
+        return;
+    }
+    this->endTriggerOrders.giveAll();
 }
 
 void EndTriggers::refuse(std::string_view message) const {
@@ -588,6 +596,8 @@ void EndTriggers::xfer(Xfer* xfer) {
     const etg::SavedProcessRecords savedProcessRecords;
     const etg::SavedRecordsCodec savedRecordsCodec;
     if (xfer->getXferMode() != XFER_LOAD) {
+        // Orders never wait from one frame to the next (EndTriggerOrders), so there are none to save.
+        DEBUG_ASSERTCRASH(this->endTriggerOrders.isEmpty(), ("EndTriggers::xfer - orders still waiting"));
         const etg::SavedProcess savedProcess = processMapper.save(*this->program, this->programHash, this->process);
         std::string bytes = savedRecordsCodec.encode(savedProcessRecords.records(savedProcess));
         this->xferText(*xfer, bytes);
