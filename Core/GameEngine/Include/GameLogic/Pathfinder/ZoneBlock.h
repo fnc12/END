@@ -22,6 +22,7 @@
 
 class PathfindCell;
 class PathfindLayer;
+class Xfer;
 
 typedef UnsignedShort zoneStorageType;
 
@@ -31,45 +32,68 @@ typedef UnsignedShort zoneStorageType;
  * cells.  This is used in hierarchical pathfinding to find the best coarse path at the
  * block level.
  */
-class ZoneBlock
-{
-public:
-	ZoneBlock();
-	~ZoneBlock();  // not virtual, please don't override without making virtual.  jba.
+class ZoneBlock {
+  public:
+    ZoneBlock();
+    ~ZoneBlock();  // not virtual, please don't override without making virtual.  jba.
 
-	void blockCalculateZones(	PathfindCell **map, PathfindLayer layers[], const IRegion2D &bounds);	///< Does zone calculations.
-	zoneStorageType getEffectiveZone(LocomotorSurfaceTypeMask acceptableSurfaces, Bool crusher, zoneStorageType zone) const;
+    void blockCalculateZones(PathfindCell** map,
+                             PathfindLayer layers[],
+                             const IRegion2D& bounds);  ///< Does zone calculations.
+    zoneStorageType
+    getEffectiveZone(LocomotorSurfaceTypeMask acceptableSurfaces, Bool crusher, zoneStorageType zone) const;
 
-	void clearMarkedPassable() {m_markedPassable = false;}
-	Bool isPassable() {return m_markedPassable;}
-	void setPassable(Bool pass) {m_markedPassable = pass;}
+    void clearMarkedPassable() {
+        m_markedPassable = false;
+    }
+    Bool isPassable() {
+        return m_markedPassable;
+    }
+    void setPassable(Bool pass) {
+        m_markedPassable = pass;
+    }
 
-	Bool getInteractsWithBridge() const {return m_interactsWithBridge;}
-	void setInteractsWithBridge(Bool interacts) {m_interactsWithBridge = interacts;}
+    Bool getInteractsWithBridge() const {
+        return m_interactsWithBridge;
+    }
+    void setInteractsWithBridge(Bool interacts) {
+        m_interactsWithBridge = interacts;
+    }
 
-	static void __fastcall resolveBlockZones(Int srcZone, Int targetZone, zoneStorageType* zoneEquivalency, Int sizeOfZE);
-	static void __fastcall resolveZones(Int srcZone, Int targetZone, zoneStorageType* zoneEquivalency, Int sizeOfZE);
-	static void flattenZones(zoneStorageType* zoneArray, zoneStorageType* zoneHierarchical, Int sizeOfZones);
-	static void applyZone(PathfindCell& targetCell, const PathfindCell& sourceCell, zoneStorageType* zoneEquivalency, Int sizeOfZE);
-	static void applyBlockZone(PathfindCell& targetCell, const PathfindCell& sourceCell, zoneStorageType* zoneEquivalency, Int firstZone, Int sizeOfZE);
+    /// The block's zones as its last calculation left them, for a save (Pathfinder::xfer version 4).
+    void xfer(Xfer& xfer);
+    /// count zone numbers of an equivalency table.
+    static void xferZoneTable(Xfer& xfer, zoneStorageType* zoneTable, Int count);
 
-protected:
-	void allocateZones();
-	void freeZones();
+    static void __fastcall
+    resolveBlockZones(Int srcZone, Int targetZone, zoneStorageType* zoneEquivalency, Int sizeOfZE);
+    static void __fastcall resolveZones(Int srcZone, Int targetZone, zoneStorageType* zoneEquivalency, Int sizeOfZE);
+    static void flattenZones(zoneStorageType* zoneArray, zoneStorageType* zoneHierarchical, Int sizeOfZones);
+    static void
+    applyZone(PathfindCell& targetCell, const PathfindCell& sourceCell, zoneStorageType* zoneEquivalency, Int sizeOfZE);
+    static void applyBlockZone(PathfindCell& targetCell,
+                               const PathfindCell& sourceCell,
+                               zoneStorageType* zoneEquivalency,
+                               Int firstZone,
+                               Int sizeOfZE);
 
-protected:
-	ICoord2D		m_cellOrigin;
+  protected:
+    void allocateZones();
+    void freeZones();
 
-	zoneStorageType m_firstZone; // First zone in this block.
-	UnsignedShort m_numZones;	 // Number of zones in this block.  If == 1, there is only one zone, and
-														 // no zone equivalency arrays will be allocated.
+  protected:
+    ICoord2D m_cellOrigin;
 
-	UnsignedShort m_zonesAllocated;
-	zoneStorageType *m_groundCliffZones;
-	zoneStorageType *m_groundWaterZones;
-	zoneStorageType *m_groundRubbleZones;
-	zoneStorageType *m_crusherZones;
-	Bool					m_interactsWithBridge;
-	Bool					m_markedPassable;
+    zoneStorageType m_firstZone;  // First zone in this block.
+    UnsignedShort m_numZones;  // Number of zones in this block.  If == 1, there is only one zone, and
+    // no zone equivalency arrays will be allocated.
+
+    UnsignedShort m_zonesAllocated;
+    zoneStorageType* m_groundCliffZones;
+    zoneStorageType* m_groundWaterZones;
+    zoneStorageType* m_groundRubbleZones;
+    zoneStorageType* m_crusherZones;
+    Bool m_interactsWithBridge;
+    Bool m_markedPassable;
 };
-typedef ZoneBlock *ZoneBlockP;
+using ZoneBlockP = ZoneBlock*;

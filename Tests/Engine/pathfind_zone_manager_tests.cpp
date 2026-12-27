@@ -8,10 +8,12 @@
 #include "Common/XferLoad.h"
 #include "Common/XferSave.h"
 #include "GameLogic/AIPathfind.h"
+#include "GameLogic/Pathfinder/ZoneBlock.h"
 
 #include "SyntheticPathfindGrid.h"
 #include "TemporaryFile.h"
 
+#include <array>
 #include <string>
 #include <vector>
 
@@ -36,6 +38,42 @@ namespace {
         xferSave.open(saveFile.path().c_str());
         zoneManager.xferCalculationFrame(xferSave);
         xferSave.close();
+    }
+
+    void saveZones(PathfindZoneManager& zoneManager, const TemporaryFile& saveFile) {
+        XferSave xferSave;
+        xferSave.open(saveFile.path().c_str());
+        zoneManager.xferZones(xferSave);
+        xferSave.close();
+    }
+
+    void loadZones(PathfindZoneManager& zoneManager, const TemporaryFile& saveFile) {
+        XferLoad xferLoad;
+        xferLoad.open(saveFile.path().c_str());
+        zoneManager.xferZones(xferLoad);
+        xferLoad.close();
+    }
+
+    // The zones each locomotor sees, for every cell of the grid: the cell's own zone through the tables, and the
+    // zone of its block.
+    std::vector<zoneStorageType> effectiveZones(const PathfindZoneManager& zoneManager, SyntheticPathfindGrid& grid) {
+        std::vector<zoneStorageType> result;
+        const IRegion2D& bounds = grid.bounds();
+        const std::array<LocomotorSurfaceTypeMask, 3> surfaceSets{LOCOMOTORSURFACE_GROUND,
+                                                                  LOCOMOTORSURFACE_WATER,
+                                                                  LOCOMOTORSURFACE_GROUND | LOCOMOTORSURFACE_WATER};
+        for (const LocomotorSurfaceTypeMask surfaces: surfaceSets) {
+            for (const Bool crusher: {false, true}) {
+                for (Int cellX = bounds.lo.x; cellX <= bounds.hi.x; ++cellX) {
+                    for (Int cellY = bounds.lo.y; cellY <= bounds.hi.y; ++cellY) {
+                        const zoneStorageType zone = grid.cellAt(cellX, cellY).getZone();
+                        result.push_back(zoneManager.getEffectiveZone(surfaces, crusher, zone));
+                        result.push_back(zoneManager.getBlockZone(surfaces, crusher, cellX, cellY, grid.map()));
+                    }
+                }
+            }
+        }
+        return result;
     }
 
     void loadCalculationFrame(PathfindZoneManager& zoneManager, const TemporaryFile& saveFile) {
@@ -199,4 +237,86 @@ TEST_CASE("PathfindZoneManager", "[getNextCalculationFrame]") {
         zoneManager.calculateZones(grid.map(), grid.layers(), grid.bounds());
         CHECK(zoneManager.getNextCalculationFrame() == 0xffffffff);
     }
+}
+
+TEST_CASE("PathfindZoneManager", "[xferZones]") {
+    // Wider than a zone block, so the river parts blocks with more than one zone.
+    const std::vector<std::string> wideRiverRows(24, std::string("........~~~~~~~~........"));
+    SyntheticPathfindGrid riverGrid(wideRiverRows);
+    PathfindZoneManager saved;
+    saved.allocateBlocks(riverGrid.bounds());
+    saved.calculateZones(riverGrid.map(), riverGrid.layers(), riverGrid.bounds());
+    const std::vector<zoneStorageType> savedZones = effectiveZones(saved, riverGrid);
+    const TemporaryFile saveFile("pathfind_zone_manager_zones.sav");
+    saveZones(saved, saveFile);
+
+    SECTION("the load gives the tables and blocks of the save, not those the load calculated") {
+        // The same cells calculated as one open ground first (another map's zones), then the saved ones loaded.
+        SyntheticPathfindGrid openGrid(std::vector<std::string>(24, std::string(24, '.')));
+        PathfindZoneManager loaded;
+        loaded.allocateBlocks(openGrid.bounds());
+        loaded.calculateZones(openGrid.map(), openGrid.layers(), openGrid.bounds());
+        loadZones(loaded, saveFile);
+        CHECK(effectiveZones(loaded, riverGrid) == savedZones);
+    }
+    SECTION("a map of another size: the save does not load") {
+        SyntheticPathfindGrid smallGrid(std::vector<std::string>(4, std::string(4, '.')));
+        PathfindZoneManager loaded;
+        loaded.allocateBlocks(smallGrid.bounds());
+        CHECK_THROWS(loadZones(loaded, saveFile));
+    }
+}
+
+TEST_CASE("ZoneBlock", "[xfer]") {
+    const std::vector<std::string> riverRows10(10, std::string("...~~~~..."));
+    SyntheticPathfindGrid grid(riverRows10);
+    PathfindZoneManager zoneManager;
+    zoneManager.allocateBlocks(grid.bounds());
+    zoneManager.calculateZones(grid.map(), grid.layers(), grid.bounds());
+    const TemporaryFile saveFile("zone_block.sav");
+
+    ZoneBlock saved;
+    saved.blockCalculateZones(grid.map(), grid.layers(), grid.bounds());
+    saved.setInteractsWithBridge(true);
+    {
+        XferSave xferSave;
+        xferSave.open(saveFile.path().c_str());
+        saved.xfer(xferSave);
+        xferSave.close();
+    }
+    ZoneBlock loaded;
+    XferLoad xferLoad;
+    xferLoad.open(saveFile.path().c_str());
+    loaded.xfer(xferLoad);
+    xferLoad.close();
+
+    CHECK(loaded.getInteractsWithBridge());
+    for (Int cellX = 0; cellX < 10; ++cellX) {
+        const zoneStorageType zone = grid.cellAt(cellX, 0).getZone();
+        for (const Bool crusher: {false, true}) {
+            CHECK(loaded.getEffectiveZone(LOCOMOTORSURFACE_GROUND, crusher, zone) ==
+                  saved.getEffectiveZone(LOCOMOTORSURFACE_GROUND, crusher, zone));
+            CHECK(loaded.getEffectiveZone(LOCOMOTORSURFACE_GROUND | LOCOMOTORSURFACE_WATER, crusher, zone) ==
+                  saved.getEffectiveZone(LOCOMOTORSURFACE_GROUND | LOCOMOTORSURFACE_WATER, crusher, zone));
+        }
+    }
+}
+
+TEST_CASE("ZoneBlock", "[xferZoneTable]") {
+    zoneStorageType saved[3] = {5, 1, 9};
+    const TemporaryFile saveFile("zone_table.sav");
+    {
+        XferSave xferSave;
+        xferSave.open(saveFile.path().c_str());
+        ZoneBlock::xferZoneTable(xferSave, saved, 3);
+        xferSave.close();
+    }
+    zoneStorageType loaded[3] = {0, 0, 0};
+    XferLoad xferLoad;
+    xferLoad.open(saveFile.path().c_str());
+    ZoneBlock::xferZoneTable(xferLoad, loaded, 3);
+    xferLoad.close();
+    CHECK(loaded[0] == 5);
+    CHECK(loaded[1] == 1);
+    CHECK(loaded[2] == 9);
 }

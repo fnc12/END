@@ -19,7 +19,8 @@
 // The cells units hold in the pathfinder (a unit's goal, a unit standing there, an aircraft's goal) as a save keeps
 // them (Pathfinder::xfer version 3) and a load puts them back (Pathfinder::loadPostProcess), on a synthetic grid with a
 // real Pathfinder (TestablePathfinder). Without them a load marked the cells anew from the units, not as the saved
-// game had them, and the units went another way after the load.
+// game had them, and the units went another way after the load. The zone of each cell too (Pathfinder::xfer
+// version 4).
 #include "Precompiled/PreRTS.h"  // first in every engine .cpp: the platform types the engine headers need
 
 #include <catch2/catch_test_macros.hpp>
@@ -103,6 +104,27 @@ TEST_CASE("Pathfinder", "[xfer]") {
         PathfinderXfer(pathfinder).saveVersion2(saveFile);
         PathfinderXfer(pathfinder).load(saveFile);
         CHECK_FALSE(pathfinder.areUnitCellsFromSave());
+    }
+    SECTION("version 4: each cell's zone as the save had it, not as the load calculated it") {
+        const IRegion2D& bounds = grid.bounds();
+        for (Int cellX = bounds.lo.x; cellX <= bounds.hi.x; ++cellX) {
+            for (Int cellY = bounds.lo.y; cellY <= bounds.hi.y; ++cellY) {
+                grid.map()[cellX][cellY].setZone(static_cast<zoneStorageType>(7 + cellX * 10 + cellY));
+            }
+        }
+        PathfinderXfer(pathfinder).save(saveFile);
+        for (Int cellX = bounds.lo.x; cellX <= bounds.hi.x; ++cellX) {
+            for (Int cellY = bounds.lo.y; cellY <= bounds.hi.y; ++cellY) {
+                grid.map()[cellX][cellY].setZone(1);
+            }
+        }
+
+        PathfinderXfer(pathfinder).load(saveFile);
+        for (Int cellX = bounds.lo.x; cellX <= bounds.hi.x; ++cellX) {
+            for (Int cellY = bounds.lo.y; cellY <= bounds.hi.y; ++cellY) {
+                CHECK(grid.cellAt(cellX, cellY).getZone() == static_cast<zoneStorageType>(7 + cellX * 10 + cellY));
+            }
+        }
     }
     grid.clearUnitCells();
 }
