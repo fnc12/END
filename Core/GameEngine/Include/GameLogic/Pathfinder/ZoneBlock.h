@@ -22,6 +22,7 @@
 
 class PathfindCell;
 class PathfindLayer;
+class Xfer;
 
 typedef UnsignedShort zoneStorageType;
 
@@ -59,6 +60,11 @@ class ZoneBlock {
         m_interactsWithBridge = interacts;
     }
 
+    /// The block's zones as its last calculation left them, for a save (Pathfinder::xfer version 4).
+    void xfer(Xfer& xfer);
+    /// count zone numbers of an equivalency table.
+    static void xferZoneTable(Xfer& xfer, zoneStorageType* zoneTable, Int count);
+
     static void __fastcall
     resolveBlockZones(Int srcZone, Int targetZone, zoneStorageType* zoneEquivalency, Int sizeOfZE);
     static void __fastcall resolveZones(Int srcZone, Int targetZone, zoneStorageType* zoneEquivalency, Int sizeOfZE);
@@ -90,4 +96,4 @@ class ZoneBlock {
     Bool m_interactsWithBridge;
     Bool m_markedPassable;
 };
-typedef ZoneBlock* ZoneBlockP;
+using ZoneBlockP = ZoneBlock*;

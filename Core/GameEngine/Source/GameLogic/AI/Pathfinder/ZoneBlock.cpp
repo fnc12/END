@@ -17,6 +17,7 @@
 */
 
 #include "PreRTS.h"
+#include "Common/Xfer.h"
 #include "GameLogic/Pathfinder/PathfindCell.h"
 #include "GameLogic/Pathfinder/PathfindZoneManager.h"
 #include "GameLogic/Pathfinder/ZoneBlock.h"
@@ -26,12 +27,43 @@ ZoneBlock::ZoneBlock() :
     m_groundRubbleZones(nullptr), m_crusherZones(nullptr), m_zonesAllocated(0), m_interactsWithBridge(FALSE) {
     m_cellOrigin.x = 0;
     m_cellOrigin.y = 0;
-    m_firstZone = 0;
     m_markedPassable = TRUE;
 }
 
 ZoneBlock::~ZoneBlock() {
     freeZones();
+}
+
+void ZoneBlock::xfer(Xfer& xfer) {
+    xfer.xferICoord2D(&m_cellOrigin);
+    xfer.xferUnsignedShort(&m_firstZone);
+    xfer.xferUnsignedShort(&m_numZones);
+    xfer.xferUnsignedShort(&m_zonesAllocated);
+    xfer.xferBool(&m_interactsWithBridge);
+    bool hasTables = m_groundCliffZones != nullptr;
+    xfer.xferBool(&hasTables);
+    if (xfer.getXferMode() == XFER_LOAD) {
+        const UnsignedShort zonesAllocated = m_zonesAllocated;
+        freeZones();
+        if (hasTables) {
+            m_groundCliffZones = MSGNEW("PathfindZoneInfo") zoneStorageType[zonesAllocated];
+            m_groundWaterZones = MSGNEW("PathfindZoneInfo") zoneStorageType[zonesAllocated];
+            m_groundRubbleZones = MSGNEW("PathfindZoneInfo") zoneStorageType[zonesAllocated];
+            m_crusherZones = MSGNEW("PathfindZoneInfo") zoneStorageType[zonesAllocated];
+        }
+    }
+    if (hasTables) {
+        xferZoneTable(xfer, m_groundCliffZones, m_zonesAllocated);
+        xferZoneTable(xfer, m_groundWaterZones, m_zonesAllocated);
+        xferZoneTable(xfer, m_groundRubbleZones, m_zonesAllocated);
+        xferZoneTable(xfer, m_crusherZones, m_zonesAllocated);
+    }
+}
+
+void ZoneBlock::xferZoneTable(Xfer& xfer, zoneStorageType* zoneTable, Int count) {
+    for (Int index = 0; index < count; ++index) {
+        xfer.xferUnsignedShort(&zoneTable[index]);
+    }
 }
 
 void ZoneBlock::freeZones() {
