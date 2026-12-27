@@ -1,4 +1,4 @@
-# END @build fnc12 11/12/2026 END's own CI: the network games on casablanca, moved from GitHub's Linux replay job
+# END's own CI: the network games on casablanca, moved from GitHub's Linux replay job
 # (GitHub Actions runs no Linux or macOS job any more). These tests start Docker containers of their own (one game
 # instance each, on networks of their own) and an END relay server on the host, so they run on casablanca's second
 # agent, the local backend (steps on the host as the CI user, label platform=linux-host; docs/WORKDIR/support/
@@ -8,7 +8,8 @@
 #     transfer to the joiners, every instance's CRCs equal; a computer the map's slot rules drive
 #     (scripts/qa/network/run-lan-map-controller-test-linux.sh); objects the map's triggers create
 #     (scripts/qa/network/run-lan-object-create-test-linux.sh); a defeat by the map's triggers ending the game
-#     (scripts/qa/network/run-lan-victory-triggers-test-linux.sh)
+#     (scripts/qa/network/run-lan-victory-triggers-test-linux.sh); the orders of the map's triggers
+#     (scripts/qa/network/run-lan-orders-test-linux.sh)
 #   - online games through the END relay (scripts/qa/online/run-online-tests-linux.sh; the relay server is built from
 #     its private checkout in /mnt/data/ci/end-server): 2 players, 4 players with 150 ms between them (run-ahead and
 #     frame rate checked), 3 players on a bad network with a stranger sending malformed packets
@@ -97,6 +98,15 @@ steps:
     commands:
       - cd "$${END_CI_ROOT}/END"
       - LAN_DOCKER_IMAGE="$${GENERALSX_DOCKER_IMAGE}" WORK_DIR="$${END_CI_ROOT}/tmp" ./scripts/qa/network/run-lan-victory-triggers-test-linux.sh build/linux64-deploy/GeneralsMD/END build/editor-cli/end-editor-cli
+    when:
+      - status: [success, failure]
+
+  # Orders of the map's triggers (object.attack, object.stop, object.move_to) over LAN: equal CRCs (its own map).
+  - name: lan-orders
+    image: bash
+    commands:
+      - cd "$${END_CI_ROOT}/END"
+      - LAN_DOCKER_IMAGE="$${GENERALSX_DOCKER_IMAGE}" WORK_DIR="$${END_CI_ROOT}/tmp" ./scripts/qa/network/run-lan-orders-test-linux.sh build/linux64-deploy/GeneralsMD/END build/editor-cli/end-editor-cli
     when:
       - status: [success, failure]
 

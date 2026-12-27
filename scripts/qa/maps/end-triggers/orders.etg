@@ -1,0 +1,106 @@
+etg 2
+
+category "Test"
+
+variable object Attacker = no_object()
+variable object Target = no_object()
+variable object Mover = no_object()
+variable object Stopper = no_object()
+variable object Idle = no_object()
+variable position StoppedAt = no_position()
+variable integer Seconds = 0
+variable integer Hits = 0
+variable integer TargetDied = 0
+variable integer TargetDiedAt = 0
+variable integer MoverAtGoal = 0
+variable integer StopperStayed = 0
+variable integer AttackerAtGoal = 0
+variable integer IdleStayed = 0
+
+trigger "Give the orders" category "Test" {
+  // Test data for scripts/qa/maps/run-end-trigger-tests-macos.sh: object.attack, object.stop and object.move_to, and
+  // orders that do nothing (no object, no position, the object itself as its target).
+  events {
+    map.init()
+  }
+  actions {
+    set Attacker = object.create(object_type("AmericaTankCrusader"), player(1), waypoint("AttackerSpot"))
+    set Target = object.create(object_type("AmericaVehicleHumvee"), player(1), waypoint("TargetSpot"))
+    set Mover = object.create(object_type("AmericaInfantryRanger"), player(1), waypoint("MoverSpot"))
+    set Stopper = object.create(object_type("AmericaInfantryRanger"), player(1), waypoint("StopperSpot"))
+    set Idle = object.create(object_type("AmericaInfantryRanger"), player(1), waypoint("IdleSpot"))
+    object.attack(Attacker, Target)
+    object.move_to(Mover, waypoint("MoverGoal"))
+    object.move_to(Stopper, waypoint("StopperGoal"))
+    object.attack(no_object(), Idle)
+    object.attack(Idle, no_object())
+    object.attack(Idle, Idle)
+    object.move_to(Idle, no_position())
+    object.move_to(no_object(), waypoint("MoverGoal"))
+    object.stop(no_object())
+  }
+}
+
+trigger "Count the seconds" category "Test" {
+  events {
+    time.every(1)
+  }
+  actions {
+    set Seconds = Seconds + 1
+    if Seconds == 2 {
+      object.stop(Stopper)
+    }
+    if Seconds == 4 {
+      set StoppedAt = object.position(Stopper)
+    }
+    if Seconds == 18 {
+      if distance(object.position(Mover), waypoint("MoverGoal")) < 30 {
+        set MoverAtGoal = 1
+      }
+      if distance(object.position(Stopper), StoppedAt) < 5 and distance(object.position(Stopper), waypoint("StopperGoal")) > 100 {
+        set StopperStayed = 1
+      }
+      if distance(object.position(Attacker), waypoint("AttackerGoal")) < 40 {
+        set AttackerAtGoal = 1
+      }
+      if object.position(Idle) == waypoint("IdleSpot") {
+        set IdleStayed = 1
+      }
+      // The dead target takes no orders (it is gone by now: no object).
+      object.attack(Attacker, Target)
+      object.move_to(Target, waypoint("MoverGoal"))
+      object.stop(Target)
+    }
+  }
+}
+
+trigger "Each hit" category "Test" {
+  // An order given inside Object::attemptDamage, inside the attacker's weapon: it waits for the end of the frame.
+  events {
+    object.did_take_damage()
+  }
+  conditions {
+    event.object() == Target
+  }
+  actions {
+    set Hits = Hits + 1
+    object.attack(event.attacker(), event.object())
+  }
+}
+
+trigger "The target died" category "Test" {
+  // Inside Object::onDie: the attacker is sent away, and the dying target gets orders it does not take.
+  events {
+    object.did_die()
+  }
+  conditions {
+    event.object() == Target
+  }
+  actions {
+    set TargetDied = 1
+    set TargetDiedAt = Seconds
+    object.move_to(Attacker, waypoint("AttackerGoal"))
+    object.move_to(Target, waypoint("MoverGoal"))
+    object.attack(Target, Attacker)
+  }
+}

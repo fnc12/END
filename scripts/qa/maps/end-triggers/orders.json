@@ -1,0 +1,14 @@
+{
+  "comment": "run-end-trigger-tests-macos.sh, EndTriggerOrdersTest: the waypoints on Tournament Desert near Player_1_Start where orders.etg creates the units of player0 it gives orders to (END-SANDWORM-PLAN.md 6.3, S18). Test data.",
+  "objects": [],
+  "waypoints": [
+    {"name": "AttackerSpot", "x": 900, "y": 700},
+    {"name": "TargetSpot", "x": 1050, "y": 700},
+    {"name": "AttackerGoal", "x": 1000, "y": 1150},
+    {"name": "MoverSpot", "x": 900, "y": 900},
+    {"name": "MoverGoal", "x": 1100, "y": 900},
+    {"name": "StopperSpot", "x": 900, "y": 1000},
+    {"name": "StopperGoal", "x": 1400, "y": 1000},
+    {"name": "IdleSpot", "x": 800, "y": 800}
+  ]
+}

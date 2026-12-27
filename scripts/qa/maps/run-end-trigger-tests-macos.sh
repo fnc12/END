@@ -67,6 +67,16 @@
 #     330 frames, StillThere = 2. EndTriggerCreateControl is the same map without triggers: the test's score counts
 #     3 units and 1 building more and the same money spent (object.create is free). The same with
 #     -testMapSaveFrame 160: the logic CRC is the same after the load, and so are the trigger and score lines.
+#   - EndTriggerOrdersTest (end-triggers/orders.etg, format 2; END-SANDWORM-PLAN.md 6.3): map.init creates for player(1)
+#     a Crusader, a Humvee, and three Rangers at the waypoints of end-triggers/orders.json and orders the Crusader to
+#     attack the Humvee (a forced attack: the same player's), one Ranger to move to MoverGoal, another to StopperGoal,
+#     and gives orders that do nothing (no object, no position, the object itself as its target) to the third. At 2 s
+#     the second Ranger is ordered to stop. Each hit on the Humvee orders the attack again (an order given inside the
+#     Crusader's weapon, which waits for the end of the frame), its death sends the Crusader to AttackerGoal and gives
+#     the dying Humvee orders it does not take. At 18 s (frame 540 of 600): the Humvee died, the first Ranger and the
+#     Crusader stand at their goals, the stopped Ranger has not moved since 4 s, the third Ranger stands where it was
+#     made, and orders to the dead Humvee did nothing. The same with -testMapSaveFrame 160 (the attack and the moves
+#     under way): the same logic CRC after the load, the same trigger lines and the same objects (-testMapListObjects).
 #   - EndTriggerTypeError (end-triggers/type-error.etg): a type error ends the game at the load,
 #     with the message.
 #   - EndTriggerBrokenRow (an empty set plus end-triggers/broken-row.txt as a raw row): a trigger row
@@ -138,6 +148,9 @@ python3 -I "${TOOL}" "${PROFILE}/stock.map" "${PROFILE}/source-objects/source-ob
 mkdir -p "${PROFILE}/source-positions"
 python3 -I "${TOOL}" "${PROFILE}/stock.map" "${PROFILE}/source-positions/source-positions.map" "${TEST_DIR}/positions.json" \
     || exit 100
+mkdir -p "${PROFILE}/source-orders"
+python3 -I "${TOOL}" "${PROFILE}/stock.map" "${PROFILE}/source-orders/source-orders.map" "${TEST_DIR}/orders.json" \
+    || exit 100
 mkdir -p "${PROFILE}/source-create"
 python3 -I "${TOOL}" "${PROFILE}/stock.map" "${PROFILE}/source-create/source-create.map" "${TEST_DIR}/object-create.json" \
     || exit 100
@@ -161,6 +174,9 @@ for created in EndTriggerCreateTest:object-create.etg EndTriggerCreateControl:-;
     "${CLI}" --end-map "${PROFILE}/source-create/source-create.map" "${created_set}" \
         "${USER_MAPS}/${created_map}/${created_map}.endmap" || exit 100
 done
+mkdir -p "${USER_MAPS}/EndTriggerOrdersTest"
+"${CLI}" --end-map "${PROFILE}/source-orders/source-orders.map" "${TEST_DIR}/orders.etg" \
+    "${USER_MAPS}/EndTriggerOrdersTest/EndTriggerOrdersTest.endmap" || exit 100
 make_map EndTriggerTypeError "${TEST_DIR}/type-error.etg"
 make_map EndTriggerBrokenRow "${PROFILE}/empty.etg" "${TEST_DIR}/broken-row.txt"
 python3 -I "${PROJECT_ROOT}/scripts/qa/maps/make_test_maps.py" "${ZH_DATA}" "${CLI}" "${USER_MAPS}" HormuzTest HormuzProbe > /dev/null \
@@ -205,6 +221,9 @@ PLAY_FRAMES=330 play EndTriggerPositionTest EndTriggerPositionSaveLoad -testMapS
 PLAY_FRAMES=330 play EndTriggerCreateTest EndTriggerCreateTest
 PLAY_FRAMES=330 play EndTriggerCreateTest EndTriggerCreateSaveLoad -testMapSaveFrame 160
 PLAY_FRAMES=330 play EndTriggerCreateControl EndTriggerCreateControl
+ORDERED_OBJECTS='AmericaTankCrusader;AmericaVehicleHumvee;AmericaInfantryRanger'
+PLAY_FRAMES=600 play EndTriggerOrdersTest EndTriggerOrdersTest -testMapListObjects "${ORDERED_OBJECTS}"
+PLAY_FRAMES=600 play EndTriggerOrdersTest EndTriggerOrdersSaveLoad -testMapSaveFrame 160 -testMapListObjects "${ORDERED_OBJECTS}"
 play EndTriggerTypeError EndTriggerTypeError
 play EndTriggerBrokenRow EndTriggerBrokenRow
 for frames in 60 390 690 1650 3330; do
@@ -389,6 +408,36 @@ if diff <(grep -a -E '^TEST_MAP (trigger|score )' "${created}") <(grep -a -E '^T
 else
     echo "FAIL  object.create, save and load: the trigger or score lines differ from the run without"
     diff <(grep -a -E '^TEST_MAP (trigger|score )' "${created}") <(grep -a -E '^TEST_MAP (trigger|score )' "${created_saved}") | sed 's/^/  /'
+    fail=$((fail + 1))
+fi
+
+ordered="${LOG_DIR}/EndTriggerOrdersTest.log"
+grep -a -E "^(TEST_MAP (trigger|ok|end_triggers |list_object )|TRIGGER_ERROR)" "${ordered}" | sed "s/^/  EndTriggerOrdersTest: /"
+check "orders: the map ran" "${ordered}" "^TEST_MAP ok frames=600 "
+check "orders: four triggers, sixteen variables, every function implemented" "${ordered}" \
+    "^TEST_MAP end_triggers active=yes triggers=4 variables=16 .* missing_functions=-$"
+check "orders: object.attack, the Crusader destroyed the Humvee" "${ordered}" "^TEST_MAP trigger_variable name=TargetDied value=1$"
+check "orders: the Humvee was hit (and each hit ordered the attack again)" "${ordered}" \
+    "^TEST_MAP trigger_variable name=Hits value=[1-9][0-9]*$"
+check "orders: object.move_to, the Ranger stands at MoverGoal" "${ordered}" "^TEST_MAP trigger_variable name=MoverAtGoal value=1$"
+check "orders: object.stop, the stopped Ranger stayed where it stopped, far from its goal" "${ordered}" \
+    "^TEST_MAP trigger_variable name=StopperStayed value=1$"
+check "orders: an order of object.did_die, the Crusader stands at AttackerGoal" "${ordered}" \
+    "^TEST_MAP trigger_variable name=AttackerAtGoal value=1$"
+check "orders: no object, no position and the object itself as its target did nothing" "${ordered}" \
+    "^TEST_MAP trigger_variable name=IdleStayed value=1$"
+check_count "orders: the Humvee is gone (orders to it after its death did nothing)" "${ordered}" \
+    "^TEST_MAP list_object id=[0-9]+ template=AmericaVehicleHumvee " 0
+check_count "orders: no trigger failed" "${ordered}" "^(TRIGGER_ERROR|TEST_MAP trigger name=.* failed=1)" 0
+ordered_saved="${LOG_DIR}/EndTriggerOrdersSaveLoad.log"
+check "orders, save and load: the same logic CRC after the load of frame 160" "${ordered_saved}" \
+    "^TEST_MAP save_load frame=160 loaded_frame=160 crc_before=([0-9A-F]{8}) crc_after=\1 "
+ordered_lines() { grep -a -E '^TEST_MAP (trigger|list_object )' "$1"; }
+if [[ -n "$(ordered_lines "${ordered}")" ]] && diff <(ordered_lines "${ordered}") <(ordered_lines "${ordered_saved}") > /dev/null; then
+    echo "PASS  orders, save and load: the same trigger and object lines as without (the orders were saved in the AI)"
+else
+    echo "FAIL  orders, save and load: the trigger or object lines differ from the run without"
+    diff <(ordered_lines "${ordered}") <(ordered_lines "${ordered_saved}") | sed 's/^/  /'
     fail=$((fail + 1))
 fi
 
