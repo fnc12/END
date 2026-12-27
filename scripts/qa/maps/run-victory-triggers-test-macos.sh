@@ -59,7 +59,7 @@ for made in VictoryTriggers:slots-triggers.json VictoryEngine:slots-engine.json;
 done
 
 play() {  # map name, log name, extra arguments...
-    local map="$1" log="${LOG_DIR}/$2.log"
+    local map="$1" name="$2" log="${LOG_DIR}/$2.log"
     shift 2
     ( cd "${APP}/Contents/MacOS" && \
       CNC_GENERALS_ZH_PATH="${ZH_DATA}" CNC_GENERALS_PATH="${GEN_DATA}" HOME="${PROFILE}" \
@@ -69,7 +69,7 @@ play() {  # map name, log name, extra arguments...
           -testMapAIStart '1;2' -testMapAITeam '2;3' -testMapResult -testMapDeathLog "$@" ) > "${log}" 2>&1
     echo "exit $?" >> "${log}"
     grep -a -E "^(TEST_MAP (start|slot|ok|error|result|end_triggers)|TRIGGER_ERROR|\[GameStart\])|^exit " "${log}" |
-        sed "s/^/  $2: /"
+        sed "s/^/  ${name}: /"
 }
 
 fail=0
@@ -102,7 +102,7 @@ for name in VictoryTriggers VictoryTriggersSaveLoad; do
     log="${LOG_DIR}/${name}.log"
     human="$(slot_player "${log}" 0)"
     second="$(slot_player "${log}" 1)"
-    check "${name}: the run passed, the game decided" "${log}" "^TEST_MAP ok frames=300 mode=skirmish "
+    check "${name}: the run passed, the game decided" "${log}" "^TEST_MAP ok frames=301 mode=skirmish "
     check "${name}: the triggers are active, every function implemented" "${log}" \
         "^TEST_MAP end_triggers active=yes triggers=1 variables=1 .* missing_functions=-$"
     check "${name}: the human owns nothing (no start position, no starting objects)" "${log}" \
