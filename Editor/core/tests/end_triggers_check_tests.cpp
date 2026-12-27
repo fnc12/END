@@ -593,7 +593,8 @@ TEST_CASE("end triggers: the function table", "[end_triggers]") {
                                             "waypoint",
                                             "object.position",
                                             "distance",
-                                            "object.create"});
+                                            "object.create",
+                                            "player.defeat"});
     const PredefinedVariableEntry* deposit = functionTable.findPredefinedVariable("DepositAmount");
     REQUIRE(deposit);
     CHECK(deposit->valueType == ValueType::integer);
@@ -844,7 +845,9 @@ TEST_CASE("end triggers: the engine's names and the \"?\" help of the engine ter
                                                  "object.position",
                                                  "distance",
                                                  // The objects triggers make (END-CORRIDORS, C10).
-                                                 "object.create"};
+                                                 "object.create",
+                                                 // Victory by the map's triggers (END-CORRIDORS, C6).
+                                                 "player.defeat"};
     for (const FunctionEntry& functionEntry: functionTable.functions()) {
         INFO(functionEntry.id);
         CHECK(functionEntry.help.empty() == !engineTerms.contains(functionEntry.id));
@@ -898,6 +901,9 @@ TEST_CASE("end triggers: the engine's names and the \"?\" help of the engine ter
     CHECK(help("object.create").find("ThingFactory::newObject") != std::string_view::npos);
     CHECK(help("object.create").find("no_object()") != std::string_view::npos);
     CHECK(help("object.create").find("money spent") != std::string_view::npos);
+    CHECK(help("player.defeat").find("victory = triggers") != std::string_view::npos);
+    CHECK(help("player.defeat").find("Player::killPlayer") != std::string_view::npos);
+    CHECK(help("player.defeat").find("one alliance") != std::string_view::npos);
 }
 
 TEST_CASE("Checker", "[check]") {
@@ -1018,6 +1024,16 @@ TEST_CASE("Checker", "[check]") {
         expectKind(formatTwo(action("set Far = object.create(object_type(\"AmericaInfantryRanger\"), player(1), Home)",
                                     positionVariables)),
                    ErrorKind::typeMismatch);
+    }
+    SECTION("player.defeat is an action line that takes a player") {
+        expectClean(formatTwo(action("player.defeat(player(2))\n"
+                                     "    player.defeat(object.controlling_player(Creature))",
+                                     positionVariables)),
+                    homeOptions);
+        expectKind(formatTwo(action("player.defeat(Creature)", positionVariables)), ErrorKind::typeMismatch);
+        expectKind(formatTwo(set(positionVariables, "    map.init()\n", "    player.defeat(player(1))\n", "")),
+                   ErrorKind::wrongKind,
+                   homeOptions);
     }
     SECTION("object.create makes an object each time it runs, so it cannot be an initial value") {
         expectKind(formatTwo(set("variable position Home = waypoint(\"Home\")\n"

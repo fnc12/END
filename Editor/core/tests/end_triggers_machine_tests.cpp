@@ -1448,6 +1448,19 @@ TEST_CASE("VirtualMachine", "[runPass]") {
         CHECK(runningSet.engineFunctionsMock.calls == expectedCalls);
         CHECK(runningSet.variable("Creature") == 0);
     }
+    SECTION("player.defeat asks the engine to defeat the player, also no player") {
+        RunningSet runningSet(positionSet("    player.defeat(start_player(2))\n"
+                                          "    player.defeat(object.controlling_player(Creature))\n"));
+        runningSet.engineFunctionsMock.calls.clear();
+        runningSet.pass(0);
+        const FunctionId defeatPlayer = *builtInFunctionTable().findFunction("player.defeat");
+        const FunctionId controllingPlayer = *builtInFunctionTable().findFunction("object.controlling_player");
+        const std::vector<EngineFunctionsMock::Call> expectedCalls{
+            EngineFunctionsMock::CallCall{defeatPlayer, {102}},
+            EngineFunctionsMock::CallCall{controllingPlayer, {0}},
+            EngineFunctionsMock::CallCall{defeatPlayer, {-1}}};
+        CHECK(runningSet.engineFunctionsMock.calls == expectedCalls);
+    }
     SECTION("object.create as a value gives the object it made, or no object when it made none") {
         const std::int32_t createdObject = GENERATE(42, 0);
         RunningSet runningSet(positionSet("    set Creature = object.create(object_type(\"AmericaInfantryRanger\"), "
