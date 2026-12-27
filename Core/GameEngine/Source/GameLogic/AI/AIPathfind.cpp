@@ -7876,7 +7876,7 @@ void Pathfinder::crc(Xfer* xfer) {
 	* Version Info:
 	* 1: Initial version (nothing saved)
 	* 2: the queue of path requests
-	* 3: the cells units hold (their goals and positions)
+	* 3: the cells units hold (their goals and positions), the frame the zones are calculated next
 	*/
 //-----------------------------------------------------------------------------
 void Pathfinder::xfer(Xfer* xfer) {
@@ -7891,6 +7891,7 @@ void Pathfinder::xfer(Xfer* xfer) {
     }
     if (version >= 3) {
         this->xferUnitCells(*xfer);
+        m_zoneManager.xferCalculationFrame(*xfer);
     } else if (xfer->getXferMode() == XFER_LOAD) {
         this->unitCellsFromSave.reset();
     }
@@ -8024,4 +8025,5 @@ void Pathfinder::restoreUnitCellsFromSave() {
 // AIUpdateInterface::loadPostProcess ran before this one.
 void Pathfinder::loadPostProcess() {
     this->restoreUnitCellsFromSave();
+    m_zoneManager.restoreCalculationFrameFromSave();
 }

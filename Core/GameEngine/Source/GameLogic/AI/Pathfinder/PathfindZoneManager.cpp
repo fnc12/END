@@ -17,6 +17,7 @@
 */
 
 #include "PreRTS.h"
+#include "Common/Xfer.h"
 #include "GameLogic/Pathfinder/PathfindCell.h"
 #include "GameLogic/Pathfinder/PathfindConstants.h"
 #include "GameLogic/Pathfinder/PathfindLayer.h"
@@ -109,10 +110,34 @@ void PathfindZoneManager::allocateBlocks(const IRegion2D& globalBounds) {
     }
 }
 
-void PathfindZoneManager::reset()  ///< Called when the map is reset.
-{
+/// Called when the map is reset.
+void PathfindZoneManager::reset() {
     freeZones();
     freeBlocks();
+    this->calculationFrameFromSave.reset();
+}
+
+// The zones are calculated again ZONE_UPDATE_FREQUENCY frames after a structure changes the map (markZonesDirty), and
+// that frame's path requests wait a frame for it. A load placed the structures anew and marked the zones dirty at the
+// frame of the save: the zones were calculated again 300 frames later where the saved game did not, and the path
+// requests of that frame went a frame later.
+void PathfindZoneManager::xferCalculationFrame(Xfer& xfer) {
+    UnsignedInt calculationFrame = m_nextFrameToCalculateZones;
+    xfer.xferUnsignedInt(&calculationFrame);
+    if (xfer.getXferMode() == XFER_LOAD) {
+        this->calculationFrameFromSave = calculationFrame;
+    }
+}
+
+void PathfindZoneManager::restoreCalculationFrameFromSave() {
+    if (this->calculationFrameFromSave.has_value()) {
+        m_nextFrameToCalculateZones = this->calculationFrameFromSave.value();
+        this->calculationFrameFromSave.reset();
+    }
+}
+
+UnsignedInt PathfindZoneManager::getNextCalculationFrame() const {
+    return m_nextFrameToCalculateZones;
 }
 
 void PathfindZoneManager::markZonesDirty()  ///< Called when the zones need to be recalculated.

@@ -21,8 +21,11 @@
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/LocomotorSet.h"
 
+#include <optional>
+
 class PathfindCell;
 class PathfindLayer;
+class Xfer;
 class ZoneBlock;
 
 typedef UnsignedShort zoneStorageType;
@@ -38,11 +41,10 @@ typedef UnsignedShort zoneStorageType;
 class PathfindZoneManager {
   public:
     enum { INITIAL_ZONES = 256 };
-    enum {
-        ZONE_BLOCK_SIZE = 10
-    };  // Zones are calculated in blocks of 20x20.  This way, the raw zone numbers can be used to
-    enum { UNINITIALIZED_ZONE = 0 };
+    // Zones are calculated in blocks of 20x20.  This way, the raw zone numbers can be used to
     // compute hierarchically between the 20x20 blocks of cells. jba.
+    enum { ZONE_BLOCK_SIZE = 10 };
+    enum { UNINITIALIZED_ZONE = 0 };
     PathfindZoneManager();
     ~PathfindZoneManager();
 
@@ -52,6 +54,13 @@ class PathfindZoneManager {
         return m_nextFrameToCalculateZones <= TheGameLogic->getFrame();
     }  ///< Returns true if the zones need to be recalculated.
     void markZonesDirty();  ///< Called when the zones need to be recalculated.
+
+    /// The frame the zones are calculated next, as a save keeps it (Pathfinder::xfer version 3): the load waits
+    /// with it until restoreCalculationFrameFromSave, as the objects it loads before mark the zones dirty.
+    void xferCalculationFrame(Xfer& xfer);
+    /// The frame the zones are calculated next back as the saved game had it (Pathfinder::loadPostProcess).
+    void restoreCalculationFrameFromSave();
+    UnsignedInt getNextCalculationFrame() const;
     void updateZonesForModify(
         PathfindCell** map,
         PathfindLayer layers[],
@@ -104,4 +113,5 @@ class PathfindZoneManager {
     zoneStorageType* m_terrainZones;
     zoneStorageType* m_crusherZones;
     zoneStorageType* m_hierarchicalZones;
+    std::optional<UnsignedInt> calculationFrameFromSave;
 };
