@@ -241,6 +241,24 @@ if(WIN32)
     )
 endif()
 
+# Outside Windows FontCharsClass draws its glyphs with FreeType as GDI draws them on Windows.
+if(UNIX)
+    list(APPEND WW3D2_SRC
+        FontconfigFamilyLookup.cpp
+        FontconfigFamilyLookup.h
+        GdiCoverageCurve.cpp
+        GdiCoverageCurve.h
+        GdiStyleFontRasterizer.cpp
+        GdiStyleFontRasterizer.h
+        SfntTableReader.cpp
+        SfntTableReader.h
+        TrueTypeGaspTable.cpp
+        TrueTypeGaspTable.h
+        TrueTypeVdmxTable.cpp
+        TrueTypeVdmxTable.h
+    )
+endif()
+
 add_library(corei_ww3d2 INTERFACE)
 
 target_sources(corei_ww3d2 INTERFACE ${WW3D2_SRC})
