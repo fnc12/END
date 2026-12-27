@@ -4,7 +4,7 @@
   "waypoints": [
     {"name": "AttackerSpot", "x": 900, "y": 700},
     {"name": "TargetSpot", "x": 1050, "y": 700},
-    {"name": "AttackerGoal", "x": 1000, "y": 1150},
+    {"name": "AttackerGoal", "x": 950, "y": 850},
     {"name": "MoverSpot", "x": 900, "y": 900},
     {"name": "MoverGoal", "x": 1100, "y": 900},
     {"name": "StopperSpot", "x": 900, "y": 1000},

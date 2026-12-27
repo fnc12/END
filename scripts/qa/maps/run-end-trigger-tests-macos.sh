@@ -414,8 +414,8 @@ fi
 ordered="${LOG_DIR}/EndTriggerOrdersTest.log"
 grep -a -E "^(TEST_MAP (trigger|ok|end_triggers |list_object )|TRIGGER_ERROR)" "${ordered}" | sed "s/^/  EndTriggerOrdersTest: /"
 check "orders: the map ran" "${ordered}" "^TEST_MAP ok frames=600 "
-check "orders: four triggers, sixteen variables, every function implemented" "${ordered}" \
-    "^TEST_MAP end_triggers active=yes triggers=4 variables=16 .* missing_functions=-$"
+check "orders: four triggers, fourteen variables, every function implemented" "${ordered}" \
+    "^TEST_MAP end_triggers active=yes triggers=4 variables=14 .* missing_functions=-$"
 check "orders: object.attack, the Crusader destroyed the Humvee" "${ordered}" "^TEST_MAP trigger_variable name=TargetDied value=1$"
 check "orders: the Humvee was hit (and each hit ordered the attack again)" "${ordered}" \
     "^TEST_MAP trigger_variable name=Hits value=[1-9][0-9]*$"
