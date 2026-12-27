@@ -293,9 +293,10 @@ namespace etg {
         // The Hormuz set (13), then the object events and conditions in the engine's terms, then the
         // radar event (13.2), then the object's player and the playable side (13.3), then the damage
         // event and its responses, then the object variables' calls, then the positions' (END-SANDWORM-PLAN.md 5.1,
-        // 6.2), then the objects triggers make. Ids are stable forever: append new entries, never reorder or remove
+        // 6.2), then the objects triggers make, then the defeat of a player (victory by the map's triggers). Ids are
+        // stable forever: append new entries, never reorder or remove
         // after release (the FunctionId is the index).
-        constexpr std::array<FunctionEntry, 44> functionEntries{
+        constexpr std::array<FunctionEntry, 45> functionEntries{
             computedBy(
                 event("map.init", "Map", "Map initialization", "Map initialization", "Once, when the game starts."),
                 Builtin::mapInitialization),
@@ -655,6 +656,13 @@ namespace etg {
                                        createObjectParameters,
                                        ValueType::object)),
                    objectCreateHelp),
+            helped(action("player.defeat",
+                          "Player",
+                          "Defeat a player",
+                          "Defeat {0}",
+                          "The player loses the game (VictoryConditions); it ends when one alliance is left.",
+                          playerValueParameters),
+                   defeatPlayerHelp),
         };
 
         constexpr std::array<ValueType, 1> depositKeyValueTypes{ValueType::objectType};

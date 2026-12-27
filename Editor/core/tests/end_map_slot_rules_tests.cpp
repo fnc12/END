@@ -11,6 +11,7 @@
 #include "end_map/sha256.h"
 #include "end_map/slot_rule_values.h"
 #include "end_map/slot_rules_checker.h"
+#include "end_map/victory_rule.h"
 #include "schema.h"
 #include "temporary_folder.h"
 
@@ -21,6 +22,7 @@
 #include <iterator>
 #include <optional>
 #include <string>
+#include <vector>
 
 using namespace end_map;
 using namespace end_map_tests;
@@ -261,6 +263,23 @@ TEST_CASE("SlotRulesChecker", "[check]") {
         CHECK(problemOf([](MapContent& changed) {
                   changed.mapRules.push_back(changed.mapRules.at(0));
               }).find("strictly increasing") != std::string::npos);
+    }
+}
+
+TEST_CASE("VictoryRule", "[isByTriggers]") {
+    const VictoryRule victoryRule;
+    SECTION("a map without map rules: victory by the engine") {
+        CHECK_FALSE(victoryRule.isByTriggers({}));
+    }
+    SECTION("victory = engine: by the engine") {
+        const std::vector<MapRuleRow> mapRules{
+            MapRuleRow{std::string(MapRuleNames::victory), std::string(MapRuleNames::engineVictory)}};
+        CHECK_FALSE(victoryRule.isByTriggers(mapRules));
+    }
+    SECTION("victory = triggers: by the map's triggers") {
+        const std::vector<MapRuleRow> mapRules{
+            MapRuleRow{std::string(MapRuleNames::victory), std::string(MapRuleNames::triggersVictory)}};
+        CHECK(victoryRule.isByTriggers(mapRules));
     }
 }
 

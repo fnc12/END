@@ -1,0 +1,9 @@
+{
+  "comment": "run-victory-triggers-test-macos.sh (END-CORRIDORS, C6): the slots of slots-triggers.json with victory by the engine (no map rule), as every map without the rule plays. Test data.",
+  "slots": [
+    [0, "human", 1, "FactionAmerica", 0, "", 0, "none", "1", "none"],
+    [1, "map", 1, "FactionChina", 0, "medium", 0, "1", "2", "faction"],
+    [2, "map", 1, "FactionGLA", 0, "medium", 0, "2", "3", "faction"]
+  ],
+  "rules": []
+}

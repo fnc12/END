@@ -1,0 +1,5 @@
+{
+  "comment": "run-lan-victory-triggers-test-linux.sh (END-CORRIDORS, C6): Tournament Desert without slot rules (2 players as always), victory by the map's triggers. Test data.",
+  "slots": [],
+  "rules": [["victory", "triggers"]]
+}
