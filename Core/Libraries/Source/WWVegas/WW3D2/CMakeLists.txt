@@ -68,7 +68,7 @@ set(WW3D2_SRC
     font3d.h
     formconv.cpp
     formconv.h
-    # GeneralsX @build fbraz 10/02/2026 BenderAI - FramGrab uses Windows-only VFW/AVI APIs (Phase 3 out-of-scope)
+    # FramGrab uses Windows-only VFW/AVI APIs (Phase 3 out-of-scope)
     #FramGrab.cpp
     #framgrab.h
     hanim.cpp
@@ -241,11 +241,29 @@ if(WIN32)
     )
 endif()
 
+# Outside Windows FontCharsClass draws its glyphs with FreeType as GDI draws them on Windows.
+if(UNIX)
+    list(APPEND WW3D2_SRC
+        FontconfigFamilyLookup.cpp
+        FontconfigFamilyLookup.h
+        GdiCoverageCurve.cpp
+        GdiCoverageCurve.h
+        GdiStyleFontRasterizer.cpp
+        GdiStyleFontRasterizer.h
+        SfntTableReader.cpp
+        SfntTableReader.h
+        TrueTypeGaspTable.cpp
+        TrueTypeGaspTable.h
+        TrueTypeVdmxTable.cpp
+        TrueTypeVdmxTable.h
+    )
+endif()
+
 add_library(corei_ww3d2 INTERFACE)
 
 target_sources(corei_ww3d2 INTERFACE ${WW3D2_SRC})
 
-# GeneralsX @build fbraz 11/02/2026 BenderAI - Enable FreeType text rendering on Linux/macOS/iOS
+# Enable FreeType text rendering on Linux/macOS/iOS
 target_compile_definitions(corei_ww3d2 INTERFACE
     $<$<PLATFORM_ID:Linux,Darwin,iOS,Emscripten>:SAGE_USE_FREETYPE>
     $<$<PLATFORM_ID:Linux,Darwin>:SAGE_USE_FONTCONFIG>
@@ -267,17 +285,17 @@ if (MSVC AND NOT IS_VS6_BUILD)
     )
 endif()
 
-# GeneralsX @build fbraz 11/02/2026 BenderAI - FreeType2 for Unix text rendering (Linux + macOS Phase 5)
+# FreeType2 for Unix text rendering (Linux + macOS Phase 5)
 if(UNIX)
     find_package(Freetype REQUIRED)
 endif()
 # iOS resolves fonts from a bundled fonts/ dir (render2dsentence.cpp); fontconfig is Linux/macOS only
 if(UNIX AND NOT EMSCRIPTEN AND NOT CMAKE_SYSTEM_NAME STREQUAL "iOS")
-    # GeneralsX @build felipebraz 20/06/2025 fontconfig needed on macOS too (render2dsentence.cpp uses Locate_Font_FontConfig)
+    # fontconfig needed on macOS too (render2dsentence.cpp uses Locate_Font_FontConfig)
     find_package(Fontconfig REQUIRED)
 endif()
 if(APPLE AND NOT CMAKE_SYSTEM_NAME STREQUAL "iOS")
-    # GeneralsX @build felipebraz 24/02/2026 fontconfig static lib (vcpkg) links iconv; must be explicit on macOS
+    # fontconfig static lib (vcpkg) links iconv; must be explicit on macOS
     find_package(Iconv REQUIRED)
 endif()
 
