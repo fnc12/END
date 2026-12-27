@@ -21,4 +21,8 @@ namespace etg {
     bool MapNames::hasWaypointName(std::string_view) const {
         return true;
     }
+
+    bool MapNames::hasSide(std::string_view) const {
+        return true;
+    }
 }

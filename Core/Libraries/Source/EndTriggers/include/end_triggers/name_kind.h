@@ -17,5 +17,7 @@ namespace etg {
         radarEventType,  // the engine's RadarEventType names (radar_event_type_names.h)
         objectName,  // the names of the map's placed objects (MapNames::hasObjectName)
         waypointName,  // the names of the map's waypoints (MapNames::hasWaypointName)
+        side,  // the sides of the game's player templates (MapNames::hasSide)
+        difficulty,  // the engine's GameDifficulty names (difficulty_names.h)
     };
 }
