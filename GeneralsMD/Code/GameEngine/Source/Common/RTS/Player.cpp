@@ -742,7 +742,7 @@ void Player::initFromDict(const Dict* d) {
     Bool exists;
     Bool skirmish = false;
     Bool forceHuman = false;
-    // GeneralsX @bugfix Copilot 22/03/2026 Initialize multiplayer start index before any skirmish name/script qualification.
+    // Initialize multiplayer start index before any skirmish name/script qualification.
     m_mpStartIndex = d->getInt(TheKey_multiplayerStartIndex, &exists);
     if (d->getBool(TheKey_playerIsSkirmish, &exists)) {
 
@@ -811,6 +811,12 @@ void Player::initFromDict(const Dict* d) {
         skirmish = false;
     } else {
         setPlayerType(PLAYER_COMPUTER, skirmish);
+        // A computer of a game slot without the skirmish AI (one the map's triggers drive) keeps its slot's difficulty
+        // for the triggers to read; the skirmish AI's is set below, and a map's own computers have none.
+        if (const Int difficulty = d->getInt(TheKey_skirmishDifficulty, &exists);
+            !skirmish && exists && m_ai != nullptr) {
+            m_ai->setAIDifficulty(static_cast<GameDifficulty>(difficulty));
+        }
     }
     if (skirmish) {
         // Copy and qualify scripts, and teams.
@@ -1513,7 +1519,7 @@ void Player::onStructureConstructionComplete(Object* builder, Object* structure,
     TheAI->pathfinder()->removeObjectFromPathfindMap(structure);
     TheAI->pathfinder()->addObjectToPathfindMap(structure);
 
-    // END @feature fnc12 03/12/2026 -replayTrace: a "built" line.
+    // -replayTrace: a "built" line.
     if (TheReplayTrace->isOn()) {
         TheReplayTrace->constructionCompleted(*structure);
     }
@@ -2334,7 +2340,7 @@ Bool Player::addScience(ScienceType science) {
     //DEBUG_LOG(("Adding Science %s",TheScienceStore->getInternalNameForScience(science).str()));
 
     m_sciences.push_back(science);
-    // END @feature fnc12 03/12/2026 -replayTrace: a "science" line.
+    // -replayTrace: a "science" line.
     if (TheReplayTrace->isOn()) {
         TheReplayTrace->scienceAdded(*this, science);
     }
@@ -2466,7 +2472,6 @@ void Player::resetRank() {
 
 //=============================================================================
 /// returns TRUE if rank level really changed.
-// END @refactor fnc12 03/12/2026 Names without abbreviations.
 Bool Player::setRankLevel(Int newLevel) {
     if (newLevel < 1) {
         newLevel = 1;
@@ -2518,7 +2523,7 @@ Bool Player::setRankLevel(Int newLevel) {
     const RankInfo* nextRank = TheRankInfoStore->getRankInfo(newLevel + 1);
     m_levelUp = nextRank ? nextRank->m_skillPointsNeeded : INT_MAX;
     m_rankLevel = newLevel;
-    // END @feature fnc12 03/12/2026 -replayTrace: a "rank" line.
+    // -replayTrace: a "rank" line.
     if (TheReplayTrace->isOn()) {
         TheReplayTrace->rankChanged(*this, newLevel);
     }
@@ -2825,7 +2830,7 @@ Upgrade* Player::addUpgrade(const UpgradeTemplate* upgradeTemplate, UpgradeStatu
     } else if (status == UPGRADE_STATUS_COMPLETE) {
         m_upgradesInProgress.clear(newMask);
         m_upgradesCompleted.set(newMask);
-        // END @feature fnc12 03/12/2026 -replayTrace: a player upgrade.
+        // -replayTrace: a player upgrade.
         if (TheReplayTrace->isOn()) {
             TheReplayTrace->playerUpgradeCompleted(*this, *upgradeTemplate);
         }
@@ -3366,8 +3371,8 @@ void Player::processSelectTeamGameMessage(Int hotkeyNum) {
 
     m_currentSelection->clearSquad();
 
-    // END @feature fnc12 06/12/2026 A member carried in a transport selects the transport (Squad::getSelectableObjects),
-    // as the client's selection does; before, it was left out as if dead. (Style: .at(), not [].)
+    // A member carried in a transport selects the transport (Squad::getSelectableObjects),
+    // as the client's selection does; before, it was left out as if dead.
     const VecObjectPtr& objectList = m_squads[hotkeyNum]->getSelectableObjects();
     Int numObjs = objectList.size();
 
@@ -3397,7 +3402,7 @@ void Player::processAddTeamGameMessage(Int hotkeyNum) {
         m_currentSelection = newInstance(Squad);
     }
 
-    // END @feature fnc12 06/12/2026 A member carried in a transport adds the transport (Squad::getSelectableObjects).
+    // A member carried in a transport adds the transport (Squad::getSelectableObjects).
     const VecObjectPtr& objectList = m_squads[hotkeyNum]->getSelectableObjects();
     Int numObjs = objectList.size();
 
@@ -4115,7 +4120,7 @@ void Player::xfer(Xfer* xfer) {
         m_unitsShouldHunt = FALSE;
     }
 
-    // END @bugfix fnc12 04/12/2026 The retaliation mode the logic has. Without it a load turned it off, and the
+    // The retaliation mode the logic has. Without it a load turned it off, and the
     // local player's client sent its retaliation option again (Player::update): a command the saved game never had.
     if (version >= 9) {
         xfer->xferBool(&m_logicalRetaliationModeEnabled);

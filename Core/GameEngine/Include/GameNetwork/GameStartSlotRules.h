@@ -49,6 +49,11 @@ class GameStartSlotRules {
     // The slot's player gets its faction's starting buildings and units at its start position (from 0, -1 for none).
     Bool placesStartingObjects(Int slotIndex, Int startPosition) const;
 
+    // The slot's computer gets the skirmish AI (AISkirmishPlayer, which builds and attacks by the skirmish scripts):
+    // every slot but one the map's triggers drive (LobbySlotRules::isMapControlled), whose computer is a plain
+    // AIPlayer that builds and moves nothing by itself. Every slot of a map without rules.
+    bool drivesWithSkirmishAI(Int slotIndex) const;
+
     // The start position (from 0) the local player's camera starts at: its own, or for a slot that takes no start
     // position the first ally's (the lowest slot of its team that has one); -1 when there is none.
     Int findCameraStartPosition(Int localSlotIndex, const LobbySlots& lobbySlots) const;

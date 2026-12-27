@@ -62,10 +62,10 @@ play Decided -testMapFrames 3000 -testMapFaction observer -testMapAIDifficulty h
     -testMapKill 'ChinaCommandCenter,NORMAL,30;ChinaVehicleDozer,EXPLODED,30;Tank_ChinaCommandCenter,NORMAL,30;Tank_ChinaVehicleDozer,EXPLODED,30;Nuke_ChinaCommandCenter,NORMAL,30;Nuke_ChinaVehicleDozer,EXPLODED,30'
 check "decided: the start line has four AI players" Decided "^TEST_MAP start .* faction=observer start=0 .* ai=4 difficulty=2$"
 check "decided: the local seat observes" Decided \
-    "^TEST_MAP slot index=0 player_index=[0-9]+ player_name=player0 faction=FactionObserver controller=human difficulty=- team=- local=yes$"
+    "^TEST_MAP slot index=0 player_index=[0-9]+ player_name=player0 faction=FactionObserver controller=human difficulty=- ai=- team=- local=yes$"
 for slot in 1 2 3 4; do
     check "decided: AI ${slot} plays" Decided \
-        "^TEST_MAP slot index=${slot} player_index=[0-9]+ player_name=player${slot} faction=Faction[A-Za-z]+ controller=computer difficulty=hard team=- local=no$"
+        "^TEST_MAP slot index=${slot} player_index=[0-9]+ player_name=player${slot} faction=Faction[A-Za-z]+ controller=computer difficulty=hard ai=AISkirmishPlayer team=- local=no$"
     check "decided: AI ${slot} has a start position" Decided "^TEST_MAP slot_start index=${slot} start=[1-4]$"
 done
 check "decided: the America AI won" Decided "^TEST_MAP result winner=player1 frame=[0-9]+$"
