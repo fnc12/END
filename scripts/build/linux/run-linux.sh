@@ -36,34 +36,6 @@ if [[ -f "${GAME_DIR}/dxvk.conf" && -z "${DXVK_CONFIG_FILE:-}" ]]; then
     export DXVK_CONFIG_FILE="${GAME_DIR}/dxvk.conf"
 fi
 
-# GeneralsX @bugfix BenderAI 06/03/2026 - Exclude LLVMpipe Vulkan ICD (LLVM 20.x crash workaround)
-# libvulkan_lvp.so (LLVMpipe) crashes during static initialization with LLVM 20.x.
-# Filter hardware-only ICDs via VK_DRIVER_FILES to prevent loading the crashing library.
-# User can override by setting VK_DRIVER_FILES or VK_ICD_FILENAMES before running.
-if [[ -z "${VK_DRIVER_FILES:-}" && -z "${VK_ICD_FILENAMES:-}" ]]; then
-    _hw_icds=""
-    for _dir in /usr/share/vulkan/icd.d /etc/vulkan/icd.d; do
-        [[ -d "$_dir" ]] || continue
-        for _f in "$_dir"/*.json; do
-            [[ -f "$_f" ]] || continue
-            _base="$(basename "$_f")"
-            case "${_base,,}" in
-                *lvp* | *lavapipe* | *softpipe* | *llvmpipe*)
-                    echo "INFO: Vulkan ICD filter: skipping software ICD '$_base'" ;;
-                *)
-                    _hw_icds="${_hw_icds:+${_hw_icds}:}$_f" ;;
-            esac
-        done
-    done
-    if [[ -n "$_hw_icds" ]]; then
-        export VK_DRIVER_FILES="$_hw_icds"
-        echo "INFO: Vulkan ICD filter: VK_DRIVER_FILES=$VK_DRIVER_FILES"
-    else
-        echo "WARNING: Vulkan ICD filter: no hardware ICDs found, LLVMpipe exclusion skipped"
-        echo "WARNING: If startup crashes, set VK_DRIVER_FILES to your hardware Vulkan ICD JSON"
-    fi
-fi
-
 # GeneralsX @bugfix 09/03/2026 - Work around openal-soft 1.25.1 movaps alignment crash
 # alcOpenDevice() crashes with SIGSEGV in a 'movaps %xmm1, 0x26260(%rbx)' instruction
 # inside openal-soft's device initializer. movaps requires 16-byte alignment; if the
