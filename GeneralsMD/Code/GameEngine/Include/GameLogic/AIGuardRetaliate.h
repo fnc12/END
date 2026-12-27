@@ -75,6 +75,8 @@ class GuardRetaliateExitConditions : public AttackExitConditionsInterface {
     }
 
     virtual Bool shouldExit(const StateMachine* machine) const override;
+    /// For the save of the state whose attack checks them.
+    void xfer(Xfer& xfer);
 };
 
 // FORWARD DECLARATIONS ///////////////////////////////////////////////////////
@@ -147,6 +149,7 @@ class AIGuardRetaliateInnerState : public State {
     GuardRetaliateExitConditions m_exitConditions;
     AIAttackState* m_attackState;
     AIEnterState* m_enterState;
+    bool innerStatesFromSave = false;  ///< the load gave the exit conditions and the inner states
 };
 
 //--------------------------------------------------------------------------------------
@@ -262,6 +265,7 @@ class AIGuardRetaliateAttackAggressorState : public State {
     }
     GuardRetaliateExitConditions m_exitConditions;
     AIAttackState* m_attackState;
+    bool innerStatesFromSave = false;  ///< the load gave the exit conditions and the inner states
 };
 
 //--------------------------------------------------------------------------------------

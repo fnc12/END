@@ -66,6 +66,8 @@ class TunnelNetworkExitConditions : public AttackExitConditionsInterface {
     TunnelNetworkExitConditions() : m_attackGiveUpFrame(0) {}
 
     virtual Bool shouldExit(const StateMachine* machine) const override;
+    /// For the save of the state whose attack checks them.
+    void xfer(Xfer& xfer);
 };
 
 // FORWARD DECLARATIONS ///////////////////////////////////////////////////////
@@ -143,6 +145,7 @@ class AITNGuardInnerState : public State {
     TunnelNetworkExitConditions m_exitConditions;
     Bool m_scanForEnemy;
     AIAttackState* m_attackState;
+    bool innerStatesFromSave = false;  ///< the load gave the exit conditions and the inner states
 };
 
 //--------------------------------------------------------------------------------------
@@ -255,6 +258,7 @@ class AITNGuardAttackAggressorState : public State {
     }
     TunnelNetworkExitConditions m_exitConditions;
     AIAttackState* m_attackState;
+    bool innerStatesFromSave = false;  ///< the load gave the exit conditions and the inner states
 };
 
 //--------------------------------------------------------------------------------------

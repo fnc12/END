@@ -45,6 +45,7 @@
 #include "GameLogic/AI.h"
 #include "GameLogic/AIPathfind.h"
 #include "GameLogic/AIGuard.h"
+#include "GameLogic/InnerStateXfer.h"
 #include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/Module/BodyModule.h"
 #include "GameLogic/Module/CollideModule.h"
@@ -103,6 +104,14 @@ static Bool hasAttackedMeAndICanReturnFire(State* thisState, void* /*userData*/)
 }
 
 //-- ExitConditions -------------------------------------------------------------------------------
+void ExitConditions::xfer(Xfer& xfer) {
+    xfer.xferInt(&m_conditionsToConsider);
+    xfer.xferCoord3D(&m_center);
+    xfer.xferReal(&m_radiusSqr);
+    xfer.xferUnsignedInt(&m_attackGiveUpFrame);
+}
+
+//-------------------------------------------------------------------------------------------------
 /**
  * This returns true if the conditions specified have been met, false otherwise.
  */
@@ -293,7 +302,8 @@ void AIGuardMachine::crc(Xfer* xfer) {}
 // ------------------------------------------------------------------------------------------------
 void AIGuardMachine::xfer(Xfer* xfer) {
     // version
-    XferVersion currentVersion = 2;
+    // 3: the guard mode (a load gave the normal mode, and a unit guarding without pursuit chased its targets)
+    XferVersion currentVersion = 3;
     XferVersion version = currentVersion;
     xfer->xferVersion(&version, currentVersion);
 
@@ -304,6 +314,9 @@ void AIGuardMachine::xfer(Xfer* xfer) {
     xfer->xferObjectID(&m_targetToGuard);
     xfer->xferObjectID(&m_nemesisToAttack);
     xfer->xferCoord3D(&m_positionToGuard);
+    if (version >= 3) {
+        xfer->xferUser(&m_guardMode, sizeof(m_guardMode));
+    }
 
     AsciiString triggerName;
     if (m_areaToGuard) {
@@ -333,16 +346,35 @@ void AIGuardInnerState::crc(Xfer* xfer) {}
 // ------------------------------------------------------------------------------------------------
 void AIGuardInnerState::xfer(Xfer* xfer) {
     // version
-    XferVersion currentVersion = 1;
+    // 2: the exit conditions and the attack or the entering this state runs
+    XferVersion currentVersion = 2;
     XferVersion version = currentVersion;
     xfer->xferVersion(&version, currentVersion);
+
+    // A load ran onEnter again instead: a new attack with a new give up frame and a new path request, which came 2
+    // seconds late (requested again within 3 frames), so a guarding unit attacked later than in the saved game.
+    if (version >= 2) {
+        m_exitConditions.xfer(*xfer);
+        InnerStateXfer::xfer(*xfer, m_attackState, [this]() {
+            return newInstance(AIAttackState)(getMachine(), false, true, false, &m_exitConditions);
+        });
+        InnerStateXfer::xfer(*xfer, m_enterState, [this]() {
+            return newInstance(AIEnterState)(getMachine());
+        });
+        if (xfer->getXferMode() == XFER_LOAD) {
+            this->innerStatesFromSave = true;
+        }
+    }
 }
 
 // ------------------------------------------------------------------------------------------------
 /** Load post process */
 // ------------------------------------------------------------------------------------------------
 void AIGuardInnerState::loadPostProcess() {
-    onEnter();
+    // A save of version 1 has no inner states: enter again, as EA did.
+    if (!this->innerStatesFromSave) {
+        onEnter();
+    }
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -443,17 +475,25 @@ void AIGuardOuterState::crc(Xfer* xfer) {}
 // ------------------------------------------------------------------------------------------------
 void AIGuardOuterState::xfer(Xfer* xfer) {
     // version
-    XferVersion currentVersion = 1;
+    // 2: the exit conditions and the attack this state runs
+    XferVersion currentVersion = 2;
     XferVersion version = currentVersion;
     xfer->xferVersion(&version, currentVersion);
+
+    // A load left this state without its attack (EA's loadPostProcess declared a function named onEnter instead of
+    // calling it): the unit stopped attacking, or (AITNGuardOuterState::update) began a new attack.
+    if (version >= 2) {
+        m_exitConditions.xfer(*xfer);
+        InnerStateXfer::xfer(*xfer, m_attackState, [this]() {
+            return newInstance(AIAttackState)(getMachine(), false, true, false, &m_exitConditions);
+        });
+    }
 }
 
 // ------------------------------------------------------------------------------------------------
 /** Load post process */
 // ------------------------------------------------------------------------------------------------
-void AIGuardOuterState::loadPostProcess() {
-    AIGuardOuterState onEnter();
-}
+void AIGuardOuterState::loadPostProcess() {}
 
 // ------------------------------------------------------------------------------------------------
 AIGuardOuterState::~AIGuardOuterState() {
@@ -804,12 +844,28 @@ void AIGuardAttackAggressorState::crc(Xfer* xfer) {}
 //-------------------------------------------------------------------------------------------------
 void AIGuardAttackAggressorState::xfer(Xfer* xfer) {
     // version
-    XferVersion currentVersion = 1;
+    // 2: the exit conditions and the attack this state runs
+    XferVersion currentVersion = 2;
     XferVersion version = currentVersion;
     xfer->xferVersion(&version, currentVersion);
+
+    // A load ran onEnter again instead: a new attack with a new give up frame and a new path request, which came 2
+    // seconds late (requested again within 3 frames), so a guarding unit attacked later than in the saved game.
+    if (version >= 2) {
+        m_exitConditions.xfer(*xfer);
+        InnerStateXfer::xfer(*xfer, m_attackState, [this]() {
+            return newInstance(AIAttackState)(getMachine(), true, true, false, &m_exitConditions);
+        });
+        if (xfer->getXferMode() == XFER_LOAD) {
+            this->innerStatesFromSave = true;
+        }
+    }
 }
 
 //-------------------------------------------------------------------------------------------------
 void AIGuardAttackAggressorState::loadPostProcess() {
-    onEnter();
+    // A save of version 1 has no inner states: enter again, as EA did.
+    if (!this->innerStatesFromSave) {
+        onEnter();
+    }
 }
