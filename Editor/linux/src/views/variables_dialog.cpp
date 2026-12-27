@@ -86,7 +86,7 @@ namespace end_editor::client {
         });
         std::vector<std::pair<std::string, std::string>> types;
         for (const auto* typeName:
-             {"integer", "boolean", "player", "object", "position", "object_type", "area", "text", "trigger"}) {
+             {"integer", "boolean", "player", "object", "position", "fixed", "object_type", "area", "text", "trigger"}) {
             types.emplace_back(typeName, typeName);
         }
         auto* typeChoice = Gtk::make_managed<ChoiceDropDown>(types, this->type, [this](std::string_view chosen) {
