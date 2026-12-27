@@ -107,7 +107,7 @@ EndTriggerFunctions::EndTriggerFunctions(EndTriggerOrders& endTriggerOrders) : e
     const std::span<const etg::FunctionEntry> functionEntries = functionTable.functions();
     this->implementations.assign(functionEntries.size(), nullptr);
     this->linkImplementations.assign(functionEntries.size(), nullptr);
-    const std::array<std::pair<std::string_view, Implementation>, 20> namedImplementations{{
+    const std::array<std::pair<std::string_view, Implementation>, 22> namedImplementations{{
         {"area.contains", &EndTriggerFunctions::areaContains},
         {"object.is_structure", &EndTriggerFunctions::objectIsStructure},
         {"object.is_kind_of", &EndTriggerFunctions::objectIsKindOf},
@@ -128,6 +128,8 @@ EndTriggerFunctions::EndTriggerFunctions(EndTriggerOrders& endTriggerOrders) : e
         {"object.attack", &EndTriggerFunctions::orderAttack},
         {"object.stop", &EndTriggerFunctions::orderStop},
         {"object.move_to", &EndTriggerFunctions::orderMoveTo},
+        {"object.attack_move_to", &EndTriggerFunctions::orderAttackMoveTo},
+        {"object.attack_move_path", &EndTriggerFunctions::orderAttackMovePath},
     }};
     const std::array<std::pair<std::string_view, LinkImplementation>, 9> namedLinkImplementations{{
         {"area", &EndTriggerFunctions::linkArea},
@@ -712,6 +714,22 @@ std::int32_t EndTriggerFunctions::orderMoveTo(const etg::Program&, std::span<con
     this->endTriggerOrders.add(EndTriggerOrder{.orderKind = EndTriggerOrderKind::moveTo,
                                                .objectValue = arguments[0],
                                                .positionCell = arguments[1]});
+    return 0;
+}
+
+std::int32_t EndTriggerFunctions::orderAttackMoveTo(const etg::Program&, std::span<const std::int32_t> arguments) {
+    this->endTriggerOrders.add(EndTriggerOrder{.orderKind = EndTriggerOrderKind::attackMoveTo,
+                                               .objectValue = arguments[0],
+                                               .positionCell = arguments[1]});
+    return 0;
+}
+
+std::int32_t EndTriggerFunctions::orderAttackMovePath(const etg::Program& program,
+                                                      std::span<const std::int32_t> arguments) {
+    const std::string& name = program.textConstants.at(static_cast<std::size_t>(arguments[1])).utf8;
+    this->endTriggerOrders.add(EndTriggerOrder{.orderKind = EndTriggerOrderKind::attackMovePath,
+                                               .objectValue = arguments[0],
+                                               .pathWaypoint = this->findWaypoint(name)});
     return 0;
 }
 

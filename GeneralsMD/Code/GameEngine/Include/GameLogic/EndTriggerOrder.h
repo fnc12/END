@@ -24,6 +24,8 @@
 
 #include <cstdint>
 
+class Waypoint;
+
 // One order of the END triggers waiting to be given (EndTriggerOrders): the object values as the triggers hold them
 // (object IDs, 0: no object) and the position as its cell (etg::Position, etg::noPositionValue: no position).
 struct EndTriggerOrder {
@@ -35,6 +37,10 @@ struct EndTriggerOrder {
     // object.attack: the object to attack.
     std::int32_t targetValue = 0;
 
-    // object.move_to: the point to move to.
+    // object.move_to, object.attack_move_to: the point to move to.
     std::int32_t positionCell = etg::noPositionValue;
+
+    // object.attack_move_path: the waypoint the path starts at (nullptr: the map has no waypoint of that name). A
+    // waypoint lives as long as the map, longer than an order, which never waits into the next frame.
+    const Waypoint* pathWaypoint = nullptr;
 };
