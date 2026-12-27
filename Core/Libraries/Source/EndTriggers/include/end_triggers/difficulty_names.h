@@ -23,13 +23,14 @@
 
 namespace etg {
 
-    // The engine's difficulties, in the order of its GameDifficulty (GameCommon.h), without the DIFFICULTY_ prefix
-    // and without DIFFICULTY_COUNT: the name at index i is the enumerator i, as -replayTrace writes them. The lobby
-    // shows them as Easy, Medium and Hard (SLOT_EASY_AI, SLOT_MED_AI, SLOT_BRUTAL_AI). The engine has no name list of
-    // its own; the game static_asserts that this one has as many names as the enumeration.
+    // The engine's difficulties, in the order of its GameDifficulty (GameCommon.h), without DIFFICULTY_COUNT: the name
+    // at index i is the enumerator i. The names are the ones a map's slot rules write (end_map::SlotRuleValues) and the
+    // lobby shows (Easy, Medium and Hard: SLOT_EASY_AI, SLOT_MED_AI, SLOT_BRUTAL_AI), so DIFFICULTY_NORMAL is
+    // "medium". The engine has no name list of its own; the game static_asserts that this one has as many names as the
+    // enumeration.
     inline constexpr std::array<std::string_view, 3> difficultyNames{
-        "EASY",
-        "NORMAL",
-        "HARD",
+        "easy",
+        "medium",
+        "hard",
     };
 }

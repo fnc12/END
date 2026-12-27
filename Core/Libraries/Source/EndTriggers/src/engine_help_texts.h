@@ -275,13 +275,13 @@ namespace etg {
         "have no side: theirs equals no side(...) of a name.";
 
     inline constexpr std::string_view difficultyHelp =
-        "A difficulty, the engine's GameDifficulty: EASY, NORMAL or HARD (the lobby's Easy, Medium and Hard computer). "
+        "A difficulty, the engine's GameDifficulty: easy, medium or hard (the lobby's Easy, Medium and Hard computer). "
         "player.difficulty(player) gives the player's (Player::getPlayerDifficulty): a computer's is the one its slot "
         "was set to, also for a computer the map drives (controller = map), whose difficulty no brain uses; a human's "
-        "is the game's (NORMAL in a skirmish and a network game; the chosen one in a mission of a campaign). No player "
-        "has none: his equals no difficulty(...) of a name. difficulty(\"HARD\") names one, == compares two. The names "
-        "are the engine's enumerators "
-        "(GameCommon.h) without DIFFICULTY_.";
+        "is the game's (medium in a skirmish and a network game; the chosen one in a mission of a campaign). No player "
+        "has none: his equals no difficulty(...) of a name. difficulty(\"hard\") names one, == compares two. The names "
+        "are the ones of a map's slot rules (difficulty = easy, medium or hard), in lower case; the engine's "
+        "DIFFICULTY_NORMAL is medium.";
 
     inline constexpr std::string_view areAlliesHelp =
         "Whether the two players are allies: each one's relationship to the other is ALLIES "
