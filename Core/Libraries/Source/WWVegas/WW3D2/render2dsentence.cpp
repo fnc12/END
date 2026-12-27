@@ -40,6 +40,8 @@
 #include "dx8wrapper.h"
 #include "PlatformPaths.h"
 #if defined(SAGE_USE_FREETYPE) && !defined(_WIN32)
+#include "FontconfigFamilyLookup.h"
+
 #include <optional>
 #include <string>
 #include <utility>
@@ -1951,6 +1953,15 @@ const char* FontCharsClass::Locate_Font_FontConfig(const char* font_name) {
         candidates[candidate_count++] = "FontAwesome6Brands-Regular";
         candidates[candidate_count++] = "Font Awesome 6 Brands";
         candidates[candidate_count++] = "Font Awesome 6 Brands Regular";
+    }
+
+    //
+    // Tier 0: the installed font of exactly this family, the font Windows draws with. Without it the bundled
+    // Liberation fonts below stand in: metric compatible, but hinted differently, so the text looks different.
+    //
+    if (std::optional<std::string> installedFontFile = FontconfigFamilyLookup().findFontFile(font_name, is_bold)) {
+        FreetypeFontPath = installedFontFile->c_str();
+        return FreetypeFontPath;
     }
 
     //
