@@ -2,11 +2,13 @@
 # The LAN game test of the orders (Linux, CI; END-SANDWORM-PLAN.md 6.3): object.attack, object.stop and object.move_to
 # are given at the same point of the same frame on every instance of a LAN game, also the orders of object events (a
 # hit, a death), so the game stays in sync. The map is Tournament Desert with the trigger set and the waypoints of the
-# headless test (scripts/qa/maps/end-triggers/orders.etg and orders.json): at map.init a Crusader, a Humvee and three
-# Rangers appear for the player of slot 1 (the host), the Crusader attacks the Humvee, the Rangers move or stop.
+# headless test (scripts/qa/maps/end-triggers/orders.etg and orders.json): at map.init a Crusader, a Humvee and four
+# Rangers appear for the player of slot 1 (the host) and a Humvee for the player of slot 2 (the joiner); the Crusader
+# attacks the joiner's Humvee, a Ranger is told to attack the host's own Humvee (nothing: no forced attack), the
+# others move or stop, and a Ranger inside a Transport gets orders it does not take.
 # run-lan-test-linux.sh plays it between two headless game instances in Docker containers (the joiner gets the map
-# from the host) and compares their logic CRCs. Checked here too: every instance counts the same objects of the host's
-# player (side America), and fewer than its 2 starting objects and the 5 created (the Humvee was destroyed).
+# from the host) and compares their logic CRCs. Checked here too: every instance counts 10 objects of the host's player
+# (side America) and 2 of the joiner's (China: its Humvee was destroyed).
 #
 #   ./scripts/qa/network/run-lan-orders-test-linux.sh <END binary> <end-editor-cli>
 #
@@ -55,13 +57,16 @@ check() {  # description, condition (0 = true)
 counts=()
 for log in "${LOG_DIR}"/*.log; do
     player="$(basename "${log}" .log)"
-    # The host is the player of side America (the joiner is China): its Command Center and dozer, the 5 created, less
-    # the Humvee its Crusader destroyed (its wreck, if any, is no object of the player once it is gone).
-    owned="$(grep -a -E '^LAN_TEST player index=[0-9]+ .* side=America ' "${log}" | tail -1 | sed -E 's/.* objects=([0-9]+) .*/\1/')"
-    check "${player}: the host's player has fewer objects than 2 + 5 (the Humvee was destroyed: ${owned:-none})" \
-        "$([[ -n "${owned}" ]] && (( owned < 7 && owned > 0 )); echo $?)"
-    counts+=("${owned:-none}")
+    # The host is the player of side America, the joiner China. The host: its Command Center and dozer, the placed
+    # Transport and Passenger, the 6 objects map.init creates for it. The joiner: its 2 starting objects; the Humvee
+    # created for it (player(2)) was destroyed by the host's Crusader (its wreck, if any, is gone by then).
+    host="$(grep -a -E '^LAN_TEST player index=[0-9]+ .* side=America ' "${log}" | tail -1 | sed -E 's/.* objects=([0-9]+) .*/\1/')"
+    joiner="$(grep -a -E '^LAN_TEST player index=[0-9]+ .* side=China ' "${log}" | tail -1 | sed -E 's/.* objects=([0-9]+) .*/\1/')"
+    check "${player}: the host's player has 2 + 2 + 6 objects (${host:-none})" "$([[ "${host}" == 10 ]]; echo $?)"
+    check "${player}: the joiner's player has its 2 objects, the Humvee was destroyed (${joiner:-none})" \
+        "$([[ "${joiner}" == 2 ]]; echo $?)"
+    counts+=("${host:-none}/${joiner:-none}")
 done
-check "every instance counts the same objects of the host's player (${counts[*]})" \
+check "every instance counts the same objects of both players (${counts[*]})" \
     "$([[ ${#counts[@]} -ge 2 && "$(printf '%s\n' "${counts[@]}" | sort -u | wc -l | tr -d ' ')" == 1 ]]; echo $?)"
 exit "${fail}"
