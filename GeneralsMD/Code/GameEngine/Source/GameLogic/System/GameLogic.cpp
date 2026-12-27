@@ -98,6 +98,7 @@ int GeneralsXBrowserShouldHoldMatch(void);
 
 #include "end_map/map_content.h"
 #include "end_map/map_file_names.h"
+#include "end_map/victory_rule.h"
 #include "Common/GameSpyMiscPreferences.h"
 
 #include "GameClient/ControlBar.h"
@@ -1848,11 +1849,20 @@ void GameLogic::tryStartNewGame(Bool loadingSaveGame) {
         }
     }
 
-    TheInGameUI->setClientQuiet(FALSE);  // okay to start beeping and stuff
+    TheInGameUI->setClientQuiet(false);  // okay to start beeping and stuff
 
     // Tell the multiplayer victory condition singleton that the players are created
     TheVictoryConditions->cachePlayerPtrs();
-    TheVictoryConditions->setVictoryConditions(VICTORY_NOBUILDINGS);
+    // A map whose rule gives the victory to its triggers (victory = triggers): only a killed player loses
+    // (player.defeat, a surrender, leaving the game), nobody for having nothing left. The same on every computer
+    // and in a replay or a load of the map: the rule is in its file.
+    const end_map::VictoryRule victoryRule;
+    const bool victoryByTriggers = TheEndMap->isOpen() && victoryRule.isByTriggers(TheEndMap->content().mapRules);
+    if (victoryByTriggers) {
+        TheVictoryConditions->setVictoryConditions(VICTORY_PLAYER_KILLED);
+    } else {
+        TheVictoryConditions->setVictoryConditions(VICTORY_NOBUILDINGS);
+    }
 
     // update the loadscreen
     updateLoadProgress(LOAD_PROGRESS_POST_VICTORY_CONDITION_SET_VICTORY_CONDITION);
