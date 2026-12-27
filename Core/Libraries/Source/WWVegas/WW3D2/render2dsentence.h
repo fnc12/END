@@ -41,8 +41,8 @@
 #include "WWLib/wwstring.h"
 #include "WWLib/win.h"
 
-// GeneralsX @build fbraz 11/02/2026 BenderAI - FreeType2 for Linux text rendering (Phase 1.5)
-// GeneralsX @feature felipebraz 26/09/2026 Guard fontconfig header for platforms without fontconfig (e.g. iOS)
+// FreeType2 for Linux text rendering (Phase 1.5)
+// Guard fontconfig header for platforms without fontconfig (e.g. iOS)
 #if defined(SAGE_USE_FREETYPE) && !defined(_WIN32)
 #include <ft2build.h>
 #include FT_FREETYPE_H
@@ -102,7 +102,7 @@ class FontCharsClass : public RefCountClass {
 
     // TR: Hack for unicode font support
     FontCharsClass* AlternateUnicodeFont;
-    // GeneralsX @feature felipebraz 26/09/2026 Fallback font for brand/symbolic glyphs (Font Awesome)
+    // Fallback font for brand/symbolic glyphs (Font Awesome)
     FontCharsClass* AlternateBrandFont;
 
     bool Initialize_GDI_Font(const char* font_name, int point_size, bool is_bold);
@@ -122,7 +122,7 @@ class FontCharsClass : public RefCountClass {
     }
 
     void Blit_Char(WCHAR ch, uint16* dest_ptr, int dest_stride, int x, int y);
-    // GeneralsX @feature felipebraz 27/09/2026 Test if font contains a valid glyph mapping
+    // Test if font contains a valid glyph mapping
     bool Has_Glyph(WCHAR ch) const;
 
     void Free_Glyph_Cache();
@@ -131,14 +131,14 @@ class FontCharsClass : public RefCountClass {
     //
     //	Private methods
     //
-    // GeneralsX @build fbraz 11/02/2026 BenderAI - Windows GDI text rendering
+    // Windows GDI text rendering
 #ifdef _WIN32
     bool Create_GDI_Font(const char* font_name);
     void Free_GDI_Font();
     const FontCharsClassCharDataStruct* Store_GDI_Char(WCHAR ch);
 #endif
 
-    // GeneralsX @build fbraz 11/02/2026 BenderAI - FreeType2 methods for Linux
+    // FreeType2 methods for Linux
 #if defined(SAGE_USE_FREETYPE) && !defined(_WIN32)
     bool Create_Freetype_Font(const char* font_name);
     void Free_Freetype_Font(void);
@@ -170,7 +170,7 @@ class FontCharsClass : public RefCountClass {
     int PointSize;
     StringClass GDIFontName;
 
-    // GeneralsX @build fbraz 11/02/2026 BenderAI - Platform-specific font rendering members
+    // Platform-specific font rendering members
 #ifdef _WIN32
     HFONT OldGDIFont;
     HBITMAP OldGDIBitmap;

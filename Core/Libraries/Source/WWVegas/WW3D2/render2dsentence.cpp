@@ -1200,7 +1200,7 @@ void FontCharsClass::Free_Glyph_Cache() {
 //
 ////////////////////////////////////////////////////////////////////////////////////
 const FontCharsClassCharDataStruct* FontCharsClass::Get_Char_Data(WCHAR ch) {
-    // GeneralsX @bugfix BenderAI/felipebraz 14/03/2026 Normalize to 16-bit code units to match legacy font array indexing on non-Windows wchar_t
+    // Normalize to 16-bit code units to match legacy font array indexing on non-Windows wchar_t
     const uint16 normalized_char = static_cast<uint16>(ch);
     const WCHAR glyph = static_cast<WCHAR>(normalized_char);
 
@@ -1209,7 +1209,7 @@ const FontCharsClassCharDataStruct* FontCharsClass::Get_Char_Data(WCHAR ch) {
     if (normalized_char < 256) {
         retval = ASCIICharArray[normalized_char];
     }
-    // GeneralsX @feature felipebraz 26/09/2026 Route Private Use Area (Font Awesome Brand icons) to brand font
+    // Route Private Use Area (Font Awesome Brand icons) to brand font
     else if (normalized_char >= 0xE000 && normalized_char <= 0xF8FF && AlternateBrandFont &&
              this != AlternateBrandFont) {
         return AlternateBrandFont->Get_Char_Data(glyph);
@@ -1247,7 +1247,7 @@ const FontCharsClass* FontCharsClass::Get_Char_Font(WCHAR ch) const {
     //
     //	Characters outside the first 256 come from the alternate Unicode font, if there is one
     //
-    //	END @bugfix fnc12 09/12/2026 ...unless this font has the character itself. Arial and Liberation Sans
+    //	...unless this font has the character itself. Arial and Liberation Sans
     //	have Cyrillic, but the alternate font is Arial Unicode MS on macOS, whose glyphs sit lower in a taller
     //	cell: Russian text with a Latin word in it (the sign-in window's "... TELEGRAM") came out in two sizes.
     //	One font for both scripts is what EA's Russian Language.ini asks for (UnicodeFontName = "Arial").
@@ -1378,7 +1378,7 @@ void FontCharsClass::Blit_Char(WCHAR ch, uint16* dest_ptr, int dest_stride, int 
 //
 //	Has_Glyph
 //
-// GeneralsX @feature felipebraz 27/09/2026 Test if font contains a valid glyph mapping
+// Test if font contains a valid glyph mapping
 ////////////////////////////////////////////////////////////////////////////////////
 bool FontCharsClass::Has_Glyph(WCHAR ch) const {
 #if defined(_WIN32)
@@ -1447,7 +1447,7 @@ void FontCharsClass::Update_Current_Buffer(int char_width) {
 //
 //	Store_GDI_Char
 //
-// GeneralsX @build fbraz 11/02/2026 - Windows-only GDI text rendering
+// Windows-only GDI text rendering
 ////////////////////////////////////////////////////////////////////////////////////
 const FontCharsClassCharDataStruct* FontCharsClass::Store_GDI_Char(WCHAR ch) {
     const int width = GlyphBitmapWidth;
@@ -1598,7 +1598,7 @@ bool FontCharsClass::Create_GDI_Font(const char* font_name) {
     }
 
 #if defined(_WIN32)
-    // GeneralsX @bugfix felipebraz 29/09/2026 Register and resolve Font Awesome Brands for Windows GDI
+    // Register and resolve Font Awesome Brands for Windows GDI
     bool is_fa_brands =
         (font_name != nullptr &&
          (strcmp(font_name, "fa-brands-400") == 0 || strcmp(font_name, "fa-brands-400.ttf") == 0 ||
@@ -1848,7 +1848,7 @@ void FontCharsClass::Free_GDI_Font() {
 //
 //	Locate_Font_FontConfig
 //
-// GeneralsX @feature felipebraz 26/09/2026 Universal multi-tiered font resolution:
+// Universal multi-tiered font resolution:
 // Tier 1: Probe local/bundled fonts/ directory (app bundle, game root, cwd)
 // Tier 2: System Fontconfig match (desktop Linux/macOS)
 // Tier 3: Guaranteed fallback to bundled Arial (Liberation Sans)
@@ -1894,7 +1894,7 @@ const char* FontCharsClass::Locate_Font_FontConfig(const char* font_name) {
     candidates[candidate_count++] = normalized;
 
     // Add common Liberation and standard aliases (exact normalized matches)
-    // GeneralsX @bugfix felipebraz 26/09/2026 Use exact alias checks to prevent matching wide-coverage fonts like Arial Unicode MS
+    // Use exact alias checks to prevent matching wide-coverage fonts like Arial Unicode MS
     bool is_arial = (strcmp(normalized, "arial") == 0 || strcmp(normalized, "arialbold") == 0 ||
                      strcmp(normalized, "generals") == 0 || strcmp(normalized, "generalsbold") == 0 ||
                      strcmp(normalized, "liberationsans") == 0 || strcmp(normalized, "liberationsansbold") == 0);
@@ -1907,7 +1907,7 @@ const char* FontCharsClass::Locate_Font_FontConfig(const char* font_name) {
                        strcmp(normalized, "couriernew") == 0 || strcmp(normalized, "couriernewbold") == 0 ||
                        strcmp(normalized, "liberationmono") == 0 || strcmp(normalized, "liberationmonobold") == 0);
 
-    // GeneralsX @feature felipebraz 26/09/2026 Font Awesome 6 Brands font resolution
+    // Font Awesome 6 Brands font resolution
     bool is_fa_brands =
         (strcmp(normalized, "fontawesome6brands") == 0 || strcmp(normalized, "fontawesome6brands.ttf") == 0 ||
          strcmp(normalized, "fontawesome6brandsregular") == 0 ||
@@ -1950,7 +1950,7 @@ const char* FontCharsClass::Locate_Font_FontConfig(const char* font_name) {
 
     //
     // Tier 1: Probe local candidate font files via platform abstraction
-    // GeneralsX @refactor felipebraz 26/09/2026 Encapsulate font probing in platform layer
+    // Encapsulate font probing in platform layer
     //
     char candidate_path[1024];
     if (Platform::FindLocalFontFile(candidates, candidate_count, candidate_path, sizeof(candidate_path))) {
@@ -1972,7 +1972,7 @@ const char* FontCharsClass::Locate_Font_FontConfig(const char* font_name) {
             FcResult result = FcResultNoMatch;
             FcPattern* font = FcFontMatch(config, pattern, &result);
             if (font != nullptr && result == FcResultMatch) {
-                // GeneralsX @bugfix felipebraz 27/09/2026 Guard brand queries against generic sans fallbacks from FcFontMatch
+                // Guard brand queries against generic sans fallbacks from FcFontMatch
                 bool match_valid = true;
                 if (is_fa_brands) {
                     FcChar8* family = nullptr;
@@ -2009,7 +2009,7 @@ const char* FontCharsClass::Locate_Font_FontConfig(const char* font_name) {
 
     //
     // Tier 3: Universal fallback to bundled Arial/Liberation font for recognized core UI fonts
-    // GeneralsX @bugfix felipebraz 26/09/2026 Guard Tier 3 so unresolved Unicode/CJK fonts return nullptr and allow caller fallback delegation
+    // Guard Tier 3 so unresolved Unicode/CJK fonts return nullptr and allow caller fallback delegation
     //
 #if defined(__EMSCRIPTEN__)
     if (!is_fa_brands) {
@@ -2043,7 +2043,7 @@ const char* FontCharsClass::Locate_Font_FontConfig(const char* font_name) {
 //
 //	Create_Freetype_Font
 //
-// GeneralsX @build fbraz 11/02/2026 BenderAI -  Initialize FreeType font (fighter19 pattern)
+// Initialize FreeType font (fighter19 pattern)
 ////////////////////////////////////////////////////////////////////////////////////
 bool FontCharsClass::Create_Freetype_Font(const char* font_name) {
     //
@@ -2168,7 +2168,7 @@ bool FontCharsClass::Create_Freetype_Font(const char* font_name) {
 //
 //	Store_Freetype_Char
 //
-// GeneralsX @build fbraz 11/02/2026 BenderAI - FreeType character rendering (fighter19 pattern)
+// FreeType character rendering (fighter19 pattern)
 ////////////////////////////////////////////////////////////////////////////////////
 const FontCharsClassCharDataStruct* FontCharsClass::Store_Freetype_Char(WCHAR ch) {
     //
@@ -2210,7 +2210,7 @@ const FontCharsClassCharDataStruct* FontCharsClass::Store_Freetype_Char(WCHAR ch
     //
     //	Sometimes bitmap is wider than advancement (fix it)
     //
-    // GeneralsX @bugfix fbraz3 12/09/2026 bitmap_left is signed and negative for combining marks
+    // bitmap_left is signed and negative for combining marks
     // (e.g. U+0303); the old unsigned add wrapped to ~4 billion and corrupted the buffer index below.
     int bitmap_extent = static_cast<int>(glyph->bitmap.width) + glyph->bitmap_left;
     if (char_width < bitmap_extent) {
@@ -2253,12 +2253,12 @@ const FontCharsClassCharDataStruct* FontCharsClass::Store_Freetype_Char(WCHAR ch
     //
     //	Copy FreeType bitmap to our buffer (8-bit grayscale format)
     //
-    // GeneralsX @bugfix fbraz3 13/09/2026 Clip columns so a wide glyph with negative bitmap_left
+    // Clip columns so a wide glyph with negative bitmap_left
     // (combining marks) never writes past this character's slot into the next one.
     const int skip_cols = (glyph->bitmap_left < 0) ? -glyph->bitmap_left : 0;
     const int max_cols = char_width - x_offset;
     for (unsigned int row = 0; row < glyph->bitmap.rows; row++) {
-        // GeneralsX @bugfix felipebraz 26/09/2026 Guard row write bounds against CharHeight
+        // Guard row write bounds against CharHeight
         if ((y_offset + static_cast<int>(row)) >= CharHeight) {
             break;
         }
@@ -2303,7 +2303,7 @@ const FontCharsClassCharDataStruct* FontCharsClass::Store_Freetype_Char(WCHAR ch
 //
 //	Free_Freetype_Font
 //
-// GeneralsX @build fbraz 11/02/2026 BenderAI - Cleanup FreeType resources
+// Cleanup FreeType resources
 ////////////////////////////////////////////////////////////////////////////////////
 void FontCharsClass::Free_Freetype_Font(void) {
     //
