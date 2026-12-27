@@ -62,6 +62,10 @@ Bool GameStartSlotRules::placesStartingObjects(Int slotIndex, Int startPosition)
     return startPosition >= 0 && this->lobbySlotRules.givesStartingObjects(slotIndex);
 }
 
+bool GameStartSlotRules::drivesWithSkirmishAI(Int slotIndex) const {
+    return !this->lobbySlotRules.isMapControlled(slotIndex);
+}
+
 Int GameStartSlotRules::findCameraStartPosition(Int localSlotIndex, const LobbySlots& lobbySlots) const {
     if (this->lobbySlotRules.takesStartPosition(localSlotIndex)) {
         return lobbySlots.getStartPosition(localSlotIndex);

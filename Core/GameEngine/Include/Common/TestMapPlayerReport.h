@@ -26,7 +26,7 @@
 class TestMapPlayerName;
 
 // The players of a -testMap skirmish (Common/TestMap.h), once the map has loaded: "TEST_MAP slot index=...
-// player_index=... player_name=... faction=... controller=human|computer difficulty=... team=... local=yes|no", one
+// player_index=... player_name=... faction=... controller=human|computer difficulty=... ai=... team=... local=yes|no", one
 // line for each player of a game slot, then "TEST_MAP slot_start index=... start=..." its start position. The names
 // the result and death lines give (-testMapResult, -testMapDeathLog), and what the game made of -testMapTeam,
 // -testMapAIDifficulty and a map's slot rules. Read only.
@@ -40,6 +40,10 @@ class TestMapPlayerReport {
     // The difficulty= of a player: easy, medium or hard (GameDifficulty) for a computer, "-" for a human or a value
     // that is none of the three.
     std::string_view difficultyName(Bool computer, Int difficulty) const;
+
+    // The ai= of a player: the class of its computer's AI, AISkirmishPlayer (the skirmish AI) or AIPlayer (a plain one,
+    // as a map-controlled slot gets), "-" for a human.
+    std::string_view aiName(bool computer, bool skirmishAI) const;
 
     // The team= of a game slot's team number: 1 to 4 as the lobby shows them, "-" for no team (-1).
     std::string teamName(Int teamNumber) const;
