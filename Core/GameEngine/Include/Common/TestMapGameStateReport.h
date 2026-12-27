@@ -20,7 +20,7 @@
 
 // -headless (Common/TestMap.h): the state a test map's scripts and map.ini can be
 // checked by, printed before the result line: each player's money (and the money its score counts
-// as earned), the ColorTint of the drawables (one line per tinted object type) and, in Zero Hour,
+// as earned), what its score counts as built and spent, the ColorTint of the drawables (one line per tinted object type) and, in Zero Hour,
 // the oil derrick income displays, the superweapon countdowns and the live deposit table. Read only.
 class TestMapGameStateReport {
   public:
