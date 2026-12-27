@@ -3909,10 +3909,10 @@ void AIUpdateInterface::privateGuardPosition(const Coord3D* pos, GuardMode guard
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
 /**
- * Guard the given spot
+ * Guard the tunnel network
  */
 void AIUpdateInterface::privateGuardTunnelNetwork(GuardMode guardMode, CommandSourceType cmdSource) {
-    if (getObject()->isMobile() == FALSE) {
+    if (!getObject()->isMobile()) {
         return;
     }
 
