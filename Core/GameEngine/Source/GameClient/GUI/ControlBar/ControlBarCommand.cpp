@@ -497,19 +497,17 @@ void ControlBar::resetBuildQueueData() {
 }
 
 // The count on a stacked build queue button ("x5", GameClient/BuildQueueStacking.h)
-// in EA's in-game caption font (InGameUI's DrawableCaption, as Drawable.cpp resolves it), bold, in its colour with a
-// black border: the queue button's own small grey text was hard to read over the picture. It stays where EA put the
-// queue button's text, in the middle (the top left corner holds the veterancy chevrons), and is drawn over the build
-// clock (W3DPushButton.cpp).
+// in EA's in-game caption font (InGameUI's DrawableCaption, Arial), bold, in its colour with a black border: the queue
+// button's own small grey text was hard to read over the picture. It stays where EA put the queue button's text, in
+// the middle (the top left corner holds the veterancy chevrons), and is drawn over the build clock (W3DPushButton.cpp).
+// The caption font itself, not "Arial Unicode MS" first as Drawable.cpp asks: Windows 11 has no Arial Unicode MS and
+// draws Arial in its place, while macOS has it and drew the count in another font.
 static void setBuildQueueCountText(GameWindow& button, const UnicodeString& text) {
     if (TheFontLibrary != nullptr && TheInGameUI != nullptr) {
         const Int basePointSize = TheInGameUI->getDrawableCaptionPointSize();
         const Int pointSize =
             TheGlobalLanguageData != nullptr ? TheGlobalLanguageData->adjustFontSize(basePointSize) : basePointSize;
-        GameFont* font = TheFontLibrary->getFont("Arial Unicode MS", pointSize, TRUE);
-        if (font == nullptr) {
-            font = TheFontLibrary->getFont(TheInGameUI->getDrawableCaptionFontName(), pointSize, TRUE);
-        }
+        GameFont* font = TheFontLibrary->getFont(TheInGameUI->getDrawableCaptionFontName(), pointSize, true);
         if (font != nullptr && button.winGetFont() != font) {
             button.winSetFont(font);
         }
