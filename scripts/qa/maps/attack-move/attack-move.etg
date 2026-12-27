@@ -11,6 +11,7 @@ variable object LineEnemy = no_object()
 variable object Follower = no_object()
 variable object Marker = no_object()
 variable object Idle = no_object()
+variable position IdleMadeAt = no_position()
 variable integer Seconds = 0
 variable integer PathEnemyHitBySquad = 0
 variable integer PathEnemyDied = 0
@@ -42,6 +43,7 @@ trigger "Give the orders" category "Test" {
     set Follower = object.create(object_type("AmericaInfantryRanger"), player(1), waypoint("FollowerSpot"))
     set Marker = object.create(object_type("AmericaVehicleHumvee"), player(1), waypoint("MarkerSpot"))
     set Idle = object.create(object_type("AmericaInfantryRanger"), player(1), waypoint("IdleSpot"))
+    set IdleMadeAt = object.position(Idle)
     object.attack_move_path(Squad1, "PathStart")
     object.attack_move_path(Squad2, "PathStart")
     object.attack_move_path(Squad3, "PathStart")
@@ -93,7 +95,8 @@ trigger "Count the seconds" category "Test" {
       if distance(object.position(Follower), object.position(Marker)) >= 0 and distance(object.position(Follower), object.position(Marker)) < 60 {
         set FollowerAtMarker = 1
       }
-      if object.position(Idle) == waypoint("IdleSpot") {
+      // A unit made on the ground may be put on its cell's centre by the pathfinder: within a few units.
+      if distance(object.position(Idle), IdleMadeAt) >= 0 and distance(object.position(Idle), IdleMadeAt) < 10 {
         set IdleStayed = 1
       }
     }
