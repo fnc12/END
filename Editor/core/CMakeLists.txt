@@ -188,7 +188,6 @@ add_library(end_editor_core STATIC
     src/triggers/trigger_editor.cpp
     src/triggers/predefined_defaults.cpp
     src/triggers/map_triggers.cpp
-    src/triggers/expression_typer.cpp
     src/triggers/phrase_builder.cpp
     src/triggers/engine_term_help.cpp
     src/triggers/trigger_publisher.cpp

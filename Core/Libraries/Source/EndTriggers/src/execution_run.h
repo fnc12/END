@@ -69,6 +69,8 @@ namespace etg {
 
         std::optional<RuntimeError> execute(const ApplyUnaryOperator& applyUnaryOperator);
 
+        std::optional<RuntimeError> execute(const ApplyFixedOperator& applyFixedOperator);
+
         std::optional<RuntimeError> execute(const Jump& jump);
 
         std::optional<RuntimeError> execute(const JumpIfFalse& jumpIfFalse);
@@ -79,7 +81,7 @@ namespace etg {
 
         std::optional<RuntimeError> execute(const Halt& halt);
 
-        // The builtins the virtual machine computes itself: min, max, clamp, trigger.enable.
+        // The builtins the virtual machine computes itself: min, max, clamp, distance, fixed(n), trigger.enable.
         std::int32_t callBuiltin(Builtin builtin, std::span<const std::int32_t> arguments);
 
         RuntimeError

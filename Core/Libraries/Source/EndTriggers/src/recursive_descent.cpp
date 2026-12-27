@@ -4,6 +4,8 @@
 #include "parse_failure.h"
 
 #include "end_triggers/expression_helpers.h"
+#include "end_triggers/fixed_decimal.h"
+#include "end_triggers/fixed_point.h"
 #include "end_triggers/format_version.h"
 #include "end_triggers/keywords.h"
 #include "end_triggers/value_type.h"
@@ -28,6 +30,8 @@ namespace etg {
                     return "the end of the line";
                 case TokenKind::integer:
                     return "an integer";
+                case TokenKind::decimal:
+                    return "a decimal number";
                 case TokenKind::text:
                     return "a text";
                 case TokenKind::comment:
@@ -702,6 +706,11 @@ namespace etg {
             Spanned<Expression> result;
             if (isDigit(minus.next)) {
                 const Token number = this->take();
+                if (number.tokenKind == TokenKind::decimal) {
+                    result.node = this->decimalLiteral(number, minus, true);
+                    result.sourceSpan = this->spanFrom(start);
+                    return result;
+                }
                 constexpr std::uint64_t limit = std::uint64_t(1) << 31;
                 if (number.magnitude > limit) {
                     failParse(ErrorKind::integerTooLarge,
@@ -732,6 +741,10 @@ namespace etg {
                               std::string(token.source) + " does not fit a 32-bit integer");
                 }
                 result.node = integerLiteral(static_cast<std::int32_t>(token.magnitude));
+                this->take();
+                break;
+            case TokenKind::decimal:
+                result.node = this->decimalLiteral(token, token, false);
                 this->take();
                 break;
             case TokenKind::text:
@@ -768,5 +781,28 @@ namespace etg {
         }
         result.sourceSpan = this->spanFrom(start);
         return result;
+    }
+
+    Expression RecursiveDescent::decimalLiteral(const Token& numberToken, const Token& startToken, bool negative) const {
+        const FixedDecimal fixedDecimal;
+        std::string written(numberToken.source);
+        if (negative) {
+            written = "-" + written;
+        }
+        if (fixedDecimal.decimalCount(numberToken.source) > fixedMaximumDecimals) {
+            failParse(ErrorKind::tooManyDecimals,
+                      startToken.line,
+                      startToken.column,
+                      written + " has more than " + std::to_string(fixedMaximumDecimals) +
+                          " decimals (a fixed number has at most " + std::to_string(fixedMaximumDecimals) + ")");
+        }
+        const std::optional<std::int32_t> value = fixedDecimal.read(numberToken.source, negative);
+        if (!value) {
+            failParse(ErrorKind::fixedTooLarge,
+                      startToken.line,
+                      startToken.column,
+                      written + " does not fit a fixed number (-32768.0 to 32767.9999)");
+        }
+        return fixedLiteral(*value);
     }
 }

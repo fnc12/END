@@ -1,5 +1,6 @@
 #include "end_triggers/function_table.h"
 
+#include "end_triggers/fixed_point.h"
 #include "end_triggers/logic_frames.h"
 
 #include "engine_help_texts.h"
@@ -226,6 +227,10 @@ namespace etg {
             Parameter{.name = "other", .valueType = ValueType::player, .defaultText = "player(2)"},
         };
 
+        constexpr std::array<Parameter, 1> fixedOfIntegerParameters{
+            Parameter{.name = "number", .valueType = ValueType::integer, .defaultText = "0", .range = fixedIntegerRange},
+        };
+
         constexpr std::array<Parameter, 2> attackMovePathParameters{
             Parameter{.name = "object", .valueType = ValueType::object, .defaultText = "event.object()"},
             Parameter{.name = "waypoint",
@@ -335,9 +340,9 @@ namespace etg {
         // event and its responses, then the object variables' calls, then the positions' (END-SANDWORM-PLAN.md 5.1,
         // 6.2), then the objects triggers make, then the defeat of a player (victory by the map's triggers), then the
         // orders (END-SANDWORM-PLAN.md 6.3), then the player's side, difficulty and allies, then the attack-move orders
-        // (END-CORRIDORS, C11). Ids are stable forever: append new entries, never reorder or remove after release (the
-        // FunctionId is the index).
-        constexpr std::array<FunctionEntry, 55> functionEntries{
+        // (END-CORRIDORS, C11), then fixed(n) of the decimal numbers (END-SANDWORM-PLAN.md 5.5). Ids are stable forever:
+        // append new entries, never reorder or remove after release (the FunctionId is the index).
+        constexpr std::array<FunctionEntry, 56> functionEntries{
             computedBy(
                 event("map.init", "Map", "Map initialization", "Map initialization", "Once, when the game starts."),
                 Builtin::mapInitialization),
@@ -783,6 +788,15 @@ namespace etg {
                           "the way.",
                           attackMovePathParameters),
                    objectAttackMovePathHelp),
+            helped(constantCall(call("fixed",
+                                     "Math",
+                                     "Integer as a decimal number",
+                                     "{0} as a decimal number",
+                                     "The integer as a fixed number: fixed(3) is 3.0.",
+                                     fixedOfIntegerParameters,
+                                     ValueType::fixed),
+                                Builtin::fixedOfInteger),
+                   fixedOfIntegerHelp),
         };
 
         constexpr std::array<ValueType, 1> depositKeyValueTypes{ValueType::objectType};

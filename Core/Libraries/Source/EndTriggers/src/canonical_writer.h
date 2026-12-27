@@ -72,6 +72,9 @@ namespace etg {
 
         void write(const IntegerLiteral& integerLiteral);
 
+        // The shortest decimal that reads back to the value (FixedDecimal::write): 1.5, -0.25, 2.0.
+        void write(const FixedLiteral& fixedLiteral);
+
         void write(const BooleanLiteral& booleanLiteral);
 
         void write(const TextLiteral& textLiteral);

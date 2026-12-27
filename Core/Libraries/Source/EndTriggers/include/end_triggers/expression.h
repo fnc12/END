@@ -3,6 +3,7 @@
 #include "binary_operation.h"
 #include "boolean_literal.h"
 #include "call.h"
+#include "fixed_literal.h"
 #include "integer_literal.h"
 #include "spanned.h"
 #include "text_literal.h"
@@ -17,6 +18,7 @@ namespace etg {
     // Spanned<Expression> that holds it; its own operands, arguments and keys are Spanned too.
     struct Expression {
         std::variant<IntegerLiteral,
+                     FixedLiteral,
                      BooleanLiteral,
                      TextLiteral,
                      VariableReference,

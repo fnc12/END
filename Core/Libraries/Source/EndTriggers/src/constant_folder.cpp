@@ -18,6 +18,10 @@ namespace etg {
         return integerLiteral.value;
     }
 
+    std::optional<std::int32_t> ConstantFolder::foldNode(const FixedLiteral&) const {
+        return std::nullopt;
+    }
+
     std::optional<std::int32_t> ConstantFolder::foldNode(const BooleanLiteral& booleanLiteral) const {
         if (booleanLiteral.value) {
             return 1;
@@ -35,7 +39,7 @@ namespace etg {
 
     std::optional<std::int32_t> ConstantFolder::foldNode(const Call& call) const {
         const FunctionEntry& functionEntry = this->functionTable.at(call.functionId);
-        if (!isFoldable(functionEntry.builtin)) {
+        if (!isFoldable(functionEntry.builtin) || functionEntry.builtin == Builtin::fixedOfInteger) {
             return std::nullopt;
         }
         std::vector<std::int32_t> values;

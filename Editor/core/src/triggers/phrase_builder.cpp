@@ -1,9 +1,9 @@
 #include "phrase_builder.h"
 
-#include "expression_typer.h"
-
 #include "overloaded.h"
 
+#include "end_triggers/expression_typer.h"
+#include "end_triggers/fixed_decimal.h"
 #include "end_triggers/printer.h"
 
 namespace end_editor {
@@ -177,11 +177,14 @@ namespace end_editor {
                                        const etg::Expression& expression,
                                        Slot slot) const {
         slot.textForm = etg::Printer(this->functionTable).print(expression);
-        const ExpressionTyper expressionTyper(this->triggerMap, this->functionTable);
+        const etg::ExpressionTyper expressionTyper(this->triggerMap, this->functionTable);
         std::visit(
             Overloaded{
                 [&](const etg::IntegerLiteral& integerLiteral) {
                     this->appendText(phraseParts, std::to_string(integerLiteral.value), &slot);
+                },
+                [&](const etg::FixedLiteral& fixedLiteral) {
+                    this->appendText(phraseParts, etg::FixedDecimal().write(fixedLiteral.value), &slot);
                 },
                 [&](const etg::BooleanLiteral& booleanLiteral) {
                     this->appendText(phraseParts, booleanLiteral.value ? "true" : "false", &slot);
@@ -201,7 +204,8 @@ namespace end_editor {
                     if (unaryOperation.expression) {
                         Slot operand;
                         operand.path = slot.path + "/operand";
-                        operand.valueType = logical ? etg::ValueType::boolean : etg::ValueType::integer;
+                        // - of an integer or of a fixed number: the operand is what the negation is.
+                        operand.valueType = expressionTyper.typeOf(expression);
                         operand.depth = slot.depth + 1;
                         this->appendChild(phraseParts, unaryOperation.expression->node, slot, std::move(operand));
                     }
@@ -218,8 +222,16 @@ namespace end_editor {
                         left.valueType = etg::ValueType::boolean;
                         right.valueType = etg::ValueType::boolean;
                     } else if (takesIntegers(binaryOperator)) {
-                        left.valueType = etg::ValueType::integer;
-                        right.valueType = etg::ValueType::integer;
+                        // Two integers, or two fixed numbers when either side is one (END-SANDWORM-PLAN.md 5.5).
+                        etg::ValueType operandType = etg::ValueType::integer;
+                        const auto isFixed = [&](const auto& operand) {
+                            return operand && expressionTyper.typeOf(operand->node) == etg::ValueType::fixed;
+                        };
+                        if (isFixed(binaryOperation.leftExpression) || isFixed(binaryOperation.rightExpression)) {
+                            operandType = etg::ValueType::fixed;
+                        }
+                        left.valueType = operandType;
+                        right.valueType = operandType;
                     } else {
                         // = and ≠: each side is what the other one is.
                         if (binaryOperation.rightExpression) {
@@ -265,7 +277,7 @@ namespace end_editor {
 
     std::vector<PhrasePart> PhraseBuilder::build(const etg::Action& action, std::string_view linePath) const {
         std::vector<PhrasePart> phraseParts;
-        const ExpressionTyper expressionTyper(this->triggerMap, this->functionTable);
+        const etg::ExpressionTyper expressionTyper(this->triggerMap, this->functionTable);
         std::visit(
             Overloaded{[&](const etg::Call& call) {
                            this->appendCall(phraseParts, call, linePath, nullptr, 1);

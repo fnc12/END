@@ -37,6 +37,8 @@ namespace etg {
 
         void encodeOperation(const ApplyUnaryOperator& applyUnaryOperator);
 
+        void encodeOperation(const ApplyFixedOperator& applyFixedOperator);
+
         void encodeOperation(const Jump& jump);
 
         void encodeOperation(const JumpIfFalse& jumpIfFalse);

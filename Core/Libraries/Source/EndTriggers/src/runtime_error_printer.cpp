@@ -1,6 +1,7 @@
 #include "end_triggers/runtime_error_printer.h"
 
 #include "end_triggers/expression_helpers.h"
+#include "end_triggers/fixed_decimal.h"
 #include "end_triggers/printer.h"
 
 namespace etg {
@@ -16,7 +17,13 @@ namespace etg {
         } else {
             text = "The start values failed: ";
         }
-        text += this->what(runtimeError.runtimeErrorKind);
+        const Operation& operation = program.instructions.at(runtimeError.instructionIndex).operation;
+        if (std::holds_alternative<ApplyFixedOperator>(operation) &&
+            runtimeError.runtimeErrorKind == RuntimeErrorKind::overflow) {
+            text += "fixed overflow";
+        } else {
+            text += this->what(runtimeError.runtimeErrorKind);
+        }
         text += " in " + instructionSource.linePath + " (" + instructionSource.text + ": " +
                 this->operands(program, runtimeError) + ")";
         return text;
@@ -88,6 +95,12 @@ namespace etg {
         }
         if (const auto* applyBinaryOperator = std::get_if<ApplyBinaryOperator>(&operation)) {
             return first + " " + std::string(operatorText(applyBinaryOperator->binaryOperator)) + " " + second;
+        }
+        if (const auto* applyFixedOperator = std::get_if<ApplyFixedOperator>(&operation)) {
+            const FixedDecimal fixedDecimal;
+            return fixedDecimal.write(runtimeError.firstOperand) + " " +
+                   std::string(operatorText(applyFixedOperator->binaryOperator)) + " " +
+                   fixedDecimal.write(runtimeError.secondOperand);
         }
         if (std::holds_alternative<ApplyUnaryOperator>(operation)) {
             return "-(" + first + ")";

@@ -12,7 +12,8 @@ namespace etg {
     // The value of a constant integer or boolean expression (literals, operators, min/max/clamp of
     // constants), computed by the trap rules; none when the expression is not one or would fail. The
     // compiler uses it for the arguments the checker requires to be constant (time.every(5),
-    // start_player(1)).
+    // start_player(1)). Fixed numbers are not folded here (none): those arguments are integers, and nothing makes a
+    // fixed number an integer.
     class ConstantFolder {
       public:
         explicit ConstantFolder(const FunctionTable& functionTable);
@@ -24,6 +25,8 @@ namespace etg {
         Arithmetic arithmetic;
 
         std::optional<std::int32_t> foldNode(const IntegerLiteral& integerLiteral) const;
+
+        std::optional<std::int32_t> foldNode(const FixedLiteral& fixedLiteral) const;
 
         std::optional<std::int32_t> foldNode(const BooleanLiteral& booleanLiteral) const;
 
