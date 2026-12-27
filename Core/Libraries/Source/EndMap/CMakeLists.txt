@@ -35,6 +35,7 @@ add_library(end_map STATIC
     src/slot_rules_checker.cpp
     src/slot_rules_cache_text.cpp
     src/object_contents_parser.cpp
+    src/victory_rule.cpp
 )
 target_include_directories(end_map PUBLIC include PRIVATE src)
 target_include_directories(end_map BEFORE PRIVATE ${END_SQLITE_ORM_INCLUDE_DIR})

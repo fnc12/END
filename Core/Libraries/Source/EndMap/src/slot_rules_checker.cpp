@@ -2,6 +2,7 @@
 
 #include "end_map/map_rule_names.h"
 #include "end_map/slot_rule_values.h"
+#include "end_map/victory_rule.h"
 
 #include <algorithm>
 #include <array>
@@ -223,8 +224,7 @@ namespace end_map {
     }
 
     bool SlotRulesChecker::isVictoryByEngine(const MapContent& mapContent) const {
-        return std::none_of(mapContent.mapRules.begin(), mapContent.mapRules.end(), [](const MapRuleRow& mapRuleRow) {
-            return mapRuleRow.key == MapRuleNames::victory && mapRuleRow.value == MapRuleNames::triggersVictory;
-        });
+        const VictoryRule victoryRule;
+        return !victoryRule.isByTriggers(mapContent.mapRules);
     }
 }
