@@ -40,14 +40,10 @@
 #include <SDL3/SDL_main.h>
 #include "SDL3Device/Common/IOSApp.h"
 #endif
-#include <array>
 #include <cstdlib>
 #include <string>
-#include <cctype>
-#include <cstring>
 #include <cstdio>
 #include <unistd.h>  // _exit()
-#include <glob.h>  // glob() for Vulkan ICD discovery
 
 // USER INCLUDES (match WinMain.cpp pattern)
 #include "Lib/BaseType.h"
@@ -103,76 +99,6 @@ const Char* g_strFile = "data/Generals.str";  ///< STR file path
 
 // Extern declarations (from GameMain.cpp)
 extern Int GameMain();
-
-/**
- * FilterSoftwareVulkanICDs
- *
- * Sets VK_DRIVER_FILES to only hardware Vulkan ICDs, excluding LLVMpipe/lavapipe.
- *
- * Workaround for Mesa/LLVM 20.x bug: libvulkan_lvp.so (LLVMpipe Vulkan ICD) crashes
- * during dlopen() static initialization with a null-ptr deref in llvm::Regex::Regex().
- * The Vulkan loader loads ALL ICDs found in the ICD directories when
- * vkEnumerateInstanceExtensionProperties() is called, which triggers the crash.
- * Filtering hardware-only ICDs via VK_DRIVER_FILES prevents loading libvulkan_lvp.so.
- *
- * Only applied when neither VK_DRIVER_FILES nor VK_ICD_FILENAMES is already set,
- * so the user can always override by setting those variables externally.
- */
-static void FilterSoftwareVulkanICDs() {
-    if (getenv("VK_DRIVER_FILES") || getenv("VK_ICD_FILENAMES")) {
-        return;
-    }
-
-    auto icd_is_software = [](const char* name) -> bool {
-        char low[256] = "";
-        // Style: no one-letter names (AGENTS.md).
-        for (int index = 0; name[index] && index < 255; ++index) {
-            low[index] = (char)tolower((unsigned char)name[index]);
-        }
-        return strstr(low, "lvp") || strstr(low, "lavapipe") || strstr(low, "softpipe") || strstr(low, "llvmpipe");
-    };
-
-    static char hw_icds[4096] = "";
-    // std::array, not a C array ended by a null.
-    constexpr std::array<const char*, 2> patterns = {
-        "/usr/share/vulkan/icd.d/*.json",
-        "/etc/vulkan/icd.d/*.json",
-    };
-
-    // Style: no abbreviations (AGENTS.md).
-    glob_t globResult = {};
-    int globFlags = 0;
-    for (const char* pattern: patterns) {
-        if (glob(pattern, globFlags, nullptr, &globResult) == 0) {
-            globFlags = GLOB_APPEND;
-        }
-    }
-
-    bool found_hw = false;
-    for (size_t i = 0; i < globResult.gl_pathc; ++i) {
-        const char* path = globResult.gl_pathv[i];
-        const char* base = strrchr(path, '/');
-        base = base ? base + 1 : path;
-        if (icd_is_software(base)) {
-            fprintf(stderr, "INFO: Vulkan ICD filter: skipping software ICD '%s'\n", base);
-            continue;
-        }
-        if (found_hw) {
-            strncat(hw_icds, ":", sizeof(hw_icds) - strlen(hw_icds) - 1);
-        }
-        strncat(hw_icds, path, sizeof(hw_icds) - strlen(hw_icds) - 1);
-        found_hw = true;
-    }
-    globfree(&globResult);
-
-    if (found_hw) {
-        setenv("VK_DRIVER_FILES", hw_icds, 1);
-        fprintf(stderr, "INFO: Vulkan ICD filter: VK_DRIVER_FILES=%s\n", hw_icds);
-    } else {
-        fprintf(stderr, "WARNING: Vulkan ICD filter: no hardware ICDs found, LLVMpipe exclusion skipped\n");
-        fprintf(stderr, "WARNING: If startup crashes in libvulkan_lvp.so, set VK_DRIVER_FILES manually\n");
-    }
-}
 
 /**
  * FilterPipeWireOpenAL
@@ -339,10 +265,6 @@ int main(int argc, char* argv[]) {
 #else
             setenv("DXVK_WSI_DRIVER", "SDL3", 1);
 
-            // Exclude LLVMpipe Vulkan ICD before loading Vulkan.
-            // libvulkan_lvp.so crashes during static initialization with LLVM 20.x when the Vulkan
-            // loader enumerates all ICDs. Restrict to hardware ICDs first.
-            FilterSoftwareVulkanICDs();
             FilterPipeWireOpenAL();
 
             // Load Vulkan library for DXVK DirectX8→Vulkan translation
