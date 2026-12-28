@@ -58,6 +58,7 @@ class UpgradeTemplate;
 class ControlBarResizer;
 class GameWindowTransitionsHandler;
 class DisplayString;
+class GeneralPowersWindows;
 
 enum ProductionID CPP_11( : Int);
 
@@ -725,7 +726,7 @@ class ControlBar : public SubsystemInterface {
     void showPurchaseScience();
     void hidePurchaseScience();
     void togglePurchaseScience();
-    // END @feature fnc12 21/11/2026 Lets ESC close the General's Powers window before opening the menu
+    // Lets ESC close the General's Powers window before opening the menu.
     Bool isPurchaseScienceVisible();
 
     Bool hasAnyShortcutSelection() const;
@@ -1064,6 +1065,12 @@ class ControlBar : public SubsystemInterface {
   private:
     /// find existing command set
     CommandSet* findNonConstCommandSet(const AsciiString& name);
+
+    // The game's map takes the general's powers away (its rule general_powers = off, GameLogic::areGeneralPowersOff):
+    // the general's button and the rank bar are hidden and the general's powers window does not open.
+    bool areGeneralPowersOff() const;
+    // The general's button and the rank bar of ControlBar.wnd.
+    GeneralPowersWindows findGeneralPowersWindows() const;
 
     const Image* m_genStarOn;
     const Image* m_genStarOff;

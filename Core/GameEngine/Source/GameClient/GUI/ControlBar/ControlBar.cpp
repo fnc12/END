@@ -82,6 +82,7 @@
 #include "GameClient/GadgetListBox.h"
 #include "GameClient/HotKey.h"
 #include "GameClient/GameWindowTransitions.h"
+#include "GameClient/GeneralPowersWindows.h"
 #include "GameClient/GUICallbacks.h"
 
 #include "GameNetwork/GameInfo.h"
@@ -93,7 +94,7 @@ const Image* ControlBar::m_rankVeteranIcon = nullptr;
 const Image* ControlBar::m_rankEliteIcon = nullptr;
 const Image* ControlBar::m_rankHeroicIcon = nullptr;
 
-// GeneralsX @bugfix Copilot 19/09/2026 Preserve full-resolution HUD card sizing.
+// Preserve full-resolution HUD card sizing.
 // Additional horizontal aspect fitting makes ultrawide thumbnails too small.
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
@@ -2534,7 +2535,7 @@ void ControlBar::showRallyPoint(const Coord3D* loc) {
     // create a rally point drawable if necessary
     if (m_rallyPointDrawableID == INVALID_DRAWABLE_ID) {
         // Upstream reference: CryoTheRenegade, PR #3304 https://github.com/TheSuperHackers/GeneralsGameCode/pull/3304
-        // GeneralsX @bugfix CryoTheRenegade 18/09/2026 Handle a missing RallyPointMarker template
+        // Handle a missing RallyPointMarker template
         const ThingTemplate* ttn = TheThingFactory->findTemplate("RallyPointMarker");
         if (!ttn) {
             return;
@@ -2542,7 +2543,7 @@ void ControlBar::showRallyPoint(const Coord3D* loc) {
 
         marker = TheThingFactory->newDrawable(ttn);
         DEBUG_ASSERTCRASH(marker, ("showRallyPoint: Unable to create rally point drawable"));
-        // GeneralsX @bugfix BenderAI 20/09/2026 Guard against null marker in release builds
+        // Guard against null marker in release builds
         if (!marker) {
             return;
         }
@@ -2581,10 +2582,9 @@ void ControlBar::setControlBarSchemeByPlayer(Player* p) {
 
     static NameKeyType buttonPlaceBeaconID = NAMEKEY("ControlBar.wnd:ButtonPlaceBeacon");
     static NameKeyType buttonIdleWorkerID = NAMEKEY("ControlBar.wnd:ButtonIdleWorker");
-    static NameKeyType buttonGeneralID = NAMEKEY("ControlBar.wnd:ButtonGeneral");
     GameWindow* buttonPlaceBeacon = TheWindowManager->winGetWindowFromId(nullptr, buttonPlaceBeaconID);
     GameWindow* buttonIdleWorker = TheWindowManager->winGetWindowFromId(nullptr, buttonIdleWorkerID);
-    GameWindow* buttonGeneral = TheWindowManager->winGetWindowFromId(nullptr, buttonGeneralID);
+    GeneralPowersWindows generalPowersWindows = this->findGeneralPowersWindows();
 
     if (!p->isPlayerActive()) {
         m_isObserverCommandBar = TRUE;
@@ -2597,9 +2597,7 @@ void ControlBar::setControlBarSchemeByPlayer(Player* p) {
         if (buttonIdleWorker) {
             buttonIdleWorker->winHide(TRUE);
         }
-        if (buttonGeneral) {
-            buttonGeneral->winEnable(FALSE);
-        }
+        generalPowersWindows.showForObserver(this->areGeneralPowersOff());
     } else {
         switchToContext(CB_CONTEXT_NONE, nullptr);
         m_isObserverCommandBar = FALSE;
@@ -2612,10 +2610,7 @@ void ControlBar::setControlBarSchemeByPlayer(Player* p) {
         if (buttonIdleWorker) {
             buttonIdleWorker->winHide(FALSE);
         }
-        if (buttonGeneral) {
-            buttonGeneral->winHide(FALSE);
-            buttonGeneral->winEnable(TRUE);
-        }
+        generalPowersWindows.showForPlayer(this->areGeneralPowersOff());
     }
     switchControlBarStage(CONTROL_BAR_STAGE_DEFAULT);
 }
@@ -2627,10 +2622,9 @@ void ControlBar::setControlBarSchemeByPlayerTemplate(const PlayerTemplate* pt) {
 
     static NameKeyType buttonPlaceBeaconID = NAMEKEY("ControlBar.wnd:ButtonPlaceBeacon");
     static NameKeyType buttonIdleWorkerID = NAMEKEY("ControlBar.wnd:ButtonIdleWorker");
-    static NameKeyType buttonGeneralID = NAMEKEY("ControlBar.wnd:ButtonGeneral");
     GameWindow* buttonPlaceBeacon = TheWindowManager->winGetWindowFromId(nullptr, buttonPlaceBeaconID);
     GameWindow* buttonIdleWorker = TheWindowManager->winGetWindowFromId(nullptr, buttonIdleWorkerID);
-    GameWindow* buttonGeneral = TheWindowManager->winGetWindowFromId(nullptr, buttonGeneralID);
+    GeneralPowersWindows generalPowersWindows = this->findGeneralPowersWindows();
 
     if (pt == ThePlayerTemplateStore->findPlayerTemplate(TheNameKeyGenerator->nameToKey("FactionObserver"))) {
         m_isObserverCommandBar = TRUE;
@@ -2643,9 +2637,7 @@ void ControlBar::setControlBarSchemeByPlayerTemplate(const PlayerTemplate* pt) {
         if (buttonIdleWorker) {
             buttonIdleWorker->winHide(TRUE);
         }
-        if (buttonGeneral) {
-            buttonGeneral->winEnable(FALSE);
-        }
+        generalPowersWindows.showForObserver(this->areGeneralPowersOff());
     } else {
         switchToContext(CB_CONTEXT_NONE, nullptr);
         m_isObserverCommandBar = FALSE;
@@ -2658,10 +2650,7 @@ void ControlBar::setControlBarSchemeByPlayerTemplate(const PlayerTemplate* pt) {
         if (buttonIdleWorker) {
             buttonIdleWorker->winHide(FALSE);
         }
-        if (buttonGeneral) {
-            buttonGeneral->winHide(FALSE);
-            buttonGeneral->winEnable(TRUE);
-        }
+        generalPowersWindows.showForPlayer(this->areGeneralPowersOff());
     }
     switchControlBarStage(CONTROL_BAR_STAGE_DEFAULT);
 
@@ -2755,8 +2744,8 @@ void ControlBar::updatePurchaseScience() {
 }
 
 void ControlBar::showPurchaseScience() {
-
-    if (TheScriptEngine->isGameEnding()) {
+    // A map without the general's powers (general_powers = off) has no general's powers window to open.
+    if (TheScriptEngine->isGameEnding() || this->areGeneralPowersOff()) {
         return;
     }
     populatePurchaseScience(ThePlayerList->getLocalPlayer());
@@ -2796,7 +2785,7 @@ void ControlBar::hidePurchaseScience() {
     //		}
 }
 
-// END @feature fnc12 21/11/2026 Lets ESC close the General's Powers window before opening the menu
+// Lets ESC close the General's Powers window before opening the menu.
 Bool ControlBar::isPurchaseScienceVisible() {
     GameWindow* win = m_contextParent[CP_PURCHASE_SCIENCE];
     return win != nullptr && !win->winIsHidden();
@@ -2808,6 +2797,23 @@ void ControlBar::togglePurchaseScience() {
     } else {
         hidePurchaseScience();
     }
+}
+
+bool ControlBar::areGeneralPowersOff() const {
+#if RTS_ZEROHOUR
+    return TheGameLogic != nullptr && TheGameLogic->areGeneralPowersOff();
+#else
+    return false;
+#endif
+}
+
+GeneralPowersWindows ControlBar::findGeneralPowersWindows() const {
+    static const NameKeyType generalButtonID = NAMEKEY("ControlBar.wnd:ButtonGeneral");
+    static const NameKeyType experienceBarID = NAMEKEY("ControlBar.wnd:GeneralsExp");
+    static const NameKeyType experienceBarFrameID = NAMEKEY("ControlBar.wnd:ExpBarForeground");
+    return GeneralPowersWindows(TheWindowManager->winGetWindowFromId(nullptr, generalButtonID),
+                                TheWindowManager->winGetWindowFromId(nullptr, experienceBarID),
+                                TheWindowManager->winGetWindowFromId(nullptr, experienceBarFrameID));
 }
 
 void ControlBar::toggleControlBarStage() {
@@ -2879,7 +2885,7 @@ void ControlBar::setLowControlBarConfig() {
     ICoord2D pos;
     pos.x = m_defaultControlBarPosition.x;
     pos.y = TheDisplay->getHeight() - .1 * TheDisplay->getHeight();
-    // GeneralsX @tweak ClaudeCode 22/11/2026 With the centred UI rect the world is already drawn at full height
+    // With the centred UI rect the world is already drawn at full height
     // behind the bar, so lowering the bar only needs to move the bar. Keeping the camera framing avoids the
     // picture jumping down. Without the centred UI rect the view grows as before.
     if (TheDisplay->getUILayoutOriginX() > 0) {
@@ -3069,7 +3075,7 @@ void ControlBar::initSpecialPowershortcutBar(Player* player) {
     m_specialPowerShortcutParent =
         TheWindowManager->winGetWindowFromId(nullptr, id);  //m_scienceLayout->getFirstWindow();
 
-    // GeneralsX @tweak ClaudeCode 22/11/2026 The shortcut bar sits at the right edge of its layout. With the
+    // The shortcut bar sits at the right edge of its layout. With the
     // centred UI rect that edge is in the middle of an ultrawide display, on top of the game world. Move the
     // bar out by the width of the side margin so it stays at the right edge of the display.
     if (m_specialPowerShortcutParent && m_specialPowerShortcutParent->winGetParent() == nullptr) {
@@ -3596,7 +3602,7 @@ void ControlBar::setFullViewportHeight() {
 void ControlBar::setScaledViewportHeight() {
     const Int scaledHeight = TheDisplay->getHeight() * TheGlobalData->m_viewportHeightScale;
 
-    // GeneralsX @feature ClaudeCode 22/11/2026 When the control bar is laid out in the centred UI rect it no longer
+    // When the control bar is laid out in the centred UI rect it no longer
     // spans the display, so the world stays visible on both sides of it. Draw the view at full height and
     // only frame the camera for the scaled height, instead of leaving black areas beside the bar.
     if (TheDisplay->getUILayoutOriginX() > 0) {
@@ -3608,7 +3614,7 @@ void ControlBar::setScaledViewportHeight() {
     }
 }
 
-// GeneralsX @bugfix w1semannn 07/06/2026 Fix tooltip height clipping with Unicode fonts (Issue #153)
+// Fix tooltip height clipping with Unicode fonts (Issue #153)
 GameFont* ControlBar::overrideTooltipGadgetFont(GameWindow* win) {
     if (!win) {
         return nullptr;
