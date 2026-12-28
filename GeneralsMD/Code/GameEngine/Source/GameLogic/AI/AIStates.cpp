@@ -56,6 +56,7 @@
 #include "GameLogic/PartitionFilterReachableTarget.h"
 #include "GameLogic/Locomotor.h"
 #include "GameLogic/PartitionManager.h"
+#include "GameLogic/PathWaypointPassRule.h"
 #include "GameLogic/PolygonTrigger.h"
 #include "GameLogic/ScriptEngine.h"
 #include "GameLogic/Squad.h"
@@ -984,6 +985,14 @@ void AIStateMachine::setGoalKeepsGroupOffsets(bool keepsGroupOffsets) {
 
 bool AIStateMachine::getGoalKeepsGroupOffsets() const {
     return this->goalKeepsGroupOffsets;
+}
+
+void AIStateMachine::setGoalResumesAheadAfterFight(bool resumesAheadAfterFight) {
+    this->goalResumesAheadAfterFight = resumesAheadAfterFight;
+}
+
+bool AIStateMachine::getGoalResumesAheadAfterFight() const {
+    return this->goalResumesAheadAfterFight;
 }
 
 //----------------------------------------------------------------------------------------------------------
@@ -4159,11 +4168,14 @@ AIAttackFollowWaypointPathState::~AIAttackFollowWaypointPathState() {
 void AIAttackFollowWaypointPathState::crc(Xfer* xfer) {}
 
 // ------------------------------------------------------------------------------------------------
-/** Xfer Method */
+/** Xfer Method
+	* Version Info:
+	* 1: Initial version
+	* 2: resumesAheadAfterFight, foughtSinceResume (object.attack_move_path_ahead) */
 // ------------------------------------------------------------------------------------------------
 void AIAttackFollowWaypointPathState::xfer(Xfer* xfer) {
     // version
-    XferVersion currentVersion = 1;
+    XferVersion currentVersion = 2;
     XferVersion version = currentVersion;
     xfer->xferVersion(&version, currentVersion);
 
@@ -4171,6 +4183,14 @@ void AIAttackFollowWaypointPathState::xfer(Xfer* xfer) {
     AIFollowWaypointPathState::xfer(xfer);
 
     xfer->xferSnapshot(m_attackFollowMachine);
+
+    if (version >= 2) {
+        xfer->xferBool(&this->resumesAheadAfterFight);
+        xfer->xferBool(&this->foughtSinceResume);
+    } else {
+        this->resumesAheadAfterFight = false;
+        this->foughtSinceResume = false;
+    }
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -4196,6 +4216,8 @@ AsciiString AIAttackFollowWaypointPathState::getName() const {
 StateReturnType AIAttackFollowWaypointPathState ::onEnter() {
     m_attackFollowMachine->clear();
     m_attackFollowMachine->setState(AI_IDLE);
+    this->resumesAheadAfterFight = static_cast<AIStateMachine*>(getMachine())->getGoalResumesAheadAfterFight();
+    this->foughtSinceResume = false;
 
     return AIFollowWaypointPathState::onEnter();
 }
@@ -4209,6 +4231,7 @@ StateReturnType AIAttackFollowWaypointPathState::update() {
     Bool forceRetargetThisFrame = false;
     Bool shouldRepathThisFrame = false;
     if (!m_attackFollowMachine->isInIdleState()) {
+        this->foughtSinceResume = this->resumesAheadAfterFight;
         ai->setLocomotorGoalNone();
         owner->clearModelConditionState(MODELCONDITION_MOVING);
         m_attackFollowMachine->updateStateMachine();
@@ -4246,13 +4269,72 @@ StateReturnType AIAttackFollowWaypointPathState::update() {
         }
     }
 
+    // The attack machine can also become idle between this state's updates (a Humvee's fight in the corridors map's
+    // replay): EA repaths only when it sees the machine go idle above, else the unit walks its old path back.
+    if (this->foughtSinceResume) {
+        shouldRepathThisFrame = true;
+    }
     if (shouldRepathThisFrame) {
+        if (this->resumesAheadAfterFight) {
+            this->skipPassedWaypoints();
+            this->foughtSinceResume = false;
+        }
         // Update the goal waypoint if we've moved along the path.
         computeGoal(m_moveAsGroup);
         computePath();
     }
 
     return AIFollowWaypointPathState::update();
+}
+
+//-------------------------------------------------------------------------------------------------
+void AIAttackFollowWaypointPathState::skipPassedWaypoints() {
+    Object* owner = getMachineOwner();
+    AIUpdateInterface* ai = owner->getAI();
+    Coord2D position;
+    position.x = owner->getPosition()->x - m_groupOffset.x;
+    position.y = owner->getPosition()->y - m_groupOffset.y;
+    const PathWaypointPassRule pathWaypointPassRule;
+    for (Int skipped = 0; skipped < maximumSkippedWaypoints && m_currentWaypoint != nullptr; ++skipped) {
+        const Waypoint* nextWaypoint = this->onlyNextWaypoint();
+        if (nextWaypoint == nullptr) {
+            return;
+        }
+        Coord2D priorLocation;
+        const Coord2D* priorWaypoint = nullptr;
+        if (m_priorWaypoint != nullptr) {
+            priorLocation = m_priorWaypoint->getLocation()->asCoord2D();
+            priorWaypoint = &priorLocation;
+        }
+        if (!pathWaypointPassRule.hasPassed(position,
+                                            priorWaypoint,
+                                            m_currentWaypoint->getLocation()->asCoord2D(),
+                                            nextWaypoint->getLocation()->asCoord2D())) {
+            return;
+        }
+        m_priorWaypoint = m_currentWaypoint;
+        m_currentWaypoint = nextWaypoint;
+        if (ai != nullptr) {
+            ai->setPriorWaypointID(m_priorWaypoint->getID());
+            ai->setCurrentWaypointID(m_currentWaypoint->getID());
+        }
+    }
+}
+
+//-------------------------------------------------------------------------------------------------
+const Waypoint* AIAttackFollowWaypointPathState::onlyNextWaypoint() const {
+    const Waypoint* nextWaypoint = nullptr;
+    for (Int linkIndex = 0; linkIndex < m_currentWaypoint->getNumLinks(); ++linkIndex) {
+        const Waypoint* link = m_currentWaypoint->getLink(linkIndex);
+        if (link == m_priorWaypoint) {
+            continue;
+        }
+        if (nextWaypoint != nullptr) {
+            return nullptr;
+        }
+        nextWaypoint = link;
+    }
+    return nextWaypoint;
 }
 
 //-------------------------------------------------------------------------------------------------

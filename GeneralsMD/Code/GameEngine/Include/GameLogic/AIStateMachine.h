@@ -157,6 +157,12 @@ class AIStateMachine : public StateMachine {
     void setGoalKeepsGroupOffsets(bool keepsGroupOffsets);
     bool getGoalKeepsGroupOffsets() const;
 
+    // Whether the attack-follow state entered now goes on ahead after a fight (AIAttackFollowWaypointPathState; the END
+    // triggers' object.attack_move_path_ahead, AIUpdateInterface::privateAttackFollowWaypointPathAsGroup sets it around
+    // its setState). As goalKeepsGroupOffsets only that onEnter reads it: neither saved nor in the CRC.
+    void setGoalResumesAheadAfterFight(bool resumesAheadAfterFight);
+    bool getGoalResumesAheadAfterFight() const;
+
     // All of these wind up storing a Squad, as it is the only one that can always be safely created.
     void setGoalTeam(const Team* team);
     void setGoalSquad(const Squad* squad);
@@ -187,7 +193,12 @@ class AIStateMachine : public StateMachine {
     std::vector<Coord3D> m_goalPath;  ///< defines a simple path to follow
     const Waypoint* m_goalWaypoint;
     Squad* m_goalSquad;
+    // Set only while an END trigger's path order enters its state: the unit keeps its offset in its AIGroup (none
+    // without a group).
     bool goalKeepsGroupOffsets = false;
+    // Set only while object.attack_move_path_ahead's order enters its state: the unit resumes ahead of the waypoints
+    // it fought past (AIAttackFollowWaypointPathState).
+    bool goalResumesAheadAfterFight = false;
 
     /** A temporary state to run for a while (usually AI_MOVE_OUT_OF_THE_WAY).
 	Doesn't clear or reset the state machine, so it goes back to doing what it was doing.  jba. */
@@ -716,6 +727,27 @@ class AIAttackFollowWaypointPathState : public AIFollowWaypointPathState {
     void crc(Xfer* xfer) override;
     void xfer(Xfer* xfer) override;
     void loadPostProcess() override;
+
+  private:
+    // After a fight: the current waypoint becomes the first one the unit is not yet past (PathWaypointPassRule), so
+    // it goes on along the path instead of walking back to a waypoint it fought its way beyond. Only along a path
+    // without a fork (EA picks a fork's branch at random), and never further than maximumSkippedWaypoints.
+    void skipPassedWaypoints();
+
+    // The one waypoint after the current one (its single link that is not the prior one), nullptr at the path's end
+    // or a fork.
+    const Waypoint* onlyNextWaypoint() const;
+
+    static constexpr Int maximumSkippedWaypoints = 5;
+
+    // The END triggers' object.attack_move_path_ahead (the machine's goalResumesAheadAfterFight when the state is
+    // entered): the unit resumes ahead after a fight (skipPassedWaypoints). Every other path order, EA's and
+    // object.attack_move_path, walks back to its current waypoint as EA's always did.
+    bool resumesAheadAfterFight = false;
+
+    // With resumesAheadAfterFight: the attack machine fought since the unit last resumed along the path, so it resumes
+    // (repaths ahead) as soon as the machine is idle.
+    bool foughtSinceResume = false;
 };
 
 //-----------------------------------------------------------------------------------------------------------

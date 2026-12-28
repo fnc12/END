@@ -40,7 +40,7 @@ struct EndTriggerOrder {
     // object.move_to, object.attack_move_to: the point to move to.
     std::int32_t positionCell = etg::noPositionValue;
 
-    // object.attack_move_path: the waypoint the path starts at (nullptr: the map has no waypoint of that name). A
+    // object.attack_move_path, object.attack_move_path_ahead: the waypoint the path starts at (nullptr: the map has no waypoint of that name). A
     // waypoint lives as long as the map, longer than an order, which never waits into the next frame.
     const Waypoint* pathWaypoint = nullptr;
 };

@@ -349,7 +349,7 @@ namespace etg {
         // orders (END-SANDWORM-PLAN.md 6.3), then the player's side, difficulty and allies, then the attack-move orders
         // (END-CORRIDORS, C11), then fixed(n) of the decimal numbers and wait (END-SANDWORM-PLAN.md 5.5). Ids are stable
         // forever: append new entries, never reorder or remove after release (the FunctionId is the index).
-        constexpr std::array<FunctionEntry, 57> functionEntries{
+        constexpr std::array<FunctionEntry, 58> functionEntries{
             computedBy(
                 event("map.init", "Map", "Map initialization", "Map initialization", "Once, when the game starts."),
                 Builtin::mapInitialization),
@@ -812,6 +812,15 @@ namespace etg {
                                      waitParameters),
                               Builtin::waitSeconds),
                    waitHelp),
+            // Last, so the functions before it keep their indices (the bytecode of every program without it).
+            helped(action("object.attack_move_path_ahead",
+                          "Object",
+                          "Order an attack-move along a path, on ahead after a fight",
+                          "{0} attack-moves along the path from waypoint {1}, on ahead after a fight",
+                          "As the attack-move along a path, but after a fight the object goes on from the first "
+                          "waypoint it is not yet past instead of back to the one it was walking to.",
+                          attackMovePathParameters),
+                   objectAttackMovePathAheadHelp),
         };
 
         constexpr std::array<ValueType, 1> depositKeyValueTypes{ValueType::objectType};
