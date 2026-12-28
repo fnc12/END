@@ -185,6 +185,9 @@ steps:
       - follow=0; ./scripts/qa/maps/run-camera-follow-test-macos.sh "$${END_CI_ROOT}/app/GeneralsXZH.app" || follow=$$?
       # The start of a game obeys the map's slot rules: no starting objects, no start position, a wrong setup refused.
       - slots=0; ./scripts/qa/maps/run-map-slot-rules-start-test-macos.sh "$${END_CI_ROOT}/app/GeneralsXZH.app" build/editor-cli/end-editor-cli || slots=$$?
+      # A map's starting money per slot and its general's powers off: the slot's money (0 too), no general's points,
+      # nothing bought by the human or the computers, also after a save and a load; a map without them as always.
+      - money=0; ./scripts/qa/maps/run-map-start-money-general-powers-test-macos.sh "$${END_CI_ROOT}/app/GeneralsXZH.app" build/editor-cli/end-editor-cli || money=$$?
       # Map objects with contents: garrisons shoot from the first frames, refused lists, save and load.
       - contents=0; ./scripts/qa/maps/run-object-contents-test-macos.sh "$${END_CI_ROOT}/app/GeneralsXZH.app" build/editor-cli/end-editor-cli || contents=$$?
       # A game with a computer player goes on after a save and a load exactly as without them (the AI's groups,
@@ -215,7 +218,7 @@ steps:
       # wait(seconds) of the triggers: 1.5 s and 10 s resume at their frames, also after a save and a load while they
       # wait.
       - waits=0; ./scripts/qa/maps/run-end-trigger-wait-test-macos.sh "$${END_CI_ROOT}/app/GeneralsXZH.app" build/editor-cli/end-editor-cli || waits=$$?
-      - exit $$((shipyard + hormuz + bop + pripyat + order + picture + layer + follow + slots + contents + aisave + movesave + fightsave + observer + controller + victory + players + attackmove + guardsave + waits))
+      - exit $$((shipyard + hormuz + bop + pripyat + order + picture + layer + follow + slots + money + contents + aisave + movesave + fightsave + observer + controller + victory + players + attackmove + guardsave + waits))
     when:
       - event: [push, manual]
         status: [success, failure]

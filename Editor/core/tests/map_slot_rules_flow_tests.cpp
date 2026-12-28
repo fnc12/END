@@ -19,7 +19,8 @@
 // A map's slot rules through the C ABI as a client sends them, read back from the store like a client
 // (map_slot_rules, map_rules, map_slot_rules_check): one undo step per edit, a rule the map cannot
 // play kept while it is being made but refused by Save with the checker's words, saved into the .endmap
-// (map_slots, map_rules, format version 3) and opened again with them, the agent server's reader.
+// (map_slots, map_rules, format version 3; version 4 with a slot's starting money and the general's powers off) and
+// opened again with them, the agent server's reader.
 #include "agent/readers/store_map_reader.h"
 #include "end_editor/editor_core_c.h"
 #include "storage.h"
@@ -241,7 +242,8 @@ TEST_CASE("Map slot rules: saved into the .endmap, opened again and saved again 
                                                       false,
                                                       "1;2",
                                                       "1",
-                                                      "none"});
+                                                      "none",
+                                                      ""});
     CHECK(mapSlotRules->rules == std::vector<agent::MapRule>{{"victory", "triggers"}});
     CHECK(mapSlotRules->problem.empty());
 
@@ -265,4 +267,63 @@ TEST_CASE("Map slot rules: more slots that take a start position than the map ha
     CHECK(flow.refused("map.save\t" + argument(refusedSave)) ==
           "error: not saved, the slot rules cannot be played: map_slots: 2 slots take a start position, the map has 1");
     CHECK_FALSE(std::filesystem::exists(refusedSave));
+}
+
+TEST_CASE("Map slot rules: a slot's starting money and the general's powers off, saved as format version 4, opened "
+          "again, undone") {
+    SlotRulesFlow flow("end-editor-slot-rules-money", 2);
+    flow.sendHumanAndTwoMapComputers();
+    const auto revision = flow.reader->get<MapRow>(1).propertiesRevision;
+    flow.send("map.slots.set\t0\tstarting_money\t0");
+    flow.send("map.slots.set\t1\tstarting_money\t10000");
+    flow.send("map.rules.set\tgeneral_powers\toff");
+    CHECK(flow.reader->get<MapRow>(1).propertiesRevision > revision);
+    CHECK(flow.slots().at(0).startingMoney == "0");
+    CHECK(flow.slots().at(1).startingMoney == "10000");
+    CHECK(flow.slots().at(2).startingMoney.empty());
+    CHECK(flow.rules() == std::vector<end_map::MapRuleRow>{{"general_powers", "off"}, {"victory", "triggers"}});
+    CHECK(flow.problem().empty());
+
+    // Starting money that is not a number: kept, Save refuses it in the checker's words; undone.
+    flow.send("map.slots.set\t2\tstarting_money\tlots");
+    CHECK(flow.problem() == "map_slots: slot 2: starting_money: 'lots' is not a number from 0 to 2147483647");
+    const auto refusedSave = flow.saved / "refused.endmap";
+    CHECK(flow.refused("map.save\t" + argument(refusedSave)) ==
+          "error: not saved, the slot rules cannot be played: map_slots: slot 2: starting_money: 'lots' is not a "
+          "number from 0 to 2147483647");
+    CHECK_FALSE(std::filesystem::exists(refusedSave));
+    flow.send("map.undo");
+    CHECK(flow.slots().at(2).startingMoney.empty());
+    CHECK(flow.problem().empty());
+    // Refused when it is read: a rule value general_powers does not have.
+    CHECK(flow.refused("map.rules.set\tgeneral_powers\tsome") == "error:bad_argument");
+
+    const auto madeSlots = flow.slots();
+    const auto withMoney = flow.saved / "with-money.endmap";
+    flow.send("map.save\t" + argument(withMoney));
+    auto content = endMapContent(withMoney);
+    CHECK(content.mapInfo.formatVersion == end_map::FormatVersionRule::startingMoneyAndGeneralPowersVersion);
+    CHECK(content.mapSlots == madeSlots);
+    CHECK(content.mapRules == std::vector<end_map::MapRuleRow>{{"general_powers", "off"}, {"victory", "triggers"}});
+
+    // Opened again: the same rules; the agent server's reader gives the starting money.
+    flow.open(withMoney.string());
+    CHECK(flow.slots() == madeSlots);
+    CHECK(flow.rules() == std::vector<end_map::MapRuleRow>{{"general_powers", "off"}, {"victory", "triggers"}});
+    agent::StoreMapReader storeMapReader(*flow.reader);
+    const auto mapSlotRules = storeMapReader.mapSlotRules();
+    REQUIRE(mapSlotRules);
+    REQUIRE(mapSlotRules->slots.size() == 3);
+    CHECK(mapSlotRules->slots.at(1).startingMoney == "10000");
+    CHECK(mapSlotRules->rules == std::vector<agent::MapRule>{{"general_powers", "off"}, {"victory", "triggers"}});
+
+    // The general's powers on again and every slot the lobby's money: the map is saved as version 3.
+    flow.send("map.rules.set\tgeneral_powers\ton");
+    flow.send("map.slots.set\t0\tstarting_money\t");
+    flow.send("map.slots.set\t1\tstarting_money\t");
+    CHECK(flow.rules() == std::vector<end_map::MapRuleRow>{{"victory", "triggers"}});
+    const auto withoutMoney = flow.saved / "without-money.endmap";
+    flow.send("map.save\t" + argument(withoutMoney));
+    content = endMapContent(withoutMoney);
+    CHECK(content.mapInfo.formatVersion == end_map::FormatVersionRule::slotRulesVersion);
 }

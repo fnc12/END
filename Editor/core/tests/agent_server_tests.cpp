@@ -638,6 +638,8 @@ TEST_CASE("Agent server: a map's slot rules over loopback, made with commands an
                                "map.slots.set\t2\tstart_positions\t1;2",
                                "map.slots.set\t2\tteams\t2",
                                "map.slots.set\t2\tstarting_objects\tnone",
+                               "map.slots.set\t2\tstarting_money\t0",
+                               "map.rules.set\tgeneral_powers\toff",
                                "map.rules.set\tvictory\ttriggers"}) {
         client.request("POST", "/command", command);
         response = client.await(core);
@@ -650,8 +652,10 @@ TEST_CASE("Agent server: a map's slot rules over loopback, made with commands an
     CHECK(response.has(
         R"({"position":2,"controller":"map","controller_locked":true,)"
         R"("factions":"FactionAmerica;FactionChina;FactionGLA","faction_hidden":false,"difficulty":"hard",)"
-        R"("difficulty_locked":false,"start_positions":"1;2","teams":"2","starting_objects":"none"})"));
-    CHECK(response.has(R"("rules":[{"key":"victory","value":"triggers"}],"problem":""})"));
+        R"("difficulty_locked":false,"start_positions":"1;2","teams":"2","starting_objects":"none",)"
+        R"("starting_money":"0"})"));
+    CHECK(response.has(
+        R"("rules":[{"key":"general_powers","value":"off"},{"key":"victory","value":"triggers"}],"problem":""})"));
 
     // A rule the map cannot play: kept, and the answer says why.
     client.request("POST", "/command", "map.slots.set\t0\tcontroller\tcomputer");

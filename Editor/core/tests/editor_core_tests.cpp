@@ -172,6 +172,44 @@ TEST_CASE("makeStorage", "[sync_schema]") {
     CHECK(mapEditorRow->sideShown.empty());
 }
 
+// A unique scenario the per-function case does not cover: a store an editor wrote before map_slot_rules had
+// starting_money. sync_schema adds the column with its default ("", the lobby's money) and keeps the slot rows.
+TEST_CASE("makeStorage", "[sync_schema][starting_money]") {
+    TemporaryFolder temporaryFolder("old-slot-rules-store");
+    const auto path = (temporaryFolder.path() / "store.sqlite").string();
+    {
+        using namespace sqlite_orm;
+        auto oldStorage =
+            make_storage(path,
+                         make_table("map_slot_rules",
+                                    make_column("position", &end_map::MapSlotRow::position, primary_key()),
+                                    make_column("controller", &end_map::MapSlotRow::controller),
+                                    make_column("controller_locked", &end_map::MapSlotRow::controllerLocked),
+                                    make_column("factions", &end_map::MapSlotRow::factions),
+                                    make_column("faction_hidden", &end_map::MapSlotRow::factionHidden),
+                                    make_column("difficulty", &end_map::MapSlotRow::difficulty),
+                                    make_column("difficulty_locked", &end_map::MapSlotRow::difficultyLocked),
+                                    make_column("start_positions", &end_map::MapSlotRow::startPositions),
+                                    make_column("teams", &end_map::MapSlotRow::teams),
+                                    make_column("starting_objects", &end_map::MapSlotRow::startingObjects)));
+        oldStorage.sync_schema();
+        end_map::MapSlotRow mapSlotRow;
+        mapSlotRow.position = 0;
+        mapSlotRow.controller = "human";
+        mapSlotRow.startingObjects = "none";
+        oldStorage.replace(mapSlotRow);
+    }
+
+    auto storage = makeStorage(path);
+    const auto results = storage.sync_schema();
+    CHECK(results.at("map_slot_rules") == sqlite_orm::sync_schema_result::new_columns_added);
+    const auto mapSlotRow = storage.get_pointer<end_map::MapSlotRow>(0);
+    REQUIRE(mapSlotRow != nullptr);
+    CHECK(mapSlotRow->controller == "human");
+    CHECK(mapSlotRow->startingObjects == "none");
+    CHECK(mapSlotRow->startingMoney.empty());
+}
+
 TEST_CASE("EditorCore writes the store a client reads") {
     const TemporaryFolder temporaryFolder("core");
     const auto& folder = temporaryFolder.path();

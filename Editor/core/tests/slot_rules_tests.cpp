@@ -87,7 +87,8 @@ TEST_CASE("MapSlotColumnNames", "[name]") {
                                                 std::make_pair(MapSlotColumn::difficultyLocked, "difficulty_locked"),
                                                 std::make_pair(MapSlotColumn::startPositions, "start_positions"),
                                                 std::make_pair(MapSlotColumn::teams, "teams"),
-                                                std::make_pair(MapSlotColumn::startingObjects, "starting_objects"));
+                                                std::make_pair(MapSlotColumn::startingObjects, "starting_objects"),
+                                                std::make_pair(MapSlotColumn::startingMoney, "starting_money"));
     CHECK(mapSlotColumnNames.name(mapSlotColumn) == name);
     CHECK(mapSlotColumnNames.column(name) == mapSlotColumn);
 }
@@ -141,7 +142,12 @@ TEST_CASE("SlotRulesCommandParser", "[parse]") {
                      std::make_tuple("difficulty_locked", MapSlotColumn::difficultyLocked, "1"),
                      std::make_tuple("start_positions", MapSlotColumn::startPositions, "none"),
                      std::make_tuple("teams", MapSlotColumn::teams, "1;2"),
-                     std::make_tuple("starting_objects", MapSlotColumn::startingObjects, "none"));
+                     std::make_tuple("starting_objects", MapSlotColumn::startingObjects, "none"),
+                     std::make_tuple("starting_money", MapSlotColumn::startingMoney, "0"),
+                     std::make_tuple("starting_money", MapSlotColumn::startingMoney, "10000"),
+                     std::make_tuple("starting_money", MapSlotColumn::startingMoney, ""),
+                     // Any text, as a list's: the slot rules' check says what is wrong with it.
+                     std::make_tuple("starting_money", MapSlotColumn::startingMoney, "lots"));
         CHECK(parsed("map.slots.set", {"1", column, value}) ==
               std::variant<SlotRulesEdit, commands::Error>(SlotRulesEdit{SetMapSlot{1, mapSlotColumn, value}}));
     }
@@ -163,13 +169,21 @@ TEST_CASE("SlotRulesCommandParser", "[parse]") {
         CHECK(parsed("map.slots.clear", {}) ==
               std::variant<SlotRulesEdit, commands::Error>(SlotRulesEdit{ClearMapSlots{}}));
     }
-    SECTION("map.rules.set") {
+    SECTION("map.rules.set: victory") {
         const auto value = GENERATE(as<std::string>{}, "engine", "triggers");
         CHECK(parsed("map.rules.set", {"victory", value}) ==
               std::variant<SlotRulesEdit, commands::Error>(SlotRulesEdit{SetMapRule{"victory", value}}));
         CHECK(refusalCode("map.rules.set", {"victory"}) == "error:missing_argument");
         CHECK(refusalCode("map.rules.set", {"weather", "rain"}) == "error:bad_argument");
         CHECK(refusalCode("map.rules.set", {"victory", "points"}) == "error:bad_argument");
+    }
+    SECTION("map.rules.set: general_powers") {
+        const auto value = GENERATE(as<std::string>{}, "on", "off");
+        CHECK(parsed("map.rules.set", {"general_powers", value}) ==
+              std::variant<SlotRulesEdit, commands::Error>(SlotRulesEdit{SetMapRule{"general_powers", value}}));
+        CHECK(refusalCode("map.rules.set", {"general_powers"}) == "error:missing_argument");
+        const auto badValue = GENERATE(as<std::string>{}, "", "none", "engine", "1");
+        CHECK(refusalCode("map.rules.set", {"general_powers", badValue}) == "error:bad_argument");
     }
     SECTION("an unknown command of its names") {
         CHECK(refusalCode("map.slots.fly", {}) == "error:unknown_command");
@@ -228,6 +242,8 @@ TEST_CASE("SlotRulesEditor", "[run]") {
         CHECK(slotRulesEditor.run(SetMapSlot{1, MapSlotColumn::startPositions, "2"}, mapSlotRules).error.empty());
         CHECK(slotRulesEditor.run(SetMapSlot{1, MapSlotColumn::teams, "2"}, mapSlotRules).error.empty());
         CHECK(slotRulesEditor.run(SetMapSlot{1, MapSlotColumn::startingObjects, "none"}, mapSlotRules).error.empty());
+        CHECK(slotRulesEditor.run(SetMapSlot{1, MapSlotColumn::startingMoney, "0"}, mapSlotRules).done ==
+              "Slot 1: starting_money = 0");
         auto expected = twoOpenSlots();
         auto& slot = expected.mapSlots.at(1);
         slot.controller = "map";
@@ -239,7 +255,12 @@ TEST_CASE("SlotRulesEditor", "[run]") {
         slot.startPositions = "2";
         slot.teams = "2";
         slot.startingObjects = "none";
+        slot.startingMoney = "0";
         CHECK(mapSlotRules == expected);
+        // Back to the lobby's money.
+        CHECK(slotRulesEditor.run(SetMapSlot{1, MapSlotColumn::startingMoney, ""}, mapSlotRules).error.empty());
+        CHECK(mapSlotRules.mapSlots.at(1).startingMoney.empty());
+        CHECK_FALSE(slotRulesEditor.run(SetMapSlot{1, MapSlotColumn::startingMoney, ""}, mapSlotRules).error.empty());
     }
     SECTION("map.slots.set: a rule the checker refuses is kept, the next edit may make it right") {
         MapSlotRules mapSlotRules = twoOpenSlots();
@@ -276,6 +297,22 @@ TEST_CASE("SlotRulesEditor", "[run]") {
         CHECK(result.done == "Map rule: victory = engine");
         CHECK(mapSlotRules.mapRules.empty());
         CHECK(slotRulesEditor.run(SetMapRule{"victory", "engine"}, mapSlotRules).error == "victory is engine already");
+    }
+    SECTION("map.rules.set: general's powers off is a row, on no row (the default), in name order with victory") {
+        MapSlotRules mapSlotRules = humanAndTwoMapComputers();
+        CHECK(slotRulesEditor.run(SetMapRule{"general_powers", "on"}, mapSlotRules).error ==
+              "general_powers is on already");
+        auto result = slotRulesEditor.run(SetMapRule{"general_powers", "off"}, mapSlotRules);
+        CHECK(result.error.empty());
+        CHECK(result.done == "Map rule: general_powers = off");
+        CHECK(mapSlotRules.mapRules ==
+              std::vector<end_map::MapRuleRow>{{"general_powers", "off"}, {"victory", "triggers"}});
+        CHECK(slotRulesEditor.run(SetMapRule{"general_powers", "off"}, mapSlotRules).error ==
+              "general_powers is off already");
+        result = slotRulesEditor.run(SetMapRule{"general_powers", "on"}, mapSlotRules);
+        CHECK(result.error.empty());
+        CHECK(result.done == "Map rule: general_powers = on");
+        CHECK(mapSlotRules.mapRules == std::vector<end_map::MapRuleRow>{{"victory", "triggers"}});
     }
 }
 
@@ -316,6 +353,14 @@ TEST_CASE("SlotRulesCheck", "[problem]") {
         mapSlotRules.mapSlots.at(0).controller = "map";
         CHECK(slotRulesCheck.problem(mapSlotRules, 2) ==
               "map_slots: slot 0 is the host's, so a human must be able to take it");
+        auto badStartingMoney = twoOpenSlots();
+        badStartingMoney.mapSlots.at(1).startingMoney = "lots";
+        CHECK(slotRulesCheck.problem(badStartingMoney, 2) ==
+              "map_slots: slot 1: starting_money: 'lots' is not a number from 0 to 2147483647");
+        auto startingMoneyAndNoGeneralPowers = twoOpenSlots();
+        startingMoneyAndNoGeneralPowers.mapSlots.at(1).startingMoney = "0";
+        startingMoneyAndNoGeneralPowers.mapRules.push_back(end_map::MapRuleRow{"general_powers", "off"});
+        CHECK(slotRulesCheck.problem(startingMoneyAndNoGeneralPowers, 2).empty());
     }
     SECTION("rules the map cannot give: more start positions than it has") {
         CHECK(slotRulesCheck.problem(humanAndTwoMapComputers(), 1) ==

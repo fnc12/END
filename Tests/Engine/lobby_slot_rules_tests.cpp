@@ -758,6 +758,38 @@ TEST_CASE("LobbySlotRules", "[givesStartingObjects]") {
     REQUIRE(playerTemplateIndexesMock.calls.empty());
 }
 
+TEST_CASE("LobbySlotRules", "[findStartingMoney]") {
+    const PlayerTemplateIndexesMock playerTemplateIndexesMock = makePlayerTemplateIndexesMock();
+    std::vector<MapSlotRow> mapSlots = scriptedArmiesSlots();
+    mapSlots.at(0).startingMoney = "0";
+    mapSlots.at(1).startingMoney = "7000";
+    mapSlots.at(2).startingMoney = "2147483647";
+    const LobbySlotRules lobbySlotRules(mapSlots, playerTemplateIndexesMock);
+
+    SECTION("a slot with the map's starting money gets it, nothing too") {
+        REQUIRE(lobbySlotRules.findStartingMoney(0) == std::optional<UnsignedInt>(0));
+        REQUIRE(lobbySlotRules.findStartingMoney(1) == std::optional<UnsignedInt>(7000));
+        REQUIRE(lobbySlotRules.findStartingMoney(2) == std::optional<UnsignedInt>(2147483647));
+    }
+
+    SECTION("a slot without a number gets the lobby's") {
+        std::vector<MapSlotRow> lobbyMoneySlots = scriptedArmiesSlots();
+        lobbyMoneySlots.at(1).startingMoney = "lots";
+        const LobbySlotRules lobbyMoney(lobbyMoneySlots, playerTemplateIndexesMock);
+        const Int slotIndex = GENERATE(0, 1, 2);
+        REQUIRE(lobbyMoney.findStartingMoney(slotIndex) == std::nullopt);
+    }
+
+    SECTION("a slot after the map's and any slot of a map without rules get the lobby's, as always") {
+        REQUIRE(lobbySlotRules.findStartingMoney(5) == std::nullopt);
+        REQUIRE(lobbySlotRules.findStartingMoney(-1) == std::nullopt);
+        const std::vector<MapSlotRow> noMapSlots;
+        const LobbySlotRules noRules(noMapSlots, playerTemplateIndexesMock);
+        REQUIRE(noRules.findStartingMoney(0) == std::nullopt);
+    }
+    REQUIRE(playerTemplateIndexesMock.calls.empty());
+}
+
 TEST_CASE("LobbySlotRules", "[findSetupProblem]") {
     PlayerTemplateIndexesMock playerTemplateIndexesMock = makePlayerTemplateIndexesMock();
     LobbySlotsMock lobbySlotsMock = scriptedArmiesLobbySlotsMock();
