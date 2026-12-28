@@ -101,7 +101,7 @@ for name in EndTriggerWaits EndTriggerWaitsSaveLoad; do
     variable "${name}: the short wait went on after its line" "${log}" Short 2
     variable "${name}: so did the long one" "${log}" Long 2
     variable "${name}: after the clock of its frame" "${log}" SeenTicks 10
-    variable "${name}: 11 seconds of the clock" "${log}" Ticks 11
+    variable "${name}: 10 seconds of the clock (the last pass of a game of 330 frames is frame 329)" "${log}" Ticks 10
     check_count "${name}: no trigger failed" "${log}" "^TRIGGER_ERROR " 0
 done
 check "EndTriggerWaitsSaveLoad: saved and loaded at frame 200 while two runs wait, the same logic CRC after the load" \
