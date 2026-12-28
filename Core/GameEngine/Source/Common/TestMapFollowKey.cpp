@@ -68,8 +68,11 @@ void TestMapFollowKey::press(UnsignedInt frame) {
 void TestMapFollowKey::appendKey(Int keyState) const {
     // As the keyboard gives a key (Keyboard::createStreamMessages): the whole way of a pressed F, through the
     // window system, its binding (MetaEventTranslator) and the command bar's hotkeys (HotKeyTranslator).
-    GameMessage* keyMessage = TheMessageStream->appendMessage(keyState == KEY_STATE_DOWN ? GameMessage::MSG_RAW_KEY_DOWN
-                                                                                         : GameMessage::MSG_RAW_KEY_UP);
+    GameMessage::Type keyMessageType = GameMessage::MSG_RAW_KEY_UP;
+    if (keyState == KEY_STATE_DOWN) {
+        keyMessageType = GameMessage::MSG_RAW_KEY_DOWN;
+    }
+    GameMessage* keyMessage = TheMessageStream->appendMessage(keyMessageType);
     keyMessage->appendIntegerArgument(KEY_F);
     keyMessage->appendIntegerArgument(keyState);
 }
