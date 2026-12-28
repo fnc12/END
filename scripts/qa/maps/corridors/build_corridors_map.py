@@ -17,7 +17,8 @@ Everything the map holds is the map file's own (the owner's rule: a map carries 
 - the slot rules (the editor's map.slots.* and map.rules.set): slot 1 the human, locked, his faction America hidden
   (he plays Colonel Burton only), no start position, team 1 or 2, no starting objects; slots 2 and 3 computer players
   the map's triggers drive (controller map), locked, America, China or the GLA, difficulty medium by default, start 1
-  or 2, team 1 and team 2, no starting objects; victory by the triggers;
+  or 2, team 1 and team 2, no starting objects; every slot starts with no money (starting money 0: nobody builds or
+  buys, the waves and Burton are the triggers'); victory by the triggers, no general's powers (general_powers off);
 - the bases (one per start position, west and east, mirrored left to right): for each of America, China and the GLA a
   variant of the base drawn over the others (objectForSide), owned by the start position (teamStart<N>): the Command
   Center at the far edge and per corridor three tiers of towers (END-CORRIDORS-PLAN-ru.md 4.4), the garrisons of the
@@ -244,12 +245,13 @@ def slot_rules(agent):
     for _ in range(3):
         agent.command("map.slots.add")
     set_slot(0, "controller", "human", "controller_locked", "1", "factions", "FactionAmerica", "faction_hidden", "1",
-             "start_positions", "none", "teams", "1;2", "starting_objects", "none")
+             "start_positions", "none", "teams", "1;2", "starting_objects", "none", "starting_money", "0")
     for position in (1, 2):
         set_slot(position, "controller", "map", "controller_locked", "1", "factions",
                  "FactionAmerica;FactionChina;FactionGLA", "difficulty", "medium", "start_positions", "1;2", "teams",
-                 str(position), "starting_objects", "none")
+                 str(position), "starting_objects", "none", "starting_money", "0")
     agent.command("map.rules.set", "victory", "triggers")
+    agent.command("map.rules.set", "general_powers", "off")
     problem = agent.get("/map/slots")["slot_rules"]["problem"]
     if problem:
         raise SystemExit("slot rules: %s" % problem)
