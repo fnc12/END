@@ -196,6 +196,9 @@ steps:
       # A fight goes on after a save and a load exactly as without them (shots in flight, the pathfinder's zones and
       # the partition's shroud state are in the save).
       - fightsave=0; ./scripts/qa/maps/run-fight-save-load-test-macos.sh "$${END_CI_ROOT}/app/GeneralsXZH.app" build/editor-cli/end-editor-cli || fightsave=$$?
+      # Units in the guard machines (a guard order, a unit that retaliates) go on after a save and a load exactly as
+      # without them (the states' attacks and the guard mode are in the save).
+      - guardsave=0; ./scripts/qa/maps/run-guard-save-load-test-macos.sh "$${END_CI_ROOT}/app/GeneralsXZH.app" build/editor-cli/end-editor-cli || guardsave=$$?
       # -testMapFaction observer: the local seat observes, four AI players play the whole map.
       - observer=0; ./scripts/qa/maps/run-test-map-observer-test-macos.sh "$${END_CI_ROOT}/app/GeneralsXZH.app" || observer=$$?
       # A slot the map drives: a plain AIPlayer that builds and moves nothing for 5 minutes, its unit still fights.
@@ -212,7 +215,7 @@ steps:
       # wait(seconds) of the triggers: 1.5 s and 10 s resume at their frames, also after a save and a load while they
       # wait.
       - waits=0; ./scripts/qa/maps/run-end-trigger-wait-test-macos.sh "$${END_CI_ROOT}/app/GeneralsXZH.app" build/editor-cli/end-editor-cli || waits=$$?
-      - exit $$((shipyard + hormuz + bop + pripyat + order + picture + layer + follow + slots + contents + aisave + movesave + fightsave + observer + controller + victory + players + attackmove + waits))
+      - exit $$((shipyard + hormuz + bop + pripyat + order + picture + layer + follow + slots + contents + aisave + movesave + fightsave + observer + controller + victory + players + attackmove + guardsave + waits))
     when:
       - event: [push, manual]
         status: [success, failure]

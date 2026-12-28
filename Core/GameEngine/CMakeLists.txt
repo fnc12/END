@@ -171,6 +171,7 @@ set(GAMEENGINE_SRC
     Include/Common/TestMapFrameCrcReport.h
     Include/Common/TestMapGameStarter.h
     Include/Common/TestMapGameStateReport.h
+    Include/Common/TestMapGuardOrders.h
     Include/Common/TestMapKillOrders.h
     Include/Common/TestMapListParser.h
     Include/Common/TestMapLogicCrcSection.h
@@ -904,6 +905,7 @@ set(GAMEENGINE_SRC
     Source/Common/TestMapFrameCrcReport.cpp
     Source/Common/TestMapGameStarter.cpp
     Source/Common/TestMapGameStateReport.cpp
+    Source/Common/TestMapGuardOrders.cpp
     Source/Common/TestMapKillOrders.cpp
     Source/Common/TestMapListParser.cpp
     Source/Common/TestMapModelCameoReport.cpp
