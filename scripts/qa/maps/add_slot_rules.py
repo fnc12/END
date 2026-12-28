@@ -11,6 +11,7 @@ starting money (its 11th value, "" for the lobby's money) or the rules have gene
 header and in map_info, with the minimum END version of that format.
 """
 import json
+import os
 import shutil
 import sqlite3
 import sys
@@ -33,37 +34,54 @@ def format_version(rules):
     return SLOT_RULES_VERSION
 
 
+def add_slot_rules(source, target, rules):
+    """Writes source with the rules to target. The map is made beside target and moved there only when it is done, so
+    a failure leaves no half-made map at target (the LAN tests take a map file that is there as made)."""
+    version = format_version(rules)
+    if version == STARTING_MONEY_AND_GENERAL_POWERS_VERSION:
+        slots = [list(slot[:10]) + [slot[10] if len(slot) == 11 else ""] for slot in rules["slots"]]
+        slot_columns = SLOT_COLUMNS + ', "starting_money" TEXT NOT NULL'
+        slot_column_count = 11
+    else:
+        slots = [list(slot[:10]) for slot in rules["slots"]]
+        slot_columns = SLOT_COLUMNS
+        slot_column_count = 10
+    partial = target + ".partial"
+    shutil.copyfile(source, partial)
+    try:
+        connection = sqlite3.connect(partial)
+        try:
+            connection.executescript(f"""
+CREATE TABLE "map_slots" ({slot_columns});
+CREATE TABLE "map_rules" ("key" TEXT PRIMARY KEY NOT NULL, "value" TEXT NOT NULL);
+""")
+            # As many placeholders as the table has columns: SQLite prepares the statement even for no slots.
+            placeholders = ", ".join("?" * slot_column_count)
+            connection.executemany(f"INSERT INTO map_slots VALUES ({placeholders})", slots)
+            connection.executemany("INSERT INTO map_rules VALUES (?, ?)", rules["rules"])
+            columns = [row[1] for row in connection.execute("PRAGMA table_info(map_info)")]
+            if "minimum_end_version" not in columns:
+                connection.execute("ALTER TABLE map_info ADD COLUMN \"minimum_end_version\" TEXT NOT NULL DEFAULT ''")
+            connection.execute("UPDATE map_info SET format_version = ?, minimum_end_version = ?",
+                               (version, MINIMUM_END_VERSION))
+            connection.commit()
+            connection.execute(f"PRAGMA user_version = {version}")
+            connection.execute("VACUUM")
+        finally:
+            connection.close()
+        os.replace(partial, target)
+    finally:
+        if os.path.exists(partial):
+            os.remove(partial)
+
+
 def main():
     if len(sys.argv) != 4:
         sys.exit(__doc__)
     source, target, rules_file = sys.argv[1:]
     with open(rules_file, encoding="utf-8") as file:
         rules = json.load(file)
-    shutil.copyfile(source, target)
-    version = format_version(rules)
-    connection = sqlite3.connect(target)
-    if version == STARTING_MONEY_AND_GENERAL_POWERS_VERSION:
-        slots = [list(slot[:10]) + [slot[10] if len(slot) == 11 else ""] for slot in rules["slots"]]
-        slot_columns = SLOT_COLUMNS + ', "starting_money" TEXT NOT NULL'
-    else:
-        slots = [list(slot[:10]) for slot in rules["slots"]]
-        slot_columns = SLOT_COLUMNS
-    connection.executescript(f"""
-CREATE TABLE "map_slots" ({slot_columns});
-CREATE TABLE "map_rules" ("key" TEXT PRIMARY KEY NOT NULL, "value" TEXT NOT NULL);
-""")
-    placeholders = ", ".join("?" * len(slots[0])) if slots else "?"
-    connection.executemany(f"INSERT INTO map_slots VALUES ({placeholders})", slots)
-    connection.executemany("INSERT INTO map_rules VALUES (?, ?)", rules["rules"])
-    columns = [row[1] for row in connection.execute("PRAGMA table_info(map_info)")]
-    if "minimum_end_version" not in columns:
-        connection.execute("ALTER TABLE map_info ADD COLUMN \"minimum_end_version\" TEXT NOT NULL DEFAULT ''")
-    connection.execute("UPDATE map_info SET format_version = ?, minimum_end_version = ?",
-                       (version, MINIMUM_END_VERSION))
-    connection.commit()
-    connection.execute(f"PRAGMA user_version = {version}")
-    connection.execute("VACUUM")
-    connection.close()
+    add_slot_rules(source, target, rules)
 
 
 if __name__ == "__main__":
