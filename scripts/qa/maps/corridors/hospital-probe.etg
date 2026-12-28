@@ -1,0 +1,39 @@
+category "Probe"
+
+variable integer Seconds = 0
+variable integer HeroStealthedSeconds = 0
+variable integer KellStealthedSeconds = 0
+variable object Kell = no_object()
+
+trigger "Probe: the hospital's patients" category "Probe" {
+  // Test data for scripts/qa/maps/run-corridors-map-tests-macos.sh, added after the map's triggers in its test copy
+  // with hospital-probe.ini (Burton, the Ranger and the Humvee made at half health): next to the hospital of start 1 a
+  // Ranger and a Humvee of start 1's player (the hospital's own) and Burton (its ally, the map's Hero) wait to be
+  // healed; a Ranger of start 1's player at the middle corridor's spawn point stands out of the hospital's radius; a
+  // Jarmen Kell of the human (innate stealth, as Burton has in the game) stands still at start position 1.
+  events {
+    map.init()
+  }
+  actions {
+    object.create(object_type("AmericaInfantryRanger"), start_player(1), waypoint("HeroSpawn1"))
+    object.create(object_type("AmericaVehicleHumvee"), start_player(1), waypoint("HeroSpawn1"))
+    object.create(object_type("AmericaInfantryRanger"), start_player(1), waypoint("SpawnMiddle1"))
+    set Kell = object.create(object_type("GLAInfantryJarmenKell"), player(1), waypoint("Player_1_Start"))
+  }
+}
+
+trigger "Probe: stealth each second" category "Probe" {
+  // Whether Burton (made visible by the map) and Jarmen Kell (the game's own innate stealth) are stealthed.
+  events {
+    time.every(1)
+  }
+  actions {
+    set Seconds = Seconds + 1
+    if object.test_status(Hero, object_status("STEALTHED")) {
+      set HeroStealthedSeconds = HeroStealthedSeconds + 1
+    }
+    if object.test_status(Kell, object_status("STEALTHED")) {
+      set KellStealthedSeconds = KellStealthedSeconds + 1
+    }
+  }
+}

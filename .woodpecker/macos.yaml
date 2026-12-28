@@ -215,10 +215,14 @@ steps:
       # wait(seconds) of the triggers: 1.5 s and 10 s resume at their frames, also after a save and a load while they
       # wait.
       - waits=0; ./scripts/qa/maps/run-end-trigger-wait-test-macos.sh "$${END_CI_ROOT}/app/GeneralsXZH.app" build/editor-cli/end-editor-cli || waits=$$?
+      # The map Corridors (three corridors, waves, towers, Burton): waves leave and meet, a tower falls, Burton dies and
+      # is back in 10 s, the hospital heals, a Command Center ends the game for its alliance, a save and a load in the
+      # middle, the replay.
+      - corridors=0; ./scripts/qa/maps/run-corridors-map-tests-macos.sh "$${END_CI_ROOT}/app/GeneralsXZH.app" build/editor-cli/end-editor-cli || corridors=$$?
       # A reskinned unit (a Technical's second chassis) keeps its weapons after a save and a load: its veterancy later
       # changes nothing of them.
       - reskinsave=0; ./scripts/qa/maps/run-reskin-save-load-test-macos.sh "$${END_CI_ROOT}/app/GeneralsXZH.app" build/editor-cli/end-editor-cli || reskinsave=$$?
-      - exit $$((shipyard + hormuz + bop + pripyat + order + picture + layer + follow + slots + contents + aisave + movesave + fightsave + observer + controller + victory + players + attackmove + guardsave + waits + reskinsave))
+      - exit $$((shipyard + hormuz + bop + pripyat + order + picture + layer + follow + slots + contents + aisave + movesave + fightsave + observer + controller + victory + players + attackmove + guardsave + waits + corridors + reskinsave))
     when:
       - event: [push, manual]
         status: [success, failure]

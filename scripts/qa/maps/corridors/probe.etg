@@ -1,0 +1,23 @@
+category "Probe"
+
+variable integer Seconds = 0
+variable integer HeroSeconds = 0
+variable integer HeroStealthedSeconds = 0
+
+trigger "Probe: Burton each second" category "Probe" {
+  // Test data for scripts/qa/maps/run-corridors-map-tests-macos.sh, added after the map's triggers in its test copy:
+  // it only reads. Each second: whether the human's Burton (the map's Hero) is there, and whether he is stealthed
+  // (the map makes him visible: never).
+  events {
+    time.every(1)
+  }
+  actions {
+    set Seconds = Seconds + 1
+    if object.position(Hero) != no_position() {
+      set HeroSeconds = HeroSeconds + 1
+    }
+    if object.test_status(Hero, object_status("STEALTHED")) {
+      set HeroStealthedSeconds = HeroStealthedSeconds + 1
+    }
+  }
+}
