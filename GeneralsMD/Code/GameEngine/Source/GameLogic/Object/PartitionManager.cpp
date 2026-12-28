@@ -1471,7 +1471,7 @@ Int PartitionData::getControllingPlayerIndex() const {
 }
 
 //-----------------------------------------------------------------------------
-// END @bugfix fnc12 04/12/2026 What a loaded object needs to stand in the partition exactly as in the saved
+// What a loaded object needs to stand in the partition exactly as in the saved
 // game: the cell its center was in at its last cell update (a move to another cell looks and shrouds anew), whether
 // it waits for a cell update and a collision check, and the cells it touches in the order of its COI array (its
 // collisions are checked in that order). On load the COIs are filled but not yet in their cells' lists.
@@ -4469,6 +4469,7 @@ void PartitionManager::crc(Xfer* xfer) {
 	* 1: Initial version
 	* 2: m_pendingUndoShroudReveals stores Unlooks waiting to happen.
 	* 3: GeneralsX: the objects' touched cells, the order of the objects in each cell, the dirty list
+	* 4: whether the partition updated since the map was reset (the objects' shroud status is known)
 	*/
 // ------------------------------------------------------------------------------------------------
 void PartitionManager::xfer(Xfer* xfer) {
@@ -4477,7 +4478,7 @@ void PartitionManager::xfer(Xfer* xfer) {
 #if RETAIL_COMPATIBLE_XFER_SAVE
     XferVersion currentVersion = 2;
 #else
-    XferVersion currentVersion = 3;
+    XferVersion currentVersion = 4;
 #endif
     XferVersion version = currentVersion;
     xfer->xferVersion(&version, currentVersion);
@@ -4565,10 +4566,22 @@ void PartitionManager::xfer(Xfer* xfer) {
     if (version >= 3) {
         xferTouchedCells(*xfer);
     }
+
+    // An object's shroud status is unknown (shrouded to every check, so to the search for a target of a unit with
+    // the fog rule) until the partition updated once since the map was reset. A load set it to not updated, and in the
+    // frame after the load the units looked for targets before the partition's update and found none: an idle unit
+    // attacked a moment later than in the saved game. The statuses themselves come again from the saved cells.
+    if (version >= 4) {
+        Bool updatedSinceLastReset = m_updatedSinceLastReset;
+        xfer->xferBool(&updatedSinceLastReset);
+        if (xfer->getXferMode() == XFER_LOAD) {
+            m_updatedSinceLastReset = updatedSinceLastReset;
+        }
+    }
 }
 
 // ------------------------------------------------------------------------------------------------
-// END @bugfix fnc12 04/12/2026 The partition state of the objects (CHUNK_Partition comes after the objects
+// The partition state of the objects (CHUNK_Partition comes after the objects
 // were loaded). Without it a load put every object back into the partition anew: all of them were dirty, the update
 // right after the load checked collisions the saved game never checked (bouncing debris moved), and the objects in a
 // cell and the cells of an object came in another order, so the loaded game went on differently. With it the update

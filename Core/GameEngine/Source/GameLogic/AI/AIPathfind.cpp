@@ -7877,12 +7877,13 @@ void Pathfinder::crc(Xfer* xfer) {
 	* 1: Initial version (nothing saved)
 	* 2: the queue of path requests
 	* 3: the cells units hold (their goals and positions), the frame the zones are calculated next
+	* 4: the zones (each cell's, each layer's, the zone tables and blocks)
 	*/
 //-----------------------------------------------------------------------------
 void Pathfinder::xfer(Xfer* xfer) {
 
     // version
-    XferVersion currentVersion = 3;
+    XferVersion currentVersion = 4;
     XferVersion version = currentVersion;
     xfer->xferVersion(&version, currentVersion);
 
@@ -7894,6 +7895,43 @@ void Pathfinder::xfer(Xfer* xfer) {
         m_zoneManager.xferCalculationFrame(*xfer);
     } else if (xfer->getXferMode() == XFER_LOAD) {
         this->unitCellsFromSave.reset();
+    }
+    // After the objects (GameLogic::xfer), so the zones their structures changed on the load are the saved ones.
+    if (version >= 4) {
+        this->xferZones(*xfer);
+    }
+}
+
+//-----------------------------------------------------------------------------
+void Pathfinder::xferZones(Xfer& xfer) {
+    m_zoneManager.xferZones(xfer);
+    IRegion2D extent = m_extent;
+    xfer.xferInt(&extent.lo.x);
+    xfer.xferInt(&extent.lo.y);
+    xfer.xferInt(&extent.hi.x);
+    xfer.xferInt(&extent.hi.y);
+    if (extent.lo.x != m_extent.lo.x || extent.lo.y != m_extent.lo.y || extent.hi.x != m_extent.hi.x ||
+        extent.hi.y != m_extent.hi.y || (m_map == nullptr && extent.hi.x >= extent.lo.x)) {
+        throw XFER_INVALID_PARAMETERS;
+    }
+    if (m_map != nullptr) {
+        for (Int cellX = m_extent.lo.x; cellX <= m_extent.hi.x; ++cellX) {
+            for (Int cellY = m_extent.lo.y; cellY <= m_extent.hi.y; ++cellY) {
+                PathfindCell& cell = m_map[cellX][cellY];
+                zoneStorageType zone = cell.getZone();
+                xfer.xferUnsignedShort(&zone);
+                cell.setZone(zone);
+            }
+        }
+    }
+    for (Int layerIndex = LAYER_GROUND; layerIndex <= LAYER_LAST; ++layerIndex) {
+        PathfindLayer& layer = m_layers[layerIndex];
+        Int zone = layer.getZone();
+        xfer.xferInt(&zone);
+        if (xfer.getXferMode() == XFER_LOAD) {
+            layer.setZone(zone);
+            layer.applyZone();
+        }
     }
 }
 

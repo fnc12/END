@@ -691,6 +691,7 @@ class Pathfinder : PathfindServicesInterface, public Snapshot {
 
     /// Pathfinder::xfer version 3: every cell a unit holds, the ground first, then each layer in use, by x then y.
     void xferUnitCells(Xfer& xfer);
+    void xferZones(Xfer& xfer);
 
     /// Takes every unit off every cell and puts back the loaded save's marks (loadPostProcess).
     void restoreUnitCellsFromSave();

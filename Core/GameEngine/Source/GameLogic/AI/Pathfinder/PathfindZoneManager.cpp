@@ -140,6 +140,46 @@ UnsignedInt PathfindZoneManager::getNextCalculationFrame() const {
     return m_nextFrameToCalculateZones;
 }
 
+// The zones come from the calculation at the start of the map, or the last one, and the structures placed or
+// removed since change them only in part (updateZonesForModify): the cells under a new structure take a neighbour's
+// zone and the tables stay. A load placed every structure on a map calculated anew, so its zones (their numbers, a
+// structure's cells) were not those of the saved game, and the path searches looked at other cells.
+void PathfindZoneManager::xferZones(Xfer& xfer) {
+    xfer.xferUnsignedShort(&m_maxZone);
+    xfer.xferUnsignedShort(&m_zonesAllocated);
+    bool hasTables = m_groundCliffZones != nullptr;
+    xfer.xferBool(&hasTables);
+    if (xfer.getXferMode() == XFER_LOAD) {
+        const UnsignedShort zonesAllocated = m_zonesAllocated;
+        freeZones();
+        m_zonesAllocated = zonesAllocated;
+        if (hasTables) {
+            m_groundCliffZones = MSGNEW("PathfindZoneInfo") zoneStorageType[m_zonesAllocated];
+            m_groundWaterZones = MSGNEW("PathfindZoneInfo") zoneStorageType[m_zonesAllocated];
+            m_groundRubbleZones = MSGNEW("PathfindZoneInfo") zoneStorageType[m_zonesAllocated];
+            m_terrainZones = MSGNEW("PathfindZoneInfo") zoneStorageType[m_zonesAllocated];
+            m_crusherZones = MSGNEW("PathfindZoneInfo") zoneStorageType[m_zonesAllocated];
+            m_hierarchicalZones = MSGNEW("PathfindZoneInfo") zoneStorageType[m_zonesAllocated];
+        }
+    }
+    if (hasTables) {
+        ZoneBlock::xferZoneTable(xfer, m_groundCliffZones, m_zonesAllocated);
+        ZoneBlock::xferZoneTable(xfer, m_groundWaterZones, m_zonesAllocated);
+        ZoneBlock::xferZoneTable(xfer, m_groundRubbleZones, m_zonesAllocated);
+        ZoneBlock::xferZoneTable(xfer, m_terrainZones, m_zonesAllocated);
+        ZoneBlock::xferZoneTable(xfer, m_crusherZones, m_zonesAllocated);
+        ZoneBlock::xferZoneTable(xfer, m_hierarchicalZones, m_zonesAllocated);
+    }
+    ICoord2D blockExtent = m_zoneBlockExtent;
+    xfer.xferICoord2D(&blockExtent);
+    if (blockExtent.x != m_zoneBlockExtent.x || blockExtent.y != m_zoneBlockExtent.y) {
+        throw XFER_INVALID_PARAMETERS;
+    }
+    for (Int blockIndex = 0; blockIndex < m_zoneBlockExtent.x * m_zoneBlockExtent.y; ++blockIndex) {
+        m_blockOfZoneBlocks[blockIndex].xfer(xfer);
+    }
+}
+
 void PathfindZoneManager::markZonesDirty()  ///< Called when the zones need to be recalculated.
 {
 #if RTS_GENERALS && RETAIL_COMPATIBLE_PATHFINDING

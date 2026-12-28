@@ -61,6 +61,9 @@ class PathfindZoneManager {
     /// The frame the zones are calculated next back as the saved game had it (Pathfinder::loadPostProcess).
     void restoreCalculationFrameFromSave();
     UnsignedInt getNextCalculationFrame() const;
+    /// The zone tables and blocks as the last calculation and the changes since left them, for a save
+    /// (Pathfinder::xfer version 4, with the cells' zones).
+    void xferZones(Xfer& xfer);
     void updateZonesForModify(
         PathfindCell** map,
         PathfindLayer layers[],
