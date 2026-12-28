@@ -6,9 +6,9 @@
 // toward zero, % has the sign of the dividend; a zero divisor and INT32_MIN / -1 (or % -1) are
 // errors. The checker folds constants with it; the VM will run it. distance of two positions is an exact
 // integer square root: no floats, the same on every platform. Fixed numbers (Q16.16 cells, fixed_point.h) follow
-// the same trap rules: + - as integers, * the 64-bit product shifted right by 16, / the dividend shifted left by 16
-// over the divisor; a result outside the cell is overflow, a zero divisor an error. A wait's frames are its fixed
-// seconds times 30 rounded up, exact in 64 bits.
+// the same trap rules: + - as integers, * and / give the exact product and quotient rounded to the nearest cell, ties
+// to even (as C rounds a double result), with 64-bit integers only; a result outside the cell is overflow, a zero
+// divisor an error. A wait's frames are its fixed seconds times 30 rounded up, exact in 64 bits.
 
 #include "arithmetic_result.h"
 #include "binary_operator.h"
@@ -65,11 +65,11 @@ namespace etg {
         }
 
         // A fixed-number operator (add, subtract, multiply, divide) on two Q16.16 cells: + and - add and subtract
-        // the cells; * is the 64-bit product shifted right by 16, an arithmetic shift, so it rounds toward minus
-        // infinity (0.0001 * 0.5 is 0.0000457..., -0.0001 * 0.5 is -0.0000610...: one step down); / is the dividend
-        // times 2^16 over the divisor in 64 bits, truncated toward zero (1.0 / 3.0 is 0.3333 and a bit, -1.0 / 3.0 its
-        // negative). A result outside the cell is overflow, a zero divisor divisionByZero; the other operators
-        // (%, the wrapping ones, comparisons, and/or) give 0.
+        // the cells; * and / take the exact product and quotient and round it to the nearest cell, a result exactly
+        // halfway to the even one, as C rounds a double result (1 step * 0.5 is 0, 3 steps * 0.5 is 2, -1 step * 0.5
+        // is 0; 2.0 / 3.0 is 0.6667 and a bit, -2.0 / 3.0 its negative). Integers only, in 64 bits. A result outside
+        // the cell (after the rounding) is overflow, a zero divisor divisionByZero; the other operators (%, the
+        // wrapping ones, comparisons, and/or) give 0.
         constexpr ArithmeticResult
         applyFixed(BinaryOperator binaryOperator, std::int32_t leftValue, std::int32_t rightValue) const {
             const auto wideLeft = static_cast<std::int64_t>(leftValue);
@@ -80,12 +80,12 @@ namespace etg {
                 case BinaryOperator::subtract:
                     return checked(wideLeft - wideRight);
                 case BinaryOperator::multiply:
-                    return checked((wideLeft * wideRight) >> fixedFractionBits);  // arithmetic since C++20
+                    return checked(roundedProduct(wideLeft * wideRight));
                 case BinaryOperator::divide:
                     if (rightValue == 0) {
                         return ArithmeticResult{0, ArithmeticError::divisionByZero};
                     }
-                    return checked(wideLeft * fixedOne / wideRight);
+                    return checked(roundedQuotient(wideLeft * fixedOne, wideRight));
                 default:
                     return ArithmeticResult{0, std::nullopt};
             }
@@ -142,6 +142,35 @@ namespace etg {
         }
 
       private:
+        // A product of two cells (2^32 times the exact value) as the nearest cell, ties to even. The arithmetic shift
+        // (defined since C++20) is the floor; the low 16 bits are the remainder above it, 0 .. 65535 also for a
+        // negative product, so one rule rounds both signs.
+        constexpr std::int64_t roundedProduct(std::int64_t product) const {
+            const std::int64_t floorCell = product >> fixedFractionBits;
+            const std::int64_t remainder = product & (fixedOne - 1);
+            const std::int64_t half = fixedOne / 2;
+            if (remainder > half || (remainder == half && (floorCell & 1) != 0)) {
+                return floorCell + 1;
+            }
+            return floorCell;
+        }
+
+        // dividend / divisor (divisor not 0) rounded to the nearest integer, ties to even: the magnitudes are divided,
+        // rounded and given the quotient's sign, so a negative result rounds like its positive mirror. The dividend
+        // is a cell times 2^16 (at most 2^47 in magnitude), the divisor a cell: no step overflows.
+        constexpr std::int64_t roundedQuotient(std::int64_t dividend, std::int64_t divisor) const {
+            const std::int64_t dividendMagnitude = dividend < 0 ? -dividend : dividend;
+            const std::int64_t divisorMagnitude = divisor < 0 ? -divisor : divisor;
+            std::int64_t quotientMagnitude = dividendMagnitude / divisorMagnitude;
+            const std::int64_t twiceRemainder = (dividendMagnitude % divisorMagnitude) * 2;
+            if (twiceRemainder > divisorMagnitude ||
+                (twiceRemainder == divisorMagnitude && (quotientMagnitude & 1) != 0)) {
+                ++quotientMagnitude;
+            }
+            const bool negative = (dividend < 0) != (divisor < 0);
+            return negative ? -quotientMagnitude : quotientMagnitude;
+        }
+
         // The largest root whose square is at most the value, digit by digit in base 4: integers only.
         constexpr std::int32_t integerSquareRoot(std::uint64_t value) const {
             std::uint64_t remainder = value;

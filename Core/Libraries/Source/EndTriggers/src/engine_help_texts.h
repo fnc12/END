@@ -348,7 +348,8 @@ namespace etg {
         "A decimal number: 1.5, 0.25, -2.0. Written with a point and at most 4 digits after it, from -32768.0 to "
         "32767.9999. Inside it is a whole number of 1/65536 steps (fixed point, Q16.16), never a floating point "
         "number, so every computer of a game gets the very same value. + - * / and the comparisons work on two "
-        "fixed numbers; * rounds down to the step below, / toward zero; a result outside the range or a division "
+        "fixed numbers; * and / round to the nearest step (exactly halfway: to the even one); a result outside the "
+        "range or a division "
         "by zero stops the trigger with an error, as for integers. An integer written as a number where a fixed "
         "number is expected is one (F * 2 is F * 2.0); an integer value becomes one only with fixed(n).";
 

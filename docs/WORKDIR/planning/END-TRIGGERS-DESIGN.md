@@ -1318,7 +1318,7 @@ events, 9.10) are not part of the pass: their triggers run at the moment the eng
 | Constants | constant expressions are folded by the checker; one that would fail at run time is a compile error (5.4). |
 | `min`, `max`, `clamp` | cannot overflow. |
 | Comparison, boolean | exact; `and` / `or` short-circuit, left to right. |
-| Fixed point (later, when a map needs fractions) | type `fixed`, Q16.16 in `int32`; multiply in `int64` then arithmetic shift (defined in C++20); the same trap and wrap rules. |
+| Fixed point (later, when a map needs fractions) | type `fixed`, Q16.16 in `int32`; multiply and divide in `int64`, rounded to the nearest, ties to even (like C's `double`); the same trap and wrap rules. |
 | Values read from the engine that are `Real` (a distance, health) | converted by one fixed rule (scale, then truncate toward zero) inside the function implementation. The logic floats themselves are already identical across platforms (that is what the replay CI checks, under `ScopedFPUGuard`, `GameLogic.cpp:3997`); the VM never computes in float. |
 | Evaluation order | arguments left to right, then the call; a condition list stops at the first false one. |
 
