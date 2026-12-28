@@ -70,7 +70,7 @@
 #include "GameLogic/AI.h"  ///< For AI debug (yes, I'm cheating for now)
 #include "GameLogic/AIPathfind.h"  ///< For AI debug (yes, I'm cheating for now)
 #include "GameLogic/ExperienceTracker.h"
-#include "GameLogic/FPUControl.h"  ///< GeneralsX @bugfix costin-alupului 20/07/2026 setFPMode() so screen->world pick math runs under the engine's expected FP mode
+#include "GameLogic/FPUControl.h"  ///< setFPMode() so screen->world pick math runs under the engine's expected FP mode
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/Module/BodyModule.h"
@@ -110,13 +110,13 @@ static const Real DRAWABLE_OVERSCAN = 75.0f;  ///< 3D world coords of how much t
 
 constexpr const Real NearZ = MAP_XY_FACTOR;  ///< Set the near to MAP_XY_FACTOR. Improves z buffer resolution.
 
-// GeneralsX @feature ClaudeCode 22/11/2026 Hor+ widescreen: views wider than this aspect ratio keep the
+// Hor+ widescreen: views wider than this aspect ratio keep the
 // vertical field of view of the reference aspect ratio and widen the horizontal field of view instead.
 constexpr const Real HorPlusReferenceAspectRatio = 16.0f / 9.0f;
 constexpr const Real DefaultHorizontalFOVDegrees = 50.0f;  ///< Default W3D horizontal fov for a full-screen view.
 
 //-------------------------------------------------------------------------------------------------
-// GeneralsX @feature ClaudeCode 22/11/2026 Hor+ layout for a display of the given aspect ratio.
+// Hor+ layout for a display of the given aspect ratio.
 // Up to the limit of TheGlobalData->m_ultrawideMaxHorizontalFOV the extra width is covered purely by
 // a wider horizontal fov. Past that limit the fov stops growing and the remaining aspect ratio is
 // covered by raising the camera, which keeps the vertical ground coverage of the reference aspect.
@@ -263,7 +263,7 @@ void W3DView::setHeight(Int height) {
 }
 
 //-------------------------------------------------------------------------------------------------
-// GeneralsX @feature ClaudeCode 22/11/2026 See View::setFramingHeight.
+// See View::setFramingHeight.
 //-------------------------------------------------------------------------------------------------
 void W3DView::setFramingHeight(Int height) {
     View::setFramingHeight(height);
@@ -308,7 +308,7 @@ Real W3DView::getDefaultHorizontalFOV() const {
 /** Rebuilds the 3D camera view plane from a base horizontal field of view and the view size.
 	Picking, frustum culling, the radar view box and the camera area constraints all read the
 	camera view plane, so this is the single place that decides the projection. */
-// GeneralsX @feature ClaudeCode 22/11/2026 Hor+ widescreen. Up to the reference aspect ratio the
+// Hor+ widescreen. Up to the reference aspect ratio the
 // base horizontal fov is used as is. Wider views keep the vertical fov of the reference aspect
 // ratio and extend the view sideways instead of narrowing it vertically, up to the configured
 // horizontal fov limit. With Hor+ switched off this reproduces the previous fixed horizontal fov.
@@ -331,7 +331,7 @@ void W3DView::updateViewPlane(Real baseHorizontalFOV) {
         tan(baseHorizontalFOV * 0.5f) * calcHorPlusLayout(displayAspectRatio, baseHorizontalFOV).widening;
     const Real halfHeight = halfWidth / viewAspectRatio;
 
-    // GeneralsX @feature ClaudeCode 22/11/2026 The camera frames the scene for the framing height. Rows of the view below
+    // The camera frames the scene for the framing height. Rows of the view below
     // that keep the same scale and extend the view plane downwards (an off-centre projection), so the
     // world shows beside and behind the centred control bar without shifting what the camera centres on.
     // Picking, culling and the radar view box read this view plane, so they cover the extra rows as well.
@@ -651,7 +651,7 @@ Real W3DView::calcCameraAreaOffset(Real maxEdgeZ) {
 
     // Pick at the center
     screen.x = 0.5f * getWidth() + m_originX;
-    // GeneralsX @feature ClaudeCode 22/11/2026 Measure within the framed part of the view so rows drawn below it
+    // Measure within the framed part of the view so rows drawn below it
     // (behind the control bar) do not tighten the constraints.
     const Int framingHeight = getFramingHeight();
     screen.y = 0.5f * framingHeight + m_originY;
@@ -716,7 +716,7 @@ Bool W3DView::isWithinCameraHeightConstraints() const {
 	assumed in absolute values relative to full display resolution.*/
 //-------------------------------------------------------------------------------------------------
 void W3DView::getPickRay(const ICoord2D* screen, Vector3* rayStart, Vector3* rayEnd) {
-    // GeneralsX @bugfix costin-alupului 20/07/2026 The projection/unproject math below relies on the
+    // The projection/unproject math below relies on the
     // engine's FP mode (the same mode GameLogic::update() re-asserts each frame for its fast
     // float->int conversions). On macOS/ARM this can otherwise be left in an unexpected state, making
     // picks resolve to the wrong world position. Re-assert it here so every caller of getPickRay()
@@ -811,7 +811,7 @@ void W3DView::updateCameraTransform() {
 }
 
 //-------------------------------------------------------------------------------------------------
-// END @refactor fnc12 27/11/2026 The camera position of updateCameraTransform, kept above the
+// The camera position of updateCameraTransform, kept above the
 // terrain; split out so the pinch anchoring (zoomAt) builds the very same camera.
 //-------------------------------------------------------------------------------------------------
 void W3DView::buildClippedCameraPosition(Vector3& sourcePos, Vector3& targetPos) {
@@ -2111,7 +2111,7 @@ void W3DView::scrollBy(const Coord2D* delta) {
 }
 
 //-------------------------------------------------------------------------------------------------
-// END @feature fnc12 27/11/2026 Trackpad pan: scroll by a delta already in WORLD units (the
+// Trackpad pan: scroll by a delta already in WORLD units (the
 // caller measured it on the terrain under the cursor), otherwise the same as scrollBy above.
 //-------------------------------------------------------------------------------------------------
 void W3DView::scrollByWorld(const Coord2D* worldDelta) {
@@ -2127,7 +2127,7 @@ void W3DView::scrollByWorld(const Coord2D* worldDelta) {
 }
 
 //-------------------------------------------------------------------------------------------------
-// END @feature fnc12 27/11/2026 Trackpad pinch: point the 3D camera at the current camera
+// Trackpad pinch: point the 3D camera at the current camera
 // state right away, only for picking (screenToTerrain, getPickRay). Unlike updateCameraTransform it
 // leaves the camera shaker clock, the terrain, the clip planes and the radar alone; the next
 // update() rebuilds the camera fully (m_recalcCamera). Same shaker angles as the last frame.
@@ -2150,7 +2150,7 @@ void W3DView::setPickCameraTransform() {
 }
 
 //-------------------------------------------------------------------------------------------------
-// END @feature fnc12 27/11/2026 Trackpad pinch zoom anchored at the cursor: the terrain point
+// Trackpad pinch zoom anchored at the cursor: the terrain point
 // under the anchor pixel stays under it, like maps in every Mac app. See TrackpadGesture.h.
 //
 // A user zoom only sets the desired height; update() then eases the real zoom (m_zoom) towards it
@@ -2314,7 +2314,7 @@ void W3DView::setCameraHeightAboveGroundLimitsToDefault(Real heightScale) {
     Real currentAspectRatio = (Real)TheTacticalView->getWidth() / (Real)TheTacticalView->getHeight();
     Real aspectRatioScale = 0.0f;
 
-    // GeneralsX @feature ClaudeCode 22/11/2026 Hor+ widescreen: beyond the reference aspect ratio the
+    // Hor+ widescreen: beyond the reference aspect ratio the
     // extra width is covered by the wider horizontal fov (see updateViewPlane), so the camera height
     // stays at the value of the reference aspect ratio. Only the width that the horizontal fov limit
     // leaves uncovered still raises the camera.
@@ -2592,7 +2592,7 @@ Drawable* W3DView::pickDrawable(const ICoord2D* screen, Bool forceAttack, PickTy
     Vector3 rayStart, rayEnd;
     getPickRay(screen, &rayStart, &rayEnd);
 
-    // END @refactor fnc12 06/12/2026 No abbreviation: lineSegment.
+    // No abbreviation: lineSegment.
     LineSegClass lineSegment;
     lineSegment.Set(rayStart, rayEnd);
 
@@ -2620,14 +2620,14 @@ Drawable* W3DView::pickDrawable(const ICoord2D* screen, Bool forceAttack, PickTy
         draw = drawInfo->m_drawable;
     }
 
-    // END @feature fnc12 06/12/2026 No model hit: a selectable structure whose geometry the ray passes through
+    // No model hit: a selectable structure whose geometry the ray passes through
     // (StructureGeometryPick: a building with translucent walls, the tech shipyard's hangar).
     if (draw == nullptr && (pickType & PICK_TYPE_SELECTABLE)) {
         const StructureGeometryPick structureGeometryPick(rayStart, rayEnd);
         draw = structureGeometryPick.nearest();
     }
 
-    // GeneralsX @feature Mr. Meeseeks 16/10/2026 Allow picking airborne units by clicking their tactical ground indicator ring.
+    // Allow picking airborne units by clicking their tactical ground indicator ring.
     if (draw == nullptr && TheGlobalData && TheGlobalData->isAirUnitGroundIndicator() && TheGameClient != nullptr) {
         Coord3D terrainPos;
         if (screenToTerrain(screen, &terrainPos)) {
@@ -2635,7 +2635,7 @@ Drawable* W3DView::pickDrawable(const ICoord2D* screen, Bool forceAttack, PickTy
             Drawable* bestAirDraw = nullptr;
 
             for (Drawable* cand = TheGameClient->getDrawableList(); cand; cand = cand->getNextDrawable()) {
-                // GeneralsX @bugfix Mr. Meeseeks 08/11/2026 Allow tactical picking for friendly stealthed aircraft; only suppress if fully invisible or hidden
+                // Allow tactical picking for friendly stealthed aircraft; only suppress if fully invisible or hidden
                 if (!cand->isKindOf(KINDOF_AIRCRAFT) || cand->getStealthLook() == STEALTHLOOK_INVISIBLE ||
                     cand->isDrawableEffectivelyHidden() || cand->getFullyObscuredByShroud()) {
                     continue;
@@ -2656,7 +2656,7 @@ Drawable* W3DView::pickDrawable(const ICoord2D* screen, Bool forceAttack, PickTy
                     continue;
                 }
 
-                // GeneralsX @tweak felipebraz 16/10/2026 Filter out unselectable and GUI-ignored aircraft
+                // Filter out unselectable and GUI-ignored aircraft
                 if (!cand->isKindOf(KINDOF_SELECTABLE) || cand->isKindOf(KINDOF_IGNORED_IN_GUI)) {
                     continue;
                 }
@@ -3864,7 +3864,7 @@ bool W3DView::getDesiredTerrainDrawSize(ICoord2D& dimensions) const {
 }
 
 //-------------------------------------------------------------------------------------------------
-// GeneralsX @bugfix ClaudeCode 22/11/2026 The normal terrain draw size is a fixed square that was
+// The normal terrain draw size is a fixed square that was
 // tuned for a 4:3 view at the default camera height. Wide views and high cameras see more ground
 // than that, which left untextured black areas with floating objects near the screen edges.
 // This projects the four view corners onto the lowest terrain height and returns the draw size,
@@ -3945,7 +3945,7 @@ void W3DView::updateTerrain() {
     ICoord2D drawSize;
 
     if (getDesiredTerrainDrawSize(drawSize)) {
-        // GeneralsX @bugfix fbraz3 15/10/2026 Guard terrainScale against non-finite values before casting
+        // Guard terrainScale against non-finite values before casting
         Real terrainScale = TheGlobalData->m_terrainDrawDistanceScale;
         if (!isFinite(terrainScale) || terrainScale < 1.0f) {
             terrainScale = 1.0f;
@@ -3958,7 +3958,7 @@ void W3DView::updateTerrain() {
             drawSize.y = static_cast<Int>(drawSize.y * terrainScale);
         }
 
-        // GeneralsX @bugfix ClaudeCode 22/11/2026 Enlarge the draw size to cover the visible ground on
+        // Enlarge the draw size to cover the visible ground on
         // wide views and high cameras. setTerrainDrawSize() bounds it by the map extent.
         ICoord2D footprintSize;
         if (getViewFootprintTerrainDrawSize(footprintSize)) {

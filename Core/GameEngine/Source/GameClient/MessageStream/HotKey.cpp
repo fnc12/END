@@ -69,9 +69,9 @@
 //-----------------------------------------------------------------------------
 GameMessageDisposition HotKeyTranslator::translateGameMessage(const GameMessage* msg) {
     GameMessageDisposition disp = KEEP_MESSAGE;
-    GameMessage::Type t = msg->getType();
+    const GameMessage::Type messageType = msg->getType();
 
-    if (t == GameMessage::MSG_RAW_KEY_UP) {
+    if (messageType == GameMessage::MSG_RAW_KEY_UP) {
 
         //char key = msg->getArgument(0)->integer;
         Int keyState = msg->getArgument(1)->integer;
