@@ -310,6 +310,11 @@ class Pathfinder : PathfindServicesInterface, public Snapshot {
 
     Locomotor* chooseBestLocomotorForPosition(PathfindLayerEnum layer, LocomotorSet* locomotorSet, const Coord3D* pos);
 
+    /// The unit's footprint in cells: its radius, and whether it is centred in a cell (an odd width). No object: 0, centred.
+    void getRadiusAndCenter(const Object* obj, Int& iRadius, Bool& center);
+    /// Whether the unit (may be null) may occupy info's cell; info tells the allies and enemies holding its footprint.
+    Bool checkForMovement(const Object* obj, TCheckMovementInfo& info);
+
     Bool isViewBlockedByObstacle(
         const Object* obj,
         const Object*
@@ -456,11 +461,9 @@ class Pathfinder : PathfindServicesInterface, public Snapshot {
                           PathfindLayerEnum layer,
                           Coord3D* dest,
                           Bool startingInObstacle);
-    void getRadiusAndCenter(const Object* obj, Int& iRadius, Bool& center);
     void adjustCoordToCell(Int cellX, Int cellY, Bool centerInCell, Coord3D& pos, PathfindLayerEnum layer);
     Bool
     checkDestination(const Object* obj, Int cellX, Int cellY, PathfindLayerEnum layer, Int iRadius, Bool centerInCell);
-    Bool checkForMovement(const Object* obj, TCheckMovementInfo& info);
     /// checkForMovement inside a path search's loop: a repeated question gets the answer kept in movementCheckCache.
     Bool checkForMovementInSearch(const Object* obj, TCheckMovementInfo& info);
 
@@ -529,36 +532,12 @@ class Pathfinder : PathfindServicesInterface, public Snapshot {
                               CellAlongLineProc proc,
                               void* userData);
 
-    static Int linePassableCallback(Pathfinder* pathfinder,
-                                    PathfindCell* from,
-                                    PathfindCell* to,
-                                    Int to_x,
-                                    Int to_y,
-                                    void* userData);
-    static Int groundPathPassableCallback(Pathfinder* pathfinder,
-                                          PathfindCell* from,
-                                          PathfindCell* to,
-                                          Int to_x,
-                                          Int to_y,
-                                          void* userData);
-    static Int lineBlockedByObstacleCallback(Pathfinder* pathfinder,
-                                             PathfindCell* from,
-                                             PathfindCell* to,
-                                             Int to_x,
-                                             Int to_y,
-                                             void* userData);
     static Int tightenPathCallback(Pathfinder* pathfinder,
                                    PathfindCell* from,
                                    PathfindCell* to,
                                    Int to_x,
                                    Int to_y,
                                    void* userData);
-    static Int attackBlockedByObstacleCallback(Pathfinder* pathfinder,
-                                               PathfindCell* from,
-                                               PathfindCell* to,
-                                               Int to_x,
-                                               Int to_y,
-                                               void* userData);
     static Int examineCellsCallback(Pathfinder* pathfinder,
                                     PathfindCell* from,
                                     PathfindCell* to,
@@ -584,13 +563,6 @@ class Pathfinder : PathfindServicesInterface, public Snapshot {
                                              Int to_x,
                                              Int to_y,
                                              void* userData);
-
-    static Int segmentIntersectsBuildingCallback(Pathfinder* pathfinder,
-                                                 PathfindCell* from,
-                                                 PathfindCell* to,
-                                                 Int to_x,
-                                                 Int to_y,
-                                                 void* userData);
 
     void classifyMap();  ///< Classify all cells in grid as obstacles, etc
     void classifyObjectFootprint(Object* obj, Bool insert); /** Classify the cells under the given object

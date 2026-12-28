@@ -679,6 +679,7 @@ set(GAMEENGINE_SRC
      Include/GameLogic/Pathfinder/FootprintCellCounts.h
      Include/GameLogic/Pathfinder/LineWalkCellCache.h
      Include/GameLogic/Pathfinder/LineWalkCellKey.h
+     Include/GameLogic/Pathfinder/LineOfSightQueries.h
      Include/GameLogic/Pathfinder/MovementCheckCache.h
      Include/GameLogic/Pathfinder/MovementCheckCacheEntry.h
      Include/GameLogic/Pathfinder/OpenListCostBucket.h
@@ -1206,6 +1207,7 @@ set(GAMEENGINE_SRC
 #    Source/GameLogic/AI/AITNGuard.cpp
     Source/GameLogic/AI/Pathfinder/FootprintCellCounts.cpp
     Source/GameLogic/AI/Pathfinder/LineWalkCellCache.cpp
+    Source/GameLogic/AI/Pathfinder/LineOfSightQueries.cpp
     Source/GameLogic/AI/Pathfinder/MovementCheckCache.cpp
     Source/GameLogic/AI/Pathfinder/OpenListCostIndex.cpp
     Source/GameLogic/AI/Pathfinder/Path.cpp
