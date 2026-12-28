@@ -138,9 +138,9 @@ class TAiData : public Snapshot {
     void addFactionBuildList(AISideBuildList* buildList);
 
     // --------------- inherited from Snapshot interface --------------
-    virtual void crc(Xfer* xfer) override;
-    virtual void xfer(Xfer* xfer) override;
-    virtual void loadPostProcess() override;
+    void crc(Xfer* xfer) override;
+    void xfer(Xfer* xfer) override;
+    void loadPostProcess() override;
 
     Real m_structureSeconds;  // Try to build a structure every N seconds.
     Real m_teamSeconds;  // Try to build a team every N seconds.
@@ -240,11 +240,11 @@ class TAiData : public Snapshot {
 class AI : public SubsystemInterface, public Snapshot {
   public:
     AI();
-    virtual ~AI() override;
+    ~AI() override;
 
-    virtual void init() override;  ///< initialize AI to default values
-    virtual void reset() override;  ///< reset the AI system to prepare for a new map
-    virtual void update() override;  ///< do one frame of AI computation
+    void init() override;  ///< initialize AI to default values
+    void reset() override;  ///< reset the AI system to prepare for a new map
+    void update() override;  ///< do one frame of AI computation
 
     Pathfinder* pathfinder() {
         return m_pathfinder;
@@ -268,9 +268,9 @@ class AI : public SubsystemInterface, public Snapshot {
     Object* findClosestAlly(const Object* me, Real range, UnsignedInt qualifiers);
 
     // --------------- inherited from Snapshot interface --------------
-    virtual void crc(Xfer* xfer) override;
-    virtual void xfer(Xfer* xfer) override;
-    virtual void loadPostProcess() override;
+    void crc(Xfer* xfer) override;
+    void xfer(Xfer* xfer) override;
+    void loadPostProcess() override;
 
     // AI Groups -----------------------------------------------------------------------------------------------
     AIGroupPtr createGroup();  ///< instantiate a new AI Group
@@ -425,6 +425,7 @@ enum AICommandType CPP_11( : Int)  // Stored in save file, do not reorder/renumb
         AICMD_EVACUATE_INSTANTLY,
         AICMD_EXIT_INSTANTLY,
         AICMD_GUARD_RETALIATE,
+        AICMD_ATTACKFOLLOW_WAYPOINT_PATH_AS_GROUP,  // as AICMD_ATTACKFOLLOW_WAYPOINT_PATH, keeping the offset in the unit's AIGroup
     };
 
 struct AICommandParms {
@@ -616,6 +617,15 @@ class AICommandInterface {
 
     void aiAttackFollowWaypointPath(const Waypoint* way, Int maxShotsToFire, CommandSourceType cmdSource) {
         AICommandParms parms(AICMD_ATTACKFOLLOW_WAYPOINT_PATH, cmdSource);
+        parms.m_waypoint = way;
+        parms.m_intValue = maxShotsToFire;
+        aiDoCommand(&parms);
+    }
+
+    // Attack-follow the path as the unit's AIGroup: it keeps its offset from the group's centre at every waypoint
+    // (AI_ATTACKFOLLOW_WAYPOINT_PATH_AS_GROUP). Put every unit of the group into it before ordering the first.
+    void aiAttackFollowWaypointPathAsGroup(const Waypoint* way, Int maxShotsToFire, CommandSourceType cmdSource) {
+        AICommandParms parms(AICMD_ATTACKFOLLOW_WAYPOINT_PATH_AS_GROUP, cmdSource);
         parms.m_waypoint = way;
         parms.m_intValue = maxShotsToFire;
         aiDoCommand(&parms);
@@ -851,9 +861,9 @@ class AIGroup : public MemoryPoolObject, public Snapshot {
 
   public:
     // --------------- inherited from Snapshot interface --------------
-    virtual void crc(Xfer* xfer) override;
-    virtual void xfer(Xfer* xfer) override;
-    virtual void loadPostProcess() override;
+    void crc(Xfer* xfer) override;
+    void xfer(Xfer* xfer) override;
+    void loadPostProcess() override;
 
 #if !RETAIL_COMPATIBLE_AIGROUP
     void Add_Ref() const {

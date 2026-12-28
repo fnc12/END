@@ -12,7 +12,8 @@
 # the stealth check). The human plays slot 1 (Colonel Burton only), the map's triggers drive the two computer players
 # (-testMapAI 2, starts 1 and 2, teams 1 and 2).
 #
-#   1. Waves (probe, America on hard against the GLA on easy, 6000 frames): the map starts with its triggers and the
+#   1. Waves (probe, America on hard against the GLA on easy, 10500 frames: the waves walk as groups at their slowest
+#      unit's speed, so the first tower falls near frame 9100, on dev before the groups near 4400): the map starts with its triggers and the
 #      bases' garrisons, Burton enters at the hospital of his team, the towers need no power, every 30 s a wave leaves
 #      each base into each corridor (America 3 Rangers + 1 Missile Defender, the GLA 4 Rebels + 1 RPG Trooper; hard one
 #      infantry more, easy one less; every 3rd wave a Humvee / a Technical; the units of a wave created at one point
@@ -24,6 +25,9 @@
 #   2. Save and load in the middle (the waves at frame 3000): the load gives the saved CRC, every later frame's CRC and
 #      every object's CRC up to frame 3600 are those without the load, and the game ends with the same CRC, objects and
 #      trigger variables.
+#   2b. Save and load while the first waves walk along their corridors as groups (frame 1050, 1500 frames): the load
+#      gives the saved CRC, every later frame's CRC and every object's CRC up to frame 1350 are those without the load,
+#      the game ends the same, and the wave still walks side by side after the load.
 #   3. Burton dies and is back (probe, China against the GLA, Burton with the GLA, killed at frames 300 and 1200): a new
 #      Burton (a new object, so no veterancy) stands at his team's hospital 10 s (300 frames) later, and the human is
 #      not defeated while Burton is dead. A save at frame 450, in the 10 s wait, changes nothing of it.
@@ -118,16 +122,17 @@ EAST_SPAWN_X=2550
 WAVE_SPACING=7  # the radius of a Ranger or a Missile Defender (a Rebel's is 10): units closer stand on each other
 
 # 1. Waves.
+WAVES_FRAMES=10500
 SCIENCE=SCIENCE_PaladinTank  # a general's power the human's America could buy at rank 1 on a map with them
 PURCHASE_FRAME=60
 wavesRun() {  # log name, more game arguments
-    play "$1" "${WORK}/probe" 6000 'FactionAmerica;FactionGLA' 1 -testMapAIDifficulty 'hard;easy' \
+    play "$1" "${WORK}/probe" "${WAVES_FRAMES}" 'FactionAmerica;FactionGLA' 1 -testMapAIDifficulty 'hard;easy' \
         -testMapListObjects "${WAVE_LIST}" -testMapPurchaseScience "${SCIENCE},${PURCHASE_FRAME}" "${@:2}"
 }
 wavesRun Waves -testMapTrackObjects 30 -testMapCrcLog 3001-3600
 cp "${WORK}/home-Waves/user/Replays/"*.rep "${LOG_DIR}/waves.rep" 2>/dev/null
 log="${LOG_DIR}/Waves.log"
-started Waves 6000
+started Waves "${WAVES_FRAMES}"
 check "Waves: America on team 1 (start 1), the GLA on team 2 (start 2), the human on team 1" \
     "$([[ "$(line "${log}" '^TEST_MAP slot index=0 .* controller=human .* team=1 ')" == 0 && \
         "$(line "${log}" '^TEST_MAP slot index=1 .* faction=FactionAmerica controller=computer difficulty=hard .* team=1 ')" == 0 && \
@@ -142,9 +147,9 @@ check "Waves: every player starts with no money at rank 1 without a general's po
 check "Waves: the human cannot buy a general's power (the map's general's powers are off)" \
     "$(line "${log}" "^TEST_MAP purchase_science frame=${PURCHASE_FRAME} science=${SCIENCE} points=0 capable=no$")"
 generals="$(grep -a -c -E '^TEST_MAP general index=[0-9]+ ' "${log}")"
-check "Waves: after 6000 frames of fighting nobody has a general's point, a rank above 1 or a power (${generals} players)" \
+check "Waves: after ${WAVES_FRAMES} frames of fighting nobody has a general's point, a rank above 1 or a power (${generals} players)" \
     "$([[ "${generals}" -ge 3 && "$(grep -a -c -E '^TEST_MAP general index=[0-9]+ rank=1 general_points=0 powers=-$' "${log}")" == "${generals}" ]]; echo $?)"
-check "Waves: six waves in 200 s (WaveNumber $(variable "${log}" WaveNumber))" "$([[ "$(variable "${log}" WaveNumber)" == 6 ]]; echo $?)"
+check "Waves: a wave every 30 s, eleven in 350 s (WaveNumber $(variable "${log}" WaveNumber))" "$([[ "$(variable "${log}" WaveNumber)" == 11 ]]; echo $?)"
 for corridor in Top Middle Bottom; do
     y="$(corridorY "${corridor}")"
     rangers="$(count near "${log}" 930 AmericaInfantryRanger "${WEST_SPAWN_X}" "${y}" 60)"
@@ -176,7 +181,7 @@ check "Waves: a tower falls (${tower:-none})" "$([[ -n "${tower}" ]]; echo $?)"
 check "Waves: Burton is on the map all the time and never stealthed (seconds $(variable "${log}" Seconds), on the map $(variable "${log}" HeroSeconds), stealthed $(variable "${log}" HeroStealthedSeconds))" \
     "$([[ "$(variable "${log}" Seconds)" -gt 0 && "$(variable "${log}" HeroSeconds)" == "$(variable "${log}" Seconds)" && \
         "$(variable "${log}" HeroStealthedSeconds)" == 0 ]]; echo $?)"
-check "Waves: a draw after 6000 frames (both Command Centers stand)" "$(line "${log}" '^TEST_MAP result draw frame=6000$')"
+check "Waves: a draw after ${WAVES_FRAMES} frames (both Command Centers stand)" "$(line "${log}" "^TEST_MAP result draw frame=${WAVES_FRAMES}\$")"
 if [[ -f "${LOG_DIR}/waves.rep" ]]; then
     game Waves Replay -replay "${LOG_DIR}/waves.rep"
     compares="$(grep -a -c "REPLAY_CRC_COMPARE" "${LOG_DIR}/Replay.log")"
@@ -209,6 +214,24 @@ check "WavesSaved: every frame's CRC (all parts) and every object's CRC to frame
     "$([[ -n "$(crcLines Waves 3000)" && -z "${difference}" ]]; echo $?)"
 check "WavesSaved: the game ends as without the load (CRC, every unit's CRC and position, the trigger variables)" \
     "$([[ -n "$(ending Waves)" && "$(ending Waves)" == "$(ending WavesSaved)" ]]; echo $?)"
+
+# 2b. Save and load while the first waves walk as groups (frame 1050: 5 s after they left, before they meet).
+walkRun() {  # log name, more game arguments
+    play "$1" "${WORK}/probe" 1500 'FactionAmerica;FactionGLA' 1 -testMapAIDifficulty 'hard;easy' \
+        -testMapListObjects "${WAVE_LIST}" -testMapTrackObjects 30 -testMapCrcLog 1051-1350 "${@:2}"
+}
+walkRun WavesWalk
+walkRun WavesWalkSaved -testMapSaveFrame 1050
+check "WavesWalkSaved: saved and loaded at frame 1050, the waves walking, with the saved CRC" \
+    "$(line "${LOG_DIR}/WavesWalkSaved.log" '^TEST_MAP save_load frame=1050 loaded_frame=1050 crc_before=([0-9A-F]{8}) crc_after=\1 ')"
+difference="$(diff <(crcLines WavesWalk 1050) <(crcLines WavesWalkSaved 1050) | grep -a -m1 -E '^[<>]' | cut -c1-160)"
+check "WavesWalkSaved: every frame's CRC (all parts) and every object's CRC to frame 1350 are those without the load${difference:+ (first difference: ${difference})}" \
+    "$([[ -n "$(crcLines WavesWalk 1050)" && -z "${difference}" ]]; echo $?)"
+check "WavesWalkSaved: the game ends as without the load (CRC, every unit's CRC and position, the trigger variables)" \
+    "$([[ -n "$(ending WavesWalk)" && "$(ending WavesWalk)" == "$(ending WavesWalkSaved)" ]]; echo $?)"
+read -r apart frame size <<<"$(count spread "${LOG_DIR}/WavesWalkSaved.log" "${AMERICA_WAVE}" "${WEST_SPAWN_X}" "$(corridorY Middle)" 60 900 1350)"
+check "WavesWalkSaved: after the load the Middle America wave still walks side by side (${size:-0} units, closest ${apart:-none} at frame ${frame:-none})" \
+    "$([[ "${size}" -ge 4 ]] && python3 -I -c "import sys; sys.exit(0 if float('${apart}') >= ${WAVE_SPACING} else 1)"; echo $?)"
 
 # 3. Burton dies and is back.
 heroRun() {  # log name, more game arguments

@@ -206,9 +206,9 @@ public:
 
 
   AIUpdateModuleData();
-	virtual ~AIUpdateModuleData() override;
+	~AIUpdateModuleData() override;
 
-	virtual Bool isAiModuleData() const override { return true; }
+	Bool isAiModuleData() const override { return true; }
 
 	const LocomotorTemplateVector* findLocomotorTemplateVector(LocomotorSetType t) const;
 	static void buildFieldParse(MultiIniFieldParse& p);
@@ -261,6 +261,8 @@ protected:
 	virtual void privateAttackPosition( const Coord3D *pos, Int maxShotsToFire, CommandSourceType cmdSource );						///< attack given spot
 	virtual void privateAttackMoveToPosition( const Coord3D *pos, Int maxShotsToFire, CommandSourceType cmdSource );			///< attack move to the given location
 	virtual void privateAttackFollowWaypointPath( const Waypoint *way, Int maxShotsToFire, Bool asTeam, CommandSourceType cmdSource );			///< attack move along the following waypoint path, potentially as a team
+	void privateAttackFollowWaypointPathAsGroup( const Waypoint *way, Int maxShotsToFire, CommandSourceType cmdSource );	///< attack move along the waypoint path as the unit's AIGroup
+	void startAttackFollowWaypointPath( const Waypoint *way, Int maxShotsToFire, StateID attackFollowStateID, CommandSourceType cmdSource );	///< the attack-follow states' common start
 	virtual void privateHunt( CommandSourceType cmdSource );														///< begin "seek and destroy"
 	virtual void privateRepair( Object *obj, CommandSourceType cmdSource );						///< repair the given object
 #ifdef ALLOW_SURRENDER
@@ -302,10 +304,10 @@ public:
 	AIUpdateInterface( Thing *thing, const ModuleData* moduleData );
 	// virtual destructor prototype provided by memory pool declaration
 
-	virtual AIUpdateInterface* getAIUpdateInterface() override { return this; }
+	AIUpdateInterface* getAIUpdateInterface() override { return this; }
 
 	// Disabled conditions to process (AI will still process held status)
-	virtual DisabledMaskType getDisabledTypesToProcess() const override { return MAKE_DISABLED_MASK( DISABLED_HELD ); }
+	DisabledMaskType getDisabledTypesToProcess() const override { return MAKE_DISABLED_MASK( DISABLED_HELD ); }
 
 	// Some very specific, complex behaviors are used by more than one AIUpdate.  Here are their interfaces.
 	virtual DozerAIInterface* getDozerAIInterface() {return nullptr;}
@@ -353,10 +355,10 @@ public:
 	//Definition of busy -- when explicitly in the busy state. Moving or attacking is not considered busy!
 	virtual Bool isBusy() const;
 
-	virtual void onObjectCreated() override;
+	void onObjectCreated() override;
 	virtual void doQuickExit( std::vector<Coord3D>* path );			///< get out of this Object
 
-	virtual void aiDoCommand(const AICommandParms* parms) override;
+	void aiDoCommand(const AICommandParms* parms) override;
 
 	virtual const Coord3D *getGuardLocation() const { return &m_locationToGuard;	}
 	virtual ObjectID getGuardObject() const { return m_objectToGuard; }
@@ -527,7 +529,7 @@ public:
 	Bool hasHigherPathPriority(AIUpdateInterface *otherAI) const;
 	void setFinalPosition(const Coord3D *pos) { m_finalPosition = *pos; m_doFinalPosition = false;}
 
-	virtual UpdateSleepTime update() override;	///< update this object's AI
+	UpdateSleepTime update() override;	///< update this object's AI
 
 	/// if we are attacking "fromID", stop that and attack "toID" instead
 	void transferAttack(ObjectID fromID, ObjectID toID);
@@ -607,7 +609,7 @@ protected:
 		interesting oscillations can occur in some situations, with friction being applied
 		either before or after the locomotive force, making for huge stuttery messes. (srj)
 	*/
-	virtual SleepyUpdatePhase getUpdatePhase() const override { return PHASE_INITIAL; }
+	SleepyUpdatePhase getUpdatePhase() const override { return PHASE_INITIAL; }
 
 	void setGoalPositionClipped(const Coord3D* in, CommandSourceType cmdSource);
 
@@ -620,7 +622,7 @@ protected:
 	Bool needToRotate(); ///< Returns true if we are not pointing in the right direction for movement.
 	Real calculateMaxBlockedSpeed(Object *other) const;
 
-	virtual UpdateSleepTime doLocomotor();	// virtual so subclasses can override
+	UpdateSleepTime doLocomotor();	// virtual so subclasses can override
 	void chooseGoodLocomotorFromCurrentSet();
 
 	void setLastCommandSource( CommandSourceType source );
