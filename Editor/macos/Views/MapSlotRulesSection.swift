@@ -24,6 +24,10 @@ struct MapSlotRulesSection: View {
     @Environment(EditorModel.self) private var editor
 
     private var slotRules: MapSlotRulesData { editor.mapProperties.slotRules }
+    // The slot rows' own height: the list is as tall as its rows (scrolled only past maximumListHeight), and the sheet
+    // gives it that before the strings' list, so no row is hidden under the header.
+    @State private var rowsHeight: CGFloat = 0
+    private let maximumListHeight: CGFloat = 300
 
     private func help(_ term: String) -> String { editor.editorTerms[term]?.help ?? "" }
 
@@ -63,8 +67,10 @@ struct MapSlotRulesSection: View {
                             Divider()
                         }
                     }
+                    .onGeometryChange(for: CGFloat.self) { geometry in geometry.size.height } action: { rowsHeight = $0 }
                 }
-                .frame(minHeight: 80, maxHeight: 240)
+                .frame(height: min(max(rowsHeight, 80), maximumListHeight))
+                .layoutPriority(1)
             }
             if !slotRules.problem.isEmpty {
                 Text(slotRules.problem).font(.caption).foregroundStyle(.red)
