@@ -28,14 +28,13 @@
 namespace end_editor {
 
     // Runs one edit of a map's slot rules (map.slots.*, map.rules.*) on them. It refuses only what cannot be done (a
-    // slot the map does not have, a ninth slot, a value the slot has already, the template on a map without two
-    // start positions); rules the game cannot play yet are kept, because one edit changes one column and the next
-    // may make them right. SlotRulesCheck says what is wrong with them, Save refuses them.
+    // slot the map does not have, a ninth slot, a value the slot has already); rules the game cannot play yet are
+    // kept, because one edit changes one column and the next may make them right. SlotRulesCheck says what is wrong
+    // with them, Save refuses them.
     class SlotRulesEditor {
       public:
-        // `mapStartPositions`: how many the map has (the template needs two). Done: `mapSlotRules` changed.
-        SlotRulesEditResult
-        run(const SlotRulesEdit& slotRulesEdit, MapSlotRules& mapSlotRules, int mapStartPositions) const;
+        // Done: `mapSlotRules` changed.
+        SlotRulesEditResult run(const SlotRulesEdit& slotRulesEdit, MapSlotRules& mapSlotRules) const;
 
       private:
         SlotRulesEditResult add(MapSlotRules& mapSlotRules) const;
@@ -45,10 +44,6 @@ namespace end_editor {
         SlotRulesEditResult set(const SetMapSlot& setMapSlot, MapSlotRules& mapSlotRules) const;
 
         SlotRulesEditResult clear(MapSlotRules& mapSlotRules) const;
-
-        SlotRulesEditResult applyTemplate(const ApplySlotTemplate& applySlotTemplate,
-                                          MapSlotRules& mapSlotRules,
-                                          int mapStartPositions) const;
 
         SlotRulesEditResult setRule(const SetMapRule& setMapRule, MapSlotRules& mapSlotRules) const;
 

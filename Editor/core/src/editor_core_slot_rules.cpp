@@ -41,7 +41,7 @@ namespace end_editor {
         auto before = this->layer.state();
         auto mapSlotRules = before.mapSlotRules;
         const SlotRulesEditor slotRulesEditor;
-        const auto result = slotRulesEditor.run(edit, mapSlotRules, this->openMapStartPositions());
+        const auto result = slotRulesEditor.run(edit, mapSlotRules);
         const bool refused = !result.error.empty();
         std::string message = result.done;
         if (refused) {

@@ -23,15 +23,15 @@ using EndEditor.Core;
 namespace EndEditor.Views;
 
 /// The Slots section of the Map Properties dialog: the map's slot rules (map_slot_rules), its victory rule
-/// (map_rules), the template of armies on triggers and one human, and what is wrong with them
-/// (map_slot_rules_check). The core decides everything (map.slots.*, map.rules.set; one undo step each); Save refuses
-/// rules the game cannot play (the same as macos/Views/MapSlotRulesSection.swift).
+/// (map_rules) and what is wrong with them (map_slot_rules_check). The core decides everything (map.slots.*,
+/// map.rules.set; one undo step each); Save refuses rules the game cannot play (the same as
+/// macos/Views/MapSlotRulesSection.swift).
 public sealed class MapSlotRulesSection : StackPanel
 {
     private readonly EditorModel editor;
     private readonly StackPanel header, slots;
     private readonly TextBlock problem;
-    private readonly Button add, template, clear;
+    private readonly Button add, clear;
 
     public MapSlotRulesSection(EditorModel editor)
     {
@@ -45,12 +45,8 @@ public sealed class MapSlotRulesSection : StackPanel
         problem.TextWrapping = TextWrapping.Wrap;
         Children.Add(problem);
         add = Ui.Button("Add Slot", () => editor.Send("map.slots.add"), "properties.slots.add");
-        template = Ui.Button("Armies on Triggers + One Human", () => editor.Send(CommandText.Of("map.slots.template", "trigger_armies")),
-                             "properties.slots.template")
-            .Tip("Slot 0 a human without a start position, slots 1 and 2 computer armies the map's triggers drive, one per " +
-                 "team; victory by the triggers. Needs two start positions");
         clear = Ui.Button("Clear", () => editor.Send("map.slots.clear"), "properties.slots.clear");
-        Children.Add(Ui.Row(add, template, clear));
+        Children.Add(Ui.Row(add, clear));
     }
 
     private string HelpOf(string term) => editor.EditorTerms.TryGetValue(term, out var found) ? found.Help : "";
@@ -74,7 +70,6 @@ public sealed class MapSlotRulesSection : StackPanel
         problem.Text = slotRules.Problem;
         problem.Visibility = slotRules.Problem.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         add.IsEnabled = slotRules.Slots.Count < 8;
-        template.IsEnabled = editor.MapProperties.Name.StartPositions >= 2;
         clear.IsEnabled = !slotRules.IsEmpty;
     }
 }

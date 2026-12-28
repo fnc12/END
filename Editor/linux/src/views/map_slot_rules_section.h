@@ -31,9 +31,9 @@
 namespace end_editor::client {
 
     // The Slots section of the Map Properties dialog: the map's slot rules (map_slot_rules), its victory rule
-    // (map_rules), the template of armies on triggers and one human, and what is wrong with them
-    // (map_slot_rules_check). The core decides everything (map.slots.*, map.rules.set; one undo step each); Save refuses
-    // rules the game cannot play (the same as the other clients' Slots section).
+    // (map_rules) and what is wrong with them (map_slot_rules_check). The core decides everything (map.slots.*,
+    // map.rules.set; one undo step each); Save refuses rules the game cannot play (the same as the other clients'
+    // Slots section).
     class MapSlotRulesSection : public Gtk::Box {
       public:
         explicit MapSlotRulesSection(EditorModel& editorModel);
@@ -49,7 +49,6 @@ namespace end_editor::client {
         Gtk::Box slots{Gtk::Orientation::VERTICAL, 4};
         Gtk::Label problem;
         Gtk::Button addButton{"Add Slot"};
-        Gtk::Button templateButton{"Armies on Triggers + One Human"};
         Gtk::Button clearButton{"Clear"};
         std::optional<MapSlotRulesData> shown;
     };

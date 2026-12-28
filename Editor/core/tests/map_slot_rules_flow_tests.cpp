@@ -17,7 +17,7 @@
 */
 
 // A map's slot rules through the C ABI as a client sends them, read back from the store like a client
-// (map_slot_rules, map_rules, map_slot_rules_check): the template, one undo step per edit, a rule the map cannot
+// (map_slot_rules, map_rules, map_slot_rules_check): one undo step per edit, a rule the map cannot
 // play kept while it is being made but refused by Save with the checker's words, saved into the .endmap
 // (map_slots, map_rules, format version 3) and opened again with them, the agent server's reader.
 #include "agent/readers/store_map_reader.h"
@@ -33,6 +33,8 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <filesystem>
+#include <string>
+#include <vector>
 
 using namespace end_editor;
 using namespace end_editor_tests;
@@ -107,6 +109,37 @@ namespace {
             return this->reader->get<MapSlotRulesCheckRow>(1).problem;
         }
 
+        // With the slot commands: a locked human in slot 0 with a hidden faction, no start position and team 1 or 2;
+        // slots 1 and 2 locked computers the map's triggers drive, at start 1 or 2, team 1 and team 2; no starting
+        // objects; victory by the triggers. One edit per command, on a map without slot rules.
+        void sendHumanAndTwoMapComputers() {
+            const std::vector<std::string> commands{
+                "map.slots.add",
+                "map.slots.add",
+                "map.slots.add",
+                "map.slots.set\t0\tcontroller\thuman",
+                "map.slots.set\t0\tcontroller_locked\t1",
+                "map.slots.set\t0\tfactions\tFactionAmerica",
+                "map.slots.set\t0\tfaction_hidden\t1",
+                "map.slots.set\t0\tstart_positions\tnone",
+                "map.slots.set\t0\tteams\t1;2",
+                "map.slots.set\t0\tstarting_objects\tnone",
+            };
+            for (const auto& command: commands) {
+                this->send(command);
+            }
+            for (const std::string position: {"1", "2"}) {
+                this->send("map.slots.set\t" + position + "\tcontroller\tmap");
+                this->send("map.slots.set\t" + position + "\tcontroller_locked\t1");
+                this->send("map.slots.set\t" + position + "\tfactions\tFactionAmerica;FactionChina;FactionGLA");
+                this->send("map.slots.set\t" + position + "\tdifficulty\tmedium");
+                this->send("map.slots.set\t" + position + "\tstart_positions\t1;2");
+                this->send("map.slots.set\t" + position + "\tteams\t" + position);
+                this->send("map.slots.set\t" + position + "\tstarting_objects\tnone");
+            }
+            this->send("map.rules.set\tvictory\ttriggers");
+        }
+
         TemporaryFolder gameTemporaryFolder;
         TemporaryFolder savedTemporaryFolder;
         std::filesystem::path folder;
@@ -116,20 +149,22 @@ namespace {
     };
 }
 
-TEST_CASE("Map slot rules: the template, one undo step per edit, refused by Save while the map cannot play them") {
+TEST_CASE("Map slot rules: made with the slot commands, one undo step per edit, refused by Save while the map cannot "
+          "play them") {
     SlotRulesFlow flow("end-editor-slot-rules", 2);
     CHECK(flow.slots().empty());
     CHECK(flow.rules().empty());
     CHECK(flow.problem().empty());
 
     const auto revision = flow.reader->get<MapRow>(1).propertiesRevision;
-    flow.send("map.slots.template\ttrigger_armies");
+    flow.sendHumanAndTwoMapComputers();
     CHECK(flow.reader->get<MapRow>(1).propertiesRevision > revision);
-    const auto templateSlots = flow.slots();
-    REQUIRE(templateSlots.size() == 3);
-    CHECK(templateSlots.at(0).controller == "human");
-    CHECK(templateSlots.at(1).controller == "map");
-    CHECK(templateSlots.at(2).teams == "2");
+    const auto madeSlots = flow.slots();
+    REQUIRE(madeSlots.size() == 3);
+    CHECK(madeSlots.at(0).controller == "human");
+    CHECK(madeSlots.at(0).startPositions == "none");
+    CHECK(madeSlots.at(1).controller == "map");
+    CHECK(madeSlots.at(2).teams == "2");
     CHECK(flow.rules() == std::vector<end_map::MapRuleRow>{{"victory", "triggers"}});
     CHECK(flow.problem().empty());
     CHECK(flow.reader->get<MapRow>(1).edited);
@@ -149,15 +184,16 @@ TEST_CASE("Map slot rules: the template, one undo step per edit, refused by Save
     // Refused when it is read.
     CHECK(flow.refused("map.slots.set\t0\tcontroller\trobot") == "error:bad_argument");
 
-    // One undo step each: back to the template, then to no rules, and forward again.
+    // One undo step each: back to the rules as made, then to before the victory rule, and forward again.
     flow.send("map.undo");
-    CHECK(flow.slots() == templateSlots);
+    CHECK(flow.slots() == madeSlots);
     CHECK(flow.problem().empty());
     flow.send("map.undo");
-    CHECK(flow.slots().empty());
+    CHECK(flow.slots() == madeSlots);
     CHECK(flow.rules().empty());
     flow.send("map.redo");
-    CHECK(flow.slots() == templateSlots);
+    CHECK(flow.slots() == madeSlots);
+    CHECK(flow.rules() == std::vector<end_map::MapRuleRow>{{"victory", "triggers"}});
 
     // The map's start positions: two slots that take one need two.
     flow.send("map.slots.add");
@@ -169,26 +205,26 @@ TEST_CASE("Map slot rules: the template, one undo step per edit, refused by Save
 
 TEST_CASE("Map slot rules: saved into the .endmap, opened again and saved again with them, cleared") {
     SlotRulesFlow flow("end-editor-slot-rules-save", 2);
-    flow.send("map.slots.template\ttrigger_armies");
+    flow.sendHumanAndTwoMapComputers();
     flow.send("map.slots.set\t1\tdifficulty\thard");
-    const auto templateSlots = flow.slots();
+    const auto madeSlots = flow.slots();
     const auto withRules = flow.saved / "with-rules.endmap";
     flow.send("map.save\t" + argument(withRules));
 
     auto content = endMapContent(withRules);
-    CHECK(content.mapSlots == templateSlots);
+    CHECK(content.mapSlots == madeSlots);
     CHECK(content.mapRules == std::vector<end_map::MapRuleRow>{{"victory", "triggers"}});
     CHECK(content.mapInfo.formatVersion == end_map::FormatVersionRule::slotRulesVersion);
 
     // Opened again: the same rules, nothing edited; saved again (to another file) it keeps them.
     flow.open(withRules.string());
-    CHECK(flow.slots() == templateSlots);
+    CHECK(flow.slots() == madeSlots);
     CHECK(flow.rules() == std::vector<end_map::MapRuleRow>{{"victory", "triggers"}});
     CHECK_FALSE(flow.reader->get<MapRow>(1).edited);
     const auto savedAgain = flow.saved / "saved-again.endmap";
     flow.send("map.save\t" + argument(savedAgain));
     content = endMapContent(savedAgain);
-    CHECK(content.mapSlots == templateSlots);
+    CHECK(content.mapSlots == madeSlots);
     CHECK(content.mapRules == std::vector<end_map::MapRuleRow>{{"victory", "triggers"}});
 
     // The agent server's reader.
@@ -221,9 +257,12 @@ TEST_CASE("Map slot rules: saved into the .endmap, opened again and saved again 
     CHECK(content.mapInfo.formatVersion < end_map::FormatVersionRule::slotRulesVersion);
 }
 
-TEST_CASE("Map slot rules: the template needs two start positions") {
+TEST_CASE("Map slot rules: more slots that take a start position than the map has, refused by Save") {
     SlotRulesFlow flow("end-editor-slot-rules-one-start", 1);
-    CHECK(flow.refused("map.slots.template\ttrigger_armies") ==
-          "error: armies on triggers needs two start positions, the map has 1");
-    CHECK(flow.slots().empty());
+    flow.sendHumanAndTwoMapComputers();
+    CHECK(flow.problem() == "map_slots: 2 slots take a start position, the map has 1");
+    const auto refusedSave = flow.saved / "refused.endmap";
+    CHECK(flow.refused("map.save\t" + argument(refusedSave)) ==
+          "error: not saved, the slot rules cannot be played: map_slots: 2 slots take a start position, the map has 1");
+    CHECK_FALSE(std::filesystem::exists(refusedSave));
 }

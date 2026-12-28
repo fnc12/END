@@ -16,9 +16,8 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// The Slots section of the Map Properties sheet: the map's slot rules (map_slot_rules), its victory rule (map_rules),
-// the template of armies on triggers and one human, and what is wrong with them (map_slot_rules_check). The core
-// decides everything (map.slots.*, map.rules.set; one undo step each); Save refuses rules the game cannot play.
+// The Slots section of the Map Properties sheet: the map's slot rules (map_slot_rules), its victory rule (map_rules)
+// and what is wrong with them (map_slot_rules_check). The core decides everything (map.slots.*, map.rules.set; one undo step each); Save refuses rules the game cannot play.
 import SwiftUI
 
 struct MapSlotRulesSection: View {
@@ -66,11 +65,6 @@ struct MapSlotRulesSection: View {
                 Button("Add Slot") { editor.send("map.slots.add") }
                     .disabled(slotRules.slots.count >= 8)
                     .accessibilityIdentifier("properties.slots.add")
-                Button("Armies on Triggers + One Human") { editor.send(editorCommand("map.slots.template", "trigger_armies")) }
-                    .disabled(editor.mapProperties.name.startPositions < 2)
-                    .help("Slot 0 a human without a start position, slots 1 and 2 computer armies the map's triggers "
-                          + "drive, one per team; victory by the triggers. Needs two start positions")
-                    .accessibilityIdentifier("properties.slots.template")
                 Button("Clear", role: .destructive) { editor.send("map.slots.clear") }
                     .disabled(slotRules == MapSlotRulesData())
                     .accessibilityIdentifier("properties.slots.clear")
