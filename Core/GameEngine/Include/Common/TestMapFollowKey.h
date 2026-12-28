@@ -23,9 +23,10 @@
 
 class TestMapListParser;
 
-// -testMapFollow <frame;...> (Common/TestMap.h): the message F's binding sends (MetaEventTranslator), handled by the
-// command translator as the key's is; the followed object as the follow itself reads it (CameraFollowContextImpl),
-// printed whenever it changes.
+// -testMapFollow <frame;...> (Common/TestMap.h): the key F pressed (down at the frame, up at the next one) as the
+// keyboard gives it to the message stream, so its binding and the command bar's hotkeys decide what it does; the
+// followed object as the follow itself reads it (CameraFollowContextImpl) and the selection, printed whenever they
+// change.
 class TestMapFollowKey {
   public:
     TestMapFollowKey(const AsciiString& follow, const TestMapListParser& testMapListParser);
@@ -34,8 +35,16 @@ class TestMapFollowKey {
     void press(UnsignedInt frame);
 
   private:
+    // A raw key message of F with this state (KEY_STATE_DOWN or KEY_STATE_UP).
+    void appendKey(Int keyState) const;
+
     AsciiString follow;
     const TestMapListParser& testMapListParser;
     // The followed object last printed.
     ObjectID printedFollowedObjectId = INVALID_ID;
+    // The selection last printed: its first object and its size.
+    ObjectID printedSelectedObjectId = INVALID_ID;
+    Int printedSelectedCount = 0;
+    // F was pressed at the last frame: it goes up at this one.
+    bool keyIsDown = false;
 };
