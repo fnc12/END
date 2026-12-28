@@ -6,10 +6,11 @@
 #   ./scripts/qa/maps/run-corridors-map-tests-macos.sh [GeneralsXZH.app] [end-editor-cli]
 #
 # The map is built at run time from nothing by corridors/build_corridors_map.py (the END Editor's agent server only),
-# with two test copies of it: "probe" adds corridors/probe.etg (it counts the seconds, the seconds Burton is on the map
+# with test copies of it: "probe" adds corridors/probe.etg (it counts the seconds, the seconds Burton is on the map
 # and the seconds he is stealthed; it only reads), "hospital" adds corridors/hospital-probe.etg and
 # hospital-probe.ini (units at half health next to the hospital and away from it, and Jarmen Kell for a control of
-# the stealth check). The human plays slot 1 (Colonel Burton only), the map's triggers drive the two computer players
+# the stealth check), "eapath" the probe's triggers with the waves sent by object.attack_move_path, "climb" adds
+# corridors/climb-probe.etg and its waypoints. The human plays slot 1 (Colonel Burton only), the map's triggers drive the two computer players
 # (-testMapAI 2, starts 1 and 2, teams 1 and 2).
 #
 #   1. Waves (probe, America on hard against the GLA on easy, 6000 frames): the map starts with its triggers and the
@@ -18,9 +19,12 @@
 #      infantry more, easy one less; every 3rd wave a Humvee / a Technical; the units of a wave created at one point
 #      stand and walk side by side, not on each other), the waves meet and kill each other in
 #      every corridor, Burton is never stealthed (map.ini removes his innate stealth). Every player starts
-#      with no money (the slots' starting money 0) at rank 1 without a general's point, the human cannot buy a
-#      general's power (the map's general's powers are off) and after the run still nobody has a point, a rank above 1
-#      or a power. Its replay plays back with the same CRCs.
+#      with no money (the slots' starting money 0) at rank 1 without a general's point and with the radar on (the map's
+#      rule radar on), the human cannot buy a general's power (the map's general's powers are off) and after the run
+#      still nobody has a point, a rank above 1 or a power. Its replay plays back with the same CRCs, and in the
+#      replay's trace no wave unit walks back along its path after a fight (the map's object.attack_move_path_ahead).
+#   1a. The same waves sent with object.attack_move_path (eapath copy, 6000 frames): in the replay's trace units walk
+#      back to their waypoint after a fight, EA's way, which that order keeps.
 #   1b. Towers (the same game, 18000 frames): a tower falls (the waves walk as groups at their slowest unit's speed,
 #      the first tower falls near frame 15600).
 #   2. Save and load in the middle (the waves at frame 3000): the load gives the saved CRC, every later frame's CRC and
@@ -33,8 +37,11 @@
 #      Burton (a new object, so no veterancy) stands at his team's hospital 10 s (300 frames) later, and the human is
 #      not defeated while Burton is dead. A save at frame 450, in the 10 s wait, changes nothing of it.
 #   4. The hospital (hospital): Burton and the Rangers and Humvee next to it are healed to full, a Ranger away from
-#      it is not; Jarmen Kell (innate stealth kept) is stealthed, Burton is not.
-#   5. Victory: destroying China's Command Center (-testMapKill) ends the game for China's alliance: with the human on
+#      it is not; Jarmen Kell (innate stealth kept) is stealthed, Burton is not; both hospitals show their healing
+#      radius on the ground (a radius decal).
+#   5. Burton climbs no cliff (climb copy: climb-probe.etg and the waypoints of the owner's playtest of 28.12): the
+#      two orders that took him over a cliff keep him on the corridors' ground, the one along the corridor arrives.
+#   6. Victory: destroying China's Command Center (-testMapKill) ends the game for China's alliance: with the human on
 #      America's team he and America win, on China's team America alone wins.
 # Logs: logs/corridors/. Exit code: number of failed checks.
 #
@@ -58,7 +65,7 @@ GEN_DATA="$(cd "${CNC_GENERALS_PATH:-${HOME}/GeneralsX/Generals}" && pwd -P)" ||
 WORK="$(mktemp -d)"
 trap 'rm -rf "${WORK}"' EXIT
 mkdir -p "${LOG_DIR}"
-rm -f "${LOG_DIR}"/*.log "${LOG_DIR}"/*.rep
+rm -f "${LOG_DIR}"/*.log "${LOG_DIR}"/*.rep "${LOG_DIR}"/*.sqlite
 
 fail=0
 check() {  # description, condition (0 = true)
@@ -75,13 +82,22 @@ variable() {  # log, trigger variable: its value at the end
     grep -a -E "^TEST_MAP trigger_variable name=$2 " "$1" | tail -1 | sed -E 's/.* value=//'
 }
 
-# The map and its test copies.
+# The map and its test copies. The climb copy's waypoints: Burton's orders of the owner's playtest of 28.12
+# (climb-probe.etg).
+CLIMB_EAST_START="ClimbEastStart=1565,1190"
+CLIMB_EAST_GOAL="ClimbEastGoal=2779,1021"
+CLIMB_SOUTH_START="ClimbSouthStart=2293,720"
+CLIMB_SOUTH_GOAL="ClimbSouthGoal=2192,581"
 python3 -I "${HERE}/build_corridors_map.py" "${CLI}" "${ZH_DATA}" "${GEN_DATA}" "${WORK}/maps" \
     --copy "${WORK}/probe" "${HERE}/probe.etg" - \
-    --copy "${WORK}/hospital" "${HERE}/hospital-probe.etg" "${HERE}/hospital-probe.ini" > "${LOG_DIR}/build.log" 2>&1
+    --copy "${WORK}/eapath" "${HERE}/probe.etg" - --ea-path-orders \
+    --copy "${WORK}/hospital" "${HERE}/hospital-probe.etg" "${HERE}/hospital-probe.ini" \
+    --copy "${WORK}/climb" "${HERE}/climb-probe.etg" - \
+    --waypoints "${CLIMB_EAST_START};${CLIMB_EAST_GOAL};${CLIMB_SOUTH_START};${CLIMB_SOUTH_GOAL}" > "${LOG_DIR}/build.log" 2>&1
 check "the map and its test copies are built by the editor's agent commands" \
     "$([[ $? == 0 && -f "${WORK}/maps/${MAP}/${MAP}.endmap" && -f "${WORK}/probe/${MAP}/${MAP}.endmap" &&
-        -f "${WORK}/hospital/${MAP}/${MAP}.endmap" ]]; echo $?)"
+        -f "${WORK}/hospital/${MAP}/${MAP}.endmap" && -f "${WORK}/climb/${MAP}/${MAP}.endmap" &&
+        -f "${WORK}/eapath/${MAP}/${MAP}.endmap" ]]; echo $?)"
 
 game() {  # home name, log name, game arguments
     local home="${WORK}/home-$1" log="${LOG_DIR}/$2.log"
@@ -144,6 +160,9 @@ check "Waves: America's Patriots need no power (none underpowered)" \
         "$(line "${log}" '^TEST_MAP list_object .* template=AmericaPatriotBattery .* underpowered=yes ')" != 0 ]]; echo $?)"
 check "Waves: every player starts with no money at rank 1 without a general's point (the slots' starting money 0)" \
     "$([[ "$(grep -a -c -E '^TEST_MAP slot_money index=[0-2] money=0 rank=1 general_points=0$' "${log}")" == 3 ]]; echo $?)"
+check "Waves: every player's radar shows from the first frame, the human's too (the map's rule radar on)" \
+    "$([[ "$(grep -a -c -E '^TEST_MAP slot_radar index=[0-2] radar=yes$' "${log}")" == 3 && \
+        "$(line "${log}" '^TEST_MAP slot_radar index=0 radar=yes$')" == 0 ]]; echo $?)"
 check "Waves: the human cannot buy a general's power (the map's general's powers are off)" \
     "$(line "${log}" "^TEST_MAP purchase_science frame=${PURCHASE_FRAME} science=${SCIENCE} points=0 capable=no$")"
 generals="$(grep -a -c -E '^TEST_MAP general index=[0-9]+ ' "${log}")"
@@ -186,8 +205,32 @@ if [[ -f "${LOG_DIR}/waves.rep" ]]; then
     mismatches="$(grep -a -c "REPLAY_CRC_COMPARE.* MISMATCH" "${LOG_DIR}/Replay.log")"
     check "Waves: the replay plays back with its CRCs (compared ${compares}, mismatched ${mismatches})" \
         "$([[ "${compares}" -gt 0 && "${mismatches}" == 0 ]]; echo $?)"
+    # The waves walk their paths on after a fight (the owner's playtest of 28.12: a wave that fought past a waypoint
+    # walked back to it; the map sends them with object.attack_move_path_ahead): in the replay's trace, no wave unit
+    # between the bases walking its path with its fight over goes back along its corridor from the farthest it got
+    # since the fight.
+    END_APP="${APP}" MAPS_DIR="${WORK}/probe" "${PROJECT_ROOT}/scripts/qa/replays/trace-replay-macos.sh" \
+        "${LOG_DIR}/waves.rep" "${LOG_DIR}/waves.trace.sqlite" -noaudio -replayTracePositions 15 > "${LOG_DIR}/Trace.log" 2>&1
+    read -r behind moving first <<<"$(count backtracks "${LOG_DIR}/waves.trace.sqlite" 20 2>/dev/null)"
+    check "Waves: after a fight no wave unit walks back along its path (${behind:-?} of ${moving:-?} samples more than 20 back; first: ${first:--})" \
+        "$([[ "${moving}" =~ ^[0-9]+$ && "${moving}" -gt 0 && "${behind}" == 0 ]]; echo $?)"
 else
     check "Waves: the game recorded a replay" 1
+fi
+
+# 1a. The default path order is EA's (eapath copy: the same waves sent with object.attack_move_path): after a fight a
+# unit walks back to the waypoint it was walking to, as EA's units always did; the trace of the same game shows it.
+play WavesEA "${WORK}/eapath" 6000 'FactionAmerica;FactionGLA' 1 -testMapAIDifficulty 'hard;easy'
+started WavesEA 6000
+if cp "${WORK}/home-WavesEA/user/Replays/"*.rep "${LOG_DIR}/waves-ea.rep" 2>/dev/null; then
+    END_APP="${APP}" MAPS_DIR="${WORK}/eapath" "${PROJECT_ROOT}/scripts/qa/replays/trace-replay-macos.sh" \
+        "${LOG_DIR}/waves-ea.rep" "${LOG_DIR}/waves-ea.trace.sqlite" -noaudio -replayTracePositions 15 \
+        > "${LOG_DIR}/TraceEA.log" 2>&1
+    read -r behind moving first <<<"$(count backtracks "${LOG_DIR}/waves-ea.trace.sqlite" 20 2>/dev/null)"
+    check "WavesEA: with object.attack_move_path units still walk back to their waypoint after a fight, as EA's (${behind:-?} of ${moving:-?} samples more than 20 back; first: ${first:--})" \
+        "$([[ "${moving}" =~ ^[0-9]+$ && "${behind}" =~ ^[0-9]+$ && "${behind}" -gt 0 ]]; echo $?)"
+else
+    check "WavesEA: the game recorded a replay" 1
 fi
 
 # 1b. A tower falls: the same game, longer. The waves walk as groups at their slowest unit's speed and keep together,
@@ -273,7 +316,7 @@ check "HeroSaved: Burton is back at the same frames and the game ends as without
 
 # 4. The hospital.
 play Hospital "${WORK}/hospital" 240 'FactionAmerica;FactionChina' 1 \
-    -testMapListObjects 'AmericaInfantryColonelBurton;AmericaInfantryRanger;AmericaVehicleHumvee;GLAInfantryJarmenKell'
+    -testMapListObjects 'AmericaInfantryColonelBurton;AmericaInfantryRanger;AmericaVehicleHumvee;GLAInfantryJarmenKell;CorridorsHospital'
 log="${LOG_DIR}/Hospital.log"
 started Hospital 240
 unit() {  # template, x digits regex, y digits regex: its "health max_health" at the end
@@ -287,10 +330,28 @@ far="$(unit AmericaInfantryRanger '4[0-9][0-9]' '7[0-9][0-9]')"
 check "Hospital: next to it Burton (${burton:-none}), a Ranger (${near:-none}) and a Humvee (${humvee:-none}) are healed from half to full health" \
     "$([[ "${burton}" == "200.0 200.0" && "${near}" == "180.0 180.0" && "${humvee}" == "240.0 240.0" ]]; echo $?)"
 check "Hospital: a Ranger away from it is not healed (${far:-none})" "$([[ "${far}" == "90.0 180.0" ]]; echo $?)"
+decals="$(grep -a -c -E '^TEST_MAP radius_decal id=[0-9]+ template=CorridorsHospital radius=238\.0$' "${log}")"
+check "Hospital: both hospitals show their healing radius on the ground (a radius decal at the ring of 200: ${decals})" \
+    "$([[ "${decals}" == 2 ]]; echo $?)"
 check "Hospital: Jarmen Kell is stealthed (seconds $(variable "${log}" KellStealthedSeconds)), Burton never ($(variable "${log}" HeroStealthedSeconds))" \
     "$([[ "$(variable "${log}" KellStealthedSeconds)" -gt 0 && "$(variable "${log}" HeroStealthedSeconds)" == 0 ]]; echo $?)"
 
-# 5. Victory.
+# 5. Burton walks the corridors and climbs no cliff (the owner's playtest of 28.12: ordered east in the top corridor
+# his path went over the cliff to the south and he got stuck climbing it; ordered onto the cliff's top south of the
+# middle corridor he climbed it). The map takes his cliff locomotor away (map.ini): both stay on the corridors' ground
+# (10 high, the cliffs' tops 50), the first reaches his goal by the corridor.
+play Climb "${WORK}/climb" 2400 'FactionAmerica;FactionChina' 2 \
+    -testMapListObjects 'AmericaInfantryColonelBurton' -testMapTrackObjects 15
+log="${LOG_DIR}/Climb.log"
+started Climb 2400
+read -r highest frame x y <<<"$(count route "${log}" AmericaInfantryColonelBurton 1565 1190)"
+check "Climb: Burton ordered east in the top corridor (1565,1190 to 2779,1021) stays on the ground (highest ${highest:-none} at frame ${frame:-}) and gets there (${x:-} ${y:-})" \
+    "$([[ -n "${y}" && "${highest%.*}" -le 15 && "${x%.*}" -ge 2700 && "${y%.*}" -le 1100 ]]; echo $?)"
+read -r highest frame x y <<<"$(count route "${log}" AmericaInfantryColonelBurton 2293 720)"
+check "Climb: Burton ordered onto the cliff south of the middle corridor (2192,581) does not climb it (highest ${highest:-none} at frame ${frame:-}, stops at ${x:-} ${y:-})" \
+    "$([[ -n "${y}" && "${highest%.*}" -le 15 && "${y%.*}" -ge 620 ]]; echo $?)"
+
+# 6. Victory.
 play VictoryTeam1 "${WORK}/maps" 1500 'FactionAmerica;FactionChina' 1 -testMapKill 'ChinaCommandCenter,NORMAL,600'
 check "VictoryTeam1: China's Command Center destroyed: the human and America win at once" \
     "$(line "${LOG_DIR}/VictoryTeam1.log" '^TEST_MAP result winner=player0;player1 frame=600$')"

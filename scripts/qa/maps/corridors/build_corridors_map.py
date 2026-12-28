@@ -3,22 +3,26 @@
 server only.
 
     build_corridors_map.py <end-editor-cli> <Zero Hour data> <Generals data> <user Maps folder>
-        [--copy <user Maps folder> <probe.etg or -> <probe.ini or ->]...
+        [--copy <user Maps folder> <probe.etg or -> <probe.ini or -> [--waypoints <Name=x,y;Name=x,y...>]
+         [--ea-path-orders]]...
 
 Starts `end-editor-cli --serve` on a free port with a throwaway store and sends only agent commands (Editor/README.md,
 "Agent server"), the way an AI connected to the editor builds a map, and saves it as
 <user Maps folder>/Corridors/Corridors.endmap (the game's list shows "Corridors (2)"). Nothing of the game is written
 into the repository: the map is made from the player's own game data. With --copy, after the map a test copy of it is
 saved in the same editor session under the same name in another user Maps folder: the map opened again, the probe's
-triggers added after the map's (corridors.etg) and the probe's INI after the map's (map.ini), for
-run-corridors-map-tests-macos.sh. Exit code 0 when saved.
+triggers added after the map's (corridors.etg) and the probe's INI after the map's (map.ini), and with --waypoints
+the probe's own waypoints (unlinked, at those points), and with --ea-path-orders the waves sent with
+object.attack_move_path (EA's way back to the waypoint after a fight) instead of the map's
+object.attack_move_path_ahead, for run-corridors-map-tests-macos.sh. Exit code 0 when saved.
 
 Everything the map holds is the map file's own (the owner's rule: a map carries its content):
 - the slot rules (the editor's map.slots.* and map.rules.set): slot 1 the human, locked, his faction America hidden
   (he plays Colonel Burton only), no start position, team 1 or 2, no starting objects; slots 2 and 3 computer players
   the map's triggers drive (controller map), locked, America, China or the GLA, difficulty medium by default, start 1
   or 2, team 1 and team 2, no starting objects; every slot starts with no money (starting money 0: nobody builds or
-  buys, the waves and Burton are the triggers'); victory by the triggers, no general's powers (general_powers off);
+  buys, the waves and Burton are the triggers'); victory by the triggers, no general's powers (general_powers off),
+  every player's radar on from the start, as in Dota (radar on);
 - the bases (one per start position, west and east, mirrored left to right): for each of America, China and the GLA a
   variant of the base drawn over the others (objectForSide), owned by the start position (teamStart<N>): the Command
   Center at the far edge and per corridor three tiers of towers (END-CORRIDORS-PLAN-ru.md 4.4), the garrisons of the
@@ -167,8 +171,10 @@ def map_ini_text(probe_ini=None):
     return text
 
 
-def trigger_text(probe_etg=None):
+def trigger_text(probe_etg=None, ea_path_orders=False):
     text = read_text(os.path.join(HERE, "corridors.etg"))
+    if ea_path_orders:
+        text = text.replace("object.attack_move_path_ahead(", "object.attack_move_path(")
     if probe_etg:
         text += "\n" + read_text(probe_etg)
     return text
@@ -252,6 +258,7 @@ def slot_rules(agent):
                  str(position), "starting_objects", "none", "starting_money", "0")
     agent.command("map.rules.set", "victory", "triggers")
     agent.command("map.rules.set", "general_powers", "off")
+    agent.command("map.rules.set", "radar", "on")
     problem = agent.get("/map/slots")["slot_rules"]["problem"]
     if problem:
         raise SystemExit("slot rules: %s" % problem)
@@ -278,28 +285,54 @@ def build(agent, user_maps):
     return os.path.join(user_maps, NAME, NAME + ".endmap")
 
 
-def test_copy(agent, base_path, user_maps, probe_etg, probe_ini):
-    """The map with a probe's triggers and INI after its own, saved under its name in another user Maps folder."""
+def probe_waypoints(text):
+    """The --waypoints argument "Name=x,y;Name=x,y" as (name, (x, y)) pairs."""
+    points = []
+    for item in filter(None, text.split(";")):
+        name, coordinates = item.split("=")
+        x, y = coordinates.split(",")
+        points.append((name, (float(x), float(y))))
+    return points
+
+
+def test_copy(agent, base_path, user_maps, probe_etg, probe_ini, waypoints_text=None, ea_path_orders=False):
+    """The map with a probe's triggers and INI after its own (and its waypoints; EA's path orders), saved under its
+    name in another user Maps folder."""
     agent.command("maps.user", user_maps)
     agent.command("map.open", base_path)
     if probe_ini:
         agent.command("map.ini.set", map_ini_text(probe_ini))
-    if probe_etg:
-        agent.command("triggers.set_all_text", trigger_text(probe_etg))
+    if probe_etg or ea_path_orders:
+        agent.command("triggers.set_all_text", trigger_text(probe_etg, ea_path_orders))
+    if waypoints_text:
+        agent.command("placement.waypoint")
+        for name, point in probe_waypoints(waypoints_text):
+            agent.command("selection.set", "")
+            waypoint(agent, name, point)
+        agent.command("selection.set", "")
+        agent.command("placement.cancel")
     agent.command("map.save_as", NAME, "replace")
     return os.path.join(user_maps, NAME, NAME + ".endmap")
 
 
 def copy_arguments(argv):
-    """The arguments without the --copy <folder> <probe.etg> <probe.ini> groups, and the groups (absolute paths, None
-    for "-")."""
+    """The arguments without the --copy <folder> <probe.etg> <probe.ini> [--waypoints <text>] [--ea-path-orders]
+    groups, and the groups (absolute paths, None for "-", then the waypoints' text or None, then whether EA's path
+    orders)."""
     arguments, copies = [], []
     index = 0
     while index < len(argv):
         if argv[index] == "--copy" and index + 3 < len(argv):
             group = [os.path.abspath(part) if part != "-" else None for part in argv[index + 1:index + 4]]
-            copies.append(tuple(group))
             index += 4
+            waypoints_text = None
+            if index + 1 < len(argv) and argv[index] == "--waypoints":
+                waypoints_text = argv[index + 1]
+                index += 2
+            ea_path_orders = index < len(argv) and argv[index] == "--ea-path-orders"
+            if ea_path_orders:
+                index += 1
+            copies.append(tuple(group) + (waypoints_text, ea_path_orders))
         else:
             arguments.append(argv[index])
             index += 1
@@ -327,9 +360,9 @@ def main(argv):
                 time.sleep(0.2)
         path = build(agent, user_maps)
         print("saved %s" % path)
-        for copy_maps, probe_etg, probe_ini in copies:
+        for copy_maps, probe_etg, probe_ini, waypoints_text, ea_path_orders in copies:
             os.makedirs(copy_maps, exist_ok=True)
-            print("saved %s" % test_copy(agent, path, copy_maps, probe_etg, probe_ini))
+            print("saved %s" % test_copy(agent, path, copy_maps, probe_etg, probe_ini, waypoints_text, ea_path_orders))
     finally:
         server.terminate()
         server.wait()

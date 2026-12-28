@@ -1,0 +1,21 @@
+category "Probe"
+
+variable object ClimberEast = no_object()
+variable object ClimberSouth = no_object()
+
+trigger "Probe: Burton's orders of the playtest" category "Probe" {
+  // Test data for scripts/qa/maps/run-corridors-map-tests-macos.sh, added after the map's triggers in its test copy
+  // with the waypoints of the owner's playtest of 28.12 (the run's --waypoints): two more Burtons of the human, each
+  // ordered as he was. One in the top corridor to his hospital in the east base (ClimbEastStart 1565,1190 to
+  // ClimbEastGoal 2779,1021: his path went over the cliff to the south), one in the middle corridor onto the top of the
+  // cliff south of it (ClimbSouthStart 2293,720 to ClimbSouthGoal 2192,581: he climbed it).
+  events {
+    map.init()
+  }
+  actions {
+    set ClimberEast = object.create(object_type("AmericaInfantryColonelBurton"), player(1), waypoint("ClimbEastStart"))
+    object.move_to(ClimberEast, waypoint("ClimbEastGoal"))
+    set ClimberSouth = object.create(object_type("AmericaInfantryColonelBurton"), player(1), waypoint("ClimbSouthStart"))
+    object.move_to(ClimberSouth, waypoint("ClimbSouthGoal"))
+  }
+}
