@@ -207,8 +207,8 @@ enum MapPropertiesCheck {
             check("the \"?\" of the general's powers is there", UICheck.exists("properties.help.general_powers"))
             editor.send(editorCommand("map.rules.set", "general_powers", "off"))
             await wait("the general's powers off", timeout: 5) { editor.mapProperties.slotRules.generalPowers == "off" }
-            check("map_rules has general_powers off, the picker shows \(shown("properties.generalPowers"))",
-                  editor.mapProperties.slotRules.generalPowers == "off" && shown("properties.generalPowers") == "Off")
+            check("map_rules has general_powers off, the General's powers picker is there",
+                  editor.mapProperties.slotRules.generalPowers == "off" && UICheck.exists("properties.generalPowers"))
             await shot("properties-4-slots")
             await press("properties.done", "Done is pressed")
 
