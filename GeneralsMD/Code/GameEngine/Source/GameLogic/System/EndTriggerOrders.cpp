@@ -123,7 +123,7 @@ void EndTriggerOrders::givePathAsGroup(std::span<const EndTriggerOrder> pathOrde
         return;
     }
     // As EA's TEAM_FOLLOW_WAYPOINTS gives a team's path (ScriptActions::doTeamFollowWaypoints): the units in one AIGroup,
-    // then each the attack-follow, here as that group (AI_ATTACKFOLLOW_WAYPOINT_PATH_AS_GROUP): every unit keeps its
+    // then each the attack-follow, here as that group (aiAttackFollowWaypointPathAsGroup): every unit keeps its
     // place around the group's centre along the path, the group walks at its slowest unit's speed. Every unit is in the
     // group before the first is ordered, so each takes its offset from the whole group's centre.
     AIGroupPtr pathGroup = TheAI->createGroup();

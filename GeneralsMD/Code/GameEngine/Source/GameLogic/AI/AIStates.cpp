@@ -647,10 +647,6 @@ AIStateMachine::AIStateMachine(Object* obj, AsciiString name) : StateMachine(obj
                 newInstance(AIAttackFollowWaypointPathState)(this, false),
                 AI_IDLE,
                 AI_IDLE);
-    defineState(AI_ATTACKFOLLOW_WAYPOINT_PATH_AS_GROUP,
-                newInstance(AIAttackFollowWaypointPathState)(this, false, true),
-                AI_IDLE,
-                AI_IDLE);
 
     defineState(AI_FOLLOW_WAYPOINT_PATH_AS_TEAM, newInstance(AIFollowWaypointPathState)(this, true), AI_IDLE, AI_IDLE);
     defineState(AI_FOLLOW_WAYPOINT_PATH_AS_INDIVIDUALS,
@@ -980,6 +976,14 @@ const Coord3D* AIStateMachine::getGoalPathPosition(Int i) const {
  */
 void AIStateMachine::setGoalWaypoint(const Waypoint* way) {
     m_goalWaypoint = way;
+}
+
+void AIStateMachine::setGoalKeepsGroupOffsets(bool keepsGroupOffsets) {
+    this->goalKeepsGroupOffsets = keepsGroupOffsets;
+}
+
+bool AIStateMachine::getGoalKeepsGroupOffsets() const {
+    return this->goalKeepsGroupOffsets;
 }
 
 //----------------------------------------------------------------------------------------------------------
@@ -3817,7 +3821,7 @@ StateReturnType AIFollowWaypointPathState::onEnter() {
             m_groupOffset.x = obj->getPosition()->x - center.x;
             m_groupOffset.y = obj->getPosition()->y - center.y;
         }
-    } else if (this->keepsGroupOffsets) {
+    } else if (static_cast<AIStateMachine*>(getMachine())->getGoalKeepsGroupOffsets()) {
         // As a team above, from the unit's own group, without the team's waypoint.
         if (AIGroup* group = ai->getGroup()) {
             speed = group->getSpeed();
@@ -4135,10 +4139,8 @@ StateReturnType AIFollowWaypointPathExactState::update() {
 //-------------------------------------------------------------------------------------------------
 
 //-------------------------------------------------------------------------------------------------
-AIAttackFollowWaypointPathState::AIAttackFollowWaypointPathState(StateMachine* machine,
-                                                                 Bool asGroup,
-                                                                 bool keepsGroupOffsets) :
-    AIFollowWaypointPathState(machine, asGroup, false, keepsGroupOffsets) {
+AIAttackFollowWaypointPathState::AIAttackFollowWaypointPathState(StateMachine* machine, Bool asGroup) :
+    AIFollowWaypointPathState(machine, asGroup, false) {
 #ifdef STATE_MACHINE_DEBUG
     setName("AIAttackFollowWaypointPathState");
 #endif

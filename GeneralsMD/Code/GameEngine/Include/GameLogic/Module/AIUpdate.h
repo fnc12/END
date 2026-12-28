@@ -262,7 +262,7 @@ protected:
 	virtual void privateAttackMoveToPosition( const Coord3D *pos, Int maxShotsToFire, CommandSourceType cmdSource );			///< attack move to the given location
 	virtual void privateAttackFollowWaypointPath( const Waypoint *way, Int maxShotsToFire, Bool asTeam, CommandSourceType cmdSource );			///< attack move along the following waypoint path, potentially as a team
 	void privateAttackFollowWaypointPathAsGroup( const Waypoint *way, Int maxShotsToFire, CommandSourceType cmdSource );	///< attack move along the waypoint path as the unit's AIGroup
-	void startAttackFollowWaypointPath( const Waypoint *way, Int maxShotsToFire, StateID attackFollowStateID, CommandSourceType cmdSource );	///< the attack-follow states' common start
+	void startAttackFollowWaypointPath( const Waypoint *way, Int maxShotsToFire, StateID attackFollowStateID, bool keepsGroupOffsets, CommandSourceType cmdSource );	///< the attack-follow states' common start
 	virtual void privateHunt( CommandSourceType cmdSource );														///< begin "seek and destroy"
 	virtual void privateRepair( Object *obj, CommandSourceType cmdSource );						///< repair the given object
 #ifdef ALLOW_SURRENDER
@@ -622,7 +622,7 @@ protected:
 	Bool needToRotate(); ///< Returns true if we are not pointing in the right direction for movement.
 	Real calculateMaxBlockedSpeed(Object *other) const;
 
-	UpdateSleepTime doLocomotor();	// virtual so subclasses can override
+	virtual UpdateSleepTime doLocomotor();	// virtual so subclasses can override
 	void chooseGoodLocomotorFromCurrentSet();
 
 	void setLastCommandSource( CommandSourceType source );

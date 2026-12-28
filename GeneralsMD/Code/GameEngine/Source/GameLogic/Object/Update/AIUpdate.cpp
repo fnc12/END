@@ -3464,6 +3464,7 @@ void AIUpdateInterface::privateAttackFollowWaypointPath(const Waypoint* way,
         way,
         maxShotsToFire,
         asTeam ? AI_ATTACKFOLLOW_WAYPOINT_PATH_AS_TEAM : AI_ATTACKFOLLOW_WAYPOINT_PATH_AS_INDIVIDUALS,
+        false,
         cmdSource);
 }
 
@@ -3474,13 +3475,16 @@ void AIUpdateInterface::privateAttackFollowWaypointPath(const Waypoint* way,
 void AIUpdateInterface::privateAttackFollowWaypointPathAsGroup(const Waypoint* way,
                                                                Int maxShotsToFire,
                                                                CommandSourceType cmdSource) {
-    this->startAttackFollowWaypointPath(way, maxShotsToFire, AI_ATTACKFOLLOW_WAYPOINT_PATH_AS_GROUP, cmdSource);
+    // EA's attack-follow as individuals (no team waypoint), its offsets from the group's centre (AIStateMachine's
+    // goalKeepsGroupOffsets).
+    this->startAttackFollowWaypointPath(way, maxShotsToFire, AI_ATTACKFOLLOW_WAYPOINT_PATH_AS_INDIVIDUALS, true, cmdSource);
 }
 
 //----------------------------------------------------------------------------------------
 void AIUpdateInterface::startAttackFollowWaypointPath(const Waypoint* way,
                                                       Int maxShotsToFire,
                                                       StateID attackFollowStateID,
+                                                      bool keepsGroupOffsets,
                                                       CommandSourceType cmdSource) {
     if (m_isAiDead || getObject()->isMobile() == FALSE) {
         return;
@@ -3495,7 +3499,10 @@ void AIUpdateInterface::startAttackFollowWaypointPath(const Waypoint* way,
     getStateMachine()->clear();
     getStateMachine()->setGoalWaypoint(way);
     setLastCommandSource(cmdSource);
+    // Read only by the state's onEnter inside setState; false again right after it (also when setState did not enter).
+    getStateMachine()->setGoalKeepsGroupOffsets(keepsGroupOffsets);
     getStateMachine()->setState(attackFollowStateID);
+    getStateMachine()->setGoalKeepsGroupOffsets(false);
 
     // do this after setting it as the current state, as the max-shots-to-fire is reset in AttackState::onEnter()
     Weapon* weapon = getObject()->getCurrentWeapon();

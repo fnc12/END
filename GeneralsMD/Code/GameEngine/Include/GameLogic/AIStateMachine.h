@@ -103,7 +103,6 @@ enum AIStateType CPP_11(: Int)
 	AI_BUSY,																	///< This is a state that things will be in when they are busy doing random stuff that doesn't require AI interaction.
 	AI_EXIT_INSTANTLY,												///< exit this obj, without waiting -- do it in the onEnter! This frame!
 	AI_GUARD_RETALIATE,												///< attacks attacker but with restrictions (hybrid of attack and guard).
-	AI_ATTACKFOLLOW_WAYPOINT_PATH_AS_GROUP,		///< Attack-Follow down a waypoint path as a group: each unit keeps its offset from the group's centre, no team waypoint
 };
 
 //-----------------------------------------------------------------------------------------------------------
@@ -151,6 +150,15 @@ public:
 	void setGoalWaypoint( const Waypoint *way );		///< move toward this waypoint, continue if connected
 	const Waypoint *getGoalWaypoint();
 
+	// Whether the waypoint path state entered now goes not as a team but as the unit's AIGroup
+	// (AIUpdateInterface::privateAttackFollowWaypointPathAsGroup sets it around its setState): its onEnter takes the
+	// unit's offset from the group's centre and the group's speed, as a team's does, and every waypoint's goal keeps
+	// the offset; no team waypoint is shared, so units of one default team on different paths do not mix. Only an
+	// onEnter reads it, inside that setState, so it is false at every other time: neither saved nor in the CRC. The
+	// offset it gives is saved with the state (m_groupOffset).
+	void setGoalKeepsGroupOffsets( bool keepsGroupOffsets );
+	bool getGoalKeepsGroupOffsets() const;
+
 	// All of these wind up storing a Squad, as it is the only one that can always be safely created.
 	void setGoalTeam( const Team *team );
 	void setGoalSquad( const Squad *squad );
@@ -177,6 +185,7 @@ private:
 	std::vector<Coord3D>	m_goalPath;					///< defines a simple path to follow
 	const Waypoint *			m_goalWaypoint;
 	Squad *								m_goalSquad;
+	bool goalKeepsGroupOffsets = false;
 
 	/** A temporary state to run for a while (usually AI_MOVE_OUT_OF_THE_WAY).
 	Doesn't clear or reset the state machine, so it goes back to doing what it was doing.  jba. */
@@ -610,9 +619,9 @@ public:
 	{
 		m_angle = 0.0f;
 	}
-	AIFollowWaypointPathState( StateMachine *machine, Bool asGroup, Bool isFollow, bool keepsGroupOffsets = false) :
-		m_isFollowWaypointPathState(isFollow), m_moveAsGroup(asGroup), keepsGroupOffsets(keepsGroupOffsets),
-		AIInternalMoveToState( machine, "AIFollowWaypointPathState" )
+	AIFollowWaypointPathState( StateMachine *machine, Bool asGroup, Bool isFollow) :
+		m_isFollowWaypointPathState(isFollow), m_moveAsGroup(asGroup), AIInternalMoveToState( machine,
+																"AIFollowWaypointPathState" )
 	{
 		m_angle = 0.0f;
 	}
@@ -638,11 +647,6 @@ protected:
 	// this is necessary because we derive from FollowWaypointPathState, but we do not want to incur the
 	// expense of checking RTTI to determine whether we are actually a FollowWaypointPathState or not
 	const Bool m_isFollowWaypointPathState;	// derived classes should set this false.
-	// Not as a team (m_moveAsGroup false) but as the unit's AIGroup: onEnter takes the unit's offset from the group's
-	// centre and the group's speed, as a team does, and every waypoint's goal keeps that offset; no team waypoint is
-	// shared, so units of one player's default team on different paths do not mix. The offset is saved
-	// (m_groupOffset), the mode is the state's ID (AI_ATTACKFOLLOW_WAYPOINT_PATH_AS_GROUP).
-	const bool keepsGroupOffsets = false;
 
 protected:
 	void computeGoal(Bool useGroupOffsets);
@@ -687,7 +691,7 @@ class AIAttackFollowWaypointPathState : public AIFollowWaypointPathState
 {
 	MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(AIAttackFollowWaypointPathState, "AIAttackFollowWaypointPathState")
 public:
-	AIAttackFollowWaypointPathState( StateMachine *machine, Bool asGroup, bool keepsGroupOffsets = false );
+	AIAttackFollowWaypointPathState( StateMachine *machine, Bool asGroup );
 	//virtual ~AIAttackFollowWaypointPathState();
 
 	Bool isAttack() const override { return m_attackFollowMachine ? m_attackFollowMachine->isInAttackState() : FALSE; }

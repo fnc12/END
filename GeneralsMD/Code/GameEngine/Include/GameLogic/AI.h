@@ -623,7 +623,7 @@ class AICommandInterface {
     }
 
     // Attack-follow the path as the unit's AIGroup: it keeps its offset from the group's centre at every waypoint
-    // (AI_ATTACKFOLLOW_WAYPOINT_PATH_AS_GROUP). Put every unit of the group into it before ordering the first.
+    // (AIStateMachine::setGoalKeepsGroupOffsets). Put every unit of the group into it before ordering the first.
     void aiAttackFollowWaypointPathAsGroup(const Waypoint* way, Int maxShotsToFire, CommandSourceType cmdSource) {
         AICommandParms parms(AICMD_ATTACKFOLLOW_WAYPOINT_PATH_AS_GROUP, cmdSource);
         parms.m_waypoint = way;
