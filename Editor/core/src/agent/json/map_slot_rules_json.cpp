@@ -34,6 +34,7 @@ namespace end_editor::agent {
         json["start_positions"] = mapSlot.startPositions;
         json["teams"] = mapSlot.teams;
         json["starting_objects"] = mapSlot.startingObjects;
+        json["starting_money"] = mapSlot.startingMoney;
     }
 
     void from_json(const Json& json, MapSlot& mapSlot) {
@@ -47,6 +48,7 @@ namespace end_editor::agent {
         json.at("start_positions").get_to(mapSlot.startPositions);
         json.at("teams").get_to(mapSlot.teams);
         json.at("starting_objects").get_to(mapSlot.startingObjects);
+        json.at("starting_money").get_to(mapSlot.startingMoney);
     }
 
     void to_json(Json& json, const MapRule& mapRule) {

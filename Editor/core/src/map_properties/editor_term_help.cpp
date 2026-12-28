@@ -58,7 +58,8 @@ namespace end_editor {
                 "names separated by ';', empty: the lobby's list; hidden: the map gives the faction and the lobby "
                 "does not show it), its difficulty, the start positions it may take (numbers separated by ';', empty: "
                 "any, none: no start position, its camera starts at its first ally's), the teams it may join and "
-                "whether it gets its faction's Command Center and units (starting objects). Locked: the lobby shows "
+                "whether it gets its faction's Command Center and units (starting objects), and the money it starts "
+                "with (a number from 0; empty: the lobby's Starting Cash). Locked: the lobby shows "
                 "the value and does not let it change. The game refuses to start a game that breaks them. Save "
                 "refuses rules the game cannot play and says why."},
             EditorTermRow{
@@ -70,6 +71,16 @@ namespace end_editor {
                 "buildings and no units left is defeated, and the game ends when one alliance is left. By the "
                 "triggers: the engine never defeats a player for having nothing left, only the map's triggers do, "
                 "and the game ends the same way when one alliance is left."},
+            EditorTermRow{
+                0,
+                "map",
+                "general_powers",
+                "General's powers",
+                "Whether the players have the general's powers (map_rules' general_powers). On, as always: a player "
+                "starts at rank 1 with a general's point, is promoted for experience, gets more points and buys the "
+                "general's powers with them (the computer players too). Off: no player has general's points or is "
+                "promoted, so nobody, human or computer, buys a general's power, and the general's powers window "
+                "offers nothing to buy. The map's own scripts and triggers may still give a power."},
             EditorTermRow{
                 0,
                 "triggers",

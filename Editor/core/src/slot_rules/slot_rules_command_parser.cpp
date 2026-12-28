@@ -73,7 +73,7 @@ namespace end_editor {
             return this->bad(name,
                              "no column '" + std::string(arguments[1]) +
                                  "': controller, controller_locked, factions, faction_hidden, difficulty, "
-                                 "difficulty_locked, start_positions, teams, starting_objects");
+                                 "difficulty_locked, start_positions, teams, starting_objects, starting_money");
         }
         const auto value = arguments[2];
         if (const auto problem = this->checkValue(*mapSlotColumn, value); !problem.empty()) {
@@ -87,14 +87,21 @@ namespace end_editor {
         if (arguments.size() < 2) {
             return this->missing(name, "<rule>\t<value>");
         }
-        if (arguments[0] != end_map::MapRuleNames::victory) {
-            return this->bad(name, "no map rule '" + std::string(arguments[0]) + "', the one there is is victory");
-        }
+        using end_map::MapRuleNames;
+        const auto rule = arguments[0];
         const auto value = arguments[1];
-        if (value != end_map::MapRuleNames::engineVictory && value != end_map::MapRuleNames::triggersVictory) {
-            return this->bad(name, "victory is engine or triggers");
+        if (rule == MapRuleNames::victory) {
+            if (value != MapRuleNames::engineVictory && value != MapRuleNames::triggersVictory) {
+                return this->bad(name, "victory is engine or triggers");
+            }
+        } else if (rule == MapRuleNames::generalPowers) {
+            if (value != MapRuleNames::generalPowersOn && value != MapRuleNames::generalPowersOff) {
+                return this->bad(name, "general_powers is on or off");
+            }
+        } else {
+            return this->bad(name, "no map rule '" + std::string(rule) + "': victory, general_powers");
         }
-        return SlotRulesEdit{SetMapRule{std::string(arguments[0]), std::string(value)}};
+        return SlotRulesEdit{SetMapRule{std::string(rule), std::string(value)}};
     }
 
     std::optional<std::int64_t> SlotRulesCommandParser::parsePosition(std::string_view text) const {
@@ -138,6 +145,7 @@ namespace end_editor {
             case MapSlotColumn::factions:
             case MapSlotColumn::startPositions:
             case MapSlotColumn::teams:
+            case MapSlotColumn::startingMoney:
                 return "";
         }
         return "";

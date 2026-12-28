@@ -33,5 +33,6 @@ namespace end_editor {
         startPositions,
         teams,
         startingObjects,
+        startingMoney,
     };
 }

@@ -97,6 +97,12 @@ struct MapSlotRuleRow: View {
                 }
                 .frame(width: 90)
                 .help("The teams it may join: 1;2, empty any")
+                Text("Money")
+                CommitField(title: "Lobby's", value: slot.startingMoney, identifier: "\(prefix).startingMoney") {
+                    set("starting_money", $0)
+                }
+                .frame(width: 80)
+                .help("The money the slot's player starts with, a number from 0; empty: the lobby's Starting Cash")
             }
         }
         .padding(.vertical, 2)

@@ -2401,6 +2401,9 @@ Bool Player::addScience(ScienceType science) {
 void Player::addSciencePurchasePoints(Int delta) {
     //DEBUG_LOG(("Adding SciencePurchasePoints %d -> %d",m_sciencePurchasePoints,m_sciencePurchasePoints+delta));
     Int oldSPP = m_sciencePurchasePoints;
+    if (delta > 0) {
+        delta = this->grantedSciencePurchasePoints(delta);
+    }
     m_sciencePurchasePoints += delta;
     if (m_sciencePurchasePoints < 0) {
         m_sciencePurchasePoints = 0;
@@ -2470,6 +2473,14 @@ Bool Player::isCapableOfPurchasingScience(ScienceType science) const {
 }
 
 //=============================================================================
+Int Player::grantedSciencePurchasePoints(Int points) const {
+    if (TheGameLogic != nullptr && TheGameLogic->areGeneralPowersOff()) {
+        return 0;
+    }
+    return points;
+}
+
+//=============================================================================
 void Player::resetRank() {
     m_rankLevel = 1;
     m_skillPoints = 0;
@@ -2477,9 +2488,11 @@ void Player::resetRank() {
     m_levelUp = nextRank ? nextRank->m_skillPointsNeeded : INT_MAX;
     m_levelDown = 0;
     m_sciences.clear();
-    m_sciencePurchasePoints = getPlayerTemplate() ? getPlayerTemplate()->getIntrinsicSciencePurchasePoints() : 0;
-    const RankInfo* curRank = TheRankInfoStore->getRankInfo(m_rankLevel);
-    m_sciencePurchasePoints += curRank ? curRank->m_sciencePurchasePointsGranted : 0;
+    m_sciencePurchasePoints = this->grantedSciencePurchasePoints(
+        getPlayerTemplate() ? getPlayerTemplate()->getIntrinsicSciencePurchasePoints() : 0);
+    const RankInfo* currentRank = TheRankInfoStore->getRankInfo(m_rankLevel);
+    m_sciencePurchasePoints +=
+        this->grantedSciencePurchasePoints(currentRank ? currentRank->m_sciencePurchasePointsGranted : 0);
     m_generalName = TheGameText ? TheGameText->fetch("SCIENCE:GeneralName") : UnicodeString::TheEmptyString;
     resetSciences();
 }
@@ -2516,7 +2529,7 @@ Bool Player::setRankLevel(Int newLevel) {
         if (rank) {
             //addSciencePurchasePoints(rank->m_sciencePurchasePointsGranted);
             // do this directly, so we can defer the UI notification till the end
-            m_sciencePurchasePoints += rank->m_sciencePurchasePointsGranted;
+            m_sciencePurchasePoints += this->grantedSciencePurchasePoints(rank->m_sciencePurchasePointsGranted);
             if (m_sciencePurchasePoints < 0) {
                 m_sciencePurchasePoints = 0;
             }

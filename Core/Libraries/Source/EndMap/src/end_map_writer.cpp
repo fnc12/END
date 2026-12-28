@@ -44,7 +44,8 @@ namespace end_map {
             for (const auto& predefinedInitialRow: mapContent.predefinedInitials) {
                 storage.replace(predefinedInitialRow);
             }
-            if constexpr (std::is_same_v<Storage, SlotRulesWritingStorage>) {
+            if constexpr (std::is_same_v<Storage, SlotRulesWritingStorage> ||
+                          std::is_same_v<Storage, StartingMoneyWritingStorage>) {
                 for (const auto& mapSlotRow: mapContent.mapSlots) {
                     storage.replace(mapSlotRow);
                 }
@@ -72,8 +73,15 @@ namespace end_map {
             const auto onOpen = sqlite_orm::on_open([&databaseImage](sqlite3* database) {
                 databaseImage.attach(database);
             });
-            // Version 3 and above: the slot rules tables too.
-            if (mapContent.mapInfo.formatVersion >= FormatVersionRule::slotRulesVersion) {
+            // Version 4 and above: the slot rules tables, map_slots with starting_money.
+            if (mapContent.mapInfo.formatVersion >= FormatVersionRule::startingMoneyAndGeneralPowersVersion) {
+                auto storage = makeStartingMoneyWritingStorage(":memory:",
+                                                               sqlite_orm::connection_control{.open_forever = true},
+                                                               onOpen);
+                return this->writeStorage(storage, databaseImage, mapContent);
+            }
+            // Version 3: the slot rules tables, map_slots without starting_money (byte for byte as before it).
+            if (mapContent.mapInfo.formatVersion == FormatVersionRule::slotRulesVersion) {
                 auto storage = makeSlotRulesWritingStorage(":memory:",
                                                            sqlite_orm::connection_control{.open_forever = true},
                                                            onOpen);

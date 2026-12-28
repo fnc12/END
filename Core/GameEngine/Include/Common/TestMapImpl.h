@@ -33,6 +33,7 @@
 #include "Common/TestMapGameStateReport.h"
 #include "Common/TestMapGuardOrders.h"
 #include "Common/TestMapKillOrders.h"
+#include "Common/TestMapPurchaseScienceOrders.h"
 #include "Common/TestMapListParser.h"
 #include "Common/TestMapMusicScriptReport.h"
 #include "Common/TestMapObjectListReport.h"
@@ -138,6 +139,7 @@ class TestMapImpl final : public TestMap {
     TestMapGuardOrders testMapGuardOrders;
     TestMapSelectAndMoveOrders testMapSelectAndMoveOrders;
     TestMapKillOrders testMapKillOrders;
+    TestMapPurchaseScienceOrders testMapPurchaseScienceOrders;
     TestMapFollowKey testMapFollowKey;
     TestMapShotReport testMapShotReport;
     TestMapProjectileReport testMapProjectileReport;

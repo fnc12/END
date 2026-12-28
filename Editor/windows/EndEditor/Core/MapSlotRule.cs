@@ -21,7 +21,8 @@ namespace EndEditor.Core;
 /// A slot rule of the open map (the store's map_slot_rules: the END map's map_slots), with the values map.slots.set
 /// takes: Controller human, computer, map or any; Difficulty easy, medium, hard or "" (the lobby's); Factions
 /// PlayerTemplate names separated by ';' ("" the lobby's list); StartPositions and Teams numbers separated by ';'
-/// ("" any, StartPositions "none" no start position); StartingObjects faction or none.
+/// ("" any, StartPositions "none" no start position); StartingObjects faction or none; StartingMoney a number from 0
+/// ("" the lobby's money).
 public sealed record MapSlotRule(long Position, string Controller, bool ControllerLocked, string Factions, bool FactionHidden,
                                  string Difficulty, bool DifficultyLocked, string StartPositions, string Teams,
-                                 string StartingObjects);
+                                 string StartingObjects, string StartingMoney);

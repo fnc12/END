@@ -101,9 +101,11 @@ namespace end_editor {
         const auto found = std::find_if(mapRules.begin(), mapRules.end(), [&](const end_map::MapRuleRow& mapRuleRow) {
             return mapRuleRow.key == setMapRule.key;
         });
-        // A rule's default (victory by the engine) is no row: what a map without the rule plays by.
-        const bool byDefault = setMapRule.value == end_map::MapRuleNames::engineVictory;
-        std::string current(end_map::MapRuleNames::engineVictory);
+        // A rule's default (victory by the engine, the general's powers on) is no row: what a map without the rule
+        // plays by.
+        const std::string_view defaultValue = this->defaultRuleValue(setMapRule.key);
+        const bool byDefault = setMapRule.value == defaultValue;
+        std::string current(defaultValue);
         if (found != mapRules.end()) {
             current = found->value;
         }
@@ -146,6 +148,8 @@ namespace end_editor {
                 return mapSlotRow.teams;
             case MapSlotColumn::startingObjects:
                 return mapSlotRow.startingObjects;
+            case MapSlotColumn::startingMoney:
+                return mapSlotRow.startingMoney;
         }
         return "";
     }
@@ -181,7 +185,17 @@ namespace end_editor {
             case MapSlotColumn::startingObjects:
                 mapSlotRow.startingObjects = value;
                 return;
+            case MapSlotColumn::startingMoney:
+                mapSlotRow.startingMoney = value;
+                return;
         }
+    }
+
+    std::string_view SlotRulesEditor::defaultRuleValue(std::string_view key) const {
+        if (key == end_map::MapRuleNames::generalPowers) {
+            return end_map::MapRuleNames::generalPowersOn;
+        }
+        return end_map::MapRuleNames::engineVictory;
     }
 
     SlotRulesEditResult SlotRulesEditor::refused(std::string error) const {

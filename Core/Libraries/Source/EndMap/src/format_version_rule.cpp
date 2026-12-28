@@ -2,10 +2,16 @@
 
 #include "end_map/format.h"
 #include "end_map/map_asset_file_name.h"
+#include "end_map/map_rule_names.h"
+
+#include <algorithm>
 
 namespace end_map {
 
     std::int64_t FormatVersionRule::requiredVersion(const MapContent& mapContent) const {
+        if (this->usesStartingMoneyOrGeneralPowers(mapContent)) {
+            return startingMoneyAndGeneralPowersVersion;
+        }
         if (!mapContent.mapSlots.empty() || !mapContent.mapRules.empty()) {
             return slotRulesVersion;
         }
@@ -29,10 +35,21 @@ namespace end_map {
         if (formatVersion == mapAnimationsVersion) {
             return "0.1.6";
         }
-        if (formatVersion == slotRulesVersion) {
+        if (formatVersion == slotRulesVersion || formatVersion == startingMoneyAndGeneralPowersVersion) {
             return "0.1.7";
         }
         return {};
+    }
+
+    bool FormatVersionRule::usesStartingMoneyOrGeneralPowers(const MapContent& mapContent) const {
+        const bool slotStartingMoney =
+            std::any_of(mapContent.mapSlots.begin(), mapContent.mapSlots.end(), [](const MapSlotRow& mapSlotRow) {
+                return !mapSlotRow.startingMoney.empty();
+            });
+        return slotStartingMoney ||
+               std::any_of(mapContent.mapRules.begin(), mapContent.mapRules.end(), [](const MapRuleRow& mapRuleRow) {
+                   return mapRuleRow.key == MapRuleNames::generalPowers;
+               });
     }
 
     bool FormatVersionRule::hasAnimationFiles(const MapContent& mapContent) const {

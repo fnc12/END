@@ -31,6 +31,7 @@ namespace {
             computerSlotRow.startPositions = "1;2";
             computerSlotRow.teams = std::to_string(position + 1);
             computerSlotRow.startingObjects = std::string(SlotRuleValues::noStartingObjects);
+            computerSlotRow.startingMoney = position == 0 ? "0" : "5000";
             mapSlots.push_back(std::move(computerSlotRow));
         }
         MapSlotRow humanSlotRow;
@@ -57,6 +58,11 @@ namespace {
 
     std::vector<MapRuleRow> triggersVictory() {
         return {MapRuleRow{std::string(MapRuleNames::victory), std::string(MapRuleNames::triggersVictory)}};
+    }
+
+    std::vector<MapRuleRow> generalPowersOffAndTriggersVictory() {
+        return {MapRuleRow{std::string(MapRuleNames::generalPowers), std::string(MapRuleNames::generalPowersOff)},
+                MapRuleRow{std::string(MapRuleNames::victory), std::string(MapRuleNames::triggersVictory)}};
     }
 
     struct CacheField {
@@ -106,11 +112,12 @@ TEST_CASE("SlotRulesCacheText", "[lines]") {
     SECTION("a map with rules: a line per slot, a line per rule, then the read line") {
         const std::vector<MapSlotRow> mapSlots = everyColumnSlots();
 
-        const std::string text = slotRulesCacheText.lines(mapSlots, triggersVictory());
+        const std::string text = slotRulesCacheText.lines(mapSlots, generalPowersOffAndTriggersVictory());
 
-        CHECK(text == "  mapSlot = 0 map yes FactionAmerica,FactionChina,FactionGLA no medium yes 1,2 1 none\n"
-                      "  mapSlot = 1 map yes FactionAmerica,FactionChina,FactionGLA no medium yes 1,2 2 none\n"
-                      "  mapSlot = 2 human yes FactionAmerica yes - no none 1,2 none\n"
+        CHECK(text == "  mapSlot = 0 map yes FactionAmerica,FactionChina,FactionGLA no medium yes 1,2 1 none 0\n"
+                      "  mapSlot = 1 map yes FactionAmerica,FactionChina,FactionGLA no medium yes 1,2 2 none 5000\n"
+                      "  mapSlot = 2 human yes FactionAmerica yes - no none 1,2 none -\n"
+                      "  mapRule = general_powers off\n"
                       "  mapRule = victory triggers\n"
                       "  slotRulesRead = yes\n");
     }
@@ -120,7 +127,7 @@ TEST_CASE("SlotRulesCacheText", "[slotValue]") {
     const SlotRulesCacheText slotRulesCacheText;
 
     SECTION("empty texts are written as '-', flags as yes and no") {
-        CHECK(slotRulesCacheText.slotValue(anySlot()) == "0 any no - no - no - - faction");
+        CHECK(slotRulesCacheText.slotValue(anySlot()) == "0 any no - no - no - - faction -");
     }
 
     SECTION("the lists' ';' is written as ',' (a ';' starts an INI comment)") {
@@ -128,8 +135,13 @@ TEST_CASE("SlotRulesCacheText", "[slotValue]") {
 
         const std::string value = slotRulesCacheText.slotValue(mapSlotRow);
 
-        CHECK(value == "2 human yes FactionAmerica yes - no none 1,2 none");
+        CHECK(value == "2 human yes FactionAmerica yes - no none 1,2 none -");
         CHECK(value.find(';') == std::string::npos);
+    }
+
+    SECTION("the starting money is the last column") {
+        CHECK(slotRulesCacheText.slotValue(everyColumnSlots().at(0)) ==
+              "0 map yes FactionAmerica,FactionChina,FactionGLA no medium yes 1,2 1 none 0");
     }
 }
 
@@ -137,35 +149,38 @@ TEST_CASE("SlotRulesCacheText", "[readSlot]") {
     const SlotRulesCacheText slotRulesCacheText;
 
     SECTION("a value slotValue wrote gives the slot back") {
-        const MapSlotRow mapSlotRow = GENERATE(anySlot(), everyColumnSlots().at(0), everyColumnSlots().at(2));
+        const MapSlotRow mapSlotRow =
+            GENERATE(anySlot(), everyColumnSlots().at(0), everyColumnSlots().at(1), everyColumnSlots().at(2));
 
         CHECK(slotRulesCacheText.readSlot(slotRulesCacheText.slotValue(mapSlotRow)) == mapSlotRow);
     }
 
     SECTION("runs of spaces between the columns are one separator") {
-        CHECK(slotRulesCacheText.readSlot("  0  any no - no  -  no - - faction ") == anySlot());
+        CHECK(slotRulesCacheText.readSlot("  0  any no - no  -  no - - faction  - ") == anySlot());
     }
 
     SECTION("another number of columns: nothing") {
+        // A line of a build before the starting money (one column less) too: the map is read again.
         const std::string_view value = GENERATE(std::string_view(""),
                                                 std::string_view("0 any no - no - no - -"),
-                                                std::string_view("0 any no - no - no - - faction extra"));
+                                                std::string_view("0 any no - no - no - - faction"),
+                                                std::string_view("0 any no - no - no - - faction - extra"));
 
         CHECK(slotRulesCacheText.readSlot(value) == std::nullopt);
     }
 
     SECTION("a position that is not a number from 0: nothing") {
-        const std::string_view value = GENERATE(std::string_view("x any no - no - no - - faction"),
-                                                std::string_view("1x any no - no - no - - faction"),
-                                                std::string_view("-1 any no - no - no - - faction"));
+        const std::string_view value = GENERATE(std::string_view("x any no - no - no - - faction -"),
+                                                std::string_view("1x any no - no - no - - faction -"),
+                                                std::string_view("-1 any no - no - no - - faction -"));
 
         CHECK(slotRulesCacheText.readSlot(value) == std::nullopt);
     }
 
     SECTION("a flag that is neither yes nor no: nothing") {
-        const std::string_view value = GENERATE(std::string_view("0 any true - no - no - - faction"),
-                                                std::string_view("0 any no - 1 - no - - faction"),
-                                                std::string_view("0 any no - no - - - - faction"));
+        const std::string_view value = GENERATE(std::string_view("0 any true - no - no - - faction -"),
+                                                std::string_view("0 any no - 1 - no - - faction -"),
+                                                std::string_view("0 any no - no - - - - faction -"));
 
         CHECK(slotRulesCacheText.readSlot(value) == std::nullopt);
     }
@@ -204,7 +219,8 @@ TEST_CASE("SlotRulesCacheText", "[readRule]") {
 // way of reading a line, for a map with rules and one without.
 TEST_CASE("SlotRulesCacheText", "[roundTrip]") {
     const SlotRulesCacheText slotRulesCacheText;
-    const auto [mapSlots, mapRules] = GENERATE(std::pair(everyColumnSlots(), triggersVictory()),
+    const auto [mapSlots, mapRules] = GENERATE(std::pair(everyColumnSlots(), generalPowersOffAndTriggersVictory()),
+                                               std::pair(everyColumnSlots(), triggersVictory()),
                                                std::pair(std::vector<MapSlotRow>{anySlot()}, std::vector<MapRuleRow>{}),
                                                std::pair(std::vector<MapSlotRow>{}, std::vector<MapRuleRow>{}));
 

@@ -32,6 +32,8 @@ namespace end_editor::client {
         std::vector<end_map::MapSlotRow> mapSlots;
         // map_rules' victory: no row is victory by the engine.
         std::string victory = "engine";
+        // map_rules' general_powers: no row is the general's powers as always.
+        std::string generalPowers = "on";
         // Why the game cannot play the rules, "" when it can.
         std::string problem;
 

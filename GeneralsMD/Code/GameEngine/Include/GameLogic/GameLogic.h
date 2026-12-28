@@ -92,12 +92,12 @@ class GameLogic : public SubsystemInterface, public Snapshot {
 
   public:
     GameLogic();
-    virtual ~GameLogic() override;
+    ~GameLogic() override;
 
     // subsystem methods
-    virtual void init() override;  ///< Initialize or re-initialize the instance
-    virtual void reset() override;  ///< Reset the logic system
-    virtual void update() override;  ///< update the world
+    void init() override;  ///< Initialize or re-initialize the instance
+    void reset() override;  ///< Reset the logic system
+    void update() override;  ///< update the world
 
     void preUpdate();
 
@@ -293,6 +293,11 @@ class GameLogic : public SubsystemInterface, public Snapshot {
         m_rankLevelLimit = limit;
     }
 
+    // The game's map takes the general's powers away (its map rule general_powers = off, end_map::GeneralPowersRule):
+    // no player gets general's points or is promoted (Player). Set by startNewGame from the map file, on every
+    // computer and in a replay or a load alike; false between games.
+    bool areGeneralPowersOff() const;
+
     // We need to allow access to this, because on a restartGame, we need to restart with the settings we started with
     Int getRankPointsToAddAtGameStart() const {
         return m_rankPointsToAddAtGameStart;
@@ -337,9 +342,9 @@ class GameLogic : public SubsystemInterface, public Snapshot {
 
   protected:
     // snapshot methods
-    virtual void crc(Xfer* xfer) override;
-    virtual void xfer(Xfer* xfer) override;
-    virtual void loadPostProcess() override;
+    void crc(Xfer* xfer) override;
+    void xfer(Xfer* xfer) override;
+    void loadPostProcess() override;
 
   private:
     void tryStartNewGame(Bool loadSaveGame);
@@ -525,6 +530,7 @@ class GameLogic : public SubsystemInterface, public Snapshot {
 
     GameMode m_gameMode;
     Int m_rankLevelLimit;
+    bool generalPowersOff = false;
     UnsignedShort m_superweaponRestriction;
 
     // The logic random state a loaded save holds (GameLogic::xfer version 12),

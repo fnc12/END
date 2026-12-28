@@ -27,7 +27,7 @@ namespace end_editor {
 
     // "map.slots.set\t<position>\t<column>\t<value>": one column of a slot (MapSlotColumnNames). A flag is 1 or 0;
     // controller, difficulty and starting_objects are one of their values; a list (factions, start_positions,
-    // teams) is any text, the slot rules' check says what is wrong with it.
+    // teams) and starting_money are any text, the slot rules' check says what is wrong with them.
     struct SetMapSlot {
         std::int64_t position = 0;
         MapSlotColumn mapSlotColumn = MapSlotColumn::controller;

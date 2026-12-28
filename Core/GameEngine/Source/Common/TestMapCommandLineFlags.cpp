@@ -72,6 +72,7 @@ bool TestMapCommandLineFlags::parse(std::string_view flag, CommandLineArguments&
         {"-testMapAgentCounters", &TestMapCommandLineFlags::parseTestMapAgentCounters},
         {"-testMapAudioLog", &TestMapCommandLineFlags::parseTestMapAudioLog},
         {"-testMapKill", &TestMapCommandLineFlags::parseTestMapKill},
+        {"-testMapPurchaseScience", &TestMapCommandLineFlags::parseTestMapPurchaseScience},
         {"-testMapTeam", &TestMapCommandLineFlags::parseTestMapTeam},
         {"-testMapResult", &TestMapCommandLineFlags::parseTestMapResult},
         {"-testMapDeathLog", &TestMapCommandLineFlags::parseTestMapDeathLog},
@@ -233,6 +234,11 @@ void TestMapCommandLineFlags::parseTestMapAudioLog(CommandLineArguments& argumen
 // -testMapKill <name,DEATH_TYPE,frame;...> (Common/TestMap.h)
 void TestMapCommandLineFlags::parseTestMapKill(CommandLineArguments& arguments) {
     arguments.readText(this->testMapSettings.kill);
+}
+
+// -testMapPurchaseScience <science,frame;...> (Common/TestMap.h)
+void TestMapCommandLineFlags::parseTestMapPurchaseScience(CommandLineArguments& arguments) {
+    arguments.readText(this->testMapSettings.purchaseScience);
 }
 
 // -testMapFollow <frame;...> (Common/TestMap.h)

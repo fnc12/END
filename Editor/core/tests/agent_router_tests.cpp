@@ -140,9 +140,10 @@ namespace {
             if (!this->mapOpen) {
                 return std::nullopt;
             }
-            return MapSlotRules{{MapSlot{0, "human", true, "FactionAmerica", true, "", false, "none", "1;2", "none"}},
-                                {MapRule{"victory", "triggers"}},
-                                ""};
+            return MapSlotRules{
+                {MapSlot{0, "human", true, "FactionAmerica", true, "", false, "none", "1;2", "none", "5000"}},
+                {MapRule{"victory", "triggers"}},
+                ""};
         }
 
         std::optional<MapProperties> mapProperties() const override {
@@ -411,7 +412,7 @@ TEST_CASE("Agent router: reads answered from the readers, wrapped in ok") {
     CHECK(routerFixture.reply(GetMapSlotRules{}).body ==
           R"({"ok":true,"slot_rules":{"slots":[{"position":0,"controller":"human","controller_locked":true,)"
           R"("factions":"FactionAmerica","faction_hidden":true,"difficulty":"","difficulty_locked":false,)"
-          R"("start_positions":"none","teams":"1;2","starting_objects":"none"}],)"
+          R"("start_positions":"none","teams":"1;2","starting_objects":"none","starting_money":"5000"}],)"
           R"("rules":[{"key":"victory","value":"triggers"}],"problem":""}})");
     CHECK(routerFixture.reply(GetMapStrings{}).body ==
           R"({"ok":true,"strings":[{"label":"MAP:Strait","text":"Strait","game_label":false,"used_by":"map name"}]})");

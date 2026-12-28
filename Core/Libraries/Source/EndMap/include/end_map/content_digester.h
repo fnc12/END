@@ -8,7 +8,8 @@
 //            columns in schema order:
 //            map_info, map_chunks, map_ini, map_strings, map_files, trigger_categories,
 //            trigger_variables, triggers, predefined_initials, and from format version 3 on
-//            (FormatVersionRule::slotRulesVersion) map_slots, map_rules
+//            (FormatVersionRule::slotRulesVersion) map_slots, map_rules (map_slots' starting_money only from
+//            version 4 on, FormatVersionRule::startingMoneyAndGeneralPowersVersion)
 //   value  = one tag byte (1 integer, 2 text, 3 blob), the length of the bytes as a little endian
 //            uint32, then the bytes: an integer (and a flag, 0 or 1) as a little endian int64 (length
 //            8), a text as its UTF-8 bytes, a blob as it is.

@@ -207,13 +207,14 @@ TEST_CASE("Agent JSON: the map's slot rules") {
     CHECK(shapeOf(MapSlotRules{}) == R"({"slots":[],"rules":[],"problem":""})");
     MapSlotRules mapSlotRules;
     mapSlotRules.slots = {
-        MapSlot{1, "map", true, "FactionChina;FactionGLA", false, "medium", true, "1;2", "2", "none"}};
-    mapSlotRules.rules = {MapRule{"victory", "triggers"}};
+        MapSlot{1, "map", true, "FactionChina;FactionGLA", false, "medium", true, "1;2", "2", "none", "0"}};
+    mapSlotRules.rules = {MapRule{"general_powers", "off"}, MapRule{"victory", "triggers"}};
     mapSlotRules.problem = "map_slots: no slot a human may take";
     CHECK(shapeOf(mapSlotRules) ==
           R"({"slots":[{"position":1,"controller":"map","controller_locked":true,"factions":"FactionChina;FactionGLA",)"
           R"("faction_hidden":false,"difficulty":"medium","difficulty_locked":true,"start_positions":"1;2",)"
-          R"("teams":"2","starting_objects":"none"}],"rules":[{"key":"victory","value":"triggers"}],)"
+          R"("teams":"2","starting_objects":"none","starting_money":"0"}],)"
+          R"("rules":[{"key":"general_powers","value":"off"},{"key":"victory","value":"triggers"}],)"
           R"("problem":"map_slots: no slot a human may take"})");
 }
 

@@ -100,5 +100,12 @@ void TestMapPlayerReport::print() const {
         std::cerr << std::format("TEST_MAP slot_start index={:d} start={}\n",
                                  slotIndex,
                                  this->startPositionName(gameSlot != nullptr ? gameSlot->getStartPos() : -1));
+        // What the player starts with: its money (the lobby's or its slot's by the map's slot rules), its rank and
+        // general's points.
+        std::cerr << std::format("TEST_MAP slot_money index={:d} money={:d} rank={:d} general_points={:d}\n",
+                                 slotIndex,
+                                 player->getMoney()->countMoney(),
+                                 player->getRankLevel(),
+                                 player->getSciencePurchasePoints());
     }
 }

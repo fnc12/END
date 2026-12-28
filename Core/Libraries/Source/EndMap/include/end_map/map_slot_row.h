@@ -43,6 +43,11 @@ namespace end_map {
         // SlotRuleValues: faction (the faction's starting buildings and units, as always) or none.
         std::string startingObjects;
 
+        // The money the slot's player starts with, a decimal number from 0 to SlotRuleValues::maximumStartingMoney
+        // ("0", "5000"); "" the lobby's. Format version 4 and above
+        // (FormatVersionRule::startingMoneyAndGeneralPowersVersion): a slot of a version 3 file has "".
+        std::string startingMoney;
+
         bool operator==(const MapSlotRow&) const = default;
     };
 }

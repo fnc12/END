@@ -98,6 +98,7 @@ int GeneralsXBrowserShouldHoldMatch(void);
 
 #include "end_map/map_content.h"
 #include "end_map/map_file_names.h"
+#include "end_map/general_powers_rule.h"
 #include "end_map/victory_rule.h"
 #include "Common/GameSpyMiscPreferences.h"
 
@@ -482,14 +483,19 @@ std::array<MapIniLayerStore*, 1> GameLogic::mapIniLayerStores() const {
     return {TheArmorStore};
 }
 
+bool GameLogic::areGeneralPowersOff() const {
+    return this->generalPowersOff;
+}
+
 //-------------------------------------------------------------------------------------------------
 /** Reset the game logic systems */
 //-------------------------------------------------------------------------------------------------
 void GameLogic::reset() {
     // -logicProfile: the summary of the game's frames.
     TheLogicFrameProfiler.printSummary();
-    // The game's map is done with.
+    // The game's map is done with, and its rules.
     TheEndMap->close();
+    this->generalPowersOff = false;
     // And its files are no longer the game's.
     if (TheFileSystem != nullptr) {
         TheFileSystem->unmountMapFiles();
@@ -1247,7 +1253,7 @@ void GameLogic::tryStartNewGame(Bool loadingSaveGame) {
     GeneralsXBrowserSuspendAudio();
 #endif
 
-    if (loadingSaveGame == FALSE) {
+    if (!loadingSaveGame) {
 
         // record pristine map name when we're loading from the map (not a save game)
         TheGameState->setPristineMapName(TheGlobalData->m_mapName);
@@ -1453,6 +1459,14 @@ void GameLogic::tryStartNewGame(Bool loadingSaveGame) {
     // (reset). Every client has the same map file (its digest is checked), so all see the same clips.
     if (TheEndMap->isOpen()) {
         TheFileSystem->mountMapFiles(TheEndMap->content().mapFiles);
+    }
+    // A map whose rule takes the general's powers away (general_powers = off): before the players are made, so none
+    // gets a general's point (Player::grantedSciencePurchasePoints), and nobody is promoted past rank 1. A load sets
+    // the same, then reads the saved limit (the same 1) and points (none).
+    const end_map::GeneralPowersRule generalPowersRule;
+    this->generalPowersOff = TheEndMap->isOpen() && generalPowersRule.areOff(TheEndMap->content().mapRules);
+    if (this->generalPowersOff) {
+        this->setRankLevelLimit(1);
     }
 
     // before loading the map, load the map.ini file in the same directory.
@@ -1670,6 +1684,18 @@ void GameLogic::tryStartNewGame(Bool loadingSaveGame) {
     // update the player list to match the new map.
     TheTeamFactory->reset();
     ThePlayerList->newGame();
+
+    // The map's slot rules may give a slot's player its own starting money instead of the lobby's, 0 too
+    // (end_map::MapSlotRow::startingMoney). A load reads the saved money after this.
+    for (Int slotIndex = 0; slotIndex < MAX_SLOTS; ++slotIndex) {
+        const std::optional<UnsignedInt> startingMoney = lobbySlotRules.findStartingMoney(slotIndex);
+        if (!startingMoney.has_value()) {
+            continue;
+        }
+        if (Player* player = ThePlayerList->getPlayerFromSlotIndex(slotIndex)) {
+            player->getMoney()->setStartingCash(*startingMoney);
+        }
+    }
 
     // update the loadscreen
     updateLoadProgress(LOAD_PROGRESS_POST_PLAYER_LIST_RESET);

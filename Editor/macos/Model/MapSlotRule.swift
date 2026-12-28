@@ -31,5 +31,6 @@ struct MapSlotRule: Equatable, Hashable, Identifiable {
     var startPositions = ""  // numbers separated by ';', "" any, "none" no start position
     var teams = ""  // numbers separated by ';', "" any
     var startingObjects = "faction"  // faction, none
+    var startingMoney = ""  // a number from 0, "" the lobby's money
     var id: Int { position }
 }

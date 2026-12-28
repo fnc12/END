@@ -7,7 +7,8 @@
 //
 // A slot's value is its columns in MapSlotRow's order, separated by one space:
 //   position controller controllerLocked factions factionHidden difficulty difficultyLocked startPositions teams
-//   startingObjects
+//   startingObjects startingMoney
+// (a line of a build before startingMoney has one column less: it is not read, so the map is read again)
 // a rule's value is its key and its value. Flags are yes or no, an empty text is emptyText, and the lists' separator
 // (SlotRuleValues::listSeparator, ';', where an INI line's comment starts) is written as cacheListSeparator. The
 // values are those SlotRulesChecker accepts: names and numbers without spaces.

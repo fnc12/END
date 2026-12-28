@@ -559,6 +559,14 @@ before keeps its bytes and identity. A map with either is format version 3 (firs
 version of the library only stores and checks them; the map list, the lobbies and the game start read them in later
 steps.
 
+**Starting money and the general's powers** (28/12/2026). Format version 4 (also first released in END 0.1.7) adds
+`starting_money` as the last column of `map_slots` (`""` the lobby's Starting Cash, else a number from 0 to
+2147483647 without leading zeros) and the map rule `general_powers` = `on` (as always, no row) or `off`. The game
+gives a slot's player its money instead of the lobby's after the players are made; with `off` no player gets a
+general's point (not at rank 1, not by promotion, the player's template or a script) and the rank limit is 1, so
+nobody, human or computer, buys a general's power, and the general's powers window offers nothing to buy. A map
+with neither stays version 3 and keeps its bytes; the column is in the canonical stream only from version 4.
+
 **Untrusted input.** A map file comes from other players over the network. The engine opens it
 read-only from memory: the bytes are read through `TheFileSystem` (so it works for loose files
 and `.big` archives alike) and handed to `sqlite3_deserialize`, never opened as a writable

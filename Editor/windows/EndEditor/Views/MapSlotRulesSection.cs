@@ -22,8 +22,8 @@ using EndEditor.Core;
 
 namespace EndEditor.Views;
 
-/// The Slots section of the Map Properties dialog: the map's slot rules (map_slot_rules), its victory rule
-/// (map_rules) and what is wrong with them (map_slot_rules_check). The core decides everything (map.slots.*,
+/// The Slots section of the Map Properties dialog: the map's slot rules (map_slot_rules), its victory and general's
+/// powers rules (map_rules) and what is wrong with them (map_slot_rules_check). The core decides everything (map.slots.*,
 /// map.rules.set; one undo step each); Save refuses rules the game cannot play (the same as
 /// macos/Views/MapSlotRulesSection.swift).
 public sealed class MapSlotRulesSection : StackPanel
@@ -63,6 +63,11 @@ public sealed class MapSlotRulesSection : StackPanel
                                       value => editor.Send(CommandText.Of("map.rules.set", "victory", value)),
                                       "properties.victory", 150));
         header.Children.Add(Ui.HelpMark(HelpOf("victory"), "properties.help.victory"));
+        header.Children.Add(Ui.Text("     General's powers ", 12, Ui.Secondary));
+        header.Children.Add(Ui.Choice<string>([("On", "on"), ("Off", "off")], slotRules.GeneralPowers,
+                                      value => editor.Send(CommandText.Of("map.rules.set", "general_powers", value)),
+                                      "properties.generalPowers", 80));
+        header.Children.Add(Ui.HelpMark(HelpOf("general_powers"), "properties.help.general_powers"));
         slots.Children.Clear();
         if (slotRules.Slots.Count == 0)
             slots.Children.Add(Ui.Text("No slot rules: the lobby offers its usual slots", 12, Ui.Secondary).Id("properties.slots.none"));

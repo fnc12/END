@@ -65,6 +65,7 @@ class TestMapCommandLineFlags : public CommandLineFlags {
     void parseTestMapAgentCounters(CommandLineArguments& arguments);
     void parseTestMapAudioLog(CommandLineArguments& arguments);
     void parseTestMapKill(CommandLineArguments& arguments);
+    void parseTestMapPurchaseScience(CommandLineArguments& arguments);
     void parseTestMapFollow(CommandLineArguments& arguments);
     void parseTestMapTeam(CommandLineArguments& arguments);
     void parseTestMapResult(CommandLineArguments& arguments);
