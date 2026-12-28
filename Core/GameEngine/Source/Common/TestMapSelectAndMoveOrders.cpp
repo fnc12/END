@@ -22,9 +22,11 @@
 
 #include "Common/MessageStream.h"
 #include "Common/TestMapListParser.h"
+#include "Common/ThingTemplate.h"
 #include "GameClient/CommandXlat.h"
 #include "GameClient/GameClient.h"
 #include "GameClient/InGameUI.h"
+#include "GameLogic/GameLogic.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/ScriptEngine.h"
 #include "GameLogic/TerrainLogic.h"
@@ -50,6 +52,16 @@ void TestMapSelectAndMoveOrders::send(UnsignedInt frame) const {
         selection->appendBooleanArgument(TRUE);
         for (const std::string& name: this->testMapListParser.names(order.at(0))) {
             Object* object = TheScriptEngine ? TheScriptEngine->getUnitNamed(AsciiString(name.c_str())) : nullptr;
+            // Not a name: the first object of the template of that name (a unit a trigger made, Burton on Corridors).
+            if (object == nullptr && TheGameLogic != nullptr) {
+                for (Object* candidate = TheGameLogic->getFirstObject(); candidate != nullptr;
+                     candidate = candidate->getNextObject()) {
+                    if (candidate->getTemplate()->getName() == name.c_str()) {
+                        object = candidate;
+                        break;
+                    }
+                }
+            }
             if (object == nullptr || object->getDrawable() == nullptr) {
                 std::cerr << std::format("TEST_MAP error: -testMapSelect '{}': no such object\n", name.c_str());
                 continue;

@@ -91,7 +91,8 @@ GameMessageDisposition HotKeyTranslator::translateGameMessage(const GameMessage*
         if (keyState & KEY_STATE_ALT) {
             newModState |= ALT;
         }
-        if (newModState != 0) {
+        // Headless there is no keyboard (GameClient::init), so no printable key: a key a test sends has no hotkey.
+        if (newModState != 0 || TheKeyboard == nullptr) {
             return disp;
         }
         WideChar key = TheKeyboard->getPrintableKey((KeyDefType)msg->getArgument(0)->integer, 0);

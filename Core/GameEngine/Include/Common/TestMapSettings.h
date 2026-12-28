@@ -65,7 +65,8 @@ struct TestMapSettings {
     // script=... timer=... counter=... value=..."): the skirmish music as SkirmishMusicScripts.h leaves it.
     Bool musicScripts = FALSE;
     // -testMapSelect "name+name,frame;...": the player selects these objects as
-    // a drag selection does (MSG_CREATE_SELECTED_GROUP through the command translator: the selection voice).
+    // a drag selection does (MSG_CREATE_SELECTED_GROUP through the command translator: the selection voice). A name
+    // no object has: the first object of the template of that name (a unit a trigger made).
     AsciiString select;
     // -testMapMove "x,y,frame;...": the player orders the selection to move
     // there as a right click on the ground does (MSG_DO_MOVETO and the group's voice, as
