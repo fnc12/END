@@ -404,6 +404,12 @@ namespace etg {
                              ", not " + std::string(kindName(functionKind)));
             return;
         }
+        if (functionEntry.builtin == Builtin::waitSeconds && this->triggerMap.formatVersion < 2) {
+            this->report(ErrorKind::futureSyntax,
+                         callSourceSpan,
+                         "waits are not in format version " + std::to_string(this->triggerMap.formatVersion));
+            return;
+        }
         this->checkArguments(functionEntry, call, callSourceSpan, nullptr);
     }
 

@@ -17,7 +17,8 @@ namespace etg {
     // the orders object.attack, object.stop and object.move_to; the side and difficulty values: side and difficulty
     // (linked), player.side, player.difficulty and player.are_allies; the attack-move orders object.attack_move_to and
     // object.attack_move_path; fixed numbers: decimal literals and fixed variables, ApplyFixedOperator for their + - * /,
-    // and fixed(n) (computed by the library).
+    // and fixed(n) (computed by the library); wait(seconds): Suspend, runs that wait in the process and resumed in the
+    // pass after the periodic triggers, RuntimeErrorKind::tooManyWaits.
     inline constexpr std::uint32_t virtualMachineVersion = 5;
 
     // The instructions one run of a trigger may execute (END-TRIGGERS-DESIGN.md 9.5).

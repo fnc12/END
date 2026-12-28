@@ -16,6 +16,8 @@ namespace etg {
                 return "instruction_budget";
             case RuntimeErrorKind::eventDepth:
                 return "event_depth";
+            case RuntimeErrorKind::tooManyWaits:
+                return "too_many_waits";
         }
         return "unknown";
     }
@@ -26,7 +28,8 @@ namespace etg {
                                                  RuntimeErrorKind::outOfRange,
                                                  RuntimeErrorKind::noSuchEntry,
                                                  RuntimeErrorKind::instructionBudget,
-                                                 RuntimeErrorKind::eventDepth}) {
+                                                 RuntimeErrorKind::eventDepth,
+                                                 RuntimeErrorKind::tooManyWaits}) {
             if (runtimeErrorKindName(runtimeErrorKind) == name) {
                 return runtimeErrorKind;
             }

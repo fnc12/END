@@ -20,7 +20,8 @@ namespace etg {
     // One run of code of a program (a trigger's, or the start values): the program counter, the
     // registers and the event being handled live here, in a plain object, never on the C++ stack of
     // nested calls (END-TRIGGERS-DESIGN.md 6.4). Its own nesting lives in RunNesting: an engine call
-    // may run the triggers of an event it raised inside this run (9.1).
+    // may run the triggers of an event it raised inside this run (9.1). A wait of a trigger's run ends the run there and
+    // keeps it in the process (Process::suspendedRuns) to resume later (END-SANDWORM-PLAN.md 5.5).
     class ExecutionRun {
       public:
         ExecutionRun(const FunctionTable& functionTable,
@@ -30,9 +31,10 @@ namespace etg {
                      const Links& links,
                      Process& process,
                      EngineFunctions& engineFunctions,
-                     std::uint32_t frame);
+                     std::uint32_t frame,
+                     std::optional<std::uint32_t> triggerIndex);
 
-        // Runs from the entry to a halt or the first runtime error.
+        // Runs from the entry to a halt, a wait or the first runtime error.
         std::optional<RuntimeError> run(std::uint32_t entryInstruction, const EventResponses& eventResponses);
 
       private:
@@ -44,6 +46,8 @@ namespace etg {
         Process& process;
         EngineFunctions& engineFunctions;
         std::uint32_t frame;
+        // The trigger whose code runs (none: the start values, which never wait).
+        std::optional<std::uint32_t> triggerIndex;
         Arithmetic arithmetic;
         std::vector<std::int32_t> registers;
         EventResponses eventResponses;
@@ -80,6 +84,9 @@ namespace etg {
         std::optional<RuntimeError> execute(const CallFunction& callFunction);
 
         std::optional<RuntimeError> execute(const Halt& halt);
+
+        // A wait: the run is kept to resume after it, and ends here.
+        std::optional<RuntimeError> execute(const Suspend& suspend);
 
         // The builtins the virtual machine computes itself: min, max, clamp, distance, fixed(n), trigger.enable.
         std::int32_t callBuiltin(Builtin builtin, std::span<const std::int32_t> arguments);

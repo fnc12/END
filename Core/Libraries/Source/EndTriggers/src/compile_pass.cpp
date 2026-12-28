@@ -368,6 +368,11 @@ namespace etg {
             case Builtin::noObject:
                 this->emit(LoadInteger{noObjectValue, targetRegister}, sourceIndex);
                 return;
+            case Builtin::waitSeconds:
+                // An action line: the seconds into its register, then the suspend; the next line starts after it.
+                this->compileExpressionAs(call.arguments.at(0), ValueType::fixed, linePath, targetRegister);
+                this->emit(Suspend{targetRegister}, sourceIndex);
+                return;
             case Builtin::noPosition:
                 this->emit(LoadInteger{noPositionValue, targetRegister}, sourceIndex);
                 return;

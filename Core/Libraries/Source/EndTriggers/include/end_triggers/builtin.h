@@ -31,6 +31,7 @@ namespace etg {
         noPosition,
         distance,
         fixedOfInteger,
+        waitSeconds,
     };
 
     // The value of no_object(): the object ID that names no object (the engine's INVALID_ID).

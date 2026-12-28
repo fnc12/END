@@ -38,6 +38,16 @@ namespace etg {
             }
             savedProcess.triggers.push_back(std::move(savedTrigger));
         }
+        for (const SuspendedRun& suspendedRun: process.suspendedRuns) {
+            // The instruction before the resume is the run's wait (CompilePass: the suspend, then the next line).
+            const Instruction& waitInstruction = program.instructions.at(suspendedRun.resumeInstruction - 1);
+            SavedSuspendedRun savedSuspendedRun;
+            savedSuspendedRun.triggerName = program.programTriggers.at(suspendedRun.triggerIndex).name;
+            savedSuspendedRun.linePath = program.instructionSources.at(waitInstruction.sourceIndex).linePath;
+            savedSuspendedRun.resumeFrame = suspendedRun.resumeFrame;
+            savedSuspendedRun.eventResponses = suspendedRun.eventResponses;
+            savedProcess.suspendedRuns.push_back(std::move(savedSuspendedRun));
+        }
         return savedProcess;
     }
 
@@ -125,6 +135,26 @@ namespace etg {
                                                         "\"");
             }
         }
+
+        // The runs that wait: the new game has none, the save's come back in their order.
+        process.suspendedRuns.clear();
+        for (const SavedSuspendedRun& savedSuspendedRun: savedProcess.suspendedRuns) {
+            const std::optional<std::uint32_t> index = this->findTrigger(program, savedSuspendedRun.triggerName);
+            if (!index) {
+                return "the save's run waiting in the trigger \"" + savedSuspendedRun.triggerName +
+                       "\" is not in its trigger set compiled now";
+            }
+            const std::optional<std::uint32_t> waitInstruction =
+                this->findWait(program, *index, savedSuspendedRun.linePath);
+            if (!waitInstruction) {
+                return "the save's run waiting at " + savedSuspendedRun.linePath + " of the trigger \"" +
+                       savedSuspendedRun.triggerName + "\" has no wait there in its trigger set compiled now";
+            }
+            process.suspendedRuns.push_back(SuspendedRun{*index,
+                                                         *waitInstruction + 1,
+                                                         savedSuspendedRun.resumeFrame,
+                                                         savedSuspendedRun.eventResponses});
+        }
         return restoredProcess;
     }
 
@@ -140,6 +170,19 @@ namespace etg {
     std::optional<std::uint32_t> ProcessMapper::findTrigger(const Program& program, std::string_view name) const {
         for (std::size_t index = 0; index < program.programTriggers.size(); ++index) {
             if (program.programTriggers.at(index).name == name) {
+                return static_cast<std::uint32_t>(index);
+            }
+        }
+        return std::nullopt;
+    }
+
+    std::optional<std::uint32_t>
+    ProcessMapper::findWait(const Program& program, std::uint32_t triggerIndex, std::string_view linePath) const {
+        for (std::size_t index = 0; index < program.instructions.size(); ++index) {
+            const Instruction& instruction = program.instructions.at(index);
+            const InstructionSource& instructionSource = program.instructionSources.at(instruction.sourceIndex);
+            if (std::holds_alternative<Suspend>(instruction.operation) &&
+                instructionSource.triggerIndex == triggerIndex && instructionSource.linePath == linePath) {
                 return static_cast<std::uint32_t>(index);
             }
         }

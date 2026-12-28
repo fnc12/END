@@ -58,6 +58,19 @@ namespace etg {
             }
             savedRecords.push_back(std::move(savedRecord));
         }
+        for (const SavedSuspendedRun& savedSuspendedRun: savedProcess.suspendedRuns) {
+            const EventResponses& eventResponses = savedSuspendedRun.eventResponses;
+            savedRecords.push_back(SavedRecord{"suspended_run",
+                                               {field("trigger", savedSuspendedRun.triggerName),
+                                                field("line_path", savedSuspendedRun.linePath),
+                                                integerField("resume_frame", savedSuspendedRun.resumeFrame),
+                                                integerField("object", eventResponses.object),
+                                                integerField("killer", eventResponses.killer),
+                                                integerField("death_type", eventResponses.deathType),
+                                                integerField("kill_scored", eventResponses.killScored),
+                                                integerField("attacker", eventResponses.attacker),
+                                                integerField("attacking_player", eventResponses.attackingPlayer)}});
+        }
         return savedRecords;
     }
 
@@ -116,6 +129,29 @@ namespace etg {
                     savedTrigger.failure = std::move(savedFailure);
                 }
                 savedProcess.triggers.push_back(std::move(savedTrigger));
+            } else if (savedRecord.kind == "suspended_run") {
+                SavedSuspendedRun savedSuspendedRun;
+                const std::optional<std::string> trigger = savedRecordReader.text("trigger");
+                savedRecordReader.require("trigger", trigger.has_value());
+                const std::optional<std::string> linePath = savedRecordReader.text("line_path");
+                savedRecordReader.require("line_path", linePath.has_value());
+                const std::optional<std::uint32_t> resumeFrame = savedRecordReader.unsignedInteger("resume_frame");
+                savedRecordReader.require("resume_frame", resumeFrame.has_value());
+                savedSuspendedRun.triggerName = trigger.value_or("");
+                savedSuspendedRun.linePath = linePath.value_or("");
+                savedSuspendedRun.resumeFrame = resumeFrame.value_or(0);
+                // A response the record does not hold is the one of no event (EventResponses' own values).
+                EventResponses& eventResponses = savedSuspendedRun.eventResponses;
+                eventResponses.object = savedRecordReader.signedInteger("object").value_or(eventResponses.object);
+                eventResponses.killer = savedRecordReader.signedInteger("killer").value_or(eventResponses.killer);
+                eventResponses.deathType =
+                    savedRecordReader.signedInteger("death_type").value_or(eventResponses.deathType);
+                eventResponses.killScored =
+                    savedRecordReader.signedInteger("kill_scored").value_or(eventResponses.killScored);
+                eventResponses.attacker = savedRecordReader.signedInteger("attacker").value_or(eventResponses.attacker);
+                eventResponses.attackingPlayer =
+                    savedRecordReader.signedInteger("attacking_player").value_or(eventResponses.attackingPlayer);
+                savedProcess.suspendedRuns.push_back(std::move(savedSuspendedRun));
             } else {
                 return SaveRefusal{SaveRefusalKind::unknownContent,
                                    "the END triggers records hold a \"" + savedRecord.kind +

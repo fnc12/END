@@ -22,6 +22,7 @@
 #include "load_variable.h"
 #include "store_predefined_variable.h"
 #include "store_variable.h"
+#include "suspend.h"
 
 #include <cstdint>
 #include <variant>
@@ -42,7 +43,8 @@ namespace etg {
                                    JumpIfTrue,
                                    CallFunction,
                                    Halt,
-                                   ApplyFixedOperator>;
+                                   ApplyFixedOperator,
+                                   Suspend>;
 
     struct Instruction {
         Operation operation;

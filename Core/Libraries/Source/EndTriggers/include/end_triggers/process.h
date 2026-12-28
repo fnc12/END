@@ -6,6 +6,7 @@
 // not here: their values live in the engine. Engine events are not here either: they run their
 // triggers when they are raised (9.1), so none is ever waiting between two frames.
 
+#include "suspended_run.h"
 #include "trigger_state.h"
 
 #include <cstdint>
@@ -17,6 +18,8 @@ namespace etg {
         std::vector<std::int32_t> variableValues;
         std::vector<TriggerState> triggerStates;
         bool mapInitialized = false;
+        // The runs that wait, in the order they were suspended (the order they resume in when due in one frame).
+        std::vector<SuspendedRun> suspendedRuns;
 
         bool operator==(const Process&) const = default;
     };

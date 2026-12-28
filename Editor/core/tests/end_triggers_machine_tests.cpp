@@ -1280,6 +1280,12 @@ TEST_CASE("EndTriggers VM: the bytecode is deterministic and its hash is the sam
     fixedArithmetic.replace(0, 5, "etg 2");
     CHECK(programWriter.hash(compiled(fixedArithmetic)) ==
           "3df59ac5029225b18585e27e9c77296acf35da4075b97c74dcbc56eaa9ce31aa");
+    // wait(seconds) (END-SANDWORM-PLAN.md 5.5): a Suspend after its seconds, also inside an if.
+    std::string waits = oneTrigger("variable fixed Pause = 1.5\nvariable integer Count = 3\n",
+                                   "    wait(Pause * 2)\n    set Count = 1\n"
+                                   "    if Count > 0 {\n      wait(2)\n    }\n");
+    waits.replace(0, 5, "etg 2");
+    CHECK(programWriter.hash(compiled(waits)) == "c090b8fc34410c71cd66d00e99b1ad008a9ea0a1a782e882b482f73fe5b36886");
 }
 
 namespace {

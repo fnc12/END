@@ -13,9 +13,10 @@ namespace etg {
                                const Links& links,
                                Process& process,
                                EngineFunctions& engineFunctions,
-                               std::uint32_t frame) :
+                               std::uint32_t frame,
+                               std::optional<std::uint32_t> triggerIndex) :
         functionTable(functionTable), instructionBudget(instructionBudget), runNesting(runNesting), program(program),
-        links(links), process(process), engineFunctions(engineFunctions), frame(frame) {}
+        links(links), process(process), engineFunctions(engineFunctions), frame(frame), triggerIndex(triggerIndex) {}
 
     std::optional<RuntimeError> ExecutionRun::run(std::uint32_t entryInstruction,
                                                   const EventResponses& eventResponses) {
@@ -267,6 +268,24 @@ namespace etg {
     }
 
     std::optional<RuntimeError> ExecutionRun::execute(const Halt&) {
+        this->halted = true;
+        return std::nullopt;
+    }
+
+    std::optional<RuntimeError> ExecutionRun::execute(const Suspend& suspend) {
+        const std::int32_t seconds = this->registerAt(suspend.secondsRegister);
+        const std::optional<std::uint32_t> frames = this->arithmetic.waitFrames(seconds);
+        if (!frames) {
+            return this->runtimeError(RuntimeErrorKind::outOfRange, seconds, 0);
+        }
+        if (this->process.suspendedRuns.size() >= maximumSuspendedRuns) {
+            return this->runtimeError(RuntimeErrorKind::tooManyWaits, static_cast<std::int32_t>(maximumSuspendedRuns), 0);
+        }
+        if (!this->triggerIndex) {
+            throw std::logic_error("a wait outside a trigger's actions");
+        }
+        this->process.suspendedRuns.push_back(
+            SuspendedRun{*this->triggerIndex, this->nextInstruction, this->frame + *frames, this->eventResponses});
         this->halted = true;
         return std::nullopt;
     }

@@ -163,6 +163,10 @@ namespace etg {
 
     void ProgramEncoder::encodeOperation(const Halt&) {}
 
+    void ProgramEncoder::encodeOperation(const Suspend& suspend) {
+        this->byteWriter.writeUnsigned(suspend.secondsRegister);
+    }
+
     void ProgramEncoder::encodeEvent(const MapInitializationEvent&) {}
 
     void ProgramEncoder::encodeEvent(const PeriodicEvent& periodicEvent) {
