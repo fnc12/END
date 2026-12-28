@@ -962,7 +962,8 @@ TEST_CASE("end triggers: the engine's names and the \"?\" help of the engine ter
     CHECK(help("object.attack_move_path").find("aiAttackFollowWaypointPath") != std::string_view::npos);
     CHECK(help("object.attack_move_path").find("linked") != std::string_view::npos);
     CHECK(help("object.attack_move_path").find("then goes back to the path and on") != std::string_view::npos);
-    CHECK(help("object.attack_move_path_ahead").find("object.attack_move_path keeps EA's way") != std::string_view::npos);
+    CHECK(help("object.attack_move_path_ahead").find("object.attack_move_path keeps EA's way") !=
+          std::string_view::npos);
     CHECK(help("object.attack_move_path_ahead").find("not yet past") != std::string_view::npos);
     for (const std::string_view order: {"object.attack_move_to", "object.attack_move_path"}) {
         INFO(order);

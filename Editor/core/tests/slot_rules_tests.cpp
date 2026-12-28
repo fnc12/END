@@ -329,9 +329,8 @@ TEST_CASE("SlotRulesEditor", "[run]") {
         auto result = slotRulesEditor.run(SetMapRule{"radar", "on"}, mapSlotRules);
         CHECK(result.error.empty());
         CHECK(result.done == "Map rule: radar = on");
-        CHECK(mapSlotRules.mapRules == std::vector<end_map::MapRuleRow>{{"general_powers", "off"},
-                                                                         {"radar", "on"},
-                                                                         {"victory", "triggers"}});
+        CHECK(mapSlotRules.mapRules ==
+              std::vector<end_map::MapRuleRow>{{"general_powers", "off"}, {"radar", "on"}, {"victory", "triggers"}});
         CHECK(slotRulesEditor.run(SetMapRule{"radar", "on"}, mapSlotRules).error == "radar is on already");
         result = slotRulesEditor.run(SetMapRule{"radar", "normal"}, mapSlotRules);
         CHECK(result.error.empty());

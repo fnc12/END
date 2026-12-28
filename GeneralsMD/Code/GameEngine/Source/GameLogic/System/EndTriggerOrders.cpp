@@ -227,7 +227,8 @@ void EndTriggerOrders::give(const EndTriggerOrder& endTriggerOrder) const {
             }
             // As attackMovePath, out of any group (so without an offset), on ahead after a fight.
             this->prepareForScriptMove(*orderedObject, *aiUpdateInterface);
-            aiUpdateInterface->aiAttackFollowWaypointPathAheadAsGroup(pathWaypoint, NO_MAX_SHOTS_LIMIT,
+            aiUpdateInterface->aiAttackFollowWaypointPathAheadAsGroup(pathWaypoint,
+                                                                      NO_MAX_SHOTS_LIMIT,
                                                                       CMD_FROM_SCRIPT);
             return;
         }

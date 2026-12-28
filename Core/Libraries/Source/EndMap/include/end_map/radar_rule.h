@@ -16,7 +16,6 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-
 #pragma once
 
 // Whether a map's players have the radar from the start (its map rule radar, MapRuleNames): normal (no rule, or radar =

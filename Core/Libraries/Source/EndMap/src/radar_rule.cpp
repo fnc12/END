@@ -16,7 +16,6 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-
 #include "end_map/radar_rule.h"
 
 #include "end_map/map_rule_names.h"

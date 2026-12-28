@@ -176,7 +176,8 @@ void TestMapObjectListReport::printObject(Object& object) const {
     // 28.12: the hospital's healing radius on the map Corridors), "TEST_MAP radius_decal id=... template=...
     // radius=...": a line only while it shows one.
     static const NameKeyType radiusDecalUpdateKey = NAMEKEY("RadiusDecalUpdate");
-    if (const auto* radiusDecalUpdate = static_cast<const RadiusDecalUpdate*>(object.findUpdateModule(radiusDecalUpdateKey));
+    if (const auto* radiusDecalUpdate =
+            static_cast<const RadiusDecalUpdate*>(object.findUpdateModule(radiusDecalUpdateKey));
         radiusDecalUpdate != nullptr && radiusDecalUpdate->getShownDecalRadius() > 0.0f) {
         std::cerr << std::format("TEST_MAP radius_decal id={:d} template={} radius={:.1f}\n",
                                  UnsignedInt(object.getID()),
