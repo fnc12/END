@@ -221,15 +221,13 @@ TEST_CASE("SlotRulesEditor", "[run]") {
               "Slot 1: controller = map");
         CHECK(slotRulesEditor.run(SetMapSlot{1, MapSlotColumn::controllerLocked, "1"}, mapSlotRules).done ==
               "Slot 1: controller_locked = 1");
-        CHECK(
-            slotRulesEditor.run(SetMapSlot{1, MapSlotColumn::factions, "FactionChina"}, mapSlotRules).error.empty());
+        CHECK(slotRulesEditor.run(SetMapSlot{1, MapSlotColumn::factions, "FactionChina"}, mapSlotRules).error.empty());
         CHECK(slotRulesEditor.run(SetMapSlot{1, MapSlotColumn::factionHidden, "1"}, mapSlotRules).error.empty());
         CHECK(slotRulesEditor.run(SetMapSlot{1, MapSlotColumn::difficulty, "hard"}, mapSlotRules).error.empty());
         CHECK(slotRulesEditor.run(SetMapSlot{1, MapSlotColumn::difficultyLocked, "1"}, mapSlotRules).error.empty());
         CHECK(slotRulesEditor.run(SetMapSlot{1, MapSlotColumn::startPositions, "2"}, mapSlotRules).error.empty());
         CHECK(slotRulesEditor.run(SetMapSlot{1, MapSlotColumn::teams, "2"}, mapSlotRules).error.empty());
-        CHECK(
-            slotRulesEditor.run(SetMapSlot{1, MapSlotColumn::startingObjects, "none"}, mapSlotRules).error.empty());
+        CHECK(slotRulesEditor.run(SetMapSlot{1, MapSlotColumn::startingObjects, "none"}, mapSlotRules).error.empty());
         auto expected = twoOpenSlots();
         auto& slot = expected.mapSlots.at(1);
         slot.controller = "map";
@@ -277,8 +275,7 @@ TEST_CASE("SlotRulesEditor", "[run]") {
         CHECK(result.error.empty());
         CHECK(result.done == "Map rule: victory = engine");
         CHECK(mapSlotRules.mapRules.empty());
-        CHECK(slotRulesEditor.run(SetMapRule{"victory", "engine"}, mapSlotRules).error ==
-              "victory is engine already");
+        CHECK(slotRulesEditor.run(SetMapRule{"victory", "engine"}, mapSlotRules).error == "victory is engine already");
     }
 }
 

@@ -28,8 +28,7 @@
 
 namespace end_editor {
 
-    SlotRulesEditResult
-    SlotRulesEditor::run(const SlotRulesEdit& slotRulesEdit, MapSlotRules& mapSlotRules) const {
+    SlotRulesEditResult SlotRulesEditor::run(const SlotRulesEdit& slotRulesEdit, MapSlotRules& mapSlotRules) const {
         return std::visit(Overloaded{[&](const AddMapSlot&) {
                                          return this->add(mapSlotRules);
                                      },
