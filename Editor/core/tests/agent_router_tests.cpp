@@ -140,9 +140,10 @@ namespace {
             if (!this->mapOpen) {
                 return std::nullopt;
             }
-            return MapSlotRules{{MapSlot{0, "human", true, "FactionAmerica", true, "", false, "none", "1;2", "none", "5000"}},
-                                {MapRule{"victory", "triggers"}},
-                                ""};
+            return MapSlotRules{
+                {MapSlot{0, "human", true, "FactionAmerica", true, "", false, "none", "1;2", "none", "5000"}},
+                {MapRule{"victory", "triggers"}},
+                ""};
         }
 
         std::optional<MapProperties> mapProperties() const override {

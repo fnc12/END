@@ -54,7 +54,8 @@ namespace end_map {
             return std::nullopt;
         }
         if (mapRuleRow.key == MapRuleNames::generalPowers) {
-            if (mapRuleRow.value != MapRuleNames::generalPowersOn && mapRuleRow.value != MapRuleNames::generalPowersOff) {
+            if (mapRuleRow.value != MapRuleNames::generalPowersOn &&
+                mapRuleRow.value != MapRuleNames::generalPowersOff) {
                 return "map_rules: general_powers '" + mapRuleRow.value + "' is neither " +
                        std::string(MapRuleNames::generalPowersOn) + " nor " +
                        std::string(MapRuleNames::generalPowersOff);
@@ -251,7 +252,8 @@ namespace end_map {
         });
         // One number has one text: no leading zero, and no more digits than the maximum has.
         const std::size_t maximumDigits = std::to_string(SlotRuleValues::maximumStartingMoney).size();
-        if (!digits || startingMoney.size() > maximumDigits || (startingMoney.size() > 1 && startingMoney.front() == '0')) {
+        if (!digits || startingMoney.size() > maximumDigits ||
+            (startingMoney.size() > 1 && startingMoney.front() == '0')) {
             return problem();
         }
         std::int64_t value = 0;

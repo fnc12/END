@@ -24,15 +24,15 @@ namespace end_editor {
 
     namespace {
         constexpr std::array<MapSlotColumn, 10> mapSlotColumns{MapSlotColumn::controller,
-                                                              MapSlotColumn::controllerLocked,
-                                                              MapSlotColumn::factions,
-                                                              MapSlotColumn::factionHidden,
-                                                              MapSlotColumn::difficulty,
-                                                              MapSlotColumn::difficultyLocked,
-                                                              MapSlotColumn::startPositions,
-                                                              MapSlotColumn::teams,
-                                                              MapSlotColumn::startingObjects,
-                                                              MapSlotColumn::startingMoney};
+                                                               MapSlotColumn::controllerLocked,
+                                                               MapSlotColumn::factions,
+                                                               MapSlotColumn::factionHidden,
+                                                               MapSlotColumn::difficulty,
+                                                               MapSlotColumn::difficultyLocked,
+                                                               MapSlotColumn::startPositions,
+                                                               MapSlotColumn::teams,
+                                                               MapSlotColumn::startingObjects,
+                                                               MapSlotColumn::startingMoney};
     }
 
     std::string_view MapSlotColumnNames::name(MapSlotColumn mapSlotColumn) const {

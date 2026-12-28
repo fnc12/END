@@ -219,7 +219,8 @@ TEST_CASE("SlotRulesChecker", "[check]") {
               }).find("starting_objects") != std::string::npos);
     }
     SECTION("starting money that is not a number from 0 to the most the engine holds") {
-        for (const std::string startingMoney: {"-1", "01", "1e3", " 5", "5 ", "1.5", "2147483648", "99999999999", "x"}) {
+        for (const std::string startingMoney:
+             {"-1", "01", "1e3", " 5", "5 ", "1.5", "2147483648", "99999999999", "x"}) {
             INFO(startingMoney);
             CHECK(problemOf([&](MapContent& changed) {
                       changed.mapSlots.at(1).startingMoney = startingMoney;
@@ -303,8 +304,8 @@ TEST_CASE("SlotRulesChecker", "[check]") {
         CHECK(problemOf(withGeneralPowers(std::string(MapRuleNames::generalPowersOn))).empty());
         CHECK(problemOf(withGeneralPowers("none")).find("map_rules: general_powers") != std::string::npos);
         CHECK(problemOf([](MapContent& changed) {
-                  changed.mapRules.push_back(
-                      MapRuleRow{std::string(MapRuleNames::generalPowers), std::string(MapRuleNames::generalPowersOff)});
+                  changed.mapRules.push_back(MapRuleRow{std::string(MapRuleNames::generalPowers),
+                                                        std::string(MapRuleNames::generalPowersOff)});
               }).find("strictly increasing") != std::string::npos);
     }
 }
@@ -506,10 +507,12 @@ TEST_CASE("EndMap slot rules: files with broken or misplaced slot rules are refu
     // Version 4: a starting money that is not text (a blob: a number would be stored as text in a text column), and a
     // file whose header says 4 with version 3's map_slots.
     const MapContent startingMoneyMapContent = startingMoneyContent();
-    const auto badStartingMoneyType = writtenFile(temporaryFolder, "bad-starting-money.endmap", startingMoneyMapContent);
+    const auto badStartingMoneyType =
+        writtenFile(temporaryFolder, "bad-starting-money.endmap", startingMoneyMapContent);
     {
         auto storage = makeStartingMoneyWritingStorage(badStartingMoneyType.string(), {}, on_open({}));
-        storage.update_all(set(c(&MapSlotRow::startingMoney) = std::vector<char>{'5', '0'}), where(c(&MapSlotRow::position) == 0));
+        storage.update_all(set(c(&MapSlotRow::startingMoney) = std::vector<char>{'5', '0'}),
+                           where(c(&MapSlotRow::position) == 0));
     }
     error = readError(readFile(badStartingMoneyType));
     REQUIRE(error.has_value());
@@ -517,7 +520,8 @@ TEST_CASE("EndMap slot rules: files with broken or misplaced slot rules are refu
     const auto withoutStartingMoneyColumn = writtenFile(temporaryFolder, "without-column.endmap", mapContent);
     {
         auto storage = makeSlotRulesWritingStorage(withoutStartingMoneyColumn.string(), {}, on_open({}));
-        storage.update_all(set(c(&MapInfoRow::formatVersion) = FormatVersionRule::startingMoneyAndGeneralPowersVersion));
+        storage.update_all(
+            set(c(&MapInfoRow::formatVersion) = FormatVersionRule::startingMoneyAndGeneralPowersVersion));
         storage.pragma.user_version(int(FormatVersionRule::startingMoneyAndGeneralPowersVersion));
     }
     error = readError(readFile(withoutStartingMoneyColumn));

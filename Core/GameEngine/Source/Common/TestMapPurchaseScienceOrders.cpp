@@ -44,8 +44,9 @@ void TestMapPurchaseScienceOrders::send(UnsignedInt frame) const {
         const Player* localPlayer = ThePlayerList != nullptr ? ThePlayerList->getLocalPlayer() : nullptr;
         const ScienceType science = TheScienceStore->getScienceFromInternalName(AsciiString(order.at(0).c_str()));
         if (localPlayer == nullptr || science == SCIENCE_INVALID) {
-            std::cerr << std::format("TEST_MAP error: -testMapPurchaseScience '{}': no local player or no such science\n",
-                                     order.at(0));
+            std::cerr << std::format(
+                "TEST_MAP error: -testMapPurchaseScience '{}': no local player or no such science\n",
+                order.at(0));
             continue;
         }
         std::cerr << std::format("TEST_MAP purchase_science frame={} science={} points={} capable={}\n",
