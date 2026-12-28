@@ -828,7 +828,7 @@ StateReturnType AIStateMachine::updateStateMachine() {
 
         // execute this state
         StateReturnType status = temporaryState->update();
-        // GeneralsX @bugfix kohmaeda 22/08/2026 Do not clean up a temporary state that changed during its update.
+        // Do not clean up a temporary state that changed during its update.
         // Reported with fix direction: https://github.com/fbraz3/GeneralsX/issues/265
         if (m_temporaryState != temporaryState) {
             if (m_temporaryState != nullptr) {
@@ -976,6 +976,14 @@ const Coord3D* AIStateMachine::getGoalPathPosition(Int i) const {
  */
 void AIStateMachine::setGoalWaypoint(const Waypoint* way) {
     m_goalWaypoint = way;
+}
+
+void AIStateMachine::setGoalKeepsGroupOffsets(bool keepsGroupOffsets) {
+    this->goalKeepsGroupOffsets = keepsGroupOffsets;
+}
+
+bool AIStateMachine::getGoalKeepsGroupOffsets() const {
+    return this->goalKeepsGroupOffsets;
 }
 
 //----------------------------------------------------------------------------------------------------------
@@ -1837,7 +1845,6 @@ class AIAttackMoveStateMachine : public StateMachine {
 
   protected:
     // snapshot interface
-    // END @refactor fnc12 07/12/2026 override without virtual.
     void crc(Xfer* xfer) override;
     void xfer(Xfer* xfer) override;
     void loadPostProcess() override;
@@ -3814,6 +3821,15 @@ StateReturnType AIFollowWaypointPathState::onEnter() {
             m_groupOffset.x = obj->getPosition()->x - center.x;
             m_groupOffset.y = obj->getPosition()->y - center.y;
         }
+    } else if (static_cast<AIStateMachine*>(getMachine())->getGoalKeepsGroupOffsets()) {
+        // As a team above, from the unit's own group, without the team's waypoint.
+        if (AIGroup* group = ai->getGroup()) {
+            speed = group->getSpeed();
+            Coord3D center;
+            group->getCenter(&center);
+            m_groupOffset.x = obj->getPosition()->x - center.x;
+            m_groupOffset.y = obj->getPosition()->y - center.y;
+        }
     }
     if (m_currentWaypoint == nullptr && m_moveAsGroup) {
         m_currentWaypoint = obj->getTeam()->getCurrentWaypoint();
@@ -4988,7 +5004,7 @@ StateReturnType AIAttackFireWeaponState::update() {
             for (Int slot = PRIMARY_WEAPON; slot < WEAPONSLOT_COUNT; slot++) {
                 // were firing with all barrels
                 Weapon* weapon = obj->getWeaponInWeaponSlot((WeaponSlotType)slot);
-                // END @feature fnc12 07/12/2026 Not a weapon whose pitch limits apply to the ground and cannot reach it
+                // Not a weapon whose pitch limits apply to the ground and cannot reach it
                 // (Weapon::isWithinTargetPitch; true for every retail weapon), as Object::fireCurrentWeapon does.
                 if (weapon && weapon->isWithinTargetPitch(*obj, *getMachineGoalPosition())) {
                     if (weapon->fireWeapon(obj, getMachineGoalPosition())) {  //fire() returns 'reloaded'
@@ -5415,9 +5431,9 @@ class AIAttackThenIdleStateMachine : public StateMachine {
 
   protected:
     // snapshot interface .
-    virtual void crc(Xfer* xfer) override;
-    virtual void xfer(Xfer* xfer) override;
-    virtual void loadPostProcess() override;
+    void crc(Xfer* xfer) override;
+    void xfer(Xfer* xfer) override;
+    void loadPostProcess() override;
 };
 
 // ------------------------------------------------------------------------------------------------
@@ -5660,7 +5676,6 @@ Object* AIAttackSquadState::chooseVictim() {
             // everyone picks the same unit
             const VecObjectPtr& objects = victimSquad->getLiveObjects();
             if (!objects.empty()) {
-                // END @refactor fnc12 06/12/2026 .at(), not [] (the same element; checked non-empty above).
                 return objects.at(0);
             }
 
@@ -6736,7 +6751,7 @@ StateReturnType AIHuntState::update() {
             victim = teamVictim;
         } else {
             // do NOT do line of sight check - we want to find everything
-            // END @bugfix fnc12 06/12/2026 (tentative) A ground-bound hunter hunts only what it can get to or already
+            // A ground-bound hunter hunts only what it can get to or already
             // reaches with its weapons (PartitionFilterReachableTarget): on a map split by water it stood at the shore.
             PartitionFilterReachableTarget reachableTarget(*owner);
             PartitionFilter* huntFilter = reachableTarget.appliesTo() ? &reachableTarget : nullptr;

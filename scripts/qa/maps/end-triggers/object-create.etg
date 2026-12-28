@@ -11,6 +11,7 @@ variable integer RangerIsMine = 0
 variable integer BurtonIsMine = 0
 variable integer PlantIsMine = 0
 variable integer RangerOnSpawn = 0
+variable integer BurtonBesideRanger = 0
 variable integer MadeNothing = 0
 variable integer StillThere = 0
 
@@ -37,6 +38,11 @@ trigger "Create the objects" category "Test" {
     }
     if object.position(Ranger) == waypoint("Spawn") {
       set RangerOnSpawn = 1
+    }
+    // Burton, created at Spawn after the two Rangers, stands beside them, not on them: at least a Ranger's radius (7)
+    // from the first.
+    if distance(object.position(Ranger), object.position(Burton)) >= 7 {
+      set BurtonBesideRanger = 1
     }
     if Nowhere == no_object() and Nobody == no_object() {
       set MadeNothing = 1

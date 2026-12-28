@@ -62,7 +62,8 @@
 #     the type's name).
 #   - EndTriggerCreateTest (end-triggers/object-create.etg, format 2): map.init creates two Rangers (one as an action
 #     line), Colonel Burton and a power plant for player(1) at the waypoints Spawn (900, 700) and Plant (1100, 1100)
-#     (end-triggers/object-create.json): each belongs to player(1), the Ranger stands exactly at Spawn, and no
+#     (end-triggers/object-create.json): each belongs to player(1), the Ranger stands exactly at Spawn, the units
+#     created after it at the free spots beside it (Burton at least a Ranger's radius from it), and no
 #     position or a slot without a player (player(8)) makes nothing (no object). Every 5 s they are still there:
 #     330 frames, StillThere = 2. EndTriggerCreateControl is the same map without triggers: the test's score counts
 #     3 units and 1 building more and the same money spent (object.create is free). The same with
@@ -375,13 +376,15 @@ fi
 created="${LOG_DIR}/EndTriggerCreateTest.log"
 grep -a -E "^(TEST_MAP (trigger|ok|end_triggers |score )|TRIGGER_ERROR)" "${created}" | sed "s/^/  EndTriggerCreateTest: /"
 check "object.create: the map ran" "${created}" "^TEST_MAP ok frames=330 "
-check "object.create: two triggers, eleven variables, every function implemented" "${created}" \
-    "^TEST_MAP end_triggers active=yes triggers=2 variables=11 .* missing_functions=-$"
+check "object.create: two triggers, twelve variables, every function implemented" "${created}" \
+    "^TEST_MAP end_triggers active=yes triggers=2 variables=12 .* missing_functions=-$"
 for owned in RangerIsMine BurtonIsMine PlantIsMine; do
     check "object.create: ${owned} = 1 (the created object belongs to player(1))" "${created}" \
         "^TEST_MAP trigger_variable name=${owned} value=1$"
 done
 check "object.create: the Ranger stands exactly at Spawn" "${created}" "^TEST_MAP trigger_variable name=RangerOnSpawn value=1$"
+check "object.create: Burton, created at Spawn after the Rangers, stands beside them, not on them" "${created}" \
+    "^TEST_MAP trigger_variable name=BurtonBesideRanger value=1$"
 check "object.create: no position and no player make nothing" "${created}" "^TEST_MAP trigger_variable name=MadeNothing value=1$"
 check "object.create: StillThere = 2 (frames 150 and 300)" "${created}" "^TEST_MAP trigger_variable name=StillThere value=2$"
 check_count "object.create: no trigger failed" "${created}" "^(TRIGGER_ERROR|TEST_MAP trigger name=.* failed=1)" 0

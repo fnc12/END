@@ -48,6 +48,7 @@
 #include "GameLogic/LiveDepositTable.h"
 #include "GameLogic/Module/CreateModule.h"
 #include "GameLogic/Object.h"
+#include "GameLogic/PartitionManager.h"
 #include "GameLogic/PolygonTrigger.h"
 #include "GameLogic/ReplayTrace.h"
 #include "GameLogic/ScriptEngine.h"
@@ -683,19 +684,79 @@ std::int32_t EndTriggerFunctions::createObject(const etg::Program&, std::span<co
     if (createdObject == nullptr) {
         return INVALID_ID;
     }
-    // The exact point on the ground, facing angle 0, as ScriptActions::doCreateObject places one.
+    // On the ground at the point, facing angle 0, as ScriptActions::doCreateObject places one. A building stands
+    // exactly there; anything else at the free spot nearest to it (freeSpotAround), so that units created at one point
+    // do not stand on each other.
     const etg::Position position = etg::Position::ofCell(positionCell);
     Coord3D groundPosition;
     groundPosition.x = static_cast<Real>(position.x);
     groundPosition.y = static_cast<Real>(position.y);
     groundPosition.z = TheTerrainLogic->getGroundHeight(groundPosition.x, groundPosition.y);
+    if (!structure) {
+        groundPosition = this->freeSpotAround(groundPosition, *createdObject);
+    }
     createdObject->setPosition(&groundPosition);
     createdObject->setOrientation(0.0f);
     TheAI->pathfinder()->addObjectToPathfindMap(createdObject);
     this->completeCreatedObject(*owningPlayer, *createdObject);
+    // The partition cells now, not at the end of the frame (PartitionManager::update): the next object created in this
+    // frame finds this one in them (freeSpotAround). The partition update still makes its collision check.
+    if (PartitionData* partitionData = createdObject->friend_getPartitionData()) {
+        partitionData->friend_updateCellsTouched();
+    }
     // Creation is another time this is called (buildObjectNow): the object now looks.
     createdObject->handlePartitionCellMaintenance();
     return static_cast<std::int32_t>(createdObject->getID());
+}
+
+Coord3D EndTriggerFunctions::freeSpotAround(const Coord3D& point, const Object& createdObject) const {
+    // Rings around the point a spacing apart, each sampled a spacing apart along it, from the east counterclockwise:
+    // the point itself when it is free, then the nearest free spot of the first ring that has one.
+    const Real spacing = freeSpotSpacingInRadii * createdObject.getGeometryInfo().getMajorRadius();
+    if (spacing <= 0.0f) {
+        return point;
+    }
+    for (Real ringRadius = 0.0f; ringRadius <= freeSpotSearchRadius; ringRadius += spacing) {
+        Int samples = 1;
+        if (ringRadius > 0.0f) {
+            samples = std::max<Int>(1, REAL_TO_INT_FLOOR(TWO_PI * ringRadius / spacing));
+        }
+        for (Int sample = 0; sample < samples; ++sample) {
+            const Real angle = TWO_PI * static_cast<Real>(sample) / static_cast<Real>(samples);
+            Coord3D candidate = point;
+            candidate.x += ringRadius * Cos(angle);
+            candidate.y += ringRadius * Sin(angle);
+            if (std::optional<Coord3D> freeSpot = this->freeSpotAt(candidate, createdObject, spacing)) {
+                return *freeSpot;
+            }
+        }
+    }
+    return point;
+}
+
+std::optional<Coord3D>
+EndTriggerFunctions::freeSpotAt(const Coord3D& candidate, const Object& createdObject, Real spacing) const {
+    // The engine's test of a spot (PartitionManager::findPositionAround at this spot only, as a crate places its
+    // units): passable ground, not in the water, not on a cliff, inside no object.
+    FindPositionOptions findPositionOptions;
+    findPositionOptions.minRadius = 0.0f;
+    findPositionOptions.maxRadius = 0.0f;
+    findPositionOptions.startAngle = 0.0f;
+    findPositionOptions.ignoreObject = &createdObject;
+    Coord3D groundSpot;
+    if (!ThePartitionManager->findPositionAround(&candidate, &findPositionOptions, &groundSpot)) {
+        return std::nullopt;
+    }
+    // And no other object's centre within the spacing.
+    SimpleObjectIterator* nearbyObjects =
+        ThePartitionManager->iterateObjectsInRange(&groundSpot, spacing, FROM_CENTER_2D);
+    MemoryPoolObjectHolder nearbyObjectsHolder(nearbyObjects);
+    for (Object* nearbyObject = nearbyObjects->first(); nearbyObject != nullptr; nearbyObject = nearbyObjects->next()) {
+        if (nearbyObject != &createdObject) {
+            return std::nullopt;
+        }
+    }
+    return groundSpot;
 }
 
 void EndTriggerFunctions::completeCreatedObject(Player& owningPlayer, Object& createdObject) const {

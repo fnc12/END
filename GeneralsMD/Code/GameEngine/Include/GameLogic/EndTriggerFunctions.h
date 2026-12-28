@@ -18,6 +18,8 @@
 
 #pragma once
 
+#include "Lib/BaseType.h"
+
 #include "end_triggers/engine_functions.h"
 
 #include <cstddef>
@@ -176,8 +178,9 @@ class EndTriggerFunctions : public etg::EngineFunctions {
     // position (etg::noPositionValue) when the object does not resolve.
     std::int32_t objectPosition(const etg::Program& program, std::span<const std::int32_t> arguments);
 
-    // object.create: a new object of the type for the player at the point, complete and counted as built by
-    // nobody, free (no money spent); its object ID, no object (INVALID_ID) for no player, no position or no type.
+    // object.create: a new object of the type for the player at the point (a building exactly there, anything else
+    // at the free spot nearest to it), complete and counted as built by nobody, free (no money spent); its object ID,
+    // no object (INVALID_ID) for no player, no position or no type.
     std::int32_t createObject(const etg::Program& program, std::span<const std::int32_t> arguments);
 
     // player.defeat: VictoryConditions::defeat, the player loses in this frame's VictoryConditions::update (nothing for
@@ -211,6 +214,23 @@ class EndTriggerFunctions : public etg::EngineFunctions {
     // completed (its power, the AI and the scripts told) and counted as built free (StructureCompletionScore::builtFree),
     // then the create modules' onBuildComplete.
     void completeCreatedObject(Player& owningPlayer, Object& createdObject) const;
+
+    // Where object.create places an object that is not a building: the point itself when it is free, else the
+    // nearest free spot around it (freeSpotAt), the point when there is none within freeSpotSearchRadius.
+    Coord3D freeSpotAround(const Coord3D& point, const Object& createdObject) const;
+
+    // The spot on the ground at the candidate when it is free for the object: the engine's test of a spot
+    // (PartitionManager::findPositionAround, as a crate places its units) and no other object's centre within the
+    // spacing; none otherwise.
+    std::optional<Coord3D> freeSpotAt(const Coord3D& candidate, const Object& createdObject, Real spacing) const;
+
+    // How far object.create looks for a free spot around its point (world units; as far as a unit rappelling into a
+    // full building looks for a spot on the ground, AIRappelState).
+    static constexpr Real freeSpotSearchRadius = 200.0f;
+
+    // The spacing of object.create's free spots in the object's radii: EA's reinforcements stand that far apart
+    // (ScriptActions::doCreateReinforcements, 2.25 major radii).
+    static constexpr Real freeSpotSpacingInRadii = 2.25f;
 
     // The player of a player value (a player index), null when there is none.
     Player* playerOf(std::int32_t playerIndex) const;

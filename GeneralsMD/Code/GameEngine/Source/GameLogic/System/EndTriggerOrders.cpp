@@ -31,6 +31,7 @@
 #include "GameLogic/Weapon.h"
 #include "GameLogic/WeaponSet.h"
 
+#include <algorithm>
 #include <utility>
 
 void EndTriggerOrders::add(const EndTriggerOrder& endTriggerOrder) {
@@ -41,8 +42,14 @@ void EndTriggerOrders::giveAll() {
     while (!this->waitingOrders.empty()) {
         const std::vector<EndTriggerOrder> givenOrders = std::move(this->waitingOrders);
         this->waitingOrders.clear();
-        for (const EndTriggerOrder& endTriggerOrder: givenOrders) {
-            this->give(endTriggerOrder);
+        for (std::size_t index = 0; index < givenOrders.size();) {
+            const std::size_t runEnd = this->endOfPathRun(givenOrders, index);
+            if (runEnd - index > 1) {
+                this->givePathAsGroup(std::span(givenOrders).subspan(index, runEnd - index));
+            } else {
+                this->give(givenOrders.at(index));
+            }
+            index = runEnd;
         }
     }
 }
@@ -77,6 +84,62 @@ void EndTriggerOrders::prepareForScriptMove(Object& orderedObject, AIUpdateInter
     aiUpdateInterface.clearWaypointQueue();
     orderedObject.leaveGroup();
     aiUpdateInterface.chooseLocomotorSet(LOCOMOTORSET_NORMAL);
+}
+
+std::size_t EndTriggerOrders::endOfPathRun(const std::vector<EndTriggerOrder>& orders, std::size_t first) const {
+    const EndTriggerOrder& firstOrder = orders.at(first);
+    std::size_t runEnd = first + 1;
+    if (firstOrder.orderKind != EndTriggerOrderKind::attackMovePath || firstOrder.pathWaypoint == nullptr) {
+        return runEnd;
+    }
+    while (runEnd < orders.size() && orders.at(runEnd).orderKind == EndTriggerOrderKind::attackMovePath &&
+           orders.at(runEnd).pathWaypoint == firstOrder.pathWaypoint) {
+        ++runEnd;
+    }
+    return runEnd;
+}
+
+Object* EndTriggerOrders::orderableObjectOf(std::int32_t objectValue) const {
+    Object* orderedObject = this->livingObjectOf(objectValue);
+    if (orderedObject == nullptr || orderedObject->isContained() || orderedObject->getAIUpdateInterface() == nullptr) {
+        return nullptr;
+    }
+    return orderedObject;
+}
+
+void EndTriggerOrders::givePathAsGroup(std::span<const EndTriggerOrder> pathOrders) const {
+    std::vector<Object*> groupObjects;
+    for (const EndTriggerOrder& pathOrder: pathOrders) {
+        Object* orderedObject = this->orderableObjectOf(pathOrder.objectValue);
+        if (orderedObject != nullptr &&
+            std::find(groupObjects.begin(), groupObjects.end(), orderedObject) == groupObjects.end()) {
+            groupObjects.push_back(orderedObject);
+        }
+    }
+    if (groupObjects.size() < 2) {
+        for (const EndTriggerOrder& pathOrder: pathOrders) {
+            this->give(pathOrder);
+        }
+        return;
+    }
+    // As EA's TEAM_FOLLOW_WAYPOINTS gives a team's path (ScriptActions::doTeamFollowWaypoints): the units in one AIGroup,
+    // then each the attack-follow, here as that group (aiAttackFollowWaypointPathAsGroup): every unit keeps its
+    // place around the group's centre along the path, the group walks at its slowest unit's speed. Every unit is in the
+    // group before the first is ordered, so each takes its offset from the whole group's centre.
+    AIGroupPtr pathGroup = TheAI->createGroup();
+    if (!pathGroup) {
+        return;
+    }
+    for (Object* groupObject: groupObjects) {
+        this->prepareForScriptMove(*groupObject, *groupObject->getAIUpdateInterface());
+        pathGroup->add(groupObject);
+    }
+    const Waypoint* pathWaypoint = pathOrders.front().pathWaypoint;
+    for (Object* groupObject: groupObjects) {
+        groupObject->getAIUpdateInterface()->aiAttackFollowWaypointPathAsGroup(pathWaypoint,
+                                                                               NO_MAX_SHOTS_LIMIT,
+                                                                               CMD_FROM_SCRIPT);
+    }
 }
 
 void EndTriggerOrders::give(const EndTriggerOrder& endTriggerOrder) const {

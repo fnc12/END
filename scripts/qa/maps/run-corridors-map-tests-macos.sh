@@ -15,14 +15,20 @@
 #   1. Waves (probe, America on hard against the GLA on easy, 6000 frames): the map starts with its triggers and the
 #      bases' garrisons, Burton enters at the hospital of his team, the towers need no power, every 30 s a wave leaves
 #      each base into each corridor (America 3 Rangers + 1 Missile Defender, the GLA 4 Rebels + 1 RPG Trooper; hard one
-#      infantry more, easy one less; every 3rd wave a Humvee / a Technical), the waves meet and kill each other in
-#      every corridor, a tower falls, Burton is never stealthed (map.ini removes his innate stealth). Every player starts
+#      infantry more, easy one less; every 3rd wave a Humvee / a Technical; the units of a wave created at one point
+#      stand and walk side by side, not on each other), the waves meet and kill each other in
+#      every corridor, Burton is never stealthed (map.ini removes his innate stealth). Every player starts
 #      with no money (the slots' starting money 0) at rank 1 without a general's point, the human cannot buy a
 #      general's power (the map's general's powers are off) and after the run still nobody has a point, a rank above 1
 #      or a power. Its replay plays back with the same CRCs.
+#   1b. Towers (the same game, 18000 frames): a tower falls (the waves walk as groups at their slowest unit's speed,
+#      the first tower falls near frame 15600).
 #   2. Save and load in the middle (the waves at frame 3000): the load gives the saved CRC, every later frame's CRC and
 #      every object's CRC up to frame 3600 are those without the load, and the game ends with the same CRC, objects and
 #      trigger variables.
+#   2b. Save and load while the first waves walk along their corridors as groups (frame 1050, 1500 frames): the load
+#      gives the saved CRC, every later frame's CRC and every object's CRC up to frame 1350 are those without the load,
+#      the game ends the same, and the wave still walks side by side after the load.
 #   3. Burton dies and is back (probe, China against the GLA, Burton with the GLA, killed at frames 300 and 1200): a new
 #      Burton (a new object, so no veterancy) stands at his team's hospital 10 s (300 frames) later, and the human is
 #      not defeated while Burton is dead. A save at frame 450, in the 10 s wait, changes nothing of it.
@@ -114,6 +120,7 @@ corridorY() {  # corridor: its centre line
 }
 WEST_SPAWN_X=450
 EAST_SPAWN_X=2550
+WAVE_SPACING=7  # the radius of a Ranger or a Missile Defender (a Rebel's is 10): units closer stand on each other
 
 # 1. Waves.
 SCIENCE=SCIENCE_PaladinTank  # a general's power the human's America could buy at rank 1 on a map with them
@@ -151,6 +158,15 @@ for corridor in Top Middle Bottom; do
     troopers="$(count near "${log}" 930 GLAInfantryTunnelDefender "${EAST_SPAWN_X}" "${y}" 60)"
     check "Waves: the first wave into ${corridor}: America on hard 4 Rangers + 1 Missile Defender (${rangers} + ${defenders}), the GLA on easy 3 Rebels + 1 RPG Trooper (${rebels} + ${troopers})" \
         "$([[ "${rangers} ${defenders} ${rebels} ${troopers}" == "4 1 3 1" ]]; echo $?)"
+    for side in America GLA; do
+        if [[ "${side}" == America ]]; then
+            read -r apart frame size <<<"$(count spread "${log}" "${AMERICA_WAVE}" "${WEST_SPAWN_X}" "${y}" 60 900 1200)"
+        else
+            read -r apart frame size <<<"$(count spread "${log}" "${GLA_WAVE}" "${EAST_SPAWN_X}" "${y}" 60 900 1200)"
+        fi
+        check "Waves: ${corridor}: the first ${side} wave stands and walks side by side, not on each other: its ${size:-0} units at least ${WAVE_SPACING} apart from frame 930 to 1200 (closest ${apart} at frame ${frame:-none})" \
+            "$([[ "${size}" -ge 4 ]] && python3 -I -c "import sys; sys.exit(0 if float('${apart}') >= ${WAVE_SPACING} else 1)"; echo $?)"
+    done
     vehicles="$(count near "${log}" 2730 AmericaVehicleHumvee "${WEST_SPAWN_X}" "${y}" 80) $(count near "${log}" 2730 'GLAVehicleTechnicalChassis.*' "${EAST_SPAWN_X}" "${y}" 80)"
     early="$(count near "${log}" 1830 AmericaVehicleHumvee "${WEST_SPAWN_X}" "${y}" 80) $(count near "${log}" 1830 'GLAVehicleTechnicalChassis.*' "${EAST_SPAWN_X}" "${y}" 80)"
     check "Waves: ${corridor}: the 3rd wave brings a Humvee and a Technical (${vehicles}), the 2nd none (${early})" \
@@ -160,8 +176,6 @@ for corridor in Top Middle Bottom; do
     check "Waves: ${corridor}: the waves meet between the bases and kill each other (GLA units killed by America's ${gla}, America's by the GLA's ${america})" \
         "$([[ "${gla}" -gt 0 && "${america}" -gt 0 ]]; echo $?)"
 done
-tower="$(grep -a -m1 -E "${DEATH}(${TOWERS}) owner=player[12] " "${log}" | cut -d' ' -f3-5)"
-check "Waves: a tower falls (${tower:-none})" "$([[ -n "${tower}" ]]; echo $?)"
 check "Waves: Burton is on the map all the time and never stealthed (seconds $(variable "${log}" Seconds), on the map $(variable "${log}" HeroSeconds), stealthed $(variable "${log}" HeroStealthedSeconds))" \
     "$([[ "$(variable "${log}" Seconds)" -gt 0 && "$(variable "${log}" HeroSeconds)" == "$(variable "${log}" Seconds)" && \
         "$(variable "${log}" HeroStealthedSeconds)" == 0 ]]; echo $?)"
@@ -175,6 +189,13 @@ if [[ -f "${LOG_DIR}/waves.rep" ]]; then
 else
     check "Waves: the game recorded a replay" 1
 fi
+
+# 1b. A tower falls: the same game, longer. The waves walk as groups at their slowest unit's speed and keep together,
+# so the first tower falls near frame 15600 (on dev, with every unit walking alone, near frame 4400): 18000 frames.
+TOWER_FRAMES=18000
+play Towers "${WORK}/probe" "${TOWER_FRAMES}" 'FactionAmerica;FactionGLA' 1 -testMapAIDifficulty 'hard;easy'
+tower="$(grep -a -m1 -E "${DEATH}(${TOWERS}) owner=player[12] " "${LOG_DIR}/Towers.log" | cut -d' ' -f3-5)"
+check "Towers: a tower falls within ${TOWER_FRAMES} frames (${tower:-none})" "$([[ -n "${tower}" ]]; echo $?)"
 
 # crcLines <log> <frame>: after that frame, every frame's logic CRC with its parts and every object's CRC.
 crcLines() {
@@ -198,6 +219,24 @@ check "WavesSaved: every frame's CRC (all parts) and every object's CRC to frame
     "$([[ -n "$(crcLines Waves 3000)" && -z "${difference}" ]]; echo $?)"
 check "WavesSaved: the game ends as without the load (CRC, every unit's CRC and position, the trigger variables)" \
     "$([[ -n "$(ending Waves)" && "$(ending Waves)" == "$(ending WavesSaved)" ]]; echo $?)"
+
+# 2b. Save and load while the first waves walk as groups (frame 1050: 5 s after they left, before they meet).
+walkRun() {  # log name, more game arguments
+    play "$1" "${WORK}/probe" 1500 'FactionAmerica;FactionGLA' 1 -testMapAIDifficulty 'hard;easy' \
+        -testMapListObjects "${WAVE_LIST}" -testMapTrackObjects 30 -testMapCrcLog 1051-1350 "${@:2}"
+}
+walkRun WavesWalk
+walkRun WavesWalkSaved -testMapSaveFrame 1050
+check "WavesWalkSaved: saved and loaded at frame 1050, the waves walking, with the saved CRC" \
+    "$(line "${LOG_DIR}/WavesWalkSaved.log" '^TEST_MAP save_load frame=1050 loaded_frame=1050 crc_before=([0-9A-F]{8}) crc_after=\1 ')"
+difference="$(diff <(crcLines WavesWalk 1050) <(crcLines WavesWalkSaved 1050) | grep -a -m1 -E '^[<>]' | cut -c1-160)"
+check "WavesWalkSaved: every frame's CRC (all parts) and every object's CRC to frame 1350 are those without the load${difference:+ (first difference: ${difference})}" \
+    "$([[ -n "$(crcLines WavesWalk 1050)" && -z "${difference}" ]]; echo $?)"
+check "WavesWalkSaved: the game ends as without the load (CRC, every unit's CRC and position, the trigger variables)" \
+    "$([[ -n "$(ending WavesWalk)" && "$(ending WavesWalk)" == "$(ending WavesWalkSaved)" ]]; echo $?)"
+read -r apart frame size <<<"$(count spread "${LOG_DIR}/WavesWalkSaved.log" "${AMERICA_WAVE}" "${WEST_SPAWN_X}" "$(corridorY Middle)" 60 900 1350)"
+check "WavesWalkSaved: after the load the Middle America wave still walks side by side (${size:-0} units, closest ${apart:-none} at frame ${frame:-none})" \
+    "$([[ "${size}" -ge 4 ]] && python3 -I -c "import sys; sys.exit(0 if float('${apart}') >= ${WAVE_SPACING} else 1)"; echo $?)"
 
 # 3. Burton dies and is back.
 heroRun() {  # log name, more game arguments

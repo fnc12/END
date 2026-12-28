@@ -10,6 +10,11 @@
     corridors_log.py first <log> <template regex> <after frame>
         the first frame after that frame an object of the templates is tracked that was not tracked before it, and its
         position: "<frame> <x> <y>" ("none" when there is none)
+    corridors_log.py spread <log> <template regex> <x> <y> <radius> <wave frame> <last frame>
+        how far apart the units of one wave stay: the wave is the objects of the templates first tracked in the first
+        tracked frame after the wave frame within the radius of x,y (its spawn point); the smallest distance between two
+        of them in any tracked frame from then to the last frame, both on the map and not inside anything:
+        "<distance> <frame> <count>" (the wave's size), "none" when the wave has fewer than two units
 
 The regular expressions match the whole template name.
 """
@@ -65,8 +70,38 @@ def first(path, templates, after):
     return "none"
 
 
+def spread(path, templates, x, y, radius, wave_frame, last_frame):
+    pattern = re.compile(templates)
+    positions = {}  # frame: {id: (x, y)}
+    for fields in lines(path, "track_object"):
+        frame = int(fields["frame"])
+        if frame <= int(wave_frame) or frame > int(last_frame) or not pattern.fullmatch(fields["template"]):
+            continue
+        if fields["contained"] != "no":
+            continue
+        positions.setdefault(frame, {})[fields["id"]] = (float(fields["x"]), float(fields["y"]))
+    if not positions:
+        return "none"
+    first_frame = min(positions)
+    wave = [unit for unit, (unit_x, unit_y) in positions[first_frame].items()
+            if math.hypot(unit_x - float(x), unit_y - float(y)) <= float(radius)]
+    if len(wave) < 2:
+        return "none"
+    smallest = None
+    for frame in sorted(positions):
+        standing = [positions[frame][unit] for unit in wave if unit in positions[frame]]
+        for index, first_position in enumerate(standing):
+            for second_position in standing[index + 1:]:
+                distance = math.dist(first_position, second_position)
+                if smallest is None or distance < smallest[0]:
+                    smallest = (distance, frame)
+    if smallest is None:
+        return "none"
+    return "%.1f %d %d" % (smallest[0], smallest[1], len(wave))
+
+
 def main(argv):
-    commands = {"near": (near, 6), "deaths": (deaths, 8), "first": (first, 3)}
+    commands = {"near": (near, 6), "deaths": (deaths, 8), "first": (first, 3), "spread": (spread, 7)}
     if len(argv) < 2 or argv[1] not in commands or len(argv) != commands[argv[1]][1] + 2:
         sys.stderr.write(__doc__)
         return 2
