@@ -1,6 +1,6 @@
 // The slot rules and map rules of an END map file (map_slots, map_rules): what SlotRulesChecker refuses, the format
 // version they need (FormatVersionRule), the file round trip, the map's identity, and maps without them (or without
-// the slots' starting money and the rule general_powers) staying byte for byte what they were.
+// the slots' starting money and the rules general_powers and radar) staying byte for byte what they were.
 #include "end_map_fixtures.h"
 
 #include "end_map/content_digester.h"
@@ -9,6 +9,7 @@
 #include "end_map/format_version_rule.h"
 #include "end_map/general_powers_rule.h"
 #include "end_map/map_rule_names.h"
+#include "end_map/radar_rule.h"
 #include "end_map/sha256.h"
 #include "end_map/slot_rule_values.h"
 #include "end_map/slot_rules_checker.h"
@@ -17,6 +18,7 @@
 #include "temporary_folder.h"
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <filesystem>
 #include <fstream>
@@ -74,6 +76,15 @@ namespace {
         mapContent.mapRules.insert(
             mapContent.mapRules.begin(),
             MapRuleRow{std::string(MapRuleNames::generalPowers), std::string(MapRuleNames::generalPowersOff)});
+        FormatVersionRule().applyTo(mapContent);
+        return mapContent;
+    }
+
+    // The starting money content with what format version 5 brought: every player's radar on from the start.
+    MapContent radarContent() {
+        MapContent mapContent = startingMoneyContent();
+        mapContent.mapRules.insert(mapContent.mapRules.begin() + 1,
+                                   MapRuleRow{std::string(MapRuleNames::radar), std::string(MapRuleNames::radarOn)});
         FormatVersionRule().applyTo(mapContent);
         return mapContent;
     }
@@ -308,6 +319,43 @@ TEST_CASE("SlotRulesChecker", "[check]") {
                                                         std::string(MapRuleNames::generalPowersOff)});
               }).find("strictly increasing") != std::string::npos);
     }
+    SECTION("radar: normal or on, between general_powers and victory") {
+        const auto withRadar = [](std::string value) {
+            return [value](MapContent& changed) {
+                changed.mapRules.insert(changed.mapRules.begin(), MapRuleRow{std::string(MapRuleNames::radar), value});
+            };
+        };
+        CHECK(problemOf(withRadar(std::string(MapRuleNames::radarOn))).empty());
+        CHECK(problemOf(withRadar(std::string(MapRuleNames::radarNormal))).empty());
+        CHECK(problemOf(withRadar("off")).find("map_rules: radar") != std::string::npos);
+        CHECK(problemOf([](MapContent& changed) {
+                  changed.mapRules.push_back(
+                      MapRuleRow{std::string(MapRuleNames::radar), std::string(MapRuleNames::radarOn)});
+              }).find("strictly increasing") != std::string::npos);
+    }
+}
+
+TEST_CASE("RadarRule", "[isOn]") {
+    const RadarRule radarRule;
+    SECTION("a map without map rules: the radar as always") {
+        CHECK_FALSE(radarRule.isOn({}));
+    }
+    SECTION("radar = normal, or only other rules: as always") {
+        const std::vector<MapRuleRow> normal{
+            MapRuleRow{std::string(MapRuleNames::radar), std::string(MapRuleNames::radarNormal)}};
+        CHECK_FALSE(radarRule.isOn(normal));
+        const std::vector<MapRuleRow> otherRules{
+            MapRuleRow{std::string(MapRuleNames::generalPowers), std::string(MapRuleNames::generalPowersOn)},
+            MapRuleRow{std::string(MapRuleNames::victory), std::string(MapRuleNames::triggersVictory)}};
+        CHECK_FALSE(radarRule.isOn(otherRules));
+    }
+    SECTION("radar = on: on") {
+        const std::vector<MapRuleRow> mapRules{
+            MapRuleRow{std::string(MapRuleNames::generalPowers), std::string(MapRuleNames::generalPowersOff)},
+            MapRuleRow{std::string(MapRuleNames::radar), std::string(MapRuleNames::radarOn)},
+            MapRuleRow{std::string(MapRuleNames::victory), std::string(MapRuleNames::triggersVictory)}};
+        CHECK(radarRule.isOn(mapRules));
+    }
 }
 
 TEST_CASE("GeneralPowersRule", "[areOff]") {
@@ -376,6 +424,13 @@ TEST_CASE("FormatVersionRule", "[requiredVersion]") {
         CHECK(formatVersionRule.requiredVersion(generalPowersOnly) ==
               FormatVersionRule::startingMoneyAndGeneralPowersVersion);
     }
+    SECTION("the rule radar needs version 5, with either value, alone or with version 4's") {
+        CHECK(formatVersionRule.requiredVersion(radarContent()) == FormatVersionRule::radarVersion);
+        const std::string value = GENERATE(std::string(MapRuleNames::radarNormal), std::string(MapRuleNames::radarOn));
+        MapContent radarOnly = fullContent();
+        radarOnly.mapRules.push_back(MapRuleRow{std::string(MapRuleNames::radar), value});
+        CHECK(formatVersionRule.requiredVersion(radarOnly) == FormatVersionRule::radarVersion);
+    }
     SECTION("without them, as before") {
         CHECK(formatVersionRule.requiredVersion(fullContent()) == Format::firstVersion);
     }
@@ -385,7 +440,9 @@ TEST_CASE("FormatVersionRule", "[minimumEndVersion]") {
     const FormatVersionRule formatVersionRule;
     CHECK(formatVersionRule.minimumEndVersion(FormatVersionRule::slotRulesVersion) == "0.1.7");
     CHECK(formatVersionRule.minimumEndVersion(FormatVersionRule::startingMoneyAndGeneralPowersVersion) == "0.1.7");
-    CHECK(Format::version == FormatVersionRule::startingMoneyAndGeneralPowersVersion);
+    CHECK(formatVersionRule.minimumEndVersion(FormatVersionRule::radarVersion) == "0.1.7");
+    CHECK(formatVersionRule.minimumEndVersion(FormatVersionRule::radarVersion + 1).empty());
+    CHECK(Format::version == FormatVersionRule::radarVersion);
 }
 
 TEST_CASE("EndMap slot rules: written, read back as the same content, the same bytes every time") {
@@ -433,6 +490,24 @@ TEST_CASE("EndMap slot rules: a slot's starting money and general_powers, writte
     FormatVersionRule().applyTo(backToVersion3);
     CHECK(backToVersion3.mapInfo.formatVersion == FormatVersionRule::slotRulesVersion);
     CHECK(written(backToVersion3) == written(slotRulesContent()));
+}
+
+TEST_CASE("EndMap slot rules: the rule radar, written and read back") {
+    const MapContent mapContent = radarContent();
+    CHECK(mapContent.mapInfo.formatVersion == FormatVersionRule::radarVersion);
+    CHECK(mapContent.mapInfo.minimumEndVersion == "0.1.7");
+    const std::string bytes = written(mapContent);
+    CHECK(std::uint8_t(bytes.at(63)) == FormatVersionRule::radarVersion);
+    const MapContent readMapContent = valueOf<MapContent>(EndMapReader().read(bytes));
+    CHECK(readMapContent == mapContent);
+    CHECK(RadarRule().isOn(readMapContent.mapRules));
+    CHECK(written(mapContent) == bytes);
+    // The rule taken away: version 4 again, byte for byte.
+    MapContent backToVersion4 = mapContent;
+    backToVersion4.mapRules.erase(backToVersion4.mapRules.begin() + 1);
+    FormatVersionRule().applyTo(backToVersion4);
+    CHECK(backToVersion4.mapInfo.formatVersion == FormatVersionRule::startingMoneyAndGeneralPowersVersion);
+    CHECK(written(backToVersion4) == written(startingMoneyContent()));
 }
 
 TEST_CASE("EndMap slot rules: refused content is not written") {

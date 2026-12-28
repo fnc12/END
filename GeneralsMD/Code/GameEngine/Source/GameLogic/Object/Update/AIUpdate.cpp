@@ -2584,7 +2584,10 @@ void AIUpdateInterface::aiDoCommand(const AICommandParms* parms) {
             privateAttackFollowWaypointPath(parms->m_waypoint, parms->m_intValue, TRUE, parms->m_cmdSource);
             break;
         case AICMD_ATTACKFOLLOW_WAYPOINT_PATH_AS_GROUP:
-            privateAttackFollowWaypointPathAsGroup(parms->m_waypoint, parms->m_intValue, parms->m_cmdSource);
+            privateAttackFollowWaypointPathAsGroup(parms->m_waypoint, parms->m_intValue, false, parms->m_cmdSource);
+            break;
+        case AICMD_ATTACKFOLLOW_WAYPOINT_PATH_AHEAD_AS_GROUP:
+            privateAttackFollowWaypointPathAsGroup(parms->m_waypoint, parms->m_intValue, true, parms->m_cmdSource);
             break;
         case AICMD_HUNT:
             privateHunt(parms->m_cmdSource);
@@ -3465,22 +3468,26 @@ void AIUpdateInterface::privateAttackFollowWaypointPath(const Waypoint* way,
                                         asTeam ? AI_ATTACKFOLLOW_WAYPOINT_PATH_AS_TEAM
                                                : AI_ATTACKFOLLOW_WAYPOINT_PATH_AS_INDIVIDUALS,
                                         false,
+                                        false,
                                         cmdSource);
 }
 
 //----------------------------------------------------------------------------------------
 /**
  * Attack move down a given waypoint path as the unit's AIGroup: each unit keeps its offset from the group's centre.
+ * With resumesAheadAfterFight, after a fight it goes on from the first waypoint it is not yet past.
  */
 void AIUpdateInterface::privateAttackFollowWaypointPathAsGroup(const Waypoint* way,
                                                                Int maxShotsToFire,
+                                                               bool resumesAheadAfterFight,
                                                                CommandSourceType cmdSource) {
     // EA's attack-follow as individuals (no team waypoint), its offsets from the group's centre (AIStateMachine's
-    // goalKeepsGroupOffsets).
+    // goalKeepsGroupOffsets and goalResumesAheadAfterFight).
     this->startAttackFollowWaypointPath(way,
                                         maxShotsToFire,
                                         AI_ATTACKFOLLOW_WAYPOINT_PATH_AS_INDIVIDUALS,
                                         true,
+                                        resumesAheadAfterFight,
                                         cmdSource);
 }
 
@@ -3489,6 +3496,7 @@ void AIUpdateInterface::startAttackFollowWaypointPath(const Waypoint* way,
                                                       Int maxShotsToFire,
                                                       StateID attackFollowStateID,
                                                       bool keepsGroupOffsets,
+                                                      bool resumesAheadAfterFight,
                                                       CommandSourceType cmdSource) {
     if (m_isAiDead || getObject()->isMobile() == FALSE) {
         return;
@@ -3505,8 +3513,10 @@ void AIUpdateInterface::startAttackFollowWaypointPath(const Waypoint* way,
     setLastCommandSource(cmdSource);
     // Read only by the state's onEnter inside setState; false again right after it (also when setState did not enter).
     getStateMachine()->setGoalKeepsGroupOffsets(keepsGroupOffsets);
+    getStateMachine()->setGoalResumesAheadAfterFight(resumesAheadAfterFight);
     getStateMachine()->setState(attackFollowStateID);
     getStateMachine()->setGoalKeepsGroupOffsets(false);
+    getStateMachine()->setGoalResumesAheadAfterFight(false);
 
     // do this after setting it as the current state, as the max-shots-to-fire is reset in AttackState::onEnter()
     Weapon* weapon = getObject()->getCurrentWeapon();

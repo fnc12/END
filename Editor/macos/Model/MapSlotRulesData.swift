@@ -23,5 +23,6 @@ struct MapSlotRulesData: Equatable {
     var slots: [MapSlotRule] = []
     var victory = "engine"  // map_rules' victory: no row is victory by the engine
     var generalPowers = "on"  // map_rules' general_powers: no row is the general's powers as always
+    var radar = "normal"  // map_rules' radar: no row is the radar as always
     var problem = ""  // why the game cannot play the rules, "" it can
 }

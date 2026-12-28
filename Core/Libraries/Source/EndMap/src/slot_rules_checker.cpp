@@ -62,6 +62,13 @@ namespace end_map {
             }
             return std::nullopt;
         }
+        if (mapRuleRow.key == MapRuleNames::radar) {
+            if (mapRuleRow.value != MapRuleNames::radarNormal && mapRuleRow.value != MapRuleNames::radarOn) {
+                return "map_rules: radar '" + mapRuleRow.value + "' is neither " +
+                       std::string(MapRuleNames::radarNormal) + " nor " + std::string(MapRuleNames::radarOn);
+            }
+            return std::nullopt;
+        }
         return "map_rules: unknown rule '" + mapRuleRow.key + "'";
     }
 

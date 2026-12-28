@@ -185,6 +185,14 @@ TEST_CASE("SlotRulesCommandParser", "[parse]") {
         const auto badValue = GENERATE(as<std::string>{}, "", "none", "engine", "1");
         CHECK(refusalCode("map.rules.set", {"general_powers", badValue}) == "error:bad_argument");
     }
+    SECTION("map.rules.set: radar") {
+        const auto value = GENERATE(as<std::string>{}, "normal", "on");
+        CHECK(parsed("map.rules.set", {"radar", value}) ==
+              std::variant<SlotRulesEdit, commands::Error>(SlotRulesEdit{SetMapRule{"radar", value}}));
+        CHECK(refusalCode("map.rules.set", {"radar"}) == "error:missing_argument");
+        const auto badValue = GENERATE(as<std::string>{}, "", "off", "always", "1");
+        CHECK(refusalCode("map.rules.set", {"radar", badValue}) == "error:bad_argument");
+    }
     SECTION("an unknown command of its names") {
         CHECK(refusalCode("map.slots.fly", {}) == "error:unknown_command");
     }
@@ -313,6 +321,22 @@ TEST_CASE("SlotRulesEditor", "[run]") {
         CHECK(result.error.empty());
         CHECK(result.done == "Map rule: general_powers = on");
         CHECK(mapSlotRules.mapRules == std::vector<end_map::MapRuleRow>{{"victory", "triggers"}});
+    }
+    SECTION("map.rules.set: the radar on is a row, normal no row (the default), in name order with the others") {
+        MapSlotRules mapSlotRules = humanAndTwoMapComputers();
+        CHECK(slotRulesEditor.run(SetMapRule{"radar", "normal"}, mapSlotRules).error == "radar is normal already");
+        CHECK(slotRulesEditor.run(SetMapRule{"general_powers", "off"}, mapSlotRules).error.empty());
+        auto result = slotRulesEditor.run(SetMapRule{"radar", "on"}, mapSlotRules);
+        CHECK(result.error.empty());
+        CHECK(result.done == "Map rule: radar = on");
+        CHECK(mapSlotRules.mapRules ==
+              std::vector<end_map::MapRuleRow>{{"general_powers", "off"}, {"radar", "on"}, {"victory", "triggers"}});
+        CHECK(slotRulesEditor.run(SetMapRule{"radar", "on"}, mapSlotRules).error == "radar is on already");
+        result = slotRulesEditor.run(SetMapRule{"radar", "normal"}, mapSlotRules);
+        CHECK(result.error.empty());
+        CHECK(result.done == "Map rule: radar = normal");
+        CHECK(mapSlotRules.mapRules ==
+              std::vector<end_map::MapRuleRow>{{"general_powers", "off"}, {"victory", "triggers"}});
     }
 }
 

@@ -9,7 +9,7 @@
 // - across the slots: one slot at least that a human may take, slot 0 among them (the lobbies seat the local player
 //   and a network game's host there); no start position that two slots must both take;
 //   with the engine's victory, not every slot in the same single team (the game would end as it starts);
-// - map_rules: names strictly increasing, each a rule of MapRuleNames (victory, general_powers) with one of its
+// - map_rules: names strictly increasing, each a rule of MapRuleNames (victory, general_powers, radar) with one of its
 //   values.
 // What needs the map's terrain (as many start positions as the slots ask for) is the map list's to check.
 

@@ -24,6 +24,7 @@
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
 #include "Common/PlayerTemplate.h"
+#include "Common/Radar.h"
 #include "Common/TestMapPlayerName.h"
 #include "GameNetwork/GameInfo.h"
 
@@ -107,5 +108,16 @@ void TestMapPlayerReport::print() const {
                                  player->getMoney()->countMoney(),
                                  player->getRankLevel(),
                                  player->getSciencePurchasePoints());
+        std::cerr << std::format("TEST_MAP slot_radar index={:d} radar={}\n",
+                                 slotIndex,
+                                 this->showsRadar(*player) ? "yes" : "no");
     }
+}
+
+bool TestMapPlayerReport::showsRadar(const Player& player) const {
+    if (TheRadar == nullptr) {
+        return false;
+    }
+    const Int playerIndex = player.getPlayerIndex();
+    return TheRadar->isRadarForced(playerIndex) || (!TheRadar->isRadarHidden(playerIndex) && player.hasRadar());
 }

@@ -98,8 +98,12 @@ namespace end_editor {
             if (value != MapRuleNames::generalPowersOn && value != MapRuleNames::generalPowersOff) {
                 return this->bad(name, "general_powers is on or off");
             }
+        } else if (rule == MapRuleNames::radar) {
+            if (value != MapRuleNames::radarNormal && value != MapRuleNames::radarOn) {
+                return this->bad(name, "radar is normal or on");
+            }
         } else {
-            return this->bad(name, "no map rule '" + std::string(rule) + "': victory, general_powers");
+            return this->bad(name, "no map rule '" + std::string(rule) + "': victory, general_powers, radar");
         }
         return SlotRulesEdit{SetMapRule{std::string(rule), std::string(value)}};
     }

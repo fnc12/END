@@ -34,6 +34,8 @@ namespace end_editor::client {
         std::string victory = "engine";
         // map_rules' general_powers: no row is the general's powers as always.
         std::string generalPowers = "on";
+        // map_rules' radar: no row is the radar as always.
+        std::string radar = "normal";
         // Why the game cannot play the rules, "" when it can.
         std::string problem;
 

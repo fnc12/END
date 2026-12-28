@@ -187,7 +187,8 @@ class Team;
 // the game made of the settings; after each, "TEST_MAP slot_start index=... start=..." its start position (1-based,
 // "-" for none), and "TEST_MAP slot_money index=... money=... rank=... general_points=..." what it starts with (the
 // lobby's money or its slot's by the map's slot rules; none of the general's points on a map without the general's
-// powers). And the start position the local player's camera started at, "TEST_MAP starting_camera
+// powers), and "TEST_MAP slot_radar index=... radar=yes|no" whether its radar shows (a map's rule radar = on forces it
+// on for everybody). And the start position the local player's camera started at, "TEST_MAP starting_camera
 // waypoint=..." (InitialCameraPosition when there is none).
 // -testMapListObjects takes "*" for every object.
 // Each listed object's line also has veterancy= (its rank, 0 regular to 3 heroic), experience= (its experience

@@ -31,6 +31,7 @@ public sealed partial class StoreReader
                                                    Text(r, 10))));
         Rows("SELECT value FROM map_rules WHERE key = 'victory'", r => result.Victory = Text(r, 0));
         Rows("SELECT value FROM map_rules WHERE key = 'general_powers'", r => result.GeneralPowers = Text(r, 0));
+        Rows("SELECT value FROM map_rules WHERE key = 'radar'", r => result.Radar = Text(r, 0));
         Rows("SELECT problem FROM map_slot_rules_check WHERE id = 1", r => result.Problem = Text(r, 0));
         return result;
     }

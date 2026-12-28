@@ -53,8 +53,8 @@ namespace end_editor {
 
         void setValue(end_map::MapSlotRow& mapSlotRow, MapSlotColumn mapSlotColumn, const std::string& value) const;
 
-        // What a map without the rule plays by (SlotRulesCommandParser lets only victory and general_powers through):
-        // general_powers on, victory engine.
+        // What a map without the rule plays by (SlotRulesCommandParser lets only victory, general_powers and radar
+        // through): general_powers on, radar normal, victory engine.
         std::string_view defaultRuleValue(std::string_view key) const;
 
         SlotRulesEditResult refused(std::string error) const;

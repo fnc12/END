@@ -32,52 +32,59 @@
 #include "GameClient/RadiusDecal.h"
 
 //-------------------------------------------------------------------------------------------------
-class RadiusDecalUpdateModuleData : public UpdateModuleData
-{
-public:
-	//RadiusDecalTemplate	m_deliveryDecalTemplate;
-	//Real								m_deliveryDecalRadius;
+class RadiusDecalUpdateModuleData : public UpdateModuleData {
+  public:
+    // A decal the object shows around itself all the time, from its first update to its end (a map's INI: the
+    // hospital's healing radius on the map Corridors), as EA shows a delivery's target (DeliverPayloadAIUpdate) with
+    // the same module: "Decal" (a radius decal template, as a radius cursor's: Texture, Style, OpacityMin, OpacityMax,
+    // OpacityThrobTime, Color, OnlyVisibleToOwningPlayer) and "DecalRadius" (world units; 0, the default, shows none,
+    // so EA's objects of this module keep their behaviour). The decal is the client's: the logic does not read it.
+    RadiusDecalTemplate shownDecalTemplate;
+    Real shownDecalRadius = 0.0f;
 
-	RadiusDecalUpdateModuleData()
-	{
-		//m_deliveryDecalRadius = 0.0f;
-	}
+    RadiusDecalUpdateModuleData() {}
 
-	static void buildFieldParse(MultiIniFieldParse& p)
-	{
-    UpdateModuleData::buildFieldParse(p);
-		static const FieldParse dataFieldParse[] =
-		{
-			//{ "DeliveryDecal",						RadiusDecalTemplate::parseRadiusDecalTemplate,	nullptr, offsetof( RadiusDecalUpdateModuleData, m_deliveryDecalTemplate ) },
-			//{ "DeliveryDecalRadius",			INI::parseReal,									nullptr,	offsetof( RadiusDecalUpdateModuleData, m_deliveryDecalRadius ) },
-			{ nullptr, nullptr, nullptr, 0 }
-		};
-    p.add(dataFieldParse);
-	}
+    static void buildFieldParse(MultiIniFieldParse& p) {
+        UpdateModuleData::buildFieldParse(p);
+        static const FieldParse dataFieldParse[] = {
+            {"Decal",
+             RadiusDecalTemplate::parseRadiusDecalTemplate,
+             nullptr,
+             offsetof(RadiusDecalUpdateModuleData, shownDecalTemplate)},
+            {"DecalRadius", INI::parseReal, nullptr, offsetof(RadiusDecalUpdateModuleData, shownDecalRadius)},
+            {nullptr, nullptr, nullptr, 0}};
+        p.add(dataFieldParse);
+    }
 };
 
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
-class RadiusDecalUpdate : public UpdateModule
-{
+class RadiusDecalUpdate : public UpdateModule {
 
-	MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE( RadiusDecalUpdate, "RadiusDecalUpdate" )
-	MAKE_STANDARD_MODULE_MACRO_WITH_MODULE_DATA( RadiusDecalUpdate, RadiusDecalUpdateModuleData )
+    MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(RadiusDecalUpdate, "RadiusDecalUpdate")
+    MAKE_STANDARD_MODULE_MACRO_WITH_MODULE_DATA(RadiusDecalUpdate, RadiusDecalUpdateModuleData)
 
-public:
+  public:
+    RadiusDecalUpdate(Thing* thing, const ModuleData* moduleData);
+    // virtual destructor prototype provided by memory pool declaration
 
-	RadiusDecalUpdate( Thing *thing, const ModuleData* moduleData );
-	// virtual destructor prototype provided by memory pool declaration
+    //void createRadiusDecal( const Coord3D& pos );
+    void createRadiusDecal(const RadiusDecalTemplate& tmpl, Real radius, const Coord3D& pos);
+    void killWhenNoLongerAttacking(Bool v) {
+        m_killWhenNoLongerAttacking = v;
+    }
+    void killRadiusDecal();
 
-	//void createRadiusDecal( const Coord3D& pos );
-	void createRadiusDecal( const RadiusDecalTemplate& tmpl, Real radius, const Coord3D& pos );
-	void killWhenNoLongerAttacking(Bool v) { m_killWhenNoLongerAttacking = v; }
-	void killRadiusDecal();
+    UpdateSleepTime update() override;
 
-	virtual UpdateSleepTime update() override;
+    // The radius of the decal the module data asks the object to show all the time (shownDecalRadius) while it shows
+    // it, 0 otherwise (none asked, or not yet made: the first update makes it, a load makes it again).
+    Real getShownDecalRadius() const;
 
-private:
+  private:
+    // Whether the module data asks for a decal around the object all the time.
+    bool showsDecalAllTheTime() const;
 
-	RadiusDecal m_deliveryDecal;
-	Bool m_killWhenNoLongerAttacking;
+    RadiusDecal m_deliveryDecal;
+    Bool m_killWhenNoLongerAttacking;
 };

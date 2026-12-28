@@ -23,7 +23,7 @@
 namespace end_editor::agent {
 
     // A rule of the whole open map (map_rules), GET /map/slots: victory = triggers (no row: victory by the engine),
-    // general_powers = off (no row: the general's powers as always).
+    // general_powers = off (no row: the general's powers as always), radar = on (no row: the radar as always).
     struct MapRule {
         std::string key;
         std::string value;

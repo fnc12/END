@@ -27,8 +27,10 @@ public sealed class MapSlotRulesData
     public string Victory = "engine";
     /// map_rules' general_powers: no row is the general's powers as always.
     public string GeneralPowers = "on";
+    /// map_rules' radar: no row is the radar as always.
+    public string Radar = "normal";
     /// Why the game cannot play the rules, "" when it can.
     public string Problem = "";
 
-    public bool IsEmpty => Slots.Count == 0 && Victory == "engine" && GeneralPowers == "on";
+    public bool IsEmpty => Slots.Count == 0 && Victory == "engine" && GeneralPowers == "on" && Radar == "normal";
 }

@@ -327,3 +327,35 @@ TEST_CASE("Map slot rules: a slot's starting money and the general's powers off,
     content = endMapContent(withoutMoney);
     CHECK(content.mapInfo.formatVersion == end_map::FormatVersionRule::slotRulesVersion);
 }
+
+TEST_CASE("Map slot rules: every player's radar on, saved as format version 5, opened again, normal again") {
+    SlotRulesFlow flow("end-editor-slot-rules-radar", 2);
+    flow.sendHumanAndTwoMapComputers();
+    flow.send("map.rules.set\tradar\ton");
+    CHECK(flow.rules() == std::vector<end_map::MapRuleRow>{{"radar", "on"}, {"victory", "triggers"}});
+    CHECK(flow.problem().empty());
+    // Refused when it is read: a value the rule does not have.
+    CHECK(flow.refused("map.rules.set\tradar\toff") == "error:bad_argument");
+
+    const auto withRadar = flow.saved / "with-radar.endmap";
+    flow.send("map.save\t" + argument(withRadar));
+    auto content = endMapContent(withRadar);
+    CHECK(content.mapInfo.formatVersion == end_map::FormatVersionRule::radarVersion);
+    CHECK(content.mapRules == std::vector<end_map::MapRuleRow>{{"radar", "on"}, {"victory", "triggers"}});
+
+    // Opened again: the same rule, which the agent server's reader gives too.
+    flow.open(withRadar.string());
+    CHECK(flow.rules() == std::vector<end_map::MapRuleRow>{{"radar", "on"}, {"victory", "triggers"}});
+    agent::StoreMapReader storeMapReader(*flow.reader);
+    const auto mapSlotRules = storeMapReader.mapSlotRules();
+    REQUIRE(mapSlotRules);
+    CHECK(mapSlotRules->rules == std::vector<agent::MapRule>{{"radar", "on"}, {"victory", "triggers"}});
+
+    // The radar normal again: no row, the map is saved as version 3.
+    flow.send("map.rules.set\tradar\tnormal");
+    CHECK(flow.rules() == std::vector<end_map::MapRuleRow>{{"victory", "triggers"}});
+    const auto withoutRadar = flow.saved / "without-radar.endmap";
+    flow.send("map.save\t" + argument(withoutRadar));
+    content = endMapContent(withoutRadar);
+    CHECK(content.mapInfo.formatVersion == end_map::FormatVersionRule::slotRulesVersion);
+}

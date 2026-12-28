@@ -7,7 +7,7 @@
 // the delete; the map
 // saved as an END map and opened again with its name and strings; the name removed (the list shows
 // the file name); two slots in its Slots section with a starting money typed in each, the general's powers
-// off. What the sheet shows is compared with the store after each step; "SHOT <name>"
+// off, the radar on. What the sheet shows is compared with the store after each step; "SHOT <name>"
 // writes <name>.png of the window and the sheet next to the out file. The exit code is the number of
 // failed checks. The map is opened and saved through the model (the map list and the save panels
 // have their own checks in --ui-check).
@@ -209,6 +209,11 @@ enum MapPropertiesCheck {
             await wait("the general's powers off", timeout: 5) { editor.mapProperties.slotRules.generalPowers == "off" }
             check("map_rules has general_powers off, the General's powers picker is there",
                   editor.mapProperties.slotRules.generalPowers == "off" && UICheck.exists("properties.generalPowers"))
+            check("the \"?\" of the radar is there", UICheck.exists("properties.help.radar"))
+            editor.send(editorCommand("map.rules.set", "radar", "on"))
+            await wait("the radar on", timeout: 5) { editor.mapProperties.slotRules.radar == "on" }
+            check("map_rules has radar on, the Radar picker is there",
+                  editor.mapProperties.slotRules.radar == "on" && UICheck.exists("properties.radar"))
             await shot("properties-4-slots")
             await press("properties.done", "Done is pressed")
 

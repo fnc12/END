@@ -55,6 +55,15 @@ struct MapSlotRulesSection: View {
                 .frame(width: 190)
                 .accessibilityIdentifier("properties.generalPowers")
                 HelpMark(text: help("general_powers"), id: "properties.help.general_powers")
+                Picker("Radar",
+                       selection: Binding(get: { slotRules.radar },
+                                          set: { editor.send(editorCommand("map.rules.set", "radar", $0)) })) {
+                    Text("Normal").tag("normal")
+                    Text("On").tag("on")
+                }
+                .frame(width: 150)
+                .accessibilityIdentifier("properties.radar")
+                HelpMark(text: help("radar"), id: "properties.help.radar")
             }
             if slotRules.slots.isEmpty {
                 Text("No slot rules: the lobby offers its usual slots").foregroundStyle(.secondary)

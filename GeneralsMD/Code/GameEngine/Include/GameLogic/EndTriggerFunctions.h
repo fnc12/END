@@ -210,6 +210,9 @@ class EndTriggerFunctions : public etg::EngineFunctions {
 
     std::int32_t orderAttackMovePath(const etg::Program& program, std::span<const std::int32_t> arguments);
 
+    // object.attack_move_path_ahead: as object.attack_move_path, on ahead after a fight.
+    std::int32_t orderAttackMovePathAhead(const etg::Program& program, std::span<const std::int32_t> arguments);
+
     // The game side of a made object, as for one built: a unit is created for the player, a structure is
     // completed (its power, the AI and the scripts told) and counted as built free (StructureCompletionScore::builtFree),
     // then the create modules' onBuildComplete.

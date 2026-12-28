@@ -152,7 +152,7 @@ check "2. VersionUnsaid (no minimum_end_version) is listed as 'VersionUnsaid - n
 check "1. VersionClip says it needs END 0.1.6" \
     "$([[ "$(python3 -I -c 'import sqlite3, sys; print(sqlite3.connect(sys.argv[1]).execute("SELECT minimum_end_version FROM map_info").fetchone()[0])' "${WORK}/maps/VersionClip/VersionClip.endmap")" == 0.1.6 ]]; echo $?)"
 check "2. ... and marked as not playable" "$(has "${log}" "^LIST_MAPS needs_newer_end tab=Unofficial file='.*versionfuture\.endmap'")"
-check "2. ... with its version in the log" "$(has "${log}" "needs a newer END: END map format version 99, this END reads up to 3")"
+check "2. ... with its version in the log" "$(has "${log}" "needs a newer END: END map format version 99, this END reads up to 5")"
 
 log="${LOG_DIR}/play-future.log"
 game "${APP}" "${log}" "${USER_DATA}" -testMap "${USER_DATA}/Maps/VersionFuture/VersionFuture.endmap" -testMapFrames 30

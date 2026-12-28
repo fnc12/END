@@ -15,11 +15,21 @@
         tracked frame after the wave frame within the radius of x,y (its spawn point); the smallest distance between two
         of them in any tracked frame from then to the last frame, both on the map and not inside anything:
         "<distance> <frame> <count>" (the wave's size), "none" when the wave has fewer than two units
+    corridors_log.py route <log> <template regex> <x> <y>
+        the way of the object of the templates first tracked within 30 of x,y: "<highest z> <its frame> <last x>
+        <last y>" (the corridors' ground is 10 high, the cliffs' tops 50: above it the unit climbed), "none" without one
+    corridors_log.py backtracks <trace.sqlite> <epsilon>
+        in a replay's trace (scripts/qa/replays/trace-replay-macos.sh with -replayTracePositions 15), the moments a
+        wave unit walking its corridor's path (attack-follow, AI_ATTACKFOLLOW_WAYPOINT_PATH_AS_INDIVIDUALS) between the
+        bases with no victim (a fight over or none) is more than epsilon back along its corridor (west to east for
+        start 1, east to west for start 2) from the farthest it got since it last fought: it walks back.
+        "<count> <samples walking> <first: object frame x>"
 
 The regular expressions match the whole template name.
 """
 import math
 import re
+import sqlite3
 import sys
 
 FIELD = re.compile(r"(\w+)=('[^']*'|\S+)")
@@ -100,8 +110,68 @@ def spread(path, templates, x, y, radius, wave_frame, last_frame):
     return "%.1f %d %d" % (smallest[0], smallest[1], len(wave))
 
 
+def route(path, templates, x, y):
+    pattern = re.compile(templates)
+    unit = None
+    highest = None
+    last = None
+    for fields in lines(path, "track_object"):
+        if not pattern.fullmatch(fields["template"]):
+            continue
+        if unit is None and math.hypot(float(fields["x"]) - float(x), float(fields["y"]) - float(y)) <= 30.0:
+            unit = fields["id"]
+        if fields["id"] != unit:
+            continue
+        z = float(fields["z"])
+        if highest is None or z > highest[0]:
+            highest = (z, fields["frame"])
+        last = (fields["x"], fields["y"])
+    if unit is None:
+        return "none"
+    return "%.1f %s %s %s" % (highest[0], highest[1], last[0], last[1])
+
+
+ATTACK_FOLLOW_PATH_STATE = "31"  # AI_ATTACKFOLLOW_WAYPOINT_PATH_AS_INDIVIDUALS (AIStateMachine.h)
+BASES_WEST_X = 560  # between the bases: the corridors' first towers
+BASES_EAST_X = 2440
+TRACE_STEP = 15  # the run's -replayTracePositions
+
+
+def backtracks(trace, epsilon):
+    database = sqlite3.connect("file:%s?mode=ro" % trace, uri=True)
+    rows = database.execute(
+        "select m.object_id, m.frame, m.x, m.victim_id, m.ai_state, p.start_position from movements m "
+        "join objects o on o.object_id = m.object_id join players p on p.player_index = o.player_index "
+        "where p.start_position >= 0 order by m.object_id, m.frame").fetchall()
+    # Per unit, its runs of samples walking the path with no victim, one after the other (the trace's step apart):
+    # how far along its corridor it got in the run, and every sample more than epsilon back from there.
+    behind = []
+    walking = 0
+    previous_frames = {}
+    farthest = {}
+    for object_id, frame, x, victim_id, ai_state, start_position in rows:
+        walks_on = (ai_state == ATTACK_FOLLOW_PATH_STATE and victim_id is None and BASES_WEST_X <= x <= BASES_EAST_X)
+        along = x if start_position == 0 else -x
+        previous_frame = previous_frames.get(object_id)
+        previous_frames[object_id] = frame
+        if not walks_on:
+            farthest.pop(object_id, None)
+            continue
+        walking += 1
+        if object_id not in farthest or frame - previous_frame > TRACE_STEP:
+            farthest[object_id] = along
+        elif farthest[object_id] - along > float(epsilon):
+            behind.append((object_id, frame, x))
+            farthest[object_id] = along
+        else:
+            farthest[object_id] = max(farthest[object_id], along)
+    first_one = "%d %d %d" % behind[0] if behind else "-"
+    return "%d %d %s" % (len(behind), walking, first_one)
+
+
 def main(argv):
-    commands = {"near": (near, 6), "deaths": (deaths, 8), "first": (first, 3), "spread": (spread, 7)}
+    commands = {"near": (near, 6), "deaths": (deaths, 8), "first": (first, 3), "spread": (spread, 7),
+                "route": (route, 4), "backtracks": (backtracks, 2)}
     if len(argv) < 2 or argv[1] not in commands or len(argv) != commands[argv[1]][1] + 2:
         sys.stderr.write(__doc__)
         return 2

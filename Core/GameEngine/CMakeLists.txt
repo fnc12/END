@@ -1471,6 +1471,7 @@ set(GAMEENGINE_SRC
     Source/GameLogic/System/Damage.cpp
 #    Source/GameLogic/System/GameLogic.cpp
     Source/GameLogic/System/GameLogicDispatch.cpp
+    Source/GameLogic/System/PathWaypointPassRule.cpp
     Source/GameLogic/System/ProducedUnitRallyExit.cpp
     Source/GameLogic/System/RallyPointPathCheck.cpp
     Source/GameLogic/System/RallyPointTargetImpl.cpp
