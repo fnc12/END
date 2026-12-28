@@ -1,0 +1,253 @@
+#!/usr/bin/env bash
+# Headless tests (macOS): the map "Corridors" (END-CORRIDORS, the Dota-like map of three corridors) plays as its plan
+# says.
+#
+# Usage:
+#   ./scripts/qa/maps/run-corridors-map-tests-macos.sh [GeneralsXZH.app] [end-editor-cli]
+#
+# The map is built at run time from nothing by corridors/build_corridors_map.py (the END Editor's agent server only),
+# with two test copies of it: "probe" adds corridors/probe.etg (it counts the seconds, the seconds Burton is on the map
+# and the seconds he is stealthed; it only reads), "hospital" adds corridors/hospital-probe.etg and
+# hospital-probe.ini (units at half health next to the hospital and away from it, and Jarmen Kell for a control of
+# the stealth check). The human plays slot 1 (Colonel Burton only), the map's triggers drive the two computer players
+# (-testMapAI 2, starts 1 and 2, teams 1 and 2).
+#
+#   1. Waves (probe, America on hard against the GLA on easy, 6000 frames): the map starts with its triggers and the
+#      bases' garrisons, Burton enters at the hospital of his team, the towers need no power, every 30 s a wave leaves
+#      each base into each corridor (America 3 Rangers + 1 Missile Defender, the GLA 4 Rebels + 1 RPG Trooper; hard one
+#      infantry more, easy one less; every 3rd wave a Humvee / a Technical), the waves meet and kill each other in
+#      every corridor, a tower falls, Burton is never stealthed (map.ini removes his innate stealth). Its replay plays
+#      back with the same CRCs.
+#   2. Save and load in the middle (the waves at frame 3000): the load gives the saved CRC, every later frame's CRC and
+#      every object's CRC up to frame 3600 are those without the load, and the game ends with the same CRC, objects and
+#      trigger variables.
+#   3. Burton dies and is back (probe, China against the GLA, Burton with the GLA, killed at frames 300 and 1200): a new
+#      Burton (a new object, so no veterancy) stands at his team's hospital 10 s (300 frames) later, and the human is
+#      not defeated while Burton is dead. A save at frame 450, in the 10 s wait, changes nothing of it.
+#   4. The hospital (hospital): Burton and the Rangers and Humvee next to it are healed to full, a Ranger away from
+#      it is not; Jarmen Kell (innate stealth kept) is stealthed, Burton is not.
+#   5. Victory: destroying China's Command Center (-testMapKill) ends the game for China's alliance: with the human on
+#      America's team he and America win, on China's team America alone wins.
+# Not checked here: money and general powers (the map file cannot turn them off yet, see the PR).
+# Logs: logs/corridors/. Exit code: number of failed checks.
+#
+# Environment: CNC_GENERALS_ZH_PATH / CNC_GENERALS_PATH (default ~/GeneralsX/GeneralsZH and ~/GeneralsX/Generals),
+# PLAY_TIMEOUT seconds per run (default 900).
+set -uo pipefail
+
+PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
+APP="${1:-${HOME}/GeneralsX/Apps/GeneralsXZH.app}"
+CLI="${2:-${PROJECT_ROOT}/build/editor-core/end-editor-cli}"
+TIMEOUT_SECONDS="${PLAY_TIMEOUT:-900}"
+HERE="${PROJECT_ROOT}/scripts/qa/maps/corridors"
+LOG_DIR="${PROJECT_ROOT}/logs/corridors"
+MAP=Corridors
+
+ZH_DATA="$(cd "${CNC_GENERALS_ZH_PATH:-${HOME}/GeneralsX/GeneralsZH}" && pwd -P)" || { echo "Zero Hour data not found" >&2; exit 100; }
+GEN_DATA="$(cd "${CNC_GENERALS_PATH:-${HOME}/GeneralsX/Generals}" && pwd -P)" || { echo "Generals data not found" >&2; exit 100; }
+[[ -x "${APP}/Contents/MacOS/run.sh" ]] || { echo "not a GeneralsXZH app: ${APP}" >&2; exit 100; }
+[[ -x "${CLI}" ]] || { echo "no end-editor-cli at ${CLI} (build Editor/core)" >&2; exit 100; }
+
+WORK="$(mktemp -d)"
+trap 'rm -rf "${WORK}"' EXIT
+mkdir -p "${LOG_DIR}"
+rm -f "${LOG_DIR}"/*.log "${LOG_DIR}"/*.rep
+
+fail=0
+check() {  # description, condition (0 = true)
+    if [[ "$2" == 0 ]]; then
+        echo "PASS  $1"
+    else
+        echo "FAIL  $1"
+        fail=$((fail + 1))
+    fi
+}
+line() { grep -a -E -q "$2" "$1"; echo $?; }
+count() { python3 -I "${HERE}/corridors_log.py" "$@"; }
+variable() {  # log, trigger variable: its value at the end
+    grep -a -E "^TEST_MAP trigger_variable name=$2 " "$1" | tail -1 | sed -E 's/.* value=//'
+}
+
+# The map and its test copies.
+python3 -I "${HERE}/build_corridors_map.py" "${CLI}" "${ZH_DATA}" "${GEN_DATA}" "${WORK}/maps" \
+    --copy "${WORK}/probe" "${HERE}/probe.etg" - \
+    --copy "${WORK}/hospital" "${HERE}/hospital-probe.etg" "${HERE}/hospital-probe.ini" > "${LOG_DIR}/build.log" 2>&1
+check "the map and its test copies are built by the editor's agent commands" \
+    "$([[ $? == 0 && -f "${WORK}/maps/${MAP}/${MAP}.endmap" && -f "${WORK}/probe/${MAP}/${MAP}.endmap" &&
+        -f "${WORK}/hospital/${MAP}/${MAP}.endmap" ]]; echo $?)"
+
+game() {  # home name, log name, game arguments
+    local home="${WORK}/home-$1" log="${LOG_DIR}/$2.log"
+    shift 2
+    ( cd "${APP}/Contents/MacOS" && \
+      CNC_GENERALS_ZH_PATH="${ZH_DATA}" CNC_GENERALS_PATH="${GEN_DATA}" HOME="${home}" GENERALSX_USER_DATA_DIR="${home}/user" \
+      "${PROJECT_ROOT}/scripts/ci/run-with-timeout.sh" "${TIMEOUT_SECONDS}" ./run.sh -headless -noaudio "$@" ) > "${log}" 2>&1
+    echo "exit $?" >> "${log}"
+}
+play() {  # log name, maps folder, frames, AI factions, human team, more game arguments
+    local name="$1" maps="$2" frames="$3" factions="$4" team="$5"
+    shift 5
+    local home="${WORK}/home-${name}"
+    mkdir -p "${home}/user/Maps" "${home}/user/Save"
+    cp -R "${maps}/." "${home}/user/Maps/"
+    game "${name}" "${name}" -testMap "${home}/user/Maps/${MAP}/${MAP}.endmap" -testMapFrames "${frames}" \
+        -testMapSeed 1 -testMapFaction FactionAmerica -testMapTeam "${team}" -testMapAI 2 -testMapAIFaction "${factions}" \
+        -testMapAIStart '1;2' -testMapAITeam '1;2' -testMapResult -testMapDeathLog "$@"
+    grep -a -E "^TEST_MAP (save_load|result|ok|error)" "${LOG_DIR}/${name}.log" | cut -c1-200 | sed "s/^/  ${name}: /"
+}
+started() {  # log name, frames: the map ran with its triggers, nothing refused
+    local log="${LOG_DIR}/$1.log"
+    check "$1: the map ran $2 frames, all its garrisons inside" \
+        "$(line "${log}" "^TEST_MAP ok frames=$2 .* object_contents=[1-9][0-9]* object_contents_refused=0 ")"
+    check "$1: every trigger compiled, no trigger error" \
+        "$([[ "$(line "${log}" '^TEST_MAP end_triggers active=yes .* missing_functions=-$')" == 0 && \
+            "$(line "${log}" 'TRIGGER_ERROR')" != 0 ]]; echo $?)"
+}
+DEATH='^TEST_MAP death frame=[0-9]+ victim=[0-9]+ template='
+TOWERS='AmericaFireBase|AmericaPatriotBattery|ChinaBunker|ChinaGattlingCannon|GLAStingerSite|GLATunnelNetwork'
+AMERICA_WAVE='AmericaInfantryRanger|AmericaInfantryMissileDefender|AmericaVehicleHumvee'
+GLA_WAVE='GLAInfantryRebel|GLAInfantryTunnelDefender|GLAVehicleTechnicalChassis(One|Two|Three)'
+WAVE_LIST="AmericaInfantryRanger;AmericaInfantryMissileDefender;AmericaVehicleHumvee;GLAInfantryRebel;GLAInfantryTunnelDefender;GLAVehicleTechnicalChassisOne;GLAVehicleTechnicalChassisTwo;GLAVehicleTechnicalChassisThree;AmericaPatriotBattery;AmericaInfantryColonelBurton"
+corridorY() {  # corridor: its centre line
+    case "$1" in Top) echo 1250 ;; Middle) echo 750 ;; Bottom) echo 250 ;; esac
+}
+WEST_SPAWN_X=450
+EAST_SPAWN_X=2550
+
+# 1. Waves.
+wavesRun() {  # log name, more game arguments
+    play "$1" "${WORK}/probe" 6000 'FactionAmerica;FactionGLA' 1 -testMapAIDifficulty 'hard;easy' \
+        -testMapListObjects "${WAVE_LIST}" "${@:2}"
+}
+wavesRun Waves -testMapTrackObjects 30 -testMapCrcLog 3001-3600
+cp "${WORK}/home-Waves/user/Replays/"*.rep "${LOG_DIR}/waves.rep" 2>/dev/null
+log="${LOG_DIR}/Waves.log"
+started Waves 6000
+check "Waves: America on team 1 (start 1), the GLA on team 2 (start 2), the human on team 1" \
+    "$([[ "$(line "${log}" '^TEST_MAP slot index=0 .* controller=human .* team=1 ')" == 0 && \
+        "$(line "${log}" '^TEST_MAP slot index=1 .* faction=FactionAmerica controller=computer difficulty=hard .* team=1 ')" == 0 && \
+        "$(line "${log}" '^TEST_MAP slot index=2 .* faction=FactionGLA controller=computer difficulty=easy .* team=2 ')" == 0 ]]; echo $?)"
+check "Waves: Burton enters at his team's hospital (HeroSpawn1, 300,1020)" \
+    "$(line "${log}" '^TEST_MAP track_object frame=30 id=[0-9]+ template=AmericaInfantryColonelBurton .* x=300\.5 y=1020\.5 ')"
+check "Waves: America's Patriots need no power (none underpowered)" \
+    "$([[ "$(line "${log}" '^TEST_MAP list_object .* template=AmericaPatriotBattery .* underpowered=no ')" == 0 && \
+        "$(line "${log}" '^TEST_MAP list_object .* template=AmericaPatriotBattery .* underpowered=yes ')" != 0 ]]; echo $?)"
+check "Waves: six waves in 200 s (WaveNumber $(variable "${log}" WaveNumber))" "$([[ "$(variable "${log}" WaveNumber)" == 6 ]]; echo $?)"
+for corridor in Top Middle Bottom; do
+    y="$(corridorY "${corridor}")"
+    rangers="$(count near "${log}" 930 AmericaInfantryRanger "${WEST_SPAWN_X}" "${y}" 60)"
+    defenders="$(count near "${log}" 930 AmericaInfantryMissileDefender "${WEST_SPAWN_X}" "${y}" 60)"
+    rebels="$(count near "${log}" 930 GLAInfantryRebel "${EAST_SPAWN_X}" "${y}" 60)"
+    troopers="$(count near "${log}" 930 GLAInfantryTunnelDefender "${EAST_SPAWN_X}" "${y}" 60)"
+    check "Waves: the first wave into ${corridor}: America on hard 4 Rangers + 1 Missile Defender (${rangers} + ${defenders}), the GLA on easy 3 Rebels + 1 RPG Trooper (${rebels} + ${troopers})" \
+        "$([[ "${rangers} ${defenders} ${rebels} ${troopers}" == "4 1 3 1" ]]; echo $?)"
+    vehicles="$(count near "${log}" 2730 AmericaVehicleHumvee "${WEST_SPAWN_X}" "${y}" 80) $(count near "${log}" 2730 'GLAVehicleTechnicalChassis.*' "${EAST_SPAWN_X}" "${y}" 80)"
+    early="$(count near "${log}" 1830 AmericaVehicleHumvee "${WEST_SPAWN_X}" "${y}" 80) $(count near "${log}" 1830 'GLAVehicleTechnicalChassis.*' "${EAST_SPAWN_X}" "${y}" 80)"
+    check "Waves: ${corridor}: the 3rd wave brings a Humvee and a Technical (${vehicles}), the 2nd none (${early})" \
+        "$([[ "${vehicles}" == "1 1" && "${early}" == "0 0" ]]; echo $?)"
+    gla="$(count deaths "${log}" player2 "${GLA_WAVE}" "${AMERICA_WAVE}" 560 2440 $((y - 130)) $((y + 130)))"
+    america="$(count deaths "${log}" player1 "${AMERICA_WAVE}" "${GLA_WAVE}" 560 2440 $((y - 130)) $((y + 130)))"
+    check "Waves: ${corridor}: the waves meet between the bases and kill each other (GLA units killed by America's ${gla}, America's by the GLA's ${america})" \
+        "$([[ "${gla}" -gt 0 && "${america}" -gt 0 ]]; echo $?)"
+done
+tower="$(grep -a -m1 -E "${DEATH}(${TOWERS}) owner=player[12] " "${log}" | cut -d' ' -f3-5)"
+check "Waves: a tower falls (${tower:-none})" "$([[ -n "${tower}" ]]; echo $?)"
+check "Waves: Burton is on the map all the time and never stealthed (seconds $(variable "${log}" Seconds), on the map $(variable "${log}" HeroSeconds), stealthed $(variable "${log}" HeroStealthedSeconds))" \
+    "$([[ "$(variable "${log}" Seconds)" -gt 0 && "$(variable "${log}" HeroSeconds)" == "$(variable "${log}" Seconds)" && \
+        "$(variable "${log}" HeroStealthedSeconds)" == 0 ]]; echo $?)"
+check "Waves: a draw after 6000 frames (both Command Centers stand)" "$(line "${log}" '^TEST_MAP result draw frame=6000$')"
+if [[ -f "${LOG_DIR}/waves.rep" ]]; then
+    game Waves Replay -replay "${LOG_DIR}/waves.rep"
+    compares="$(grep -a -c "REPLAY_CRC_COMPARE" "${LOG_DIR}/Replay.log")"
+    mismatches="$(grep -a -c "REPLAY_CRC_COMPARE.* MISMATCH" "${LOG_DIR}/Replay.log")"
+    check "Waves: the replay plays back with its CRCs (compared ${compares}, mismatched ${mismatches})" \
+        "$([[ "${compares}" -gt 0 && "${mismatches}" == 0 ]]; echo $?)"
+else
+    check "Waves: the game recorded a replay" 1
+fi
+
+# crcLines <log> <frame>: after that frame, every frame's logic CRC with its parts and every object's CRC.
+crcLines() {
+    grep -a -E "^TEST_MAP (frame_crc|object_crc) " "${LOG_DIR}/$1.log" |
+        awk -v after="$2" '{ split($3, frame, "="); if (frame[2] + 0 > after) print }'
+}
+# ending <log>: every listed object's CRC and exact position, the trigger variables, the last frame's logic CRC.
+ending() {
+    grep -a -E "^TEST_MAP list_object " "${LOG_DIR}/$1.log" |
+        sed -E 's/^TEST_MAP list_object (id=[0-9]+) .* (crc=[0-9A-F]+ exact=[^ ]+) .*/\1 \2/'
+    grep -a -E "^TEST_MAP trigger_variable " "${LOG_DIR}/$1.log"
+    grep -a -E "^TEST_MAP logic_crc " "${LOG_DIR}/$1.log" | tail -1
+}
+
+# 2. Save and load in the middle.
+wavesRun WavesSaved -testMapCrcLog 3001-3600 -testMapSaveFrame 3000
+check "WavesSaved: saved and loaded at frame 3000 with the saved CRC" \
+    "$(line "${LOG_DIR}/WavesSaved.log" '^TEST_MAP save_load frame=3000 loaded_frame=3000 crc_before=([0-9A-F]{8}) crc_after=\1 ')"
+difference="$(diff <(crcLines Waves 3000) <(crcLines WavesSaved 3000) | grep -a -m1 -E '^[<>]' | cut -c1-160)"
+check "WavesSaved: every frame's CRC (all parts) and every object's CRC to frame 3600 are those without the load${difference:+ (first difference: ${difference})}" \
+    "$([[ -n "$(crcLines Waves 3000)" && -z "${difference}" ]]; echo $?)"
+check "WavesSaved: the game ends as without the load (CRC, every unit's CRC and position, the trigger variables)" \
+    "$([[ -n "$(ending Waves)" && "$(ending Waves)" == "$(ending WavesSaved)" ]]; echo $?)"
+
+# 3. Burton dies and is back.
+heroRun() {  # log name, more game arguments
+    play "$1" "${WORK}/probe" 1800 'FactionChina;FactionGLA' 2 \
+        -testMapListObjects 'AmericaInfantryColonelBurton;ChinaGattlingCannon' -testMapTrackObjects 10 \
+        -testMapKill 'AmericaInfantryColonelBurton,NORMAL,300;AmericaInfantryColonelBurton,NORMAL,1200' "${@:2}"
+}
+heroRun Hero
+log="${LOG_DIR}/Hero.log"
+started Hero 1800
+check "Hero: Burton enters at the GLA's hospital (HeroSpawn2, 2700,1020)" \
+    "$(line "${log}" '^TEST_MAP track_object frame=10 id=[0-9]+ template=AmericaInfantryColonelBurton .* x=2700\.5 y=1020\.5 ')"
+check "Hero: China's Gattling Cannons need no power (none underpowered)" \
+    "$([[ "$(line "${log}" '^TEST_MAP list_object .* template=ChinaGattlingCannon .* underpowered=no ')" == 0 && \
+        "$(line "${log}" '^TEST_MAP list_object .* template=ChinaGattlingCannon .* underpowered=yes ')" != 0 ]]; echo $?)"
+check "Hero: Burton dies at frames 300 and 1200" \
+    "$([[ "$(grep -a -c -E "${DEATH}AmericaInfantryColonelBurton owner=player0 " "${log}")" == 2 ]]; echo $?)"
+for killed in 300 1200; do
+    read -r frame x y <<<"$(count first "${log}" AmericaInfantryColonelBurton "${killed}")"
+    check "Hero: killed at ${killed}, a new Burton stands at the hospital 10 s later (frame ${frame:-none} at ${x:-} ${y:-})" \
+        "$([[ "${frame}" =~ ^[0-9]+$ && "${frame}" -ge $((killed + 300)) && "${frame}" -le $((killed + 310)) && \
+            "${x%.*} ${y%.*}" == "2700 1020" ]]; echo $?)"
+done
+check "Hero: the new Burton is no veteran" \
+    "$(line "${log}" '^TEST_MAP list_object .* template=AmericaInfantryColonelBurton .* veterancy=0 ')"
+check "Hero: the human is not defeated while Burton is dead (a draw at frame 1800)" "$(line "${log}" '^TEST_MAP result draw frame=1800$')"
+heroRun HeroSaved -testMapSaveFrame 450
+check "HeroSaved: saved and loaded at frame 450, in the 10 s wait, with the saved CRC" \
+    "$(line "${LOG_DIR}/HeroSaved.log" '^TEST_MAP save_load frame=450 loaded_frame=450 crc_before=([0-9A-F]{8}) crc_after=\1 ')"
+check "HeroSaved: Burton is back at the same frames and the game ends as without the load" \
+    "$([[ "$(count first "${log}" AmericaInfantryColonelBurton 300) $(count first "${log}" AmericaInfantryColonelBurton 1200)" == \
+        "$(count first "${LOG_DIR}/HeroSaved.log" AmericaInfantryColonelBurton 300) $(count first "${LOG_DIR}/HeroSaved.log" AmericaInfantryColonelBurton 1200)" && \
+        -n "$(ending Hero)" && "$(ending Hero)" == "$(ending HeroSaved)" ]]; echo $?)"
+
+# 4. The hospital.
+play Hospital "${WORK}/hospital" 240 'FactionAmerica;FactionChina' 1 \
+    -testMapListObjects 'AmericaInfantryColonelBurton;AmericaInfantryRanger;AmericaVehicleHumvee;GLAInfantryJarmenKell'
+log="${LOG_DIR}/Hospital.log"
+started Hospital 240
+unit() {  # template, x digits regex, y digits regex: its "health max_health" at the end
+    grep -a -m1 -E "^TEST_MAP list_object .* template=$1 .* x=$2\.[0-9] y=$3\.[0-9] .* contained=no " "${log}" |
+        tr ' ' '\n' | sed -n -E 's/^(max_)?health=//p' | paste -sd' ' -
+}
+burton="$(unit AmericaInfantryColonelBurton '[23][0-9][0-9]' '10[0-9][0-9]')"
+near="$(unit AmericaInfantryRanger '[23][0-9][0-9]' '10[0-9][0-9]')"
+humvee="$(unit AmericaVehicleHumvee '[23][0-9][0-9]' '10[0-9][0-9]')"
+far="$(unit AmericaInfantryRanger '4[0-9][0-9]' '7[0-9][0-9]')"
+check "Hospital: next to it Burton (${burton:-none}), a Ranger (${near:-none}) and a Humvee (${humvee:-none}) are healed from half to full health" \
+    "$([[ "${burton}" == "200.0 200.0" && "${near}" == "180.0 180.0" && "${humvee}" == "240.0 240.0" ]]; echo $?)"
+check "Hospital: a Ranger away from it is not healed (${far:-none})" "$([[ "${far}" == "90.0 180.0" ]]; echo $?)"
+check "Hospital: Jarmen Kell is stealthed (seconds $(variable "${log}" KellStealthedSeconds)), Burton never ($(variable "${log}" HeroStealthedSeconds))" \
+    "$([[ "$(variable "${log}" KellStealthedSeconds)" -gt 0 && "$(variable "${log}" HeroStealthedSeconds)" == 0 ]]; echo $?)"
+
+# 5. Victory.
+play VictoryTeam1 "${WORK}/maps" 1500 'FactionAmerica;FactionChina' 1 -testMapKill 'ChinaCommandCenter,NORMAL,600'
+check "VictoryTeam1: China's Command Center destroyed: the human and America win at once" \
+    "$(line "${LOG_DIR}/VictoryTeam1.log" '^TEST_MAP result winner=player0;player1 frame=600$')"
+play VictoryTeam2 "${WORK}/maps" 1500 'FactionAmerica;FactionChina' 2 -testMapKill 'ChinaCommandCenter,NORMAL,600'
+check "VictoryTeam2: China's Command Center destroyed: the human on China's team loses with China, America wins" \
+    "$(line "${LOG_DIR}/VictoryTeam2.log" '^TEST_MAP result winner=player1 frame=600$')"
+
+echo "-- ${fail} failed"
+exit "${fail}"
