@@ -314,6 +314,7 @@ set(GAMEENGINE_SRC
     Include/GameClient/GameWindowID.h
     Include/GameClient/GameWindowManager.h
     Include/GameClient/GameWindowTransitions.h
+    Include/GameClient/GeneralPowersWindows.h
     Include/GameClient/OnlineConnectDialog.h
     Include/GameClient/MapLinkDialog.h
     Include/GameClient/UpdateNoticeLine.h
@@ -1049,6 +1050,7 @@ set(GAMEENGINE_SRC
     Source/GameClient/GUI/ControlBar/ControlBarScheme.cpp
     Source/GameClient/GUI/ControlBar/ControlBarStructureInventory.cpp
     Source/GameClient/GUI/ControlBar/ControlBarUnderConstruction.cpp
+    Source/GameClient/GUI/ControlBar/GeneralPowersWindows.cpp
 #    Source/GameClient/GUI/DisconnectMenu/DisconnectMenu.cpp
     Source/GameClient/GUI/EstablishConnectionsMenu/EstablishConnectionsMenu.cpp
     Source/GameClient/GUI/Gadget/GadgetCheckBox.cpp
