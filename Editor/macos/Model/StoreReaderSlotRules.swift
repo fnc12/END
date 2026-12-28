@@ -33,6 +33,7 @@ extension StoreReader {
         }
         rows("SELECT value FROM map_rules WHERE key = 'victory'") { s in result.victory = Self.text(s, 0) }
         rows("SELECT value FROM map_rules WHERE key = 'general_powers'") { s in result.generalPowers = Self.text(s, 0) }
+        rows("SELECT value FROM map_rules WHERE key = 'radar'") { s in result.radar = Self.text(s, 0) }
         rows("SELECT problem FROM map_slot_rules_check WHERE id = 1") { s in result.problem = Self.text(s, 0) }
         return result
     }

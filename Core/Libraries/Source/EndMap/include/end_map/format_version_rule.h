@@ -10,7 +10,9 @@
 //   solo.ini; first released in END 0.1.6;
 // - 3: the map's slot rules and map rules (map_slots, map_rules); first released in END 0.1.7;
 // - 4: a slot's starting money (map_slots.starting_money) and the map rule general_powers; first released in END
-//   0.1.7 too.
+//   0.1.7 too;
+// - 5: the map rule radar (the same tables as version 4: an older build refuses the rule it does not know); first
+//   released in END 0.1.7 too.
 // ContentChecker requires map_info.format_version to be exactly requiredVersion, so one content has one file.
 
 #include "map_content.h"
@@ -31,19 +33,25 @@ namespace end_map {
         // The first format version with map_slots' starting_money and the map rule general_powers.
         static constexpr std::int64_t startingMoneyAndGeneralPowersVersion = 4;
 
+        // The first format version with the map rule radar.
+        static constexpr std::int64_t radarVersion = 5;
+
         std::int64_t requiredVersion(const MapContent& mapContent) const;
 
         // Sets map_info's format_version to requiredVersion and its minimum_end_version to that version's release.
         void applyTo(MapContent& mapContent) const;
 
         // The first END release that reads a format version, as a file of that version
-        // says it (map_info.minimum_end_version): "0.1.6" for version 2, "0.1.7" for versions 3 and 4; "" for version 1, whose files do not carry
+        // says it (map_info.minimum_end_version): "0.1.6" for version 2, "0.1.7" for versions 3 to 5; "" for version 1, whose files do not carry
         // it, and for a version this build does not know.
         std::string_view minimumEndVersion(std::int64_t formatVersion) const;
 
       private:
         // A slot with its own starting money, or the map rule general_powers.
         bool usesStartingMoneyOrGeneralPowers(const MapContent& mapContent) const;
+
+        // The map rule radar, with either value.
+        bool usesRadar(const MapContent& mapContent) const;
 
         bool hasAnimationFiles(const MapContent& mapContent) const;
 

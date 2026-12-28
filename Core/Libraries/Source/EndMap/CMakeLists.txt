@@ -37,6 +37,7 @@ add_library(end_map STATIC
     src/object_contents_parser.cpp
     src/victory_rule.cpp
     src/general_powers_rule.cpp
+    src/radar_rule.cpp
 )
 target_include_directories(end_map PUBLIC include PRIVATE src)
 target_include_directories(end_map BEFORE PRIVATE ${END_SQLITE_ORM_INCLUDE_DIR})

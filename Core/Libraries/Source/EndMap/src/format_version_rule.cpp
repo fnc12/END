@@ -9,6 +9,9 @@
 namespace end_map {
 
     std::int64_t FormatVersionRule::requiredVersion(const MapContent& mapContent) const {
+        if (this->usesRadar(mapContent)) {
+            return radarVersion;
+        }
         if (this->usesStartingMoneyOrGeneralPowers(mapContent)) {
             return startingMoneyAndGeneralPowersVersion;
         }
@@ -35,7 +38,7 @@ namespace end_map {
         if (formatVersion == mapAnimationsVersion) {
             return "0.1.6";
         }
-        if (formatVersion == slotRulesVersion || formatVersion == startingMoneyAndGeneralPowersVersion) {
+        if (formatVersion >= slotRulesVersion && formatVersion <= radarVersion) {
             return "0.1.7";
         }
         return {};
@@ -50,6 +53,12 @@ namespace end_map {
                std::any_of(mapContent.mapRules.begin(), mapContent.mapRules.end(), [](const MapRuleRow& mapRuleRow) {
                    return mapRuleRow.key == MapRuleNames::generalPowers;
                });
+    }
+
+    bool FormatVersionRule::usesRadar(const MapContent& mapContent) const {
+        return std::any_of(mapContent.mapRules.begin(), mapContent.mapRules.end(), [](const MapRuleRow& mapRuleRow) {
+            return mapRuleRow.key == MapRuleNames::radar;
+        });
     }
 
     bool FormatVersionRule::hasAnimationFiles(const MapContent& mapContent) const {

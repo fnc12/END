@@ -101,6 +101,15 @@ class AddSlotRulesTest(unittest.TestCase):
         self.assertEqual(target["slots"], [])
         self.assertEqual(target["rules"], [("general_powers", "off")])
 
+    def test_radar(self):
+        self.add_slot_rules({"slots": [SLOT], "rules": [["radar", "on"]]})
+        target = self.read_target()
+        self.assertEqual(target["user_version"], 5)
+        self.assertEqual(target["map_info"], [(5, "0.1.7")])
+        self.assertEqual(target["slot_columns"][-1], "starting_money")
+        self.assertEqual(target["slots"], [tuple(SLOT + [""])])
+        self.assertEqual(target["rules"], [("radar", "on")])
+
     def test_failure_leaves_no_map(self):
         # A slot with too few values: SQLite refuses it; no half-made map is left at the target.
         result = self.run_tool({"slots": [SLOT[:9]], "rules": []})

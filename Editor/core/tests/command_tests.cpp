@@ -386,6 +386,7 @@ TEST_CASE("Commands: a map's slot rules (map.slots.*, map.rules.*) go to its par
     CHECK(core<SlotRulesEdit>("map.rules.set\tvictory\ttriggers") == SlotRulesEdit{SetMapRule{"victory", "triggers"}});
     CHECK(core<SlotRulesEdit>("map.rules.set\tgeneral_powers\toff") ==
           SlotRulesEdit{SetMapRule{"general_powers", "off"}});
+    CHECK(core<SlotRulesEdit>("map.rules.set\tradar\ton") == SlotRulesEdit{SetMapRule{"radar", "on"}});
     // An empty last argument: the slot's starting money back to the lobby's.
     CHECK(core<SlotRulesEdit>("map.slots.set\t1\tstarting_money\t") ==
           SlotRulesEdit{SetMapSlot{1, MapSlotColumn::startingMoney, ""}});

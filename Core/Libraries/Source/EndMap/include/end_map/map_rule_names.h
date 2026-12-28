@@ -25,5 +25,16 @@ namespace end_map {
 
         // None: no general's points, no promotion, nothing to buy.
         static constexpr std::string_view generalPowersOff = "off";
+
+        // Whether the players have the radar from the start (RadarRule): as EA's script action RADAR_FORCE_ENABLE
+        // gives it, for every player.
+        static constexpr std::string_view radar = "radar";
+
+        // As always (EA's RADAR_REVERT_TO_NORMAL): a player has the radar with a building or a unit that gives it (a
+        // Command Center, a radar van); no row says the same.
+        static constexpr std::string_view radarNormal = "normal";
+
+        // Every player has the radar from the first frame to the end, with or without such a building (as in Dota).
+        static constexpr std::string_view radarOn = "on";
     };
 }

@@ -101,7 +101,7 @@ namespace end_editor {
         const auto found = std::find_if(mapRules.begin(), mapRules.end(), [&](const end_map::MapRuleRow& mapRuleRow) {
             return mapRuleRow.key == setMapRule.key;
         });
-        // A rule's default (victory by the engine, the general's powers on) is no row: what a map without the rule
+        // A rule's default (victory by the engine, the general's powers on, the radar normal) is no row: what a map without the rule
         // plays by.
         const std::string_view defaultValue = this->defaultRuleValue(setMapRule.key);
         const bool byDefault = setMapRule.value == defaultValue;
@@ -194,6 +194,9 @@ namespace end_editor {
     std::string_view SlotRulesEditor::defaultRuleValue(std::string_view key) const {
         if (key == end_map::MapRuleNames::generalPowers) {
             return end_map::MapRuleNames::generalPowersOn;
+        }
+        if (key == end_map::MapRuleNames::radar) {
+            return end_map::MapRuleNames::radarNormal;
         }
         return end_map::MapRuleNames::engineVictory;
     }

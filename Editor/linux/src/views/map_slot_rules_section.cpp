@@ -108,6 +108,21 @@ namespace end_editor::client {
         if (const auto* term = this->editorModel.editorTerm("general_powers")) {
             this->header.append(*Gtk::make_managed<HelpMark>(term->title, term->help));
         }
+        auto* radarTitle = Gtk::make_managed<Gtk::Label>("Radar");
+        radarTitle->set_margin_start(24);
+        radarTitle->add_css_class("dim-label");
+        this->header.append(*radarTitle);
+        auto* radar = Gtk::make_managed<ChoiceDropDown>(
+            std::vector<std::pair<std::string, std::string>>{{"Normal", "normal"}, {"On", "on"}},
+            slotRules.radar,
+            [this](std::string_view value) {
+                this->editorModel.send(CommandText("map.rules.set").argument("radar").argument(value).text());
+            });
+        radar->set_name("properties.radar");
+        this->header.append(*radar);
+        if (const auto* term = this->editorModel.editorTerm("radar")) {
+            this->header.append(*Gtk::make_managed<HelpMark>(term->title, term->help));
+        }
         while (auto* child = this->slots.get_first_child()) {
             this->slots.remove(*child);
         }

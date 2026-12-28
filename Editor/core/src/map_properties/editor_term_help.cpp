@@ -83,6 +83,15 @@ namespace end_editor {
                 "offers nothing to buy. The map's own scripts and triggers may still give a power."},
             EditorTermRow{
                 0,
+                "map",
+                "radar",
+                "Radar",
+                "Whether the players have the radar from the start (map_rules' radar). Normal, as always: a player "
+                "has the radar while he has a building or a unit that gives it (a Command Center, a radar van). On: "
+                "every player, human or computer, has the radar from the first second to the end of the game, "
+                "without such a building, as in Dota (EA's scripts give it with RADAR_FORCE_ENABLE)."},
+            EditorTermRow{
+                0,
                 "triggers",
                 "run_order",
                 "Run order",

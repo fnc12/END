@@ -68,6 +68,11 @@ public sealed class MapSlotRulesSection : StackPanel
                                       value => editor.Send(CommandText.Of("map.rules.set", "general_powers", value)),
                                       "properties.generalPowers", 80));
         header.Children.Add(Ui.HelpMark(HelpOf("general_powers"), "properties.help.general_powers"));
+        header.Children.Add(Ui.Text("     Radar ", 12, Ui.Secondary));
+        header.Children.Add(Ui.Choice<string>([("Normal", "normal"), ("On", "on")], slotRules.Radar,
+                                      value => editor.Send(CommandText.Of("map.rules.set", "radar", value)),
+                                      "properties.radar", 90));
+        header.Children.Add(Ui.HelpMark(HelpOf("radar"), "properties.help.radar"));
         slots.Children.Clear();
         if (slotRules.Slots.Count == 0)
             slots.Children.Add(Ui.Text("No slot rules: the lobby offers its usual slots", 12, Ui.Secondary).Id("properties.slots.none"));
