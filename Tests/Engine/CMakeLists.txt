@@ -87,6 +87,7 @@ add_executable(z_engine_tests
     CellAlongLineProcMock.cpp
     TestablePathfinder.cpp
     cell_line_walker_tests.cpp
+    line_of_sight_queries_tests.cpp
     command_line_arguments_tests.cpp
     command_line_flag_name_tests.cpp
     command_line_flag_table_tests.cpp
