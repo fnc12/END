@@ -1,5 +1,6 @@
 #pragma once
 
+#include "saved_suspended_run.h"
 #include "saved_trigger.h"
 #include "saved_variable.h"
 
@@ -16,6 +17,7 @@ namespace etg {
         std::vector<SavedVariable> variables;
         std::vector<SavedTrigger> triggers;
         bool mapInitialized = false;
+        std::vector<SavedSuspendedRun> suspendedRuns;
 
         bool operator==(const SavedProcess&) const = default;
     };

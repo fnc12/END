@@ -234,6 +234,10 @@ namespace etg {
                       .range = fixedIntegerRange},
         };
 
+        constexpr std::array<Parameter, 1> waitParameters{
+            Parameter{.name = "seconds", .valueType = ValueType::fixed, .defaultText = "1.0"},
+        };
+
         constexpr std::array<Parameter, 2> attackMovePathParameters{
             Parameter{.name = "object", .valueType = ValueType::object, .defaultText = "event.object()"},
             Parameter{.name = "waypoint",
@@ -343,9 +347,9 @@ namespace etg {
         // event and its responses, then the object variables' calls, then the positions' (END-SANDWORM-PLAN.md 5.1,
         // 6.2), then the objects triggers make, then the defeat of a player (victory by the map's triggers), then the
         // orders (END-SANDWORM-PLAN.md 6.3), then the player's side, difficulty and allies, then the attack-move orders
-        // (END-CORRIDORS, C11), then fixed(n) of the decimal numbers (END-SANDWORM-PLAN.md 5.5). Ids are stable forever:
-        // append new entries, never reorder or remove after release (the FunctionId is the index).
-        constexpr std::array<FunctionEntry, 56> functionEntries{
+        // (END-CORRIDORS, C11), then fixed(n) of the decimal numbers and wait (END-SANDWORM-PLAN.md 5.5). Ids are stable
+        // forever: append new entries, never reorder or remove after release (the FunctionId is the index).
+        constexpr std::array<FunctionEntry, 57> functionEntries{
             computedBy(
                 event("map.init", "Map", "Map initialization", "Map initialization", "Once, when the game starts."),
                 Builtin::mapInitialization),
@@ -800,6 +804,14 @@ namespace etg {
                                      ValueType::fixed),
                                 Builtin::fixedOfInteger),
                    fixedOfIntegerHelp),
+            helped(computedBy(action("wait",
+                                     "Time",
+                                     "Wait",
+                                     "Wait {0} seconds",
+                                     "The rest of the actions run after that much game time.",
+                                     waitParameters),
+                              Builtin::waitSeconds),
+                   waitHelp),
         };
 
         constexpr std::array<ValueType, 1> depositKeyValueTypes{ValueType::objectType};

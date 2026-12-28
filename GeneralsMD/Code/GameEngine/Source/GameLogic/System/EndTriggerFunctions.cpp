@@ -256,6 +256,10 @@ bool EndTriggerFunctions::writePredefinedVariable(std::size_t predefinedVariable
     return TheLiveDepositTable->setAmountOf(*thingTemplate, value);
 }
 
+bool EndTriggerFunctions::hasObject(std::int32_t objectId) {
+    return this->objectOf(objectId) != nullptr;
+}
+
 const PolygonTrigger* EndTriggerFunctions::findArea(std::string_view name) const {
     for (const PolygonTrigger* polygonTrigger = PolygonTrigger::getFirstPolygonTrigger(); polygonTrigger != nullptr;
          polygonTrigger = polygonTrigger->getNext()) {

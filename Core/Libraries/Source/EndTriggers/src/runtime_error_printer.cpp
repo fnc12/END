@@ -70,6 +70,8 @@ namespace etg {
                 return "instruction budget used up";
             case RuntimeErrorKind::eventDepth:
                 return "engine events nested too deep";
+            case RuntimeErrorKind::tooManyWaits:
+                return "too many waits";
         }
         return "error";
     }
@@ -92,6 +94,12 @@ namespace etg {
             const FunctionEntry& eventEntry =
                 this->functionTable.at(static_cast<FunctionId>(runtimeError.secondOperand));
             return std::string(eventEntry.id) + " raised inside " + first + " nested runs";
+        }
+        if (runtimeError.runtimeErrorKind == RuntimeErrorKind::tooManyWaits) {
+            return first + " runs wait already";
+        }
+        if (std::holds_alternative<Suspend>(operation)) {
+            return "seconds = " + FixedDecimal().write(runtimeError.firstOperand) + ", allowed above 0";
         }
         if (const auto* applyBinaryOperator = std::get_if<ApplyBinaryOperator>(&operation)) {
             return first + " " + std::string(operatorText(applyBinaryOperator->binaryOperator)) + " " + second;

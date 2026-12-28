@@ -608,7 +608,8 @@ TEST_CASE("end triggers: the function table", "[end_triggers]") {
                                             "player.are_allies",
                                             "object.attack_move_to",
                                             "object.attack_move_path",
-                                            "fixed"});
+                                            "fixed",
+                                            "wait"});
     const PredefinedVariableEntry* deposit = functionTable.findPredefinedVariable("DepositAmount");
     REQUIRE(deposit);
     CHECK(deposit->valueType == ValueType::integer);
@@ -888,8 +889,9 @@ TEST_CASE("end triggers: the engine's names and the \"?\" help of the engine ter
                                                  // The attack-move orders (END-CORRIDORS, C11).
                                                  "object.attack_move_to",
                                                  "object.attack_move_path",
-                                                 // The decimal numbers (END-SANDWORM-PLAN.md 5.5).
-                                                 "fixed"};
+                                                 // The decimal numbers and the wait (END-SANDWORM-PLAN.md 5.5).
+                                                 "fixed",
+                                                 "wait"};
     for (const FunctionEntry& functionEntry: functionTable.functions()) {
         INFO(functionEntry.id);
         CHECK(functionEntry.help.empty() == !engineTerms.contains(functionEntry.id));
@@ -1359,5 +1361,31 @@ TEST_CASE("Checker", "[check]") {
             ErrorKind::notConstant,
             4,
             24);
+    }
+    SECTION("wait takes a fixed number of seconds as an action of format version 2: a decimal, an integer literal, a "
+            "fixed variable or expression") {
+        expectClean(formatTwo(action("wait(1.5)", fixedVariables)));
+        expectClean(formatTwo(action("wait(2)", fixedVariables)));
+        expectClean(formatTwo(action("wait(Pause * 2 + Half)", fixedVariables)));
+        expectClean(formatTwo(action("wait(fixed(Count))", fixedVariables)));
+        expectClean(formatTwo(action("if Count > 1 {\n      wait(Half)\n      set Count = 0\n    }", fixedVariables)));
+        expectClean(formatTwo(set("", "    object.did_die()\n", "", "    wait(10)\n    message.all(\"late\")\n")));
+    }
+    SECTION("format version 1 has no wait") {
+        expectOne(action("wait(1)"), ErrorKind::futureSyntax, actionLine, 5);
+        const std::vector<Error> errors = errorsOf(action("wait(1)"));
+        REQUIRE(errors.size() == 1);
+        CHECK(errors.at(0).message == "waits are not in format version 1");
+    }
+    SECTION("wait's seconds are a fixed number, never an integer expression or another type") {
+        expectOne(formatTwo(action("wait(Count)", fixedVariables)), ErrorKind::typeMismatch, fixedActionLine, 10);
+        expectKind(formatTwo(action("wait(true)", fixedVariables)), ErrorKind::typeMismatch);
+        expectKind(formatTwo(action("wait()", fixedVariables)), ErrorKind::wrongArgumentCount);
+        expectKind(formatTwo(action("wait(1.0, 2.0)", fixedVariables)), ErrorKind::wrongArgumentCount);
+    }
+    SECTION("wait is an action: no value, no condition, no event") {
+        expectKind(formatTwo(action("set Pause = wait(1.0)", fixedVariables)), ErrorKind::wrongKind);
+        expectKind(formatTwo(set(fixedVariables, "    map.init()\n", "    wait(1.0)\n", "")), ErrorKind::wrongKind);
+        expectKind(formatTwo(set(fixedVariables, "    wait(1.0)\n", "", "")), ErrorKind::wrongKind);
     }
 }

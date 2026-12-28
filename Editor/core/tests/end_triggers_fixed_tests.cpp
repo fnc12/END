@@ -316,3 +316,24 @@ TEST_CASE("Highlighter", "[highlight]") {
     }
     CHECK(described == std::vector<std::string>{"Pause:variable", "*:operator", "1.25:number"});
 }
+
+TEST_CASE("Arithmetic", "[waitFrames]") {
+    const Arithmetic arithmetic;
+    SECTION("seconds above 0 are their logic frames, seconds times 30 rounded up, from the exact Q16.16 value") {
+        const auto [seconds, frames] = GENERATE(table<std::int32_t, std::uint32_t>({
+            {1, 1},  // 1/65536 s
+            {65536, 30},  // 1.0
+            {98304, 45},  // 1.5
+            {2184, 1},  // 30 * 2184 = 65520, just below one frame
+            {2185, 2},  // 30 * 2185 = 65550, just above
+            {4369, 2},  // 30 * 4369 = 131070, just below two frames
+            {std::numeric_limits<std::int32_t>::max(), 983040},  // 32767.99998 s
+        }));
+        INFO(seconds);
+        CHECK(arithmetic.waitFrames(seconds) == frames);
+    }
+    SECTION("no time or less has no frames") {
+        const std::int32_t seconds = GENERATE(0, -1, -98304, std::numeric_limits<std::int32_t>::min());
+        CHECK_FALSE(arithmetic.waitFrames(seconds));
+    }
+}

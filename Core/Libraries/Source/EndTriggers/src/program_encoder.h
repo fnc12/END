@@ -49,6 +49,8 @@ namespace etg {
 
         void encodeOperation(const Halt& halt);
 
+        void encodeOperation(const Suspend& suspend);
+
         void encodeEvent(const MapInitializationEvent& mapInitializationEvent);
 
         void encodeEvent(const PeriodicEvent& periodicEvent);

@@ -561,12 +561,6 @@ namespace etg {
     Spanned<Call> RecursiveDescent::callArguments(const Token& nameToken, SourceSpan startSourceSpan) {
         const std::optional<FunctionId> functionId = this->functionTable.findFunction(nameToken.source);
         if (!functionId) {
-            if (nameToken.source == "wait") {
-                failParse(ErrorKind::futureSyntax,
-                          nameToken.line,
-                          nameToken.column,
-                          "waits are not in format version " + std::to_string(formatVersion));
-            }
             failParse(ErrorKind::unknownFunction,
                       nameToken.line,
                       nameToken.column,

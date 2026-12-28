@@ -178,6 +178,11 @@ namespace end_triggers_tests {
         return true;
     }
 
+    bool EngineFunctionsMock::hasObject(std::int32_t objectId) {
+        this->calls.push_back(HasObjectCall{objectId});
+        return this->goneObjects.count(objectId) == 0;
+    }
+
     std::vector<EngineFunctionsMock::CallCall> EngineFunctionsMock::callsOf(std::string_view functionId) const {
         const FunctionId wantedFunctionId = builtInFunctionTable().findFunction(functionId).value();
         std::vector<CallCall> result;

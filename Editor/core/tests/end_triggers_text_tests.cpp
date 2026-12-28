@@ -696,7 +696,8 @@ TEST_CASE("end triggers: parse errors", "[end_triggers]") {
     expectFile(header + "trigger \"T\" disabled initially_off disabled {\n}\n", ErrorKind::duplicateFlag, 2, 36);
     expectFile(header + "variable integer Kills[8] = 0\n", ErrorKind::futureSyntax, 2, 23);
     expectFile(actions("for each integer A from 1 to 10 {"), ErrorKind::futureSyntax, 6, 5);
-    expectFile(actions("wait(2)"), ErrorKind::futureSyntax, 6, 5);
+    // wait is a function of the table since format version 2: it parses, and the checker refuses it in a format 1 text.
+    CHECK(std::holds_alternative<Spanned<TriggerMap>>(parser.parseTriggerMap(actions("wait(2)"))));
     expectExpression("a < b < c", ErrorKind::chainedComparison, 7);
     expectExpression("a == b != c", ErrorKind::chainedComparison, 8);
     expectExpression(deep, ErrorKind::tooDeep, 201);

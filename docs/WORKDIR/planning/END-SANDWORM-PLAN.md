@@ -684,6 +684,27 @@ if thinking" after a target is gone (6.6). The design kept the room (6.4).
   record with the type name `fixed` and its cell, so a save gives it back bit for bit. `virtualMachineVersion` stays 5
   (phase 1, not released). `fixed` joined the three clients' variable types (from PR 34).
 
+  **Built (PR 22, 28/12/2026): wait.** `wait` is an action of the function table (`Builtin::waitSeconds`, category
+  Time, phrase "Wait {0} seconds", its parameter `seconds` of type `fixed`), so the text is `wait(1.5)` as 5.5's
+  grammar writes it; in a format 1 text it is the checker's `futureSyntax` ("waits are not in format version 1"). The
+  compiler puts the seconds into the line's register 0 and emits `Suspend`, appended to the instruction set; the next
+  line starts right after it. `Arithmetic::waitFrames` is `ceil(cell * 30 / 65536)` in `int64` (1.5 s is 45 frames,
+  0.05 s two, 32767.9999 s 983040). A run that waits is a `SuspendedRun` in `Process::suspendedRuns` (trigger index,
+  the instruction after the wait, the resume frame, the event's responses), appended in suspension order; `runPass`
+  resumes every run whose frame has come (`resumeFrame <= frame`, so a pass the script engine skips loses none) after
+  map.init and the periodic triggers, in that order, each with its own instruction budget, and a resumed run that
+  fails marks its trigger failed like any run. An object of the responses (`event.object()`, `event.killer()`,
+  `event.attacker()`) that is gone by then answers no object: `EngineFunctions::hasObject` (the engine:
+  `findObjectByID`). A run of an engine event raised inside another run waits on its own and the other run goes on;
+  `trigger.run` (PR 20, not built yet) gets the same. `trigger.enable` stops only new runs. The limit is
+  `maximumSuspendedRuns` = 4096 waiting runs per game; a wait beyond it is `too_many_waits`. The save keeps each run
+  as a `suspended_run` record (trigger, line_path of its wait, resume_frame and the six responses by name) and maps it
+  back by trigger name and line path (a line that is no wait refuses the save with the "does not fit" sentence). The
+  logic CRC adds the runs (trigger, place, frame, responses) only when there are any. A `-headless` game prints
+  `TEST_MAP trigger_resumed` for each run its pass resumes and `TEST_MAP suspended_run` for those still waiting at
+  the end (`scripts/qa/maps/run-end-trigger-wait-test-macos.sh`). `virtualMachineVersion` stays 5. The checker rule
+  "no prevent after a wait" (5.6) comes with `event.prevent_default()`.
+
 ### 5.6 Will-events that can prevent the engine's default
 
 `object.will_announce_loss` is the first event whose triggers may change what the engine does next. The general rule, for

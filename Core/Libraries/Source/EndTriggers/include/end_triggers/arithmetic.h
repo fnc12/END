@@ -7,11 +7,13 @@
 // errors. The checker folds constants with it; the VM will run it. distance of two positions is an exact
 // integer square root: no floats, the same on every platform. Fixed numbers (Q16.16 cells, fixed_point.h) follow
 // the same trap rules: + - as integers, * the 64-bit product shifted right by 16, / the dividend shifted left by 16
-// over the divisor; a result outside the cell is overflow, a zero divisor an error.
+// over the divisor; a result outside the cell is overflow, a zero divisor an error. A wait's frames are its fixed
+// seconds times 30 rounded up, exact in 64 bits.
 
 #include "arithmetic_result.h"
 #include "binary_operator.h"
 #include "fixed_point.h"
+#include "logic_frames.h"
 #include "position.h"
 
 #include <cstdint>
@@ -93,6 +95,17 @@ namespace etg {
         // fixedIntegerRange (the parameter's range checks it first); a value outside it wraps, never undefined.
         constexpr std::int32_t fixedOfInteger(std::int32_t value) const {
             return static_cast<std::int32_t>(static_cast<std::uint32_t>(value) << fixedFractionBits);
+        }
+
+        // wait(seconds): the logic frames a wait of that fixed number of seconds lasts, seconds * 30 rounded up,
+        // computed from the Q16.16 cell in 64 bits (exact: 1.5 is 45 frames, 0.05 two); at least 1. None for 0 seconds
+        // or less (the run fails with out_of_range).
+        constexpr std::optional<std::uint32_t> waitFrames(std::int32_t seconds) const {
+            if (seconds <= 0) {
+                return std::nullopt;
+            }
+            const std::int64_t scaled = static_cast<std::int64_t>(seconds) * logicFramesPerSecond;
+            return static_cast<std::uint32_t>((scaled + fixedOne - 1) / fixedOne);
         }
 
         // Unary -: traps on INT32_MIN (of an integer, and of a fixed number's cell: -(-32768.0)).

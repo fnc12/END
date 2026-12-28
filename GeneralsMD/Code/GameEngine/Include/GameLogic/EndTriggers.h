@@ -35,6 +35,7 @@
 #include "end_triggers/runtime_error_printer.h"
 #include "end_triggers/save_refusal.h"
 #include "end_triggers/saved_process.h"
+#include "end_triggers/suspended_run.h"
 #include "end_triggers/trigger_failure.h"
 #include "end_triggers/virtual_machine.h"
 
@@ -119,10 +120,11 @@ class EndTriggers : public Snapshot {
     // Whether the map being played has END triggers.
     bool isActive() const;
 
-    // -headless -testMap: the process as TEST_MAP lines (the variables, each trigger's state).
+    // -headless -testMap: the process as TEST_MAP lines (the variables, each trigger's state, each run that waits).
     void printTestLines() const;
 
-    // The logic CRC: the process and the live deposit table (only called when active).
+    // The logic CRC: the process, the runs that wait when there are any, and the live deposit table (only called when
+    // active).
     void crc(Xfer* xfer) override;
 
     // Save games: whether there are triggers, then the process as records of named fields (etg::SavedRecord)
@@ -163,6 +165,15 @@ class EndTriggers : public Snapshot {
 
     // -replayTrace: the process after the triggers ran.
     void traceProcess() const;
+
+    // -headless: a TEST_MAP trigger_resumed line for each run that waits and that this frame's pass resumes.
+    void printResumedRuns(UnsignedInt frame) const;
+
+    // The line path of the wait a run waits at (actions/1).
+    std::string waitLinePath(const etg::SuspendedRun& suspendedRun) const;
+
+    // The logic CRC of the runs that wait (trigger, place, frame, responses), in their order.
+    void crcSuspendedRuns(Xfer& xfer) const;
 
     // Whether an object event may run triggers now: the process is started and no save game loads.
     bool canRaiseObjectEvents() const;

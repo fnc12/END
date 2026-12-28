@@ -40,5 +40,9 @@ namespace etg {
         virtual bool writePredefinedVariable(std::size_t predefinedVariableIndex,
                                              std::span<const std::int32_t> keys,
                                              std::int32_t value) = 0;
+
+        // Whether the object of that ID is still in the game: a run resumed after a wait gives no object (0) for an
+        // object of its event's responses that is gone.
+        virtual bool hasObject(std::int32_t objectId) = 0;
     };
 }

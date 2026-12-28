@@ -18,12 +18,13 @@ namespace end_editor {
         constexpr std::array<std::string_view, 8> neededFields =
             {"frame", "trigger", "path", "line", "column", "length", "kind", "message"};
 
-        constexpr std::array<etg::RuntimeErrorKind, 6> runtimeErrorKinds = {etg::RuntimeErrorKind::overflow,
+        constexpr std::array<etg::RuntimeErrorKind, 7> runtimeErrorKinds = {etg::RuntimeErrorKind::overflow,
                                                                             etg::RuntimeErrorKind::divisionByZero,
                                                                             etg::RuntimeErrorKind::outOfRange,
                                                                             etg::RuntimeErrorKind::noSuchEntry,
                                                                             etg::RuntimeErrorKind::instructionBudget,
-                                                                            etg::RuntimeErrorKind::eventDepth};
+                                                                            etg::RuntimeErrorKind::eventDepth,
+                                                                            etg::RuntimeErrorKind::tooManyWaits};
     }
 
     TriggerErrorLineResult TriggerErrorLineParser::parse(std::string_view line) const {

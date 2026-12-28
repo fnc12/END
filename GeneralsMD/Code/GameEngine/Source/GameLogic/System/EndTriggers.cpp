@@ -59,6 +59,9 @@
 #include "end_triggers/start_result.h"
 #include "end_triggers/trigger_rows_reader.h"
 
+#include <cstdio>
+#include <format>
+#include <string>
 #include <variant>
 #include <vector>
 
@@ -184,12 +187,36 @@ void EndTriggers::update() {
     if (!this->isActive()) {
         return;
     }
+    if (TheGlobalData != nullptr && TheGlobalData->m_headless) {
+        this->printResumedRuns(TheGameLogic->getFrame());
+    }
     this->report(this->virtualMachine.runPass(*this->program,
                                               this->links,
                                               this->process,
                                               this->endTriggerFunctions,
                                               TheGameLogic->getFrame()));
     this->traceProcess();
+}
+
+void EndTriggers::printResumedRuns(UnsignedInt frame) const {
+    // The pass resumes them in this order (etg::VirtualMachine::runPass, after map.init and the periodic triggers).
+    for (const etg::SuspendedRun& suspendedRun: this->process.suspendedRuns) {
+        if (suspendedRun.resumeFrame > frame) {
+            continue;
+        }
+        const std::string line = std::format("TEST_MAP trigger_resumed trigger=\"{}\" frame={} line_path={}\n",
+                                             this->program->programTriggers.at(suspendedRun.triggerIndex).name,
+                                             frame,
+                                             this->waitLinePath(suspendedRun));
+        fputs(line.c_str(), stderr);
+    }
+}
+
+std::string EndTriggers::waitLinePath(const etg::SuspendedRun& suspendedRun) const {
+    // The instruction before the place a run resumes at is its wait (etg::CompilePass).
+    const etg::Program& program = *this->program;
+    const etg::Instruction& waitInstruction = program.instructions.at(suspendedRun.resumeInstruction - 1);
+    return program.instructionSources.at(waitInstruction.sourceIndex).linePath;
 }
 
 bool EndTriggers::canRaiseObjectEvents() const {
@@ -396,6 +423,13 @@ void EndTriggers::printTestLines() const {
                 triggerState.failure ? triggerState.failure->frame : 0u,
                 failure.c_str());
     }
+    for (const etg::SuspendedRun& suspendedRun: this->process.suspendedRuns) {
+        const std::string line = std::format("TEST_MAP suspended_run trigger=\"{}\" resume_frame={} line_path={}\n",
+                                             program.programTriggers.at(suspendedRun.triggerIndex).name,
+                                             suspendedRun.resumeFrame,
+                                             this->waitLinePath(suspendedRun));
+        fputs(line.c_str(), stderr);
+    }
 }
 
 void EndTriggers::xferProcess(Xfer& xfer, etg::Process& process) const {
@@ -444,7 +478,7 @@ void EndTriggers::xferProcess(Xfer& xfer, etg::Process& process) const {
         xfer.xferUnsignedInt(&instructionIndex);
         xfer.xferInt(&firstOperand);
         xfer.xferInt(&secondOperand);
-        if (kind > static_cast<UnsignedByte>(etg::RuntimeErrorKind::eventDepth)) {
+        if (kind > static_cast<UnsignedByte>(etg::RuntimeErrorKind::tooManyWaits)) {
             throw XFER_INVALID_PARAMETERS;
         }
         triggerState.failure = etg::RuntimeError{static_cast<etg::RuntimeErrorKind>(kind),
@@ -538,7 +572,37 @@ void EndTriggers::crc(Xfer* xfer) {
         return;
     }
     this->xferProcess(*xfer, this->process);
+    // Only when runs wait: the CRC of every game without a wait stays what it was (END-SANDWORM-PLAN.md 7).
+    if (!this->process.suspendedRuns.empty()) {
+        this->crcSuspendedRuns(*xfer);
+    }
     TheLiveDepositTable->crc(xfer);
+}
+
+void EndTriggers::crcSuspendedRuns(Xfer& xfer) const {
+    UnsignedInt runCount = static_cast<UnsignedInt>(this->process.suspendedRuns.size());
+    xfer.xferUnsignedInt(&runCount);
+    for (const etg::SuspendedRun& suspendedRun: this->process.suspendedRuns) {
+        UnsignedInt triggerIndex = suspendedRun.triggerIndex;
+        UnsignedInt resumeInstruction = suspendedRun.resumeInstruction;
+        UnsignedInt resumeFrame = suspendedRun.resumeFrame;
+        const etg::EventResponses& eventResponses = suspendedRun.eventResponses;
+        Int object = eventResponses.object;
+        Int killer = eventResponses.killer;
+        Int deathType = eventResponses.deathType;
+        Int killScored = eventResponses.killScored;
+        Int attacker = eventResponses.attacker;
+        Int attackingPlayer = eventResponses.attackingPlayer;
+        xfer.xferUnsignedInt(&triggerIndex);
+        xfer.xferUnsignedInt(&resumeInstruction);
+        xfer.xferUnsignedInt(&resumeFrame);
+        xfer.xferInt(&object);
+        xfer.xferInt(&killer);
+        xfer.xferInt(&deathType);
+        xfer.xferInt(&killScored);
+        xfer.xferInt(&attacker);
+        xfer.xferInt(&attackingPlayer);
+    }
 }
 
 void EndTriggers::refuseSave(const etg::SaveRefusal& saveRefusal) const {

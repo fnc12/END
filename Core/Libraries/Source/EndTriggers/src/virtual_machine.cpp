@@ -3,6 +3,12 @@
 #include "execution_run.h"
 #include "nested_run.h"
 
+#include "end_triggers/builtin.h"
+
+#include <algorithm>
+#include <utility>
+#include <vector>
+
 namespace etg {
 
     VirtualMachine::VirtualMachine(const FunctionTable& functionTable, std::uint32_t instructionBudget) :
@@ -24,7 +30,8 @@ namespace etg {
                                   links,
                                   process,
                                   engineFunctions,
-                                  0);
+                                  0,
+                                  std::nullopt);
         startResult.runtimeError = executionRun.run(program.initializationEntry, EventResponses{});
         return startResult;
     }
@@ -89,6 +96,10 @@ namespace etg {
                                               periodic.triggerFailures.begin(),
                                               periodic.triggerFailures.end());
         }
+        PassResult resumed = this->resumeSuspendedRuns(program, links, process, engineFunctions, frame);
+        passResult.triggerFailures.insert(passResult.triggerFailures.end(),
+                                          resumed.triggerFailures.begin(),
+                                          resumed.triggerFailures.end());
         return passResult;
     }
 
@@ -129,6 +140,24 @@ namespace etg {
         if (!programTrigger.enabled || !process.triggerStates.at(triggerIndex).on) {
             return std::nullopt;
         }
+        return this->runFrom(program,
+                             links,
+                             process,
+                             engineFunctions,
+                             triggerIndex,
+                             programTrigger.conditionsEntry,
+                             eventResponses,
+                             frame);
+    }
+
+    std::optional<RuntimeError> VirtualMachine::runFrom(const Program& program,
+                                                        const Links& links,
+                                                        Process& process,
+                                                        EngineFunctions& engineFunctions,
+                                                        std::uint32_t triggerIndex,
+                                                        std::uint32_t entryInstruction,
+                                                        const EventResponses& eventResponses,
+                                                        std::uint32_t frame) {
         std::optional<RuntimeError> error;
         {
             const NestedRun nestedRun(this->runNesting);
@@ -139,8 +168,9 @@ namespace etg {
                                       links,
                                       process,
                                       engineFunctions,
-                                      frame);
-            error = executionRun.run(programTrigger.conditionsEntry, eventResponses);
+                                      frame,
+                                      triggerIndex);
+            error = executionRun.run(entryInstruction, eventResponses);
         }
         // The run's events may have run other triggers: the state is read again.
         TriggerState& triggerState = process.triggerStates.at(triggerIndex);
@@ -148,6 +178,55 @@ namespace etg {
             triggerState.failure = error;
         }
         return error;
+    }
+
+    PassResult VirtualMachine::resumeSuspendedRuns(const Program& program,
+                                                   const Links& links,
+                                                   Process& process,
+                                                   EngineFunctions& engineFunctions,
+                                                   std::uint32_t frame) {
+        PassResult passResult;
+        const auto due = [frame](const SuspendedRun& suspendedRun) {
+            return suspendedRun.resumeFrame <= frame;
+        };
+        if (std::none_of(process.suspendedRuns.begin(), process.suspendedRuns.end(), due)) {
+            return passResult;
+        }
+        std::vector<SuspendedRun> dueRuns;
+        std::vector<SuspendedRun> waitingRuns;
+        for (const SuspendedRun& suspendedRun: process.suspendedRuns) {
+            if (due(suspendedRun)) {
+                dueRuns.push_back(suspendedRun);
+            } else {
+                waitingRuns.push_back(suspendedRun);
+            }
+        }
+        process.suspendedRuns = std::move(waitingRuns);
+        for (const SuspendedRun& dueRun: dueRuns) {
+            EventResponses eventResponses = dueRun.eventResponses;
+            eventResponses.object = this->presentObject(engineFunctions, eventResponses.object);
+            eventResponses.killer = this->presentObject(engineFunctions, eventResponses.killer);
+            eventResponses.attacker = this->presentObject(engineFunctions, eventResponses.attacker);
+            std::optional<RuntimeError> error = this->runFrom(program,
+                                                              links,
+                                                              process,
+                                                              engineFunctions,
+                                                              dueRun.triggerIndex,
+                                                              dueRun.resumeInstruction,
+                                                              eventResponses,
+                                                              frame);
+            if (error) {
+                passResult.triggerFailures.push_back(TriggerFailure{dueRun.triggerIndex, *error});
+            }
+        }
+        return passResult;
+    }
+
+    std::int32_t VirtualMachine::presentObject(EngineFunctions& engineFunctions, std::int32_t objectId) const {
+        if (objectId == noObjectValue || engineFunctions.hasObject(objectId)) {
+            return objectId;
+        }
+        return noObjectValue;
     }
 
     std::uint32_t VirtualMachine::nestedRuns() const {

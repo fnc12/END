@@ -41,7 +41,9 @@ namespace etg {
         // and of the predefined variables applied (the engine values are written now).
         StartResult start(const Program& program, const Links& links, EngineFunctions& engineFunctions);
 
-        // One pass at a logic frame: map.init (once) and time.every.
+        // One pass at a logic frame: map.init (once), time.every, then the runs that wait until this frame
+        // (wait(seconds)), in the order they were suspended, each from the line after its wait with its event's
+        // responses (an object of them that is gone is no object).
         PassResult runPass(const Program& program,
                            const Links& links,
                            Process& process,
@@ -61,7 +63,8 @@ namespace etg {
 
         // One run of a trigger with the responses of its event, whatever its events (the pass and
         // raiseEvent call it, and the tests). Nothing runs when the trigger is off or disabled. A
-        // runtime error marks the trigger failed (when it is not yet) and is returned.
+        // runtime error marks the trigger failed (when it is not yet) and is returned. A run that waits ends at its
+        // wait with no error and is kept in the process (Process::suspendedRuns).
         std::optional<RuntimeError> runTrigger(const Program& program,
                                                const Links& links,
                                                Process& process,
@@ -80,6 +83,28 @@ namespace etg {
 
         // Runs every trigger that listens to an event (listens(triggerEvent) is true) with its
         // responses, in file order; each trigger once per matching events line.
+        // A run of the trigger's code from an instruction (its conditions, or the line after a wait) with the
+        // responses; a runtime error marks the trigger failed (when it is not yet) and is returned.
+        std::optional<RuntimeError> runFrom(const Program& program,
+                                            const Links& links,
+                                            Process& process,
+                                            EngineFunctions& engineFunctions,
+                                            std::uint32_t triggerIndex,
+                                            std::uint32_t entryInstruction,
+                                            const EventResponses& eventResponses,
+                                            std::uint32_t frame);
+
+        // The runs that wait until this frame or before, resumed in the order they were suspended (a run they
+        // suspend again waits after the others).
+        PassResult resumeSuspendedRuns(const Program& program,
+                                       const Links& links,
+                                       Process& process,
+                                       EngineFunctions& engineFunctions,
+                                       std::uint32_t frame);
+
+        // The object ID of an event's response after a wait: 0 (no object) when that object is gone.
+        std::int32_t presentObject(EngineFunctions& engineFunctions, std::int32_t objectId) const;
+
         template<class Listens>
         PassResult runListening(const Program& program,
                                 const Links& links,
