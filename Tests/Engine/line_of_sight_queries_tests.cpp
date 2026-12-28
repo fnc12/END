@@ -74,14 +74,9 @@ TEST_CASE("LineOfSightQueries", "[isLinePassable]") {
         SyntheticPathfindGrid syntheticPathfindGrid({".....", ".....", "....."});
         const auto testablePathfinder = std::make_unique<TestablePathfinder>(syntheticPathfindGrid);
 
-        const Bool passable = LineOfSightQueries(*testablePathfinder)
-                                  .isLinePassable(nullptr,
-                                                  LOCOMOTORSURFACE_GROUND,
-                                                  LAYER_GROUND,
-                                                  startWorld,
-                                                  endWorld,
-                                                  false,
-                                                  false);
+        const Bool passable =
+            LineOfSightQueries(*testablePathfinder)
+                .isLinePassable(nullptr, LOCOMOTORSURFACE_GROUND, LAYER_GROUND, startWorld, endWorld, false, false);
 
         REQUIRE(passable);
     }
@@ -95,8 +90,9 @@ TEST_CASE("LineOfSightQueries", "[isLinePassable]") {
         SyntheticPathfindGrid syntheticPathfindGrid(rows);
         const auto testablePathfinder = std::make_unique<TestablePathfinder>(syntheticPathfindGrid);
 
-        const Bool passable = LineOfSightQueries(*testablePathfinder)
-                                  .isLinePassable(nullptr, acceptableSurfaces, LAYER_GROUND, startWorld, endWorld, false, false);
+        const Bool passable =
+            LineOfSightQueries(*testablePathfinder)
+                .isLinePassable(nullptr, acceptableSurfaces, LAYER_GROUND, startWorld, endWorld, false, false);
 
         REQUIRE_FALSE(passable);
     }
@@ -105,8 +101,9 @@ TEST_CASE("LineOfSightQueries", "[isLinePassable]") {
         SyntheticPathfindGrid syntheticPathfindGrid({"~~~~~", "~~~~~", "~~~~~"});
         const auto testablePathfinder = std::make_unique<TestablePathfinder>(syntheticPathfindGrid);
 
-        const Bool passable = LineOfSightQueries(*testablePathfinder)
-                                  .isLinePassable(nullptr, LOCOMOTORSURFACE_WATER, LAYER_GROUND, startWorld, endWorld, false, false);
+        const Bool passable =
+            LineOfSightQueries(*testablePathfinder)
+                .isLinePassable(nullptr, LOCOMOTORSURFACE_WATER, LAYER_GROUND, startWorld, endWorld, false, false);
 
         REQUIRE(passable);
     }
@@ -117,8 +114,9 @@ TEST_CASE("LineOfSightQueries", "[isLinePassable]") {
         const auto testablePathfinder = std::make_unique<TestablePathfinder>(syntheticPathfindGrid);
         LineOfSightQueries lineOfSightQueries(*testablePathfinder);
 
-        CHECK_FALSE(lineOfSightQueries
-                        .isLinePassable(nullptr, LOCOMOTORSURFACE_GROUND, LAYER_GROUND, startWorld, endWorld, false, false));
+        CHECK_FALSE(
+            lineOfSightQueries
+                .isLinePassable(nullptr, LOCOMOTORSURFACE_GROUND, LAYER_GROUND, startWorld, endWorld, false, false));
         REQUIRE(lineOfSightQueries
                     .isLinePassable(nullptr, LOCOMOTORSURFACE_GROUND, LAYER_GROUND, startWorld, endWorld, false, true));
     }
@@ -160,7 +158,8 @@ TEST_CASE("LineOfSightQueries", "[isLineClearOfShore]") {
     }
 
     SECTION("a ship without a footprint (no object, radius 0) is clear") {
-        REQUIRE(lineOfSightQueries.isLineClearOfShore(nullptr, LOCOMOTORSURFACE_WATER, LAYER_GROUND, startWorld, endWorld));
+        REQUIRE(
+            lineOfSightQueries.isLineClearOfShore(nullptr, LOCOMOTORSURFACE_WATER, LAYER_GROUND, startWorld, endWorld));
     }
 }
 

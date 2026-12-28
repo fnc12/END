@@ -88,8 +88,11 @@ class LineOfSightQueries {
     static ObjectID getSlaverID(const Object& object);
     static ObjectID getContainerID(const Object& object);
     /// The point radius away from the object, on the side of the line from -> to the object is on, square to the line.
-    static void
-    computeNormalRadialOffset(const Coord3D& from, Coord3D& insert, const Coord3D& to, const Object& object, Real radius);
+    static void computeNormalRadialOffset(const Coord3D& from,
+                                          Coord3D& insert,
+                                          const Coord3D& to,
+                                          const Object& object,
+                                          Real radius);
 
     static Int segmentIntersectsBuildingCallback(Pathfinder* pathfinder,
                                                  PathfindCell* from,

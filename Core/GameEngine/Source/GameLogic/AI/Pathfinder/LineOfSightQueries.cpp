@@ -85,7 +85,8 @@ namespace {
         if (to == nullptr) {
             return 1;
         }
-        if (pathfinder->isTooNearShore(shoreLine.object, shoreLine.acceptableSurfaces, shoreLine.radius, *to, toX, toY)) {
+        if (pathfinder
+                ->isTooNearShore(shoreLine.object, shoreLine.acceptableSurfaces, shoreLine.radius, *to, toX, toY)) {
             return 1;
         }
         return 0;
@@ -338,8 +339,9 @@ Bool LineOfSightQueries::isAttackViewBlockedByObstacle(const Object& attacker,
         }
     }
 
-    Int result = CellLineWalker(this->pathfinder)
-                     .iterateCellsAlongLine(attackerPosition, victimPosition, layer, attackBlockedByObstacleCallback, &search);
+    Int result =
+        CellLineWalker(this->pathfinder)
+            .iterateCellsAlongLine(attackerPosition, victimPosition, layer, attackBlockedByObstacleCallback, &search);
     //CRCDEBUG_LOG(("LineOfSightQueries::isAttackViewBlockedByObstacle() 4"));
     return result != 0;
 }
@@ -554,8 +556,8 @@ Bool LineOfSightQueries::isLinePassable(const Object* object,
     search.blocked = blocked;
     search.allowPinched = allowPinched;
 
-    Int result =
-        CellLineWalker(this->pathfinder).iterateCellsAlongLine(startWorld, endWorld, layer, linePassableCallback, &search);
+    Int result = CellLineWalker(this->pathfinder)
+                     .iterateCellsAlongLine(startWorld, endWorld, layer, linePassableCallback, &search);
     return result == 0;
 }
 
@@ -576,8 +578,8 @@ Bool LineOfSightQueries::isLineClearOfShore(const Object* object,
     if (shoreLine.radius <= 0) {
         return true;
     }
-    return CellLineWalker(this->pathfinder).iterateCellsAlongLine(startWorld, endWorld, layer, shoreLineCallback, &shoreLine) ==
-           0;
+    return CellLineWalker(this->pathfinder)
+               .iterateCellsAlongLine(startWorld, endWorld, layer, shoreLineCallback, &shoreLine) == 0;
 }
 
 //-----------------------------------------------------------------------------

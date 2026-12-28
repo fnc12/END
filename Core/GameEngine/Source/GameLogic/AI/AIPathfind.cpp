@@ -5676,12 +5676,8 @@ Bool Pathfinder::segmentIntersectsTallBuilding(const PathNode* curNode,
                                                Coord3D* insertPos1,
                                                Coord3D* insertPos2,
                                                Coord3D* insertPos3) {
-    return LineOfSightQueries(*this).segmentIntersectsTallBuilding(*curNode,
-                                                                   *nextNode,
-                                                                   ignoreBuilding,
-                                                                   *insertPos1,
-                                                                   *insertPos2,
-                                                                   *insertPos3);
+    return LineOfSightQueries(*this)
+        .segmentIntersectsTallBuilding(*curNode, *nextNode, ignoreBuilding, *insertPos1, *insertPos2, *insertPos3);
 }
 
 //-----------------------------------------------------------------------------
