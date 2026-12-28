@@ -630,6 +630,7 @@ TEST_CASE("Agent server: a map's slot rules over loopback, made with commands an
                                "map.slots.add",
                                "map.slots.set\t0\tcontroller\thuman",
                                "map.slots.set\t0\tstart_positions\tnone",
+                               "map.slots.set\t1\tcontroller\tmap",
                                "map.slots.set\t2\tcontroller\tmap",
                                "map.slots.set\t2\tcontroller_locked\t1",
                                "map.slots.set\t2\tfactions\tFactionAmerica;FactionChina;FactionGLA",
