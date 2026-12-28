@@ -18,6 +18,8 @@
 
 #pragma once
 
+#include "Lib/BaseType.h"
+
 #include "end_triggers/engine_functions.h"
 
 #include <cstddef>
@@ -176,8 +178,9 @@ class EndTriggerFunctions : public etg::EngineFunctions {
     // position (etg::noPositionValue) when the object does not resolve.
     std::int32_t objectPosition(const etg::Program& program, std::span<const std::int32_t> arguments);
 
-    // object.create: a new object of the type for the player at the point, complete and counted as built by
-    // nobody, free (no money spent); its object ID, no object (INVALID_ID) for no player, no position or no type.
+    // object.create: a new object of the type for the player at the point (a building exactly there, anything else
+    // at the free spot nearest to it), complete and counted as built by nobody, free (no money spent); its object ID,
+    // no object (INVALID_ID) for no player, no position or no type.
     std::int32_t createObject(const etg::Program& program, std::span<const std::int32_t> arguments);
 
     // player.defeat: VictoryConditions::defeat, the player loses in this frame's VictoryConditions::update (nothing for
@@ -211,6 +214,15 @@ class EndTriggerFunctions : public etg::EngineFunctions {
     // completed (its power, the AI and the scripts told) and counted as built free (StructureCompletionScore::builtFree),
     // then the create modules' onBuildComplete.
     void completeCreatedObject(Player& owningPlayer, Object& createdObject) const;
+
+    // Where object.create places an object that is not a building: the point itself when no object stands there,
+    // else the nearest free spot around it (PartitionManager::findPositionAround, as a crate places its units), the
+    // point when there is none within freeSpotSearchRadius.
+    Coord3D freeSpotAround(const Coord3D& point, const Object& createdObject) const;
+
+    // How far object.create looks for a free spot around its point (world units; as far as a unit rappelling into a
+    // full building looks for a spot on the ground, AIRappelState).
+    static constexpr Real freeSpotSearchRadius = 200.0f;
 
     // The player of a player value (a player index), null when there is none.
     Player* playerOf(std::int32_t playerIndex) const;

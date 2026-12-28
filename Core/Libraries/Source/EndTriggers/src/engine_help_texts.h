@@ -247,7 +247,9 @@ namespace etg {
 
     inline constexpr std::string_view objectCreateHelp =
         "A new object of the type for the player, as if it were built there now by nobody: ThingFactory::newObject in "
-        "the player's default team, on the ground at the point, facing east (angle 0), at once complete. The player "
+        "the player's default team, on the ground at the point, facing east (angle 0), at once complete. A building "
+        "stands exactly at the point; a unit or any other object at the free spot nearest to it, so that units "
+        "created at one point stand side by side, not on each other. The player "
         "counts it as built (units built or buildings built in the score), a building gives its power, its "
         "create modules run as for a built one, but it is free: no money is taken and none counts as money spent. "
         "MaxSimultaneousOfType and the prerequisites are not checked (a map's hero comes back after he died). "

@@ -48,6 +48,7 @@
 #include "GameLogic/LiveDepositTable.h"
 #include "GameLogic/Module/CreateModule.h"
 #include "GameLogic/Object.h"
+#include "GameLogic/PartitionManager.h"
 #include "GameLogic/PolygonTrigger.h"
 #include "GameLogic/ReplayTrace.h"
 #include "GameLogic/ScriptEngine.h"
@@ -683,19 +684,43 @@ std::int32_t EndTriggerFunctions::createObject(const etg::Program&, std::span<co
     if (createdObject == nullptr) {
         return INVALID_ID;
     }
-    // The exact point on the ground, facing angle 0, as ScriptActions::doCreateObject places one.
+    // On the ground at the point, facing angle 0, as ScriptActions::doCreateObject places one. A building stands
+    // exactly there; anything else at the free spot nearest to it (freeSpotAround), so that units created at one point
+    // do not stand on each other.
     const etg::Position position = etg::Position::ofCell(positionCell);
     Coord3D groundPosition;
     groundPosition.x = static_cast<Real>(position.x);
     groundPosition.y = static_cast<Real>(position.y);
     groundPosition.z = TheTerrainLogic->getGroundHeight(groundPosition.x, groundPosition.y);
+    if (!structure) {
+        groundPosition = this->freeSpotAround(groundPosition, *createdObject);
+    }
     createdObject->setPosition(&groundPosition);
     createdObject->setOrientation(0.0f);
     TheAI->pathfinder()->addObjectToPathfindMap(createdObject);
     this->completeCreatedObject(*owningPlayer, *createdObject);
+    // The partition cells now, not at the end of the frame (PartitionManager::update): the next object created in this
+    // frame finds this one in them (freeSpotAround). The partition update still makes its collision check.
+    if (PartitionData* partitionData = createdObject->friend_getPartitionData()) {
+        partitionData->friend_updateCellsTouched();
+    }
     // Creation is another time this is called (buildObjectNow): the object now looks.
     createdObject->handlePartitionCellMaintenance();
     return static_cast<std::int32_t>(createdObject->getID());
+}
+
+Coord3D EndTriggerFunctions::freeSpotAround(const Coord3D& point, const Object& createdObject) const {
+    // As a crate gives its units (UnitCrateCollide::executeCrateBehavior): the point itself when nothing stands there,
+    // else the nearest spot around it that no object covers, on passable ground out of the water and off cliffs.
+    FindPositionOptions findPositionOptions;
+    findPositionOptions.minRadius = 0.0f;
+    findPositionOptions.maxRadius = freeSpotSearchRadius;
+    findPositionOptions.ignoreObject = &createdObject;
+    Coord3D freeSpot;
+    if (ThePartitionManager->findPositionAround(&point, &findPositionOptions, &freeSpot)) {
+        return freeSpot;
+    }
+    return point;
 }
 
 void EndTriggerFunctions::completeCreatedObject(Player& owningPlayer, Object& createdObject) const {
