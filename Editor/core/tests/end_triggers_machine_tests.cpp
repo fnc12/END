@@ -121,7 +121,7 @@ namespace {
         }
 
         // The engine's calls as names: "link <function id>" for a link, the function's id for a call, "read" and
-        // "write" for a predefined variable.
+        // "write" for a predefined variable, "has object <id>" for hasObject.
         std::vector<std::string> callNames() const {
             std::vector<std::string> names;
             for (const EngineFunctionsMock::Call& call: this->engineFunctionsMock.calls) {
@@ -132,6 +132,8 @@ namespace {
                     names.emplace_back(builtInFunctionTable().at(callCall->functionId).id);
                 } else if (std::holds_alternative<EngineFunctionsMock::ReadPredefinedVariableCall>(call)) {
                     names.emplace_back("read");
+                } else if (const auto* hasObjectCall = std::get_if<EngineFunctionsMock::HasObjectCall>(&call)) {
+                    names.push_back("has object " + std::to_string(hasObjectCall->objectId));
                 } else {
                     names.emplace_back("write");
                 }
@@ -1477,6 +1479,30 @@ TEST_CASE("Compiler", "[compile]") {
         CHECK(builtInFunctionTable().at(*builtInFunctionTable().findFunction("fixed")).builtin ==
               Builtin::fixedOfInteger);
     }
+    SECTION("wait computes its seconds as a fixed number into register 0, then suspends at its own line; the next line "
+            "starts right after the suspend") {
+        const Program program = compiled(fixedSet("    wait(2)\n"
+                                                  "    set Count = 1\n"
+                                                  "    if Count > 0 {\n      wait(Pause)\n    }\n"));
+        std::vector<std::string> suspendPaths;
+        for (std::size_t index = 0; index < program.instructions.size(); ++index) {
+            const Instruction& instruction = program.instructions.at(index);
+            const auto* suspend = std::get_if<Suspend>(&instruction.operation);
+            if (!suspend) {
+                continue;
+            }
+            CHECK(suspend->secondsRegister == 0);
+            suspendPaths.push_back(program.instructionSources.at(instruction.sourceIndex).linePath);
+            const Instruction& next = program.instructions.at(index + 1);
+            CHECK(program.instructionSources.at(next.sourceIndex).linePath != suspendPaths.back());
+        }
+        CHECK(suspendPaths == std::vector<std::string>{"actions/0", "actions/2/then/0"});
+        const auto* first = std::get_if<LoadInteger>(&program.instructions.at(program.programTriggers.at(0).actionsEntry).operation);
+        REQUIRE(first);
+        CHECK(first->value == 131072);  // the integer literal 2 read as 2.0
+        CHECK(callsOf(program, "wait") == 0);  // no call: the virtual machine suspends the run itself
+        CHECK(builtInFunctionTable().at(*builtInFunctionTable().findFunction("wait")).builtin == Builtin::waitSeconds);
+    }
 }
 
 TEST_CASE("VirtualMachine", "[runPass]") {
@@ -1745,5 +1771,295 @@ TEST_CASE("VirtualMachine", "[runPass]") {
         REQUIRE(error);
         CHECK(RuntimeErrorPrinter().describe(runningSet.program, *error) ==
               "Trigger \"T\" failed: fixed overflow in actions/0 (Pause * 30000: 1.5 * 30000.0)");
+    }
+    SECTION("a wait suspends the run after its line; the pass of the frame it ends resumes the run there") {
+        RunningSet runningSet(fixedSet("    set Count = 1\n"
+                                       "    wait(1.5)\n"
+                                       "    set Count = 2\n"
+                                       "    wait(Pause * 2)\n"
+                                       "    set Count = 3\n"));
+        CHECK(runningSet.pass(0).triggerFailures.empty());
+        CHECK(runningSet.variable("Count") == 1);
+        REQUIRE(runningSet.process.suspendedRuns.size() == 1);
+        const SuspendedRun& suspendedRun = runningSet.process.suspendedRuns.at(0);
+        CHECK(suspendedRun.triggerIndex == 0);
+        CHECK(suspendedRun.resumeFrame == 45);
+        CHECK(suspendedRun.eventResponses == EventResponses{});
+        const Instruction& waitInstruction = runningSet.program.instructions.at(suspendedRun.resumeInstruction - 1);
+        CHECK(std::holds_alternative<Suspend>(waitInstruction.operation));
+        CHECK(runningSet.program.instructionSources.at(waitInstruction.sourceIndex).linePath == "actions/1");
+        runningSet.pass(44);
+        CHECK(runningSet.variable("Count") == 1);
+        runningSet.pass(45);
+        CHECK(runningSet.variable("Count") == 2);
+        REQUIRE(runningSet.process.suspendedRuns.size() == 1);
+        CHECK(runningSet.process.suspendedRuns.at(0).resumeFrame == 135);  // 3.0 s later
+        runningSet.pass(134);
+        CHECK(runningSet.variable("Count") == 2);
+        runningSet.pass(135);
+        CHECK(runningSet.variable("Count") == 3);
+        CHECK(runningSet.process.suspendedRuns.empty());
+        CHECK(runningSet.virtualMachine.nestedRuns() == 0);
+    }
+    SECTION("the frames of a wait are its seconds times 30, rounded up, computed from the exact fixed number") {
+        const auto [seconds, frames] = GENERATE(table<std::string_view, std::uint32_t>({
+            {"1", 30},
+            {"10", 300},
+            {"1.5", 45},
+            {"0.0001", 1},
+            {"0.0333", 1},
+            {"0.0334", 2},
+            {"0.05", 2},
+            {"32767.9999", 983040},
+        }));
+        INFO(seconds);
+        RunningSet runningSet(fixedSet("    wait(" + std::string(seconds) + ")\n"));
+        runningSet.pass(7);
+        REQUIRE(runningSet.process.suspendedRuns.size() == 1);
+        CHECK(runningSet.process.suspendedRuns.at(0).resumeFrame == 7 + frames);
+    }
+    SECTION("a wait of no time or less fails the run with out_of_range and suspends nothing") {
+        const auto [actions, seconds] = GENERATE(table<std::string_view, std::int32_t>({
+            {"    wait(0)\n", 0},
+            {"    wait(-1.5)\n", -98304},
+            {"    wait(Pause - Pause)\n", 0},
+            {"    wait(Pause - Two)\n", -32768},
+        }));
+        INFO(actions);
+        RunningSet runningSet(fixedSet(std::string(actions) + "    set Count = 9\n"));
+        const std::optional<RuntimeError> error = runningSet.run(0);
+        REQUIRE(error);
+        CHECK(error->runtimeErrorKind == RuntimeErrorKind::outOfRange);
+        CHECK(error->firstOperand == seconds);
+        CHECK(runningSet.process.suspendedRuns.empty());
+        CHECK(runningSet.variable("Count") == 3);
+    }
+    SECTION("the error report of a wait of no time names its seconds") {
+        RunningSet runningSet(fixedSet("    wait(Pause - Pause)\n"));
+        const std::optional<RuntimeError> error = runningSet.run(0);
+        REQUIRE(error);
+        CHECK(RuntimeErrorPrinter().describe(runningSet.program, *error) ==
+              "Trigger \"T\" failed: value out of range in actions/0 (wait(Pause - Pause): seconds = 0.0, allowed above "
+              "0)");
+    }
+    SECTION("runs due in one frame resume in the order they were suspended, after map.init and the periodic triggers") {
+        RunningSet runningSet(R"(etg 2
+
+variable integer Order = 0
+variable integer Ticks = 0
+variable integer SeenTicks = 0
+
+trigger "Tick" {
+  events {
+    time.every(1)
+  }
+  actions {
+    set Ticks = Ticks + 1
+  }
+}
+
+trigger "A" {
+  events {
+    map.init()
+  }
+  actions {
+    wait(1)
+    set Order = Order * 10 + 1
+    set SeenTicks = Ticks
+  }
+}
+
+trigger "B" {
+  events {
+    map.init()
+  }
+  actions {
+    wait(0.5)
+    wait(0.5)
+    set Order = Order * 10 + 3
+  }
+}
+
+trigger "C" {
+  events {
+    map.init()
+  }
+  actions {
+    wait(1)
+    set Order = Order * 10 + 2
+  }
+}
+)");
+        runningSet.pass(0);
+        CHECK(runningSet.process.suspendedRuns.size() == 3);
+        runningSet.pass(15);
+        CHECK(runningSet.variable("Order") == 0);
+        runningSet.pass(30);
+        CHECK(runningSet.variable("Order") == 123);  // A and C were suspended at frame 0, B again at 15
+        CHECK(runningSet.variable("SeenTicks") == 1);  // Tick ran first in the pass of frame 30
+        CHECK(runningSet.process.suspendedRuns.empty());
+    }
+    SECTION("several runs of one trigger wait at once, each on its own") {
+        RunningSet runningSet(R"(etg 2
+
+variable integer Started = 0
+variable integer Done = 0
+
+trigger "Every second" {
+  events {
+    time.every(1)
+  }
+  actions {
+    set Started = Started + 1
+    wait(2.5)
+    set Done = Done + 1
+  }
+}
+)");
+        for (std::uint32_t frame = 0; frame <= 150; ++frame) {
+            runningSet.pass(frame);
+            if (frame == 90) {
+                CHECK(runningSet.process.suspendedRuns.size() == 3);
+                CHECK(runningSet.variable("Done") == 0);
+            }
+            if (frame == 105) {
+                CHECK(runningSet.variable("Done") == 1);
+            }
+        }
+        CHECK(runningSet.variable("Started") == 5);
+        CHECK(runningSet.variable("Done") == 2);  // the runs of 30 and 60 at 105 and 135
+        CHECK(runningSet.process.suspendedRuns.size() == 3);
+    }
+    SECTION("trigger.enable stops the trigger's new runs, never one that waits") {
+        RunningSet runningSet(fixedSet("    set Count = Count + 1\n"
+                                       "    trigger.enable(trigger(\"T\"), false)\n"
+                                       "    wait(1)\n"
+                                       "    set Count = Count + 10\n"));
+        runningSet.pass(0);
+        CHECK(runningSet.variable("Count") == 4);
+        CHECK_FALSE(runningSet.process.triggerStates.at(0).on);
+        CHECK_FALSE(runningSet.run(0));  // off: no new run
+        CHECK(runningSet.process.suspendedRuns.size() == 1);
+        runningSet.pass(30);
+        CHECK(runningSet.variable("Count") == 14);
+    }
+    SECTION("a wait inside an if resumes inside its block") {
+        const bool holds = GENERATE(true, false);
+        RunningSet runningSet(fixedSet(std::string("    if ") + (holds ? "Count > 0" : "Count < 0") +
+                                       " {\n      wait(1)\n      set Count = Count * 2\n    } else {\n"
+                                       "      set Count = Count * 5\n    }\n"
+                                       "    set Count = Count + 100\n"));
+        runningSet.pass(0);
+        if (holds) {
+            CHECK(runningSet.variable("Count") == 3);
+            runningSet.pass(30);
+            CHECK(runningSet.variable("Count") == 106);
+        } else {
+            CHECK(runningSet.variable("Count") == 115);
+            CHECK(runningSet.process.suspendedRuns.empty());
+        }
+    }
+    SECTION("a resumed run that fails marks its trigger failed, and its pass reports it") {
+        RunningSet runningSet(fixedSet("    wait(1)\n    set Count = Count / (Count - 3)\n"));
+        CHECK(runningSet.pass(0).triggerFailures.empty());
+        const PassResult passResult = runningSet.pass(30);
+        REQUIRE(passResult.triggerFailures.size() == 1);
+        CHECK(passResult.triggerFailures.at(0).triggerIndex == 0);
+        CHECK(passResult.triggerFailures.at(0).runtimeError.runtimeErrorKind == RuntimeErrorKind::divisionByZero);
+        CHECK(passResult.triggerFailures.at(0).runtimeError.frame == 30);
+        REQUIRE(runningSet.process.triggerStates.at(0).failure);
+        CHECK(runningSet.process.suspendedRuns.empty());
+    }
+    SECTION("past the limit of runs that wait, a wait fails its run with too_many_waits") {
+        RunningSet runningSet(fixedSet("    wait(1)\n    set Count = 9\n"));
+        runningSet.process.suspendedRuns.assign(maximumSuspendedRuns, SuspendedRun{0, 0, 1000, EventResponses{}});
+        const std::optional<RuntimeError> error = runningSet.run(0);
+        REQUIRE(error);
+        CHECK(error->runtimeErrorKind == RuntimeErrorKind::tooManyWaits);
+        CHECK(error->firstOperand == static_cast<std::int32_t>(maximumSuspendedRuns));
+        CHECK(runningSet.process.suspendedRuns.size() == maximumSuspendedRuns);
+        CHECK(runningSet.variable("Count") == 3);
+        CHECK(RuntimeErrorPrinter().describe(runningSet.program, *error) ==
+              "Trigger \"T\" failed: too many waits in actions/0 (wait(1): " + std::to_string(maximumSuspendedRuns) +
+                  " runs wait already)");
+        runningSet.process.suspendedRuns.pop_back();
+        CHECK_FALSE(runningSet.run(0));
+        CHECK(runningSet.process.suspendedRuns.size() == maximumSuspendedRuns);
+    }
+}
+
+TEST_CASE("VirtualMachine", "[raiseEvent]") {
+    const std::string_view waitingDeaths = R"(etg 2
+
+variable object Victim = no_object()
+variable object Killer = no_object()
+variable boolean Scored = false
+variable integer Log = 0
+
+trigger "Kills" {
+  events {
+    map.init()
+  }
+  actions {
+    set Log = Log * 10 + 1
+    message.all("kill")
+    set Log = Log * 10 + 3
+  }
+}
+
+trigger "Dies" {
+  events {
+    object.did_die()
+  }
+  actions {
+    set Log = Log * 10 + 2
+    wait(1)
+    set Log = Log * 10 + 4
+    set Victim = event.object()
+    set Killer = event.killer()
+    set Scored = event.kill_scored()
+  }
+}
+)";
+    SECTION("a run of an engine event that waits is suspended on its own: the run that raised it goes on, and it "
+            "resumes in the pass") {
+        RunningSet runningSet(waitingDeaths);
+        runningSet.engineFunctionsMock.onMessage = [&runningSet] {
+            runningSet.objectDidDie(EventResponses{21, 4, 0, 1});
+        };
+        CHECK(runningSet.pass(0).triggerFailures.empty());
+        CHECK(runningSet.variable("Log") == 123);
+        REQUIRE(runningSet.process.suspendedRuns.size() == 1);
+        CHECK(runningSet.process.suspendedRuns.at(0).triggerIndex == 1);
+        CHECK(runningSet.process.suspendedRuns.at(0).resumeFrame == 35);  // raised at frame 5
+        CHECK(runningSet.process.suspendedRuns.at(0).eventResponses == EventResponses{21, 4, 0, 1});
+        CHECK(runningSet.virtualMachine.nestedRuns() == 0);
+        runningSet.pass(35);
+        CHECK(runningSet.variable("Log") == 1234);
+        CHECK(runningSet.variable("Victim") == 21);
+        CHECK(runningSet.variable("Killer") == 4);
+        CHECK(runningSet.variable("Scored") == 1);
+    }
+    SECTION("after a wait, an object of the event's responses that is gone answers no object") {
+        const auto [gone, victim, killer] = GENERATE(table<std::set<std::int32_t>, std::int32_t, std::int32_t>({
+            {{}, 21, 4},
+            {{21}, 0, 4},
+            {{4}, 21, 0},
+            {{21, 4}, 0, 0},
+        }));
+        RunningSet runningSet(waitingDeaths);
+        runningSet.objectDidDie(EventResponses{21, 4, 0, 1});
+        CHECK(runningSet.variable("Log") == 2);
+        runningSet.engineFunctionsMock.goneObjects = gone;
+        runningSet.engineFunctionsMock.calls.clear();
+        runningSet.process.mapInitialized = true;  // the pass resumes only
+        runningSet.pass(35);
+        CHECK(runningSet.variable("Log") == 24);
+        CHECK(runningSet.variable("Victim") == victim);
+        CHECK(runningSet.variable("Killer") == killer);
+        CHECK(runningSet.variable("Scored") == 1);  // not an object: as it was
+        const std::vector<EngineFunctionsMock::Call> expectedCalls{EngineFunctionsMock::HasObjectCall{21},
+                                                                   EngineFunctionsMock::HasObjectCall{4}};
+        CHECK(runningSet.engineFunctionsMock.calls == expectedCalls);
     }
 }

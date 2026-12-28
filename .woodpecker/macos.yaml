@@ -206,7 +206,10 @@ steps:
       # The attack-move orders of the triggers: a squad along a bent waypoint path and a tank to a point fight the
       # enemies on the way and arrive, also after a save and a load on the way.
       - attackmove=0; ./scripts/qa/maps/run-attack-move-test-macos.sh "$${END_CI_ROOT}/app/GeneralsXZH.app" build/editor-cli/end-editor-cli || attackmove=$$?
-      - exit $$((shipyard + hormuz + bop + pripyat + order + picture + layer + follow + slots + contents + aisave + movesave + observer + controller + victory + players + attackmove))
+      # wait(seconds) of the triggers: 1.5 s and 10 s resume at their frames, also after a save and a load while they
+      # wait.
+      - waits=0; ./scripts/qa/maps/run-end-trigger-wait-test-macos.sh "$${END_CI_ROOT}/app/GeneralsXZH.app" build/editor-cli/end-editor-cli || waits=$$?
+      - exit $$((shipyard + hormuz + bop + pripyat + order + picture + layer + follow + slots + contents + aisave + movesave + observer + controller + victory + players + attackmove + waits))
     when:
       - event: [push, manual]
         status: [success, failure]

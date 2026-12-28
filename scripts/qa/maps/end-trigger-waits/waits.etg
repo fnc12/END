@@ -1,0 +1,55 @@
+etg 2
+
+category "Test"
+
+variable integer Short = 0
+variable integer Long = 0
+variable integer Ticks = 0
+variable integer SeenTicks = 0
+variable fixed Pause = 10
+
+trigger "Clock" category "Test" {
+  // Test data for scripts/qa/maps/run-end-trigger-wait-test-macos.sh: counts the seconds of game time.
+  events {
+    time.every(1)
+  }
+  actions {
+    set Ticks = Ticks + 1
+  }
+}
+
+trigger "Short wait" category "Test" {
+  // Waits 1.5 s from the map's start: 45 frames.
+  events {
+    map.init()
+  }
+  actions {
+    set Short = 1
+    wait(1.5)
+    set Short = 2
+  }
+}
+
+trigger "Long wait" category "Test" {
+  // Waits 10 s (a fixed variable) from the map's start: 300 frames, resumed after the Clock of that frame.
+  events {
+    map.init()
+  }
+  actions {
+    set Long = 1
+    wait(Pause)
+    set Long = 2
+    set SeenTicks = Ticks
+  }
+}
+
+trigger "Still waiting" category "Test" {
+  // Waits 100 s: the game ends before it resumes.
+  events {
+    map.init()
+  }
+  actions {
+    wait(100)
+    set Short = 9
+  }
+}

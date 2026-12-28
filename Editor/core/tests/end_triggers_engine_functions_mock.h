@@ -72,7 +72,14 @@ namespace end_triggers_tests {
             bool operator==(const WritePredefinedVariableCall&) const = default;
         };
 
-        using Call = std::variant<LinkCall, CallCall, ReadPredefinedVariableCall, WritePredefinedVariableCall>;
+        struct HasObjectCall {
+            std::int32_t objectId = 0;
+
+            bool operator==(const HasObjectCall&) const = default;
+        };
+
+        using Call =
+            std::variant<LinkCall, CallCall, ReadPredefinedVariableCall, WritePredefinedVariableCall, HasObjectCall>;
 
         // The calls in the order they were made.
         std::vector<Call> calls;
@@ -118,6 +125,8 @@ namespace end_triggers_tests {
         // The income displays on screen: (object type, text) by type; oil.show_income and oil.hide_income change
         // them.
         std::map<std::int32_t, std::string> incomeDisplays;
+        // The objects that are gone (hasObject answers false for them; every other object is there).
+        std::set<std::int32_t> goneObjects;
 
         std::int32_t link(const etg::LinkRequest& linkRequest) override;
         std::int32_t
@@ -127,6 +136,7 @@ namespace end_triggers_tests {
         bool writePredefinedVariable(std::size_t predefinedVariableIndex,
                                      std::span<const std::int32_t> keys,
                                      std::int32_t value) override;
+        bool hasObject(std::int32_t objectId) override;
 
         // The calls of one function of the table (by its id), in order.
         std::vector<CallCall> callsOf(std::string_view functionId) const;

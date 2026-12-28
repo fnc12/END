@@ -17,6 +17,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 
+#include <algorithm>
 #include <cstdint>
 #include <limits>
 #include <optional>
@@ -115,6 +116,34 @@ namespace {
         const RestoredProcess restoredProcess = restoredWithNewGameValues(program, programHash, savedProcess);
         CHECK(restoredProcess.newGameValues.empty());
         return restoredProcess.process;
+    }
+
+    // The instruction after the wait written at that line path of the trigger: where a run suspended there resumes.
+    std::uint32_t afterWait(const Program& program, std::uint32_t trigger, std::string_view linePath) {
+        for (std::size_t index = 0; index < program.instructions.size(); ++index) {
+            const Instruction& instruction = program.instructions.at(index);
+            const InstructionSource& source = program.instructionSources.at(instruction.sourceIndex);
+            if (std::holds_alternative<Suspend>(instruction.operation) && source.triggerIndex == trigger &&
+                source.linePath == linePath) {
+                return static_cast<std::uint32_t>(index + 1);
+            }
+        }
+        FAIL("no wait at " + std::string(linePath));
+        return 0;
+    }
+
+    // A set of format version 2 whose trigger "Dies" waits twice, the second time inside an if; the trigger "Other"
+    // comes first when withOther is true (another program of the same triggers: other instruction places).
+    std::string waitingSet(bool withOther, std::string_view firstAction = "wait(1)") {
+        std::string text = "etg 2\n\nvariable integer Count = 0\n\n";
+        if (withOther) {
+            text += "trigger \"Other\" {\n  events {\n    map.init()\n  }\n  actions {\n    set Count = Count + 7\n"
+                    "    wait(3)\n  }\n}\n\n";
+        }
+        text += "trigger \"Dies\" {\n  events {\n    object.did_die()\n  }\n  actions {\n    ";
+        text += firstAction;
+        text += "\n    set Count = 1\n    if Count > 0 {\n      wait(2.5)\n    }\n  }\n}\n";
+        return text;
     }
 
     std::string refusal(const Program& program, std::string_view programHash, const SavedProcess& savedProcess) {
@@ -299,5 +328,122 @@ TEST_CASE("ProcessMapper", "[save]") {
         const Process restoredProcess = restored(program, hash, std::get<SavedProcess>(loaded));
         CHECK(restoredProcess == process);
         CHECK(restoredProcess.variableValues.at(variableIndex(program, "Pause")) == cell);
+    }
+    SECTION("a suspended run is saved as a suspended_run record: its trigger's name, its wait's line path, its frame and "
+            "its responses by name; it comes back exactly, in its order") {
+        const Program program = compiledSet(waitingSet(false));
+        const std::string hash = ProgramWriter().hash(program);
+        const std::uint32_t dies = triggerIndex(program, "Dies");
+        Process process = newGame(program);
+        process.mapInitialized = true;
+        const EventResponses responses{42, 7, 3, 1, 9, 2};
+        process.suspendedRuns = {SuspendedRun{dies, afterWait(program, dies, "actions/2/then/0"), 1234, responses},
+                                 SuspendedRun{dies, afterWait(program, dies, "actions/0"), 900, EventResponses{}}};
+        const SavedProcess savedProcess = ProcessMapper().save(program, hash, process);
+        const std::vector<SavedSuspendedRun> expectedRuns{
+            SavedSuspendedRun{"Dies", "actions/2/then/0", 1234, responses},
+            SavedSuspendedRun{"Dies", "actions/0", 900, EventResponses{}}};
+        CHECK(savedProcess.suspendedRuns == expectedRuns);
+
+        const SavedProcessRecords savedProcessRecords;
+        const std::vector<SavedRecord> savedRecords = savedProcessRecords.records(savedProcess);
+        REQUIRE(savedRecords.size() == 5);
+        const SavedRecord expectedRecord{"suspended_run",
+                                         {SavedField{"trigger", SavedValue{std::string("Dies")}},
+                                          SavedField{"line_path", SavedValue{std::string("actions/2/then/0")}},
+                                          SavedField{"resume_frame", SavedValue{std::int64_t{1234}}},
+                                          SavedField{"object", SavedValue{std::int64_t{42}}},
+                                          SavedField{"killer", SavedValue{std::int64_t{7}}},
+                                          SavedField{"death_type", SavedValue{std::int64_t{3}}},
+                                          SavedField{"kill_scored", SavedValue{std::int64_t{1}}},
+                                          SavedField{"attacker", SavedValue{std::int64_t{9}}},
+                                          SavedField{"attacking_player", SavedValue{std::int64_t{2}}}}};
+        CHECK(savedRecords.at(3) == expectedRecord);
+        CHECK(savedRecords.at(4).kind == "suspended_run");
+
+        const SavedRecordsCodec savedRecordsCodec;
+        const auto decoded = savedRecordsCodec.decode(savedRecordsCodec.encode(savedRecords));
+        REQUIRE(std::holds_alternative<std::vector<SavedRecord>>(decoded));
+        const auto loaded = savedProcessRecords.savedProcess(std::get<std::vector<SavedRecord>>(decoded));
+        REQUIRE(std::holds_alternative<SavedProcess>(loaded));
+        CHECK(std::get<SavedProcess>(loaded) == savedProcess);
+        CHECK(restored(program, hash, std::get<SavedProcess>(loaded)) == process);
+    }
+    SECTION("a process with no suspended run saves no suspended_run record") {
+        const Program program = compiledSet(waitingSet(false));
+        const std::string hash = ProgramWriter().hash(program);
+        Process process = newGame(program);
+        const std::vector<SavedRecord> savedRecords =
+            SavedProcessRecords().records(ProcessMapper().save(program, hash, process));
+        CHECK(std::none_of(savedRecords.begin(), savedRecords.end(), [](const SavedRecord& savedRecord) {
+            return savedRecord.kind == "suspended_run";
+        }));
+    }
+}
+
+TEST_CASE("ProcessMapper", "[restore]") {
+    const Program savingProgram = compiledSet(waitingSet(false));
+    const std::string savingHash = ProgramWriter().hash(savingProgram);
+    const std::uint32_t savingDies = triggerIndex(savingProgram, "Dies");
+    Process savingProcess = newGame(savingProgram);
+    savingProcess.mapInitialized = true;
+    savingProcess.suspendedRuns = {
+        SuspendedRun{savingDies, afterWait(savingProgram, savingDies, "actions/2/then/0"), 1234, EventResponses{42}}};
+    const SavedProcess savedProcess = ProcessMapper().save(savingProgram, savingHash, savingProcess);
+    SECTION("into a program of other instruction places, a suspended run resumes after the wait at its line path") {
+        const Program program = compiledSet(waitingSet(true));
+        const std::uint32_t dies = triggerIndex(program, "Dies");
+        REQUIRE(afterWait(program, dies, "actions/2/then/0") != afterWait(savingProgram, savingDies, "actions/2/then/0"));
+        const RestoredProcess restoredProcess =
+            restoredWithNewGameValues(program, ProgramWriter().hash(program), savedProcess);
+        const std::vector<SuspendedRun> expectedRuns{
+            SuspendedRun{dies, afterWait(program, dies, "actions/2/then/0"), 1234, EventResponses{42}}};
+        CHECK(restoredProcess.process.suspendedRuns == expectedRuns);
+    }
+    SECTION("a wait the trigger no longer has at that line path refuses the save") {
+        const Program program = compiledSet(waitingSet(false, "message.all(\"no wait\")"));
+        SavedProcess moved = savedProcess;
+        moved.suspendedRuns.at(0).linePath = "actions/0";
+        CHECK(refusal(program, ProgramWriter().hash(program), moved) ==
+              "the save's run waiting at actions/0 of the trigger \"Dies\" has no wait there in its trigger set "
+              "compiled now");
+    }
+    SECTION("a suspended run of a trigger the program does not have refuses the save") {
+        const Program program = compiledSet(waitingSet(false));
+        SavedProcess renamed = savedProcess;
+        renamed.suspendedRuns.at(0).triggerName = "Gone";
+        CHECK(refusal(program, ProgramWriter().hash(program), renamed) ==
+              "the save's run waiting in the trigger \"Gone\" is not in its trigger set compiled now");
+    }
+}
+
+TEST_CASE("SavedProcessRecords", "[savedProcess]") {
+    const SavedRecord process{"process",
+                              {SavedField{"program_hash", SavedValue{std::string("hash")}},
+                               SavedField{"map_initialized", SavedValue{true}}}};
+    SECTION("a suspended_run record without its responses gets the responses of no event") {
+        const std::vector<SavedRecord> savedRecords{
+            process,
+            SavedRecord{"suspended_run",
+                        {SavedField{"trigger", SavedValue{std::string("Dies")}},
+                         SavedField{"line_path", SavedValue{std::string("actions/0")}},
+                         SavedField{"resume_frame", SavedValue{std::int64_t{60}}}}}};
+        const auto loaded = SavedProcessRecords().savedProcess(savedRecords);
+        REQUIRE(std::holds_alternative<SavedProcess>(loaded));
+        const std::vector<SavedSuspendedRun> expectedRuns{SavedSuspendedRun{"Dies", "actions/0", 60, EventResponses{}}};
+        CHECK(std::get<SavedProcess>(loaded).suspendedRuns == expectedRuns);
+    }
+    SECTION("a suspended_run record without its trigger, line path or frame is refused") {
+        const std::string_view missing = GENERATE("trigger", "line_path", "resume_frame");
+        SavedRecord suspendedRun{"suspended_run",
+                                 {SavedField{"trigger", SavedValue{std::string("Dies")}},
+                                  SavedField{"line_path", SavedValue{std::string("actions/0")}},
+                                  SavedField{"resume_frame", SavedValue{std::int64_t{60}}}}};
+        std::erase_if(suspendedRun.savedFields, [missing](const SavedField& savedField) {
+            return savedField.name == missing;
+        });
+        const auto loaded = SavedProcessRecords().savedProcess({process, suspendedRun});
+        REQUIRE(std::holds_alternative<SaveRefusal>(loaded));
+        CHECK(std::get<SaveRefusal>(loaded).saveRefusalKind == SaveRefusalKind::damaged);
     }
 }
