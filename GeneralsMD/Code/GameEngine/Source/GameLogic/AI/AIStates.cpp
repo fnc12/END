@@ -4171,12 +4171,16 @@ void AIAttackFollowWaypointPathState::crc(Xfer* xfer) {}
 /** Xfer Method
 	* Version Info:
 	* 1: Initial version
-	* 2: resumesAheadAfterFight, foughtSinceResume (object.attack_move_path_ahead) */
+	* 2: resumesAheadAfterFight, foughtSinceResume (object.attack_move_path_ahead; only its state is saved so) */
 // ------------------------------------------------------------------------------------------------
 void AIAttackFollowWaypointPathState::xfer(Xfer* xfer) {
     // version
     XferVersion currentVersion = 2;
+    // A save writes version 2 only for object.attack_move_path_ahead's state: every other one is saved as before.
     XferVersion version = currentVersion;
+    if (xfer->getXferMode() == XFER_SAVE && !this->resumesAheadAfterFight) {
+        version = 1;
+    }
     xfer->xferVersion(&version, currentVersion);
 
     // extend base class
