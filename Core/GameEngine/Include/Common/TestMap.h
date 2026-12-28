@@ -164,11 +164,13 @@ class Team;
 //                                  (MSG_PURCHASE_SCIENCE through the message stream): "TEST_MAP purchase_science frame=...
 //                                  science=... points=... capable=yes|no" (Common/TestMapPurchaseScienceOrders.h), sent
 //                                  also when it cannot be bought (the logic must refuse it too)
-//   -testMapFollow <frame;...>     at each frame the local player presses the follow key (F): its message
-//                                  (MSG_META_TOGGLE_CAMERA_FOLLOW) through the message stream, "TEST_MAP follow_key frame=...";
-//                                  whenever the object the camera follows changes, "TEST_MAP camera_follow frame=...
-//                                  object=..." (0: none). With -testMapSelect: the camera follows the selected unit and
-//                                  the logic is the same as without the key (the camera is the client's)
+//   -testMapFollow <frame;...>     at each frame the local player presses F (the follow key): the raw key, down at that
+//                                  frame and up at the next, through the message stream as the keyboard gives it,
+//                                  "TEST_MAP follow_key frame=..."; whenever the object the camera follows changes,
+//                                  "TEST_MAP camera_follow frame=... object=..." (0: none), whenever the selection
+//                                  changes, "TEST_MAP follow_selection frame=... count=... first=...". With
+//                                  -testMapSelect: the camera follows the selected unit and the logic is the same as
+//                                  without the key (the camera is the client's)
 //   -testMapResult                 with -headless: the run ends at the frame the game is decided (one alliance left,
 //                                  VictoryConditions) or at -testMapFrames, and its last line before the "TEST_MAP ok"
 //                                  line is "TEST_MAP result winner=<player>[;<player>...] frame=<n>" (the winning
