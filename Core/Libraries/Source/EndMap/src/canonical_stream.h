@@ -97,6 +97,10 @@ namespace end_map {
                 writeText(sink, mapSlotRow.startPositions);
                 writeText(sink, mapSlotRow.teams);
                 writeText(sink, mapSlotRow.startingObjects);
+                // Only in format version 4 and above, so a version 3 map's content is the same stream as before.
+                if (mapContent.mapInfo.formatVersion >= FormatVersionRule::startingMoneyAndGeneralPowersVersion) {
+                    writeText(sink, mapSlotRow.startingMoney);
+                }
             }
 
             writeTable(sink, "map_rules", mapContent.mapRules.size());

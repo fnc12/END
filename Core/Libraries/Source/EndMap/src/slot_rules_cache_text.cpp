@@ -12,7 +12,7 @@ namespace end_map {
 
         constexpr std::string_view noFlag = "no";
 
-        constexpr std::size_t slotColumnCount = 10;
+        constexpr std::size_t slotColumnCount = 11;
 
         constexpr std::size_t ruleColumnCount = 2;
     }
@@ -40,7 +40,8 @@ namespace end_map {
                                          std::string(this->flagColumn(mapSlotRow.difficultyLocked)),
                                          this->textColumn(mapSlotRow.startPositions),
                                          this->textColumn(mapSlotRow.teams),
-                                         this->textColumn(mapSlotRow.startingObjects)}) {
+                                         this->textColumn(mapSlotRow.startingObjects),
+                                         this->textColumn(mapSlotRow.startingMoney)}) {
             value += ' ';
             value += column;
         }
@@ -74,6 +75,7 @@ namespace end_map {
         mapSlotRow.startPositions = this->readTextColumn(slotColumns.at(7));
         mapSlotRow.teams = this->readTextColumn(slotColumns.at(8));
         mapSlotRow.startingObjects = this->readTextColumn(slotColumns.at(9));
+        mapSlotRow.startingMoney = this->readTextColumn(slotColumns.at(10));
         return mapSlotRow;
     }
 

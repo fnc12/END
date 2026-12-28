@@ -23,7 +23,7 @@
 namespace end_editor {
 
     namespace {
-        constexpr std::array<MapSlotColumn, 9> mapSlotColumns{MapSlotColumn::controller,
+        constexpr std::array<MapSlotColumn, 10> mapSlotColumns{MapSlotColumn::controller,
                                                               MapSlotColumn::controllerLocked,
                                                               MapSlotColumn::factions,
                                                               MapSlotColumn::factionHidden,
@@ -31,7 +31,8 @@ namespace end_editor {
                                                               MapSlotColumn::difficultyLocked,
                                                               MapSlotColumn::startPositions,
                                                               MapSlotColumn::teams,
-                                                              MapSlotColumn::startingObjects};
+                                                              MapSlotColumn::startingObjects,
+                                                              MapSlotColumn::startingMoney};
     }
 
     std::string_view MapSlotColumnNames::name(MapSlotColumn mapSlotColumn) const {
@@ -54,6 +55,8 @@ namespace end_editor {
                 return "teams";
             case MapSlotColumn::startingObjects:
                 return "starting_objects";
+            case MapSlotColumn::startingMoney:
+                return "starting_money";
         }
         return {};
     }

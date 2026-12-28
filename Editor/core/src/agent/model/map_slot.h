@@ -27,7 +27,7 @@ namespace end_editor::agent {
     // map.slots.set takes: controller human, computer, map or any; difficulty easy, medium, hard or "" (the
     // lobby's); start_positions and teams lists of numbers separated by ';' ("" any, start_positions "none" no
     // start position); factions PlayerTemplate names separated by ';' ("" the lobby's list); starting_objects
-    // faction or none.
+    // faction or none; starting_money a number from 0 ("" the lobby's money).
     struct MapSlot {
         std::int64_t position = 0;
         std::string controller;
@@ -39,6 +39,7 @@ namespace end_editor::agent {
         std::string startPositions;
         std::string teams;
         std::string startingObjects;
+        std::string startingMoney;
 
         bool operator==(const MapSlot&) const = default;
     };

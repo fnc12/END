@@ -22,8 +22,9 @@
 
 namespace end_editor {
 
-    // "map.rules.set\tvictory\t<engine|triggers>": a rule of the whole map (map_rules). Victory by the engine is
-    // what a map without the rule has, so it removes the row.
+    // "map.rules.set\tvictory\t<engine|triggers>", "map.rules.set\tgeneral_powers\t<on|off>": a rule of the whole map
+    // (map_rules). Victory by the engine and the general's powers on are what a map without the rule has, so they
+    // remove the row.
     struct SetMapRule {
         std::string key;
         std::string value;

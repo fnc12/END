@@ -24,6 +24,7 @@
 
 #include <cstdint>
 #include <string>
+#include <string_view>
 
 namespace end_editor {
 
@@ -51,6 +52,10 @@ namespace end_editor {
         std::string valueOf(const end_map::MapSlotRow& mapSlotRow, MapSlotColumn mapSlotColumn) const;
 
         void setValue(end_map::MapSlotRow& mapSlotRow, MapSlotColumn mapSlotColumn, const std::string& value) const;
+
+        // What a map without the rule plays by (SlotRulesCommandParser lets only victory and general_powers through):
+        // general_powers on, victory engine.
+        std::string_view defaultRuleValue(std::string_view key) const;
 
         SlotRulesEditResult refused(std::string error) const;
 

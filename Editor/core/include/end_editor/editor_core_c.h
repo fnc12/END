@@ -167,8 +167,8 @@
  *   "map.slots.add" (a slot any player may take, after the others), "map.slots.delete\t<position>" (the
  *   slots after it move up), "map.slots.set\t<position>\t<column>\t<value>" (controller human|computer|map|any,
  *   controller_locked 1|0, factions, faction_hidden 1|0, difficulty easy|medium|hard|"", difficulty_locked 1|0,
- *   start_positions, teams, starting_objects faction|none), "map.slots.clear",
- *   "map.rules.set\tvictory\t<engine|triggers>"; rules the game cannot play are kept while they are made and
+ *   start_positions, teams, starting_objects faction|none, starting_money a number from 0 or "" the lobby's),
+ *   "map.slots.clear", "map.rules.set\tvictory\t<engine|triggers>", "map.rules.set\tgeneral_powers\t<on|off>"; rules the game cannot play are kept while they are made and
  *   refused by map.save; tables map_slot_rules, map_rules, map_slot_rules_check (why the game cannot play them),
  *   written with the map's properties (map.properties_revision)
  *   The open map's END triggers (README "Triggers", END-TRIGGERS-DESIGN.md 12; one undo step each,

@@ -46,7 +46,8 @@ namespace end_map {
         // The schema EndMapWriter makes, read back from an empty map it wrote: the reference every
         // file is compared with. Of a version 1 file; of a version 2 one, whose map_info has the column
         // minimum_end_version too (MinimumEndVersionColumn): a map whose map.ini has ExtendModule, the smallest content
-        // of version 2; of a version 3 one, with the slot rules tables too: a map with one map rule.
+        // of version 2; of a version 3 one, with the slot rules tables too: a map with one map rule; of a version 4
+        // one, whose map_slots has starting_money too: a map with the map rule general_powers.
         SchemaDescription writerSchema(SchemaLayout schemaLayout) {
             MapContent mapContent;
             mapContent.mapInfo.formatVersion = Format::firstVersion;
@@ -59,6 +60,9 @@ namespace end_map {
             } else if (schemaLayout == SchemaLayout::withSlotRules) {
                 mapContent.mapRules.push_back(
                     MapRuleRow{std::string(MapRuleNames::victory), std::string(MapRuleNames::engineVictory)});
+            } else if (schemaLayout == SchemaLayout::withStartingMoney) {
+                mapContent.mapRules.push_back(
+                    MapRuleRow{std::string(MapRuleNames::generalPowers), std::string(MapRuleNames::generalPowersOn)});
             }
             const FormatVersionRule formatVersionRule;
             formatVersionRule.applyTo(mapContent);
@@ -92,6 +96,7 @@ namespace end_map {
             static const SchemaDescription withMinimumEndVersionSchema =
                 writerSchema(SchemaLayout::withMinimumEndVersion);
             static const SchemaDescription withSlotRulesSchema = writerSchema(SchemaLayout::withSlotRules);
+            static const SchemaDescription withStartingMoneySchema = writerSchema(SchemaLayout::withStartingMoney);
             switch (schemaLayout) {
                 case SchemaLayout::withoutMinimumEndVersion:
                     return withoutMinimumEndVersionSchema;
@@ -99,8 +104,10 @@ namespace end_map {
                     return withMinimumEndVersionSchema;
                 case SchemaLayout::withSlotRules:
                     return withSlotRulesSchema;
+                case SchemaLayout::withStartingMoney:
+                    return withStartingMoneySchema;
             }
-            return withSlotRulesSchema;
+            return withStartingMoneySchema;
         }
 
         template<class Storage>
@@ -171,9 +178,12 @@ namespace end_map {
         std::optional<ReadError> checkStorageTypes(Storage& storage, SchemaLayout schemaLayout) {
             using namespace sqlite_orm;
             const bool withMinimumEndVersion = schemaLayout != SchemaLayout::withoutMinimumEndVersion;
-            const bool withSlotRules = schemaLayout == SchemaLayout::withSlotRules;
+            const bool withSlotRules =
+                schemaLayout == SchemaLayout::withSlotRules || schemaLayout == SchemaLayout::withStartingMoney;
+            const bool withStartingMoney = schemaLayout == SchemaLayout::withStartingMoney;
             const bool typed =
                 (!withSlotRules || slotRulesHoldOnlyTheirTypes(storage)) &&
+                (!withStartingMoney || holdsOnly(storage, &MapSlotRow::startingMoney, "text")) &&
                 (!withMinimumEndVersion || holdsOnly(storage, &MapInfoRow::minimumEndVersion, "text")) &&
                 holdsOnly(storage, &MapInfoRow::formatVersion, "integer") &&
                 holdsOnly(storage, &MapInfoRow::game, "integer") &&
@@ -234,6 +244,40 @@ namespace end_map {
             return mapInfoRow;
         }
 
+        // map_slots of a version 3 file, named column by column: it has no starting_money (every slot's is "").
+        template<class Storage>
+        std::vector<MapSlotRow> readSlotsWithoutStartingMoney(Storage& storage) {
+            using namespace sqlite_orm;
+            const auto rows = storage.select(columns(&MapSlotRow::position,
+                                                     &MapSlotRow::controller,
+                                                     &MapSlotRow::controllerLocked,
+                                                     &MapSlotRow::factions,
+                                                     &MapSlotRow::factionHidden,
+                                                     &MapSlotRow::difficulty,
+                                                     &MapSlotRow::difficultyLocked,
+                                                     &MapSlotRow::startPositions,
+                                                     &MapSlotRow::teams,
+                                                     &MapSlotRow::startingObjects),
+                                             order_by(&MapSlotRow::position));
+            std::vector<MapSlotRow> mapSlots;
+            mapSlots.reserve(rows.size());
+            for (const auto& row: rows) {
+                MapSlotRow mapSlotRow;
+                std::tie(mapSlotRow.position,
+                         mapSlotRow.controller,
+                         mapSlotRow.controllerLocked,
+                         mapSlotRow.factions,
+                         mapSlotRow.factionHidden,
+                         mapSlotRow.difficulty,
+                         mapSlotRow.difficultyLocked,
+                         mapSlotRow.startPositions,
+                         mapSlotRow.teams,
+                         mapSlotRow.startingObjects) = row;
+                mapSlots.push_back(std::move(mapSlotRow));
+            }
+            return mapSlots;
+        }
+
         template<class Storage>
         MapContent readContent(Storage& storage, SchemaLayout schemaLayout) {
             using namespace sqlite_orm;
@@ -250,18 +294,25 @@ namespace end_map {
             mapContent.triggers = storage.template get_all<TriggerRow>(order_by(&TriggerRow::position));
             mapContent.predefinedInitials =
                 storage.template get_all<PredefinedInitialRow>(order_by(&PredefinedInitialRow::position));
-            if (schemaLayout == SchemaLayout::withSlotRules) {
+            if (schemaLayout == SchemaLayout::withStartingMoney) {
                 mapContent.mapSlots = storage.template get_all<MapSlotRow>(order_by(&MapSlotRow::position));
+            } else if (schemaLayout == SchemaLayout::withSlotRules) {
+                mapContent.mapSlots = readSlotsWithoutStartingMoney(storage);
+            }
+            if (schemaLayout == SchemaLayout::withSlotRules || schemaLayout == SchemaLayout::withStartingMoney) {
                 mapContent.mapRules = storage.template get_all<MapRuleRow>(order_by(&MapRuleRow::key));
             }
             return mapContent;
         }
 
         // A version 1 file has no minimum_end_version; a version 2 one has it, or not when an END build of before
-        // 18/12/2026 wrote it (version 2 was not released then); one of version 3 and above has it and the slot rules
-        // tables.
+        // 18/12/2026 wrote it (version 2 was not released then); one of version 3 has it and the slot rules tables;
+        // one of version 4 and above has map_slots' starting_money too.
         SchemaLayout fileSchemaLayout(ReadingStorage& storage, int userVersion) {
-            if (userVersion >= FormatVersionRule::slotRulesVersion) {
+            if (userVersion >= FormatVersionRule::startingMoneyAndGeneralPowersVersion) {
+                return SchemaLayout::withStartingMoney;
+            }
+            if (userVersion == FormatVersionRule::slotRulesVersion) {
                 return SchemaLayout::withSlotRules;
             }
             const MinimumEndVersionColumn minimumEndVersionColumn;

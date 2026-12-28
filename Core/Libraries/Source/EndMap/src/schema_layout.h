@@ -11,7 +11,9 @@ namespace end_map {
         withoutMinimumEndVersion,
         // Version 2: map_info with minimum_end_version.
         withMinimumEndVersion,
-        // Version 3 and above: map_info with minimum_end_version, map_slots and map_rules.
+        // Version 3: map_info with minimum_end_version, map_slots and map_rules.
         withSlotRules,
+        // Version 4 and above: as version 3, map_slots with starting_money.
+        withStartingMoney,
     };
 }

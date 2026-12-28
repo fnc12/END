@@ -74,7 +74,16 @@ namespace end_map {
                                           make_column("value", &PredefinedInitialRow::value)));
     }
 
-    // The tables of format version 3 and above (FormatVersionRule::slotRulesVersion), after schemaTables'.
+    // map_rules, from format version 3 on (FormatVersionRule::slotRulesVersion).
+    inline auto mapRulesTable() {
+        using namespace sqlite_orm;
+        return make_table("map_rules",
+                          make_column("key", &MapRuleRow::key, primary_key()),
+                          make_column("value", &MapRuleRow::value));
+    }
+
+    // The tables of format version 3 (FormatVersionRule::slotRulesVersion), after schemaTables': map_slots without
+    // starting_money, so a version 3 file stays byte for byte as before the column.
     inline auto slotRulesTables() {
         using namespace sqlite_orm;
         return std::make_tuple(make_table("map_slots",
@@ -88,16 +97,33 @@ namespace end_map {
                                           make_column("start_positions", &MapSlotRow::startPositions),
                                           make_column("teams", &MapSlotRow::teams),
                                           make_column("starting_objects", &MapSlotRow::startingObjects)),
-                               make_table("map_rules",
-                                          make_column("key", &MapRuleRow::key, primary_key()),
-                                          make_column("value", &MapRuleRow::value)));
+                               mapRulesTable());
     }
 
-    // The tables (map_info with minimum_end_version, the slot rules tables) plus SQLite's schema table
+    // The tables of format version 4 and above (FormatVersionRule::startingMoneyAndGeneralPowersVersion), after
+    // schemaTables': map_slots with starting_money as its last column.
+    inline auto startingMoneySlotRulesTables() {
+        using namespace sqlite_orm;
+        return std::make_tuple(make_table("map_slots",
+                                          make_column("position", &MapSlotRow::position, primary_key()),
+                                          make_column("controller", &MapSlotRow::controller),
+                                          make_column("controller_locked", &MapSlotRow::controllerLocked),
+                                          make_column("factions", &MapSlotRow::factions),
+                                          make_column("faction_hidden", &MapSlotRow::factionHidden),
+                                          make_column("difficulty", &MapSlotRow::difficulty),
+                                          make_column("difficulty_locked", &MapSlotRow::difficultyLocked),
+                                          make_column("start_positions", &MapSlotRow::startPositions),
+                                          make_column("teams", &MapSlotRow::teams),
+                                          make_column("starting_objects", &MapSlotRow::startingObjects),
+                                          make_column("starting_money", &MapSlotRow::startingMoney)),
+                               mapRulesTable());
+    }
+
+    // The tables (map_info with minimum_end_version, the slot rules tables of version 4) plus SQLite's schema table
     // (sqlite_master), which the reader reads to check the file. Never synced: a storage of these only reads. A file
     // without minimum_end_version (version 1, or a version 2 file of before 18/12/2026) is read with queries that do
     // not name that column (MinimumEndVersionColumn says whether the file has it); one of a version below 3 with none
-    // that names the slot rules tables.
+    // that names the slot rules tables; one of version 3 with none that names starting_money.
     inline auto makeReadingStorage(std::string path,
                                    sqlite_orm::connection_control connectionControl,
                                    sqlite_orm::internal::on_open_spec onOpenSpec) {
@@ -106,7 +132,7 @@ namespace end_map {
                                         std::move(onOpenSpec),
                                         sqlite_orm::make_sqlite_schema_table(),
                                         schemaTables(mapInfoTable()),
-                                        slotRulesTables());
+                                        startingMoneySlotRulesTables());
     }
 
     using ReadingStorage = decltype(makeReadingStorage(std::string(),
@@ -125,7 +151,7 @@ namespace end_map {
                                         schemaTables(std::move(mapInfoTable)));
     }
 
-    // The tables of a new file of format version 3 and above: map_info as mapInfoTable, then the slot rules tables.
+    // The tables of a new file of format version 3: map_info as mapInfoTable, then the slot rules tables.
     inline auto makeSlotRulesWritingStorage(std::string path,
                                             sqlite_orm::connection_control connectionControl,
                                             sqlite_orm::internal::on_open_spec onOpenSpec) {
@@ -139,4 +165,19 @@ namespace end_map {
     using SlotRulesWritingStorage = decltype(makeSlotRulesWritingStorage(std::string(),
                                                                          sqlite_orm::connection_control{},
                                                                          sqlite_orm::internal::on_open_spec{}));
+
+    // The tables of a new file of format version 4 and above: as version 3's, map_slots with starting_money.
+    inline auto makeStartingMoneyWritingStorage(std::string path,
+                                                sqlite_orm::connection_control connectionControl,
+                                                sqlite_orm::internal::on_open_spec onOpenSpec) {
+        return sqlite_orm::make_storage(std::move(path),
+                                        std::move(connectionControl),
+                                        std::move(onOpenSpec),
+                                        schemaTables(mapInfoTable()),
+                                        startingMoneySlotRulesTables());
+    }
+
+    using StartingMoneyWritingStorage = decltype(makeStartingMoneyWritingStorage(std::string(),
+                                                                                 sqlite_orm::connection_control{},
+                                                                                 sqlite_orm::internal::on_open_spec{}));
 }

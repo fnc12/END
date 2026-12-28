@@ -27,8 +27,9 @@ namespace end_map {
         std::optional<WriteError> writeFile(const MapContent& mapContent, const std::filesystem::path& path) const;
 
       private:
-        // The rows into a fresh storage (makeWritingStorage or makeSlotRulesWritingStorage, src/schema.h), VACUUM, the image. A template over the
-        // storage type, which depends on the format version; defined and used in end_map_writer.cpp only.
+        // The rows into a fresh storage (makeWritingStorage, makeSlotRulesWritingStorage or
+        // makeStartingMoneyWritingStorage, src/schema.h), VACUUM, the image. A template over the storage type, which
+        // depends on the format version; defined and used in end_map_writer.cpp only.
         template<class Storage>
         std::variant<std::string, WriteError>
         writeStorage(Storage& storage, const DatabaseImage& databaseImage, const MapContent& mapContent) const;

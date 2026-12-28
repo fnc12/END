@@ -226,7 +226,8 @@ namespace end_editor::agent {
                                                  mapSlotRow.difficultyLocked,
                                                  std::move(mapSlotRow.startPositions),
                                                  std::move(mapSlotRow.teams),
-                                                 std::move(mapSlotRow.startingObjects)});
+                                                 std::move(mapSlotRow.startingObjects),
+                                                 std::move(mapSlotRow.startingMoney)});
         }
         for (auto& mapRuleRow: this->storage.iterate<end_map::MapRuleRow>(order_by(&end_map::MapRuleRow::key))) {
             mapSlotRules.rules.push_back(MapRule{std::move(mapRuleRow.key), std::move(mapRuleRow.value)});

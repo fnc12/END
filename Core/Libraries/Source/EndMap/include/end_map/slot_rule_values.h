@@ -37,5 +37,9 @@ namespace end_map {
         static constexpr std::int64_t maximumStartPosition = 8;
 
         static constexpr std::int64_t maximumTeam = 4;
+
+        // The most a slot's player may start with (MapSlotRow::startingMoney): the largest Int, so the engine's
+        // money (an unsigned 32 bit number, shown and saved as an Int in places) never overflows.
+        static constexpr std::int64_t maximumStartingMoney = 2147483647;
     };
 }

@@ -38,15 +38,30 @@ namespace end_map {
                 return "map_rules: names not strictly increasing";
             }
             previousKey = &mapRuleRow.key;
-            if (mapRuleRow.key != MapRuleNames::victory) {
-                return "map_rules: unknown rule '" + mapRuleRow.key + "'";
+            if (auto problem = this->checkMapRule(mapRuleRow)) {
+                return problem;
             }
+        }
+        return std::nullopt;
+    }
+
+    std::optional<std::string> SlotRulesChecker::checkMapRule(const MapRuleRow& mapRuleRow) const {
+        if (mapRuleRow.key == MapRuleNames::victory) {
             if (mapRuleRow.value != MapRuleNames::engineVictory && mapRuleRow.value != MapRuleNames::triggersVictory) {
                 return "map_rules: victory '" + mapRuleRow.value + "' is neither " +
                        std::string(MapRuleNames::engineVictory) + " nor " + std::string(MapRuleNames::triggersVictory);
             }
+            return std::nullopt;
         }
-        return std::nullopt;
+        if (mapRuleRow.key == MapRuleNames::generalPowers) {
+            if (mapRuleRow.value != MapRuleNames::generalPowersOn && mapRuleRow.value != MapRuleNames::generalPowersOff) {
+                return "map_rules: general_powers '" + mapRuleRow.value + "' is neither " +
+                       std::string(MapRuleNames::generalPowersOn) + " nor " +
+                       std::string(MapRuleNames::generalPowersOff);
+            }
+            return std::nullopt;
+        }
+        return "map_rules: unknown rule '" + mapRuleRow.key + "'";
     }
 
     std::optional<std::string> SlotRulesChecker::checkSlot(const MapSlotRow& mapSlotRow) const {
@@ -91,7 +106,7 @@ namespace end_map {
             mapSlotRow.startingObjects != SlotRuleValues::noStartingObjects) {
             return "unknown starting_objects '" + mapSlotRow.startingObjects + "'";
         }
-        return std::nullopt;
+        return this->checkStartingMoney(mapSlotRow.startingMoney);
     }
 
     std::optional<std::string> SlotRulesChecker::checkSlotsTogether(const MapContent& mapContent) const {
@@ -221,6 +236,32 @@ namespace end_map {
             }
             start = end + 1;
         }
+    }
+
+    std::optional<std::string> SlotRulesChecker::checkStartingMoney(std::string_view startingMoney) const {
+        if (startingMoney.empty()) {
+            return std::nullopt;
+        }
+        const auto problem = [&] {
+            return "starting_money: '" + std::string(startingMoney) + "' is not a number from 0 to " +
+                   std::to_string(SlotRuleValues::maximumStartingMoney);
+        };
+        const bool digits = std::all_of(startingMoney.begin(), startingMoney.end(), [](char character) {
+            return character >= '0' && character <= '9';
+        });
+        // One number has one text: no leading zero, and no more digits than the maximum has.
+        const std::size_t maximumDigits = std::to_string(SlotRuleValues::maximumStartingMoney).size();
+        if (!digits || startingMoney.size() > maximumDigits || (startingMoney.size() > 1 && startingMoney.front() == '0')) {
+            return problem();
+        }
+        std::int64_t value = 0;
+        for (const char digit: startingMoney) {
+            value = value * 10 + (digit - '0');
+        }
+        if (value > SlotRuleValues::maximumStartingMoney) {
+            return problem();
+        }
+        return std::nullopt;
     }
 
     bool SlotRulesChecker::isVictoryByEngine(const MapContent& mapContent) const {
