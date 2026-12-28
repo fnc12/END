@@ -159,6 +159,11 @@ class Team;
 //                                  first object of the template of that name) is killed with that death type (a name
 //                                  of TheDeathNames), unresistable damage, as a script kill is: "TEST_MAP kill
 //                                  frame=... name=... id=... template=... death=..."
+//   -testMapPurchaseScience <science,frame;...>  at that frame the local player buys the general's power (a science
+//                                  name, SCIENCE_PaladinTank) as the general's powers window's button does
+//                                  (MSG_PURCHASE_SCIENCE through the message stream): "TEST_MAP purchase_science frame=...
+//                                  science=... points=... capable=yes|no" (Common/TestMapPurchaseScienceOrders.h), sent
+//                                  also when it cannot be bought (the logic must refuse it too)
 //   -testMapFollow <frame;...>     at each frame the local player presses the follow key (F): its message
 //                                  (MSG_META_TOGGLE_CAMERA_FOLLOW) through the message stream, "TEST_MAP follow_key frame=...";
 //                                  whenever the object the camera follows changes, "TEST_MAP camera_follow frame=...
@@ -178,7 +183,9 @@ class Team;
 // "TEST_MAP slot index=... player_index=... player_name=... faction=... controller=... difficulty=... team=...
 // local=..." (Common/TestMapPlayerReport.h): the names the result and death lines give, and the teams and difficulties
 // the game made of the settings; after each, "TEST_MAP slot_start index=... start=..." its start position (1-based,
-// "-" for none). And the start position the local player's camera started at, "TEST_MAP starting_camera
+// "-" for none), and "TEST_MAP slot_money index=... money=... rank=... general_points=..." what it starts with (the
+// lobby's money or its slot's by the map's slot rules; none of the general's points on a map without the general's
+// powers). And the start position the local player's camera started at, "TEST_MAP starting_camera
 // waypoint=..." (InitialCameraPosition when there is none).
 // -testMapListObjects takes "*" for every object.
 // Each listed object's line also has veterancy= (its rank, 0 regular to 3 heroic), experience= (its experience

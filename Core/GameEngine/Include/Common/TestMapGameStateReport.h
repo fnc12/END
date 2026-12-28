@@ -18,11 +18,20 @@
 
 #pragma once
 
+#include <string>
+
 // -headless (Common/TestMap.h): the state a test map's scripts and map.ini can be
 // checked by, printed before the result line: each player's money (and the money its score counts
-// as earned), what its score counts as built and spent, the ColorTint of the drawables (one line per tinted object type) and, in Zero Hour,
+// as earned), what its score counts as built and spent, its rank, general's points and bought general's powers, the ColorTint of the drawables (one line per tinted object type) and, in Zero Hour,
 // the oil derrick income displays, the superweapon countdowns and the live deposit table. Read only.
+class Player;
+
 class TestMapGameStateReport {
   public:
     void print() const;
+
+  private:
+    // The general's powers the player has that cost general's points (bought, not given by a rank): their science
+    // names separated by ';', "-" for none.
+    std::string boughtPowers(const Player& player) const;
 };

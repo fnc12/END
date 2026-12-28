@@ -22,6 +22,7 @@
 
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
+#include "Common/Science.h"
 #include "Common/ScoreKeeper.h"
 #include "Common/SpecialPower.h"
 #include "Common/ThingTemplate.h"
@@ -38,6 +39,25 @@
 #include <map>
 #include <utility>
 
+std::string TestMapGameStateReport::boughtPowers(const Player& player) const {
+    std::string powers;
+    // Every science of the game (a report after the game, so the list the WorldBuilder uses is fine here).
+    for (const AsciiString& scienceName: TheScienceStore->friend_getScienceNames()) {
+        const ScienceType science = TheScienceStore->getScienceFromInternalName(scienceName);
+        if (!player.hasScience(science) || TheScienceStore->getSciencePurchaseCost(science) == 0) {
+            continue;
+        }
+        if (!powers.empty()) {
+            powers += ';';
+        }
+        powers += scienceName.str();
+    }
+    if (powers.empty()) {
+        return "-";
+    }
+    return powers;
+}
+
 void TestMapGameStateReport::print() const {
     for (Int i = 0; ThePlayerList && i < ThePlayerList->getPlayerCount(); ++i) {
         Player* player = ThePlayerList->getNthPlayer(i);
@@ -53,6 +73,12 @@ void TestMapGameStateReport::print() const {
                                  scoreKeeper->getTotalUnitsBuilt(),
                                  scoreKeeper->getTotalBuildingsBuilt(),
                                  scoreKeeper->getTotalMoneySpent());
+        // The general's: rank, the points left and the general's powers the player has that cost points (bought).
+        std::cerr << std::format("TEST_MAP general index={:d} rank={:d} general_points={:d} powers={}\n",
+                                 i,
+                                 player->getRankLevel(),
+                                 player->getSciencePurchasePoints(),
+                                 this->boughtPowers(*player));
     }
 
     // By object type: the number of drawables and the tint (the drawables' template's).

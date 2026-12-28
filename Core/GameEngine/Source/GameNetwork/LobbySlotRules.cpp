@@ -24,6 +24,7 @@
 #include "GameNetwork/PlayerTemplateIndexes.h"
 #include "end_map/slot_rule_values.h"
 
+#include <charconv>
 #include <format>
 #include <ranges>
 
@@ -220,6 +221,22 @@ Bool LobbySlotRules::takesStartPosition(Int slotIndex) const {
 Bool LobbySlotRules::givesStartingObjects(Int slotIndex) const {
     const MapSlotRow* mapSlotRow = this->findMapSlotRow(slotIndex);
     return mapSlotRow == nullptr || mapSlotRow->startingObjects != SlotRuleValues::noStartingObjects;
+}
+
+std::optional<UnsignedInt> LobbySlotRules::findStartingMoney(Int slotIndex) const {
+    const MapSlotRow* mapSlotRow = this->findMapSlotRow(slotIndex);
+    if (mapSlotRow == nullptr || mapSlotRow->startingMoney.empty()) {
+        return std::nullopt;
+    }
+    // The map file's checker took only numbers from 0 to SlotRuleValues::maximumStartingMoney.
+    const std::string_view startingMoney = mapSlotRow->startingMoney;
+    UnsignedInt amount = 0;
+    const char* const end = startingMoney.data() + startingMoney.size();
+    const auto [parsedEnd, error] = std::from_chars(startingMoney.data(), end, amount);
+    if (error != std::errc() || parsedEnd != end) {
+        return std::nullopt;
+    }
+    return amount;
 }
 
 std::optional<std::string> LobbySlotRules::findSetupProblem(const LobbySlots& lobbySlots) const {

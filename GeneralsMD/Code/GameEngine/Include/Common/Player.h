@@ -151,9 +151,9 @@ class PlayerRelationMap : public MemoryPoolObject, public Snapshot {
     PlayerRelationMapType m_map;
 
   protected:
-    virtual void crc(Xfer* xfer) override;
-    virtual void xfer(Xfer* xfer) override;
-    virtual void loadPostProcess() override;
+    void crc(Xfer* xfer) override;
+    void xfer(Xfer* xfer) override;
+    void loadPostProcess() override;
 };
 
 // ----------------------------------------------------------------------------------------------
@@ -209,7 +209,7 @@ class Player : public Snapshot {
     NameKeyType getPlayerNameKey() const {
         return m_playerNameKey;
     }
-    /// GeneralsX @bugfix felipebraz 21/02/2026 Expose ASCII player name for skirmish team ownership lookup
+    /// The ASCII player name, for skirmish team ownership lookup.
     const AsciiString& getPlayerName() const {
         return m_playerName;
     }
@@ -856,13 +856,17 @@ class Player : public Snapshot {
 
   protected:
     // snapshot methods
-    virtual void crc(Xfer* xfer) override;
-    virtual void xfer(Xfer* xfer) override;
-    virtual void loadPostProcess() override;
+    void crc(Xfer* xfer) override;
+    void xfer(Xfer* xfer) override;
+    void loadPostProcess() override;
 
     void deleteUpgradeList();  ///< delete all our upgrades
 
   private:
+    // The general's points a rank, the player's template or a script grants: none when the game's map takes the
+    // general's powers away (GameLogic::areGeneralPowersOff), so nobody has anything to buy.
+    Int grantedSciencePurchasePoints(Int points) const;
+
     const PlayerTemplate* m_playerTemplate;  ///< Pointer back to the Player Template
 
     UnicodeString m_playerDisplayName;  ///< This player's persistent name.

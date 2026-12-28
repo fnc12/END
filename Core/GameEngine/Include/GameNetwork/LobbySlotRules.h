@@ -83,6 +83,11 @@ class LobbySlotRules {
     // The slot's player gets its faction's starting buildings and units (not a slot whose starting objects are none).
     Bool givesStartingObjects(Int slotIndex) const;
 
+    // The money the map gives the slot's player to start with instead of the lobby's (end_map::MapSlotRow's
+    // startingMoney, 0 too); nothing for the lobby's: a slot without a row or without a number, and every slot of a map
+    // without rules.
+    std::optional<UnsignedInt> findStartingMoney(Int slotIndex) const;
+
     // The first rule the lobby's setup breaks, in words for the player who pressed Start; nothing when it breaks none
     // and for a map without rules.
     std::optional<std::string> findSetupProblem(const LobbySlots& lobbySlots) const;

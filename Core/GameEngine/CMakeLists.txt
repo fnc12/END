@@ -173,6 +173,7 @@ set(GAMEENGINE_SRC
     Include/Common/TestMapGameStateReport.h
     Include/Common/TestMapGuardOrders.h
     Include/Common/TestMapKillOrders.h
+    Include/Common/TestMapPurchaseScienceOrders.h
     Include/Common/TestMapListParser.h
     Include/Common/TestMapLogicCrcSection.h
     Include/Common/TestMapModelCameoReport.h
@@ -907,6 +908,7 @@ set(GAMEENGINE_SRC
     Source/Common/TestMapGameStateReport.cpp
     Source/Common/TestMapGuardOrders.cpp
     Source/Common/TestMapKillOrders.cpp
+    Source/Common/TestMapPurchaseScienceOrders.cpp
     Source/Common/TestMapListParser.cpp
     Source/Common/TestMapModelCameoReport.cpp
     Source/Common/TestMapMusicScriptReport.cpp
