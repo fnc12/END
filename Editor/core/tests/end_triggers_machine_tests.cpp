@@ -1751,9 +1751,35 @@ TEST_CASE("VirtualMachine", "[runPass]") {
         CHECK(runningSet.variable("Two") == 131072);
         runningSet.pass(0);
         CHECK(runningSet.variable("Pause") == 212992);  // 3.25
-        CHECK(runningSet.variable("Two") == -125611);  // 3.25 / 3 = 1.0833 (truncated), minus 3.0
+        CHECK(runningSet.variable("Two") == -125611);  // 3.25 / 3 = 1.0833 (rounded to the nearest), minus 3.0
         CHECK(runningSet.variable("Count") == 0);  // -Two is 1.9167 and a bit
         CHECK(runningSet.engineFunctionsMock.calls.empty());
+    }
+    SECTION("a constant folds to what the run computes: * and / round to the nearest cell, halfway to the even one") {
+        const auto [leftText, operatorText, rightText, value] =
+            GENERATE(table<std::string_view, std::string_view, std::string_view, std::int32_t>({
+                {"0.0001", "*", "0.5", 4},  // 3.5 steps
+                {"-0.5", "*", "0.0001", -4},
+                {"0.0001", "*", "0.25", 2},  // 1.75 steps
+                {"-0.0001", "*", "0.25", -2},
+                {"2.0", "/", "3.0", 43691},  // 43690.67 steps
+                {"-2.0", "/", "3.0", -43691},
+                {"0.0001", "/", "2.0", 4},  // 3.5 steps
+                {"-0.0001", "/", "2.0", -4},
+                {"1.0", "/", "3.0", 21845},  // 21845.33 steps
+            }));
+        const std::string expression = std::string(leftText) + " " + std::string(operatorText) + " ";
+        std::string set = oneTrigger("variable fixed Left = " + std::string(leftText) + "\n" +
+                                         "variable fixed Right = " + std::string(rightText) + "\n" +
+                                         "variable fixed Folded = " + expression + std::string(rightText) + "\n" +
+                                         "variable fixed Computed = 0.0\n",
+                                     "    set Computed = Left " + std::string(operatorText) + " Right\n");
+        set.replace(0, 5, "etg 2");
+        INFO(set);
+        RunningSet runningSet(set);
+        CHECK(runningSet.variable("Folded") == value);
+        runningSet.pass(0);
+        CHECK(runningSet.variable("Computed") == value);
     }
     SECTION("a fixed operation outside the fixed numbers, or a division by zero, fails the run") {
         const auto [actions, runtimeErrorKind, firstOperand, secondOperand] =
