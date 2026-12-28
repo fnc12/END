@@ -16,8 +16,10 @@
 #      bases' garrisons, Burton enters at the hospital of his team, the towers need no power, every 30 s a wave leaves
 #      each base into each corridor (America 3 Rangers + 1 Missile Defender, the GLA 4 Rebels + 1 RPG Trooper; hard one
 #      infantry more, easy one less; every 3rd wave a Humvee / a Technical), the waves meet and kill each other in
-#      every corridor, a tower falls, Burton is never stealthed (map.ini removes his innate stealth). Its replay plays
-#      back with the same CRCs.
+#      every corridor, a tower falls, Burton is never stealthed (map.ini removes his innate stealth). Every player starts
+#      with no money (the slots' starting money 0) at rank 1 without a general's point, the human cannot buy a
+#      general's power (the map's general's powers are off) and after the run still nobody has a point, a rank above 1
+#      or a power. Its replay plays back with the same CRCs.
 #   2. Save and load in the middle (the waves at frame 3000): the load gives the saved CRC, every later frame's CRC and
 #      every object's CRC up to frame 3600 are those without the load, and the game ends with the same CRC, objects and
 #      trigger variables.
@@ -28,7 +30,6 @@
 #      it is not; Jarmen Kell (innate stealth kept) is stealthed, Burton is not.
 #   5. Victory: destroying China's Command Center (-testMapKill) ends the game for China's alliance: with the human on
 #      America's team he and America win, on China's team America alone wins.
-# Not checked here: money and general powers (the map file cannot turn them off yet, see the PR).
 # Logs: logs/corridors/. Exit code: number of failed checks.
 #
 # Environment: CNC_GENERALS_ZH_PATH / CNC_GENERALS_PATH (default ~/GeneralsX/GeneralsZH and ~/GeneralsX/Generals),
@@ -115,9 +116,11 @@ WEST_SPAWN_X=450
 EAST_SPAWN_X=2550
 
 # 1. Waves.
+SCIENCE=SCIENCE_PaladinTank  # a general's power the human's America could buy at rank 1 on a map with them
+PURCHASE_FRAME=60
 wavesRun() {  # log name, more game arguments
     play "$1" "${WORK}/probe" 6000 'FactionAmerica;FactionGLA' 1 -testMapAIDifficulty 'hard;easy' \
-        -testMapListObjects "${WAVE_LIST}" "${@:2}"
+        -testMapListObjects "${WAVE_LIST}" -testMapPurchaseScience "${SCIENCE},${PURCHASE_FRAME}" "${@:2}"
 }
 wavesRun Waves -testMapTrackObjects 30 -testMapCrcLog 3001-3600
 cp "${WORK}/home-Waves/user/Replays/"*.rep "${LOG_DIR}/waves.rep" 2>/dev/null
@@ -132,6 +135,13 @@ check "Waves: Burton enters at his team's hospital (HeroSpawn1, 300,1020)" \
 check "Waves: America's Patriots need no power (none underpowered)" \
     "$([[ "$(line "${log}" '^TEST_MAP list_object .* template=AmericaPatriotBattery .* underpowered=no ')" == 0 && \
         "$(line "${log}" '^TEST_MAP list_object .* template=AmericaPatriotBattery .* underpowered=yes ')" != 0 ]]; echo $?)"
+check "Waves: every player starts with no money at rank 1 without a general's point (the slots' starting money 0)" \
+    "$([[ "$(grep -a -c -E '^TEST_MAP slot_money index=[0-2] money=0 rank=1 general_points=0$' "${log}")" == 3 ]]; echo $?)"
+check "Waves: the human cannot buy a general's power (the map's general's powers are off)" \
+    "$(line "${log}" "^TEST_MAP purchase_science frame=${PURCHASE_FRAME} science=${SCIENCE} points=0 capable=no$")"
+generals="$(grep -a -c -E '^TEST_MAP general index=[0-9]+ ' "${log}")"
+check "Waves: after 6000 frames of fighting nobody has a general's point, a rank above 1 or a power (${generals} players)" \
+    "$([[ "${generals}" -ge 3 && "$(grep -a -c -E '^TEST_MAP general index=[0-9]+ rank=1 general_points=0 powers=-$' "${log}")" == "${generals}" ]]; echo $?)"
 check "Waves: six waves in 200 s (WaveNumber $(variable "${log}" WaveNumber))" "$([[ "$(variable "${log}" WaveNumber)" == 6 ]]; echo $?)"
 for corridor in Top Middle Bottom; do
     y="$(corridorY "${corridor}")"
