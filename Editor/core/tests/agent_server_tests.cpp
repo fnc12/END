@@ -625,7 +625,19 @@ TEST_CASE("Agent server: a map's slot rules over loopback, made with commands an
     CHECK(response.status == 200);
     CHECK(response.body == R"({"ok":true,"slot_rules":{"slots":[],"rules":[],"problem":""}})");
 
-    for (const auto* command: {"map.slots.template\ttrigger_armies", "map.slots.set\t2\tdifficulty\thard"}) {
+    for (const auto* command: {"map.slots.add",
+                               "map.slots.add",
+                               "map.slots.add",
+                               "map.slots.set\t0\tcontroller\thuman",
+                               "map.slots.set\t0\tstart_positions\tnone",
+                               "map.slots.set\t2\tcontroller\tmap",
+                               "map.slots.set\t2\tcontroller_locked\t1",
+                               "map.slots.set\t2\tfactions\tFactionAmerica;FactionChina;FactionGLA",
+                               "map.slots.set\t2\tdifficulty\thard",
+                               "map.slots.set\t2\tstart_positions\t1;2",
+                               "map.slots.set\t2\tteams\t2",
+                               "map.slots.set\t2\tstarting_objects\tnone",
+                               "map.rules.set\tvictory\ttriggers"}) {
         client.request("POST", "/command", command);
         response = client.await(core);
         INFO(command);

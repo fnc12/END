@@ -48,19 +48,11 @@ namespace end_editor::client {
         this->addButton.signal_clicked().connect([this] {
             this->editorModel.send("map.slots.add");
         });
-        this->templateButton.set_name("properties.slots.template");
-        this->templateButton.set_tooltip_text("Slot 0 a human without a start position, slots 1 and 2 computer armies "
-                                              "the map's triggers drive, one per team; victory by the triggers. Needs "
-                                              "two start positions");
-        this->templateButton.signal_clicked().connect([this] {
-            this->editorModel.send(CommandText("map.slots.template").argument("trigger_armies").text());
-        });
         this->clearButton.set_name("properties.slots.clear");
         this->clearButton.signal_clicked().connect([this] {
             this->editorModel.send("map.slots.clear");
         });
         buttons->append(this->addButton);
-        buttons->append(this->templateButton);
         buttons->append(this->clearButton);
         this->append(*buttons);
     }
@@ -70,7 +62,6 @@ namespace end_editor::client {
         this->problem.set_text(slotRules.problem);
         this->problem.set_visible(!slotRules.problem.empty());
         this->addButton.set_sensitive(std::int64_t(slotRules.mapSlots.size()) < end_map::SlotRuleValues::maximumSlots);
-        this->templateButton.set_sensitive(this->editorModel.mapProperties.mapPropertiesRow.startPositions >= 2);
         this->clearButton.set_sensitive(!(slotRules == MapSlotRulesData{}));
         if (this->shown == slotRules) {
             return;

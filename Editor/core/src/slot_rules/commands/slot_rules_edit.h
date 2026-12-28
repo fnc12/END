@@ -22,7 +22,6 @@
 // boundary (SlotRulesCommandParser), run by SlotRulesEditor. Each edit is one undo step of the map's history.
 
 #include "add_map_slot.h"
-#include "apply_slot_template.h"
 #include "clear_map_slots.h"
 #include "delete_map_slot.h"
 #include "set_map_rule.h"
@@ -32,6 +31,5 @@
 
 namespace end_editor {
 
-    using SlotRulesEdit =
-        std::variant<AddMapSlot, DeleteMapSlot, SetMapSlot, ClearMapSlots, ApplySlotTemplate, SetMapRule>;
+    using SlotRulesEdit = std::variant<AddMapSlot, DeleteMapSlot, SetMapSlot, ClearMapSlots, SetMapRule>;
 }

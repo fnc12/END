@@ -197,7 +197,6 @@ add_library(end_editor_core STATIC
     src/slot_rules/map_slot_column_names.cpp
     src/slot_rules/slot_rules_command_parser.cpp
     src/slot_rules/slot_rules_editor.cpp
-    src/slot_rules/slot_rules_template.cpp
     src/slot_rules/slot_start_position_check.cpp
     src/slot_rules/slot_rules_check.cpp
     src/editor_core_slot_rules.cpp

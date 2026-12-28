@@ -52,16 +52,6 @@ namespace end_editor {
         if (name == "map.slots.clear") {
             return SlotRulesEdit{ClearMapSlots{}};
         }
-        if (name == "map.slots.template") {
-            if (arguments[0].empty()) {
-                return this->missing(name, "the template's name (trigger_armies)");
-            }
-            if (arguments[0] != "trigger_armies") {
-                return this->bad(name,
-                                 "no template '" + std::string(arguments[0]) + "', the one there is is trigger_armies");
-            }
-            return SlotRulesEdit{ApplySlotTemplate{SlotTemplate::triggerArmies}};
-        }
         if (name == "map.rules.set") {
             return this->parseSetMapRule(name, arguments);
         }

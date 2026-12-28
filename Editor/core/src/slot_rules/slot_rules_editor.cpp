@@ -20,7 +20,6 @@
 
 #include "overloaded.h"
 #include "slot_rules/map_slot_column_names.h"
-#include "slot_rules/slot_rules_template.h"
 
 #include "end_map/map_rule_names.h"
 #include "end_map/slot_rule_values.h"
@@ -30,7 +29,7 @@
 namespace end_editor {
 
     SlotRulesEditResult
-    SlotRulesEditor::run(const SlotRulesEdit& slotRulesEdit, MapSlotRules& mapSlotRules, int mapStartPositions) const {
+    SlotRulesEditor::run(const SlotRulesEdit& slotRulesEdit, MapSlotRules& mapSlotRules) const {
         return std::visit(Overloaded{[&](const AddMapSlot&) {
                                          return this->add(mapSlotRules);
                                      },
@@ -42,9 +41,6 @@ namespace end_editor {
                                      },
                                      [&](const ClearMapSlots&) {
                                          return this->clear(mapSlotRules);
-                                     },
-                                     [&](const ApplySlotTemplate& applySlotTemplate) {
-                                         return this->applyTemplate(applySlotTemplate, mapSlotRules, mapStartPositions);
                                      },
                                      [&](const SetMapRule& setMapRule) {
                                          return this->setRule(setMapRule, mapSlotRules);
@@ -99,23 +95,6 @@ namespace end_editor {
         }
         mapSlotRules = MapSlotRules{};
         return this->done("Cleared the slot rules");
-    }
-
-    SlotRulesEditResult SlotRulesEditor::applyTemplate(const ApplySlotTemplate& applySlotTemplate,
-                                                       MapSlotRules& mapSlotRules,
-                                                       int mapStartPositions) const {
-        switch (applySlotTemplate.slotTemplate) {
-            case SlotTemplate::triggerArmies: {
-                if (mapStartPositions < 2) {
-                    return this->refused("armies on triggers needs two start positions, the map has " +
-                                         std::to_string(mapStartPositions));
-                }
-                const SlotRulesTemplate slotRulesTemplate;
-                mapSlotRules = slotRulesTemplate.triggerArmies();
-                return this->done("Slot rules: armies on triggers and one human");
-            }
-        }
-        return this->refused("no such template");
     }
 
     SlotRulesEditResult SlotRulesEditor::setRule(const SetMapRule& setMapRule, MapSlotRules& mapSlotRules) const {
