@@ -199,6 +199,21 @@ namespace etg {
         return std::nullopt;
     }
 
+    std::optional<RuntimeError> ExecutionRun::execute(const ApplyFixedOperator& applyFixedOperator) {
+        const std::int32_t leftValue = this->registerAt(applyFixedOperator.leftRegister);
+        const std::int32_t rightValue = this->registerAt(applyFixedOperator.rightRegister);
+        const ArithmeticResult arithmeticResult =
+            this->arithmetic.applyFixed(applyFixedOperator.binaryOperator, leftValue, rightValue);
+        if (arithmeticResult.arithmeticError == ArithmeticError::overflow) {
+            return this->runtimeError(RuntimeErrorKind::overflow, leftValue, rightValue);
+        }
+        if (arithmeticResult.arithmeticError == ArithmeticError::divisionByZero) {
+            return this->runtimeError(RuntimeErrorKind::divisionByZero, leftValue, rightValue);
+        }
+        this->registerAt(applyFixedOperator.targetRegister) = arithmeticResult.value;
+        return std::nullopt;
+    }
+
     std::optional<RuntimeError> ExecutionRun::execute(const Jump& jump) {
         this->nextInstruction = jump.targetInstruction;
         return std::nullopt;
@@ -266,6 +281,8 @@ namespace etg {
                 return this->arithmetic.clamp(arguments[0], arguments[1], arguments[2]);
             case Builtin::distance:
                 return this->arithmetic.distance(arguments[0], arguments[1]);
+            case Builtin::fixedOfInteger:
+                return this->arithmetic.fixedOfInteger(arguments[0]);
             case Builtin::enableTrigger:
                 this->process.triggerStates.at(static_cast<std::size_t>(arguments[0])).on = arguments[1] != 0;
                 return 0;

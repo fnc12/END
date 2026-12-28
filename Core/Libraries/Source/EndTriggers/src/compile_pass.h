@@ -2,6 +2,7 @@
 
 #include "constant_folder.h"
 
+#include "end_triggers/expression_typer.h"
 #include "end_triggers/function_table.h"
 #include "end_triggers/printer.h"
 #include "end_triggers/program.h"
@@ -29,6 +30,7 @@ namespace etg {
         const FunctionTable& functionTable;
         Printer printer;
         ConstantFolder constantFolder;
+        ExpressionTyper expressionTyper;
         Program program;
         std::optional<std::uint32_t> currentTriggerIndex;
 
@@ -60,7 +62,19 @@ namespace etg {
                                std::string_view linePath,
                                std::uint32_t targetRegister);
 
+        // An expression where a value of expectedType is expected: an integer literal where a fixed number is expected
+        // is loaded as one (2 is 2.0, END-SANDWORM-PLAN.md 5.5); anything else as compileExpression.
+        void compileExpressionAs(const Spanned<Expression>& expression,
+                                 ValueType expectedType,
+                                 std::string_view linePath,
+                                 std::uint32_t targetRegister);
+
         void compileExpressionNode(const IntegerLiteral& integerLiteral,
+                                   std::string_view linePath,
+                                   std::uint32_t sourceIndex,
+                                   std::uint32_t targetRegister);
+
+        void compileExpressionNode(const FixedLiteral& fixedLiteral,
                                    std::string_view linePath,
                                    std::uint32_t sourceIndex,
                                    std::uint32_t targetRegister);

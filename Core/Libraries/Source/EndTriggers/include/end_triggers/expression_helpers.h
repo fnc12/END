@@ -13,6 +13,9 @@ namespace etg {
 
     Expression integerLiteral(std::int32_t value);
 
+    // A decimal literal of that Q16.16 value (fixed_point.h): fixedLiteral(98304) is 1.5.
+    Expression fixedLiteral(std::int32_t value);
+
     Expression booleanLiteral(bool value);
 
     Expression textLiteral(std::string utf8);

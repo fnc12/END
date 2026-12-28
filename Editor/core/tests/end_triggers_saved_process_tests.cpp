@@ -15,8 +15,10 @@
 #include "end_triggers/program_writer.h"
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <cstdint>
+#include <limits>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -261,5 +263,41 @@ TEST_CASE("ProcessMapper", "[save]") {
         REQUIRE(std::holds_alternative<SavedProcess>(loaded));
         CHECK(std::get<SavedProcess>(loaded) == savedProcess);
         CHECK(restored(program, hash, std::get<SavedProcess>(loaded)) == process);
+    }
+    SECTION("a fixed variable is saved as its exact Q16.16 cell with the type's name and comes back bit for bit") {
+        const Program program = compiledSet("etg 2\n\nvariable fixed Pause = 1.5\n");
+        const std::string hash = ProgramWriter().hash(program);
+        const std::int32_t cell = GENERATE(std::int32_t{-125611},
+                                           std::int32_t{7},
+                                           std::numeric_limits<std::int32_t>::min(),
+                                           std::numeric_limits<std::int32_t>::max());
+        Process process = newGame(program);
+        process.variableValues.at(variableIndex(program, "Pause")) = cell;
+        process.mapInitialized = true;
+        const SavedProcess savedProcess = ProcessMapper().save(program, hash, process);
+        REQUIRE(savedProcess.variables.size() == 1);
+        CHECK(savedProcess.variables.at(0).valueType == ValueType::fixed);
+
+        const SavedProcessRecords savedProcessRecords;
+        const std::vector<SavedRecord> savedRecords = savedProcessRecords.records(savedProcess);
+        const std::vector<SavedRecord> expectedRecords{
+            SavedRecord{
+                "process",
+                {SavedField{"program_hash", SavedValue{hash}}, SavedField{"map_initialized", SavedValue{true}}}},
+            SavedRecord{"variable",
+                        {SavedField{"name", SavedValue{std::string("Pause")}},
+                         SavedField{"type", SavedValue{std::string("fixed")}},
+                         SavedField{"value", SavedValue{std::int64_t{cell}}}}}};
+        CHECK(savedRecords == expectedRecords);
+
+        const SavedRecordsCodec savedRecordsCodec;
+        const auto decoded = savedRecordsCodec.decode(savedRecordsCodec.encode(savedRecords));
+        REQUIRE(std::holds_alternative<std::vector<SavedRecord>>(decoded));
+        const auto loaded = savedProcessRecords.savedProcess(std::get<std::vector<SavedRecord>>(decoded));
+        REQUIRE(std::holds_alternative<SavedProcess>(loaded));
+        CHECK(std::get<SavedProcess>(loaded) == savedProcess);
+        const Process restoredProcess = restored(program, hash, std::get<SavedProcess>(loaded));
+        CHECK(restoredProcess == process);
+        CHECK(restoredProcess.variableValues.at(variableIndex(program, "Pause")) == cell);
     }
 }

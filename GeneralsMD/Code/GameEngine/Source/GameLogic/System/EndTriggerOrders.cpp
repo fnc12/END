@@ -63,6 +63,22 @@ Object* EndTriggerOrders::livingObjectOf(std::int32_t objectValue) const {
     return object;
 }
 
+Coord3D EndTriggerOrders::groundPointOf(std::int32_t positionCell) const {
+    const etg::Position position = etg::Position::ofCell(positionCell);
+    Coord3D groundPoint;
+    groundPoint.x = static_cast<Real>(position.x);
+    groundPoint.y = static_cast<Real>(position.y);
+    groundPoint.z = TheTerrainLogic->getGroundHeight(groundPoint.x, groundPoint.y);
+    return groundPoint;
+}
+
+void EndTriggerOrders::prepareForScriptMove(Object& orderedObject, AIUpdateInterface& aiUpdateInterface) const {
+    orderedObject.releaseWeaponLock(LOCKED_TEMPORARILY);
+    aiUpdateInterface.clearWaypointQueue();
+    orderedObject.leaveGroup();
+    aiUpdateInterface.chooseLocomotorSet(LOCOMOTORSET_NORMAL);
+}
+
 void EndTriggerOrders::give(const EndTriggerOrder& endTriggerOrder) const {
     Object* orderedObject = this->livingObjectOf(endTriggerOrder.objectValue);
     if (orderedObject == nullptr) {
@@ -106,15 +122,33 @@ void EndTriggerOrders::give(const EndTriggerOrder& endTriggerOrder) const {
                 return;
             }
             // As ScriptActions::doNamedMoveToWaypoint, to the point on the ground (as object.create places one).
-            const etg::Position position = etg::Position::ofCell(endTriggerOrder.positionCell);
-            Coord3D destination;
-            destination.x = static_cast<Real>(position.x);
-            destination.y = static_cast<Real>(position.y);
-            destination.z = TheTerrainLogic->getGroundHeight(destination.x, destination.y);
+            const Coord3D destination = this->groundPointOf(endTriggerOrder.positionCell);
             aiUpdateInterface->clearWaypointQueue();
             orderedObject->leaveGroup();
             aiUpdateInterface->chooseLocomotorSet(LOCOMOTORSET_NORMAL);
             aiUpdateInterface->aiMoveToPosition(&destination, CMD_FROM_SCRIPT);
+            return;
+        }
+        case EndTriggerOrderKind::attackMoveTo: {
+            if (endTriggerOrder.positionCell == etg::noPositionValue) {
+                return;
+            }
+            // The player's attack-move (GameLogic::onDoAttackmoveto: the temporary weapon lock released,
+            // AIGroup::groupAttackMoveToPosition), given as EA's scripts give a move, to the point on the ground.
+            const Coord3D destination = this->groundPointOf(endTriggerOrder.positionCell);
+            this->prepareForScriptMove(*orderedObject, *aiUpdateInterface);
+            aiUpdateInterface->aiAttackMoveToPosition(&destination, NO_MAX_SHOTS_LIMIT, CMD_FROM_SCRIPT);
+            return;
+        }
+        case EndTriggerOrderKind::attackMovePath: {
+            const Waypoint* pathWaypoint = endTriggerOrder.pathWaypoint;
+            if (pathWaypoint == nullptr) {
+                return;
+            }
+            // From the named waypoint along its links, each unit on its own (as EA's TEAM_FOLLOW_WAYPOINTS with
+            // asTeam false gives the attack-follow of AIAttackFollowWaypointPathState).
+            this->prepareForScriptMove(*orderedObject, *aiUpdateInterface);
+            aiUpdateInterface->aiAttackFollowWaypointPath(pathWaypoint, NO_MAX_SHOTS_LIMIT, CMD_FROM_SCRIPT);
             return;
         }
     }

@@ -153,6 +153,7 @@ namespace etg {
                   "unexpected character " + this->describeCharacter(static_cast<unsigned char>(character)));
     }
 
+    // Digits: an integer; digits, '.', digits: a decimal number, whose digits the parser reads (FixedDecimal).
     void Lexer::scanNumber(Token& token) {
         token.tokenKind = TokenKind::integer;
         constexpr std::uint64_t cap = std::uint64_t(1) << 32;
@@ -161,6 +162,14 @@ namespace etg {
             if (token.magnitude > cap) {
                 token.magnitude = cap;
             }
+            this->advance(1);
+        }
+        if (this->peek(0) != '.' || !isDigit(this->peek(1))) {
+            return;
+        }
+        token.tokenKind = TokenKind::decimal;
+        this->advance(1);
+        while (isDigit(this->peek(0))) {
             this->advance(1);
         }
     }

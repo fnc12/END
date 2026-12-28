@@ -7,6 +7,10 @@ namespace etg {
         return leftIntegerLiteral == rightIntegerLiteral;
     }
 
+    bool NodeComparator::compare(const FixedLiteral& leftFixedLiteral, const FixedLiteral& rightFixedLiteral) const {
+        return leftFixedLiteral == rightFixedLiteral;
+    }
+
     bool NodeComparator::compare(const BooleanLiteral& leftBooleanLiteral,
                                  const BooleanLiteral& rightBooleanLiteral) const {
         return leftBooleanLiteral == rightBooleanLiteral;

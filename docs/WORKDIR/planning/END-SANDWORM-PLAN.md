@@ -663,6 +663,27 @@ if thinking" after a target is gone (6.6). The design kept the room (6.4).
 - Several suspended runs per trigger are allowed; `trigger.enable` stops new runs, not suspended ones; a fixed technical
   limit per map (a value for the implementation, not a balance number), beyond it the runtime error `too_many_waits`.
 
+  **Built (PR 16, 28/12/2026): decimal numbers.** `fixed` is a value type (appended to `ValueType`, its text name
+  `fixed`), allowed in variables from trigger text format 2, and so are decimal literals (in a format 1 text a decimal is
+  the checker's `futureSyntax`). A literal is digits, `.`, digits; `FixedDecimal` reads it into Q16.16 with integers
+  only, the fraction rounded to the nearest 1/65536 (with at most 4 decimals no literal lies halfway, and two literals
+  never share a value); more than 4 decimals is the parse error `tooManyDecimals`, a value outside -32768.0 ..
+  32767.9999 `fixedTooLarge`. The printer writes the shortest decimal that reads back to the value, with at least one
+  decimal (`1.50` prints `1.5`, `2.0` stays `2.0`). `+` and `-` add the cells, `*` is the `int64` product shifted
+  right by 16 (an arithmetic shift: it rounds toward minus infinity), `/` is the dividend times 2^16 over the divisor
+  in `int64` (truncated toward zero, like the integer `/`); a result outside the cell is `overflow`, a zero divisor
+  `division_by_zero`, at run time and for constants in the checker ("fixed overflow in ..."). They run as
+  `ApplyFixedOperator`, appended to the instruction set (the bytes of every existing program are unchanged);
+  comparisons and unary `-` (which traps on -32768.0 like the integer one on INT32_MIN) are the integer instructions
+  on the cells. `%` and the wrapping operators `&+ &- &*` stay integer only: 5.5 lists `+ - * /`. An integer literal
+  is read as fixed where a fixed number is expected: a fixed variable's value, a fixed parameter, and next to a
+  fixed operand (`F * 2`, `F > 1`); it must be a whole number of -32768 .. 32767. `fixed(n)` is a library builtin
+  whose parameter range is -32768 .. 32767 (a constant outside it is a compile error, a value at run time
+  `out_of_range`); it folds for an initial value (`variable fixed F = fixed(3)`). The compiler needs the operands'
+  types, so the editor core's `ExpressionTyper` moved into the library. A fixed variable is saved as a `variable`
+  record with the type name `fixed` and its cell, so a save gives it back bit for bit. `virtualMachineVersion` stays 5
+  (phase 1, not released). `fixed` joined the three clients' variable types (from PR 34).
+
 ### 5.6 Will-events that can prevent the engine's default
 
 `object.will_announce_loss` is the first event whose triggers may change what the engine does next. The general rule, for

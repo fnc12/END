@@ -545,9 +545,9 @@ TEST_CASE("Triggers: the \"?\" help of the engine terms, from the core, and the 
         }
     }
     // object.create is in both pickers: a value (an object) and an action line, the same function; player.defeat
-    // and the three orders only among the actions; the calls about a player (side, player.side, difficulty,
-    // player.difficulty, player.are_allies) among the values.
-    CHECK(helped == 45);
+    // and the five orders only among the actions; the calls about a player (side, player.side, difficulty,
+    // player.difficulty, player.are_allies) and fixed(n) of the decimal numbers among the values.
+    CHECK(helped == 48);
     std::vector<std::pair<std::string, std::string>> objectCreateRows;
     std::vector<std::pair<std::string, std::string>> defeatPlayerRows;
     std::vector<std::pair<std::string, std::string>> orderRows;
@@ -559,7 +559,8 @@ TEST_CASE("Triggers: the \"?\" help of the engine terms, from the core, and the 
             defeatPlayerRows.emplace_back(function.kind, function.returnType);
         }
         if (function.functionId == "object.attack" || function.functionId == "object.stop" ||
-            function.functionId == "object.move_to") {
+            function.functionId == "object.move_to" || function.functionId == "object.attack_move_to" ||
+            function.functionId == "object.attack_move_path") {
             orderRows.emplace_back(function.kind, function.returnType);
         }
     }
@@ -568,6 +569,8 @@ TEST_CASE("Triggers: the \"?\" help of the engine terms, from the core, and the 
     const std::vector<std::pair<std::string, std::string>> expectedDefeatPlayerRows{{"action", ""}};
     CHECK(defeatPlayerRows == expectedDefeatPlayerRows);
     const std::vector<std::pair<std::string, std::string>> expectedOrderRows{{"action", ""},
+                                                                             {"action", ""},
+                                                                             {"action", ""},
                                                                              {"action", ""},
                                                                              {"action", ""}};
     CHECK(orderRows == expectedOrderRows);
@@ -1029,4 +1032,32 @@ TEST_CASE("EditorCore", "[checkTriggers]") {
         CHECK(flow.map().triggerErrors == 1);
         CHECK(flow.line("Find", "actions/0").error.find("no waypoint 'Player_9_Start'") != std::string::npos);
     }
+}
+
+TEST_CASE("PhraseBuilder", "[appendArgument]") {
+    // Decimal numbers (END-SANDWORM-PLAN.md 5.5): a fixed variable, its literals as written, and the operands of a
+    // fixed operation, also a negation and an integer literal next to a fixed number, are fixed slots.
+    TriggerFlow flow("end-editor-triggers-fixed");
+    flow.send("triggers.variable.add\tPause\tfixed\t1.5");
+    flow.send("triggers.add\t\tThink");
+    flow.send("triggers.line.add\tThink\tevents/0\ttime.every(5)");
+    flow.send("triggers.line.add\tThink\tactions/0\tset Pause = -Pause * 2 + 0.25");
+    CHECK(flow.map().triggerErrors == 0);
+    const auto line = flow.line("Think", "actions/0");
+    std::vector<std::string> parts;
+    for (const auto& part: flow.parts(line.id)) {
+        parts.push_back(part.text + "|" + part.path + "|" + part.valueType);
+    }
+    CHECK(parts == std::vector<std::string>{
+                       "Set ||",
+                       "Pause|actions/0/variable|fixed",
+                       " to ||",
+                       "(|actions/0/value|fixed",
+                       "-|actions/0/value/left/left|fixed",
+                       "Pause|actions/0/value/left/left/operand|fixed",
+                       " × |actions/0/value/left|fixed",
+                       "2|actions/0/value/left/right|fixed",
+                       ") + |actions/0/value|fixed",
+                       "0.25|actions/0/value/right|fixed",
+                   });
 }

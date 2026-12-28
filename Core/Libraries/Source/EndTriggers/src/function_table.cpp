@@ -1,5 +1,6 @@
 #include "end_triggers/function_table.h"
 
+#include "end_triggers/fixed_point.h"
 #include "end_triggers/logic_frames.h"
 
 #include "engine_help_texts.h"
@@ -226,6 +227,22 @@ namespace etg {
             Parameter{.name = "other", .valueType = ValueType::player, .defaultText = "player(2)"},
         };
 
+        constexpr std::array<Parameter, 1> fixedOfIntegerParameters{
+            Parameter{.name = "number",
+                      .valueType = ValueType::integer,
+                      .defaultText = "0",
+                      .range = fixedIntegerRange},
+        };
+
+        constexpr std::array<Parameter, 2> attackMovePathParameters{
+            Parameter{.name = "object", .valueType = ValueType::object, .defaultText = "event.object()"},
+            Parameter{.name = "waypoint",
+                      .valueType = ValueType::text,
+                      .defaultText = "\"\"",
+                      .constantOnly = true,
+                      .nameKind = NameKind::waypointName},
+        };
+
         constexpr std::array<Parameter, 2> enableTriggerParameters{
             Parameter{.name = "trigger", .valueType = ValueType::trigger, .defaultText = "trigger(\"\")"},
             Parameter{.name = "on", .valueType = ValueType::boolean, .defaultText = "true"},
@@ -325,9 +342,10 @@ namespace etg {
         // radar event (13.2), then the object's player and the playable side (13.3), then the damage
         // event and its responses, then the object variables' calls, then the positions' (END-SANDWORM-PLAN.md 5.1,
         // 6.2), then the objects triggers make, then the defeat of a player (victory by the map's triggers), then the
-        // orders (END-SANDWORM-PLAN.md 6.3), then the player's side, difficulty and allies. Ids are stable forever:
+        // orders (END-SANDWORM-PLAN.md 6.3), then the player's side, difficulty and allies, then the attack-move orders
+        // (END-CORRIDORS, C11), then fixed(n) of the decimal numbers (END-SANDWORM-PLAN.md 5.5). Ids are stable forever:
         // append new entries, never reorder or remove after release (the FunctionId is the index).
-        constexpr std::array<FunctionEntry, 53> functionEntries{
+        constexpr std::array<FunctionEntry, 56> functionEntries{
             computedBy(
                 event("map.init", "Map", "Map initialization", "Map initialization", "Once, when the game starts."),
                 Builtin::mapInitialization),
@@ -757,6 +775,31 @@ namespace etg {
                         twoPlayersParameters,
                         ValueType::boolean),
                    areAlliesHelp),
+            helped(action("object.attack_move_to",
+                          "Object",
+                          "Order an attack-move",
+                          "{0} attack-moves to {1}",
+                          "The object goes to the point and fights the enemies it meets on the way, as a player's "
+                          "attack-move; nothing for no position.",
+                          moveToParameters),
+                   objectAttackMoveToHelp),
+            helped(action("object.attack_move_path",
+                          "Object",
+                          "Order an attack-move along a path",
+                          "{0} attack-moves along the path from waypoint {1}",
+                          "The object follows the linked waypoints from that one and fights the enemies it meets on "
+                          "the way.",
+                          attackMovePathParameters),
+                   objectAttackMovePathHelp),
+            helped(constantCall(call("fixed",
+                                     "Math",
+                                     "Integer as a decimal number",
+                                     "{0} as a decimal number",
+                                     "The integer as a fixed number: fixed(3) is 3.0.",
+                                     fixedOfIntegerParameters,
+                                     ValueType::fixed),
+                                Builtin::fixedOfInteger),
+                   fixedOfIntegerHelp),
         };
 
         constexpr std::array<ValueType, 1> depositKeyValueTypes{ValueType::objectType};

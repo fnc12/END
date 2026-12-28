@@ -145,5 +145,10 @@ namespace etg {
         Spanned<Expression> negation();
 
         Spanned<Expression> primary();
+
+        // A decimal literal (a fixed number) from its token's digits, with the minus before it or not: its digits
+        // are read into Q16.16 here (FixedDecimal), never through a float. More than 4 decimals or a number outside
+        // the fixed numbers is a parse error at startToken.
+        Expression decimalLiteral(const Token& numberToken, const Token& startToken, bool negative) const;
     };
 }

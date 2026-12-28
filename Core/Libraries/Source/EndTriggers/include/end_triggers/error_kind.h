@@ -12,6 +12,8 @@ namespace etg {
         invalidEscape,  // a \ other than \" and \\ in a text
         invalidUtf8,  // a text or comment that is not UTF-8
         integerTooLarge,  // an integer literal that does not fit int32
+        tooManyDecimals,  // a decimal literal with more than 4 digits after the point
+        fixedTooLarge,  // a decimal literal outside -32768.0 .. 32767.9999
         unexpectedToken,  // the grammar expected something else here
         unsupportedVersion,  // etg <n> with a version this build does not read
         unknownType,  // variable <type>: not a type name

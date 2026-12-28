@@ -133,6 +133,13 @@ namespace etg {
         this->byteWriter.writeUnsigned(applyUnaryOperator.targetRegister);
     }
 
+    void ProgramEncoder::encodeOperation(const ApplyFixedOperator& applyFixedOperator) {
+        this->byteWriter.writeByte(static_cast<std::uint8_t>(applyFixedOperator.binaryOperator));
+        this->byteWriter.writeUnsigned(applyFixedOperator.leftRegister);
+        this->byteWriter.writeUnsigned(applyFixedOperator.rightRegister);
+        this->byteWriter.writeUnsigned(applyFixedOperator.targetRegister);
+    }
+
     void ProgramEncoder::encodeOperation(const Jump& jump) {
         this->byteWriter.writeUnsigned(jump.targetInstruction);
     }
