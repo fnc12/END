@@ -25,6 +25,10 @@ namespace etg {
         return Expression{IntegerLiteral{value}};
     }
 
+    Expression fixedLiteral(std::int32_t value) {
+        return Expression{FixedLiteral{value}};
+    }
+
     Expression booleanLiteral(bool value) {
         return Expression{BooleanLiteral{value}};
     }

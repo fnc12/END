@@ -808,6 +808,41 @@ trigger "Measure" {
         CHECK(std::get<Call>(seen.initialExpression.node.node).functionId == functionId("no_position"));
         CHECK(printer.print(triggerMap) == text);
     }
+    SECTION(
+        "a text of format version 2 with fixed variables, decimal literals and fixed(n) prints back byte for byte") {
+        constexpr std::string_view text = R"(etg 2
+
+variable fixed Pause = 1.5
+variable fixed Two = 2
+variable fixed Small = -0.0001
+variable integer Count = 3
+
+trigger "Think" {
+  events {
+    time.every(5)
+  }
+  conditions {
+    Pause * 2 >= Two + 0.25
+  }
+  actions {
+    set Pause = -Pause / fixed(Count) - -0.5
+  }
+}
+)";
+        const Spanned<TriggerMap> spannedTriggerMap = parsedValue(parser.parseTriggerMap(text));
+        const TriggerMap& triggerMap = spannedTriggerMap.node;
+        REQUIRE(triggerMap.variables.size() == 4);
+        const Variable& pause = std::get<Spanned<Variable>>(triggerMap.variables.at(0)).node;
+        CHECK(pause.valueType == ValueType::fixed);
+        CHECK(pause.initialExpression.node == fixedLiteral(98304));
+        const Variable& two = std::get<Spanned<Variable>>(triggerMap.variables.at(1)).node;
+        CHECK(two.initialExpression.node == integerLiteral(2));
+        const Variable& small = std::get<Spanned<Variable>>(triggerMap.variables.at(2)).node;
+        CHECK(small.initialExpression.node == fixedLiteral(-7));
+        CHECK(small.initialExpression.sourceSpan.column == 24);
+        CHECK(small.initialExpression.sourceSpan.length == 7);
+        CHECK(printer.print(triggerMap) == text);
+    }
     SECTION("a format version this build does not know is refused") {
         const std::string text = GENERATE(std::string("etg 0\n"), std::string("etg 3\n"));
         INFO(text);

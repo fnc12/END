@@ -58,6 +58,8 @@ namespace etg {
 
         bool compare(const IntegerLiteral& leftIntegerLiteral, const IntegerLiteral& rightIntegerLiteral) const;
 
+        bool compare(const FixedLiteral& leftFixedLiteral, const FixedLiteral& rightFixedLiteral) const;
+
         bool compare(const BooleanLiteral& leftBooleanLiteral, const BooleanLiteral& rightBooleanLiteral) const;
 
         bool compare(const TextLiteral& leftTextLiteral, const TextLiteral& rightTextLiteral) const;

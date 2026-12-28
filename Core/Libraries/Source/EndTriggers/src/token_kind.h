@@ -10,6 +10,7 @@ namespace etg {
         newline,
         name,
         integer,
+        decimal,  // 1.5: digits, '.', digits
         text,
         comment,
         leftParenthesis,

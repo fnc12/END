@@ -40,7 +40,7 @@ namespace etg {
 
         std::string rangeText(const std::optional<Range>& range) const;
 
-        // The operation and its operands: "3000 * 1000000", "-(-2147483648)", "DepositAmount = -5
+        // The operation and its operands: "3000 * 1000000", "30000.0 * 2.0", "-(-2147483648)", "DepositAmount = -5
         // (allowed 0..100000)", "oil.set_income argument 2 = -5 (allowed 0..100000)".
         std::string operands(const Program& program, const RuntimeError& runtimeError) const;
     };

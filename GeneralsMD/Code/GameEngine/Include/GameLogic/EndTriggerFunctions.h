@@ -198,6 +198,12 @@ class EndTriggerFunctions : public etg::EngineFunctions {
     // it (false for no player and for a player and himself).
     std::int32_t playersAreAllies(const etg::Program& program, std::span<const std::int32_t> arguments);
 
+    // object.attack_move_to, object.attack_move_path (the waypoint found by its name now): the order waits in
+    // endTriggerOrders for a safe point.
+    std::int32_t orderAttackMoveTo(const etg::Program& program, std::span<const std::int32_t> arguments);
+
+    std::int32_t orderAttackMovePath(const etg::Program& program, std::span<const std::int32_t> arguments);
+
     // The game side of a made object, as for one built: a unit is created for the player, a structure is
     // completed (its power, the AI and the scripts told) and counted as built free (StructureCompletionScore::builtFree),
     // then the create modules' onBuildComplete.

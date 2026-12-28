@@ -18,13 +18,17 @@
 
 #pragma once
 
+#include "Lib/BaseType.h"
+
 #include "GameLogic/EndTriggerOrder.h"
 
 #include <vector>
 
+class AIUpdateInterface;
 class Object;
 
-// The orders of the END triggers (object.attack, object.stop, object.move_to; END-SANDWORM-PLAN.md 6.3), kept
+// The orders of the END triggers (object.attack, object.stop, object.move_to; END-SANDWORM-PLAN.md 6.3; the
+// attack-moves object.attack_move_to and object.attack_move_path, END-CORRIDORS C11), kept
 // until the engine is at a safe point to give them. A trigger of an object event runs inside the engine's own work
 // (Object::attemptDamage inside the attacker's weapon, inside its AI state; Object::onDie), where a change of an
 // AI state would delete the state machine that is running (AIAttackState::onExit deletes its attack machine). So
@@ -35,9 +39,11 @@ class Object;
 //
 // Giving one is what EA's scripts do (ScriptActions: NAMED_STOP, MOVE_NAMED_UNIT_TO) with CMD_FROM_SCRIPT; the
 // attack is the player's right click (aiAttackObject, not forced): only a target the player could order the object to
-// attack, an enemy its weapons can hit. An order whose object (or target) no longer resolves, is dead or DESTROYED,
-// whose object is inside a transport, a building or a tunnel (a player cannot select it there) or has no AI, does
-// nothing; so does an attack of the object itself, of an ally or of a neutral, and a move to no position.
+// attack, an enemy its weapons can hit; an attack-move is the player's A-click (aiAttackMoveToPosition, its temporary
+// weapon lock released) or the same along a linked waypoint path (aiAttackFollowWaypointPath). An order whose object
+// (or target) no longer resolves, is dead or DESTROYED, whose object is inside a transport, a building or a tunnel (a
+// player cannot select it there) or has no AI, does nothing; so does an attack of the object itself, of an ally or of
+// a neutral, a move to no position and a path from no waypoint.
 class EndTriggerOrders {
   public:
     void add(const EndTriggerOrder& endTriggerOrder);
@@ -52,6 +58,13 @@ class EndTriggerOrders {
 
   private:
     void give(const EndTriggerOrder& endTriggerOrder) const;
+
+    // The point of a position cell on the ground there (as object.create places an object).
+    Coord3D groundPointOf(std::int32_t positionCell) const;
+
+    // What an attack-move does before it is given, as EA's scripts before a move and the player's attack-move: the
+    // temporary weapon lock released, the waypoint queue cleared, out of its group, the normal locomotor set.
+    void prepareForScriptMove(Object& orderedObject, AIUpdateInterface& aiUpdateInterface) const;
 
     // The object of an object value that may still be given orders: it resolves, is not dead and not DESTROYED.
     Object* livingObjectOf(std::int32_t objectValue) const;

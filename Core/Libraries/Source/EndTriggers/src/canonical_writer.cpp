@@ -2,6 +2,7 @@
 
 #include "precedence.h"
 
+#include "end_triggers/fixed_decimal.h"
 #include "end_triggers/value_type.h"
 
 #include <variant>
@@ -245,6 +246,10 @@ namespace etg {
         this->out += std::to_string(integerLiteral.value);
     }
 
+    void CanonicalWriter::write(const FixedLiteral& fixedLiteral) {
+        this->out += FixedDecimal().write(fixedLiteral.value);
+    }
+
     void CanonicalWriter::write(const BooleanLiteral& booleanLiteral) {
         if (booleanLiteral.value) {
             this->out += "true";
@@ -265,8 +270,9 @@ namespace etg {
             this->writeOperand(operand, operandPrecedence < Precedence::logicalNot);
             return;
         }
-        // -x; a literal or another negation in parentheses, since "-5" is the literal -5.
-        const bool literal = std::holds_alternative<IntegerLiteral>(operand.node);
+        // -x; a literal or another negation in parentheses, since "-5" is the literal -5 and "-1.5" the literal -1.5.
+        const bool literal =
+            std::holds_alternative<IntegerLiteral>(operand.node) || std::holds_alternative<FixedLiteral>(operand.node);
         this->out += '-';
         this->writeOperand(operand, operandPrecedence < Precedence::primary || literal);
     }

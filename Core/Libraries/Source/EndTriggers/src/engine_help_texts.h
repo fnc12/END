@@ -316,4 +316,45 @@ namespace etg {
         "(Player::getRelationship, both ways), the test the engine's victory uses for an alliance "
         "(VictoryConditions). The players of one team in the lobby are allies. A player is not his own ally, and no "
         "player is nobody's: false for the same player twice and for no player. Read at the moment of the call.";
+
+    inline constexpr std::string_view objectAttackMoveToHelp =
+        "The object goes to the point (on the ground there) and fights on the way: the attack-move of a player's "
+        "A-click. It attacks the enemies it meets (those its weapons can hit, by its mood, as an idle unit picks its "
+        "targets), then goes on to the point; at the point it stands. The point is any position: a constant, "
+        "waypoint(\"...\"), object.position(...) of another object, a position variable. Given as EA's scripts give "
+        "an order: its waypoint queue is cleared, it leaves its group, takes its normal locomotor set, its temporary "
+        "weapon lock is released (as the player's attack-move does), then AIUpdateInterface::aiAttackMoveToPosition"
+        "(NO_MAX_SHOTS_LIMIT, CMD_FROM_SCRIPT). The order is given at the end of the trigger pass, or at the end of "
+        "the logic frame when a trigger of an object event gives it, on every computer at the same moment. Nothing "
+        "for no object, no_position(), a dead or destroyed object, one inside a transport, a building or a tunnel, "
+        "or one without AI or that cannot move (a building).";
+
+    inline constexpr std::string_view objectAttackMovePathHelp =
+        "The object follows the waypoint path that starts at the named waypoint and fights on the way: the attack-"
+        "move along a path. The path is the waypoints linked from that one in the map editor (each to the next; "
+        "where a waypoint links to several, the engine picks one at random, never the one it came from when there "
+        "is another, the same on every computer), to its last waypoint, where it stands. It attacks the enemies it "
+        "meets (those its weapons can hit, by its mood), "
+        "then goes back to the path and on. It goes to the named waypoint first, wherever it stands. Given as EA's "
+        "scripts give an order: its waypoint queue is cleared, it leaves its group, takes its normal locomotor set, "
+        "its temporary weapon lock is released, then AIUpdateInterface::aiAttackFollowWaypointPath(NO_MAX_SHOTS_LIMIT, "
+        "CMD_FROM_SCRIPT), each unit on its own (not as a team). The name is written in quotes: a name no waypoint of "
+        "the map has is an error in the editor and at the load. The order is given at the end of the trigger pass, "
+        "or at the end of the logic frame when a trigger of an object event gives it, on every computer at the same "
+        "moment. Nothing for no object, a dead or destroyed object, one inside a transport, a building or a tunnel, "
+        "or one without AI or that cannot move (a building).";
+
+    inline constexpr std::string_view fixedHelp =
+        "A decimal number: 1.5, 0.25, -2.0. Written with a point and at most 4 digits after it, from -32768.0 to "
+        "32767.9999. Inside it is a whole number of 1/65536 steps (fixed point, Q16.16), never a floating point "
+        "number, so every computer of a game gets the very same value. + - * / and the comparisons work on two "
+        "fixed numbers; * rounds down to the step below, / toward zero; a result outside the range or a division "
+        "by zero stops the trigger with an error, as for integers. An integer written as a number where a fixed "
+        "number is expected is one (F * 2 is F * 2.0); an integer value becomes one only with fixed(n).";
+
+    inline constexpr std::string_view fixedOfIntegerHelp =
+        "The integer as a decimal number: fixed(3) is 3.0. The way to use an integer value (a variable, a count) "
+        "with fixed numbers, which never mix with integers by themselves. The integer must be from -32768 to "
+        "32767, the whole numbers a fixed number holds; another one stops the trigger with \"value out of "
+        "range\" (a constant one is an error in the editor and at the load).";
 }

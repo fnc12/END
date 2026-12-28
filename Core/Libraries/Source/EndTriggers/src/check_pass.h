@@ -99,7 +99,16 @@ namespace etg {
         ExpressionFacts
         checkExpression(const Expression& expression, SourceSpan sourceSpan, bool everyTypeAllowed = false);
 
+        // An integer literal written where a fixed number is expected is read as one (END-SANDWORM-PLAN.md 5.5): 2
+        // is 2.0; the other facts are given back as they are. A literal outside fixedIntegerRange is an error (the
+        // facts then have no type).
+        ExpressionFacts
+        readAs(const Spanned<Expression>& expression, const ExpressionFacts& expressionFacts, ValueType expectedType);
+
         ExpressionFacts checkNode(const IntegerLiteral& integerLiteral, const Expression&, SourceSpan, bool);
+
+        ExpressionFacts
+        checkNode(const FixedLiteral& fixedLiteral, const Expression& expression, SourceSpan sourceSpan, bool);
 
         ExpressionFacts checkNode(const BooleanLiteral& booleanLiteral, const Expression&, SourceSpan, bool);
 

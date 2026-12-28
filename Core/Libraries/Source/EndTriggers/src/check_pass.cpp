@@ -2,6 +2,7 @@
 
 #include "end_triggers/death_type_names.h"
 #include "end_triggers/difficulty_names.h"
+#include "end_triggers/fixed_point.h"
 #include "end_triggers/format_version.h"
 #include "end_triggers/keywords.h"
 #include "end_triggers/kind_of_names.h"
@@ -40,10 +41,10 @@ namespace etg {
         }
 
         // The variable types of a format version. 1: what the first map needs, and player for start_player(N)
-        // (5.4). 2: object and position too, starting from no_object(), no_position() or a waypoint
-        // (END-SANDWORM-PLAN.md 5.1). The other types have no constant to start from yet.
+        // (5.4). 2: object, position and fixed too, starting from no_object(), no_position(), a waypoint or a
+        // number (END-SANDWORM-PLAN.md 5.1, 5.5). The other types have no constant to start from yet.
         bool isVariableType(ValueType valueType, std::uint32_t formatVersion) {
-            if (valueType == ValueType::object || valueType == ValueType::position) {
+            if (valueType == ValueType::object || valueType == ValueType::position || valueType == ValueType::fixed) {
                 return formatVersion >= 2;
             }
             return valueType == ValueType::integer || valueType == ValueType::boolean || valueType == ValueType::player;
@@ -172,7 +173,9 @@ namespace etg {
                 continue;
             }
             const SourceSpan initialSourceSpan = variable->initialExpression.sourceSpan;
-            const ExpressionFacts initialFacts = this->checkExpression(variable->initialExpression);
+            const ExpressionFacts initialFacts = this->readAs(variable->initialExpression,
+                                                              this->checkExpression(variable->initialExpression),
+                                                              variable->valueType);
             if (!initialFacts.valueType) {
                 continue;
             }
@@ -332,8 +335,12 @@ namespace etg {
         } else {
             this->report(ErrorKind::unknownVariable, statementSourceSpan, "no variable " + quote(name));
         }
-        const ExpressionFacts valueFacts = this->checkExpression(expression);
+        ExpressionFacts valueFacts = this->checkExpression(expression);
         if (!valueFacts.valueType || !targetType) {
+            return valueFacts;
+        }
+        valueFacts = this->readAs(expression, valueFacts, *targetType);
+        if (!valueFacts.valueType) {
             return valueFacts;
         }
         if (*valueFacts.valueType != *targetType) {
@@ -422,7 +429,10 @@ namespace etg {
             const std::size_t argumentIndex = index++;
             const Spanned<Expression>& argumentExpression = call.arguments.at(argumentIndex);
             const SourceSpan argumentSourceSpan = argumentExpression.sourceSpan;
-            const ExpressionFacts argumentFacts = this->checkExpression(argumentExpression, parameter.everyType);
+            const ExpressionFacts argumentFacts =
+                this->readAs(argumentExpression,
+                             this->checkExpression(argumentExpression, parameter.everyType),
+                             parameter.valueType);
             if (!argumentFacts.valueType) {
                 constness = Constness::none;
                 continue;
@@ -565,8 +575,39 @@ namespace etg {
             expression.node);
     }
 
+    ExpressionFacts CheckPass::readAs(const Spanned<Expression>& expression,
+                                      const ExpressionFacts& expressionFacts,
+                                      ValueType expectedType) {
+        const IntegerLiteral* integerLiteral = std::get_if<IntegerLiteral>(&expression.node.node);
+        if (expectedType != ValueType::fixed || !integerLiteral || expressionFacts.valueType != ValueType::integer) {
+            return expressionFacts;
+        }
+        if (!fixedIntegerRange.contains(integerLiteral->value)) {
+            this->report(ErrorKind::outOfRange,
+                         expression.sourceSpan,
+                         std::to_string(integerLiteral->value) + " does not fit a fixed number (" +
+                             std::to_string(fixedIntegerRange.minimum) + ".." +
+                             std::to_string(fixedIntegerRange.maximum) + ")");
+            return ExpressionFacts{};
+        }
+        return ExpressionFacts{ValueType::fixed,
+                               Constness::folded,
+                               this->arithmetic.fixedOfInteger(integerLiteral->value)};
+    }
+
     ExpressionFacts CheckPass::checkNode(const IntegerLiteral& integerLiteral, const Expression&, SourceSpan, bool) {
         return ExpressionFacts{ValueType::integer, Constness::folded, integerLiteral.value};
+    }
+
+    ExpressionFacts
+    CheckPass::checkNode(const FixedLiteral& fixedLiteral, const Expression&, SourceSpan sourceSpan, bool) {
+        if (this->triggerMap.formatVersion < 2) {
+            this->report(ErrorKind::futureSyntax,
+                         sourceSpan,
+                         "decimal numbers are not in format version " + std::to_string(this->triggerMap.formatVersion));
+            return ExpressionFacts{};
+        }
+        return ExpressionFacts{ValueType::fixed, Constness::folded, fixedLiteral.value};
     }
 
     ExpressionFacts CheckPass::checkNode(const BooleanLiteral& booleanLiteral, const Expression&, SourceSpan, bool) {
@@ -654,6 +695,8 @@ namespace etg {
                 return noObjectValue;
             case Builtin::noPosition:
                 return noPositionValue;
+            case Builtin::fixedOfInteger:
+                return this->arithmetic.fixedOfInteger(foldedArguments.at(0));
             default:
                 break;
         }
@@ -670,13 +713,19 @@ namespace etg {
         }
         const bool negation = unaryOperation.unaryOperator == UnaryOperator::negate;
         ValueType wanted = ValueType::boolean;
+        std::string wantedText = "boolean";
         if (negation) {
+            // - negates an integer or a fixed number (the cell, by the same trap rule).
             wanted = ValueType::integer;
+            if (*operandFacts.valueType == ValueType::fixed) {
+                wanted = ValueType::fixed;
+            }
+            wantedText = "integer or fixed";
         }
         if (*operandFacts.valueType != wanted) {
             this->report(ErrorKind::typeMismatch,
                          sourceSpan,
-                         "'" + std::string(operatorText(unaryOperation.unaryOperator)) + "' needs " + typeText(wanted) +
+                         "'" + std::string(operatorText(unaryOperation.unaryOperator)) + "' needs " + wantedText +
                              ", not " + typeText(*operandFacts.valueType));
             return ExpressionFacts{};
         }
@@ -705,12 +754,26 @@ namespace etg {
                                          const Expression& expression,
                                          SourceSpan sourceSpan,
                                          bool) {
-        const ExpressionFacts leftFacts = this->checkExpression(*binaryOperation.leftExpression);
-        const ExpressionFacts rightFacts = this->checkExpression(*binaryOperation.rightExpression);
+        const Spanned<Expression>& leftExpression = *binaryOperation.leftExpression;
+        const Spanned<Expression>& rightExpression = *binaryOperation.rightExpression;
+        ExpressionFacts leftFacts = this->checkExpression(leftExpression);
+        ExpressionFacts rightFacts = this->checkExpression(rightExpression);
+        if (!leftFacts.valueType || !rightFacts.valueType) {
+            return ExpressionFacts{};
+        }
+        // Next to a fixed number an integer literal is read as one: F * 2 is F * 2.0 (END-SANDWORM-PLAN.md 5.5).
+        if (*leftFacts.valueType == ValueType::fixed) {
+            rightFacts = this->readAs(rightExpression, rightFacts, ValueType::fixed);
+        } else if (*rightFacts.valueType == ValueType::fixed) {
+            leftFacts = this->readAs(leftExpression, leftFacts, ValueType::fixed);
+        }
         if (!leftFacts.valueType || !rightFacts.valueType) {
             return ExpressionFacts{};
         }
         const BinaryOperator binaryOperator = binaryOperation.binaryOperator;
+        const bool fixedNumbers = *leftFacts.valueType == ValueType::fixed && *rightFacts.valueType == ValueType::fixed;
+        // An integer expression is made fixed only explicitly (5.5).
+        constexpr std::string_view numbersText = "two integers or two fixed numbers (fixed(n) makes an integer fixed)";
         const auto mismatch = [&](std::string_view needs) {
             this->report(ErrorKind::typeMismatch,
                          sourceSpan,
@@ -720,18 +783,47 @@ namespace etg {
         };
         const auto failed = [&](ArithmeticError arithmeticError) {
             ErrorKind errorKind = ErrorKind::divisionByZero;
+            std::string what(arithmeticErrorText(arithmeticError));
             if (arithmeticError == ArithmeticError::overflow) {
                 errorKind = ErrorKind::overflow;
+                if (fixedNumbers) {
+                    what = "fixed overflow";
+                }
             }
-            this->report(errorKind,
-                         sourceSpan,
-                         std::string(arithmeticErrorText(arithmeticError)) + " in " + this->printer.print(expression));
+            this->report(errorKind, sourceSpan, what + " in " + this->printer.print(expression));
         };
         ExpressionFacts result;
         result.constness = weakest(leftFacts.constness, rightFacts.constness);
+        if (isArithmetic(binaryOperator) && fixedNumbers) {
+            // + - * / on two fixed numbers (design 9.2); % and the wrapping operators are for integers only.
+            const bool fixedOperator =
+                binaryOperator == BinaryOperator::add || binaryOperator == BinaryOperator::subtract ||
+                binaryOperator == BinaryOperator::multiply || binaryOperator == BinaryOperator::divide;
+            if (!fixedOperator) {
+                return mismatch("integers");
+            }
+            result.valueType = ValueType::fixed;
+            if (binaryOperator == BinaryOperator::divide && rightFacts.constness == Constness::folded &&
+                rightFacts.value == 0) {
+                failed(ArithmeticError::divisionByZero);
+                result.constness = Constness::none;
+                return result;
+            }
+            if (result.constness == Constness::folded) {
+                const ArithmeticResult computed =
+                    this->arithmetic.applyFixed(binaryOperator, leftFacts.value, rightFacts.value);
+                if (computed.arithmeticError) {
+                    failed(*computed.arithmeticError);
+                    result.constness = Constness::none;
+                    return result;
+                }
+                result.value = computed.value;
+            }
+            return result;
+        }
         if (isArithmetic(binaryOperator)) {
             if (*leftFacts.valueType != ValueType::integer || *rightFacts.valueType != ValueType::integer) {
-                return mismatch("integers");
+                return mismatch(numbersText);
             }
             result.valueType = ValueType::integer;
             const bool divides =
@@ -776,8 +868,9 @@ namespace etg {
             if (*leftFacts.valueType != *rightFacts.valueType || *leftFacts.valueType == ValueType::text) {
                 return mismatch("two values of one type (not text)");
             }
-        } else if (*leftFacts.valueType != ValueType::integer || *rightFacts.valueType != ValueType::integer) {
-            return mismatch("integers");
+        } else if (!fixedNumbers &&
+                   (*leftFacts.valueType != ValueType::integer || *rightFacts.valueType != ValueType::integer)) {
+            return mismatch(numbersText);
         }
         result.valueType = ValueType::boolean;
         if (result.constness == Constness::folded) {

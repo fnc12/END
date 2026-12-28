@@ -24,6 +24,8 @@ namespace etg {
                 return sideHelp;
             case ValueType::difficulty:
                 return difficultyHelp;
+            case ValueType::fixed:
+                return fixedHelp;
             default:
                 return "";
         }
