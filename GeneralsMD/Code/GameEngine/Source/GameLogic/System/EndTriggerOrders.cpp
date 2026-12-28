@@ -136,8 +136,9 @@ void EndTriggerOrders::givePathAsGroup(std::span<const EndTriggerOrder> pathOrde
     }
     const Waypoint* pathWaypoint = pathOrders.front().pathWaypoint;
     for (Object* groupObject: groupObjects) {
-        groupObject->getAIUpdateInterface()->aiAttackFollowWaypointPathAsGroup(
-            pathWaypoint, NO_MAX_SHOTS_LIMIT, CMD_FROM_SCRIPT);
+        groupObject->getAIUpdateInterface()->aiAttackFollowWaypointPathAsGroup(pathWaypoint,
+                                                                               NO_MAX_SHOTS_LIMIT,
+                                                                               CMD_FROM_SCRIPT);
     }
 }
 

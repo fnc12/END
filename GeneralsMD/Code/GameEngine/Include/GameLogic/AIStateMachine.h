@@ -49,67 +49,65 @@ class Squad;
 
 //-----------------------------------------------------------------------------------------------------------
 
-
 /**
  * The AI state IDs.
  * Each of these constants will be associated with an instance of a State class
  * in a given StateMachine.
  */
-enum AIStateType CPP_11(: Int)
-{
-	AI_IDLE,
-	AI_MOVE_TO,																///< move to the GoalObject or GoalPosition
-	AI_FOLLOW_WAYPOINT_PATH_AS_TEAM,					///< follow a waypoint path as a team
-	AI_FOLLOW_WAYPOINT_PATH_AS_INDIVIDUALS,		///< follow a waypoint path
-	AI_FOLLOW_WAYPOINT_PATH_AS_TEAM_EXACT,		///< follow a waypoint path as a team
-	AI_FOLLOW_WAYPOINT_PATH_AS_INDIVIDUALS_EXACT,///< follow a waypoint path
-	AI_FOLLOW_PATH,														///< follow a simple list of points
-	AI_FOLLOW_EXITPRODUCTION_PATH,						///< the same, but only when exiting production facility
-	AI_WAIT,
-	AI_ATTACK_POSITION,												///< attempt to kill GoalPosition
-	AI_ATTACK_OBJECT,													///< attempt to kill GoalObject
-	AI_FORCE_ATTACK_OBJECT,										///< attempt to kill GoalObject, force fire on it.
-	AI_ATTACK_AND_FOLLOW_OBJECT,							///< attempt to kill GoalObject, following it if necessary (and possible)
-	AI_DEAD,
-	AI_DOCK,																	///< dock with GoalObject, if GoalObject has a DockUpdate module
-	AI_ENTER,																	///< move to GoalObject and "enter" it when close
-	AI_GUARD,																	///< guard your current location
-	AI_HUNT,																	///< seek and destroy behavior
-	AI_WANDER,																///< Wander around following a waypoint path.
-	AI_PANIC,																	///< Run around screaming following a waypoint path.
-	AI_ATTACK_SQUAD,													///< Set the unit to attempt to kill all objects in goalSquad.
-	AI_GUARD_TUNNEL_NETWORK,									///< Guard from inside a tunnel network.
-	AI_GET_REPAIRED,													///< Get repaired at a repair depot
-	AI_MOVE_OUT_OF_THE_WAY,										///< Move out of the way of another unit.
-	AI_MOVE_AND_TIGHTEN,											///< Move in order to tighten up a formation.
-	AI_MOVE_AND_EVACUATE,											///< Move to, then empty transport.
-	AI_MOVE_AND_EVACUATE_AND_EXIT,						///< Move to, then empty transport.
-	AI_MOVE_AND_DELETE,												///< Move to, then delete self.
-	AI_ATTACK_AREA,														///< Attack units in an area.
-	AI_HACK_INTERNET,													///< Hack internet for free money (no target required).
-	AI_ATTACK_MOVE_TO,												///< Attack-move to a location
-	AI_ATTACKFOLLOW_WAYPOINT_PATH_AS_INDIVIDUALS,	///< Attack-Follow down a waypoint path as individuals
-	AI_ATTACKFOLLOW_WAYPOINT_PATH_AS_TEAM,				///< Attack-Follow down a waypoint path as a team
-	AI_FACE_OBJECT,
-	AI_FACE_POSITION,
-	AI_RAPPEL_INTO,														/**< rappel from current pos down to target object.
+enum AIStateType CPP_11( : Int){
+    AI_IDLE,
+    AI_MOVE_TO,  ///< move to the GoalObject or GoalPosition
+    AI_FOLLOW_WAYPOINT_PATH_AS_TEAM,  ///< follow a waypoint path as a team
+    AI_FOLLOW_WAYPOINT_PATH_AS_INDIVIDUALS,  ///< follow a waypoint path
+    AI_FOLLOW_WAYPOINT_PATH_AS_TEAM_EXACT,  ///< follow a waypoint path as a team
+    AI_FOLLOW_WAYPOINT_PATH_AS_INDIVIDUALS_EXACT,  ///< follow a waypoint path
+    AI_FOLLOW_PATH,  ///< follow a simple list of points
+    AI_FOLLOW_EXITPRODUCTION_PATH,  ///< the same, but only when exiting production facility
+    AI_WAIT,
+    AI_ATTACK_POSITION,  ///< attempt to kill GoalPosition
+    AI_ATTACK_OBJECT,  ///< attempt to kill GoalObject
+    AI_FORCE_ATTACK_OBJECT,  ///< attempt to kill GoalObject, force fire on it.
+    AI_ATTACK_AND_FOLLOW_OBJECT,  ///< attempt to kill GoalObject, following it if necessary (and possible)
+    AI_DEAD,
+    AI_DOCK,  ///< dock with GoalObject, if GoalObject has a DockUpdate module
+    AI_ENTER,  ///< move to GoalObject and "enter" it when close
+    AI_GUARD,  ///< guard your current location
+    AI_HUNT,  ///< seek and destroy behavior
+    AI_WANDER,  ///< Wander around following a waypoint path.
+    AI_PANIC,  ///< Run around screaming following a waypoint path.
+    AI_ATTACK_SQUAD,  ///< Set the unit to attempt to kill all objects in goalSquad.
+    AI_GUARD_TUNNEL_NETWORK,  ///< Guard from inside a tunnel network.
+    AI_GET_REPAIRED,  ///< Get repaired at a repair depot
+    AI_MOVE_OUT_OF_THE_WAY,  ///< Move out of the way of another unit.
+    AI_MOVE_AND_TIGHTEN,  ///< Move in order to tighten up a formation.
+    AI_MOVE_AND_EVACUATE,  ///< Move to, then empty transport.
+    AI_MOVE_AND_EVACUATE_AND_EXIT,  ///< Move to, then empty transport.
+    AI_MOVE_AND_DELETE,  ///< Move to, then delete self.
+    AI_ATTACK_AREA,  ///< Attack units in an area.
+    AI_HACK_INTERNET,  ///< Hack internet for free money (no target required).
+    AI_ATTACK_MOVE_TO,  ///< Attack-move to a location
+    AI_ATTACKFOLLOW_WAYPOINT_PATH_AS_INDIVIDUALS,  ///< Attack-Follow down a waypoint path as individuals
+    AI_ATTACKFOLLOW_WAYPOINT_PATH_AS_TEAM,  ///< Attack-Follow down a waypoint path as a team
+    AI_FACE_OBJECT,
+    AI_FACE_POSITION,
+    AI_RAPPEL_INTO, /**< rappel from current pos down to target object.
 																								if target is building, will enter and kill lots of folks.
 																								if target is null, will rappel to ground. */
-	AI_COMBATDROP,														/**< attempt to send AI_RAPPEL_INTO to contents. */
-	AI_EXIT,																	///< exit the obj, waiting if necessary
-	AI_PICK_UP_CRATE,													///< Pick up a crate created by a kill.  jba.
-	AI_MOVE_AWAY_FROM_REPULSORS,							///< Civilians are running away from repulsors. (enemies or dead civs, usually) jba
-	AI_WANDER_IN_PLACE,												///< Civilians just wander around a spot, rather than along a path.
-	AI_BUSY,																	///< This is a state that things will be in when they are busy doing random stuff that doesn't require AI interaction.
-	AI_EXIT_INSTANTLY,												///< exit this obj, without waiting -- do it in the onEnter! This frame!
-	AI_GUARD_RETALIATE,												///< attacks attacker but with restrictions (hybrid of attack and guard).
+    AI_COMBATDROP, /**< attempt to send AI_RAPPEL_INTO to contents. */
+    AI_EXIT,  ///< exit the obj, waiting if necessary
+    AI_PICK_UP_CRATE,  ///< Pick up a crate created by a kill.  jba.
+    AI_MOVE_AWAY_FROM_REPULSORS,  ///< Civilians are running away from repulsors. (enemies or dead civs, usually) jba
+    AI_WANDER_IN_PLACE,  ///< Civilians just wander around a spot, rather than along a path.
+    AI_BUSY,  ///< This is a state that things will be in when they are busy doing random stuff that doesn't require AI interaction.
+    AI_EXIT_INSTANTLY,  ///< exit this obj, without waiting -- do it in the onEnter! This frame!
+    AI_GUARD_RETALIATE,  ///< attacks attacker but with restrictions (hybrid of attack and guard).
 };
 
 //-----------------------------------------------------------------------------------------------------------
 // generically state transition conditions
-extern Bool outOfWeaponRangeObject( State *thisState, void* userData );
-extern Bool outOfWeaponRangePosition( State *thisState, void* userData );
-extern Bool wantToSquishTarget( State *thisState, void* userData );
+extern Bool outOfWeaponRangeObject(State* thisState, void* userData);
+extern Bool outOfWeaponRangePosition(State* thisState, void* userData);
+extern Bool wantToSquishTarget(State* thisState, void* userData);
 
 //-----------------------------------------------------------------------------------------------------------
 /**
@@ -125,127 +123,128 @@ extern Bool wantToSquishTarget( State *thisState, void* userData );
 	NOTE NOTE NOTE NOTE NOTE
 
  */
-class AIStateMachine : public StateMachine
-{
-	MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE( AIStateMachine, "AIStateMachine" );
+class AIStateMachine : public StateMachine {
+    MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(AIStateMachine, "AIStateMachine");
 
-public:
-	/**
+  public:
+    /**
 	 * The implementation of this constructor defines the states
 	 * used by this machine.
 	 */
-	AIStateMachine( Object *owner, AsciiString name );
+    AIStateMachine(Object* owner, AsciiString name);
 
-	void clear() override;
-	StateReturnType resetToDefaultState() override;
-	StateReturnType setState( StateID newStateID ) override;
+    void clear() override;
+    StateReturnType resetToDefaultState() override;
+    StateReturnType setState(StateID newStateID) override;
 
-	/// @todo Rethink state parameter passing. Continuing in this fashion will have a pile of params in the machine (MSB)
-	void setGoalPath( std::vector<Coord3D>* path );
-	void addToGoalPath( const Coord3D *pathPoint );
-	const Coord3D *getGoalPathPosition( Int i ) const;		///< return path position at index "i"
-	Int getGoalPathSize() const { return m_goalPath.size(); }
+    /// @todo Rethink state parameter passing. Continuing in this fashion will have a pile of params in the machine (MSB)
+    void setGoalPath(std::vector<Coord3D>* path);
+    void addToGoalPath(const Coord3D* pathPoint);
+    const Coord3D* getGoalPathPosition(Int i) const;  ///< return path position at index "i"
+    Int getGoalPathSize() const {
+        return m_goalPath.size();
+    }
 
+    void setGoalWaypoint(const Waypoint* way);  ///< move toward this waypoint, continue if connected
+    const Waypoint* getGoalWaypoint();
 
-	void setGoalWaypoint( const Waypoint *way );		///< move toward this waypoint, continue if connected
-	const Waypoint *getGoalWaypoint();
+    // Whether the waypoint path state entered now goes not as a team but as the unit's AIGroup
+    // (AIUpdateInterface::privateAttackFollowWaypointPathAsGroup sets it around its setState): its onEnter takes the
+    // unit's offset from the group's centre and the group's speed, as a team's does, and every waypoint's goal keeps
+    // the offset; no team waypoint is shared, so units of one default team on different paths do not mix. Only an
+    // onEnter reads it, inside that setState, so it is false at every other time: neither saved nor in the CRC. The
+    // offset it gives is saved with the state (m_groupOffset).
+    void setGoalKeepsGroupOffsets(bool keepsGroupOffsets);
+    bool getGoalKeepsGroupOffsets() const;
 
-	// Whether the waypoint path state entered now goes not as a team but as the unit's AIGroup
-	// (AIUpdateInterface::privateAttackFollowWaypointPathAsGroup sets it around its setState): its onEnter takes the
-	// unit's offset from the group's centre and the group's speed, as a team's does, and every waypoint's goal keeps
-	// the offset; no team waypoint is shared, so units of one default team on different paths do not mix. Only an
-	// onEnter reads it, inside that setState, so it is false at every other time: neither saved nor in the CRC. The
-	// offset it gives is saved with the state (m_groupOffset).
-	void setGoalKeepsGroupOffsets( bool keepsGroupOffsets );
-	bool getGoalKeepsGroupOffsets() const;
+    // All of these wind up storing a Squad, as it is the only one that can always be safely created.
+    void setGoalTeam(const Team* team);
+    void setGoalSquad(const Squad* squad);
+    void setGoalAIGroup(const AIGroup* group);
 
-	// All of these wind up storing a Squad, as it is the only one that can always be safely created.
-	void setGoalTeam( const Team *team );
-	void setGoalSquad( const Squad *squad );
-	void setGoalAIGroup( const AIGroup *group );
+    Squad* getGoalSquad();
 
-	Squad *getGoalSquad();
+    StateReturnType setTemporaryState(
+        StateID newStateID,
+        Int frameLimitCoount);  ///< change the temporary state of the machine, and number of frames limit.
+    StateID getTemporaryState() const {
+        return m_temporaryState ? m_temporaryState->getID() : INVALID_STATE_ID;
+    }
 
-	StateReturnType setTemporaryState( StateID newStateID, Int frameLimitCoount );			///< change the temporary state of the machine, and number of frames limit.
-	StateID getTemporaryState() const {return m_temporaryState?m_temporaryState->getID():INVALID_STATE_ID;}
-
-public:	// overrides.
-	StateReturnType updateStateMachine() override;				///< run one step of the machine
+  public:  // overrides.
+    StateReturnType updateStateMachine() override;  ///< run one step of the machine
 #ifdef STATE_MACHINE_DEBUG
-	AsciiString getCurrentStateName() const override;
+    AsciiString getCurrentStateName() const override;
 #endif
 
-protected:
-	// snapshot interface
-	void crc( Xfer *xfer ) override;
-	void xfer( Xfer *xfer ) override;
-	void loadPostProcess() override;
+  protected:
+    // snapshot interface
+    void crc(Xfer* xfer) override;
+    void xfer(Xfer* xfer) override;
+    void loadPostProcess() override;
 
-private:
-	std::vector<Coord3D>	m_goalPath;					///< defines a simple path to follow
-	const Waypoint *			m_goalWaypoint;
-	Squad *								m_goalSquad;
-	bool goalKeepsGroupOffsets = false;
+  private:
+    std::vector<Coord3D> m_goalPath;  ///< defines a simple path to follow
+    const Waypoint* m_goalWaypoint;
+    Squad* m_goalSquad;
+    bool goalKeepsGroupOffsets = false;
 
-	/** A temporary state to run for a while (usually AI_MOVE_OUT_OF_THE_WAY).
+    /** A temporary state to run for a while (usually AI_MOVE_OUT_OF_THE_WAY).
 	Doesn't clear or reset the state machine, so it goes back to doing what it was doing.  jba. */
-	State									*m_temporaryState;
-	UnsignedInt						m_temporaryStateFramEnd; ///< Last frame to run m_temporaryState.
-};
-
-
-//-----------------------------------------------------------------------------------------------------------
-class AttackStateMachine : public StateMachine
-{
-	MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE( AttackStateMachine, "AttackStateMachine" );
-
-public:
-// Attack states.
-enum StateType CPP_11(: Int)
-	{
-		CHASE_TARGET,													///< Chase a moving target (optionally following it)
-		APPROACH_TARGET,											///< Approach a non-moving target.
-		AIM_AT_TARGET,												///< rotate to face GoalObject or GoalPosition
-		FIRE_WEAPON,													///< fire the machine owner's current weapon
-	};
-	AttackStateMachine( Object *owner, AIAttackState* att, AsciiString name, Bool follow, Bool attackingObject, Bool forceAttacking );
-
-protected:
-	// snapshot interface
-	void crc( Xfer *xfer ) override;
-	void xfer( Xfer *xfer ) override;
-	void loadPostProcess() override;
+    State* m_temporaryState;
+    UnsignedInt m_temporaryStateFramEnd;  ///< Last frame to run m_temporaryState.
 };
 
 //-----------------------------------------------------------------------------------------------------------
-class AIIdleState : public State
-{
-	MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(AIIdleState, "AIIdleState")
-private:
+class AttackStateMachine : public StateMachine {
+    MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(AttackStateMachine, "AttackStateMachine");
 
-	UnsignedShort m_initialSleepOffset;
-	Bool m_shouldLookForTargets;
-	Bool m_inited;
+  public:
+    // Attack states.
+    enum StateType CPP_11( : Int){
+        CHASE_TARGET,  ///< Chase a moving target (optionally following it)
+        APPROACH_TARGET,  ///< Approach a non-moving target.
+        AIM_AT_TARGET,  ///< rotate to face GoalObject or GoalPosition
+        FIRE_WEAPON,  ///< fire the machine owner's current weapon
+    };
+    AttackStateMachine(Object* owner,
+                       AIAttackState* att,
+                       AsciiString name,
+                       Bool follow,
+                       Bool attackingObject,
+                       Bool forceAttacking);
 
-	void doInitIdleState();
+  protected:
+    // snapshot interface
+    void crc(Xfer* xfer) override;
+    void xfer(Xfer* xfer) override;
+    void loadPostProcess() override;
+};
 
-public:
-	enum AIIdleTargetingType
-	{
-		LOOK_FOR_TARGETS,
-		DO_NOT_LOOK_FOR_TARGETS
-	};
-	Bool isIdle() const override { return true; }
-	AIIdleState( StateMachine *machine, AIIdleTargetingType shouldLookForTargets);
-	StateReturnType onEnter() override;
-	StateReturnType update() override;
+//-----------------------------------------------------------------------------------------------------------
+class AIIdleState : public State {
+    MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(AIIdleState, "AIIdleState")
+  private:
+    UnsignedShort m_initialSleepOffset;
+    Bool m_shouldLookForTargets;
+    Bool m_inited;
 
-protected:
-	// snapshot interface
-	void crc( Xfer *xfer ) override;
-	void xfer( Xfer *xfer ) override;
-	void loadPostProcess() override;
+    void doInitIdleState();
 
+  public:
+    enum AIIdleTargetingType { LOOK_FOR_TARGETS, DO_NOT_LOOK_FOR_TARGETS };
+    Bool isIdle() const override {
+        return true;
+    }
+    AIIdleState(StateMachine* machine, AIIdleTargetingType shouldLookForTargets);
+    StateReturnType onEnter() override;
+    StateReturnType update() override;
+
+  protected:
+    // snapshot interface
+    void crc(Xfer* xfer) override;
+    void xfer(Xfer* xfer) override;
+    void loadPostProcess() override;
 };
 EMPTY_DTOR(AIIdleState)
 
@@ -254,64 +253,67 @@ EMPTY_DTOR(AIIdleState)
  * Basic pathfinding and moving to a goal position.
  * Not for direct use (hence no associated state ID), but for deriving from.
  */
-class AIInternalMoveToState : public State
-{
-	MEMORY_POOL_GLUE_ABC(AIInternalMoveToState)
-public:
-	AIInternalMoveToState( StateMachine *machine, AsciiString name ) : State( machine, name )
-	{
-		m_goalPosition.zero();
-		m_pathGoalPosition.zero();
-		m_pathTimestamp = 0;
-		m_blockedRepathTimestamp = 0;
-		m_adjustDestinations = true;
-		m_goalLayer = LAYER_INVALID;
-	}
+class AIInternalMoveToState : public State {
+    MEMORY_POOL_GLUE_ABC(AIInternalMoveToState)
+  public:
+    AIInternalMoveToState(StateMachine* machine, AsciiString name) : State(machine, name) {
+        m_goalPosition.zero();
+        m_pathGoalPosition.zero();
+        m_pathTimestamp = 0;
+        m_blockedRepathTimestamp = 0;
+        m_adjustDestinations = true;
+        m_goalLayer = LAYER_INVALID;
+    }
 
-	StateReturnType onEnter() override;
-	void onExit( StateExitType status ) override;
-	StateReturnType update() override;
+    StateReturnType onEnter() override;
+    void onExit(StateExitType status) override;
+    StateReturnType update() override;
 
-protected:
+  protected:
+    void setAdjustsDestination(Bool b) {
+        m_adjustDestinations = b;
+    }
+    Bool getAdjustsDestination() const;
 
-	void setAdjustsDestination(Bool b) { m_adjustDestinations = b; }
-	Bool getAdjustsDestination() const;
+    void setGoalPos(const Coord3D* pos) {
+        m_goalPosition = *pos;
+    }
+    const Coord3D* getGoalPos() const {
+        return &m_goalPosition;
+    }
 
-	void setGoalPos(const Coord3D* pos) { m_goalPosition = *pos; }
-	const Coord3D* getGoalPos() const { return &m_goalPosition; }
+    virtual Bool computePath();  ///< compute the path
 
-	virtual Bool computePath();												///< compute the path
+    void forceRepath() {
+        m_pathGoalPosition.x = m_pathGoalPosition.y = m_pathGoalPosition.z = -100.0f;
+        m_pathTimestamp = -MIN_REPATH_TIME;
+    }
 
-	void forceRepath()
-	{
-		m_pathGoalPosition.x = m_pathGoalPosition.y = m_pathGoalPosition.z = -100.0f;
-		m_pathTimestamp = -MIN_REPATH_TIME;
-	}
+  private:
+    void startMoveSound();
 
-private:
-	void startMoveSound();
+  protected:
+    // snapshot interface
+    void crc(Xfer* xfer) override;
+    void xfer(Xfer* xfer) override;
+    void loadPostProcess() override;
 
-protected:
-	// snapshot interface
-	void crc( Xfer *xfer ) override;
-	void xfer( Xfer *xfer ) override;
-	void loadPostProcess() override;
-
-private:
-	enum { MIN_REPATH_TIME = 10 };										///< minimum # of frames must elapse before re-pathing
-protected:
-	Coord3D							m_goalPosition;											///< the goal position to move to
-	PathfindLayerEnum		m_goalLayer;										///< The layer we are moving towards.
-	Coord3D				m_pathGoalPosition;									///< the position our current path leads to
-private:
-	AudioHandle		m_ambientPlayingHandle;							///< Audio handle for the looping sound that we may play.
-	UnsignedInt		m_pathTimestamp;										///< time of last pathfind
-	UnsignedInt		m_blockedRepathTimestamp;						///< time of last blocked pathfind
-	Bool					m_adjustDestinations;								///< Adjust destinations to avoid stacking units on top of each other.  Normally true, but
-																										//   occasionally false for things like car bombs.
-protected:
-	Bool					m_waitingForPath;										///< If we are waiting for a path.
-	Bool					m_tryOneMoreRepath;									///< If true, after we complete movement do another compute path.
+  private:
+    enum { MIN_REPATH_TIME = 10 };  ///< minimum # of frames must elapse before re-pathing
+  protected:
+    Coord3D m_goalPosition;  ///< the goal position to move to
+    PathfindLayerEnum m_goalLayer;  ///< The layer we are moving towards.
+    Coord3D m_pathGoalPosition;  ///< the position our current path leads to
+  private:
+    AudioHandle m_ambientPlayingHandle;  ///< Audio handle for the looping sound that we may play.
+    UnsignedInt m_pathTimestamp;  ///< time of last pathfind
+    UnsignedInt m_blockedRepathTimestamp;  ///< time of last blocked pathfind
+    Bool
+        m_adjustDestinations;  ///< Adjust destinations to avoid stacking units on top of each other.  Normally true, but
+    //   occasionally false for things like car bombs.
+  protected:
+    Bool m_waitingForPath;  ///< If we are waiting for a path.
+    Bool m_tryOneMoreRepath;  ///< If true, after we complete movement do another compute path.
 };
 EMPTY_DTOR(AIInternalMoveToState)
 
@@ -319,24 +321,24 @@ EMPTY_DTOR(AIInternalMoveToState)
 /**
  * Move to the GoalPosition, or GoalObject.
  */
-class AIRappelState : public State
-{
-	MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(AIRappelState, "AIRappelState")
-protected:
-	Real m_rappelRate;
-	Real m_destZ;
-	Bool m_targetIsBldg;
-protected:
-	// snapshot interface
-	void crc( Xfer *xfer ) override;
-	void xfer( Xfer *xfer ) override;
-	void loadPostProcess() override;
+class AIRappelState : public State {
+    MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(AIRappelState, "AIRappelState")
+  protected:
+    Real m_rappelRate;
+    Real m_destZ;
+    Bool m_targetIsBldg;
 
-public:
-	AIRappelState( StateMachine *machine );
-	StateReturnType onEnter() override;
-	void onExit( StateExitType status ) override;
-	StateReturnType update() override;
+  protected:
+    // snapshot interface
+    void crc(Xfer* xfer) override;
+    void xfer(Xfer* xfer) override;
+    void loadPostProcess() override;
+
+  public:
+    AIRappelState(StateMachine* machine);
+    StateReturnType onEnter() override;
+    void onExit(StateExitType status) override;
+    StateReturnType update() override;
 };
 EMPTY_DTOR(AIRappelState)
 
@@ -344,21 +346,30 @@ EMPTY_DTOR(AIRappelState)
 /**
  * Spin. Busy-like
  */
-class AIBusyState : public State
-{
-	MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(AIBusyState, "AIBusyState")
-public:
-	AIBusyState( StateMachine *machine ) : State( machine, "AIBusyState" ) { }
-	StateReturnType onEnter() override { return STATE_CONTINUE; }
-	void onExit( StateExitType status ) override { }
-	StateReturnType update() override { return STATE_CONTINUE; }
-	Bool isBusy() const override { return true; }
-protected:
-	// snapshot interface STUBBED.
-	void crc( Xfer *xfer ) override {};
-	void xfer( Xfer *xfer ) override {XferVersion cv = 1;	XferVersion v = cv; xfer->xferVersion( &v, cv );}
-	void loadPostProcess() override {};
+class AIBusyState : public State {
+    MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(AIBusyState, "AIBusyState")
+  public:
+    AIBusyState(StateMachine* machine) : State(machine, "AIBusyState") {}
+    StateReturnType onEnter() override {
+        return STATE_CONTINUE;
+    }
+    void onExit(StateExitType status) override {}
+    StateReturnType update() override {
+        return STATE_CONTINUE;
+    }
+    Bool isBusy() const override {
+        return true;
+    }
 
+  protected:
+    // snapshot interface STUBBED.
+    void crc(Xfer* xfer) override {};
+    void xfer(Xfer* xfer) override {
+        XferVersion cv = 1;
+        XferVersion v = cv;
+        xfer->xferVersion(&v, cv);
+    }
+    void loadPostProcess() override {};
 };
 EMPTY_DTOR(AIBusyState)
 
@@ -366,16 +377,16 @@ EMPTY_DTOR(AIBusyState)
 /**
  * Move to the GoalPosition, or GoalObject.
  */
-class AIMoveToState : public AIInternalMoveToState
-{
-	MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(AIMoveToState, "AIMoveToState")
-protected:
-	Bool m_isMoveTo;
-public:
-	AIMoveToState( StateMachine *machine );
-	StateReturnType onEnter() override;
-	void onExit( StateExitType status ) override;
-	StateReturnType update() override;
+class AIMoveToState : public AIInternalMoveToState {
+    MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(AIMoveToState, "AIMoveToState")
+  protected:
+    Bool m_isMoveTo;
+
+  public:
+    AIMoveToState(StateMachine* machine);
+    StateReturnType onEnter() override;
+    void onExit(StateExitType status) override;
+    StateReturnType update() override;
 };
 EMPTY_DTOR(AIMoveToState)
 
@@ -383,17 +394,16 @@ EMPTY_DTOR(AIMoveToState)
 /**
  * Moves out of the way of another object.
  */
-class AIMoveOutOfTheWayState : public AIInternalMoveToState
-{
-	MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(AIMoveOutOfTheWayState, "AIMoveOutOfTheWayState")
-public:
-	AIMoveOutOfTheWayState( StateMachine *machine ) : AIInternalMoveToState( machine, "AIMoveOutOfTheWayState" ) { }
-	StateReturnType onEnter() override;
-	void onExit( StateExitType status ) override;
-	StateReturnType update() override;
-protected:
-	Bool computePath() override;												///< compute the path
+class AIMoveOutOfTheWayState : public AIInternalMoveToState {
+    MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(AIMoveOutOfTheWayState, "AIMoveOutOfTheWayState")
+  public:
+    AIMoveOutOfTheWayState(StateMachine* machine) : AIInternalMoveToState(machine, "AIMoveOutOfTheWayState") {}
+    StateReturnType onEnter() override;
+    void onExit(StateExitType status) override;
+    StateReturnType update() override;
 
+  protected:
+    Bool computePath() override;  ///< compute the path
 };
 EMPTY_DTOR(AIMoveOutOfTheWayState)
 
@@ -401,31 +411,30 @@ EMPTY_DTOR(AIMoveOutOfTheWayState)
 /**
  * Moves toward goal pos to tighen up a formation.
  */
-class AIMoveAndTightenState : public AIInternalMoveToState
-{
-	MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(AIMoveAndTightenState, "AIMoveAndTightenState")
-public:
-	AIMoveAndTightenState( StateMachine *machine ) : AIInternalMoveToState( machine, "AIMoveAndTightenState" )
-	{
-		m_checkForPath = false;
-		m_okToRepathTimes = 0;
-	}
-	AIMoveAndTightenState( StateMachine *machine, const char *name ) : AIInternalMoveToState( machine, name )
-	{
-		m_checkForPath = false;
-		m_okToRepathTimes = 0;
-	}
-	StateReturnType onEnter() override;
-	StateReturnType update() override;
-protected:
-	Bool computePath() override;												///< compute the path
-	Int m_okToRepathTimes;
-	Bool m_checkForPath;
-protected:
-	// snapshot interface
-	void crc( Xfer *xfer ) override;
-	void xfer( Xfer *xfer ) override;
-	void loadPostProcess() override;
+class AIMoveAndTightenState : public AIInternalMoveToState {
+    MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(AIMoveAndTightenState, "AIMoveAndTightenState")
+  public:
+    AIMoveAndTightenState(StateMachine* machine) : AIInternalMoveToState(machine, "AIMoveAndTightenState") {
+        m_checkForPath = false;
+        m_okToRepathTimes = 0;
+    }
+    AIMoveAndTightenState(StateMachine* machine, const char* name) : AIInternalMoveToState(machine, name) {
+        m_checkForPath = false;
+        m_okToRepathTimes = 0;
+    }
+    StateReturnType onEnter() override;
+    StateReturnType update() override;
+
+  protected:
+    Bool computePath() override;  ///< compute the path
+    Int m_okToRepathTimes;
+    Bool m_checkForPath;
+
+  protected:
+    // snapshot interface
+    void crc(Xfer* xfer) override;
+    void xfer(Xfer* xfer) override;
+    void loadPostProcess() override;
 };
 EMPTY_DTOR(AIMoveAndTightenState)
 
@@ -433,17 +442,16 @@ EMPTY_DTOR(AIMoveAndTightenState)
 /**
  * Moves toward goal pos to get away from an enemy.
  */
-class AIMoveAwayFromRepulsorsState : public AIMoveAndTightenState
-{
-	MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(AIMoveAwayFromRepulsorsState, "AIMoveAwayFromRepulsorsState")
-public:
-	AIMoveAwayFromRepulsorsState( StateMachine *machine ) : AIMoveAndTightenState( machine, "AIMoveAwayFromRepulsors" ) { }
-	StateReturnType onEnter() override;
-	StateReturnType update() override;
-	void onExit( StateExitType status ) override;
-protected:
-	Bool computePath() override;												///< compute the path
+class AIMoveAwayFromRepulsorsState : public AIMoveAndTightenState {
+    MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(AIMoveAwayFromRepulsorsState, "AIMoveAwayFromRepulsorsState")
+  public:
+    AIMoveAwayFromRepulsorsState(StateMachine* machine) : AIMoveAndTightenState(machine, "AIMoveAwayFromRepulsors") {}
+    StateReturnType onEnter() override;
+    StateReturnType update() override;
+    void onExit(StateExitType status) override;
 
+  protected:
+    Bool computePath() override;  ///< compute the path
 };
 EMPTY_DTOR(AIMoveAwayFromRepulsorsState)
 
@@ -451,46 +459,45 @@ EMPTY_DTOR(AIMoveAwayFromRepulsorsState)
 /**
  * Compute a valid spot to fire on GoalObject, and move there.
  */
-class AIAttackApproachTargetState : public AIInternalMoveToState
-{
-	MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(AIAttackApproachTargetState, "AIAttackApproachTargetState")
-public:
-	AIAttackApproachTargetState( StateMachine *machine, Bool follow, Bool attackingObject, Bool forceAttacking ) :
-		AIInternalMoveToState( machine, "AIAttackApproachTargetState" ),
-		m_follow(follow),
-		m_isAttackingObject(attackingObject),
-		m_isInitialApproach(true),
-		m_isForceAttacking(forceAttacking)
-	{
-		// we're setting m_isInitialApproach to true in the constructor because we want the first pass
-		// through this state to allow a unit to attack incidental targets (if it is turreted)
-	}
-	Bool isAttack() const override { return TRUE; }
-	StateReturnType onEnter() override;
-	void onExit( StateExitType status ) override;
-	StateReturnType update() override;
-protected:
-	Bool computePath() override;												///< compute the path
+class AIAttackApproachTargetState : public AIInternalMoveToState {
+    MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(AIAttackApproachTargetState, "AIAttackApproachTargetState")
+  public:
+    AIAttackApproachTargetState(StateMachine* machine, Bool follow, Bool attackingObject, Bool forceAttacking) :
+        AIInternalMoveToState(machine, "AIAttackApproachTargetState"), m_follow(follow),
+        m_isAttackingObject(attackingObject), m_isInitialApproach(true), m_isForceAttacking(forceAttacking) {
+        // we're setting m_isInitialApproach to true in the constructor because we want the first pass
+        // through this state to allow a unit to attack incidental targets (if it is turreted)
+    }
+    Bool isAttack() const override {
+        return TRUE;
+    }
+    StateReturnType onEnter() override;
+    void onExit(StateExitType status) override;
+    StateReturnType update() override;
 
-protected:
-	// snapshot interface
-	void crc( Xfer *xfer ) override;
-	void xfer( Xfer *xfer ) override;
-	void loadPostProcess() override;
+  protected:
+    Bool computePath() override;  ///< compute the path
 
-private:
+  protected:
+    // snapshot interface
+    void crc(Xfer* xfer) override;
+    void xfer(Xfer* xfer) override;
+    void loadPostProcess() override;
 
-	enum { MIN_RECOMPUTE_TIME = 10 };
+  private:
+    enum { MIN_RECOMPUTE_TIME = 10 };
 
-	StateReturnType updateInternal();
+    StateReturnType updateInternal();
 
-	Coord3D				m_prevVictimPos;									///< Where we think our victim is
-	UnsignedInt		m_approachTimestamp;							///< When we last computed an approach goal
-	Bool					m_follow;													///< If true, follow object until it dies
-	Bool					m_isAttackingObject;							///< If false, attacking position
-	Bool					m_stopIfInRange;									///< If true, we check and stop as soon we can fire.  Used when we have to path to the object instead of to a firing position.
-	Bool					m_isInitialApproach;							///< If true, we can attack other units along the way. We will check for them every N frames (N specified in AI.ini)
-	Bool					m_isForceAttacking;
+    Coord3D m_prevVictimPos;  ///< Where we think our victim is
+    UnsignedInt m_approachTimestamp;  ///< When we last computed an approach goal
+    Bool m_follow;  ///< If true, follow object until it dies
+    Bool m_isAttackingObject;  ///< If false, attacking position
+    Bool
+        m_stopIfInRange;  ///< If true, we check and stop as soon we can fire.  Used when we have to path to the object instead of to a firing position.
+    Bool
+        m_isInitialApproach;  ///< If true, we can attack other units along the way. We will check for them every N frames (N specified in AI.ini)
+    Bool m_isForceAttacking;
 };
 EMPTY_DTOR(AIAttackApproachTargetState)
 
@@ -498,48 +505,46 @@ EMPTY_DTOR(AIAttackApproachTargetState)
 /**
  * Chases a moving GoalObject.  If goal is not object, or not moving, or attacker lacks turret, exits with success.
  */
-class AIAttackPursueTargetState : public AIInternalMoveToState
-{
-	MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(AIAttackPursueTargetState, "AIAttackPursueTargetState")
-public:
-	AIAttackPursueTargetState( StateMachine *machine, Bool follow, Bool attackingObject, Bool forceAttacking ) :
-		AIInternalMoveToState( machine, "AIAttackPursueTargetState" ),
-		m_follow(follow),
-		m_isAttackingObject(attackingObject),
-		m_isInitialApproach(true),
-		m_isForceAttacking(forceAttacking),
-		m_approachTimestamp(0),
-		m_stopIfInRange(false)
-	{
-		// we're setting m_isInitialApproach to true in the constructor because we want the first pass
-		// through this state to allow a unit to attack incidental targets (if it is turreted)
-	}
-	Bool isAttack() const override { return TRUE; }
-	StateReturnType onEnter() override;
-	void onExit( StateExitType status ) override;
-	StateReturnType update() override;
-protected:
-	Bool computePath() override;												///< compute the path
+class AIAttackPursueTargetState : public AIInternalMoveToState {
+    MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(AIAttackPursueTargetState, "AIAttackPursueTargetState")
+  public:
+    AIAttackPursueTargetState(StateMachine* machine, Bool follow, Bool attackingObject, Bool forceAttacking) :
+        AIInternalMoveToState(machine, "AIAttackPursueTargetState"), m_follow(follow),
+        m_isAttackingObject(attackingObject), m_isInitialApproach(true), m_isForceAttacking(forceAttacking),
+        m_approachTimestamp(0), m_stopIfInRange(false) {
+        // we're setting m_isInitialApproach to true in the constructor because we want the first pass
+        // through this state to allow a unit to attack incidental targets (if it is turreted)
+    }
+    Bool isAttack() const override {
+        return TRUE;
+    }
+    StateReturnType onEnter() override;
+    void onExit(StateExitType status) override;
+    StateReturnType update() override;
 
-protected:
-	// snapshot interface
-	void crc( Xfer *xfer ) override;
-	void xfer( Xfer *xfer ) override;
-	void loadPostProcess() override;
+  protected:
+    Bool computePath() override;  ///< compute the path
 
-private:
+  protected:
+    // snapshot interface
+    void crc(Xfer* xfer) override;
+    void xfer(Xfer* xfer) override;
+    void loadPostProcess() override;
 
-	enum { MIN_RECOMPUTE_TIME = 10 };
+  private:
+    enum { MIN_RECOMPUTE_TIME = 10 };
 
-	StateReturnType updateInternal();
+    StateReturnType updateInternal();
 
-	Coord3D				m_prevVictimPos;									///< Where we think our victim is
-	UnsignedInt		m_approachTimestamp;							///< When we last computed an approach goal
-	Bool					m_follow;													///< If true, follow object until it dies
-	Bool					m_isAttackingObject;							///< If false, attacking position
-	Bool					m_stopIfInRange;									///< If true, we check and stop as soon we can fire.  Used when we have to path to the object instead of to a firing position.
-	Bool					m_isInitialApproach;							///< If true, we can attack other units along the way. We will check for them every N frames (N specified in AI.ini)
-	Bool					m_isForceAttacking;
+    Coord3D m_prevVictimPos;  ///< Where we think our victim is
+    UnsignedInt m_approachTimestamp;  ///< When we last computed an approach goal
+    Bool m_follow;  ///< If true, follow object until it dies
+    Bool m_isAttackingObject;  ///< If false, attacking position
+    Bool
+        m_stopIfInRange;  ///< If true, we check and stop as soon we can fire.  Used when we have to path to the object instead of to a firing position.
+    Bool
+        m_isInitialApproach;  ///< If true, we can attack other units along the way. We will check for them every N frames (N specified in AI.ini)
+    Bool m_isForceAttacking;
 };
 EMPTY_DTOR(AIAttackPursueTargetState)
 
@@ -547,29 +552,28 @@ EMPTY_DTOR(AIAttackPursueTargetState)
 /**
  * Pick up an upgrade crate after a kill.
  */
-class AIPickUpCrateState : public AIInternalMoveToState
-{
-	MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(AIPickUpCrateState, "AIPickUpCrateState")
-public:
-	AIPickUpCrateState( StateMachine *machine ) :
-		AIInternalMoveToState( machine, "AIAttackPickUpCrateState" )
-	{
-		// we're setting m_isInitialApproach to true in the constructor because we want the first pass
-		// through this state to allow a unit to attack incidental targets (if it is turreted)
-	}
-	StateReturnType onEnter() override;
-	void onExit( StateExitType status ) override;
-	StateReturnType update() override;
-protected:
-	Bool computePath() override;												///< compute the path
+class AIPickUpCrateState : public AIInternalMoveToState {
+    MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(AIPickUpCrateState, "AIPickUpCrateState")
+  public:
+    AIPickUpCrateState(StateMachine* machine) : AIInternalMoveToState(machine, "AIAttackPickUpCrateState") {
+        // we're setting m_isInitialApproach to true in the constructor because we want the first pass
+        // through this state to allow a unit to attack incidental targets (if it is turreted)
+    }
+    StateReturnType onEnter() override;
+    void onExit(StateExitType status) override;
+    StateReturnType update() override;
 
-private:
-	Int			m_delayCounter;
-protected:
-	// snapshot interface
-	void crc( Xfer *xfer ) override;
-	void xfer( Xfer *xfer ) override;
-	void loadPostProcess() override;
+  protected:
+    Bool computePath() override;  ///< compute the path
+
+  private:
+    Int m_delayCounter;
+
+  protected:
+    // snapshot interface
+    void crc(Xfer* xfer) override;
+    void xfer(Xfer* xfer) override;
+    void loadPostProcess() override;
 };
 EMPTY_DTOR(AIPickUpCrateState)
 
@@ -577,82 +581,82 @@ EMPTY_DTOR(AIPickUpCrateState)
 /**
  * Execute an Attack-Move
  */
- class AIAttackMoveToState : public AIMoveToState
-{
-	MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(AIAttackMoveToState, "AIAttackMoveToState")
-public:
-	AIAttackMoveToState( StateMachine *machine );
-	//virtual ~AIAttackMoveToState();
+class AIAttackMoveToState : public AIMoveToState {
+    MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(AIAttackMoveToState, "AIAttackMoveToState")
+  public:
+    AIAttackMoveToState(StateMachine* machine);
+    //virtual ~AIAttackMoveToState();
 
-	Bool isAttack() const override { return m_attackMoveMachine ? m_attackMoveMachine->isInAttackState() : FALSE; }
-	StateReturnType onEnter() override;
-	void onExit( StateExitType status ) override;
-	StateReturnType update() override;
+    Bool isAttack() const override {
+        return m_attackMoveMachine ? m_attackMoveMachine->isInAttackState() : FALSE;
+    }
+    StateReturnType onEnter() override;
+    void onExit(StateExitType status) override;
+    StateReturnType update() override;
 #ifdef STATE_MACHINE_DEBUG
-	AsciiString getName() const override;
+    AsciiString getName() const override;
 #endif
 
-protected:
-	enum {ATTACK_RETRY_COUNT=5};
-	enum {ATTACK_CLOSE_ENOUGH_CELLS=8};
-	CommandSourceType	m_commandSrc;		// Original command source.  We switch to CMD_FROM_AI when auto-acquiring.
-	StateMachine *m_attackMoveMachine;
-	UnsignedInt		m_frameToSleepUntil;
-	Int						m_retryCount;
-protected:
-	// snapshot interface
-	void crc( Xfer *xfer ) override;
-	void xfer( Xfer *xfer ) override;
-	void loadPostProcess() override;
+  protected:
+    enum { ATTACK_RETRY_COUNT = 5 };
+    enum { ATTACK_CLOSE_ENOUGH_CELLS = 8 };
+    CommandSourceType m_commandSrc;  // Original command source.  We switch to CMD_FROM_AI when auto-acquiring.
+    StateMachine* m_attackMoveMachine;
+    UnsignedInt m_frameToSleepUntil;
+    Int m_retryCount;
+
+  protected:
+    // snapshot interface
+    void crc(Xfer* xfer) override;
+    void xfer(Xfer* xfer) override;
+    void loadPostProcess() override;
 };
 
 //-----------------------------------------------------------------------------------------------------------
 /**
  * Follow a waypoint path
  */
-class AIFollowWaypointPathState : public AIInternalMoveToState
-{
-	MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(AIFollowWaypointPathState, "AIFollowWaypointPathState")
-public:
-	AIFollowWaypointPathState( StateMachine *machine, Bool asGroup ) : m_isFollowWaypointPathState(true),
-		m_moveAsGroup(asGroup), AIInternalMoveToState( machine, "AIFollowWaypointPathState" )
-	{
-		m_angle = 0.0f;
-	}
-	AIFollowWaypointPathState( StateMachine *machine, Bool asGroup, Bool isFollow) :
-		m_isFollowWaypointPathState(isFollow), m_moveAsGroup(asGroup), AIInternalMoveToState( machine,
-																"AIFollowWaypointPathState" )
-	{
-		m_angle = 0.0f;
-	}
-	StateReturnType onEnter() override;
-	void onExit( StateExitType status ) override;
-	StateReturnType update() override;
+class AIFollowWaypointPathState : public AIInternalMoveToState {
+    MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(AIFollowWaypointPathState, "AIFollowWaypointPathState")
+  public:
+    AIFollowWaypointPathState(StateMachine* machine, Bool asGroup) :
+        m_isFollowWaypointPathState(true), m_moveAsGroup(asGroup),
+        AIInternalMoveToState(machine, "AIFollowWaypointPathState") {
+        m_angle = 0.0f;
+    }
+    AIFollowWaypointPathState(StateMachine* machine, Bool asGroup, Bool isFollow) :
+        m_isFollowWaypointPathState(isFollow), m_moveAsGroup(asGroup),
+        AIInternalMoveToState(machine, "AIFollowWaypointPathState") {
+        m_angle = 0.0f;
+    }
+    StateReturnType onEnter() override;
+    void onExit(StateExitType status) override;
+    StateReturnType update() override;
 
-protected:
-	// snapshot interface
-	void crc( Xfer *xfer ) override;
-	void xfer( Xfer *xfer ) override;
-	void loadPostProcess() override;
+  protected:
+    // snapshot interface
+    void crc(Xfer* xfer) override;
+    void xfer(Xfer* xfer) override;
+    void loadPostProcess() override;
 
-protected:
-	Coord2D m_groupOffset;
-	Real		m_angle;
-	Int  m_framesSleeping;
-	const Waypoint *m_currentWaypoint;
-	const Waypoint *m_priorWaypoint;
-	Bool m_appendGoalPosition;
+  protected:
+    Coord2D m_groupOffset;
+    Real m_angle;
+    Int m_framesSleeping;
+    const Waypoint* m_currentWaypoint;
+    const Waypoint* m_priorWaypoint;
+    Bool m_appendGoalPosition;
 
-	const Bool m_moveAsGroup;
-	// this is necessary because we derive from FollowWaypointPathState, but we do not want to incur the
-	// expense of checking RTTI to determine whether we are actually a FollowWaypointPathState or not
-	const Bool m_isFollowWaypointPathState;	// derived classes should set this false.
+    const Bool m_moveAsGroup;
+    // this is necessary because we derive from FollowWaypointPathState, but we do not want to incur the
+    // expense of checking RTTI to determine whether we are actually a FollowWaypointPathState or not
+    const Bool m_isFollowWaypointPathState;  // derived classes should set this false.
 
-protected:
-	void computeGoal(Bool useGroupOffsets);
-	Real calcExtraPathDistance();
-	const Waypoint *getNextWaypoint();
-	Bool hasNextWaypoint();
+  protected:
+    void computeGoal(Bool useGroupOffsets);
+    Real calcExtraPathDistance();
+    const Waypoint* getNextWaypoint();
+    Bool hasNextWaypoint();
 };
 EMPTY_DTOR(AIFollowWaypointPathState)
 
@@ -660,26 +664,25 @@ EMPTY_DTOR(AIFollowWaypointPathState)
 /**
  * Follow a waypoint path exactly
  */
-class AIFollowWaypointPathExactState : public AIInternalMoveToState
-{
-	MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(AIFollowWaypointPathExactState, "AIFollowWaypointPathExactState")
-public:
-	AIFollowWaypointPathExactState( StateMachine *machine, Bool asGroup ) : m_moveAsGroup(asGroup),
-		m_lastWaypoint(nullptr),
-		AIInternalMoveToState( machine, "AIFollowWaypointPathExactState" ) { }
-	StateReturnType onEnter() override;
-	void onExit( StateExitType status ) override;
-	StateReturnType update() override;
+class AIFollowWaypointPathExactState : public AIInternalMoveToState {
+    MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(AIFollowWaypointPathExactState, "AIFollowWaypointPathExactState")
+  public:
+    AIFollowWaypointPathExactState(StateMachine* machine, Bool asGroup) :
+        m_moveAsGroup(asGroup), m_lastWaypoint(nullptr),
+        AIInternalMoveToState(machine, "AIFollowWaypointPathExactState") {}
+    StateReturnType onEnter() override;
+    void onExit(StateExitType status) override;
+    StateReturnType update() override;
 
-protected:
-	// snapshot interface
-	void crc( Xfer *xfer ) override;
-	void xfer( Xfer *xfer ) override;
-	void loadPostProcess() override;
+  protected:
+    // snapshot interface
+    void crc(Xfer* xfer) override;
+    void xfer(Xfer* xfer) override;
+    void loadPostProcess() override;
 
-protected:
-	const Waypoint *m_lastWaypoint;
-	const Bool m_moveAsGroup;
+  protected:
+    const Waypoint* m_lastWaypoint;
+    const Bool m_moveAsGroup;
 };
 EMPTY_DTOR(AIFollowWaypointPathExactState)
 
@@ -687,61 +690,61 @@ EMPTY_DTOR(AIFollowWaypointPathExactState)
 /**
  * Follow a waypoint path, attacking targets encountered along the way
  */
-class AIAttackFollowWaypointPathState : public AIFollowWaypointPathState
-{
-	MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(AIAttackFollowWaypointPathState, "AIAttackFollowWaypointPathState")
-public:
-	AIAttackFollowWaypointPathState( StateMachine *machine, Bool asGroup );
-	//virtual ~AIAttackFollowWaypointPathState();
+class AIAttackFollowWaypointPathState : public AIFollowWaypointPathState {
+    MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(AIAttackFollowWaypointPathState, "AIAttackFollowWaypointPathState")
+  public:
+    AIAttackFollowWaypointPathState(StateMachine* machine, Bool asGroup);
+    //virtual ~AIAttackFollowWaypointPathState();
 
-	Bool isAttack() const override { return m_attackFollowMachine ? m_attackFollowMachine->isInAttackState() : FALSE; }
+    Bool isAttack() const override {
+        return m_attackFollowMachine ? m_attackFollowMachine->isInAttackState() : FALSE;
+    }
 
-	StateReturnType onEnter() override;
-	void onExit( StateExitType status ) override;
-	StateReturnType update() override;
+    StateReturnType onEnter() override;
+    void onExit(StateExitType status) override;
+    StateReturnType update() override;
 #ifdef STATE_MACHINE_DEBUG
-	AsciiString getName() const override;
+    AsciiString getName() const override;
 #endif
 
-protected:
-	// We can (and want to) use the attack-move-to logic for when to attack and when to do a normal attack.
-	StateMachine *m_attackFollowMachine;
-protected:
-	// snapshot interface
-	void crc( Xfer *xfer ) override;
-	void xfer( Xfer *xfer ) override;
-	void loadPostProcess() override;
+  protected:
+    // We can (and want to) use the attack-move-to logic for when to attack and when to do a normal attack.
+    StateMachine* m_attackFollowMachine;
+
+  protected:
+    // snapshot interface
+    void crc(Xfer* xfer) override;
+    void xfer(Xfer* xfer) override;
+    void loadPostProcess() override;
 };
 
 //-----------------------------------------------------------------------------------------------------------
 /**
  * Wanders around following a waypoint path.
  */
-class AIWanderState : public AIFollowWaypointPathState
-{
-	MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(AIWanderState, "AIWanderState")
-public:
-	AIWanderState( StateMachine *machine ) : AIFollowWaypointPathState( machine, false )
-	{
+class AIWanderState : public AIFollowWaypointPathState {
+    MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(AIWanderState, "AIWanderState")
+  public:
+    AIWanderState(StateMachine* machine) : AIFollowWaypointPathState(machine, false) {
 #ifdef STATE_MACHINE_DEBUG
-		setName("AIWanderState");
+        setName("AIWanderState");
 #endif
-		m_timer = 0;
-		m_waitFrames = 0;
-	}
-	StateReturnType onEnter() override;
-	void onExit( StateExitType status ) override;
-	StateReturnType update() override;
+        m_timer = 0;
+        m_waitFrames = 0;
+    }
+    StateReturnType onEnter() override;
+    void onExit(StateExitType status) override;
+    StateReturnType update() override;
 
-protected:
-	// snapshot interface
-	void crc( Xfer *xfer ) override;
-	void xfer( Xfer *xfer ) override;
-	void loadPostProcess() override;
+  protected:
+    // snapshot interface
+    void crc(Xfer* xfer) override;
+    void xfer(Xfer* xfer) override;
+    void loadPostProcess() override;
 
-protected:
-	Int		m_waitFrames;
-	Int		m_timer;
+  protected:
+    Int m_waitFrames;
+    Int m_timer;
 };
 EMPTY_DTOR(AIWanderState)
 
@@ -749,31 +752,29 @@ EMPTY_DTOR(AIWanderState)
 /**
  * Wanders around a point.
  */
-class AIWanderInPlaceState : public AIInternalMoveToState
-{
-	MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(AIWanderInPlaceState, "AIWanderInPlaceState")
-public:
-	AIWanderInPlaceState( StateMachine *machine ) : AIInternalMoveToState( machine, "AIWanderInPlaceState" )
-	{
-		m_origin.zero();
-		m_waitFrames = 0;
-		m_timer = 0;
-	}
-	StateReturnType onEnter() override;
-	void onExit( StateExitType status ) override;
-	StateReturnType update() override;
+class AIWanderInPlaceState : public AIInternalMoveToState {
+    MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(AIWanderInPlaceState, "AIWanderInPlaceState")
+  public:
+    AIWanderInPlaceState(StateMachine* machine) : AIInternalMoveToState(machine, "AIWanderInPlaceState") {
+        m_origin.zero();
+        m_waitFrames = 0;
+        m_timer = 0;
+    }
+    StateReturnType onEnter() override;
+    void onExit(StateExitType status) override;
+    StateReturnType update() override;
 
-protected:
-	// snapshot interface
-	void crc( Xfer *xfer ) override;
-	void xfer( Xfer *xfer ) override;
-	void loadPostProcess() override;
+  protected:
+    // snapshot interface
+    void crc(Xfer* xfer) override;
+    void xfer(Xfer* xfer) override;
+    void loadPostProcess() override;
 
-protected:
-	void computeWanderGoal();
-	Coord3D m_origin;									///< The point we're wandering around.
-	Int		m_waitFrames;
-	Int		m_timer;
+  protected:
+    void computeWanderGoal();
+    Coord3D m_origin;  ///< The point we're wandering around.
+    Int m_waitFrames;
+    Int m_timer;
 };
 EMPTY_DTOR(AIWanderInPlaceState)
 
@@ -781,67 +782,66 @@ EMPTY_DTOR(AIWanderInPlaceState)
 /**
  * Runs around screaming following a waypoint path.
  */
-class AIPanicState : public AIFollowWaypointPathState
-{
-	MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(AIPanicState, "AIPanicState")
-public:
-	AIPanicState( StateMachine *machine ) : AIFollowWaypointPathState( machine, false)
-	{
+class AIPanicState : public AIFollowWaypointPathState {
+    MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(AIPanicState, "AIPanicState")
+  public:
+    AIPanicState(StateMachine* machine) : AIFollowWaypointPathState(machine, false) {
 #ifdef STATE_MACHINE_DEBUG
-		setName("AIPanicState");
+        setName("AIPanicState");
 #endif
-	}
-	StateReturnType onEnter() override;
-	StateReturnType update() override;
-	void onExit( StateExitType status ) override;
-protected:
-	// snapshot interface
-	void crc( Xfer *xfer ) override;
-	void xfer( Xfer *xfer ) override;
-	void loadPostProcess() override;
+    }
+    StateReturnType onEnter() override;
+    StateReturnType update() override;
+    void onExit(StateExitType status) override;
 
-protected:
-	Int		m_waitFrames;
-	Int		m_timer;
+  protected:
+    // snapshot interface
+    void crc(Xfer* xfer) override;
+    void xfer(Xfer* xfer) override;
+    void loadPostProcess() override;
+
+  protected:
+    Int m_waitFrames;
+    Int m_timer;
 };
 EMPTY_DTOR(AIPanicState)
-
 
 //-----------------------------------------------------------------------------------------------------------
 /**
  * Follow simple list of points.
  */
-class AIFollowPathState : public AIInternalMoveToState
-{
-	MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(AIFollowPathState, "AIFollowPathState")
-public:
-	AIFollowPathState( StateMachine *machine, AsciiString name = "AIFollowPathState" ) :
-		m_adjustFinal(true),
-		m_adjustFinalOverride(false),
-		m_index(0),
-		m_retryCount(10),
-		AIInternalMoveToState( machine, name ) { }
-	StateReturnType onEnter() override;
-	void onExit( StateExitType status ) override;
-	StateReturnType update() override;
+class AIFollowPathState : public AIInternalMoveToState {
+    MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(AIFollowPathState, "AIFollowPathState")
+  public:
+    AIFollowPathState(StateMachine* machine, AsciiString name = "AIFollowPathState") :
+        m_adjustFinal(true), m_adjustFinalOverride(false), m_index(0), m_retryCount(10),
+        AIInternalMoveToState(machine, name) {}
+    StateReturnType onEnter() override;
+    void onExit(StateExitType status) override;
+    StateReturnType update() override;
 
-protected:
+  protected:
+    Int getCurPathIndex() const {
+        return m_index;
+    }
+    void setAdjustFinalDestination(Bool b) {
+        m_adjustFinal = b;
+    }
+    void setAdjustFinalDestinationEvenIfNotDoingGroundMovement(Bool b) {
+        m_adjustFinalOverride = b;
+    }
 
-	Int getCurPathIndex() const { return m_index; }
-	void setAdjustFinalDestination(Bool b) { m_adjustFinal = b; }
-	void setAdjustFinalDestinationEvenIfNotDoingGroundMovement(Bool b) { m_adjustFinalOverride = b; }
+  protected:
+    // snapshot interface
+    void crc(Xfer* xfer) override;
+    void xfer(Xfer* xfer) override;
+    void loadPostProcess() override;
 
-protected:
-	// snapshot interface
-	void crc( Xfer *xfer ) override;
-	void xfer( Xfer *xfer ) override;
-	void loadPostProcess() override;
-
-private:
-	Int m_index;																		///< current path index
-	Bool m_adjustFinal;
-	Bool m_adjustFinalOverride;
-	Int m_retryCount;
+  private:
+    Int m_index;  ///< current path index
+    Bool m_adjustFinal;
+    Bool m_adjustFinalOverride;
+    Int m_retryCount;
 };
 EMPTY_DTOR(AIFollowPathState)
 
@@ -849,25 +849,24 @@ EMPTY_DTOR(AIFollowPathState)
 /**
  * Move to and unload transport.
  */
-class AIMoveAndEvacuateState : public AIInternalMoveToState
-{
-	MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(AIMoveAndEvacuateState, "AIMoveAndEvacuateState")
-public:
-	AIMoveAndEvacuateState( StateMachine *machine ) : AIInternalMoveToState( machine, "AIMoveAndEvacuateState" )
-	{
-		m_origin.zero();
-	}
-	StateReturnType onEnter() override;
-	void onExit( StateExitType status ) override;
-	StateReturnType update() override;
-protected:
-	// snapshot interface
-	void crc( Xfer *xfer ) override;
-	void xfer( Xfer *xfer ) override;
-	void loadPostProcess() override;
+class AIMoveAndEvacuateState : public AIInternalMoveToState {
+    MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(AIMoveAndEvacuateState, "AIMoveAndEvacuateState")
+  public:
+    AIMoveAndEvacuateState(StateMachine* machine) : AIInternalMoveToState(machine, "AIMoveAndEvacuateState") {
+        m_origin.zero();
+    }
+    StateReturnType onEnter() override;
+    void onExit(StateExitType status) override;
+    StateReturnType update() override;
 
-private:
-	Coord3D m_origin;													///< current position - set as goal on exit in case we follow with MoveToAndDelete.
+  protected:
+    // snapshot interface
+    void crc(Xfer* xfer) override;
+    void xfer(Xfer* xfer) override;
+    void loadPostProcess() override;
+
+  private:
+    Coord3D m_origin;  ///< current position - set as goal on exit in case we follow with MoveToAndDelete.
 };
 EMPTY_DTOR(AIMoveAndEvacuateState)
 
@@ -875,462 +874,482 @@ EMPTY_DTOR(AIMoveAndEvacuateState)
 /**
  * Move to and delete self.  Used for removing reinforcement transports.
  */
-class AIMoveAndDeleteState : public AIInternalMoveToState
-{
-	MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(AIMoveAndDeleteState, "AIMoveAndDeleteState")
-public:
-	AIMoveAndDeleteState( StateMachine *machine ) : AIInternalMoveToState( machine, "AIMoveAndDeleteState" )
-	{
-		m_appendGoalPosition = FALSE;
-	}
-	StateReturnType onEnter() override;
-	void onExit( StateExitType status ) override;
-	StateReturnType update() override;
-protected:
-	// snapshot interface
-	void crc( Xfer *xfer ) override;
-	void xfer( Xfer *xfer ) override;
-	void loadPostProcess() override;
+class AIMoveAndDeleteState : public AIInternalMoveToState {
+    MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(AIMoveAndDeleteState, "AIMoveAndDeleteState")
+  public:
+    AIMoveAndDeleteState(StateMachine* machine) : AIInternalMoveToState(machine, "AIMoveAndDeleteState") {
+        m_appendGoalPosition = FALSE;
+    }
+    StateReturnType onEnter() override;
+    void onExit(StateExitType status) override;
+    StateReturnType update() override;
 
-protected:
-	Bool m_appendGoalPosition;
+  protected:
+    // snapshot interface
+    void crc(Xfer* xfer) override;
+    void xfer(Xfer* xfer) override;
+    void loadPostProcess() override;
+
+  protected:
+    Bool m_appendGoalPosition;
 };
 EMPTY_DTOR(AIMoveAndDeleteState)
 
 //-----------------------------------------------------------------------------------------------------------
-class AIAttackAimAtTargetState : public State
-{
-	MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(AIAttackAimAtTargetState, "AIAttackAimAtTargetState")
-public:
-	AIAttackAimAtTargetState( StateMachine *machine, Bool attackingObject, Bool forceAttacking ) :
-		State( machine, "AIAttackAimAtTargetState" ),
-		m_isAttackingObject(attackingObject),
-		m_canTurnInPlace(false),
-		m_isForceAttacking(forceAttacking),
-		m_setLocomotor(false)
-	{
-	}
-	Bool isAttack() const override { return TRUE; }
-	StateReturnType onEnter() override;
-	void onExit( StateExitType status ) override;
-	StateReturnType update() override;
-protected:
-	// snapshot interface
-	void crc( Xfer *xfer ) override;
-	void xfer( Xfer *xfer ) override;
-	void loadPostProcess() override;
-private:
-	const Bool m_isAttackingObject;
-	Bool m_canTurnInPlace;
-	Bool m_setLocomotor;
-	Bool m_isForceAttacking;
+class AIAttackAimAtTargetState : public State {
+    MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(AIAttackAimAtTargetState, "AIAttackAimAtTargetState")
+  public:
+    AIAttackAimAtTargetState(StateMachine* machine, Bool attackingObject, Bool forceAttacking) :
+        State(machine, "AIAttackAimAtTargetState"), m_isAttackingObject(attackingObject), m_canTurnInPlace(false),
+        m_isForceAttacking(forceAttacking), m_setLocomotor(false) {}
+    Bool isAttack() const override {
+        return TRUE;
+    }
+    StateReturnType onEnter() override;
+    void onExit(StateExitType status) override;
+    StateReturnType update() override;
+
+  protected:
+    // snapshot interface
+    void crc(Xfer* xfer) override;
+    void xfer(Xfer* xfer) override;
+    void loadPostProcess() override;
+
+  private:
+    const Bool m_isAttackingObject;
+    Bool m_canTurnInPlace;
+    Bool m_setLocomotor;
+    Bool m_isForceAttacking;
 };
 EMPTY_DTOR(AIAttackAimAtTargetState)
 
 //-----------------------------------------------------------------------------------------------------------
-class AIWaitState : public State
-{
-	MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(AIWaitState, "AIWaitState")
-public:
-	AIWaitState( StateMachine *machine ) : State( machine,"AIWaitState" ) { }
-	StateReturnType update() override;
-protected:
-	// snapshot interface STUBBED.
-	void crc( Xfer *xfer ) override {};
-	void xfer( Xfer *xfer ) override {XferVersion cv = 1;	XferVersion v = cv; xfer->xferVersion( &v, cv );}
-	void loadPostProcess() override {};
+class AIWaitState : public State {
+    MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(AIWaitState, "AIWaitState")
+  public:
+    AIWaitState(StateMachine* machine) : State(machine, "AIWaitState") {}
+    StateReturnType update() override;
+
+  protected:
+    // snapshot interface STUBBED.
+    void crc(Xfer* xfer) override {};
+    void xfer(Xfer* xfer) override {
+        XferVersion cv = 1;
+        XferVersion v = cv;
+        xfer->xferVersion(&v, cv);
+    }
+    void loadPostProcess() override {};
 };
 EMPTY_DTOR(AIWaitState)
 
 //-----------------------------------------------------------------------------------------------------------
-class NotifyWeaponFiredInterface	// an ABC
+class NotifyWeaponFiredInterface  // an ABC
 {
-public:
-	virtual void notifyFired() = 0;
-	virtual void notifyNewVictimChosen(Object* victim) = 0;
-	virtual Bool isWeaponSlotOkToFire(WeaponSlotType wslot) const = 0;
-	virtual Bool isAttackingObject() const = 0;
-	virtual const Coord3D* getOriginalVictimPos() const = 0;
+  public:
+    virtual void notifyFired() = 0;
+    virtual void notifyNewVictimChosen(Object* victim) = 0;
+    virtual Bool isWeaponSlotOkToFire(WeaponSlotType wslot) const = 0;
+    virtual Bool isAttackingObject() const = 0;
+    virtual const Coord3D* getOriginalVictimPos() const = 0;
 };
 
 //-----------------------------------------------------------------------------------------------------------
-class AIAttackFireWeaponState : public State
-{
-	MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(AIAttackFireWeaponState, "AIAttackFireWeaponState")
-public:
-	AIAttackFireWeaponState( StateMachine *machine, NotifyWeaponFiredInterface* att ) :
-		State( machine, "AIAttackFireWeaponState" ),
-		m_att(att)
-	{
-	}
-	Bool isAttack() const override { return TRUE; }
-	StateReturnType update() override;
-	void onExit( StateExitType status ) override;
-	StateReturnType onEnter() override;
-protected:
-	// snapshot interface STUBBED.
-	void crc( Xfer *xfer ) override {};
-	void xfer( Xfer *xfer ) override {XferVersion cv = 1;	XferVersion v = cv; xfer->xferVersion( &v, cv );}
-	void loadPostProcess() override {};
-private:
-	NotifyWeaponFiredInterface *const m_att;		// this is NOT owned by us and should not be freed
+class AIAttackFireWeaponState : public State {
+    MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(AIAttackFireWeaponState, "AIAttackFireWeaponState")
+  public:
+    AIAttackFireWeaponState(StateMachine* machine, NotifyWeaponFiredInterface* att) :
+        State(machine, "AIAttackFireWeaponState"), m_att(att) {}
+    Bool isAttack() const override {
+        return TRUE;
+    }
+    StateReturnType update() override;
+    void onExit(StateExitType status) override;
+    StateReturnType onEnter() override;
+
+  protected:
+    // snapshot interface STUBBED.
+    void crc(Xfer* xfer) override {};
+    void xfer(Xfer* xfer) override {
+        XferVersion cv = 1;
+        XferVersion v = cv;
+        xfer->xferVersion(&v, cv);
+    }
+    void loadPostProcess() override {};
+
+  private:
+    NotifyWeaponFiredInterface* const m_att;  // this is NOT owned by us and should not be freed
 };
 EMPTY_DTOR(AIAttackFireWeaponState)
 
 //-----------------------------------------------------------------------------------------------------------
-class AttackExitConditionsInterface
-{
-public:
-	virtual Bool shouldExit(const StateMachine* machine) const = 0;
+class AttackExitConditionsInterface {
+  public:
+    virtual Bool shouldExit(const StateMachine* machine) const = 0;
 };
 
 //-----------------------------------------------------------------------------------------------------------
-class AIAttackState : public State, public NotifyWeaponFiredInterface
-{
-	MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(AIAttackState, "AIAttackState")
-public:
+class AIAttackState : public State, public NotifyWeaponFiredInterface {
+    MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(AIAttackState, "AIAttackState")
+  public:
+    AIAttackState(StateMachine* machine,
+                  Bool follow,
+                  Bool attackingObject,
+                  Bool forceAttacking,
+                  AttackExitConditionsInterface* attackParameters);
+    //~AIAttackState();
 
-	AIAttackState( StateMachine *machine, Bool follow, Bool attackingObject, Bool forceAttacking, AttackExitConditionsInterface* attackParameters);
-	//~AIAttackState();
+    Bool isAttack() const override {
+        return TRUE;
+    }
+    StateReturnType onEnter() override;
+    void onExit(StateExitType status) override;
+    StateReturnType update() override;
 
-	Bool isAttack() const override { return TRUE; }
-	StateReturnType onEnter() override;
-	void onExit( StateExitType status ) override;
-	StateReturnType update() override;
-
-	void notifyFired() override { /* nothing */ }
-	void notifyNewVictimChosen(Object* victim) override;
-	const Coord3D* getOriginalVictimPos() const override { return &m_originalVictimPos; }
-	Bool isWeaponSlotOkToFire(WeaponSlotType wslot) const override { return true; }
-	Bool isAttackingObject() const override { return m_isAttackingObject; }
-	virtual Bool isForceAttacking() const { return m_isForceAttacking; }
+    void notifyFired() override { /* nothing */ }
+    void notifyNewVictimChosen(Object* victim) override;
+    const Coord3D* getOriginalVictimPos() const override {
+        return &m_originalVictimPos;
+    }
+    Bool isWeaponSlotOkToFire(WeaponSlotType wslot) const override {
+        return true;
+    }
+    Bool isAttackingObject() const override {
+        return m_isAttackingObject;
+    }
+    virtual Bool isForceAttacking() const {
+        return m_isForceAttacking;
+    }
 #ifdef STATE_MACHINE_DEBUG
-	AsciiString getName() const override;
+    AsciiString getName() const override;
 #endif
 
-protected:
-	// snapshot interface
-	void crc( Xfer *xfer ) override;
-	void xfer( Xfer *xfer ) override;
-	void loadPostProcess() override;
+  protected:
+    // snapshot interface
+    void crc(Xfer* xfer) override;
+    void xfer(Xfer* xfer) override;
+    void loadPostProcess() override;
 
-private:
+  private:
+    Bool chooseWeapon();
 
-	Bool chooseWeapon();
-
-	AttackStateMachine*							m_attackMachine;						///< state sub-machine for attack behavior
-	AttackExitConditionsInterface*	m_attackParameters;					///< these are not owned by this, and will not be deleted on destruction
-	Team*														m_victimTeam;								///< recorded onEnter because if it changes during attack , it may no longer be a valid target.
-	Coord3D													m_originalVictimPos;				///< position of first obj/pos attacked... used for ContinueAttackRange.
-	const Weapon*						m_lockedWeaponOnEnter;
-	const Bool							m_follow;
-	const Bool							m_isAttackingObject;								// if false, attacking position
-	const Bool							m_isForceAttacking;
+    AttackStateMachine* m_attackMachine;  ///< state sub-machine for attack behavior
+    AttackExitConditionsInterface*
+        m_attackParameters;  ///< these are not owned by this, and will not be deleted on destruction
+    Team* m_victimTeam;  ///< recorded onEnter because if it changes during attack , it may no longer be a valid target.
+    Coord3D m_originalVictimPos;  ///< position of first obj/pos attacked... used for ContinueAttackRange.
+    const Weapon* m_lockedWeaponOnEnter;
+    const Bool m_follow;
+    const Bool m_isAttackingObject;  // if false, attacking position
+    const Bool m_isForceAttacking;
 };
 
 //-----------------------------------------------------------------------------------------------------------
-class AIAttackSquadState : public State
-{
-	MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(AIAttackSquadState, "AIAttackSquadState")
-public:
-	AIAttackSquadState( StateMachine *machine, AttackExitConditionsInterface *attackParameters = nullptr) :
-			State( machine , "AIAttackSquadState") {	}
-	//~AIAttackSquadState();
+class AIAttackSquadState : public State {
+    MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(AIAttackSquadState, "AIAttackSquadState")
+  public:
+    AIAttackSquadState(StateMachine* machine, AttackExitConditionsInterface* attackParameters = nullptr) :
+        State(machine, "AIAttackSquadState") {}
+    //~AIAttackSquadState();
 
-	Bool isAttack() const override { return m_attackSquadMachine ? m_attackSquadMachine->isInAttackState() : FALSE; }
-	StateReturnType onEnter() override;
-	void onExit( StateExitType status ) override;
-	StateReturnType update() override;
-	Object *chooseVictim();
+    Bool isAttack() const override {
+        return m_attackSquadMachine ? m_attackSquadMachine->isInAttackState() : FALSE;
+    }
+    StateReturnType onEnter() override;
+    void onExit(StateExitType status) override;
+    StateReturnType update() override;
+    Object* chooseVictim();
 #ifdef STATE_MACHINE_DEBUG
-	AsciiString getName() const override;
+    AsciiString getName() const override;
 #endif
 
+  protected:
+    // snapshot interface
+    void crc(Xfer* xfer) override;
+    void xfer(Xfer* xfer) override;
+    void loadPostProcess() override;
 
-protected:
-	// snapshot interface
-	void crc( Xfer *xfer ) override;
-	void xfer( Xfer *xfer ) override;
-	void loadPostProcess() override;
-
-private:
-	StateMachine *m_attackSquadMachine;						///< state sub-machine for attack behavior
+  private:
+    StateMachine* m_attackSquadMachine;  ///< state sub-machine for attack behavior
 };
 
 //-----------------------------------------------------------------------------------------------------------
-class AIDeadState : public State
-{
-	MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(AIDeadState, "AIDeadState")
-public:
-	AIDeadState( StateMachine *machine ) : State( machine, "AIDeadState" ) { }
-	StateReturnType onEnter() override;
-	StateReturnType update() override;
-	void onExit( StateExitType status ) override;
-protected:
-	// snapshot interface STUBBED.
-	void crc( Xfer *xfer ) override {};
-	void xfer( Xfer *xfer ) override {XferVersion cv = 1;	XferVersion v = cv; xfer->xferVersion( &v, cv );}
-	void loadPostProcess() override {};
+class AIDeadState : public State {
+    MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(AIDeadState, "AIDeadState")
+  public:
+    AIDeadState(StateMachine* machine) : State(machine, "AIDeadState") {}
+    StateReturnType onEnter() override;
+    StateReturnType update() override;
+    void onExit(StateExitType status) override;
+
+  protected:
+    // snapshot interface STUBBED.
+    void crc(Xfer* xfer) override {};
+    void xfer(Xfer* xfer) override {
+        XferVersion cv = 1;
+        XferVersion v = cv;
+        xfer->xferVersion(&v, cv);
+    }
+    void loadPostProcess() override {};
 };
 EMPTY_DTOR(AIDeadState)
 
 //-----------------------------------------------------------------------------------------------------------
-class AIDockState : public State
-{
-	MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(AIDockState, "AIDockState")
-public:
-	AIDockState( StateMachine *machine ) : State( machine, "AIDockState" ), m_dockMachine(nullptr), m_usingPrecisionMovement(FALSE) { }
-	//~AIDockState();
-	Bool isAttack() const override { return m_dockMachine ? m_dockMachine->isInAttackState() : FALSE; }
-	StateReturnType onEnter() override;
-	void onExit( StateExitType status ) override;
-	StateReturnType update() override;
+class AIDockState : public State {
+    MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(AIDockState, "AIDockState")
+  public:
+    AIDockState(StateMachine* machine) :
+        State(machine, "AIDockState"), m_dockMachine(nullptr), m_usingPrecisionMovement(FALSE) {}
+    //~AIDockState();
+    Bool isAttack() const override {
+        return m_dockMachine ? m_dockMachine->isInAttackState() : FALSE;
+    }
+    StateReturnType onEnter() override;
+    void onExit(StateExitType status) override;
+    StateReturnType update() override;
 #ifdef STATE_MACHINE_DEBUG
-	AsciiString getName() const override;
+    AsciiString getName() const override;
 #endif
 
-protected:
-	// snapshot interface
-	void crc( Xfer *xfer ) override;
-	void xfer( Xfer *xfer ) override;
-	void loadPostProcess() override;
+  protected:
+    // snapshot interface
+    void crc(Xfer* xfer) override;
+    void xfer(Xfer* xfer) override;
+    void loadPostProcess() override;
 
-private:
-	StateMachine *m_dockMachine;				///< state sub-machine for docking behavior
-	Bool m_usingPrecisionMovement;			///< keep a record of precision movement so we can restore the right state on exit
+  private:
+    StateMachine* m_dockMachine;  ///< state sub-machine for docking behavior
+    Bool m_usingPrecisionMovement;  ///< keep a record of precision movement so we can restore the right state on exit
 };
 //-----------------------------------------------------------------------------------------------------------
 /**
  * Move close to GoalObject and enter it.
  */
-class AIEnterState : public AIInternalMoveToState
-{
-	MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(AIEnterState, "AIEnterState")
-protected:
-	ObjectID m_entryToClear;
-protected:
-	// snapshot interface
-	void crc( Xfer *xfer ) override;
-	void xfer( Xfer *xfer ) override;
-	void loadPostProcess() override;
-public:
-	AIEnterState( StateMachine *machine ) : AIInternalMoveToState( machine, "AIEnterState" ) { }
-	StateReturnType onEnter() override;
-	StateReturnType update() override;
-	void onExit( StateExitType status ) override;
+class AIEnterState : public AIInternalMoveToState {
+    MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(AIEnterState, "AIEnterState")
+  protected:
+    ObjectID m_entryToClear;
+
+  protected:
+    // snapshot interface
+    void crc(Xfer* xfer) override;
+    void xfer(Xfer* xfer) override;
+    void loadPostProcess() override;
+
+  public:
+    AIEnterState(StateMachine* machine) : AIInternalMoveToState(machine, "AIEnterState") {}
+    StateReturnType onEnter() override;
+    StateReturnType update() override;
+    void onExit(StateExitType status) override;
 };
 EMPTY_DTOR(AIEnterState)
 
 //-----------------------------------------------------------------------------------------------------------
-class AIExitState : public State
-{
-	MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(AIExitState, "AIExitState")
-protected:
-	ObjectID m_entryToClear;
-protected:
-	// snapshot interface
-	void crc( Xfer *xfer ) override;
-	void xfer( Xfer *xfer ) override;
-	void loadPostProcess() override;
-public:
-	AIExitState( StateMachine *machine ) : State( machine, "AIExitState" ) { }
-	StateReturnType onEnter() override;
-	StateReturnType update() override;
-	void onExit( StateExitType status ) override;
+class AIExitState : public State {
+    MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(AIExitState, "AIExitState")
+  protected:
+    ObjectID m_entryToClear;
+
+  protected:
+    // snapshot interface
+    void crc(Xfer* xfer) override;
+    void xfer(Xfer* xfer) override;
+    void loadPostProcess() override;
+
+  public:
+    AIExitState(StateMachine* machine) : State(machine, "AIExitState") {}
+    StateReturnType onEnter() override;
+    StateReturnType update() override;
+    void onExit(StateExitType status) override;
 };
 EMPTY_DTOR(AIExitState)
 
 //-----------------------------------------------------------------------------------------------------------
-class AIExitInstantlyState : public State
-{
-	MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(AIExitInstantlyState, "AIExitInstantlyState")
-protected:
-	ObjectID m_entryToClear;
-protected:
-	// snapshot interface
-	void crc( Xfer *xfer ) override;
-	void xfer( Xfer *xfer ) override;
-	void loadPostProcess() override;
-public:
-	AIExitInstantlyState( StateMachine *machine ) : State( machine, "AIExitInstantlyState" ) { }
-	StateReturnType onEnter() override;
-	StateReturnType update() override;
-	void onExit( StateExitType status ) override;
+class AIExitInstantlyState : public State {
+    MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(AIExitInstantlyState, "AIExitInstantlyState")
+  protected:
+    ObjectID m_entryToClear;
+
+  protected:
+    // snapshot interface
+    void crc(Xfer* xfer) override;
+    void xfer(Xfer* xfer) override;
+    void loadPostProcess() override;
+
+  public:
+    AIExitInstantlyState(StateMachine* machine) : State(machine, "AIExitInstantlyState") {}
+    StateReturnType onEnter() override;
+    StateReturnType update() override;
+    void onExit(StateExitType status) override;
 };
 EMPTY_DTOR(AIExitInstantlyState)
-
 
 //-----------------------------------------------------------------------------------------------------------
 /**
  * Guard location
  */
-class AIGuardState : public State
-{
-	MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(AIGuardState, "AIGuardState")
-public:
-	AIGuardState( StateMachine *machine ) : State( machine, "AIGuardState" ), m_guardMachine(nullptr)
-	{
-		m_guardMachine = nullptr;
-	}
-	//~AIGuardState();
-	Bool isAttack() const override;
-	Bool isGuardIdle() const override;
-	StateReturnType onEnter() override;
-	void onExit( StateExitType status ) override;
-	StateReturnType update() override;
+class AIGuardState : public State {
+    MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(AIGuardState, "AIGuardState")
+  public:
+    AIGuardState(StateMachine* machine) : State(machine, "AIGuardState"), m_guardMachine(nullptr) {
+        m_guardMachine = nullptr;
+    }
+    //~AIGuardState();
+    Bool isAttack() const override;
+    Bool isGuardIdle() const override;
+    StateReturnType onEnter() override;
+    void onExit(StateExitType status) override;
+    StateReturnType update() override;
 #ifdef STATE_MACHINE_DEBUG
-	AsciiString getName() const override;
+    AsciiString getName() const override;
 #endif
-protected:
-	// snapshot interface
-	void crc( Xfer *xfer ) override;
-	void xfer( Xfer *xfer ) override;
-	void loadPostProcess() override;
+  protected:
+    // snapshot interface
+    void crc(Xfer* xfer) override;
+    void xfer(Xfer* xfer) override;
+    void loadPostProcess() override;
 
-private:
-	AIGuardMachine *m_guardMachine;					///< state sub-machine for guard behavior
+  private:
+    AIGuardMachine* m_guardMachine;  ///< state sub-machine for guard behavior
 };
 
 //-----------------------------------------------------------------------------------------------------------
 /**
  * Guard retaliate against object (hybrid attack / guard)
  */
-class AIGuardRetaliateState : public State
-{
-	MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(AIGuardRetaliateState, "AIGuardRetaliateState")
-public:
-	AIGuardRetaliateState( StateMachine *machine ) : State( machine, "AIGuardRetaliateState" ), m_guardRetaliateMachine(nullptr) {}
-	//~AIGuardRetaliateState();
-	Bool isAttack() const override;
-	StateReturnType onEnter() override;
-	void onExit( StateExitType status ) override;
-	StateReturnType update() override;
+class AIGuardRetaliateState : public State {
+    MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(AIGuardRetaliateState, "AIGuardRetaliateState")
+  public:
+    AIGuardRetaliateState(StateMachine* machine) :
+        State(machine, "AIGuardRetaliateState"), m_guardRetaliateMachine(nullptr) {}
+    //~AIGuardRetaliateState();
+    Bool isAttack() const override;
+    StateReturnType onEnter() override;
+    void onExit(StateExitType status) override;
+    StateReturnType update() override;
 #ifdef STATE_MACHINE_DEBUG
-	AsciiString getName() const override;
+    AsciiString getName() const override;
 #endif
-protected:
-	// snapshot interface
-	void crc( Xfer *xfer ) override;
-	void xfer( Xfer *xfer ) override;
-	void loadPostProcess() override;
+  protected:
+    // snapshot interface
+    void crc(Xfer* xfer) override;
+    void xfer(Xfer* xfer) override;
+    void loadPostProcess() override;
 
-private:
-	AIGuardRetaliateMachine *m_guardRetaliateMachine;					///< state sub-machine for retaliate behavior
+  private:
+    AIGuardRetaliateMachine* m_guardRetaliateMachine;  ///< state sub-machine for retaliate behavior
 };
 
 //-----------------------------------------------------------------------------------------------------------
 /**
  * Guard from inside a tunnel network.
  */
-class AITunnelNetworkGuardState : public State
-{
-	MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(AITunnelNetworkGuardState, "AITunnelNetworkGuardState")
-public:
-	AITunnelNetworkGuardState( StateMachine *machine ) : State( machine, "AITunnelNetworkGuardState" ), m_guardMachine(nullptr)
-	{
-		m_guardMachine = nullptr;
-	}
-	//~AIGuardState();
-	Bool isAttack() const override;
-	StateReturnType onEnter() override;
-	void onExit( StateExitType status ) override;
-	StateReturnType update() override;
+class AITunnelNetworkGuardState : public State {
+    MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(AITunnelNetworkGuardState, "AITunnelNetworkGuardState")
+  public:
+    AITunnelNetworkGuardState(StateMachine* machine) :
+        State(machine, "AITunnelNetworkGuardState"), m_guardMachine(nullptr) {
+        m_guardMachine = nullptr;
+    }
+    //~AIGuardState();
+    Bool isAttack() const override;
+    StateReturnType onEnter() override;
+    void onExit(StateExitType status) override;
+    StateReturnType update() override;
 #ifdef STATE_MACHINE_DEBUG
-	AsciiString getName() const override;
+    AsciiString getName() const override;
 #endif
-protected:
-	// snapshot interface
-	void crc( Xfer *xfer ) override;
-	void xfer( Xfer *xfer ) override;
-	void loadPostProcess() override;
+  protected:
+    // snapshot interface
+    void crc(Xfer* xfer) override;
+    void xfer(Xfer* xfer) override;
+    void loadPostProcess() override;
 
-private:
-	AITNGuardMachine *m_guardMachine;					///< state sub-machine for guard behavior
+  private:
+    AITNGuardMachine* m_guardMachine;  ///< state sub-machine for guard behavior
 };
 
 //-----------------------------------------------------------------------------------------------------------
 /**
  * Seek and destroy behavior
  */
-class AIHuntState : public State
-{
-	MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(AIHuntState, "AIHuntState")
-public:
-	AIHuntState( StateMachine *machine ) : State( machine, "AIHuntState" ), m_huntMachine(nullptr)
-	{
-		m_nextEnemyScanTime = 0;
-	}
-	//~AIHuntState();
-	Bool isAttack() const override;
-	StateReturnType onEnter() override;
-	void onExit( StateExitType status ) override;
-	StateReturnType update() override;
+class AIHuntState : public State {
+    MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(AIHuntState, "AIHuntState")
+  public:
+    AIHuntState(StateMachine* machine) : State(machine, "AIHuntState"), m_huntMachine(nullptr) {
+        m_nextEnemyScanTime = 0;
+    }
+    //~AIHuntState();
+    Bool isAttack() const override;
+    StateReturnType onEnter() override;
+    void onExit(StateExitType status) override;
+    StateReturnType update() override;
 #ifdef STATE_MACHINE_DEBUG
-	AsciiString getName() const override;
+    AsciiString getName() const override;
 #endif
 
-protected:
-	// snapshot interface
-	void crc( Xfer *xfer ) override;
-	void xfer( Xfer *xfer ) override;
-	void loadPostProcess() override;
+  protected:
+    // snapshot interface
+    void crc(Xfer* xfer) override;
+    void xfer(Xfer* xfer) override;
+    void loadPostProcess() override;
 
-private:
-	StateMachine* m_huntMachine;					///< state sub-machine for hunt behavior
-	UnsignedInt m_nextEnemyScanTime;			///< time of last enemy scan
-	enum { ENEMY_SCAN_RATE = LOGICFRAMES_PER_SECOND };
+  private:
+    StateMachine* m_huntMachine;  ///< state sub-machine for hunt behavior
+    UnsignedInt m_nextEnemyScanTime;  ///< time of last enemy scan
+    enum { ENEMY_SCAN_RATE = LOGICFRAMES_PER_SECOND };
 };
 
 //-----------------------------------------------------------------------------------------------------------
 /**
  * Seek and destroy in area
  */
-class AIAttackAreaState : public State
-{
-	MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(AIAttackAreaState, "AIAttackAreaState")
-public:
-	AIAttackAreaState( StateMachine *machine ) : State( machine, "AIAttackAreaState" ), m_attackMachine(nullptr),
-		m_nextEnemyScanTime(0) { }
-	//~AIAttackAreaState();
-	Bool isAttack() const override { return m_attackMachine ? m_attackMachine->isInAttackState() : FALSE; }
-	StateReturnType onEnter() override;
-	void onExit( StateExitType status ) override;
-	StateReturnType update() override;
+class AIAttackAreaState : public State {
+    MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(AIAttackAreaState, "AIAttackAreaState")
+  public:
+    AIAttackAreaState(StateMachine* machine) :
+        State(machine, "AIAttackAreaState"), m_attackMachine(nullptr), m_nextEnemyScanTime(0) {}
+    //~AIAttackAreaState();
+    Bool isAttack() const override {
+        return m_attackMachine ? m_attackMachine->isInAttackState() : FALSE;
+    }
+    StateReturnType onEnter() override;
+    void onExit(StateExitType status) override;
+    StateReturnType update() override;
 #ifdef STATE_MACHINE_DEBUG
-	AsciiString getName() const override;
+    AsciiString getName() const override;
 #endif
 
-protected:
-	// snapshot interface
-	void crc( Xfer *xfer ) override;
-	void xfer( Xfer *xfer ) override;
-	void loadPostProcess() override;
+  protected:
+    // snapshot interface
+    void crc(Xfer* xfer) override;
+    void xfer(Xfer* xfer) override;
+    void loadPostProcess() override;
 
-private:
-	StateMachine *m_attackMachine;					///< state sub-machine for attack behavior
-	UnsignedInt m_nextEnemyScanTime;			///< time of last enemy scan
-	enum { ENEMY_SCAN_RATE = LOGICFRAMES_PER_SECOND };
+  private:
+    StateMachine* m_attackMachine;  ///< state sub-machine for attack behavior
+    UnsignedInt m_nextEnemyScanTime;  ///< time of last enemy scan
+    enum { ENEMY_SCAN_RATE = LOGICFRAMES_PER_SECOND };
 };
 
 //-----------------------------------------------------------------------------------------------------------
 // Faces a position or an object (depending on goal)
 //-----------------------------------------------------------------------------------------------------------
-class AIFaceState : public State
-{
-	MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(AIFaceState, "AIFaceState")
-public:
-	AIFaceState( StateMachine *machine, Bool obj ) : State( machine, "AIFaceState" ), m_canTurnInPlace(false), m_obj(obj) { }
-	StateReturnType onEnter() override;
-	void onExit( StateExitType status ) override;
-	StateReturnType update() override;
-protected:
-	// snapshot interface .
-	void crc( Xfer *xfer ) override;
-	void xfer( Xfer *xfer ) override;
-	void loadPostProcess() override;
+class AIFaceState : public State {
+    MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(AIFaceState, "AIFaceState")
+  public:
+    AIFaceState(StateMachine* machine, Bool obj) : State(machine, "AIFaceState"), m_canTurnInPlace(false), m_obj(obj) {}
+    StateReturnType onEnter() override;
+    void onExit(StateExitType status) override;
+    StateReturnType update() override;
 
-protected:
-	const Bool m_obj;
-	Bool m_canTurnInPlace;
+  protected:
+    // snapshot interface .
+    void crc(Xfer* xfer) override;
+    void xfer(Xfer* xfer) override;
+    void loadPostProcess() override;
+
+  protected:
+    const Bool m_obj;
+    Bool m_canTurnInPlace;
 };
 EMPTY_DTOR(AIFaceState)

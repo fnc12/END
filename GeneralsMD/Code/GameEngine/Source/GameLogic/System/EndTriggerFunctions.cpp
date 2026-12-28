@@ -751,8 +751,7 @@ EndTriggerFunctions::freeSpotAt(const Coord3D& candidate, const Object& createdO
     SimpleObjectIterator* nearbyObjects =
         ThePartitionManager->iterateObjectsInRange(&groundSpot, spacing, FROM_CENTER_2D);
     MemoryPoolObjectHolder nearbyObjectsHolder(nearbyObjects);
-    for (Object* nearbyObject = nearbyObjects->first(); nearbyObject != nullptr;
-         nearbyObject = nearbyObjects->next()) {
+    for (Object* nearbyObject = nearbyObjects->first(); nearbyObject != nullptr; nearbyObject = nearbyObjects->next()) {
         if (nearbyObject != &createdObject) {
             return std::nullopt;
         }

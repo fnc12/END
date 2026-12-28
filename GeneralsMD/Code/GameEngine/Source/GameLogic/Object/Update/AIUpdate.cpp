@@ -3460,12 +3460,12 @@ void AIUpdateInterface::privateAttackFollowWaypointPath(const Waypoint* way,
                                                         Int maxShotsToFire,
                                                         Bool asTeam,
                                                         CommandSourceType cmdSource) {
-    this->startAttackFollowWaypointPath(
-        way,
-        maxShotsToFire,
-        asTeam ? AI_ATTACKFOLLOW_WAYPOINT_PATH_AS_TEAM : AI_ATTACKFOLLOW_WAYPOINT_PATH_AS_INDIVIDUALS,
-        false,
-        cmdSource);
+    this->startAttackFollowWaypointPath(way,
+                                        maxShotsToFire,
+                                        asTeam ? AI_ATTACKFOLLOW_WAYPOINT_PATH_AS_TEAM
+                                               : AI_ATTACKFOLLOW_WAYPOINT_PATH_AS_INDIVIDUALS,
+                                        false,
+                                        cmdSource);
 }
 
 //----------------------------------------------------------------------------------------
@@ -3477,7 +3477,11 @@ void AIUpdateInterface::privateAttackFollowWaypointPathAsGroup(const Waypoint* w
                                                                CommandSourceType cmdSource) {
     // EA's attack-follow as individuals (no team waypoint), its offsets from the group's centre (AIStateMachine's
     // goalKeepsGroupOffsets).
-    this->startAttackFollowWaypointPath(way, maxShotsToFire, AI_ATTACKFOLLOW_WAYPOINT_PATH_AS_INDIVIDUALS, true, cmdSource);
+    this->startAttackFollowWaypointPath(way,
+                                        maxShotsToFire,
+                                        AI_ATTACKFOLLOW_WAYPOINT_PATH_AS_INDIVIDUALS,
+                                        true,
+                                        cmdSource);
 }
 
 //----------------------------------------------------------------------------------------
