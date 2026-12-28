@@ -81,6 +81,9 @@ class EndTriggerFunctions : public etg::EngineFunctions {
                                  std::span<const std::int32_t> keys,
                                  std::int32_t value) override;
 
+    // Whether GameLogic::findObjectByID still finds the object (a DESTROYED one until the end of its frame).
+    bool hasObject(std::int32_t objectId) override;
+
     // The ids of the table's entries the engine must implement and does not ("" when there are none).
     const std::string& missingImplementations() const;
 
