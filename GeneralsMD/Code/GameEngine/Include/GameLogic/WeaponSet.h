@@ -134,6 +134,9 @@ class WeaponTemplateSet {
     const ThingTemplate* friend_getThingTemplate() const {
         return m_thingTemplate;
     }  // only for WeaponSet::xfer
+    // The template this set belongs to, for a copy of another template's sets (ThingTemplate::copyFrom): a save names
+    // it (WeaponSet::xfer) and a load looks the set up in it.
+    void friend_setThingTemplate(const ThingTemplate& thingTemplate);
     const WeaponSetFlags& friend_getWeaponSetFlags() const {
         return m_types;
     }  // only for WeaponSet::xfer
@@ -173,7 +176,7 @@ class WeaponTemplateSet {
 };
 
 //-------------------------------------------------------------------------------------------------
-using WeaponTemplateSetVector = std::vector<WeaponTemplateSet>;  // END @refactor fnc12 07/12/2026 using, not typedef
+using WeaponTemplateSetVector = std::vector<WeaponTemplateSet>;
 
 //-------------------------------------------------------------------------------------------------
 enum WeaponChoiceCriteria CPP_11( : Int){
@@ -211,7 +214,7 @@ class WeaponSet : public Snapshot {
     Bool m_hasDamageWeapon;
 
     Bool isAnyWithinTargetPitch(const Object* source, const Object* victim) const;
-    // END @feature fnc12 07/12/2026 A ground target: Weapon::isWithinTargetPitch(const Object&, const Coord3D&).
+    // A ground target: Weapon::isWithinTargetPitch(const Object&, const Coord3D&).
     Bool isAnyWithinTargetPitch(const Object& source, const Coord3D& position) const;
 
   protected:

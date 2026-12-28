@@ -1410,18 +1410,26 @@ void ThingTemplate::copyFrom(const ThingTemplate* that) {
         return;
     }
 
-    ThingTemplate* next = this->m_nextThingTemplate;
-    UnsignedShort id = this->m_templateID;
+    ThingTemplate* nextThingTemplate = this->m_nextThingTemplate;
+    UnsignedShort templateID = this->m_templateID;
     AsciiString name = this->m_nameString;
     Overridable* const nextOverride = this->friend_getNextOverride();
     const Bool isOverride = this->isOverride();
 
     *this = *that;
 
-    this->m_nextThingTemplate = next;
-    this->m_templateID = id;
+    this->m_nextThingTemplate = nextThingTemplate;
+    this->m_templateID = templateID;
     this->m_nameString = name;
     this->restoreOverrideState(nextOverride, isOverride);
+    // The weapon sets copied are this template's own now. A save names the template of an object's weapon set and a
+    // load looks the set up in that template, so a reskinned object's set named the template it was copied from (a
+    // GLAVehicleTechnicalChassisTwo's named GLAVehicleTechnicalChassisOne): after a load the object held the other
+    // template's set, and when a flag of its weapon set changed (a veterancy level) the object took its own set again
+    // with new weapons, full clips and no reload left, where the game without the load kept its weapons.
+    for (WeaponTemplateSet& weaponTemplateSet: this->m_weaponTemplateSets) {
+        weaponTemplateSet.friend_setThingTemplate(*this);
+    }
 }
 
 //-------------------------------------------------------------------------------------------------
