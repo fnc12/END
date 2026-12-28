@@ -329,8 +329,9 @@ TEST_CASE("ProcessMapper", "[save]") {
         CHECK(restoredProcess == process);
         CHECK(restoredProcess.variableValues.at(variableIndex(program, "Pause")) == cell);
     }
-    SECTION("a suspended run is saved as a suspended_run record: its trigger's name, its wait's line path, its frame and "
-            "its responses by name; it comes back exactly, in its order") {
+    SECTION(
+        "a suspended run is saved as a suspended_run record: its trigger's name, its wait's line path, its frame and "
+        "its responses by name; it comes back exactly, in its order") {
         const Program program = compiledSet(waitingSet(false));
         const std::string hash = ProgramWriter().hash(program);
         const std::uint32_t dies = triggerIndex(program, "Dies");
@@ -393,7 +394,8 @@ TEST_CASE("ProcessMapper", "[restore]") {
     SECTION("into a program of other instruction places, a suspended run resumes after the wait at its line path") {
         const Program program = compiledSet(waitingSet(true));
         const std::uint32_t dies = triggerIndex(program, "Dies");
-        REQUIRE(afterWait(program, dies, "actions/2/then/0") != afterWait(savingProgram, savingDies, "actions/2/then/0"));
+        REQUIRE(afterWait(program, dies, "actions/2/then/0") !=
+                afterWait(savingProgram, savingDies, "actions/2/then/0"));
         const RestoredProcess restoredProcess =
             restoredWithNewGameValues(program, ProgramWriter().hash(program), savedProcess);
         const std::vector<SuspendedRun> expectedRuns{
@@ -418,9 +420,9 @@ TEST_CASE("ProcessMapper", "[restore]") {
 }
 
 TEST_CASE("SavedProcessRecords", "[savedProcess]") {
-    const SavedRecord process{"process",
-                              {SavedField{"program_hash", SavedValue{std::string("hash")}},
-                               SavedField{"map_initialized", SavedValue{true}}}};
+    const SavedRecord process{
+        "process",
+        {SavedField{"program_hash", SavedValue{std::string("hash")}}, SavedField{"map_initialized", SavedValue{true}}}};
     SECTION("a suspended_run record without its responses gets the responses of no event") {
         const std::vector<SavedRecord> savedRecords{
             process,

@@ -279,7 +279,9 @@ namespace etg {
             return this->runtimeError(RuntimeErrorKind::outOfRange, seconds, 0);
         }
         if (this->process.suspendedRuns.size() >= maximumSuspendedRuns) {
-            return this->runtimeError(RuntimeErrorKind::tooManyWaits, static_cast<std::int32_t>(maximumSuspendedRuns), 0);
+            return this->runtimeError(RuntimeErrorKind::tooManyWaits,
+                                      static_cast<std::int32_t>(maximumSuspendedRuns),
+                                      0);
         }
         if (!this->triggerIndex) {
             throw std::logic_error("a wait outside a trigger's actions");

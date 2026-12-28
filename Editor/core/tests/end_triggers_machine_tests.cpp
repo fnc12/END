@@ -1503,7 +1503,8 @@ TEST_CASE("Compiler", "[compile]") {
             CHECK(program.instructionSources.at(next.sourceIndex).linePath != suspendPaths.back());
         }
         CHECK(suspendPaths == std::vector<std::string>{"actions/0", "actions/2/then/0"});
-        const auto* first = std::get_if<LoadInteger>(&program.instructions.at(program.programTriggers.at(0).actionsEntry).operation);
+        const auto* first =
+            std::get_if<LoadInteger>(&program.instructions.at(program.programTriggers.at(0).actionsEntry).operation);
         REQUIRE(first);
         CHECK(first->value == 131072);  // the integer literal 2 read as 2.0
         CHECK(callsOf(program, "wait") == 0);  // no call: the virtual machine suspends the run itself
@@ -1844,9 +1845,10 @@ TEST_CASE("VirtualMachine", "[runPass]") {
         RunningSet runningSet(fixedSet("    wait(Pause - Pause)\n"));
         const std::optional<RuntimeError> error = runningSet.run(0);
         REQUIRE(error);
-        CHECK(RuntimeErrorPrinter().describe(runningSet.program, *error) ==
-              "Trigger \"T\" failed: value out of range in actions/0 (wait(Pause - Pause): seconds = 0.0, allowed above "
-              "0)");
+        CHECK(
+            RuntimeErrorPrinter().describe(runningSet.program, *error) ==
+            "Trigger \"T\" failed: value out of range in actions/0 (wait(Pause - Pause): seconds = 0.0, allowed above "
+            "0)");
     }
     SECTION("runs due in one frame resume in the order they were suspended, after map.init and the periodic triggers") {
         RunningSet runningSet(R"(etg 2

@@ -359,13 +359,13 @@ namespace etg {
         "range\" (a constant one is an error in the editor and at the load).";
 
     inline constexpr std::string_view waitHelp =
-        "Waits that many seconds of game time, then the trigger goes on with its next action (Warcraft III's \"Wait\"). "
-        "The seconds are a decimal number: wait(1.5), wait(2), wait(Pause). The game counts 30 logic frames a second, "
-        "so a wait lasts the seconds times 30 frames, rounded up: wait(0.05) is 2 frames, never less than 1. 0 seconds "
-        "or less stops the trigger with \"value out of range\". The waiting run resumes in the trigger pass of its "
-        "frame, after the Map initialization and periodic triggers, in the order the runs began to wait; meanwhile the "
-        "trigger can run again (several runs may wait at once), and turning it off stops only its new runs. The event's "
-        "answers stay the event's: event.object() and the other objects give no object when they are gone from the "
-        "game by then. A run started inside another run's action waits on its own: the other run goes on at once. "
-        "Saved and loaded with the game.";
+        "Waits that many seconds of game time, then the trigger goes on with its next action (Warcraft III's "
+        "\"Wait\"). The seconds are a decimal number: wait(1.5), wait(2), wait(Pause). The game counts 30 logic "
+        "frames a second, so a wait lasts the seconds times 30 frames, rounded up: wait(0.05) is 2 frames, never "
+        "less than 1. 0 seconds or less stops the trigger with \"value out of range\". The waiting run resumes in "
+        "the trigger pass of its frame, after the Map initialization and periodic triggers, in the order the runs "
+        "began to wait; meanwhile the trigger can run again (several runs may wait at once), and turning it off "
+        "stops only its new runs. The event's answers stay the event's: event.object() and the other objects give "
+        "no object when they are gone from the game by then. A run started inside another run's action waits on "
+        "its own: the other run goes on at once. Saved and loaded with the game.";
 }
