@@ -30,8 +30,8 @@
 
 namespace end_editor::client {
 
-    // The Slots section of the Map Properties dialog: the map's slot rules (map_slot_rules), its victory rule
-    // (map_rules) and what is wrong with them (map_slot_rules_check). The core decides everything (map.slots.*,
+    // The Slots section of the Map Properties dialog: the map's slot rules (map_slot_rules), its victory and general's
+    // powers rules (map_rules) and what is wrong with them (map_slot_rules_check). The core decides everything (map.slots.*,
     // map.rules.set; one undo step each); Save refuses rules the game cannot play (the same as the other clients'
     // Slots section).
     class MapSlotRulesSection : public Gtk::Box {

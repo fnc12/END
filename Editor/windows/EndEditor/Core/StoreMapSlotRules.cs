@@ -25,10 +25,12 @@ public sealed partial class StoreReader
     {
         var result = new MapSlotRulesData();
         Rows("SELECT position, controller, controller_locked, factions, faction_hidden, difficulty, difficulty_locked, " +
-             "start_positions, teams, starting_objects FROM map_slot_rules ORDER BY position",
+             "start_positions, teams, starting_objects, starting_money FROM map_slot_rules ORDER BY position",
              r => result.Slots.Add(new MapSlotRule(r.GetInt64(0), Text(r, 1), r.GetInt32(2) != 0, Text(r, 3), r.GetInt32(4) != 0,
-                                                   Text(r, 5), r.GetInt32(6) != 0, Text(r, 7), Text(r, 8), Text(r, 9))));
+                                                   Text(r, 5), r.GetInt32(6) != 0, Text(r, 7), Text(r, 8), Text(r, 9),
+                                                   Text(r, 10))));
         Rows("SELECT value FROM map_rules WHERE key = 'victory'", r => result.Victory = Text(r, 0));
+        Rows("SELECT value FROM map_rules WHERE key = 'general_powers'", r => result.GeneralPowers = Text(r, 0));
         Rows("SELECT problem FROM map_slot_rules_check WHERE id = 1", r => result.Problem = Text(r, 0));
         return result;
     }

@@ -66,7 +66,10 @@ public sealed class MapSlotRuleRow : StackPanel
             .Tip("Start positions it may take: 1;2, empty any, none: no start position");
         var teams = Ui.CommitField(slot.Teams, value => Set("teams", value), prefix + ".teams", 60)
             .Tip("Teams it may join: 1;2, empty any");
+        var startingMoney = Ui.CommitField(slot.StartingMoney, value => Set("starting_money", value),
+                                           prefix + ".startingMoney", 70)
+            .Tip("The money the slot's player starts with, a number from 0; empty: the lobby's Starting Cash");
         Children.Add(Ui.Row(new Border { Width = 96 }, factions, factionHidden, Ui.Text("Starts "), startPositions,
-                            Ui.Text("  Teams "), teams));
+                            Ui.Text("  Teams "), teams, Ui.Text("  Money "), startingMoney));
     }
 }

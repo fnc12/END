@@ -93,6 +93,21 @@ namespace end_editor::client {
         if (const auto* term = this->editorModel.editorTerm("victory")) {
             this->header.append(*Gtk::make_managed<HelpMark>(term->title, term->help));
         }
+        auto* generalPowersTitle = Gtk::make_managed<Gtk::Label>("General's powers");
+        generalPowersTitle->set_margin_start(24);
+        generalPowersTitle->add_css_class("dim-label");
+        this->header.append(*generalPowersTitle);
+        auto* generalPowers = Gtk::make_managed<ChoiceDropDown>(
+            std::vector<std::pair<std::string, std::string>>{{"On", "on"}, {"Off", "off"}},
+            slotRules.generalPowers,
+            [this](std::string_view value) {
+                this->editorModel.send(CommandText("map.rules.set").argument("general_powers").argument(value).text());
+            });
+        generalPowers->set_name("properties.generalPowers");
+        this->header.append(*generalPowers);
+        if (const auto* term = this->editorModel.editorTerm("general_powers")) {
+            this->header.append(*Gtk::make_managed<HelpMark>(term->title, term->help));
+        }
         while (auto* child = this->slots.get_first_child()) {
             this->slots.remove(*child);
         }

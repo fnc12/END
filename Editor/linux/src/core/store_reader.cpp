@@ -453,6 +453,9 @@ namespace end_editor::client {
         if (auto mapRuleRow = this->storage.get_pointer<end_map::MapRuleRow>(std::string("victory"))) {
             mapSlotRulesData.victory = std::move(mapRuleRow->value);
         }
+        if (auto mapRuleRow = this->storage.get_pointer<end_map::MapRuleRow>(std::string("general_powers"))) {
+            mapSlotRulesData.generalPowers = std::move(mapRuleRow->value);
+        }
         if (auto mapSlotRulesCheckRow = this->storage.get_pointer<MapSlotRulesCheckRow>(1)) {
             mapSlotRulesData.problem = std::move(mapSlotRulesCheckRow->problem);
         }

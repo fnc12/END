@@ -6,7 +6,8 @@
 // clicked, changed and deleted with its Delete button; the sheet closed and Edit > Undo and Redo of
 // the delete; the map
 // saved as an END map and opened again with its name and strings; the name removed (the list shows
-// the file name). What the sheet shows is compared with the store after each step; "SHOT <name>"
+// the file name); two slots in its Slots section with a starting money typed in each, the general's powers
+// off. What the sheet shows is compared with the store after each step; "SHOT <name>"
 // writes <name>.png of the window and the sheet next to the out file. The exit code is the number of
 // failed checks. The map is opened and saved through the model (the map list and the save panels
 // have their own checks in --ui-check).
@@ -190,6 +191,25 @@ enum MapPropertiesCheck {
             await wait("the sheet's list name", timeout: 5) { shown("properties.listName") == name.listName }
             check("the sheet shows it", shown("properties.listName") == name.listName)
             await shot("properties-3-file-name")
+
+            // 6. The Slots section: two slots, a starting money typed in each, the general's powers off.
+            var slots: [MapSlotRule] { editor.mapProperties.slotRules.slots }
+            editor.send("map.slots.add")
+            editor.send("map.slots.add")
+            await wait("two slots", timeout: 5) { slots.count == 2 && UICheck.exists("properties.slot.1.startingMoney") }
+            check("slot 0's money is typed: 0", await UICheck.fill("Lobby's", id: "properties.slot.0.startingMoney", with: "0"))
+            await wait("slot 0's money", timeout: 5) { slots.first?.startingMoney == "0" }
+            check("slot 1's money is typed: 7000",
+                  await UICheck.fill("Lobby's", id: "properties.slot.1.startingMoney", with: "7000"))
+            await wait("slot 1's money", timeout: 5) { slots.last?.startingMoney == "7000" }
+            check("map_slot_rules has the money 0 and 7000: \(slots.map(\.startingMoney))",
+                  slots.map(\.startingMoney) == ["0", "7000"])
+            check("the \"?\" of the general's powers is there", UICheck.exists("properties.help.general_powers"))
+            editor.send(editorCommand("map.rules.set", "general_powers", "off"))
+            await wait("the general's powers off", timeout: 5) { editor.mapProperties.slotRules.generalPowers == "off" }
+            check("map_rules has general_powers off, the picker shows \(shown("properties.generalPowers"))",
+                  editor.mapProperties.slotRules.generalPowers == "off" && shown("properties.generalPowers") == "Off")
+            await shot("properties-4-slots")
             await press("properties.done", "Done is pressed")
 
             log("failed: \(failures)")

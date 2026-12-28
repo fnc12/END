@@ -134,6 +134,12 @@ namespace end_editor::client {
         teams->set_placeholder_text("any");
         teams->set_tooltip_text("The teams it may join: 1;2, empty any");
         third->append(*teams);
+        third->append(*Gtk::make_managed<Gtk::Label>("Money"));
+        auto* startingMoney = entry(mapSlotRow.startingMoney, "starting_money", "startingMoney", 8);
+        startingMoney->set_placeholder_text("lobby's");
+        startingMoney->set_tooltip_text(
+            "The money the slot's player starts with, a number from 0; empty: the lobby's Starting Cash");
+        third->append(*startingMoney);
     }
 
     void MapSlotRuleRow::set(std::string_view column, std::string_view value) {

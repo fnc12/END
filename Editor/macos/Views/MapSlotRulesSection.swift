@@ -16,8 +16,8 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// The Slots section of the Map Properties sheet: the map's slot rules (map_slot_rules), its victory rule (map_rules)
-// and what is wrong with them (map_slot_rules_check). The core decides everything (map.slots.*, map.rules.set; one undo step each); Save refuses rules the game cannot play.
+// The Slots section of the Map Properties sheet: the map's slot rules (map_slot_rules), its victory and general's
+// powers rules (map_rules) and what is wrong with them (map_slot_rules_check). The core decides everything (map.slots.*, map.rules.set; one undo step each); Save refuses rules the game cannot play.
 import SwiftUI
 
 struct MapSlotRulesSection: View {
@@ -42,6 +42,15 @@ struct MapSlotRulesSection: View {
                 .frame(width: 240)
                 .accessibilityIdentifier("properties.victory")
                 HelpMark(text: help("victory"), id: "properties.help.victory")
+                Picker("General's powers",
+                       selection: Binding(get: { slotRules.generalPowers },
+                                          set: { editor.send(editorCommand("map.rules.set", "general_powers", $0)) })) {
+                    Text("On").tag("on")
+                    Text("Off").tag("off")
+                }
+                .frame(width: 190)
+                .accessibilityIdentifier("properties.generalPowers")
+                HelpMark(text: help("general_powers"), id: "properties.help.general_powers")
             }
             if slotRules.slots.isEmpty {
                 Text("No slot rules: the lobby offers its usual slots").foregroundStyle(.secondary)

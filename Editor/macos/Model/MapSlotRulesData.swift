@@ -18,9 +18,10 @@
 
 // The open map's slot rules as the Map Properties sheet shows them (map_slot_rules, map_rules, map_slot_rules_check).
 
-/// The map's slots, its victory rule and what is wrong with them.
+/// The map's slots, its victory and general's powers rules and what is wrong with them.
 struct MapSlotRulesData: Equatable {
     var slots: [MapSlotRule] = []
     var victory = "engine"  // map_rules' victory: no row is victory by the engine
+    var generalPowers = "on"  // map_rules' general_powers: no row is the general's powers as always
     var problem = ""  // why the game cannot play the rules, "" it can
 }
