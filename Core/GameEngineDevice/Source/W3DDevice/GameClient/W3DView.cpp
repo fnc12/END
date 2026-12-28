@@ -91,6 +91,7 @@
 #include "W3DDevice/GameClient/StructureGeometryPick.h"
 #include "d3dx8math.h"
 #include "W3DDevice/GameClient/W3DShaderManager.h"
+#include "W3DDevice/GameClient/DrawableScenePass.h"
 #include "W3DDevice/GameClient/Module/W3DModelDraw.h"
 #include "W3DDevice/GameClient/W3DCustomScene.h"
 
@@ -1815,11 +1816,14 @@ void W3DView::draw() {
     if (m_viewFilterMode && m_viewFilter > FT_NULL_FILTER && m_viewFilter < FT_MAX) {
         // Most likely will redirect rendering to a texture.
         preRenderResult = W3DShaderManager::filterPreRender(m_viewFilter, skipRender, customScenePassMode);
-        if (!skipRender && getCameraLock()) {
-            Object* cameraLockObj = TheGameLogic->findObjectByID(getCameraLock());
-            if (cameraLockObj) {
-                Drawable* drawable = cameraLockObj->getDrawable();
-                drawable->setDrawableHidden(true);
+        // The object the camera is locked on (a script's follow, the follow key's) is drawn on its own over the
+        // filtered scene: only when the filter renders the scene into a texture (the default filter does not), and
+        // left out of the scene's pass without being hidden in the game, so it stays selected.
+        if (preRenderResult && !skipRender) {
+            if (Object* cameraLockObject = TheGameLogic->findObjectByID(getCameraLock())) {
+                if (Drawable* cameraLockDrawable = cameraLockObject->getDrawable()) {
+                    DrawableScenePass(*cameraLockDrawable).leaveOut();
+                }
             }
         }
     }
@@ -1843,17 +1847,17 @@ void W3DView::draw() {
             continueTheEffect =
                 W3DShaderManager::filterPostRender(m_viewFilter, m_viewFilterMode, deltaScroll, doExtraRender);
         }
-        if (!skipRender && getCameraLock()) {
-            Object* cameraLockObj = TheGameLogic->findObjectByID(getCameraLock());
-            if (cameraLockObj) {
-                Drawable* drawable = cameraLockObj->getDrawable();
-                drawable->setDrawableHidden(false);
-                RenderInfoClass rinfo(*m_3DCamera);
-                // Apply the camera and viewport (including depth range)
-                m_3DCamera->Apply();
-                TheDX8MeshRenderer.Set_Camera(&rinfo.Camera);
-                W3DDisplay::m_3DScene->renderSpecificDrawables(rinfo, 1, &drawable);
-                WW3D::Flush(rinfo);
+        if (preRenderResult && !skipRender) {
+            if (Object* cameraLockObject = TheGameLogic->findObjectByID(getCameraLock())) {
+                if (Drawable* cameraLockDrawable = cameraLockObject->getDrawable()) {
+                    DrawableScenePass(*cameraLockDrawable).putBack();
+                    RenderInfoClass rinfo(*m_3DCamera);
+                    // Apply the camera and viewport (including depth range)
+                    m_3DCamera->Apply();
+                    TheDX8MeshRenderer.Set_Camera(&rinfo.Camera);
+                    W3DDisplay::m_3DScene->renderSpecificDrawables(rinfo, 1, &cameraLockDrawable);
+                    WW3D::Flush(rinfo);
+                }
             }
         }
         if (!continueTheEffect) {
