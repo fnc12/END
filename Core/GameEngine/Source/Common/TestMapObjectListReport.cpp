@@ -42,6 +42,9 @@
 #include "GameLogic/Module/BodyModule.h"
 #include "GameLogic/Module/PhysicsUpdate.h"
 #include "GameLogic/Module/ProductionUpdate.h"
+#if RTS_ZEROHOUR
+#include "GameLogic/Module/RadiusDecalUpdate.h"
+#endif
 #include "GameLogic/TerrainLogic.h"
 #include "GameLogic/Weapon.h"
 
@@ -169,6 +172,17 @@ void TestMapObjectListReport::printObject(Object& object) const {
                              UnsignedInt(object.getID()),
                              object.getTemplate()->getName().str(),
                              object.isAnnouncedAsLostUnit() ? "yes" : "no");
+    // The decal it shows around itself all the time (RadiusDecalUpdate's Decal and DecalRadius; the owner's playtest of
+    // 28.12: the hospital's healing radius on the map Corridors), "TEST_MAP radius_decal id=... template=...
+    // radius=...": a line only while it shows one.
+    static const NameKeyType radiusDecalUpdateKey = NAMEKEY("RadiusDecalUpdate");
+    if (const auto* radiusDecalUpdate = static_cast<const RadiusDecalUpdate*>(object.findUpdateModule(radiusDecalUpdateKey));
+        radiusDecalUpdate != nullptr && radiusDecalUpdate->getShownDecalRadius() > 0.0f) {
+        std::cerr << std::format("TEST_MAP radius_decal id={:d} template={} radius={:.1f}\n",
+                                 UnsignedInt(object.getID()),
+                                 object.getTemplate()->getName().str(),
+                                 radiusDecalUpdate->getShownDecalRadius());
+    }
 #endif
     // For each weapon that fires a projectile: the projectile's template and its
     // scale, and where the shot starts (Weapon::calcProjectileLaunchPosition, the logic's own computation from the
