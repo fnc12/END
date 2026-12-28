@@ -5291,6 +5291,7 @@ void GameLogic::prepareLogicForObjectLoad() {
   * 11: TheSuperHackers @fix Save objects in reverse order so they load in correct order
 	* 12: GeneralsX: objects in reverse order as in 11, then the AI (the pathfinder's queue of path requests) and
 	*     the logic random state, so a loaded game goes on exactly as the saved one
+	* 13: the damage of shots fired but not dealt yet (WeaponStore)
 	*/
 // ------------------------------------------------------------------------------------------------
 void GameLogic::xfer(Xfer* xfer) {
@@ -5299,7 +5300,7 @@ void GameLogic::xfer(Xfer* xfer) {
 #if RETAIL_COMPATIBLE_XFER_SAVE
     const XferVersion currentVersion = 10;
 #else
-    const XferVersion currentVersion = 12;
+    const XferVersion currentVersion = 13;
 #endif
     XferVersion version = currentVersion;
     xfer->xferVersion(&version, currentVersion);
@@ -5630,6 +5631,10 @@ void GameLogic::xfer(Xfer* xfer) {
         }
     } else if (xfer->getXferMode() == XFER_LOAD) {
         loadedLogicRandomState.reset();
+    }
+
+    if (version >= 13) {
+        TheWeaponStore->xferDelayedDamage(*xfer);
     }
 }
 

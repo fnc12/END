@@ -107,7 +107,7 @@ static void parseAllVetLevelsAsciiString(INI* ini, void* /*instance*/, void* sto
 
 //-------------------------------------------------------------------------------------------------
 static void parsePerVetLevelFXList(INI* ini, void* /*instance*/, void* store, const void* /*userData*/) {
-    using ConstFXListPtr = const FXList*;  // END @refactor fnc12 07/12/2026 using, not typedef
+    using ConstFXListPtr = const FXList*;
     ConstFXListPtr* s = (ConstFXListPtr*)store;
     VeterancyLevel v = (VeterancyLevel)INI::scanIndexList(ini->getNextToken(), TheVeterancyNames);
     const FXList* fx = nullptr;
@@ -117,7 +117,7 @@ static void parsePerVetLevelFXList(INI* ini, void* /*instance*/, void* store, co
 
 //-------------------------------------------------------------------------------------------------
 static void parseAllVetLevelsFXList(INI* ini, void* /*instance*/, void* store, const void* /*userData*/) {
-    using ConstFXListPtr = const FXList*;  // END @refactor fnc12 07/12/2026 using, not typedef
+    using ConstFXListPtr = const FXList*;
     ConstFXListPtr* s = (ConstFXListPtr*)store;
     const FXList* fx = nullptr;
     INI::parseFXList(ini, nullptr, &fx, nullptr);
@@ -183,10 +183,7 @@ const FieldParse WeaponTemplate::TheWeaponTemplateFieldParseTable[] = {
     {"WeaponRecoil", INI::parseAngleReal, nullptr, offsetof(WeaponTemplate, m_weaponRecoil)},
     {"MinTargetPitch", INI::parseAngleReal, nullptr, offsetof(WeaponTemplate, m_minTargetPitch)},
     {"MaxTargetPitch", INI::parseAngleReal, nullptr, offsetof(WeaponTemplate, m_maxTargetPitch)},
-    {"PitchLimitsGroundTargets",
-     INI::parseBool,
-     nullptr,
-     offsetof(WeaponTemplate, m_pitchLimitsGroundTargets)},  // END @feature fnc12 07/12/2026
+    {"PitchLimitsGroundTargets", INI::parseBool, nullptr, offsetof(WeaponTemplate, m_pitchLimitsGroundTargets)},
     {"RadiusDamageAngle", INI::parseAngleReal, nullptr, offsetof(WeaponTemplate, m_radiusDamageAngle)},
     {"ProjectileObject", INI::parseAsciiString, nullptr, offsetof(WeaponTemplate, m_projectileName)},
     {"FireSound", INI::parseAudioEventRTS, nullptr, offsetof(WeaponTemplate, m_fireSound)},
@@ -1714,6 +1711,43 @@ void WeaponStore::setDelayedDamage(const WeaponTemplate* weapon,
 }
 
 //-------------------------------------------------------------------------------------------------
+// A shot without a projectile deals its damage some frames after it is fired (a tank's shell, a machine gun's
+// bullets), and the store keeps it until then. A save did not hold it: a shot on its way at the save never hit after
+// the load, and the target's health, and the fight, went another way.
+void WeaponStore::xferDelayedDamage(Xfer& xfer) {
+    UnsignedInt count = static_cast<UnsignedInt>(m_weaponDDI.size());
+    xfer.xferUnsignedInt(&count);
+    if (xfer.getXferMode() == XFER_LOAD) {
+        m_weaponDDI.clear();
+        for (UnsignedInt index = 0; index < count; ++index) {
+            m_weaponDDI.emplace_back();
+        }
+    }
+    for (WeaponDelayedDamageInfo& delayedDamage: m_weaponDDI) {
+        AsciiString templateName;
+        if (xfer.getXferMode() != XFER_LOAD) {
+            templateName = delayedDamage.m_delayedWeapon->getName();
+        }
+        xfer.xferAsciiString(&templateName);
+        if (xfer.getXferMode() == XFER_LOAD) {
+            delayedDamage.m_delayedWeapon = this->findWeaponTemplate(templateName);
+            if (delayedDamage.m_delayedWeapon == nullptr) {
+                throw INI_INVALID_DATA;
+            }
+        }
+        xfer.xferCoord3D(&delayedDamage.m_delayDamagePos);
+        xfer.xferUnsignedInt(&delayedDamage.m_delayDamageFrame);
+        xfer.xferObjectID(&delayedDamage.m_delaySourceID);
+        xfer.xferObjectID(&delayedDamage.m_delayIntendedVictimID);
+        for (Int field = 0; field < WeaponBonus::FIELD_COUNT; ++field) {
+            Real value = delayedDamage.m_bonus.getField(static_cast<WeaponBonus::Field>(field));
+            xfer.xferReal(&value);
+            delayedDamage.m_bonus.setField(static_cast<WeaponBonus::Field>(field), value);
+        }
+    }
+}
+
+//-------------------------------------------------------------------------------------------------
 void WeaponStore::postProcessLoad() {
     if (!TheThingFactory) {
         DEBUG_CRASH(("you must call this after TheThingFactory is inited"));
@@ -2793,7 +2827,7 @@ Bool Weapon::isWithinTargetPitch(const Object* source, const Object* victim) con
 }
 
 //-------------------------------------------------------------------------------------------------
-// END @feature fnc12 07/12/2026 A ground target's pitch, as isWithinTargetPitch above measures a victim's: close
+// A ground target's pitch, as isWithinTargetPitch above measures a victim's: close
 // enough in height is always good, else the pitch from the source's centre to the ground there must be in the limits.
 // END's battleship (a map's weapon with PitchLimitsGroundTargets) then cannot shell high ground by a force attack either:
 // what keeps a town on a hill safe from it. No retail weapon has the field, so nothing of the retail game changes.
