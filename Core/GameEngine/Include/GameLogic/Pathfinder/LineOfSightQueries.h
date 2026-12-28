@@ -29,27 +29,39 @@ class LineOfSightQueries {
   public:
     explicit LineOfSightQueries(Pathfinder& pathfinder);
 
-    Bool isViewBlockedByObstacle(const Object* obj, const Object* objOther);
+    /// Whether an obstacle on the line between the two objects blocks the view (never for an object high above the
+    /// terrain); asked as isAttackViewBlockedByObstacle from their positions.
+    Bool isViewBlockedByObstacle(const Object& object, const Object& otherObject);
 
-    Bool isAttackViewBlockedByObstacle(const Object* attacker,
-                                       const Coord3D& attackerPos,
+    /// Whether the terrain (for a mobile attacker's weapon) or an obstacle cell on the line blocks the attack. Never for
+    /// an attacker that needs no line of sight, or when the AI's switch is off. The attacker's and the victim's own
+    /// cells, containers and slavers do not block; an attacker off the ground sees 3 cells past what it stands on.
+    Bool isAttackViewBlockedByObstacle(const Object& attacker,
+                                       const Coord3D& attackerPosition,
                                        const Object* victim,
-                                       const Coord3D& victimPos);
+                                       const Coord3D& victimPosition);
 
-    Bool segmentIntersectsTallBuilding(const PathNode* curNode,
-                                       PathNode* nextNode,
+    /// Whether the segment between the nodes crosses a tall building (KINDOF_AIRCRAFT_PATH_AROUND) other than the
+    /// ignored one. Then the three positions go around it (and nextNode moves out of it if it ended inside).
+    Bool segmentIntersectsTallBuilding(const PathNode& currentNode,
+                                       PathNode& nextNode,
                                        ObjectID ignoreBuilding,
-                                       Coord3D* insertPos1,
-                                       Coord3D* insertPos2,
-                                       Coord3D* insertPos3);
+                                       Coord3D& insertPosition1,
+                                       Coord3D& insertPosition2,
+                                       Coord3D& insertPosition3);
 
-    Bool circleClipsTallBuilding(const Coord3D* from,
-                                 const Coord3D* to,
+    /// Whether a tall building is within the circle around to. Then adjustTo is moved beside it (and beside a second
+    /// one there).
+    Bool circleClipsTallBuilding(const Coord3D& from,
+                                 const Coord3D& to,
                                  Real circleRadius,
                                  ObjectID ignoreBuilding,
-                                 Coord3D* adjustTo);
+                                 Coord3D& adjustTo);
 
-    Bool isLinePassable(const Object* obj,
+    /// Whether the unit (may be null) can move along the straight line: every cell valid for its surfaces and its
+    /// footprint free of fixed units (of moving ones too when blocked), not pinched or too near the shore unless
+    /// allowPinched.
+    Bool isLinePassable(const Object* object,
                         LocomotorSurfaceTypeMask acceptableSurfaces,
                         PathfindLayerEnum layer,
                         const Coord3D& startWorld,
@@ -57,12 +69,15 @@ class LineOfSightQueries {
                         Bool blocked,
                         Bool allowPinched);
 
-    Bool isLineClearOfShore(const Object* obj,
+    /// Whether a ship's straight line keeps its footprint off the shore (isTooNearShore on no cell of it); true at
+    /// once for any other unit.
+    Bool isLineClearOfShore(const Object* object,
                             LocomotorSurfaceTypeMask acceptableSurfaces,
                             PathfindLayerEnum layer,
                             const Coord3D& startWorld,
                             const Coord3D& endWorld);
 
+    /// Whether a footprint of pathDiameter cells is clear (clearCellForDiameter) on every cell of the line.
     Bool isGroundPathPassable(Bool isCrusher,
                               const Coord3D& startWorld,
                               PathfindLayerEnum startLayer,
@@ -70,36 +85,42 @@ class LineOfSightQueries {
                               Int pathDiameter);
 
   private:
-    static Int linePassableCallback(Pathfinder* pathfinder,
-                                    PathfindCell* from,
-                                    PathfindCell* to,
-                                    Int to_x,
-                                    Int to_y,
-                                    void* userData);
-    static Int groundPathPassableCallback(Pathfinder* pathfinder,
-                                          PathfindCell* from,
-                                          PathfindCell* to,
-                                          Int to_x,
-                                          Int to_y,
-                                          void* userData);
+    static ObjectID getSlaverID(const Object& object);
+    static ObjectID getContainerID(const Object& object);
+    /// The point radius away from the object, on the side of the line from -> to the object is on, square to the line.
+    static void
+    computeNormalRadialOffset(const Coord3D& from, Coord3D& insert, const Coord3D& to, const Object& object, Real radius);
+
+    static Int segmentIntersectsBuildingCallback(Pathfinder* pathfinder,
+                                                 PathfindCell* from,
+                                                 PathfindCell* to,
+                                                 Int toX,
+                                                 Int toY,
+                                                 void* userData);
     static Int lineBlockedByObstacleCallback(Pathfinder* pathfinder,
                                              PathfindCell* from,
                                              PathfindCell* to,
-                                             Int to_x,
-                                             Int to_y,
+                                             Int toX,
+                                             Int toY,
                                              void* userData);
     static Int attackBlockedByObstacleCallback(Pathfinder* pathfinder,
                                                PathfindCell* from,
                                                PathfindCell* to,
-                                               Int to_x,
-                                               Int to_y,
+                                               Int toX,
+                                               Int toY,
                                                void* userData);
-    static Int segmentIntersectsBuildingCallback(Pathfinder* pathfinder,
-                                                 PathfindCell* from,
-                                                 PathfindCell* to,
-                                                 Int to_x,
-                                                 Int to_y,
-                                                 void* userData);
+    static Int linePassableCallback(Pathfinder* pathfinder,
+                                    PathfindCell* from,
+                                    PathfindCell* to,
+                                    Int toX,
+                                    Int toY,
+                                    void* userData);
+    static Int groundPathPassableCallback(Pathfinder* pathfinder,
+                                          PathfindCell* from,
+                                          PathfindCell* to,
+                                          Int toX,
+                                          Int toY,
+                                          void* userData);
 
     Pathfinder& pathfinder;
 };

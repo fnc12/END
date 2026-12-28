@@ -5658,7 +5658,7 @@ Int Pathfinder::iterateCellsAlongLine(const ICoord2D& start,
 
 //-----------------------------------------------------------------------------
 Bool Pathfinder::isViewBlockedByObstacle(const Object* obj, const Object* objOther) {
-    return LineOfSightQueries(*this).isViewBlockedByObstacle(obj, objOther);
+    return LineOfSightQueries(*this).isViewBlockedByObstacle(*obj, *objOther);
 }
 
 //-----------------------------------------------------------------------------
@@ -5666,7 +5666,7 @@ Bool Pathfinder::isAttackViewBlockedByObstacle(const Object* attacker,
                                                const Coord3D& attackerPos,
                                                const Object* victim,
                                                const Coord3D& victimPos) {
-    return LineOfSightQueries(*this).isAttackViewBlockedByObstacle(attacker, attackerPos, victim, victimPos);
+    return LineOfSightQueries(*this).isAttackViewBlockedByObstacle(*attacker, attackerPos, victim, victimPos);
 }
 
 //-----------------------------------------------------------------------------
@@ -5676,12 +5676,12 @@ Bool Pathfinder::segmentIntersectsTallBuilding(const PathNode* curNode,
                                                Coord3D* insertPos1,
                                                Coord3D* insertPos2,
                                                Coord3D* insertPos3) {
-    return LineOfSightQueries(*this).segmentIntersectsTallBuilding(curNode,
-                                                                   nextNode,
+    return LineOfSightQueries(*this).segmentIntersectsTallBuilding(*curNode,
+                                                                   *nextNode,
                                                                    ignoreBuilding,
-                                                                   insertPos1,
-                                                                   insertPos2,
-                                                                   insertPos3);
+                                                                   *insertPos1,
+                                                                   *insertPos2,
+                                                                   *insertPos3);
 }
 
 //-----------------------------------------------------------------------------
@@ -5690,7 +5690,7 @@ Bool Pathfinder::circleClipsTallBuilding(const Coord3D* from,
                                          Real circleRadius,
                                          ObjectID ignoreBuilding,
                                          Coord3D* adjustTo) {
-    return LineOfSightQueries(*this).circleClipsTallBuilding(from, to, circleRadius, ignoreBuilding, adjustTo);
+    return LineOfSightQueries(*this).circleClipsTallBuilding(*from, *to, circleRadius, ignoreBuilding, *adjustTo);
 }
 
 //-----------------------------------------------------------------------------

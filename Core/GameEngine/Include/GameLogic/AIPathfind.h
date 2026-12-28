@@ -310,7 +310,9 @@ class Pathfinder : PathfindServicesInterface, public Snapshot {
 
     Locomotor* chooseBestLocomotorForPosition(PathfindLayerEnum layer, LocomotorSet* locomotorSet, const Coord3D* pos);
 
+    /// The unit's footprint in cells: its radius, and whether it is centred in a cell (an odd width). No object: 0, centred.
     void getRadiusAndCenter(const Object* obj, Int& iRadius, Bool& center);
+    /// Whether the unit (may be null) may occupy info's cell; info tells the allies and enemies holding its footprint.
     Bool checkForMovement(const Object* obj, TCheckMovementInfo& info);
 
     Bool isViewBlockedByObstacle(
