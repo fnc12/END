@@ -645,7 +645,7 @@ the frame it already counts for `time.every`.
 if thinking" after a target is gone (6.6). The design kept the room (6.4).
 
 - **Fractions**: the design planned a `fixed` type "when a map needs fractions" (9.2: Q16.16 in an `int32`, multiply in
-  `int64` then an arithmetic shift, the same trap and wrap rules). This map needs it. Decimal literals (`1.5`, `0.25`) are
+  `int64`, the same trap and wrap rules; `*` and `/` round to the nearest, ties to even, see below). This map needs it. Decimal literals (`1.5`, `0.25`) are
   of type `fixed`; `+ - * /` and comparisons on two `fixed` values by 9.2's table; an integer literal written where a
   `fixed` is expected is read as one (`wait(2)`); an integer expression is converted only explicitly (`fixed(n)`).
   `variable fixed Pause = 1.0` works. A literal that does not fit Q16.16 exactly enough (more than 4 decimals, out of
@@ -669,9 +669,10 @@ if thinking" after a target is gone (6.6). The design kept the room (6.4).
   only, the fraction rounded to the nearest 1/65536 (with at most 4 decimals no literal lies halfway, and two literals
   never share a value); more than 4 decimals is the parse error `tooManyDecimals`, a value outside -32768.0 ..
   32767.9999 `fixedTooLarge`. The printer writes the shortest decimal that reads back to the value, with at least one
-  decimal (`1.50` prints `1.5`, `2.0` stays `2.0`). `+` and `-` add the cells, `*` is the `int64` product shifted
-  right by 16 (an arithmetic shift: it rounds toward minus infinity), `/` is the dividend times 2^16 over the divisor
-  in `int64` (truncated toward zero, like the integer `/`); a result outside the cell is `overflow`, a zero divisor
+  decimal (`1.50` prints `1.5`, `2.0` stays `2.0`). `+` and `-` add the cells; `*` and `/` round the exact product
+  and quotient to the nearest cell, a result exactly halfway to the even one, like C's `double` arithmetic (owner,
+  28/12/2026), with `int64` integers only (`0.0001 * 0.5`, 3.5 steps, is 4 steps; -1 step `* 0.5` is 0; `2.0 / 3.0` is
+  43691 steps); a result outside the cell (after the rounding) is `overflow`, a zero divisor
   `division_by_zero`, at run time and for constants in the checker ("fixed overflow in ..."). They run as
   `ApplyFixedOperator`, appended to the instruction set (the bytes of every existing program are unchanged);
   comparisons and unary `-` (which traps on -32768.0 like the integer one on INT32_MIN) are the integer instructions

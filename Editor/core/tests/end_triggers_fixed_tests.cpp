@@ -45,6 +45,7 @@ using namespace etg;
 
 namespace {
     constexpr std::int32_t minimumCell = std::numeric_limits<std::int32_t>::min();
+    constexpr std::int32_t maximumCell = std::numeric_limits<std::int32_t>::max();
 
     // The cell of whole + numerator / 65536.
     constexpr std::int32_t cell(std::int32_t whole, std::int32_t numerator = 0) {
@@ -176,17 +177,46 @@ TEST_CASE("Arithmetic", "[applyFixed]") {
             {cell(1), BinaryOperator::subtract, cell(3, 32768), -cell(2, 32768), std::nullopt},
             {cell(1, 32768), BinaryOperator::multiply, cell(1, 32768), cell(2, 16384), std::nullopt},
             {cell(1, 32768), BinaryOperator::multiply, -cell(2), -cell(3), std::nullopt},
-            // The product shifted right: rounded toward minus infinity, one step down for a negative one.
-            {7, BinaryOperator::multiply, cell(0, 32768), 3, std::nullopt},
+            // The exact product rounded to the nearest cell, halfway to the even one, the same for both signs.
+            {7, BinaryOperator::multiply, cell(0, 32768), 4, std::nullopt},  // 0.0001 * 0.5: 3.5 steps
             {-7, BinaryOperator::multiply, cell(0, 32768), -4, std::nullopt},
+            {-cell(0, 32768), BinaryOperator::multiply, 7, -4, std::nullopt},  // -0.5 * 0.0001
+            {5, BinaryOperator::multiply, cell(0, 32768), 2, std::nullopt},
+            {-5, BinaryOperator::multiply, cell(0, 32768), -2, std::nullopt},
+            {1, BinaryOperator::multiply, cell(0, 32768), 0, std::nullopt},
+            {-1, BinaryOperator::multiply, cell(0, 32768), 0, std::nullopt},  // not one step down
+            {3, BinaryOperator::multiply, cell(0, 16384), 1, std::nullopt},  // 0.75 steps
+            {-3, BinaryOperator::multiply, cell(0, 16384), -1, std::nullopt},
+            {5, BinaryOperator::multiply, cell(0, 16384), 1, std::nullopt},  // 1.25 steps
+            {-5, BinaryOperator::multiply, cell(0, 16384), -1, std::nullopt},
+            {cell(1, 1), BinaryOperator::multiply, cell(1, 1), cell(1, 2), std::nullopt},
             {cell(181), BinaryOperator::multiply, cell(181), cell(32761), std::nullopt},
+            {maximumCell, BinaryOperator::multiply, cell(1), maximumCell, std::nullopt},
+            {minimumCell, BinaryOperator::multiply, cell(1), minimumCell, std::nullopt},
+            {maximumCell, BinaryOperator::multiply, cell(1, 1), 0, ArithmeticError::overflow},
+            // 2147483647.5 steps: the even neighbour is 2^31, one past the largest cell; its negative is the smallest.
+            {286331153, BinaryOperator::multiply, 491520, 0, ArithmeticError::overflow},
+            {-286331153, BinaryOperator::multiply, 491520, minimumCell, std::nullopt},
             {cell(200), BinaryOperator::multiply, cell(200), 0, ArithmeticError::overflow},
             {minimumCell, BinaryOperator::multiply, -cell(1), 0, ArithmeticError::overflow},
-            // The quotient truncated toward zero.
-            {cell(1), BinaryOperator::divide, cell(3), 21845, std::nullopt},
+            // The exact quotient rounded to the nearest cell, halfway to the even one, the same for both signs.
+            {cell(1), BinaryOperator::divide, cell(3), 21845, std::nullopt},  // 21845.33
             {-cell(1), BinaryOperator::divide, cell(3), -21845, std::nullopt},
+            {cell(2), BinaryOperator::divide, cell(3), 43691, std::nullopt},  // 43690.67
+            {cell(2), BinaryOperator::divide, -cell(3), -43691, std::nullopt},
+            {-cell(2), BinaryOperator::divide, -cell(3), 43691, std::nullopt},
             {cell(7), BinaryOperator::divide, cell(2), cell(3, 32768), std::nullopt},
+            {1, BinaryOperator::divide, cell(2), 0, std::nullopt},  // 0.5 steps
+            {-1, BinaryOperator::divide, cell(2), 0, std::nullopt},
+            {3, BinaryOperator::divide, cell(2), 2, std::nullopt},  // 1.5 steps
+            {-3, BinaryOperator::divide, cell(2), -2, std::nullopt},
+            {5, BinaryOperator::divide, -cell(2), -2, std::nullopt},  // 2.5 steps
+            {7, BinaryOperator::divide, cell(2), 4, std::nullopt},  // 0.0001 / 2.0: 3.5 steps
             {7, BinaryOperator::divide, cell(32767), 0, std::nullopt},
+            {maximumCell, BinaryOperator::divide, cell(1), maximumCell, std::nullopt},
+            {minimumCell, BinaryOperator::divide, cell(1), minimumCell, std::nullopt},
+            {cell(16384) - 1, BinaryOperator::divide, cell(0, 32768), maximumCell - 1, std::nullopt},
+            {cell(16384), BinaryOperator::divide, cell(0, 32768), 0, ArithmeticError::overflow},
             {cell(1), BinaryOperator::divide, cell(0, 1), 0, ArithmeticError::overflow},
             {cell(1), BinaryOperator::divide, 0, 0, ArithmeticError::divisionByZero},
             {minimumCell, BinaryOperator::divide, -cell(1), 0, ArithmeticError::overflow},
