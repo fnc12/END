@@ -70,7 +70,8 @@ TEST_CASE("Play errors: a TRIGGER_ERROR line reads into its fields") {
         {"out_of_range", etg::RuntimeErrorKind::outOfRange},
         {"no_such_entry", etg::RuntimeErrorKind::noSuchEntry},
         {"instruction_budget", etg::RuntimeErrorKind::instructionBudget},
-        {"event_depth", etg::RuntimeErrorKind::eventDepth}};
+        {"event_depth", etg::RuntimeErrorKind::eventDepth},
+        {"too_many_waits", etg::RuntimeErrorKind::tooManyWaits}};
     for (const auto& [name, runtimeErrorKind]: kinds) {
         const auto kindError = read(
             "TRIGGER_ERROR frame=1 trigger=\"\" path=variables/2 line=1 column=1 length=1 kind=" + std::string(name) +
