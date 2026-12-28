@@ -63,6 +63,7 @@ TestMapImpl::TestMapImpl(const TestMapSettings& testMapSettings) :
     testMapBuildOrders(this->testMapSettings.build, this->testMapListParser, this->testMapCanMakeName),
     testMapCameraOrders(this->testMapSettings.lookAt, this->testMapSettings.cameraAt, this->testMapListParser),
     testMapAttackOrders(this->testMapSettings.attack, this->testMapSettings.attackGround, this->testMapListParser),
+    testMapGuardOrders(this->testMapSettings.guard, this->testMapListParser),
     testMapSelectAndMoveOrders(this->testMapSettings.select, this->testMapSettings.move, this->testMapListParser),
     testMapKillOrders(this->testMapSettings.kill, this->testMapListParser),
     testMapFollowKey(this->testMapSettings.follow, this->testMapListParser),
@@ -288,6 +289,9 @@ void TestMapImpl::updateOrders() {
     }
     if (this->testMapSettings.attack.isNotEmpty() || this->testMapSettings.attackGround.isNotEmpty()) {
         this->testMapAttackOrders.send(frame);
+    }
+    if (this->testMapSettings.guard.isNotEmpty()) {
+        this->testMapGuardOrders.send(frame);
     }
     if (this->testMapSettings.select.isNotEmpty() || this->testMapSettings.move.isNotEmpty()) {
         this->testMapSelectAndMoveOrders.send(frame);

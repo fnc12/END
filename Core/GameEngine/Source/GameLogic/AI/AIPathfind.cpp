@@ -7878,12 +7878,13 @@ void Pathfinder::crc(Xfer* xfer) {
 	* 2: the queue of path requests
 	* 3: the cells units hold (their goals and positions), the frame the zones are calculated next
 	* 4: the zones (each cell's, each layer's, the zone tables and blocks)
+	* 5: the cells the path searches of the frame examined (in the logic CRC)
 	*/
 //-----------------------------------------------------------------------------
 void Pathfinder::xfer(Xfer* xfer) {
 
     // version
-    XferVersion currentVersion = 4;
+    XferVersion currentVersion = 5;
     XferVersion version = currentVersion;
     xfer->xferVersion(&version, currentVersion);
 
@@ -7899,6 +7900,11 @@ void Pathfinder::xfer(Xfer* xfer) {
     // After the objects (GameLogic::xfer), so the zones their structures changed on the load are the saved ones.
     if (version >= 4) {
         this->xferZones(*xfer);
+    }
+    // The queue counts them anew each frame, but the logic CRC reads the count of the frame: a load gave 0, and the
+    // CRC right after the load of a frame with a path search was not the saved game's.
+    if (version >= 5) {
+        xfer->xferInt(&this->cumulativeCellsAllocated);
     }
 }
 

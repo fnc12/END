@@ -52,6 +52,7 @@ class TestMapCommandLineFlags : public CommandLineFlags {
     void parseTestMapAIDifficulty(CommandLineArguments& arguments);
     void parseTestMapAttack(CommandLineArguments& arguments);
     void parseTestMapAttackGround(CommandLineArguments& arguments);
+    void parseTestMapGuard(CommandLineArguments& arguments);
     void parseTestMapShots(CommandLineArguments& arguments);
     void parseTestMapProjectiles(CommandLineArguments& arguments);
     void parseTestMapFirstMap(CommandLineArguments& arguments);
