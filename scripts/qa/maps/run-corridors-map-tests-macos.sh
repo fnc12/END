@@ -15,7 +15,8 @@
 #   1. Waves (probe, America on hard against the GLA on easy, 6000 frames): the map starts with its triggers and the
 #      bases' garrisons, Burton enters at the hospital of his team, the towers need no power, every 30 s a wave leaves
 #      each base into each corridor (America 3 Rangers + 1 Missile Defender, the GLA 4 Rebels + 1 RPG Trooper; hard one
-#      infantry more, easy one less; every 3rd wave a Humvee / a Technical), the waves meet and kill each other in
+#      infantry more, easy one less; every 3rd wave a Humvee / a Technical; the units of a wave created at one point
+#      stand and walk side by side, not on each other), the waves meet and kill each other in
 #      every corridor, a tower falls, Burton is never stealthed (map.ini removes his innate stealth). Every player starts
 #      with no money (the slots' starting money 0) at rank 1 without a general's point, the human cannot buy a
 #      general's power (the map's general's powers are off) and after the run still nobody has a point, a rank above 1
@@ -114,6 +115,7 @@ corridorY() {  # corridor: its centre line
 }
 WEST_SPAWN_X=450
 EAST_SPAWN_X=2550
+WAVE_SPACING=7  # the radius of a Ranger or a Missile Defender (a Rebel's is 10): units closer stand on each other
 
 # 1. Waves.
 SCIENCE=SCIENCE_PaladinTank  # a general's power the human's America could buy at rank 1 on a map with them
@@ -151,6 +153,15 @@ for corridor in Top Middle Bottom; do
     troopers="$(count near "${log}" 930 GLAInfantryTunnelDefender "${EAST_SPAWN_X}" "${y}" 60)"
     check "Waves: the first wave into ${corridor}: America on hard 4 Rangers + 1 Missile Defender (${rangers} + ${defenders}), the GLA on easy 3 Rebels + 1 RPG Trooper (${rebels} + ${troopers})" \
         "$([[ "${rangers} ${defenders} ${rebels} ${troopers}" == "4 1 3 1" ]]; echo $?)"
+    for side in America GLA; do
+        if [[ "${side}" == America ]]; then
+            read -r apart frame size <<<"$(count spread "${log}" "${AMERICA_WAVE}" "${WEST_SPAWN_X}" "${y}" 60 900 1200)"
+        else
+            read -r apart frame size <<<"$(count spread "${log}" "${GLA_WAVE}" "${EAST_SPAWN_X}" "${y}" 60 900 1200)"
+        fi
+        check "Waves: ${corridor}: the first ${side} wave stands and walks side by side, not on each other: its ${size:-0} units at least ${WAVE_SPACING} apart from frame 930 to 1200 (closest ${apart} at frame ${frame:-none})" \
+            "$([[ "${size}" -ge 4 ]] && python3 -I -c "import sys; sys.exit(0 if float('${apart}') >= ${WAVE_SPACING} else 1)"; echo $?)"
+    done
     vehicles="$(count near "${log}" 2730 AmericaVehicleHumvee "${WEST_SPAWN_X}" "${y}" 80) $(count near "${log}" 2730 'GLAVehicleTechnicalChassis.*' "${EAST_SPAWN_X}" "${y}" 80)"
     early="$(count near "${log}" 1830 AmericaVehicleHumvee "${WEST_SPAWN_X}" "${y}" 80) $(count near "${log}" 1830 'GLAVehicleTechnicalChassis.*' "${EAST_SPAWN_X}" "${y}" 80)"
     check "Waves: ${corridor}: the 3rd wave brings a Humvee and a Technical (${vehicles}), the 2nd none (${early})" \
