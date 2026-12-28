@@ -218,7 +218,10 @@ steps:
       # wait(seconds) of the triggers: 1.5 s and 10 s resume at their frames, also after a save and a load while they
       # wait.
       - waits=0; ./scripts/qa/maps/run-end-trigger-wait-test-macos.sh "$${END_CI_ROOT}/app/GeneralsXZH.app" build/editor-cli/end-editor-cli || waits=$$?
-      - exit $$((shipyard + hormuz + bop + pripyat + order + picture + layer + follow + slots + money + contents + aisave + movesave + fightsave + observer + controller + victory + players + attackmove + guardsave + waits))
+      # A reskinned unit (a Technical's second chassis) keeps its weapons after a save and a load: its veterancy later
+      # changes nothing of them.
+      - reskinsave=0; ./scripts/qa/maps/run-reskin-save-load-test-macos.sh "$${END_CI_ROOT}/app/GeneralsXZH.app" build/editor-cli/end-editor-cli || reskinsave=$$?
+      - exit $$((shipyard + hormuz + bop + pripyat + order + picture + layer + follow + slots + contents + aisave + movesave + fightsave + observer + controller + victory + players + attackmove + guardsave + waits + reskinsave + money))
     when:
       - event: [push, manual]
         status: [success, failure]
