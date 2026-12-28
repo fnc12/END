@@ -99,6 +99,7 @@ int GeneralsXBrowserShouldHoldMatch(void);
 #include "end_map/map_content.h"
 #include "end_map/map_file_names.h"
 #include "end_map/general_powers_rule.h"
+#include "end_map/radar_rule.h"
 #include "end_map/victory_rule.h"
 #include "Common/GameSpyMiscPreferences.h"
 
@@ -1867,10 +1868,14 @@ void GameLogic::tryStartNewGame(Bool loadingSaveGame) {
     // set the radar as on a new map
     TheRadar->newMap(TheTerrainLogic);
 
-    // TheSuperHackers @tweak Force on radar for all observers.
+    // Force on radar for all observers, and for every player on a map whose rule gives everybody the radar (radar =
+    // on, as EA's script action RADAR_FORCE_ENABLE gives it): the radar is the client's, the logic and its CRC do not
+    // change; a save keeps it (Radar::xfer).
+    const end_map::RadarRule radarRule;
+    const bool radarForEveryone = TheEndMap->isOpen() && radarRule.isOn(TheEndMap->content().mapRules);
     for (Int i = 0; i < MAX_PLAYER_COUNT; ++i) {
         Player* player = ThePlayerList->getNthPlayer(i);
-        if (player->isPlayerObserver()) {
+        if (radarForEveryone || player->isPlayerObserver()) {
             TheRadar->forceOn(i, TRUE);
         }
     }
