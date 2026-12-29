@@ -31,6 +31,7 @@ add_executable(z_engine_tests
     CameraFollowContextMock.cpp
     FramePacerSettingsMock.cpp
     LobbySlotsMock.cpp
+    ComboBoxEntriesMock.cpp
     ObjectContentsServicesMock.cpp
     MapAudioServicesMock.cpp
     PlayerTemplateIndexesMock.cpp
@@ -43,6 +44,8 @@ add_executable(z_engine_tests
     armor_store_tests.cpp
     ascii_string_tests.cpp
     camera_follow_tests.cpp
+    combo_box_drop_down_button_size_tests.cpp
+    combo_box_next_entry_tests.cpp
     container_swallow_rule_tests.cpp
     death_type_flags_parser_tests.cpp
     default_modules_rule_tests.cpp
@@ -53,6 +56,7 @@ add_executable(z_engine_tests
     general_powers_windows_tests.cpp
     game_state_tests.cpp
     lobby_slot_rules_tests.cpp
+    lobby_slot_state_cycle_tests.cpp
     main_menu_transition_tests.cpp
     name_key_generator_tests.cpp
     map_audio_events_tests.cpp

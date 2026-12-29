@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// END @feature fnc12 08/12/2026 -shellClicks: menu buttons pressed one after another (GameClient/ShellClicks.h).
+// -shellClicks: menu buttons pressed one after another (GameClient/ShellClicks.h).
 
 #include "PreRTS.h"  // This must go first in EVERY cpp file in the GameEngine
 
@@ -341,7 +341,28 @@ void ShellClicks::perform(const ShellWindowReport& shellWindowReport) {
             comboBoxData != nullptr && comboBoxData->listBox != nullptr && !comboBoxData->listBox->winIsHidden();
         AsciiString text;
         text.translate(GadgetComboBoxGetText(window));
-        details.format(" text='%s' open=%d", text.str(), open ? 1 : 0);
+        // The entries of its list and the size of its drop down arrow, for the checks of the right click and of the
+        // arrows' width (scripts/qa/menus/run-lobby-right-click-checks-macos.sh).
+        AsciiString texts;
+        const Int length = GadgetComboBoxGetLength(window);
+        for (Int index = 0; index < length && comboBoxData != nullptr && comboBoxData->listBox != nullptr; ++index) {
+            AsciiString entryText;
+            entryText.translate(GadgetListBoxGetText(comboBoxData->listBox, index, 0));
+            if (index > 0) {
+                texts.concat("|");
+            }
+            texts.concat(entryText);
+        }
+        ICoord2D dropDownSize = {0, 0};
+        if (comboBoxData != nullptr && comboBoxData->dropDownButton != nullptr) {
+            comboBoxData->dropDownButton->winGetSize(&dropDownSize.x, &dropDownSize.y);
+        }
+        details.format(" text='%s' open=%d items='%s' dropDown=%dx%d",
+                       text.str(),
+                       open ? 1 : 0,
+                       texts.str(),
+                       dropDownSize.x,
+                       dropDownSize.y);
     } else if (BitIsSet(style, GWS_RADIO_BUTTON)) {
         AsciiString text;
         text.translate(window->winGetText());
@@ -357,7 +378,7 @@ void ShellClicks::perform(const ShellWindowReport& shellWindowReport) {
     } else if (BitIsSet(style, GWS_PUSH_BUTTON)) {
         AsciiString text;
         text.translate(window->winGetText());
-        // END @feature fnc12 15/12/2026 image=: the button's enabled image ("-" for none), the unit a build queue
+        // image=: the button's enabled image ("-" for none), the unit a build queue
         // button shows (the check of the stacked build queue, scripts/qa/menus/run-build-queue-checks-macos.sh).
         const Image* image = GadgetButtonGetEnabledImage(window);
         details.format(" text='%s' image=%s", text.str(), image != nullptr ? image->getName().str() : "-");
