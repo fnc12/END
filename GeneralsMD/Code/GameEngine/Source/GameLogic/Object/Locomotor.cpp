@@ -1219,15 +1219,15 @@ void Locomotor::moveTowardsPositionTreads(Object* obj,
     //	Real angle = obj->getOrientation();
     //	Real relAngle = ThePartitionManager->getRelativeAngle2D( obj, &goalPos );
     //	Real desiredAngle = angle + relAngle;
-    Real relAngle;
+    Real relAngle = 0.0f;
     PhysicsTurningType rotating = rotateTowardsPosition(obj, goalPos, &relAngle);
     physics->setTurning(rotating);
 
     //
     // Modulate speed according to turning. The more we have to turn, the slower we go
     //
-    const Real QUAETERPI = PI / 4.0f;
-    Real angleCoeff = (Real)WWMath::Fabs(relAngle) / QUAETERPI;
+    const Real quarterPi = PI / 4.0f;
+    Real angleCoeff = (Real)WWMath::Fabs(relAngle) / quarterPi;
     if (angleCoeff > 1.0f) {
         angleCoeff = 1.0;
     }
@@ -2179,6 +2179,11 @@ Locomotor::rotateObjAroundLocoPivot(Object* obj, const Coord3D& goalPos, Real ma
         Real dy = goalPos.y - turnPos.y;
         // If we are very close to the goal, we twitch due to rounding error.  So just return. jba.
         if (WWMath::Fabs(dx) < 0.1f && WWMath::Fabs(dy) < 0.1f) {
+            // Already facing the goal: no turn is left. The angle was not set here, so treads chose their speed by
+            // whatever was left on the stack, which can differ between two computers and between a match and its replay.
+            if (relAngle) {
+                *relAngle = 0.0f;
+            }
             return TURN_NONE;
         }
         Real desiredAngle = WWMath::Atan2(dy, dx);

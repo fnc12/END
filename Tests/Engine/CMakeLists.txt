@@ -89,6 +89,8 @@ add_executable(z_engine_tests
     pathfind_zone_manager_tests.cpp
     pathfinder_unit_cells_tests.cpp
     xfer_load_block_tests.cpp
+    object_pool_tests.cpp
+    spectre_gunship_legacy_decal_tests.cpp
     CellAlongLineProcMock.cpp
     TestablePathfinder.cpp
     cell_line_walker_tests.cpp
@@ -133,6 +135,9 @@ if(UNIX)
 endif()
 
 target_link_libraries(z_engine_tests PRIVATE
+    # WWLib (object_pool_tests.cpp: WWLib/mempool.h) and the WWVegas include root, on every platform; outside
+    # Windows WWLib's own folder also reaches the tests through d3dx8 (CompatLib), on Windows it does not.
+    core_wwvegas
     core_profile_legacy
     d3dx8
     z_gameengine
