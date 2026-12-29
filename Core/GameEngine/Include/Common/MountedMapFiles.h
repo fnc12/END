@@ -26,8 +26,8 @@
 #include <string_view>
 #include <vector>
 
-// END @feature fnc12 17/12/2026 The files of the loaded map that the game opens like its own: the map's animation
-// clips (end_map::MapAssetFileName, "art/w3d/<clip>.w3d"). FileSystem holds one and asks it first in openFile and
+// The files of the loaded map that the game opens like its own: the map's animation
+// clips (end_map::MapAssetFileName, "art/w3d/<clip>.w3d") and audio files (MapAudioEvents). FileSystem holds one and asks it first in openFile and
 // doesFileExist; GameLogic mounts the map's files when it opens the map and unmounts them when the map is done with
 // (GameLogic::reset), so another map never sees them. A map file only adds: a clip whose path the game's own files
 // already have is not mounted (FileSystem::mountMapFiles), so a map cannot change what a retail name means.
@@ -45,7 +45,7 @@ class MountedMapFiles {
 
     using FilesByKey = std::map<std::string, std::vector<char>>;
 
-    // END @refactor fnc12 18/12/2026 The mounted paths as keys, in order: a view over the files, nothing copied.
+    // The mounted paths as keys, in order: a view over the files, nothing copied.
     std::ranges::keys_view<std::ranges::ref_view<const FilesByKey>> keys() const;
 
   private:

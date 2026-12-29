@@ -45,6 +45,10 @@ set(GAMEENGINE_SRC
     Include/Common/DiscreteCircle.h
 #    Include/Common/DrawModule.h
     Include/Common/DynamicAudioEventInfo.h
+    Include/Common/MapAudioEventInfo.h
+    Include/Common/MapAudioEvents.h
+    Include/Common/MapAudioServices.h
+    Include/Common/MapAudioServicesImpl.h
 #    Include/Common/encrypt.h
 #    Include/Common/Energy.h
     Include/Common/Errors.h
@@ -159,6 +163,7 @@ set(GAMEENGINE_SRC
     Include/Common/TestMapProjectileSighting.h
     Include/Common/TestMapAIDifficulties.h
     Include/Common/TestMapAnimationReport.h
+    Include/Common/TestMapAudioEventReport.h
     Include/Common/TestMapAttackOrders.h
     Include/Common/TestMapBuildOrders.h
     Include/Common/TestMapCameraOrders.h
@@ -791,6 +796,9 @@ set(GAMEENGINE_SRC
     Source/Common/Audio/AudioEventRTS.cpp
     Source/Common/Audio/AudioRequest.cpp
     Source/Common/Audio/DynamicAudioEventInfo.cpp
+    Source/Common/Audio/MapAudioEventInfo.cpp
+    Source/Common/Audio/MapAudioEvents.cpp
+    Source/Common/Audio/MapAudioServicesImpl.cpp
     Source/Common/Audio/GameAudio.cpp
     Source/Common/Audio/GameMusic.cpp
     Source/Common/Audio/GameSounds.cpp
@@ -897,6 +905,7 @@ set(GAMEENGINE_SRC
     Source/Common/TestMapAgentOrderParser.cpp
     Source/Common/TestMapAIDifficulties.cpp
     Source/Common/TestMapAnimationReport.cpp
+    Source/Common/TestMapAudioEventReport.cpp
     Source/Common/TestMapAttackOrders.cpp
     Source/Common/TestMapBuildOrders.cpp
     Source/Common/TestMapCameraOrders.cpp

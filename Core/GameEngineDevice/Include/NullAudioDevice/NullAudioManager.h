@@ -13,13 +13,22 @@
 #include "Common/AsciiString.h"
 #include "Common/GameAudio.h"
 
-// GeneralsX @feature Codex 04/08/2026 Provide an explicit audio-disabled device contract for browser builds.
+// Provide an explicit audio-disabled device contract for browser builds.
 class NullAudioManager final : public AudioManager
 {
 public:
 #if defined(RTS_DEBUG)
 	void audioDebugDisplay(DebugDisplayInterface *, void *, FILE * = nullptr) override {}
 #endif
+
+	// Like the other audio managers' reset: the requests and the level's own events (a map's audio, MapAudioEvents;
+	// a script's customized sounds) go when the game ends, so the next map never has them. Nothing plays here.
+	void reset() override
+	{
+		AudioManager::reset();
+		removeAllAudioRequests();
+		removeLevelSpecificAudioEventInfos();
+	}
 
 	void stopAudio(AudioAffect) override {}
 	void pauseAudio(AudioAffect) override {}
@@ -31,7 +40,7 @@ public:
 	AsciiString prevMusicTrack() override { return AsciiString(); }
 	Bool isMusicPlaying() const override { return false; }
 	Bool hasMusicTrackCompleted(const AsciiString &, Int) const override { return false; }
-	// GeneralsX @port Codex 04/08/2026 Treat intentional silence as a ready audio contract.
+	// Treat intentional silence as a ready audio contract.
 	Bool isMusicAlreadyLoaded() const override { return true; }
 
 	void openDevice() override {}

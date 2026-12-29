@@ -75,6 +75,7 @@ class TestMapCommandLineFlags : public CommandLineFlags {
     void parseTestMapMusicScripts(CommandLineArguments& arguments);
     void parseTestMapThen(CommandLineArguments& arguments);
     void parseTestMapAnimations(CommandLineArguments& arguments);
+    void parseTestMapAudioEvents(CommandLineArguments& arguments);
     void parseTestMapRealTime(CommandLineArguments& arguments);
     void parseTestMapSaveFrame(CommandLineArguments& arguments);
     void parseTestMapLoadFile(CommandLineArguments& arguments);

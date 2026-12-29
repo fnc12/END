@@ -107,6 +107,7 @@ TEST_CASE("TestMapCommandLineFlags", "[parse]") {
             {"-testMapProjectiles", &TestMapSettings::projectiles},
             {"-testMapFirstMap", &TestMapSettings::firstMap},
             {"-testMapAnimations", &TestMapSettings::animations},
+            {"-testMapAudioEvents", &TestMapSettings::audioEvents},
             {"-testMapThen", &TestMapSettings::thenMap},
             {"-testMapSelect", &TestMapSettings::select},
             {"-testMapMove", &TestMapSettings::move},

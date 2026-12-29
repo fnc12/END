@@ -32,6 +32,7 @@ add_executable(z_engine_tests
     FramePacerSettingsMock.cpp
     LobbySlotsMock.cpp
     ObjectContentsServicesMock.cpp
+    MapAudioServicesMock.cpp
     PlayerTemplateIndexesMock.cpp
     RallyPointTargetMock.cpp
     FakePathfindServices.cpp
@@ -53,6 +54,7 @@ add_executable(z_engine_tests
     lobby_slot_rules_tests.cpp
     main_menu_transition_tests.cpp
     name_key_generator_tests.cpp
+    map_audio_events_tests.cpp
     map_ini_layer_tests.cpp
     object_contents_loader_tests.cpp
     object_contents_parser_tests.cpp
@@ -64,6 +66,7 @@ add_executable(z_engine_tests
     test_map_tests.cpp
     test_map_ai_difficulties_tests.cpp
     test_map_animation_report_tests.cpp
+    test_map_audio_event_report_tests.cpp
     test_map_attack_orders_tests.cpp
     test_map_build_orders_tests.cpp
     test_map_camera_orders_tests.cpp

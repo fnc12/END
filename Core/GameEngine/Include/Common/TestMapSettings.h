@@ -80,6 +80,10 @@ struct TestMapSettings {
     // own (FileSystem::mountMapFiles) included. -testMapListObjects also prints, for each listed object, the animation
     // each of its Draw modules plays ("TEST_MAP object_animation ...").
     AsciiString animations;
+    // -testMapAudioEvents "event;...": after the run, whether the audio manager knows each audio event, its file
+    // and what starting it gives ("TEST_MAP audio_event ...", TestMapAudioEventReport), a loaded map's own audio
+    // (MapAudioEvents) included.
+    AsciiString audioEvents;
     // -testMapThen <map>: with -headless, after the first map's lines the game data is
     // cleared as leaving a game clears it, and this map is played the same way in the same process (its own lines
     // follow, "TEST_MAP then map=..." first): what one map leaves behind (its own animation clips) is seen by the
