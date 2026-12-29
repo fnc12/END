@@ -30,6 +30,7 @@
 
 #include "Common/RandomValue.h"
 #include "Common/Xfer.h"
+#include "GameClient/Drawable.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/Module/RadiusDecalUpdate.h"
 #include "GameLogic/Object.h"
@@ -51,9 +52,11 @@ RadiusDecalUpdate::~RadiusDecalUpdate() {
 
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
-void RadiusDecalUpdate::createRadiusDecal(const RadiusDecalTemplate& tmpl, Real radius, const Coord3D& pos) {
+void RadiusDecalUpdate::createRadiusDecal(const RadiusDecalTemplate& radiusDecalTemplate,
+                                          Real radius,
+                                          const Coord3D& pos) {
     m_deliveryDecal.clear();
-    tmpl.createRadiusDecal(pos, radius, getObject()->getControllingPlayer(), m_deliveryDecal);
+    radiusDecalTemplate.createRadiusDecal(pos, radius, getObject()->getControllingPlayer(), m_deliveryDecal);
     setWakeFrame(getObject(), m_deliveryDecal.isEmpty() ? UPDATE_SLEEP_FOREVER : UPDATE_SLEEP_NONE);
 }
 
@@ -76,6 +79,16 @@ UpdateSleepTime RadiusDecalUpdate::update() {
         // The first update, or the first after a load (a decal is not saved: RadiusDecal::xferRadiusDecal).
         const RadiusDecalUpdateModuleData* data = getRadiusDecalUpdateModuleData();
         createRadiusDecal(data->shownDecalTemplate, data->shownDecalRadius, *getObject()->getPosition());
+    }
+    if (showsDecalAllTheTime()) {
+        // The decal around the object is the object's own, as EA's terrain decal of a W3DModelDraw: hidden while the
+        // local player does not see the object (its drawable hidden under the shroud or the fog), shown again when he
+        // does. Only the client's drawing changes: no logic reads it, the CRC stays.
+        bool hiddenByShroud = false;
+        if (Drawable* drawable = getObject()->getDrawable()) {
+            hiddenByShroud = drawable->getFullyObscuredByShroud();
+        }
+        m_deliveryDecal.setHiddenByShroud(hiddenByShroud);
     }
 
     m_deliveryDecal.update();
