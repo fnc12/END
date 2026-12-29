@@ -426,7 +426,6 @@ enum AICommandType CPP_11( : Int)  // Stored in save file, do not reorder/renumb
         AICMD_EXIT_INSTANTLY,
         AICMD_GUARD_RETALIATE,
         AICMD_ATTACKFOLLOW_WAYPOINT_PATH_AS_GROUP,  // as AICMD_ATTACKFOLLOW_WAYPOINT_PATH, keeping the offset in the unit's AIGroup
-        AICMD_ATTACKFOLLOW_WAYPOINT_PATH_AHEAD_AS_GROUP,  // as AICMD_ATTACKFOLLOW_WAYPOINT_PATH_AS_GROUP, on ahead after a fight
     };
 
 struct AICommandParms {
@@ -627,16 +626,6 @@ class AICommandInterface {
     // (AIStateMachine::setGoalKeepsGroupOffsets). Put every unit of the group into it before ordering the first.
     void aiAttackFollowWaypointPathAsGroup(const Waypoint* way, Int maxShotsToFire, CommandSourceType cmdSource) {
         AICommandParms parms(AICMD_ATTACKFOLLOW_WAYPOINT_PATH_AS_GROUP, cmdSource);
-        parms.m_waypoint = way;
-        parms.m_intValue = maxShotsToFire;
-        aiDoCommand(&parms);
-    }
-
-    // As aiAttackFollowWaypointPathAsGroup (a unit without a group walks on its own), and after a fight the unit goes on
-    // from the first waypoint it is not yet past instead of EA's way back to the waypoint it was walking to
-    // (AIAttackFollowWaypointPathState). Only the END triggers' object.attack_move_path_ahead gives it.
-    void aiAttackFollowWaypointPathAheadAsGroup(const Waypoint* way, Int maxShotsToFire, CommandSourceType cmdSource) {
-        AICommandParms parms(AICMD_ATTACKFOLLOW_WAYPOINT_PATH_AHEAD_AS_GROUP, cmdSource);
         parms.m_waypoint = way;
         parms.m_intValue = maxShotsToFire;
         aiDoCommand(&parms);

@@ -60,7 +60,6 @@ add_executable(z_engine_tests
     object_contents_loader_tests.cpp
     object_contents_parser_tests.cpp
     object_definition_rule_tests.cpp
-    path_waypoint_pass_rule_tests.cpp
     rally_point_target_rule_tests.cpp
     random_player_templates_tests.cpp
     save_file_type_tests.cpp

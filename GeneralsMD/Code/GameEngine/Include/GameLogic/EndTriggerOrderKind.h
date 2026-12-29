@@ -28,6 +28,4 @@ enum class EndTriggerOrderKind : std::uint8_t {
     moveTo = 2,
     attackMoveTo = 3,
     attackMovePath = 4,
-    // object.attack_move_path_ahead: as attackMovePath, on ahead after a fight.
-    attackMovePathAhead = 5,
 };

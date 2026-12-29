@@ -269,13 +269,11 @@ class AIUpdateInterface : public UpdateModule, public AICommandInterface {
     void privateAttackFollowWaypointPathAsGroup(
         const Waypoint* way,
         Int maxShotsToFire,
-        bool resumesAheadAfterFight,
         CommandSourceType cmdSource);  ///< attack move along the waypoint path as the unit's AIGroup
     void startAttackFollowWaypointPath(const Waypoint* way,
                                        Int maxShotsToFire,
                                        StateID attackFollowStateID,
                                        bool keepsGroupOffsets,
-                                       bool resumesAheadAfterFight,
                                        CommandSourceType cmdSource);  ///< the attack-follow states' common start
     virtual void privateHunt(CommandSourceType cmdSource);  ///< begin "seek and destroy"
     virtual void privateRepair(Object* obj, CommandSourceType cmdSource);  ///< repair the given object
@@ -890,10 +888,14 @@ class AIUpdateInterface : public UpdateModule, public AICommandInterface {
 
     UnsignedInt getPriorWaypointID() {
         return m_priorWaypointID;
-    };
+    }
     UnsignedInt getCurrentWaypointID() {
         return m_currentWaypointID;
-    };
+    }
+
+    // The waypoint the unit walks to on the waypoint path it follows now, null when it follows none
+    // (AIStateMachine::getFollowedPathWaypoint; the END triggers' object.current_waypoint).
+    const Waypoint* getFollowedPathWaypoint();
 
     void clearMoveOutOfWay() {
         m_moveOutOfWay1 = INVALID_ID;

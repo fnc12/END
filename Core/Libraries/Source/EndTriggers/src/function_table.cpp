@@ -247,6 +247,10 @@ namespace etg {
                       .nameKind = NameKind::waypointName},
         };
 
+        constexpr std::array<Parameter, 1> angleParameters{
+            Parameter{.name = "angle", .valueType = ValueType::fixed, .defaultText = "0.0"},
+        };
+
         constexpr std::array<Parameter, 2> enableTriggerParameters{
             Parameter{.name = "trigger", .valueType = ValueType::trigger, .defaultText = "trigger(\"\")"},
             Parameter{.name = "on", .valueType = ValueType::boolean, .defaultText = "true"},
@@ -347,9 +351,11 @@ namespace etg {
         // event and its responses, then the object variables' calls, then the positions' (END-SANDWORM-PLAN.md 5.1,
         // 6.2), then the objects triggers make, then the defeat of a player (victory by the map's triggers), then the
         // orders (END-SANDWORM-PLAN.md 6.3), then the player's side, difficulty and allies, then the attack-move orders
-        // (END-CORRIDORS, C11), then fixed(n) of the decimal numbers and wait (END-SANDWORM-PLAN.md 5.5). Ids are stable
-        // forever: append new entries, never reorder or remove after release (the FunctionId is the index).
-        constexpr std::array<FunctionEntry, 58> functionEntries{
+        // (END-CORRIDORS, C11), then fixed(n) of the decimal numbers and wait (END-SANDWORM-PLAN.md 5.5), then the end of
+        // a fight on an attack-move, the object's facing and its waypoint, and the angle conversions (the corridors'
+        // playtest). Ids are stable forever: append new entries, never reorder or remove after release (the FunctionId
+        // is the index).
+        constexpr std::array<FunctionEntry, 62> functionEntries{
             computedBy(
                 event("map.init", "Map", "Map initialization", "Map initialization", "Once, when the game starts."),
                 Builtin::mapInitialization),
@@ -812,15 +818,49 @@ namespace etg {
                                      waitParameters),
                               Builtin::waitSeconds),
                    waitHelp),
-            // Last, so the functions before it keep their indices (the bytecode of every program without it).
-            helped(action("object.attack_move_path_ahead",
-                          "Object",
-                          "Order an attack-move along a path, on ahead after a fight",
-                          "{0} attack-moves along the path from waypoint {1}, on ahead after a fight",
-                          "As the attack-move along a path, but after a fight the object goes on from the first "
-                          "waypoint it is not yet past instead of back to the one it was walking to.",
-                          attackMovePathParameters),
-                   objectAttackMovePathAheadHelp),
+            helped(event("object.did_finish_fight",
+                         "Object",
+                         "An object did finish a fight",
+                         "An object did finish a fight",
+                         "An attack-move state: its fight is over, no new target, the object goes on with its order.",
+                         {},
+                         Responses::object),
+                   objectDidFinishFightHelp),
+            helped(call("object.facing_angle",
+                        "Object",
+                        "Object's facing angle",
+                        "Facing angle of {0}",
+                        "The direction the object faces now in radians (Object::getOrientation): 0 east, "
+                        "counterclockwise.",
+                        objectParameters,
+                        ValueType::fixed),
+                   objectFacingAngleHelp),
+            helped(call("object.current_waypoint",
+                        "Object",
+                        "Object's current waypoint",
+                        "Current waypoint of {0}",
+                        "The waypoint of its waypoint path the object walks to now; no position when it follows none.",
+                        objectParameters,
+                        ValueType::position),
+                   objectCurrentWaypointHelp),
+            helped(computedBy(call("math.deg_to_rad",
+                                   "Math",
+                                   "Degrees to radians",
+                                   "{0} degrees in radians",
+                                   "The angle in degrees as radians.",
+                                   angleParameters,
+                                   ValueType::fixed),
+                              Builtin::degreesToRadians),
+                   angleConversionHelp),
+            helped(computedBy(call("math.rad_to_deg",
+                                   "Math",
+                                   "Radians to degrees",
+                                   "{0} radians in degrees",
+                                   "The angle in radians as degrees.",
+                                   angleParameters,
+                                   ValueType::fixed),
+                              Builtin::radiansToDegrees),
+                   angleConversionHelp),
         };
 
         constexpr std::array<ValueType, 1> depositKeyValueTypes{ValueType::objectType};

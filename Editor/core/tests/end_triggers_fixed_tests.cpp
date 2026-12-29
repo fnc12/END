@@ -237,6 +237,51 @@ TEST_CASE("Arithmetic", "[fixedOfInteger]") {
     CHECK(fixedIntegerRange.contains(integer));
 }
 
+TEST_CASE("Arithmetic", "[degreesToRadians]") {
+    // degrees * pi / 180 to the nearest cell, pi as 103993 / 33102; every cell's result fits (at most 572 radians).
+    const auto [degrees, radians] = GENERATE(table<std::int32_t, std::int32_t>({
+        {cell(180), 205887},  // pi: 3.14159 (205887 / 65536 is 3.1415863, pi * 65536 is 205887.4)
+        {cell(-180), -205887},  // a negative angle rounds as its positive mirror
+        {cell(90), 102944},
+        {cell(360), 411775},
+        {cell(45), 51472},
+        {0, 0},
+        {1, 0},  // one step of a degree is less than half a step of a radian
+        {maximumCell, 37480660},
+        {minimumCell, -37480660},
+    }));
+    INFO(degrees);
+    CHECK(Arithmetic().degreesToRadians(degrees) == radians);
+}
+
+TEST_CASE("Arithmetic", "[radiansToDegrees]") {
+    const Arithmetic arithmetic;
+    SECTION("radians * 180 / pi to the nearest cell") {
+        const auto [radians, degrees] = GENERATE(table<std::int32_t, std::int32_t>({
+            {205887, 11796456},  // deg_to_rad(180) back: 179.9996, a step of the radians is 0.0009 degrees
+            {205888, 11796513},  // 3.1416: 180.0005
+            {-205887, -11796456},
+            {cell(1), 3754936},  // 57.2958
+            {102944, 5898257},
+            {0, 0},
+            {1, 57},
+            {cell(571), 2144068574},  // 32715.89 degrees: still a cell
+        }));
+        INFO(radians);
+        CHECK(arithmetic.radiansToDegrees(radians) == degrees);
+    }
+    SECTION("a result past the cell is held at its end") {
+        const auto [radians, degrees] = GENERATE(table<std::int32_t, std::int32_t>({
+            {cell(572), maximumCell},
+            {maximumCell, maximumCell},
+            {cell(-572), minimumCell},
+            {minimumCell, minimumCell},
+        }));
+        INFO(radians);
+        CHECK(arithmetic.radiansToDegrees(radians) == degrees);
+    }
+}
+
 TEST_CASE("ExpressionTyper", "[typeOf]") {
     auto parseResult = parser.parseTriggerMap("etg 2\n\nvariable fixed Pause = 1.5\nvariable integer Count = 0\n");
     REQUIRE(std::holds_alternative<Spanned<TriggerMap>>(parseResult));

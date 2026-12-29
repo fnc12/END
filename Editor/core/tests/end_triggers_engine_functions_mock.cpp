@@ -133,6 +133,14 @@ namespace end_triggers_tests {
             const auto found = this->objectPositions.find(arguments[0]);
             return found == this->objectPositions.end() ? noPositionValue : found->second;
         }
+        if (functionEntry.id == "object.facing_angle") {
+            const auto found = this->facingAngles.find(arguments[0]);
+            return found == this->facingAngles.end() ? 0 : found->second;
+        }
+        if (functionEntry.id == "object.current_waypoint") {
+            const auto found = this->currentWaypoints.find(arguments[0]);
+            return found == this->currentWaypoints.end() ? noPositionValue : found->second;
+        }
         if (functionEntry.id == "object.create") {
             return this->createdObject;
         }

@@ -610,7 +610,11 @@ TEST_CASE("end triggers: the function table", "[end_triggers]") {
                                             "object.attack_move_path",
                                             "fixed",
                                             "wait",
-                                            "object.attack_move_path_ahead"});
+                                            "object.did_finish_fight",
+                                            "object.facing_angle",
+                                            "object.current_waypoint",
+                                            "math.deg_to_rad",
+                                            "math.rad_to_deg"});
     const PredefinedVariableEntry* deposit = functionTable.findPredefinedVariable("DepositAmount");
     REQUIRE(deposit);
     CHECK(deposit->valueType == ValueType::integer);
@@ -625,6 +629,8 @@ TEST_CASE("end triggers: the function table", "[end_triggers]") {
           (Responses::object | Responses::killer | Responses::deathType | Responses::killScored));
     CHECK(functionTable.at(*functionTable.findFunction("object.will_destroy")).providedResponses == Responses::object);
     CHECK(functionTable.at(*functionTable.findFunction("object.did_destroy")).providedResponses == Responses::object);
+    CHECK(functionTable.at(*functionTable.findFunction("object.did_finish_fight")).providedResponses ==
+          Responses::object);
     CHECK(functionTable.at(*functionTable.findFunction("object.did_take_damage")).providedResponses ==
           (Responses::object | Responses::attacker | Responses::attackingPlayer));
     // unit.dies was renamed in place: its index, which compiled programs hold, is the same.
@@ -893,8 +899,13 @@ TEST_CASE("end triggers: the engine's names and the \"?\" help of the engine ter
                                                  // The decimal numbers and the wait (END-SANDWORM-PLAN.md 5.5).
                                                  "fixed",
                                                  "wait",
-                                                 // The path order on ahead after a fight (the corridors' playtest).
-                                                 "object.attack_move_path_ahead"};
+                                                 // The end of a fight on an attack-move, the object's facing and
+                                                 // waypoint, the angle conversions (the corridors' playtest).
+                                                 "object.did_finish_fight",
+                                                 "object.facing_angle",
+                                                 "object.current_waypoint",
+                                                 "math.deg_to_rad",
+                                                 "math.rad_to_deg"};
     for (const FunctionEntry& functionEntry: functionTable.functions()) {
         INFO(functionEntry.id);
         CHECK(functionEntry.help.empty() == !engineTerms.contains(functionEntry.id));
@@ -962,9 +973,16 @@ TEST_CASE("end triggers: the engine's names and the \"?\" help of the engine ter
     CHECK(help("object.attack_move_path").find("aiAttackFollowWaypointPath") != std::string_view::npos);
     CHECK(help("object.attack_move_path").find("linked") != std::string_view::npos);
     CHECK(help("object.attack_move_path").find("then goes back to the path and on") != std::string_view::npos);
-    CHECK(help("object.attack_move_path_ahead").find("object.attack_move_path keeps EA's way") !=
-          std::string_view::npos);
-    CHECK(help("object.attack_move_path_ahead").find("not yet past") != std::string_view::npos);
+    CHECK(help("object.did_finish_fight").find("AIAttackMoveToState") != std::string_view::npos);
+    CHECK(help("object.did_finish_fight").find("AIAttackFollowWaypointPathState") != std::string_view::npos);
+    CHECK(help("object.did_finish_fight").find("no new target") != std::string_view::npos);
+    CHECK(help("object.facing_angle").find("Object::getOrientation") != std::string_view::npos);
+    CHECK(help("object.facing_angle").find("radians") != std::string_view::npos);
+    CHECK(help("object.facing_angle").find("0 is east") != std::string_view::npos);
+    CHECK(help("object.current_waypoint").find("no_position()") != std::string_view::npos);
+    CHECK(help("object.current_waypoint").find("waypoint(\"Name\")") != std::string_view::npos);
+    CHECK(help("math.deg_to_rad") == help("math.rad_to_deg"));
+    CHECK(help("math.deg_to_rad").find("integers only") != std::string_view::npos);
     for (const std::string_view order: {"object.attack_move_to", "object.attack_move_path"}) {
         INFO(order);
         CHECK(help(order).find("CMD_FROM_SCRIPT") != std::string_view::npos);

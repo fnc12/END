@@ -1394,6 +1394,24 @@ TEST_CASE("Compiler", "[compile]") {
         CHECK(callsOf(program, "distance") == 1);
         CHECK(builtInFunctionTable().at(*builtInFunctionTable().findFunction("distance")).builtin == Builtin::distance);
     }
+    SECTION("object.facing_angle and object.current_waypoint are called each time they run; math.deg_to_rad and "
+            "math.rad_to_deg are computed by the library") {
+        std::string text = oneTrigger("variable fixed Turn = 0.0\nvariable position Next = no_position()\n",
+                                      "    set Turn = math.rad_to_deg(object.facing_angle(no_object()))\n"
+                                      "    set Turn = math.deg_to_rad(Turn)\n"
+                                      "    set Next = object.current_waypoint(no_object())\n");
+        text.replace(0, 5, "etg 2");
+        const Program program = compiled(text);
+        CHECK(callsOf(program, "object.facing_angle") == 1);
+        CHECK(callsOf(program, "object.current_waypoint") == 1);
+        CHECK(callsOf(program, "math.rad_to_deg") == 1);
+        CHECK(callsOf(program, "math.deg_to_rad") == 1);
+        CHECK(program.linkRequests.empty());
+        CHECK(builtInFunctionTable().at(*builtInFunctionTable().findFunction("math.deg_to_rad")).builtin ==
+              Builtin::degreesToRadians);
+        CHECK(builtInFunctionTable().at(*builtInFunctionTable().findFunction("math.rad_to_deg")).builtin ==
+              Builtin::radiansToDegrees);
+    }
     SECTION("the orders are called each time they run") {
         const Program program = compiled(positionSet("    object.attack(Creature, Creature)\n"
                                                      "    object.stop(Creature)\n"
@@ -1406,11 +1424,9 @@ TEST_CASE("Compiler", "[compile]") {
     SECTION("the attack-move orders are called each time they run") {
         const Program program = compiled(positionSet("    object.attack_move_to(Creature, Home)\n"
                                                      "    object.attack_move_to(Creature, waypoint(\"Home\"))\n"
-                                                     "    object.attack_move_path(Creature, \"Home\")\n"
-                                                     "    object.attack_move_path_ahead(Creature, \"Home\")\n"));
+                                                     "    object.attack_move_path(Creature, \"Home\")\n"));
         CHECK(callsOf(program, "object.attack_move_to") == 2);
         CHECK(callsOf(program, "object.attack_move_path") == 1);
-        CHECK(callsOf(program, "object.attack_move_path_ahead") == 1);
     }
     SECTION("object.create is called each time it runs, as an action line and as a value") {
         const Program program =
@@ -1643,8 +1659,7 @@ TEST_CASE("VirtualMachine", "[runPass]") {
                         "    object.attack_move_path(Creature, \"Home\")\n"
                         "    object.attack_move_to(no_object(), Home)\n"
                         "    object.attack_move_to(Creature, no_position())\n"
-                        "    object.attack_move_path(no_object(), \"Home\")\n"
-                        "    object.attack_move_path_ahead(Creature, \"Home\")\n"));
+                        "    object.attack_move_path(no_object(), \"Home\")\n"));
         runningSet.engineFunctionsMock.objectsByName = {{"Creature", 7}, {"Victim", 9}};
         runningSet.engineFunctionsMock.objectPositions = {{9, Position{300, 400}.cell()}};
         runningSet.engineFunctionsMock.calls.clear();
@@ -1653,7 +1668,6 @@ TEST_CASE("VirtualMachine", "[runPass]") {
         const FunctionId objectPosition = *builtInFunctionTable().findFunction("object.position");
         const FunctionId attackMoveTo = *builtInFunctionTable().findFunction("object.attack_move_to");
         const FunctionId attackMovePath = *builtInFunctionTable().findFunction("object.attack_move_path");
-        const FunctionId attackMovePathAhead = *builtInFunctionTable().findFunction("object.attack_move_path_ahead");
         const std::int32_t home = textConstantIndex(runningSet.program, "Home");
         const std::vector<EngineFunctionsMock::Call> expectedCalls{
             EngineFunctionsMock::CallCall{objectNamed, {textConstantIndex(runningSet.program, "Creature")}},
@@ -1664,8 +1678,7 @@ TEST_CASE("VirtualMachine", "[runPass]") {
             EngineFunctionsMock::CallCall{attackMovePath, {7, home}},
             EngineFunctionsMock::CallCall{attackMoveTo, {0, Position{1000, 2000}.cell()}},
             EngineFunctionsMock::CallCall{attackMoveTo, {7, noPositionValue}},
-            EngineFunctionsMock::CallCall{attackMovePath, {0, home}},
-            EngineFunctionsMock::CallCall{attackMovePathAhead, {7, home}}};
+            EngineFunctionsMock::CallCall{attackMovePath, {0, home}}};
         CHECK(runningSet.engineFunctionsMock.calls == expectedCalls);
     }
     SECTION("object.create as a value gives the object it made, or no object when it made none") {
@@ -2100,5 +2113,53 @@ trigger "Dies" {
         const std::vector<EngineFunctionsMock::Call> expectedCalls{EngineFunctionsMock::HasObjectCall{21},
                                                                    EngineFunctionsMock::HasObjectCall{4}};
         CHECK(runningSet.engineFunctionsMock.calls == expectedCalls);
+    }
+    SECTION("object.did_finish_fight runs its triggers with the object: they read its waypoint and its facing and "
+            "send it on") {
+        RunningSet runningSet(R"(etg 2
+
+variable fixed Facing = 0.0
+variable fixed Turn = 0.0
+variable integer Finished = 0
+
+trigger "Go on" {
+  events {
+    object.did_finish_fight()
+  }
+  conditions {
+    object.current_waypoint(event.object()) == waypoint("Home")
+  }
+  actions {
+    set Finished = Finished + 1
+    set Facing = math.rad_to_deg(object.facing_angle(event.object()))
+    set Turn = math.deg_to_rad(90)
+    object.attack_move_path(event.object(), "Home")
+  }
+}
+)");
+        runningSet.engineFunctionsMock.currentWaypoints = {{7, Position{1000, 2000}.cell()}};
+        runningSet.engineFunctionsMock.facingAngles = {{7, 102944}};
+        runningSet.engineFunctionsMock.calls.clear();
+        const FunctionId currentWaypoint = *builtInFunctionTable().findFunction("object.current_waypoint");
+        const FunctionId facingAngle = *builtInFunctionTable().findFunction("object.facing_angle");
+        const FunctionId attackMovePath = *builtInFunctionTable().findFunction("object.attack_move_path");
+        SECTION("an object walking to that waypoint") {
+            CHECK(runningSet.raise("object.did_finish_fight", EventResponses{7}).triggerFailures.empty());
+            const std::vector<EngineFunctionsMock::Call> expectedCalls{
+                EngineFunctionsMock::CallCall{currentWaypoint, {7}},
+                EngineFunctionsMock::CallCall{facingAngle, {7}},
+                EngineFunctionsMock::CallCall{attackMovePath, {7, textConstantIndex(runningSet.program, "Home")}}};
+            CHECK(runningSet.engineFunctionsMock.calls == expectedCalls);
+            CHECK(runningSet.variable("Finished") == 1);
+            CHECK(runningSet.variable("Facing") == 5898257);  // a quarter turn: 90.0003 degrees
+            CHECK(runningSet.variable("Turn") == 102944);
+        }
+        SECTION("an object that follows no path") {
+            CHECK(runningSet.raise("object.did_finish_fight", EventResponses{8}).triggerFailures.empty());
+            const std::vector<EngineFunctionsMock::Call> expectedCalls{
+                EngineFunctionsMock::CallCall{currentWaypoint, {8}}};
+            CHECK(runningSet.engineFunctionsMock.calls == expectedCalls);
+            CHECK(runningSet.variable("Finished") == 0);
+        }
     }
 }

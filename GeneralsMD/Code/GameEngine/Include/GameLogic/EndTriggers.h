@@ -57,7 +57,9 @@ class Object;
 // where the engine itself makes the change, and their triggers run at once (END-TRIGGERS-DESIGN.md
 // 9.1): Object::onDie raises object.did_die (dead, the kill counted, still whole on the map),
 // GameLogic::destroyObject object.will_destroy first and object.did_destroy last (DESTROYED, deleted
-// at the end of the frame), Object::attemptDamage object.did_take_damage last (its health went down).
+// at the end of the frame), Object::attemptDamage object.did_take_damage last (its health went down), the
+// attack-move states (AIAttackMoveToState, AIAttackFollowWaypointPathState) object.did_finish_fight (the fight on the
+// way is over and the object goes on with its order).
 // A map without trigger rows (every EA map) has no END triggers: nothing runs, nothing is added to
 // the logic CRC.
 //
@@ -97,6 +99,12 @@ class EndTriggers : public Snapshot {
     // event.attacking_player(). Nothing at all when no trigger listens to the event: it comes with every
     // hit of every battle.
     void raiseObjectDidTakeDamage(const Object& object, const DamageInfo& damageInfo);
+
+    // An attack-move state's fight is over and no new target is in sight (AIAttackMoveToState::update,
+    // AIAttackFollowWaypointPathState::update, right after EA's way back to the order is computed): the
+    // object.did_finish_fight triggers run now, with the object as event.object(). Nothing at all when no trigger
+    // listens to the event: it comes after every fight of every attack-move.
+    void raiseObjectDidFinishFight(const Object& object);
 
     // GameLogic::destroyObject, before it does anything: the object.will_destroy triggers run now.
     void raiseObjectWillDestroy(const Object& object);
@@ -210,8 +218,12 @@ class EndTriggers : public Snapshot {
     // What was reported already: a trigger (or the start values) and the kind of error.
     std::set<std::pair<std::int64_t, etg::RuntimeErrorKind>> reportedErrors;
 
-    // Whether a trigger listens to object.did_take_damage (compile()).
-    bool listensToDamage = false;
+    // Whether a trigger listens to the engine event (compile()): the frequent ones (object.did_take_damage,
+    // object.did_finish_fight) are raised only then.
+    bool listensTo(etg::FunctionId eventFunctionId) const;
+
+    // The engine events some trigger listens to (compile()).
+    std::set<etg::FunctionId> listenedEvents;
 
     // The last noteScoredKill(): the victim and the logic frame (INVALID_ID: none). Not saved, not in the
     // CRC: it is taken by the death that follows at once, and a note left from an earlier frame is never
@@ -228,6 +240,9 @@ class EndTriggers : public Snapshot {
 
     const etg::FunctionId objectDidTakeDamageID =
         etg::builtInFunctionTable().findFunction("object.did_take_damage").value();
+
+    const etg::FunctionId objectDidFinishFightID =
+        etg::builtInFunctionTable().findFunction("object.did_finish_fight").value();
 };
 
 extern EndTriggers* TheEndTriggers;
