@@ -199,7 +199,6 @@ void RadiusDecal::setHiddenByShroud(bool hidden) {
     }
 }
 
-
 // ------------------------------------------------------------------------------------------------
 void RadiusDecal::setPosition(const Coord3D& pos) {
     if (m_decal) {
