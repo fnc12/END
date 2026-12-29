@@ -3446,6 +3446,11 @@ StateReturnType AIAttackMoveToState::update() {
             shouldRepathThisFrame = false;  // we're about to drop out of this function, but this is semantic emphasis.
             // Note that we picked up this command from the ai.
             ai->friend_setLastCommandSource(CMD_FROM_AI);
+            // The fight is over and the next attack failed at once (its state's onEnter): the unit goes on with its
+            // order from the next update.
+            if (fightFinished && m_attackMoveMachine->isInIdleState()) {
+                TheEndTriggers->raiseObjectDidFinishFight(*owner);
+            }
             // we don't want an update to take place 'till next frame.
             return STATE_CONTINUE;
         }
@@ -4277,6 +4282,11 @@ StateReturnType AIAttackFollowWaypointPathState::update() {
             m_attackFollowMachine->setGoalObject(nextObjectToAttack);
             m_attackFollowMachine->setState(AI_ATTACK_OBJECT);
             shouldRepathThisFrame = false;  // we're about to drop out of this function, but this is semantic emphasis.
+            // The fight is over and the next attack failed at once (its state's onEnter): the unit goes back to its
+            // path from the next update, without a repath.
+            if (fightFinished && m_attackFollowMachine->isInIdleState()) {
+                TheEndTriggers->raiseObjectDidFinishFight(*owner);
+            }
 
             // we don't want an update to take place 'till next frame.
             return STATE_CONTINUE;
