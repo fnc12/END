@@ -29,6 +29,9 @@ add_library(end_map STATIC
     src/format_version_rule.cpp
     src/map_animation_files.cpp
     src/map_asset_file_name.cpp
+    src/map_audio_file_checker.cpp
+    src/map_audio_file_name.cpp
+    src/map_audio_files.cpp
     src/minimum_end_version_column.cpp
     src/database_image.cpp
     src/w3d_animation_file_checker.cpp

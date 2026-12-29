@@ -2,6 +2,7 @@
 // version they need (FormatVersionRule), the file round trip, the map's identity, and maps without them (or without
 // the slots' starting money and the rules general_powers and radar) staying byte for byte what they were.
 #include "end_map_fixtures.h"
+#include "test_audio_writer.h"
 
 #include "end_map/content_digester.h"
 #include "end_map/end_map_reader.h"
@@ -431,6 +432,12 @@ TEST_CASE("FormatVersionRule", "[requiredVersion]") {
         radarOnly.mapRules.push_back(MapRuleRow{std::string(MapRuleNames::radar), value});
         CHECK(formatVersionRule.requiredVersion(radarOnly) == FormatVersionRule::radarVersion);
     }
+    SECTION("a map's own audio file needs version 6, above every other version's feature") {
+        MapContent mapContent = radarContent();
+        mapContent.mapFiles.insert(mapContent.mapFiles.begin() + 1,
+                                   MapFileRow{"audio/sounds/BurtonRespawn.wav", bytesOf(end_editor_tests::waveFile())});
+        CHECK(formatVersionRule.requiredVersion(mapContent) == FormatVersionRule::mapAudioVersion);
+    }
     SECTION("without them, as before") {
         CHECK(formatVersionRule.requiredVersion(fullContent()) == Format::firstVersion);
     }
@@ -441,8 +448,9 @@ TEST_CASE("FormatVersionRule", "[minimumEndVersion]") {
     CHECK(formatVersionRule.minimumEndVersion(FormatVersionRule::slotRulesVersion) == "0.1.7");
     CHECK(formatVersionRule.minimumEndVersion(FormatVersionRule::startingMoneyAndGeneralPowersVersion) == "0.1.7");
     CHECK(formatVersionRule.minimumEndVersion(FormatVersionRule::radarVersion) == "0.1.7");
-    CHECK(formatVersionRule.minimumEndVersion(FormatVersionRule::radarVersion + 1).empty());
-    CHECK(Format::version == FormatVersionRule::radarVersion);
+    CHECK(formatVersionRule.minimumEndVersion(FormatVersionRule::mapAudioVersion) == "0.1.7");
+    CHECK(formatVersionRule.minimumEndVersion(FormatVersionRule::mapAudioVersion + 1).empty());
+    CHECK(Format::version == FormatVersionRule::mapAudioVersion);
 }
 
 TEST_CASE("EndMap slot rules: written, read back as the same content, the same bytes every time") {

@@ -12,7 +12,9 @@
 // - 4: a slot's starting money (map_slots.starting_money) and the map rule general_powers; first released in END
 //   0.1.7 too;
 // - 5: the map rule radar (the same tables as version 4: an older build refuses the rule it does not know); first
-//   released in END 0.1.7 too.
+//   released in END 0.1.7 too;
+// - 6: the map's own audio files (map_files "audio/sounds/<event>.wav", "audio/music/<event>.mp3", MapAudioFileName;
+//   the same tables: an older build refuses the file names it does not know); first released in END 0.1.7 too.
 // ContentChecker requires map_info.format_version to be exactly requiredVersion, so one content has one file.
 
 #include "map_content.h"
@@ -36,13 +38,16 @@ namespace end_map {
         // The first format version with the map rule radar.
         static constexpr std::int64_t radarVersion = 5;
 
+        // The first format version with the map's own audio files.
+        static constexpr std::int64_t mapAudioVersion = 6;
+
         std::int64_t requiredVersion(const MapContent& mapContent) const;
 
         // Sets map_info's format_version to requiredVersion and its minimum_end_version to that version's release.
         void applyTo(MapContent& mapContent) const;
 
         // The first END release that reads a format version, as a file of that version
-        // says it (map_info.minimum_end_version): "0.1.6" for version 2, "0.1.7" for versions 3 to 5; "" for version 1, whose files do not carry
+        // says it (map_info.minimum_end_version): "0.1.6" for version 2, "0.1.7" for versions 3 to 6; "" for version 1, whose files do not carry
         // it, and for a version this build does not know.
         std::string_view minimumEndVersion(std::int64_t formatVersion) const;
 
@@ -54,6 +59,8 @@ namespace end_map {
         bool usesRadar(const MapContent& mapContent) const;
 
         bool hasAnimationFiles(const MapContent& mapContent) const;
+
+        bool hasAudioFiles(const MapContent& mapContent) const;
 
         // An INI line whose first word is ExtendModule (case-insensitive, as the INI parser reads field names).
         bool usesExtendModule(std::string_view iniText) const;

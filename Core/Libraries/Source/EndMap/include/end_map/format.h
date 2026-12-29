@@ -17,7 +17,7 @@ namespace end_map {
 
         // PRAGMA user_version (header bytes 60..63) and map_info.format_version: the newest format
         // version this library reads and writes (FormatVersionRule says what each one brought).
-        static constexpr std::int32_t version = 5;
+        static constexpr std::int32_t version = 6;
 
         // The oldest it reads: every version from it to version (a map is
         // written as the version its content needs, FormatVersionRule).
