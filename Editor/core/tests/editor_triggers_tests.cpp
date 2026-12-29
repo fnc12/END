@@ -547,8 +547,9 @@ TEST_CASE("Triggers: the \"?\" help of the engine terms, from the core, and the 
     // object.create is in both pickers: a value (an object) and an action line, the same function; player.defeat
     // and the five orders only among the actions; the calls about a player (side, player.side, difficulty,
     // player.difficulty, player.are_allies) and fixed(n) of the decimal numbers among the values; wait among the
-    // actions.
-    CHECK(helped == 49);
+    // actions; the event object.did_finish_fight, object.facing_angle, object.current_waypoint and the two angle
+    // conversions.
+    CHECK(helped == 54);
     std::vector<std::pair<std::string, std::string>> objectCreateRows;
     std::vector<std::pair<std::string, std::string>> defeatPlayerRows;
     std::vector<std::pair<std::string, std::string>> orderRows;

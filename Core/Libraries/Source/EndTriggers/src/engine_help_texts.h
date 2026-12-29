@@ -355,6 +355,39 @@ namespace etg {
         "by zero stops the trigger with an error, as for integers. An integer written as a number where a fixed "
         "number is expected is one (F * 2 is F * 2.0); an integer value becomes one only with fixed(n).";
 
+    inline constexpr std::string_view objectDidFinishFightHelp =
+        "An object on an attack-move has finished a fight and goes on with its order: the moment the engine's "
+        "attack-move states (AIAttackMoveToState for object.attack_move_to and a player's A-click, "
+        "AIAttackFollowWaypointPathState for object.attack_move_path and EA's path orders) see their attack, started "
+        "by the object itself on the way, end (its target died, went out of sight or out of reach) and no new target "
+        "is in sight, so the object takes up its way again: the engine has just computed its path back to its goal "
+        "(the point, or the waypoint of its path it was walking to, object.current_waypoint). An order given now "
+        "replaces that way. A fight that ends with a new target at once is not finished: the object fights on, and the "
+        "event comes when the last one ends. A fight of an object without such an order (one idle, guarding, or "
+        "told to attack one target) does not fire it. "
+        "Gives event.object() (the object that goes on).";
+
+    inline constexpr std::string_view objectFacingAngleHelp =
+        "The direction the object faces now (Object::getOrientation), in radians as a decimal number: 0 is east (along "
+        "the map's x), a quarter turn (1.5708) north (along y), counterclockwise; from -3.1416 (west) to 3.1416 "
+        "(west), cut toward zero to the steps of a decimal number (1/65536). math.rad_to_deg makes degrees of it. "
+        "Read each time it runs; 0.0 for no object.";
+
+    inline constexpr std::string_view objectCurrentWaypointHelp =
+        "The waypoint the object is walking to on its waypoint path now, as a position (its point in whole world "
+        "units, the same value as waypoint(\"Name\") of that waypoint, so object.current_waypoint(Unit) == "
+        "waypoint(\"Bend\") tells which one): the path of object.attack_move_path or of EA's path orders (follow and "
+        "attack-follow a waypoint path, as a unit or as a team), also during a fight on the way, when the object goes "
+        "back to it after the fight. no_position() for no object and for an object that follows no waypoint path "
+        "now (idle, on another order, at the end of its path). Read each time it runs.";
+
+    inline constexpr std::string_view angleConversionHelp =
+        "Degrees and radians of an angle as decimal numbers: math.deg_to_rad(180.0) is pi (3.1416), "
+        "math.rad_to_deg(1.0) is 57.2958, each to the nearest step of a decimal number (1/65536), so a way there and "
+        "back may differ by a step or two. Computed with integers only (pi as 103993 / 33102), so every computer gets "
+        "the same number. A result past the largest decimal number (32767.9999 degrees, about 572 radians, either "
+        "way) is held at that end.";
+
     inline constexpr std::string_view fixedOfIntegerHelp =
         "The integer as a decimal number: fixed(3) is 3.0. The way to use an integer value (a variable, a count) "
         "with fixed numbers, which never mix with integers by themselves. The integer must be from -32768 to "

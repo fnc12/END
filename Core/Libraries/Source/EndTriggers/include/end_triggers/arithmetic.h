@@ -8,7 +8,8 @@
 // integer square root: no floats, the same on every platform. Fixed numbers (Q16.16 cells, fixed_point.h) follow
 // the same trap rules: + - as integers, * and / give the exact product and quotient rounded to the nearest cell, ties
 // to even (as C rounds a double result), with 64-bit integers only; a result outside the cell is overflow, a zero
-// divisor an error. A wait's frames are its fixed seconds times 30 rounded up, exact in 64 bits.
+// divisor an error. A wait's frames are its fixed seconds times 30 rounded up, exact in 64 bits. Degrees and radians of
+// a fixed angle are exact products and quotients with pi as a fraction, rounded as * and /.
 
 #include "arithmetic_result.h"
 #include "binary_operator.h"
@@ -97,6 +98,29 @@ namespace etg {
             return static_cast<std::int32_t>(static_cast<std::uint32_t>(value) << fixedFractionBits);
         }
 
+        // math.deg_to_rad of the function table: a fixed number of degrees as radians, degrees * pi / 180 with pi as
+        // piNumerator / piDenominator, rounded to the nearest cell as * and / round (ties to even), in
+        // 64 bits. It cannot overflow: the result is at most 572 radians.
+        constexpr std::int32_t degreesToRadians(std::int32_t degrees) const {
+            return static_cast<std::int32_t>(
+                roundedQuotient(static_cast<std::int64_t>(degrees) * piNumerator, 180 * piDenominator));
+        }
+
+        // math.rad_to_deg of the function table: a fixed number of radians as degrees, radians * 180 / pi rounded as
+        // degreesToRadians rounds. A result past the cell (beyond about 572 radians either way) is held at the
+        // nearest end of the cell, never an error: an angle has no use there.
+        constexpr std::int32_t radiansToDegrees(std::int32_t radians) const {
+            const std::int64_t degrees =
+                roundedQuotient(static_cast<std::int64_t>(radians) * 180 * piDenominator, piNumerator);
+            if (degrees > std::numeric_limits<std::int32_t>::max()) {
+                return std::numeric_limits<std::int32_t>::max();
+            }
+            if (degrees < std::numeric_limits<std::int32_t>::min()) {
+                return std::numeric_limits<std::int32_t>::min();
+            }
+            return static_cast<std::int32_t>(degrees);
+        }
+
         // wait(seconds): the logic frames a wait of that fixed number of seconds lasts, seconds * 30 rounded up,
         // computed from the Q16.16 cell in 64 bits (exact: 1.5 is 45 frames, 0.05 two); at least 1. None for 0 seconds
         // or less (the run fails with out_of_range).
@@ -142,6 +166,11 @@ namespace etg {
         }
 
       private:
+        // pi as a fraction for the angle conversions: 103993 / 33102 is 3.14159265301, 2 * 10^-10 from pi, far below a
+        // cell's step at every angle a cell holds; with it no product of the conversions leaves 64 bits.
+        static constexpr std::int64_t piNumerator = 103993;
+        static constexpr std::int64_t piDenominator = 33102;
+
         // A product of two cells (2^32 times the exact value) as the nearest cell, ties to even. The arithmetic shift
         // (defined since C++20) is the floor; the low 16 bits are the remainder above it, 0 .. 65535 also for a
         // negative product, so one rule rounds both signs.
@@ -157,7 +186,8 @@ namespace etg {
 
         // dividend / divisor (divisor not 0) rounded to the nearest integer, ties to even: the magnitudes are divided,
         // rounded and given the quotient's sign, so a negative result rounds like its positive mirror. The dividend
-        // is a cell times 2^16 (at most 2^47 in magnitude), the divisor a cell: no step overflows.
+        // is at most 2^54 in magnitude (a cell times 2^16, or a cell times the factor of an angle conversion), the
+        // divisor a cell or such a factor: no step overflows.
         constexpr std::int64_t roundedQuotient(std::int64_t dividend, std::int64_t divisor) const {
             const std::int64_t dividendMagnitude = dividend < 0 ? -dividend : dividend;
             const std::int64_t divisorMagnitude = divisor < 0 ? -divisor : divisor;

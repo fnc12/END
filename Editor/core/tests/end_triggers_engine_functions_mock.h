@@ -112,6 +112,10 @@ namespace end_triggers_tests {
         // cell of each object (object.position; none: no position).
         std::map<std::string, std::int32_t> waypoints{{"Home", etg::Position{1000, 2000}.cell()}};
         std::map<std::int32_t, std::int32_t> objectPositions;
+        // The facing angle of each object (object.facing_angle: a fixed cell of radians; none: 0.0) and the waypoint
+        // each object walks to on its path (object.current_waypoint: its position cell; none: no position).
+        std::map<std::int32_t, std::int32_t> facingAngles;
+        std::map<std::int32_t, std::int32_t> currentWaypoints;
         // What object.create gives: the object ID of the object it made (0: it made none, no object).
         std::int32_t createdObject = 0;
         // The sides by name (side("..."): its side value; none: no side, -1) and the side of each player (player

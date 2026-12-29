@@ -304,6 +304,10 @@ namespace etg {
                 return this->arithmetic.distance(arguments[0], arguments[1]);
             case Builtin::fixedOfInteger:
                 return this->arithmetic.fixedOfInteger(arguments[0]);
+            case Builtin::degreesToRadians:
+                return this->arithmetic.degreesToRadians(arguments[0]);
+            case Builtin::radiansToDegrees:
+                return this->arithmetic.radiansToDegrees(arguments[0]);
             case Builtin::enableTrigger:
                 this->process.triggerStates.at(static_cast<std::size_t>(arguments[0])).on = arguments[1] != 0;
                 return 0;

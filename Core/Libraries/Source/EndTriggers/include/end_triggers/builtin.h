@@ -8,7 +8,7 @@ namespace etg {
     // and clamp (the checker folds them from constant arguments, the virtual machine computes them the
     // same way, arithmetic.h), no_object() (the constant 0, the engine's INVALID_ID), no_position() (the
     // constant noPositionValue, position.h), distance (arithmetic.h), the events the virtual machine schedules
-    // (map.init, time.every), fixed(n) (arithmetic.h), the
+    // (map.init, time.every), fixed(n), math.deg_to_rad and math.rad_to_deg (arithmetic.h), the
     // event responses, trigger("Name") and label("MAP:...") (resolved by the compiler) and
     // trigger.enable (the process).
     enum class Builtin : std::uint8_t {
@@ -32,6 +32,8 @@ namespace etg {
         distance,
         fixedOfInteger,
         waitSeconds,
+        degreesToRadians,
+        radiansToDegrees,
     };
 
     // The value of no_object(): the object ID that names no object (the engine's INVALID_ID).
