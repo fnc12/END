@@ -30,7 +30,7 @@
 
 #include "GameLogic/Pathfinder/PathExistenceQueries.h"
 
-#include "FakePathfindServices.h"
+#include "PathfindServicesMock.h"
 #include "SyntheticPathfindGrid.h"
 #include "TerrainLayerLookupMock.h"
 #include "TestablePathfinder.h"
@@ -73,7 +73,7 @@ namespace {
                 *this->testablePathfinder,
                 this->zoneManager,
                 std::span<PathfindLayer, LAYER_LAST + 1>(this->syntheticPathfindGrid.layers(), LAYER_LAST + 1),
-                this->fakePathfindServices,
+                this->pathfindServicesMock,
                 this->terrainLayerLookupMock);
         }
 
@@ -85,7 +85,7 @@ namespace {
         SyntheticPathfindGrid syntheticPathfindGrid;
         std::unique_ptr<TestablePathfinder> testablePathfinder;
         PathfindZoneManager zoneManager;
-        FakePathfindServices fakePathfindServices;
+        PathfindServicesMock pathfindServicesMock;
         TerrainLayerLookupMock terrainLayerLookupMock;
         LocomotorSet locomotorSet;
     };

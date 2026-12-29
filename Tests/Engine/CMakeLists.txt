@@ -35,7 +35,7 @@ add_executable(z_engine_tests
     PlayerTemplateIndexesMock.cpp
     RallyPointTargetMock.cpp
     TerrainLayerLookupMock.cpp
-    FakePathfindServices.cpp
+    PathfindServicesMock.cpp
     SyntheticPathfindGrid.cpp
     PathfindRequestQueueXfer.cpp
     PathfinderXfer.cpp

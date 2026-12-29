@@ -1,9 +1,9 @@
 #include "Precompiled/PreRTS.h"  // first in every engine .cpp: the platform types the engine headers need
 
-#include "FakePathfindServices.h"
+#include "PathfindServicesMock.h"
 
-// END @build fnc12 17/12/2026 Every service finds no path and counts the request.
-Path* FakePathfindServices::findPath(Object* obj,
+// Every service finds no path and counts the request.
+Path* PathfindServicesMock::findPath(Object* obj,
                                      const LocomotorSet& locomotorSet,
                                      const Coord3D* from,
                                      const Coord3D* to) {
@@ -11,7 +11,7 @@ Path* FakePathfindServices::findPath(Object* obj,
     return nullptr;
 }
 
-Path* FakePathfindServices::findClosestPath(Object* obj,
+Path* PathfindServicesMock::findClosestPath(Object* obj,
                                             const LocomotorSet& locomotorSet,
                                             const Coord3D* from,
                                             Coord3D* to,
@@ -22,7 +22,7 @@ Path* FakePathfindServices::findClosestPath(Object* obj,
     return nullptr;
 }
 
-Path* FakePathfindServices::findAttackPath(const Object* obj,
+Path* PathfindServicesMock::findAttackPath(const Object* obj,
                                            const LocomotorSet& locomotorSet,
                                            const Coord3D* from,
                                            const Object* victim,
@@ -32,7 +32,7 @@ Path* FakePathfindServices::findAttackPath(const Object* obj,
     return nullptr;
 }
 
-Path* FakePathfindServices::patchPath(const Object* obj,
+Path* PathfindServicesMock::patchPath(const Object* obj,
                                       const LocomotorSet& locomotorSet,
                                       Path* originalPath,
                                       Bool blocked) {
@@ -40,7 +40,7 @@ Path* FakePathfindServices::patchPath(const Object* obj,
     return nullptr;
 }
 
-Path* FakePathfindServices::findSafePath(const Object* obj,
+Path* PathfindServicesMock::findSafePath(const Object* obj,
                                          const LocomotorSet& locomotorSet,
                                          const Coord3D* from,
                                          const Coord3D* repulsorPos1,
