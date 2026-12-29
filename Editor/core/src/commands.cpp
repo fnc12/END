@@ -1,6 +1,7 @@
 #include "commands.h"
 
 #include "command_argument_codec.h"
+#include "map_audio/map_audio_command_parser.h"
 #include "map_file_format.h"
 #include "new_map/new_map_command_parser.h"
 #include "overloaded.h"
@@ -940,6 +941,13 @@ namespace end_editor::commands {
                 return std::move(*error);
             }
             return Command{std::get<SlotRulesEdit>(std::move(parsed))};
+        }
+        if (const MapAudioCommandParser mapAudioCommandParser; mapAudioCommandParser.handles(name)) {
+            auto parsed = mapAudioCommandParser.parse(name, arguments);
+            if (auto* error = std::get_if<Error>(&parsed)) {
+                return std::move(*error);
+            }
+            return Command{std::get<MapAudioEdit>(std::move(parsed))};
         }
         if (startsWith(name, "map.") || startsWith(name, "edit.") || startsWith(name, "selection.") ||
             startsWith(name, "placement.") || name == "waypoint.link" || name == "note.clear" || name == "view.side") {

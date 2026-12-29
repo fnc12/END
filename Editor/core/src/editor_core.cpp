@@ -451,6 +451,13 @@ namespace end_editor {
                                                            return true;
                                                        });
                                                        return true;
+                                                   },
+                                                   [this](const EditMapAudio& edit) {
+                                                       this->storage->transaction([&] {
+                                                           this->runEditMapAudio(edit.edit);
+                                                           return true;
+                                                       });
+                                                       return true;
                                                    }},
                                         job);
             if (ran) {
@@ -722,6 +729,7 @@ namespace end_editor {
 
     void EditorCore::clearMap() {
         this->sideFiles = MapSideFiles{};
+        this->audioFilesEdited = false;
         this->storage->remove_all<MapTextureRow>();
         this->storage->remove_all<MapTerrainRow>();
         this->storage->remove_all<MapWaterRow>();
@@ -1050,6 +1058,7 @@ namespace end_editor {
             if (mapSources.endMap) {
                 this->layer.load(std::move(mapSources.iniText), std::move(mapSources.stringsText));
                 this->sideFiles = std::move(mapSources.mapSideFiles);
+                this->audioFilesEdited = false;
                 this->triggers.load(mapSources.triggersText);
             } else {
                 this->loadMapLayer(path);
@@ -1483,7 +1492,8 @@ namespace end_editor {
         this->storage->update_all(set(c(&MapRow::objectRevision) = ++this->revision,
                                       c(&MapRow::undoCount) = int(this->document->undoCount()),
                                       c(&MapRow::redoCount) = int(this->document->redoCount()),
-                                      c(&MapRow::edited) = this->document->edited() || this->layer.edited(),
+                                      c(&MapRow::edited) =
+                                          this->document->edited() || this->layer.edited() || this->audioFilesEdited,
                                       c(&MapRow::lastObject) = this->document->lastChangedId(),
                                       c(&MapRow::editMessage) = message,
                                       c(&MapRow::modelCount) = int(this->mapModelIds.size()),
@@ -1703,6 +1713,7 @@ namespace end_editor {
             if (message.empty()) {
                 this->document->markSaved();
                 this->layer.markSaved();
+                this->audioFilesEdited = false;
                 this->publishLayer("");
                 this->storage->update_all(set(c(&MapRow::saveConflict) = "", c(&MapRow::savedPath) = path),
                                           where(c(&MapRow::id) == 1));

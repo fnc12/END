@@ -18,9 +18,13 @@ namespace end_editor {
 
         std::optional<std::string> assetUsage;
 
-        // END @feature fnc12 17/12/2026 The map's own animation clips (end_map::MapAssetFileName, "art/w3d/<clip>.w3d" -> the file's
+        // The map's own animation clips (end_map::MapAssetFileName, "art/w3d/<clip>.w3d" -> the file's
         // bytes): the editor neither shows nor edits them yet, but keeps them through open and save.
         std::map<std::string, std::string> animationFiles;
+
+        // The map's own audio files (end_map::MapAudioFileName, "audio/sounds/<event>.wav" -> the file's bytes):
+        // added and deleted by map.audio.*, kept through open and save of an END map.
+        std::map<std::string, std::string> audioFiles;
 
         bool operator==(const MapSideFiles&) const = default;
     };

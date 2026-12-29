@@ -1330,6 +1330,15 @@ the next edit may make them right: `map_slot_rules_check.problem` says why, and 
 map with it. Store: `map_slot_rules`, `map_rules`, `map_slot_rules_check`, with the map's properties. An .endmap
 opened keeps its rules through Save.
 
+**Map audio** (29/12/2026). A map carries its own sounds and music (the END map's `map_files`
+`audio/sounds/<event>.wav` and `audio/music/<event>.mp3` or `.wav`, format version 6; `end_map::MapAudioFileName`),
+and the game plays them as audio events of those names while the map is loaded (`MapAudioEvents`).
+`map.audio.add\t<event>\t<sound|music>\t<file path>` reads the file into the open map: a sound is a mono .wav (PCM of
+8 or 16 bits or IMA ADPCM), music a .mp3 or .wav, checked as the END map checks it (`end_map::MapAudioFileChecker`);
+an event of that name already (in any case, of either kind) is replaced. `map.audio.delete\t<event>` takes one away.
+The event name is 1 to 64 letters, digits and `_`. Not undo steps: the files are kept beside the map like its
+animation clips, and the map counts as edited until it is saved. An .endmap opened keeps its audio through Save.
+
 **Importing scripts** (06/12/2026). `scripts.import\t<file.scb>[\t<player>]` is WorldBuilder's Script dialog Import
 (`ScriptDialog::OnLoad`): a script file (.scb, as WorldBuilder exports one: PlayerScriptsList, ScriptsPlayers,
 ObjectsList, PolygonTriggers, ScriptTeams, WaypointsList) added to the open map, one undo step. Each script list of

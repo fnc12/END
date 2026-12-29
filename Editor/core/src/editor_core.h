@@ -20,6 +20,7 @@
 #include "play/trigger_error_line_parser.h"
 #include "storage.h"
 #include "terrain_ini.h"
+#include "map_audio/commands/map_audio_edit.h"
 #include "slot_rules/commands/slot_rules_edit.h"
 #include "slot_rules/map_slot_rules.h"
 #include "triggers/map_triggers.h"
@@ -125,6 +126,9 @@ namespace end_editor {
         struct EditSlotRules {  // map.slots.*, map.rules.*
             SlotRulesEdit edit;
         };
+        struct EditMapAudio {  // map.audio.*
+            MapAudioEdit edit;
+        };
         using Job = std::variant<commands::OpenGame,
                                  commands::OpenModel,
                                  commands::PlayAnimation,
@@ -139,6 +143,7 @@ namespace end_editor {
                                  EditLayer,
                                  EditTriggers,
                                  EditSlotRules,
+                                 EditMapAudio,
                                  commands::PlayMap,
                                  commands::ReadPlayLog>;
         // Whether a job of one of these kinds is queued.
@@ -167,6 +172,7 @@ namespace end_editor {
         std::string accept(commands::LayerEdit&& command);
         std::string accept(TriggerEdit&& command);
         std::string accept(SlotRulesEdit&& command);
+        std::string accept(MapAudioEdit&& command);
         // The open map, or one queued to open.
         bool hasMap() const;
         // update() without the agent server: runs the next job.
@@ -309,6 +315,8 @@ namespace end_editor {
         // The open map's slot rules (editor_core_slot_rules.cpp): one map.slots.* or map.rules.* edit, one undo step
         // of the map's history (the rules are in LayerFiles).
         void runEditSlotRules(const SlotRulesEdit& edit);
+        // map.audio.*: on the map's audio files (sideFiles.audioFiles), not an undo step.
+        void runEditMapAudio(const MapAudioEdit& edit);
         // map_slot_rules, map_rules and map_slot_rules_check (what SlotRulesCheck says of them); part of
         // publishProperties, under its properties_revision.
         void publishSlotRules();
@@ -381,6 +389,8 @@ namespace end_editor {
         void loadMapLayer(const std::string& mapPath);
         // The open map's solo.ini, readme.txt and assetusage.txt.
         MapSideFiles sideFiles;
+        // map.audio.* changed sideFiles.audioFiles since the map was opened or saved (MapRow::edited).
+        bool audioFilesEdited = false;
         GameCatalog catalog;  // command buttons and sets, weapons, armors, the string table
         MapLayer layer;
         std::set<std::string> publishedLayerObjects, publishedLayerSets, publishedLayerButtons;
