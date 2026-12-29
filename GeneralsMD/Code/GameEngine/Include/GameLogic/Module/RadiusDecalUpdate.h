@@ -69,7 +69,7 @@ class RadiusDecalUpdate : public UpdateModule {
     // virtual destructor prototype provided by memory pool declaration
 
     //void createRadiusDecal( const Coord3D& pos );
-    void createRadiusDecal(const RadiusDecalTemplate& tmpl, Real radius, const Coord3D& pos);
+    void createRadiusDecal(const RadiusDecalTemplate& radiusDecalTemplate, Real radius, const Coord3D& pos);
     void killWhenNoLongerAttacking(Bool v) {
         m_killWhenNoLongerAttacking = v;
     }

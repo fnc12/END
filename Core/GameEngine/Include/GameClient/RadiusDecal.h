@@ -59,7 +59,11 @@ public:
 	void clear();
 	void update();
 	void setPosition(const Coord3D& pos);
-	void setOpacity( const Real o );
+	void setOpacity(Real opacity);
+	// Hides the decal while its object's drawable is hidden by the shroud or fog of the local player and shows it
+	// again when the object is seen: EA's Shadow::enableShadowInvisible, which W3DModelDraw uses for an object's own
+	// shadow and terrain decal. Only what the local player sees changes: the logic never reads it.
+	void setHiddenByShroud(bool hidden);
 };
 
 // ------------------------------------------------------------------------------------------------

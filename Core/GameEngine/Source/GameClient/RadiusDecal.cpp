@@ -186,11 +186,19 @@ void RadiusDecal::update() {
     }
 }
 
-void RadiusDecal::setOpacity(Real o) {
+void RadiusDecal::setOpacity(Real opacity) {
     if (m_decal) {
-        m_decal->setOpacity(REAL_TO_INT(255.0f * o));
+        m_decal->setOpacity(REAL_TO_INT(255.0f * opacity));
     }
 }
+
+// ------------------------------------------------------------------------------------------------
+void RadiusDecal::setHiddenByShroud(bool hidden) {
+    if (m_decal) {
+        m_decal->enableShadowInvisible(hidden);
+    }
+}
+
 
 // ------------------------------------------------------------------------------------------------
 void RadiusDecal::setPosition(const Coord3D& pos) {
