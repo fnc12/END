@@ -147,6 +147,14 @@ installs files built before. Run it after every change of map data the two maps 
   lists "Straight to Hormuz" and Official Maps does not, Enter accepts, START plays the chosen map; the last chosen
   tab is written to Options.ini and the dialog opens on it after the game is started again. The game takes the
   screen: only in the VM, never on someone's desktop, so no CI runs it. Exit code: failed checks.
+- `run-lobby-right-click-checks-macos.sh <END.app> <out dir> [width height]` - right clicks on the slot lists of the
+  skirmish and LAN game setup with the real mouse (`real-mouse/RealMouse.swift` posts the events at the HID level, at
+  the lists' places in the game's window): a computer goes Easy, Medium, Hard, Easy, an open slot Closed and back, the
+  faction, team and color lists to their next entry, the list never opens; the starting money ignores it, the left
+  button still opens a list; the drop down arrows are 21 pixels times the layout's smaller scale. Screenshots before
+  and after every click. In the VM: `MENU_CHECKS=run-lobby-right-click-checks-macos.sh
+  MENU_CHECKS_DATA=scripts/qa/menus/real-mouse run-map-dialog-checks-gui-sandbox.sh <app> <out dir> "1920 1080" "1024 768"`;
+  it switches the VM's screen to a 1x mode that holds the window and back. Exit code: failed checks.
 
 #### `qa/smoke/` - Smoke Tests
 - `docker-smoke-test-zh.sh` - Quick startup validation (expects crash, checks init output)
