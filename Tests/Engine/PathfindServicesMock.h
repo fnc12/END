@@ -2,9 +2,9 @@
 
 #include "GameLogic/AIPathfind.h"
 
-// END @build fnc12 17/12/2026 The pathfinder's services for the tests: finds no path and counts the requests. Given to
+// The pathfinder's services for the tests: finds no path and counts the requests. Given to
 // the classes that take a PathfindServicesInterface& (PathfindRequestQueue) instead of the real Pathfinder.
-class FakePathfindServices : public PathfindServicesInterface {
+class PathfindServicesMock : public PathfindServicesInterface {
   public:
     Int requestCount = 0;
 

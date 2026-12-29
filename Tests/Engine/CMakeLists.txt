@@ -35,7 +35,8 @@ add_executable(z_engine_tests
     MapAudioServicesMock.cpp
     PlayerTemplateIndexesMock.cpp
     RallyPointTargetMock.cpp
-    FakePathfindServices.cpp
+    TerrainLayerLookupMock.cpp
+    PathfindServicesMock.cpp
     SyntheticPathfindGrid.cpp
     PathfindRequestQueueXfer.cpp
     PathfinderXfer.cpp
@@ -92,6 +93,7 @@ add_executable(z_engine_tests
     TestablePathfinder.cpp
     cell_line_walker_tests.cpp
     line_of_sight_queries_tests.cpp
+    path_existence_queries_tests.cpp
     command_line_arguments_tests.cpp
     command_line_flag_name_tests.cpp
     command_line_flag_table_tests.cpp
