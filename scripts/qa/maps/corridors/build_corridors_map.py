@@ -12,9 +12,9 @@ Starts `end-editor-cli --serve` on a free port with a throwaway store and sends 
 into the repository: the map is made from the player's own game data. With --copy, after the map a test copy of it is
 saved in the same editor session under the same name in another user Maps folder: the map opened again, the probe's
 triggers added after the map's (corridors.etg) and the probe's INI after the map's (map.ini), and with --waypoints
-the probe's own waypoints (unlinked, at those points), and with --ea-path-orders the waves sent with
-object.attack_move_path (EA's way back to the waypoint after a fight) instead of the map's
-object.attack_move_path_ahead, for run-corridors-map-tests-macos.sh. Exit code 0 when saved.
+the probe's own waypoints (unlinked, at those points), and with --ea-path-orders the map's trigger "Waves go on
+ahead" turned off at the start (EA's way back to the waypoint after a fight), for run-corridors-map-tests-macos.sh.
+Exit code 0 when saved.
 
 Everything the map holds is the map file's own (the owner's rule: a map carries its content):
 - the slot rules (the editor's map.slots.* and map.rules.set): slot 1 the human, locked, his faction America hidden
@@ -174,7 +174,8 @@ def map_ini_text(probe_ini=None):
 def trigger_text(probe_etg=None, ea_path_orders=False):
     text = read_text(os.path.join(HERE, "corridors.etg"))
     if ea_path_orders:
-        text = text.replace("object.attack_move_path_ahead(", "object.attack_move_path(")
+        text += ('\ntrigger "EA path orders" category "Waves" {\n  events {\n    map.init()\n  }\n  actions {\n'
+                 '    trigger.enable(trigger("Waves go on ahead"), false)\n  }\n}\n')
     if probe_etg:
         text += "\n" + read_text(probe_etg)
     return text

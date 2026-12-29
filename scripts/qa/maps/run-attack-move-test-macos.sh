@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Headless test (macOS): the attack-move orders of the END triggers (END-CORRIDORS C11), object.attack_move_path and
 # object.attack_move_to: units made by the map's triggers go where they are sent and fight the enemies they meet on the
-# way, then go on; a save and a load on the way change nothing.
+# way, then go on (object.did_finish_fight when a fight is over, with object.current_waypoint and object.facing_angle);
+# a save and a load on the way change nothing.
 #
 # Usage:
 #   ./scripts/qa/maps/run-attack-move-test-macos.sh [GeneralsXZH.app] [end-editor-cli]
@@ -164,8 +165,8 @@ variables() {
 play Plain
 log="${LOG_DIR}/Plain.log"
 check "the map ran ${FRAMES} frames" "$(line "${log}" "^TEST_MAP ok frames=${FRAMES} ")"
-check "five triggers, every function implemented" \
-    "$(line "${log}" "^TEST_MAP end_triggers active=yes triggers=5 .* missing_functions=-$")"
+check "six triggers, every function implemented" \
+    "$(line "${log}" "^TEST_MAP end_triggers active=yes triggers=6 .* missing_functions=-$")"
 check "no trigger failed" "$([[ -z "$(grep -a -E '^(TRIGGER_ERROR|TEST_MAP trigger name=.* failed=1)' "${log}")" ]]; echo $?)"
 hits="$(variable "${log}" PathEnemyHitBySquad)"
 died="$(variable "${log}" PathEnemyDiedAt)"
@@ -185,6 +186,20 @@ check "attack_move_to the position of another object: the Ranger stands by that 
     "$([[ "$(variable "${log}" FollowerAtMarker)" == 1 ]]; echo $?)"
 check "attack_move_to no position does nothing: the Ranger stands where it was made" \
     "$([[ "$(variable "${log}" IdleStayed)" == 1 ]]; echo $?)"
+squadFinished="$(variable "${log}" SquadFightsFinished)"
+check "object.did_finish_fight: the squad's fight on the path is over and it goes on (${squadFinished:-no} events, $(variable "${log}" SquadFinishedTowardsBend) of them walking to PathBend: object.current_waypoint)" \
+    "$([[ "${squadFinished:-0}" -gt 0 && "$(variable "${log}" SquadFinishedTowardsBend)" == "${squadFinished}" ]]; echo $?)"
+check "object.current_waypoint: on the path's last leg the squad walks to PathEnd, at its end it follows no path" \
+    "$([[ "$(variable "${log}" SquadHeadedToEnd)" == 1 && "$(variable "${log}" SquadOnPathAtEnd)" == 0 ]]; echo $?)"
+facing="$(variable "${log}" TankFacingDegrees)"
+check "object.did_finish_fight: the Crusader's fight is over ($(variable "${log}" TankFightsFinished) events), its attack-move to a point has no waypoint, it faces east to the Humvee (math.rad_to_deg(object.facing_angle): cell ${facing:-none})" \
+    "$([[ "$(variable "${log}" TankFightsFinished)" -gt 0 && "$(variable "${log}" TankFinishedOffPath)" == 1 && \
+        "${facing:-x}" =~ ^-?[0-9]+$ && "${facing#-}" -le $((30 * 65536)) ]]; echo $?)"
+legFacing="$(variable "${log}" SquadLegFacingDegrees)"
+check "object.facing_angle: on the last leg (PathBend -> PathEnd, north) the Ranger faces north, 90 degrees (math.rad_to_deg: cell ${legFacing:-none})" \
+    "$([[ "${legFacing:-x}" =~ ^-?[0-9]+$ && "${legFacing}" -ge $((60 * 65536)) && "${legFacing}" -le $((120 * 65536)) ]]; echo $?)"
+check "math.deg_to_rad(180) is pi (cell $(variable "${log}" HalfTurn)), math.rad_to_deg(1.5708) is 90.0003 (cell $(variable "${log}" QuarterTurnDegrees))" \
+    "$([[ "$(variable "${log}" HalfTurn)" == 205887 && "$(variable "${log}" QuarterTurnDegrees)" == 5898257 ]]; echo $?)"
 
 # 3. With a save and a load on the way.
 for frame in "${SAVE_FRAMES[@]}"; do

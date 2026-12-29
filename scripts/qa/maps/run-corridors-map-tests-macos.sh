@@ -9,7 +9,7 @@
 # with test copies of it: "probe" adds corridors/probe.etg (it counts the seconds, the seconds Burton is on the map
 # and the seconds he is stealthed; it only reads), "hospital" adds corridors/hospital-probe.etg and
 # hospital-probe.ini (units at half health next to the hospital and away from it, and Jarmen Kell for a control of
-# the stealth check), "eapath" the probe's triggers with the waves sent by object.attack_move_path, "climb" adds
+# the stealth check), "eapath" the probe's triggers with the map's "Waves go on ahead" turned off, "climb" adds
 # corridors/climb-probe.etg and its waypoints. The human plays slot 1 (Colonel Burton only), the map's triggers drive the two computer players
 # (-testMapAI 2, starts 1 and 2, teams 1 and 2).
 #
@@ -22,9 +22,11 @@
 #      with no money (the slots' starting money 0) at rank 1 without a general's point and with the radar on (the map's
 #      rule radar on), the human cannot buy a general's power (the map's general's powers are off) and after the run
 #      still nobody has a point, a rank above 1 or a power. Its replay plays back with the same CRCs, and in the
-#      replay's trace no wave unit walks back along its path after a fight (the map's object.attack_move_path_ahead).
-#   1a. The same waves sent with object.attack_move_path (eapath copy, 6000 frames): in the replay's trace units walk
-#      back to their waypoint after a fight, EA's way, which that order keeps.
+#      replay's trace no wave unit walks back along its path after a fight: the engine raises object.did_finish_fight
+#      when a wave unit's fight is over and the map's trigger "Waves go on ahead" sends it on from the first waypoint
+#      it is not past (object.current_waypoint, object.position, distance).
+#   1a. The same waves without "Waves go on ahead" (eapath copy, 6000 frames): in the replay's trace units walk back to
+#      their waypoint after a fight, EA's way, which object.attack_move_path keeps.
 #   1b. Towers (the same game, 18000 frames): a tower falls (the waves walk as groups at their slowest unit's speed,
 #      the first tower falls near frame 15600).
 #   2. Save and load in the middle (the waves at frame 3000): the load gives the saved CRC, every later frame's CRC and
@@ -199,6 +201,10 @@ check "Waves: Burton is on the map all the time and never stealthed (seconds $(v
     "$([[ "$(variable "${log}" Seconds)" -gt 0 && "$(variable "${log}" HeroSeconds)" == "$(variable "${log}" Seconds)" && \
         "$(variable "${log}" HeroStealthedSeconds)" == 0 ]]; echo $?)"
 check "Waves: a draw after 6000 frames (both Command Centers stand)" "$(line "${log}" '^TEST_MAP result draw frame=6000$')"
+finished="$(grep -a -c -E '^TEST_MAP object_event event=object.did_finish_fight ' "${log}")"
+goOn="$(grep -a -E '^TEST_MAP trigger name="Waves go on ahead" ' "${log}" | tail -1 | cut -c1-120)"
+check "Waves: the engine raises object.did_finish_fight when a wave unit's fight is over (${finished} times), the map's \"Waves go on ahead\" it runs never fails (${goOn:-no state})" \
+    "$([[ "${finished}" -gt 0 && "$(line "${log}" '^TEST_MAP trigger name="Waves go on ahead" .*failed=0')" == 0 ]]; echo $?)"
 if [[ -f "${LOG_DIR}/waves.rep" ]]; then
     game Waves Replay -replay "${LOG_DIR}/waves.rep"
     compares="$(grep -a -c "REPLAY_CRC_COMPARE" "${LOG_DIR}/Replay.log")"
@@ -206,7 +212,7 @@ if [[ -f "${LOG_DIR}/waves.rep" ]]; then
     check "Waves: the replay plays back with its CRCs (compared ${compares}, mismatched ${mismatches})" \
         "$([[ "${compares}" -gt 0 && "${mismatches}" == 0 ]]; echo $?)"
     # The waves walk their paths on after a fight (the owner's playtest of 28.12: a wave that fought past a waypoint
-    # walked back to it; the map sends them with object.attack_move_path_ahead): in the replay's trace, no wave unit
+    # walked back to it; the map's "Waves go on ahead" sends them on): in the replay's trace, no wave unit
     # between the bases walking its path with its fight over goes back along its corridor from the farthest it got
     # since the fight.
     END_APP="${APP}" MAPS_DIR="${WORK}/probe" "${PROJECT_ROOT}/scripts/qa/replays/trace-replay-macos.sh" \
@@ -218,8 +224,8 @@ else
     check "Waves: the game recorded a replay" 1
 fi
 
-# 1a. The default path order is EA's (eapath copy: the same waves sent with object.attack_move_path): after a fight a
-# unit walks back to the waypoint it was walking to, as EA's units always did; the trace of the same game shows it.
+# 1a. The path order is EA's (eapath copy: the same waves without "Waves go on ahead"): after a fight a unit walks back
+# to the waypoint it was walking to, as EA's units always did; the trace of the same game shows it.
 play WavesEA "${WORK}/eapath" 6000 'FactionAmerica;FactionGLA' 1 -testMapAIDifficulty 'hard;easy'
 started WavesEA 6000
 if cp "${WORK}/home-WavesEA/user/Replays/"*.rep "${LOG_DIR}/waves-ea.rep" 2>/dev/null; then
@@ -227,7 +233,7 @@ if cp "${WORK}/home-WavesEA/user/Replays/"*.rep "${LOG_DIR}/waves-ea.rep" 2>/dev
         "${LOG_DIR}/waves-ea.rep" "${LOG_DIR}/waves-ea.trace.sqlite" -noaudio -replayTracePositions 15 \
         > "${LOG_DIR}/TraceEA.log" 2>&1
     read -r behind moving first <<<"$(count backtracks "${LOG_DIR}/waves-ea.trace.sqlite" 20 2>/dev/null)"
-    check "WavesEA: with object.attack_move_path units still walk back to their waypoint after a fight, as EA's (${behind:-?} of ${moving:-?} samples more than 20 back; first: ${first:--})" \
+    check "WavesEA: without the map's trigger, with object.attack_move_path alone, units still walk back to their waypoint after a fight, as EA's (${behind:-?} of ${moving:-?} samples more than 20 back; first: ${first:--})" \
         "$([[ "${moving}" =~ ^[0-9]+$ && "${behind}" =~ ^[0-9]+$ && "${behind}" -gt 0 ]]; echo $?)"
 else
     check "WavesEA: the game recorded a replay" 1

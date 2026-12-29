@@ -6,6 +6,8 @@ category "Hero"
 
 variable integer WaveNumber = 0
 variable object Hero = no_object()
+variable position Ahead = no_position()
+variable position Here = no_position()
 
 trigger "Waves" category "Waves" {
   // The trigger set of the map Corridors (scripts/qa/maps/corridors/build_corridors_map.py; END-CORRIDORS-PLAN-ru.md 5,
@@ -15,7 +17,8 @@ trigger "Waves" category "Waves" {
   // Colonel Burton now (no object while he is dead). Every number is a first value, not checked: playtests tune them.
   // Every 30 s each computer player sends a wave into each of the three corridors: from the corridor's spawn point on
   // its base (Spawn<Corridor><start>), attack-moving along the corridor's waypoint path (Path<Corridor><start>, to the
-  // other base's Command Center), fighting what it meets on the way. No growth with time (the owner, 27.12.2026).
+  // other base's Command Center), fighting what it meets on the way; after a fight it goes on ahead ("Waves go on
+  // ahead"). No growth with time (the owner, 27.12.2026).
   events {
     time.every(30)
   }
@@ -25,132 +28,132 @@ trigger "Waves" category "Waves" {
     if player.side(start_player(1)) == side("America") {
       // America: 3 AmericaInfantryRanger and 1 AmericaInfantryMissileDefender (one infantry less on easy, one more on hard), every third wave 1 AmericaVehicleHumvee
       // Top corridor
-      object.attack_move_path_ahead(object.create(object_type("AmericaInfantryRanger"), start_player(1), waypoint("SpawnTop1")), "PathTop1")
-      object.attack_move_path_ahead(object.create(object_type("AmericaInfantryRanger"), start_player(1), waypoint("SpawnTop1")), "PathTop1")
+      object.attack_move_path(object.create(object_type("AmericaInfantryRanger"), start_player(1), waypoint("SpawnTop1")), "PathTop1")
+      object.attack_move_path(object.create(object_type("AmericaInfantryRanger"), start_player(1), waypoint("SpawnTop1")), "PathTop1")
       if player.difficulty(start_player(1)) != difficulty("easy") {
-        object.attack_move_path_ahead(object.create(object_type("AmericaInfantryRanger"), start_player(1), waypoint("SpawnTop1")), "PathTop1")
+        object.attack_move_path(object.create(object_type("AmericaInfantryRanger"), start_player(1), waypoint("SpawnTop1")), "PathTop1")
       }
       if player.difficulty(start_player(1)) == difficulty("hard") {
-        object.attack_move_path_ahead(object.create(object_type("AmericaInfantryRanger"), start_player(1), waypoint("SpawnTop1")), "PathTop1")
+        object.attack_move_path(object.create(object_type("AmericaInfantryRanger"), start_player(1), waypoint("SpawnTop1")), "PathTop1")
       }
-      object.attack_move_path_ahead(object.create(object_type("AmericaInfantryMissileDefender"), start_player(1), waypoint("SpawnTop1")), "PathTop1")
+      object.attack_move_path(object.create(object_type("AmericaInfantryMissileDefender"), start_player(1), waypoint("SpawnTop1")), "PathTop1")
       if WaveNumber % 3 == 0 {
-        object.attack_move_path_ahead(object.create(object_type("AmericaVehicleHumvee"), start_player(1), waypoint("SpawnTop1")), "PathTop1")
+        object.attack_move_path(object.create(object_type("AmericaVehicleHumvee"), start_player(1), waypoint("SpawnTop1")), "PathTop1")
       }
       // Middle corridor
-      object.attack_move_path_ahead(object.create(object_type("AmericaInfantryRanger"), start_player(1), waypoint("SpawnMiddle1")), "PathMiddle1")
-      object.attack_move_path_ahead(object.create(object_type("AmericaInfantryRanger"), start_player(1), waypoint("SpawnMiddle1")), "PathMiddle1")
+      object.attack_move_path(object.create(object_type("AmericaInfantryRanger"), start_player(1), waypoint("SpawnMiddle1")), "PathMiddle1")
+      object.attack_move_path(object.create(object_type("AmericaInfantryRanger"), start_player(1), waypoint("SpawnMiddle1")), "PathMiddle1")
       if player.difficulty(start_player(1)) != difficulty("easy") {
-        object.attack_move_path_ahead(object.create(object_type("AmericaInfantryRanger"), start_player(1), waypoint("SpawnMiddle1")), "PathMiddle1")
+        object.attack_move_path(object.create(object_type("AmericaInfantryRanger"), start_player(1), waypoint("SpawnMiddle1")), "PathMiddle1")
       }
       if player.difficulty(start_player(1)) == difficulty("hard") {
-        object.attack_move_path_ahead(object.create(object_type("AmericaInfantryRanger"), start_player(1), waypoint("SpawnMiddle1")), "PathMiddle1")
+        object.attack_move_path(object.create(object_type("AmericaInfantryRanger"), start_player(1), waypoint("SpawnMiddle1")), "PathMiddle1")
       }
-      object.attack_move_path_ahead(object.create(object_type("AmericaInfantryMissileDefender"), start_player(1), waypoint("SpawnMiddle1")), "PathMiddle1")
+      object.attack_move_path(object.create(object_type("AmericaInfantryMissileDefender"), start_player(1), waypoint("SpawnMiddle1")), "PathMiddle1")
       if WaveNumber % 3 == 0 {
-        object.attack_move_path_ahead(object.create(object_type("AmericaVehicleHumvee"), start_player(1), waypoint("SpawnMiddle1")), "PathMiddle1")
+        object.attack_move_path(object.create(object_type("AmericaVehicleHumvee"), start_player(1), waypoint("SpawnMiddle1")), "PathMiddle1")
       }
       // Bottom corridor
-      object.attack_move_path_ahead(object.create(object_type("AmericaInfantryRanger"), start_player(1), waypoint("SpawnBottom1")), "PathBottom1")
-      object.attack_move_path_ahead(object.create(object_type("AmericaInfantryRanger"), start_player(1), waypoint("SpawnBottom1")), "PathBottom1")
+      object.attack_move_path(object.create(object_type("AmericaInfantryRanger"), start_player(1), waypoint("SpawnBottom1")), "PathBottom1")
+      object.attack_move_path(object.create(object_type("AmericaInfantryRanger"), start_player(1), waypoint("SpawnBottom1")), "PathBottom1")
       if player.difficulty(start_player(1)) != difficulty("easy") {
-        object.attack_move_path_ahead(object.create(object_type("AmericaInfantryRanger"), start_player(1), waypoint("SpawnBottom1")), "PathBottom1")
+        object.attack_move_path(object.create(object_type("AmericaInfantryRanger"), start_player(1), waypoint("SpawnBottom1")), "PathBottom1")
       }
       if player.difficulty(start_player(1)) == difficulty("hard") {
-        object.attack_move_path_ahead(object.create(object_type("AmericaInfantryRanger"), start_player(1), waypoint("SpawnBottom1")), "PathBottom1")
+        object.attack_move_path(object.create(object_type("AmericaInfantryRanger"), start_player(1), waypoint("SpawnBottom1")), "PathBottom1")
       }
-      object.attack_move_path_ahead(object.create(object_type("AmericaInfantryMissileDefender"), start_player(1), waypoint("SpawnBottom1")), "PathBottom1")
+      object.attack_move_path(object.create(object_type("AmericaInfantryMissileDefender"), start_player(1), waypoint("SpawnBottom1")), "PathBottom1")
       if WaveNumber % 3 == 0 {
-        object.attack_move_path_ahead(object.create(object_type("AmericaVehicleHumvee"), start_player(1), waypoint("SpawnBottom1")), "PathBottom1")
+        object.attack_move_path(object.create(object_type("AmericaVehicleHumvee"), start_player(1), waypoint("SpawnBottom1")), "PathBottom1")
       }
     } else {
       if player.side(start_player(1)) == side("China") {
         // China: 4 ChinaInfantryRedguard and 1 ChinaInfantryTankHunter (one infantry less on easy, one more on hard), every third wave 1 ChinaTankBattleMaster
         // Top corridor
-        object.attack_move_path_ahead(object.create(object_type("ChinaInfantryRedguard"), start_player(1), waypoint("SpawnTop1")), "PathTop1")
-        object.attack_move_path_ahead(object.create(object_type("ChinaInfantryRedguard"), start_player(1), waypoint("SpawnTop1")), "PathTop1")
-        object.attack_move_path_ahead(object.create(object_type("ChinaInfantryRedguard"), start_player(1), waypoint("SpawnTop1")), "PathTop1")
+        object.attack_move_path(object.create(object_type("ChinaInfantryRedguard"), start_player(1), waypoint("SpawnTop1")), "PathTop1")
+        object.attack_move_path(object.create(object_type("ChinaInfantryRedguard"), start_player(1), waypoint("SpawnTop1")), "PathTop1")
+        object.attack_move_path(object.create(object_type("ChinaInfantryRedguard"), start_player(1), waypoint("SpawnTop1")), "PathTop1")
         if player.difficulty(start_player(1)) != difficulty("easy") {
-          object.attack_move_path_ahead(object.create(object_type("ChinaInfantryRedguard"), start_player(1), waypoint("SpawnTop1")), "PathTop1")
+          object.attack_move_path(object.create(object_type("ChinaInfantryRedguard"), start_player(1), waypoint("SpawnTop1")), "PathTop1")
         }
         if player.difficulty(start_player(1)) == difficulty("hard") {
-          object.attack_move_path_ahead(object.create(object_type("ChinaInfantryRedguard"), start_player(1), waypoint("SpawnTop1")), "PathTop1")
+          object.attack_move_path(object.create(object_type("ChinaInfantryRedguard"), start_player(1), waypoint("SpawnTop1")), "PathTop1")
         }
-        object.attack_move_path_ahead(object.create(object_type("ChinaInfantryTankHunter"), start_player(1), waypoint("SpawnTop1")), "PathTop1")
+        object.attack_move_path(object.create(object_type("ChinaInfantryTankHunter"), start_player(1), waypoint("SpawnTop1")), "PathTop1")
         if WaveNumber % 3 == 0 {
-          object.attack_move_path_ahead(object.create(object_type("ChinaTankBattleMaster"), start_player(1), waypoint("SpawnTop1")), "PathTop1")
+          object.attack_move_path(object.create(object_type("ChinaTankBattleMaster"), start_player(1), waypoint("SpawnTop1")), "PathTop1")
         }
         // Middle corridor
-        object.attack_move_path_ahead(object.create(object_type("ChinaInfantryRedguard"), start_player(1), waypoint("SpawnMiddle1")), "PathMiddle1")
-        object.attack_move_path_ahead(object.create(object_type("ChinaInfantryRedguard"), start_player(1), waypoint("SpawnMiddle1")), "PathMiddle1")
-        object.attack_move_path_ahead(object.create(object_type("ChinaInfantryRedguard"), start_player(1), waypoint("SpawnMiddle1")), "PathMiddle1")
+        object.attack_move_path(object.create(object_type("ChinaInfantryRedguard"), start_player(1), waypoint("SpawnMiddle1")), "PathMiddle1")
+        object.attack_move_path(object.create(object_type("ChinaInfantryRedguard"), start_player(1), waypoint("SpawnMiddle1")), "PathMiddle1")
+        object.attack_move_path(object.create(object_type("ChinaInfantryRedguard"), start_player(1), waypoint("SpawnMiddle1")), "PathMiddle1")
         if player.difficulty(start_player(1)) != difficulty("easy") {
-          object.attack_move_path_ahead(object.create(object_type("ChinaInfantryRedguard"), start_player(1), waypoint("SpawnMiddle1")), "PathMiddle1")
+          object.attack_move_path(object.create(object_type("ChinaInfantryRedguard"), start_player(1), waypoint("SpawnMiddle1")), "PathMiddle1")
         }
         if player.difficulty(start_player(1)) == difficulty("hard") {
-          object.attack_move_path_ahead(object.create(object_type("ChinaInfantryRedguard"), start_player(1), waypoint("SpawnMiddle1")), "PathMiddle1")
+          object.attack_move_path(object.create(object_type("ChinaInfantryRedguard"), start_player(1), waypoint("SpawnMiddle1")), "PathMiddle1")
         }
-        object.attack_move_path_ahead(object.create(object_type("ChinaInfantryTankHunter"), start_player(1), waypoint("SpawnMiddle1")), "PathMiddle1")
+        object.attack_move_path(object.create(object_type("ChinaInfantryTankHunter"), start_player(1), waypoint("SpawnMiddle1")), "PathMiddle1")
         if WaveNumber % 3 == 0 {
-          object.attack_move_path_ahead(object.create(object_type("ChinaTankBattleMaster"), start_player(1), waypoint("SpawnMiddle1")), "PathMiddle1")
+          object.attack_move_path(object.create(object_type("ChinaTankBattleMaster"), start_player(1), waypoint("SpawnMiddle1")), "PathMiddle1")
         }
         // Bottom corridor
-        object.attack_move_path_ahead(object.create(object_type("ChinaInfantryRedguard"), start_player(1), waypoint("SpawnBottom1")), "PathBottom1")
-        object.attack_move_path_ahead(object.create(object_type("ChinaInfantryRedguard"), start_player(1), waypoint("SpawnBottom1")), "PathBottom1")
-        object.attack_move_path_ahead(object.create(object_type("ChinaInfantryRedguard"), start_player(1), waypoint("SpawnBottom1")), "PathBottom1")
+        object.attack_move_path(object.create(object_type("ChinaInfantryRedguard"), start_player(1), waypoint("SpawnBottom1")), "PathBottom1")
+        object.attack_move_path(object.create(object_type("ChinaInfantryRedguard"), start_player(1), waypoint("SpawnBottom1")), "PathBottom1")
+        object.attack_move_path(object.create(object_type("ChinaInfantryRedguard"), start_player(1), waypoint("SpawnBottom1")), "PathBottom1")
         if player.difficulty(start_player(1)) != difficulty("easy") {
-          object.attack_move_path_ahead(object.create(object_type("ChinaInfantryRedguard"), start_player(1), waypoint("SpawnBottom1")), "PathBottom1")
+          object.attack_move_path(object.create(object_type("ChinaInfantryRedguard"), start_player(1), waypoint("SpawnBottom1")), "PathBottom1")
         }
         if player.difficulty(start_player(1)) == difficulty("hard") {
-          object.attack_move_path_ahead(object.create(object_type("ChinaInfantryRedguard"), start_player(1), waypoint("SpawnBottom1")), "PathBottom1")
+          object.attack_move_path(object.create(object_type("ChinaInfantryRedguard"), start_player(1), waypoint("SpawnBottom1")), "PathBottom1")
         }
-        object.attack_move_path_ahead(object.create(object_type("ChinaInfantryTankHunter"), start_player(1), waypoint("SpawnBottom1")), "PathBottom1")
+        object.attack_move_path(object.create(object_type("ChinaInfantryTankHunter"), start_player(1), waypoint("SpawnBottom1")), "PathBottom1")
         if WaveNumber % 3 == 0 {
-          object.attack_move_path_ahead(object.create(object_type("ChinaTankBattleMaster"), start_player(1), waypoint("SpawnBottom1")), "PathBottom1")
+          object.attack_move_path(object.create(object_type("ChinaTankBattleMaster"), start_player(1), waypoint("SpawnBottom1")), "PathBottom1")
         }
       } else {
         // GLA: 4 GLAInfantryRebel and 1 GLAInfantryTunnelDefender (one infantry less on easy, one more on hard), every third wave 1 GLAVehicleTechnical (the slot rules offer only America, China and the GLA)
         // Top corridor
-        object.attack_move_path_ahead(object.create(object_type("GLAInfantryRebel"), start_player(1), waypoint("SpawnTop1")), "PathTop1")
-        object.attack_move_path_ahead(object.create(object_type("GLAInfantryRebel"), start_player(1), waypoint("SpawnTop1")), "PathTop1")
-        object.attack_move_path_ahead(object.create(object_type("GLAInfantryRebel"), start_player(1), waypoint("SpawnTop1")), "PathTop1")
+        object.attack_move_path(object.create(object_type("GLAInfantryRebel"), start_player(1), waypoint("SpawnTop1")), "PathTop1")
+        object.attack_move_path(object.create(object_type("GLAInfantryRebel"), start_player(1), waypoint("SpawnTop1")), "PathTop1")
+        object.attack_move_path(object.create(object_type("GLAInfantryRebel"), start_player(1), waypoint("SpawnTop1")), "PathTop1")
         if player.difficulty(start_player(1)) != difficulty("easy") {
-          object.attack_move_path_ahead(object.create(object_type("GLAInfantryRebel"), start_player(1), waypoint("SpawnTop1")), "PathTop1")
+          object.attack_move_path(object.create(object_type("GLAInfantryRebel"), start_player(1), waypoint("SpawnTop1")), "PathTop1")
         }
         if player.difficulty(start_player(1)) == difficulty("hard") {
-          object.attack_move_path_ahead(object.create(object_type("GLAInfantryRebel"), start_player(1), waypoint("SpawnTop1")), "PathTop1")
+          object.attack_move_path(object.create(object_type("GLAInfantryRebel"), start_player(1), waypoint("SpawnTop1")), "PathTop1")
         }
-        object.attack_move_path_ahead(object.create(object_type("GLAInfantryTunnelDefender"), start_player(1), waypoint("SpawnTop1")), "PathTop1")
+        object.attack_move_path(object.create(object_type("GLAInfantryTunnelDefender"), start_player(1), waypoint("SpawnTop1")), "PathTop1")
         if WaveNumber % 3 == 0 {
-          object.attack_move_path_ahead(object.create(object_type("GLAVehicleTechnical"), start_player(1), waypoint("SpawnTop1")), "PathTop1")
+          object.attack_move_path(object.create(object_type("GLAVehicleTechnical"), start_player(1), waypoint("SpawnTop1")), "PathTop1")
         }
         // Middle corridor
-        object.attack_move_path_ahead(object.create(object_type("GLAInfantryRebel"), start_player(1), waypoint("SpawnMiddle1")), "PathMiddle1")
-        object.attack_move_path_ahead(object.create(object_type("GLAInfantryRebel"), start_player(1), waypoint("SpawnMiddle1")), "PathMiddle1")
-        object.attack_move_path_ahead(object.create(object_type("GLAInfantryRebel"), start_player(1), waypoint("SpawnMiddle1")), "PathMiddle1")
+        object.attack_move_path(object.create(object_type("GLAInfantryRebel"), start_player(1), waypoint("SpawnMiddle1")), "PathMiddle1")
+        object.attack_move_path(object.create(object_type("GLAInfantryRebel"), start_player(1), waypoint("SpawnMiddle1")), "PathMiddle1")
+        object.attack_move_path(object.create(object_type("GLAInfantryRebel"), start_player(1), waypoint("SpawnMiddle1")), "PathMiddle1")
         if player.difficulty(start_player(1)) != difficulty("easy") {
-          object.attack_move_path_ahead(object.create(object_type("GLAInfantryRebel"), start_player(1), waypoint("SpawnMiddle1")), "PathMiddle1")
+          object.attack_move_path(object.create(object_type("GLAInfantryRebel"), start_player(1), waypoint("SpawnMiddle1")), "PathMiddle1")
         }
         if player.difficulty(start_player(1)) == difficulty("hard") {
-          object.attack_move_path_ahead(object.create(object_type("GLAInfantryRebel"), start_player(1), waypoint("SpawnMiddle1")), "PathMiddle1")
+          object.attack_move_path(object.create(object_type("GLAInfantryRebel"), start_player(1), waypoint("SpawnMiddle1")), "PathMiddle1")
         }
-        object.attack_move_path_ahead(object.create(object_type("GLAInfantryTunnelDefender"), start_player(1), waypoint("SpawnMiddle1")), "PathMiddle1")
+        object.attack_move_path(object.create(object_type("GLAInfantryTunnelDefender"), start_player(1), waypoint("SpawnMiddle1")), "PathMiddle1")
         if WaveNumber % 3 == 0 {
-          object.attack_move_path_ahead(object.create(object_type("GLAVehicleTechnical"), start_player(1), waypoint("SpawnMiddle1")), "PathMiddle1")
+          object.attack_move_path(object.create(object_type("GLAVehicleTechnical"), start_player(1), waypoint("SpawnMiddle1")), "PathMiddle1")
         }
         // Bottom corridor
-        object.attack_move_path_ahead(object.create(object_type("GLAInfantryRebel"), start_player(1), waypoint("SpawnBottom1")), "PathBottom1")
-        object.attack_move_path_ahead(object.create(object_type("GLAInfantryRebel"), start_player(1), waypoint("SpawnBottom1")), "PathBottom1")
-        object.attack_move_path_ahead(object.create(object_type("GLAInfantryRebel"), start_player(1), waypoint("SpawnBottom1")), "PathBottom1")
+        object.attack_move_path(object.create(object_type("GLAInfantryRebel"), start_player(1), waypoint("SpawnBottom1")), "PathBottom1")
+        object.attack_move_path(object.create(object_type("GLAInfantryRebel"), start_player(1), waypoint("SpawnBottom1")), "PathBottom1")
+        object.attack_move_path(object.create(object_type("GLAInfantryRebel"), start_player(1), waypoint("SpawnBottom1")), "PathBottom1")
         if player.difficulty(start_player(1)) != difficulty("easy") {
-          object.attack_move_path_ahead(object.create(object_type("GLAInfantryRebel"), start_player(1), waypoint("SpawnBottom1")), "PathBottom1")
+          object.attack_move_path(object.create(object_type("GLAInfantryRebel"), start_player(1), waypoint("SpawnBottom1")), "PathBottom1")
         }
         if player.difficulty(start_player(1)) == difficulty("hard") {
-          object.attack_move_path_ahead(object.create(object_type("GLAInfantryRebel"), start_player(1), waypoint("SpawnBottom1")), "PathBottom1")
+          object.attack_move_path(object.create(object_type("GLAInfantryRebel"), start_player(1), waypoint("SpawnBottom1")), "PathBottom1")
         }
-        object.attack_move_path_ahead(object.create(object_type("GLAInfantryTunnelDefender"), start_player(1), waypoint("SpawnBottom1")), "PathBottom1")
+        object.attack_move_path(object.create(object_type("GLAInfantryTunnelDefender"), start_player(1), waypoint("SpawnBottom1")), "PathBottom1")
         if WaveNumber % 3 == 0 {
-          object.attack_move_path_ahead(object.create(object_type("GLAVehicleTechnical"), start_player(1), waypoint("SpawnBottom1")), "PathBottom1")
+          object.attack_move_path(object.create(object_type("GLAVehicleTechnical"), start_player(1), waypoint("SpawnBottom1")), "PathBottom1")
         }
       }
     }
@@ -158,133 +161,291 @@ trigger "Waves" category "Waves" {
     if player.side(start_player(2)) == side("America") {
       // America: 3 AmericaInfantryRanger and 1 AmericaInfantryMissileDefender (one infantry less on easy, one more on hard), every third wave 1 AmericaVehicleHumvee
       // Top corridor
-      object.attack_move_path_ahead(object.create(object_type("AmericaInfantryRanger"), start_player(2), waypoint("SpawnTop2")), "PathTop2")
-      object.attack_move_path_ahead(object.create(object_type("AmericaInfantryRanger"), start_player(2), waypoint("SpawnTop2")), "PathTop2")
+      object.attack_move_path(object.create(object_type("AmericaInfantryRanger"), start_player(2), waypoint("SpawnTop2")), "PathTop2")
+      object.attack_move_path(object.create(object_type("AmericaInfantryRanger"), start_player(2), waypoint("SpawnTop2")), "PathTop2")
       if player.difficulty(start_player(2)) != difficulty("easy") {
-        object.attack_move_path_ahead(object.create(object_type("AmericaInfantryRanger"), start_player(2), waypoint("SpawnTop2")), "PathTop2")
+        object.attack_move_path(object.create(object_type("AmericaInfantryRanger"), start_player(2), waypoint("SpawnTop2")), "PathTop2")
       }
       if player.difficulty(start_player(2)) == difficulty("hard") {
-        object.attack_move_path_ahead(object.create(object_type("AmericaInfantryRanger"), start_player(2), waypoint("SpawnTop2")), "PathTop2")
+        object.attack_move_path(object.create(object_type("AmericaInfantryRanger"), start_player(2), waypoint("SpawnTop2")), "PathTop2")
       }
-      object.attack_move_path_ahead(object.create(object_type("AmericaInfantryMissileDefender"), start_player(2), waypoint("SpawnTop2")), "PathTop2")
+      object.attack_move_path(object.create(object_type("AmericaInfantryMissileDefender"), start_player(2), waypoint("SpawnTop2")), "PathTop2")
       if WaveNumber % 3 == 0 {
-        object.attack_move_path_ahead(object.create(object_type("AmericaVehicleHumvee"), start_player(2), waypoint("SpawnTop2")), "PathTop2")
+        object.attack_move_path(object.create(object_type("AmericaVehicleHumvee"), start_player(2), waypoint("SpawnTop2")), "PathTop2")
       }
       // Middle corridor
-      object.attack_move_path_ahead(object.create(object_type("AmericaInfantryRanger"), start_player(2), waypoint("SpawnMiddle2")), "PathMiddle2")
-      object.attack_move_path_ahead(object.create(object_type("AmericaInfantryRanger"), start_player(2), waypoint("SpawnMiddle2")), "PathMiddle2")
+      object.attack_move_path(object.create(object_type("AmericaInfantryRanger"), start_player(2), waypoint("SpawnMiddle2")), "PathMiddle2")
+      object.attack_move_path(object.create(object_type("AmericaInfantryRanger"), start_player(2), waypoint("SpawnMiddle2")), "PathMiddle2")
       if player.difficulty(start_player(2)) != difficulty("easy") {
-        object.attack_move_path_ahead(object.create(object_type("AmericaInfantryRanger"), start_player(2), waypoint("SpawnMiddle2")), "PathMiddle2")
+        object.attack_move_path(object.create(object_type("AmericaInfantryRanger"), start_player(2), waypoint("SpawnMiddle2")), "PathMiddle2")
       }
       if player.difficulty(start_player(2)) == difficulty("hard") {
-        object.attack_move_path_ahead(object.create(object_type("AmericaInfantryRanger"), start_player(2), waypoint("SpawnMiddle2")), "PathMiddle2")
+        object.attack_move_path(object.create(object_type("AmericaInfantryRanger"), start_player(2), waypoint("SpawnMiddle2")), "PathMiddle2")
       }
-      object.attack_move_path_ahead(object.create(object_type("AmericaInfantryMissileDefender"), start_player(2), waypoint("SpawnMiddle2")), "PathMiddle2")
+      object.attack_move_path(object.create(object_type("AmericaInfantryMissileDefender"), start_player(2), waypoint("SpawnMiddle2")), "PathMiddle2")
       if WaveNumber % 3 == 0 {
-        object.attack_move_path_ahead(object.create(object_type("AmericaVehicleHumvee"), start_player(2), waypoint("SpawnMiddle2")), "PathMiddle2")
+        object.attack_move_path(object.create(object_type("AmericaVehicleHumvee"), start_player(2), waypoint("SpawnMiddle2")), "PathMiddle2")
       }
       // Bottom corridor
-      object.attack_move_path_ahead(object.create(object_type("AmericaInfantryRanger"), start_player(2), waypoint("SpawnBottom2")), "PathBottom2")
-      object.attack_move_path_ahead(object.create(object_type("AmericaInfantryRanger"), start_player(2), waypoint("SpawnBottom2")), "PathBottom2")
+      object.attack_move_path(object.create(object_type("AmericaInfantryRanger"), start_player(2), waypoint("SpawnBottom2")), "PathBottom2")
+      object.attack_move_path(object.create(object_type("AmericaInfantryRanger"), start_player(2), waypoint("SpawnBottom2")), "PathBottom2")
       if player.difficulty(start_player(2)) != difficulty("easy") {
-        object.attack_move_path_ahead(object.create(object_type("AmericaInfantryRanger"), start_player(2), waypoint("SpawnBottom2")), "PathBottom2")
+        object.attack_move_path(object.create(object_type("AmericaInfantryRanger"), start_player(2), waypoint("SpawnBottom2")), "PathBottom2")
       }
       if player.difficulty(start_player(2)) == difficulty("hard") {
-        object.attack_move_path_ahead(object.create(object_type("AmericaInfantryRanger"), start_player(2), waypoint("SpawnBottom2")), "PathBottom2")
+        object.attack_move_path(object.create(object_type("AmericaInfantryRanger"), start_player(2), waypoint("SpawnBottom2")), "PathBottom2")
       }
-      object.attack_move_path_ahead(object.create(object_type("AmericaInfantryMissileDefender"), start_player(2), waypoint("SpawnBottom2")), "PathBottom2")
+      object.attack_move_path(object.create(object_type("AmericaInfantryMissileDefender"), start_player(2), waypoint("SpawnBottom2")), "PathBottom2")
       if WaveNumber % 3 == 0 {
-        object.attack_move_path_ahead(object.create(object_type("AmericaVehicleHumvee"), start_player(2), waypoint("SpawnBottom2")), "PathBottom2")
+        object.attack_move_path(object.create(object_type("AmericaVehicleHumvee"), start_player(2), waypoint("SpawnBottom2")), "PathBottom2")
       }
     } else {
       if player.side(start_player(2)) == side("China") {
         // China: 4 ChinaInfantryRedguard and 1 ChinaInfantryTankHunter (one infantry less on easy, one more on hard), every third wave 1 ChinaTankBattleMaster
         // Top corridor
-        object.attack_move_path_ahead(object.create(object_type("ChinaInfantryRedguard"), start_player(2), waypoint("SpawnTop2")), "PathTop2")
-        object.attack_move_path_ahead(object.create(object_type("ChinaInfantryRedguard"), start_player(2), waypoint("SpawnTop2")), "PathTop2")
-        object.attack_move_path_ahead(object.create(object_type("ChinaInfantryRedguard"), start_player(2), waypoint("SpawnTop2")), "PathTop2")
+        object.attack_move_path(object.create(object_type("ChinaInfantryRedguard"), start_player(2), waypoint("SpawnTop2")), "PathTop2")
+        object.attack_move_path(object.create(object_type("ChinaInfantryRedguard"), start_player(2), waypoint("SpawnTop2")), "PathTop2")
+        object.attack_move_path(object.create(object_type("ChinaInfantryRedguard"), start_player(2), waypoint("SpawnTop2")), "PathTop2")
         if player.difficulty(start_player(2)) != difficulty("easy") {
-          object.attack_move_path_ahead(object.create(object_type("ChinaInfantryRedguard"), start_player(2), waypoint("SpawnTop2")), "PathTop2")
+          object.attack_move_path(object.create(object_type("ChinaInfantryRedguard"), start_player(2), waypoint("SpawnTop2")), "PathTop2")
         }
         if player.difficulty(start_player(2)) == difficulty("hard") {
-          object.attack_move_path_ahead(object.create(object_type("ChinaInfantryRedguard"), start_player(2), waypoint("SpawnTop2")), "PathTop2")
+          object.attack_move_path(object.create(object_type("ChinaInfantryRedguard"), start_player(2), waypoint("SpawnTop2")), "PathTop2")
         }
-        object.attack_move_path_ahead(object.create(object_type("ChinaInfantryTankHunter"), start_player(2), waypoint("SpawnTop2")), "PathTop2")
+        object.attack_move_path(object.create(object_type("ChinaInfantryTankHunter"), start_player(2), waypoint("SpawnTop2")), "PathTop2")
         if WaveNumber % 3 == 0 {
-          object.attack_move_path_ahead(object.create(object_type("ChinaTankBattleMaster"), start_player(2), waypoint("SpawnTop2")), "PathTop2")
+          object.attack_move_path(object.create(object_type("ChinaTankBattleMaster"), start_player(2), waypoint("SpawnTop2")), "PathTop2")
         }
         // Middle corridor
-        object.attack_move_path_ahead(object.create(object_type("ChinaInfantryRedguard"), start_player(2), waypoint("SpawnMiddle2")), "PathMiddle2")
-        object.attack_move_path_ahead(object.create(object_type("ChinaInfantryRedguard"), start_player(2), waypoint("SpawnMiddle2")), "PathMiddle2")
-        object.attack_move_path_ahead(object.create(object_type("ChinaInfantryRedguard"), start_player(2), waypoint("SpawnMiddle2")), "PathMiddle2")
+        object.attack_move_path(object.create(object_type("ChinaInfantryRedguard"), start_player(2), waypoint("SpawnMiddle2")), "PathMiddle2")
+        object.attack_move_path(object.create(object_type("ChinaInfantryRedguard"), start_player(2), waypoint("SpawnMiddle2")), "PathMiddle2")
+        object.attack_move_path(object.create(object_type("ChinaInfantryRedguard"), start_player(2), waypoint("SpawnMiddle2")), "PathMiddle2")
         if player.difficulty(start_player(2)) != difficulty("easy") {
-          object.attack_move_path_ahead(object.create(object_type("ChinaInfantryRedguard"), start_player(2), waypoint("SpawnMiddle2")), "PathMiddle2")
+          object.attack_move_path(object.create(object_type("ChinaInfantryRedguard"), start_player(2), waypoint("SpawnMiddle2")), "PathMiddle2")
         }
         if player.difficulty(start_player(2)) == difficulty("hard") {
-          object.attack_move_path_ahead(object.create(object_type("ChinaInfantryRedguard"), start_player(2), waypoint("SpawnMiddle2")), "PathMiddle2")
+          object.attack_move_path(object.create(object_type("ChinaInfantryRedguard"), start_player(2), waypoint("SpawnMiddle2")), "PathMiddle2")
         }
-        object.attack_move_path_ahead(object.create(object_type("ChinaInfantryTankHunter"), start_player(2), waypoint("SpawnMiddle2")), "PathMiddle2")
+        object.attack_move_path(object.create(object_type("ChinaInfantryTankHunter"), start_player(2), waypoint("SpawnMiddle2")), "PathMiddle2")
         if WaveNumber % 3 == 0 {
-          object.attack_move_path_ahead(object.create(object_type("ChinaTankBattleMaster"), start_player(2), waypoint("SpawnMiddle2")), "PathMiddle2")
+          object.attack_move_path(object.create(object_type("ChinaTankBattleMaster"), start_player(2), waypoint("SpawnMiddle2")), "PathMiddle2")
         }
         // Bottom corridor
-        object.attack_move_path_ahead(object.create(object_type("ChinaInfantryRedguard"), start_player(2), waypoint("SpawnBottom2")), "PathBottom2")
-        object.attack_move_path_ahead(object.create(object_type("ChinaInfantryRedguard"), start_player(2), waypoint("SpawnBottom2")), "PathBottom2")
-        object.attack_move_path_ahead(object.create(object_type("ChinaInfantryRedguard"), start_player(2), waypoint("SpawnBottom2")), "PathBottom2")
+        object.attack_move_path(object.create(object_type("ChinaInfantryRedguard"), start_player(2), waypoint("SpawnBottom2")), "PathBottom2")
+        object.attack_move_path(object.create(object_type("ChinaInfantryRedguard"), start_player(2), waypoint("SpawnBottom2")), "PathBottom2")
+        object.attack_move_path(object.create(object_type("ChinaInfantryRedguard"), start_player(2), waypoint("SpawnBottom2")), "PathBottom2")
         if player.difficulty(start_player(2)) != difficulty("easy") {
-          object.attack_move_path_ahead(object.create(object_type("ChinaInfantryRedguard"), start_player(2), waypoint("SpawnBottom2")), "PathBottom2")
+          object.attack_move_path(object.create(object_type("ChinaInfantryRedguard"), start_player(2), waypoint("SpawnBottom2")), "PathBottom2")
         }
         if player.difficulty(start_player(2)) == difficulty("hard") {
-          object.attack_move_path_ahead(object.create(object_type("ChinaInfantryRedguard"), start_player(2), waypoint("SpawnBottom2")), "PathBottom2")
+          object.attack_move_path(object.create(object_type("ChinaInfantryRedguard"), start_player(2), waypoint("SpawnBottom2")), "PathBottom2")
         }
-        object.attack_move_path_ahead(object.create(object_type("ChinaInfantryTankHunter"), start_player(2), waypoint("SpawnBottom2")), "PathBottom2")
+        object.attack_move_path(object.create(object_type("ChinaInfantryTankHunter"), start_player(2), waypoint("SpawnBottom2")), "PathBottom2")
         if WaveNumber % 3 == 0 {
-          object.attack_move_path_ahead(object.create(object_type("ChinaTankBattleMaster"), start_player(2), waypoint("SpawnBottom2")), "PathBottom2")
+          object.attack_move_path(object.create(object_type("ChinaTankBattleMaster"), start_player(2), waypoint("SpawnBottom2")), "PathBottom2")
         }
       } else {
         // GLA: 4 GLAInfantryRebel and 1 GLAInfantryTunnelDefender (one infantry less on easy, one more on hard), every third wave 1 GLAVehicleTechnical (the slot rules offer only America, China and the GLA)
         // Top corridor
-        object.attack_move_path_ahead(object.create(object_type("GLAInfantryRebel"), start_player(2), waypoint("SpawnTop2")), "PathTop2")
-        object.attack_move_path_ahead(object.create(object_type("GLAInfantryRebel"), start_player(2), waypoint("SpawnTop2")), "PathTop2")
-        object.attack_move_path_ahead(object.create(object_type("GLAInfantryRebel"), start_player(2), waypoint("SpawnTop2")), "PathTop2")
+        object.attack_move_path(object.create(object_type("GLAInfantryRebel"), start_player(2), waypoint("SpawnTop2")), "PathTop2")
+        object.attack_move_path(object.create(object_type("GLAInfantryRebel"), start_player(2), waypoint("SpawnTop2")), "PathTop2")
+        object.attack_move_path(object.create(object_type("GLAInfantryRebel"), start_player(2), waypoint("SpawnTop2")), "PathTop2")
         if player.difficulty(start_player(2)) != difficulty("easy") {
-          object.attack_move_path_ahead(object.create(object_type("GLAInfantryRebel"), start_player(2), waypoint("SpawnTop2")), "PathTop2")
+          object.attack_move_path(object.create(object_type("GLAInfantryRebel"), start_player(2), waypoint("SpawnTop2")), "PathTop2")
         }
         if player.difficulty(start_player(2)) == difficulty("hard") {
-          object.attack_move_path_ahead(object.create(object_type("GLAInfantryRebel"), start_player(2), waypoint("SpawnTop2")), "PathTop2")
+          object.attack_move_path(object.create(object_type("GLAInfantryRebel"), start_player(2), waypoint("SpawnTop2")), "PathTop2")
         }
-        object.attack_move_path_ahead(object.create(object_type("GLAInfantryTunnelDefender"), start_player(2), waypoint("SpawnTop2")), "PathTop2")
+        object.attack_move_path(object.create(object_type("GLAInfantryTunnelDefender"), start_player(2), waypoint("SpawnTop2")), "PathTop2")
         if WaveNumber % 3 == 0 {
-          object.attack_move_path_ahead(object.create(object_type("GLAVehicleTechnical"), start_player(2), waypoint("SpawnTop2")), "PathTop2")
+          object.attack_move_path(object.create(object_type("GLAVehicleTechnical"), start_player(2), waypoint("SpawnTop2")), "PathTop2")
         }
         // Middle corridor
-        object.attack_move_path_ahead(object.create(object_type("GLAInfantryRebel"), start_player(2), waypoint("SpawnMiddle2")), "PathMiddle2")
-        object.attack_move_path_ahead(object.create(object_type("GLAInfantryRebel"), start_player(2), waypoint("SpawnMiddle2")), "PathMiddle2")
-        object.attack_move_path_ahead(object.create(object_type("GLAInfantryRebel"), start_player(2), waypoint("SpawnMiddle2")), "PathMiddle2")
+        object.attack_move_path(object.create(object_type("GLAInfantryRebel"), start_player(2), waypoint("SpawnMiddle2")), "PathMiddle2")
+        object.attack_move_path(object.create(object_type("GLAInfantryRebel"), start_player(2), waypoint("SpawnMiddle2")), "PathMiddle2")
+        object.attack_move_path(object.create(object_type("GLAInfantryRebel"), start_player(2), waypoint("SpawnMiddle2")), "PathMiddle2")
         if player.difficulty(start_player(2)) != difficulty("easy") {
-          object.attack_move_path_ahead(object.create(object_type("GLAInfantryRebel"), start_player(2), waypoint("SpawnMiddle2")), "PathMiddle2")
+          object.attack_move_path(object.create(object_type("GLAInfantryRebel"), start_player(2), waypoint("SpawnMiddle2")), "PathMiddle2")
         }
         if player.difficulty(start_player(2)) == difficulty("hard") {
-          object.attack_move_path_ahead(object.create(object_type("GLAInfantryRebel"), start_player(2), waypoint("SpawnMiddle2")), "PathMiddle2")
+          object.attack_move_path(object.create(object_type("GLAInfantryRebel"), start_player(2), waypoint("SpawnMiddle2")), "PathMiddle2")
         }
-        object.attack_move_path_ahead(object.create(object_type("GLAInfantryTunnelDefender"), start_player(2), waypoint("SpawnMiddle2")), "PathMiddle2")
+        object.attack_move_path(object.create(object_type("GLAInfantryTunnelDefender"), start_player(2), waypoint("SpawnMiddle2")), "PathMiddle2")
         if WaveNumber % 3 == 0 {
-          object.attack_move_path_ahead(object.create(object_type("GLAVehicleTechnical"), start_player(2), waypoint("SpawnMiddle2")), "PathMiddle2")
+          object.attack_move_path(object.create(object_type("GLAVehicleTechnical"), start_player(2), waypoint("SpawnMiddle2")), "PathMiddle2")
         }
         // Bottom corridor
-        object.attack_move_path_ahead(object.create(object_type("GLAInfantryRebel"), start_player(2), waypoint("SpawnBottom2")), "PathBottom2")
-        object.attack_move_path_ahead(object.create(object_type("GLAInfantryRebel"), start_player(2), waypoint("SpawnBottom2")), "PathBottom2")
-        object.attack_move_path_ahead(object.create(object_type("GLAInfantryRebel"), start_player(2), waypoint("SpawnBottom2")), "PathBottom2")
+        object.attack_move_path(object.create(object_type("GLAInfantryRebel"), start_player(2), waypoint("SpawnBottom2")), "PathBottom2")
+        object.attack_move_path(object.create(object_type("GLAInfantryRebel"), start_player(2), waypoint("SpawnBottom2")), "PathBottom2")
+        object.attack_move_path(object.create(object_type("GLAInfantryRebel"), start_player(2), waypoint("SpawnBottom2")), "PathBottom2")
         if player.difficulty(start_player(2)) != difficulty("easy") {
-          object.attack_move_path_ahead(object.create(object_type("GLAInfantryRebel"), start_player(2), waypoint("SpawnBottom2")), "PathBottom2")
+          object.attack_move_path(object.create(object_type("GLAInfantryRebel"), start_player(2), waypoint("SpawnBottom2")), "PathBottom2")
         }
         if player.difficulty(start_player(2)) == difficulty("hard") {
-          object.attack_move_path_ahead(object.create(object_type("GLAInfantryRebel"), start_player(2), waypoint("SpawnBottom2")), "PathBottom2")
+          object.attack_move_path(object.create(object_type("GLAInfantryRebel"), start_player(2), waypoint("SpawnBottom2")), "PathBottom2")
         }
-        object.attack_move_path_ahead(object.create(object_type("GLAInfantryTunnelDefender"), start_player(2), waypoint("SpawnBottom2")), "PathBottom2")
+        object.attack_move_path(object.create(object_type("GLAInfantryTunnelDefender"), start_player(2), waypoint("SpawnBottom2")), "PathBottom2")
         if WaveNumber % 3 == 0 {
-          object.attack_move_path_ahead(object.create(object_type("GLAVehicleTechnical"), start_player(2), waypoint("SpawnBottom2")), "PathBottom2")
+          object.attack_move_path(object.create(object_type("GLAVehicleTechnical"), start_player(2), waypoint("SpawnBottom2")), "PathBottom2")
         }
+      }
+    }
+  }
+}
+
+trigger "Waves go on ahead" category "Waves" {
+  // After a fight a wave unit goes on along its corridor, never back (the owner's playtest of 28.12: a wave that
+  // fought its way past a waypoint walked back to it, as EA's path order does). object.did_finish_fight comes when
+  // the unit's fight on its path is over and it takes up its way to the waypoint it was walking to
+  // (object.current_waypoint). The unit is past that waypoint when it is nearer to the next one than the waypoint
+  // itself is; then it is sent on from the first waypoint of its path it is not past, along the same path.
+  events {
+    object.did_finish_fight()
+  }
+  conditions {
+    object.current_waypoint(event.object()) != no_position()
+  }
+  actions {
+    set Ahead = object.current_waypoint(event.object())
+    set Here = object.position(event.object())
+    // Top corridor, start position 1 (west to east)
+    if Ahead == waypoint("PathTop1") and distance(Here, waypoint("PathTop1_2")) < distance(waypoint("PathTop1"), waypoint("PathTop1_2")) {
+      set Ahead = waypoint("PathTop1_2")
+    }
+    if Ahead == waypoint("PathTop1_2") and distance(Here, waypoint("PathTop1_3")) < distance(waypoint("PathTop1_2"), waypoint("PathTop1_3")) {
+      set Ahead = waypoint("PathTop1_3")
+    }
+    if Ahead == waypoint("PathTop1_3") and distance(Here, waypoint("PathTop1_4")) < distance(waypoint("PathTop1_3"), waypoint("PathTop1_4")) {
+      set Ahead = waypoint("PathTop1_4")
+    }
+    if Ahead == waypoint("PathTop1_4") and distance(Here, waypoint("PathTop1_5")) < distance(waypoint("PathTop1_4"), waypoint("PathTop1_5")) {
+      set Ahead = waypoint("PathTop1_5")
+    }
+    // Middle corridor, start position 1 (west to east)
+    if Ahead == waypoint("PathMiddle1") and distance(Here, waypoint("PathMiddle1_2")) < distance(waypoint("PathMiddle1"), waypoint("PathMiddle1_2")) {
+      set Ahead = waypoint("PathMiddle1_2")
+    }
+    if Ahead == waypoint("PathMiddle1_2") and distance(Here, waypoint("PathMiddle1_3")) < distance(waypoint("PathMiddle1_2"), waypoint("PathMiddle1_3")) {
+      set Ahead = waypoint("PathMiddle1_3")
+    }
+    if Ahead == waypoint("PathMiddle1_3") and distance(Here, waypoint("PathMiddle1_4")) < distance(waypoint("PathMiddle1_3"), waypoint("PathMiddle1_4")) {
+      set Ahead = waypoint("PathMiddle1_4")
+    }
+    // Bottom corridor, start position 1 (west to east)
+    if Ahead == waypoint("PathBottom1") and distance(Here, waypoint("PathBottom1_2")) < distance(waypoint("PathBottom1"), waypoint("PathBottom1_2")) {
+      set Ahead = waypoint("PathBottom1_2")
+    }
+    if Ahead == waypoint("PathBottom1_2") and distance(Here, waypoint("PathBottom1_3")) < distance(waypoint("PathBottom1_2"), waypoint("PathBottom1_3")) {
+      set Ahead = waypoint("PathBottom1_3")
+    }
+    if Ahead == waypoint("PathBottom1_3") and distance(Here, waypoint("PathBottom1_4")) < distance(waypoint("PathBottom1_3"), waypoint("PathBottom1_4")) {
+      set Ahead = waypoint("PathBottom1_4")
+    }
+    if Ahead == waypoint("PathBottom1_4") and distance(Here, waypoint("PathBottom1_5")) < distance(waypoint("PathBottom1_4"), waypoint("PathBottom1_5")) {
+      set Ahead = waypoint("PathBottom1_5")
+    }
+    // Top corridor, start position 2 (east to west)
+    if Ahead == waypoint("PathTop2") and distance(Here, waypoint("PathTop2_2")) < distance(waypoint("PathTop2"), waypoint("PathTop2_2")) {
+      set Ahead = waypoint("PathTop2_2")
+    }
+    if Ahead == waypoint("PathTop2_2") and distance(Here, waypoint("PathTop2_3")) < distance(waypoint("PathTop2_2"), waypoint("PathTop2_3")) {
+      set Ahead = waypoint("PathTop2_3")
+    }
+    if Ahead == waypoint("PathTop2_3") and distance(Here, waypoint("PathTop2_4")) < distance(waypoint("PathTop2_3"), waypoint("PathTop2_4")) {
+      set Ahead = waypoint("PathTop2_4")
+    }
+    if Ahead == waypoint("PathTop2_4") and distance(Here, waypoint("PathTop2_5")) < distance(waypoint("PathTop2_4"), waypoint("PathTop2_5")) {
+      set Ahead = waypoint("PathTop2_5")
+    }
+    // Middle corridor, start position 2 (east to west)
+    if Ahead == waypoint("PathMiddle2") and distance(Here, waypoint("PathMiddle2_2")) < distance(waypoint("PathMiddle2"), waypoint("PathMiddle2_2")) {
+      set Ahead = waypoint("PathMiddle2_2")
+    }
+    if Ahead == waypoint("PathMiddle2_2") and distance(Here, waypoint("PathMiddle2_3")) < distance(waypoint("PathMiddle2_2"), waypoint("PathMiddle2_3")) {
+      set Ahead = waypoint("PathMiddle2_3")
+    }
+    if Ahead == waypoint("PathMiddle2_3") and distance(Here, waypoint("PathMiddle2_4")) < distance(waypoint("PathMiddle2_3"), waypoint("PathMiddle2_4")) {
+      set Ahead = waypoint("PathMiddle2_4")
+    }
+    // Bottom corridor, start position 2 (east to west)
+    if Ahead == waypoint("PathBottom2") and distance(Here, waypoint("PathBottom2_2")) < distance(waypoint("PathBottom2"), waypoint("PathBottom2_2")) {
+      set Ahead = waypoint("PathBottom2_2")
+    }
+    if Ahead == waypoint("PathBottom2_2") and distance(Here, waypoint("PathBottom2_3")) < distance(waypoint("PathBottom2_2"), waypoint("PathBottom2_3")) {
+      set Ahead = waypoint("PathBottom2_3")
+    }
+    if Ahead == waypoint("PathBottom2_3") and distance(Here, waypoint("PathBottom2_4")) < distance(waypoint("PathBottom2_3"), waypoint("PathBottom2_4")) {
+      set Ahead = waypoint("PathBottom2_4")
+    }
+    if Ahead == waypoint("PathBottom2_4") and distance(Here, waypoint("PathBottom2_5")) < distance(waypoint("PathBottom2_4"), waypoint("PathBottom2_5")) {
+      set Ahead = waypoint("PathBottom2_5")
+    }
+    if Ahead != object.current_waypoint(event.object()) {
+      if Ahead == waypoint("PathTop1_2") {
+        object.attack_move_path(event.object(), "PathTop1_2")
+      }
+      if Ahead == waypoint("PathTop1_3") {
+        object.attack_move_path(event.object(), "PathTop1_3")
+      }
+      if Ahead == waypoint("PathTop1_4") {
+        object.attack_move_path(event.object(), "PathTop1_4")
+      }
+      if Ahead == waypoint("PathTop1_5") {
+        object.attack_move_path(event.object(), "PathTop1_5")
+      }
+      if Ahead == waypoint("PathMiddle1_2") {
+        object.attack_move_path(event.object(), "PathMiddle1_2")
+      }
+      if Ahead == waypoint("PathMiddle1_3") {
+        object.attack_move_path(event.object(), "PathMiddle1_3")
+      }
+      if Ahead == waypoint("PathMiddle1_4") {
+        object.attack_move_path(event.object(), "PathMiddle1_4")
+      }
+      if Ahead == waypoint("PathBottom1_2") {
+        object.attack_move_path(event.object(), "PathBottom1_2")
+      }
+      if Ahead == waypoint("PathBottom1_3") {
+        object.attack_move_path(event.object(), "PathBottom1_3")
+      }
+      if Ahead == waypoint("PathBottom1_4") {
+        object.attack_move_path(event.object(), "PathBottom1_4")
+      }
+      if Ahead == waypoint("PathBottom1_5") {
+        object.attack_move_path(event.object(), "PathBottom1_5")
+      }
+      if Ahead == waypoint("PathTop2_2") {
+        object.attack_move_path(event.object(), "PathTop2_2")
+      }
+      if Ahead == waypoint("PathTop2_3") {
+        object.attack_move_path(event.object(), "PathTop2_3")
+      }
+      if Ahead == waypoint("PathTop2_4") {
+        object.attack_move_path(event.object(), "PathTop2_4")
+      }
+      if Ahead == waypoint("PathTop2_5") {
+        object.attack_move_path(event.object(), "PathTop2_5")
+      }
+      if Ahead == waypoint("PathMiddle2_2") {
+        object.attack_move_path(event.object(), "PathMiddle2_2")
+      }
+      if Ahead == waypoint("PathMiddle2_3") {
+        object.attack_move_path(event.object(), "PathMiddle2_3")
+      }
+      if Ahead == waypoint("PathMiddle2_4") {
+        object.attack_move_path(event.object(), "PathMiddle2_4")
+      }
+      if Ahead == waypoint("PathBottom2_2") {
+        object.attack_move_path(event.object(), "PathBottom2_2")
+      }
+      if Ahead == waypoint("PathBottom2_3") {
+        object.attack_move_path(event.object(), "PathBottom2_3")
+      }
+      if Ahead == waypoint("PathBottom2_4") {
+        object.attack_move_path(event.object(), "PathBottom2_4")
+      }
+      if Ahead == waypoint("PathBottom2_5") {
+        object.attack_move_path(event.object(), "PathBottom2_5")
       }
     }
   }

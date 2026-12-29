@@ -25,6 +25,16 @@ variable integer LineEnemyDied = 0
 variable integer TankAtGoal = 0
 variable integer FollowerAtMarker = 0
 variable integer IdleStayed = 0
+variable integer SquadFightsFinished = 0
+variable integer SquadFinishedTowardsBend = 0
+variable integer SquadHeadedToEnd = 0
+variable integer SquadOnPathAtEnd = 0
+variable integer TankFightsFinished = 0
+variable integer TankFinishedOffPath = 0
+variable fixed TankFacingDegrees = 0.0
+variable fixed SquadLegFacingDegrees = 0.0
+variable fixed HalfTurn = 0.0
+variable fixed QuarterTurnDegrees = 0.0
 
 trigger "Give the orders" category "Test" {
   // Test data for scripts/qa/maps/run-attack-move-test-macos.sh (END-CORRIDORS C11): a squad of three Rangers
@@ -44,6 +54,8 @@ trigger "Give the orders" category "Test" {
     set Marker = object.create(object_type("AmericaVehicleHumvee"), player(1), waypoint("MarkerSpot"))
     set Idle = object.create(object_type("AmericaInfantryRanger"), player(1), waypoint("IdleSpot"))
     set IdleMadeAt = object.position(Idle)
+    set HalfTurn = math.deg_to_rad(180)
+    set QuarterTurnDegrees = math.rad_to_deg(1.5708)
     object.attack_move_path(Squad1, "PathStart")
     object.attack_move_path(Squad2, "PathStart")
     object.attack_move_path(Squad3, "PathStart")
@@ -68,7 +80,19 @@ trigger "Count the seconds" category "Test" {
         set SquadPassedBendAt = Seconds
       }
     }
+    if object.current_waypoint(Squad1) == waypoint("PathEnd") or object.current_waypoint(Squad2) == waypoint("PathEnd") or object.current_waypoint(Squad3) == waypoint("PathEnd") {
+      set SquadHeadedToEnd = 1
+    }
+    // On the last leg (PathBend -> PathEnd, to the north) the Ranger faces its way.
+    if object.current_waypoint(Squad1) == waypoint("PathEnd") {
+      set SquadLegFacingDegrees = math.rad_to_deg(object.facing_angle(Squad1))
+    }
     if Seconds == 58 {
+      // At the end of the path nobody follows it any more.
+      set SquadOnPathAtEnd = 0
+      if object.current_waypoint(Squad1) != no_position() or object.current_waypoint(Squad2) != no_position() or object.current_waypoint(Squad3) != no_position() {
+        set SquadOnPathAtEnd = 1
+      }
       set SquadAlive = 0
       set SquadAtEnd = 0
       if object.position(Squad1) != no_position() {
@@ -143,6 +167,30 @@ trigger "An enemy died" category "Test" {
     if event.object() == LineEnemy {
       set LineEnemyDied = 1
       object.attack_move_to(LineEnemy, waypoint("TankSpot"))
+    }
+  }
+}
+
+trigger "A fight is over" category "Test" {
+  // object.did_finish_fight: the attack-move's fight is over and the object goes on with its order. The squad fought
+  // on the path's first leg (past PathStart), so it goes on to PathBend; the Crusader's attack-move to a point has no
+  // waypoint, and it faced the Humvee east of it.
+  events {
+    object.did_finish_fight()
+  }
+  actions {
+    if event.object() == Squad1 or event.object() == Squad2 or event.object() == Squad3 {
+      set SquadFightsFinished = SquadFightsFinished + 1
+      if object.current_waypoint(event.object()) == waypoint("PathBend") {
+        set SquadFinishedTowardsBend = SquadFinishedTowardsBend + 1
+      }
+    }
+    if event.object() == Tank {
+      set TankFightsFinished = TankFightsFinished + 1
+      if object.current_waypoint(Tank) == no_position() {
+        set TankFinishedOffPath = 1
+      }
+      set TankFacingDegrees = math.rad_to_deg(object.facing_angle(Tank))
     }
   }
 }
