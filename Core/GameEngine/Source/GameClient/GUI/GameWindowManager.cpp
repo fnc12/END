@@ -35,6 +35,7 @@
 
 #include "Common/Debug.h"
 #include "Common/Language.h"
+#include "GameClient/ComboBoxDropDownButtonSize.h"
 #include "GameClient/Display.h"
 #include "GameClient/GameWindowManager.h"
 #include "GameClient/GameWindow.h"
@@ -1352,7 +1353,7 @@ Int GameWindowManager::winDestroyAll() {
     return WIN_ERR_OK;
 }
 
-// END @bugfix fnc12 10/12/2026 The modal window on top (GameClient/GameWindowManager.h).
+// The modal window on top (GameClient/GameWindowManager.h).
 GameWindow* GameWindowManager::winGetModalTop() const {
     return m_modalHead != nullptr ? m_modalHead->window : nullptr;
 }
@@ -1408,7 +1409,7 @@ Int GameWindowManager::winSetModal(GameWindow* window) {
 //-------------------------------------------------------------------------------------------------
 /** takes the window off the modal stack from anywhere in the stack */
 //-------------------------------------------------------------------------------------------------
-// GeneralsX @bugfix fbraz3 17/08/2026 Remove window from anywhere in modal stack to prevent corrupted dangling pointers when sub-modals close
+// Remove window from anywhere in modal stack to prevent corrupted dangling pointers when sub-modals close
 // TheSuperHackers @bugfix arcticdolphin 07/09/2026 Remove the window from anywhere in the modal stack, not just the top, so a destroyed window cannot leave a dangling entry behind.
 Int GameWindowManager::winUnsetModal(GameWindow* window) {
     if (window == nullptr) {
@@ -2243,7 +2244,6 @@ GameWindow* GameWindowManager::gogoGadgetComboBox(GameWindow* parent,
     //Create the windows that make up
 
     WinInstanceData winInstData;
-    Int buttonWidth, buttonHeight;
     Int fontHeight;
     Int top;
     Int bottom;
@@ -2263,9 +2263,12 @@ GameWindow* GameWindowManager::gogoGadgetComboBox(GameWindow* parent,
     // initialize instData
     winInstData.init();
 
-    // size of button
-    buttonWidth = 21;
-    buttonHeight = 22;
+    // size of button: EA's 21 pixels at 800x600, the layouts' resolution, grown as the layout is
+    Int buttonWidth = 21;
+    if (TheDisplay != nullptr) {
+        const ComboBoxDropDownButtonSize comboBoxDropDownButtonSize;
+        buttonWidth = comboBoxDropDownButtonSize.width(TheDisplay->getUILayoutWidth(), (Int)TheDisplay->getHeight());
+    }
 
     // ----------------------------------------------------------------------
     // Create Drop Down Button
