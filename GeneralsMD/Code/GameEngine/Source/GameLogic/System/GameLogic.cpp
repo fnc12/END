@@ -69,6 +69,8 @@ int GeneralsXBrowserShouldHoldMatch(void);
 #endif
 #include "Common/GameUtility.h"
 #include "Common/INI.h"
+#include "Common/MapAudioEvents.h"
+#include "Common/MapAudioServicesImpl.h"
 #include "Common/MapIniLayerStore.h"
 #include "Common/LatchRestore.h"
 #include "Common/MapObject.h"
@@ -1460,6 +1462,13 @@ void GameLogic::tryStartNewGame(Bool loadingSaveGame) {
     // (reset). Every client has the same map file (its digest is checked), so all see the same clips.
     if (TheEndMap->isOpen()) {
         TheFileSystem->mountMapFiles(TheEndMap->content().mapFiles);
+        // And its own audio files, as audio events the map plays by their names (the audio manager deletes them
+        // when the game ends). No logic reads them: the logic CRC is the same with them or without.
+        if (TheAudio != nullptr) {
+            MapAudioServicesImpl mapAudioServicesImpl(*TheFileSystem, *TheAudio);
+            const MapAudioEvents mapAudioEvents(mapAudioServicesImpl);
+            mapAudioEvents.registerFor(TheEndMap->content().mapFiles);
+        }
     }
     // A map whose rule takes the general's powers away (general_powers = off): before the players are made, so none
     // gets a general's point (Player::grantedSciencePurchasePoints), and nobody is promoted past rank 1. A load sets

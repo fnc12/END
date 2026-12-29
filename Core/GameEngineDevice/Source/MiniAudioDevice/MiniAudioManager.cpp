@@ -59,7 +59,7 @@
 
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/TerrainLogic.h"
-// GeneralsX @bugfix fbraz3 24/06/2026 Save and restore FPU precision mode when calling audio manager entrypoints.
+// Save and restore FPU precision mode when calling audio manager entrypoints.
 #include "GameLogic/FPUControl.h"
 
 #include "Common/file.h"
@@ -222,7 +222,7 @@ void MiniAudioManager::reset() {
 
     AudioManager::reset();
     stopAllAudioImmediately();
-    // GeneralsX @bugfix coolswood 18/07/2026 Restart sound groups in reset() to fix silent audio after loadGame.
+    // Restart sound groups in reset() to fix silent audio after loadGame.
     // stopAllAudioImmediately() releases individual PlayingAudio entries but does not touch the four
     // ma_sound_group nodes. pauseAudio() and stopAudio() used to stop these groups (e.g. via the ESC
     // menu used to pick "Load"), so every new sound stayed silent after loadGame() until the game was
@@ -234,6 +234,10 @@ void MiniAudioManager::reset() {
     if (m_soundOn || m_sound3DOn || m_speechOn || m_musicOn) {
         resumeAudio(AudioAffect_All);
     }
+    // Like the Miles and OpenAL backends: the pending requests, then the level's own events (a map's audio,
+    // MapAudioEvents; a script's customized sounds), after every sound that points to them is stopped above.
+    removeAllAudioRequests();
+    removeLevelSpecificAudioEventInfos();
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -242,7 +246,7 @@ void MiniAudioManager::update() {
 
     AudioManager::update();
 #if defined(__EMSCRIPTEN__)
-    // GeneralsX @bugfix Codex 06/08/2026 No job threads in the browser: drain decode jobs on the main thread.
+    // No job threads in the browser: drain decode jobs on the main thread.
     while (ma_resource_manager_process_next_job(&m_resourceManager) == MA_SUCCESS) {
     }
 #endif
@@ -254,7 +258,7 @@ void MiniAudioManager::update() {
 }
 
 //-------------------------------------------------------------------------------------------------
-// GeneralsX @bugfix elmeriniemela 17/10/2026 Match playing sounds and pending play requests to the audio
+// Match playing sounds and pending play requests to the audio
 // types in 'which', so that pauseAudio(), resumeAudio() and stopAudio() only affect those types.
 static Bool isEventAffectedBy(AudioEventRTS* event, Bool positional, AudioAffect which) {
     if (!event || !event->getAudioEventInfo()) {
@@ -283,9 +287,9 @@ static Bool isAffectedBy(PlayingAudio* playing, AudioAffect which) {
 
 //-------------------------------------------------------------------------------------------------
 void MiniAudioManager::stopAudio(AudioAffect which) {
-    // GeneralsX @bugfix meerzulee 19/07/2026 FP env guard for audio entry point (see #215)
+    // FP env guard for audio entry point (see #215)
     ScopedFPUGuard fpuGuard;
-    // GeneralsX @bugfix elmeriniemela 17/10/2026 Like the Miles backend, stop the sounds that are playing now.
+    // Like the Miles backend, stop the sounds that are playing now.
     // Stopping the whole sound group would also silence every sound started later.
     for (auto it = m_playingSounds.begin(); it != m_playingSounds.end(); ++it) {
         if (isAffectedBy(*it, which)) {
@@ -296,9 +300,9 @@ void MiniAudioManager::stopAudio(AudioAffect which) {
 
 //-------------------------------------------------------------------------------------------------
 void MiniAudioManager::pauseAudio(AudioAffect which) {
-    // GeneralsX @bugfix meerzulee 19/07/2026 FP env guard for audio entry point (see #215)
+    // FP env guard for audio entry point (see #215)
     ScopedFPUGuard fpuGuard;
-    // GeneralsX @bugfix elmeriniemela 17/10/2026 Like the Miles backend, pause only the sounds that are playing
+    // Like the Miles backend, pause only the sounds that are playing
     // now. Sounds started while the game is paused (for example the buttons of the pause menu) still play.
     for (auto it = m_playingSounds.begin(); it != m_playingSounds.end(); ++it) {
         PlayingAudio* playing = *it;
@@ -311,7 +315,7 @@ void MiniAudioManager::pauseAudio(AudioAffect which) {
         }
     }
 
-    // GeneralsX @bugfix elmeriniemela 17/10/2026 Get rid of PLAY audio requests of the paused types only.
+    // Get rid of PLAY audio requests of the paused types only.
     // Requests of other types (for example speech queued in the same frame as SUSPEND_BACKGROUND_SOUNDS)
     // must still reach processRequestList().
     for (auto ait = m_audioRequests.begin(); ait != m_audioRequests.end();) {
@@ -328,9 +332,9 @@ void MiniAudioManager::pauseAudio(AudioAffect which) {
 
 //-------------------------------------------------------------------------------------------------
 void MiniAudioManager::resumeAudio(AudioAffect which) {
-    // GeneralsX @bugfix meerzulee 19/07/2026 FP env guard for audio entry point (see #215)
+    // FP env guard for audio entry point (see #215)
     ScopedFPUGuard fpuGuard;
-    // GeneralsX @bugfix elmeriniemela 17/10/2026 Restart the sounds that pauseAudio() paused.
+    // Restart the sounds that pauseAudio() paused.
     for (auto it = m_playingSounds.begin(); it != m_playingSounds.end(); ++it) {
         PlayingAudio* playing = *it;
         if (!isAffectedBy(playing, which) || !playing->m_sound || !playing->m_paused) {
@@ -571,7 +575,7 @@ void MiniAudioManager::playAudioEvent(AudioRequest* req) {
             if ((info->m_soundType == AT_Streaming) && event->getUninterruptible()) {
                 setDisallowSpeech(TRUE);
             }
-            // GeneralsX @bugfix elmeriniemela 17/10/2026 Like the Miles backend (INFINITE_LOOP_COUNT), music
+            // Like the Miles backend (INFINITE_LOOP_COUNT), music
             // tracks repeat until they are stopped.
             if (info->m_soundType == AT_Music) {
                 ma_sound_set_looping(sound, MA_TRUE);
@@ -601,7 +605,7 @@ void MiniAudioManager::playAudioEvent(AudioRequest* req) {
         }
     }
 
-    // GeneralsX @bugfix Mr. Meeseeks 19/06/2026 - Initialize volume using adjustPlayingVolume
+    // Initialize volume using adjustPlayingVolume
     adjustPlayingVolume(audio);
 
     result = ma_sound_start(sound);
@@ -616,7 +620,7 @@ void MiniAudioManager::playAudioEvent(AudioRequest* req) {
 
 //-------------------------------------------------------------------------------------------------
 void MiniAudioManager::stopAudioEvent(AudioHandle handle) {
-    // GeneralsX @bugfix meerzulee 19/07/2026 FP env guard for audio entry point (see #215)
+    // FP env guard for audio entry point (see #215)
     ScopedFPUGuard fpuGuard;
     std::list<PlayingAudio*>::iterator it;
 
@@ -656,7 +660,7 @@ void MiniAudioManager::stopAudioEvent(AudioHandle handle) {
 
 //-------------------------------------------------------------------------------------------------
 void MiniAudioManager::killAudioEventImmediately(AudioHandle audioEvent) {
-    // GeneralsX @bugfix meerzulee 19/07/2026 FP env guard for audio entry point (see #215)
+    // FP env guard for audio entry point (see #215)
     ScopedFPUGuard fpuGuard;
     // First look for it in the request list.
     std::list<AudioRequest*>::iterator ait;
@@ -685,7 +689,7 @@ void MiniAudioManager::killAudioEventImmediately(AudioHandle audioEvent) {
 
 //-------------------------------------------------------------------------------------------------
 void MiniAudioManager::pauseAudioEvent(AudioHandle handle) {
-    // GeneralsX @bugfix meerzulee 19/07/2026 FP env guard for audio entry point (see #215)
+    // FP env guard for audio entry point (see #215)
     ScopedFPUGuard fpuGuard;
     // TODO: implement individual sound pause
 }
@@ -721,7 +725,7 @@ void MiniAudioManager::releasePlayingAudio(PlayingAudio* release) {
     const AudioEventInfo* releaseInfo =
         release->m_audioEventRTS ? release->m_audioEventRTS->getAudioEventInfo() : nullptr;
 
-    // GeneralsX @bugfix elmeriniemela 17/10/2026 Allow speech again once the uninterruptible speech that
+    // Allow speech again once the uninterruptible speech that
     // disallowed it is released. notifyOfAudioCompletion() is never called for finished sounds in this backend.
     if (releaseInfo && releaseInfo->m_soundType == AT_Streaming && getDisallowSpeech() &&
         release->m_audioEventRTS->getUninterruptible()) {
@@ -742,7 +746,7 @@ void MiniAudioManager::releasePlayingAudio(PlayingAudio* release) {
 
 //-------------------------------------------------------------------------------------------------
 void MiniAudioManager::stopAllAudioImmediately(void) {
-    // GeneralsX @bugfix meerzulee 19/07/2026 FP env guard for audio entry point (see #215)
+    // FP env guard for audio entry point (see #215)
     ScopedFPUGuard fpuGuard;
     std::list<PlayingAudio*>::iterator it;
     PlayingAudio* playing;
@@ -774,7 +778,7 @@ void MiniAudioManager::stopAllAudioImmediately(void) {
 
 //-------------------------------------------------------------------------------------------------
 void MiniAudioManager::freeAllMiniAudioHandles(void) {
-    // GeneralsX @bugfix meerzulee 19/07/2026 FP env guard for audio entry point (see #215)
+    // FP env guard for audio entry point (see #215)
     ScopedFPUGuard fpuGuard;
     ma_engine_stop(&m_engine);
 }
@@ -802,7 +806,7 @@ void MiniAudioManager::adjustPlayingVolume(PlayingAudio* audio) {
 
 //-------------------------------------------------------------------------------------------------
 void MiniAudioManager::stopAllSpeech(void) {
-    // GeneralsX @bugfix meerzulee 19/07/2026 FP env guard for audio entry point (see #215)
+    // FP env guard for audio entry point (see #215)
     ScopedFPUGuard fpuGuard;
     std::list<PlayingAudio*>::iterator it;
     for (it = m_playingSounds.begin(); it != m_playingSounds.end();) {
@@ -858,7 +862,7 @@ AsciiString MiniAudioManager::prevMusicTrack(void) {
 
 //-------------------------------------------------------------------------------------------------
 Bool MiniAudioManager::isMusicPlaying(void) const {
-    // GeneralsX @bugfix elmeriniemela 17/10/2026 The music group stays started when music is paused or
+    // The music group stays started when music is paused or
     // stopped, so check for a music track that is actually playing.
     for (auto it = m_playingSounds.begin(); it != m_playingSounds.end(); ++it) {
         PlayingAudio* playing = *it;
@@ -874,7 +878,7 @@ Bool MiniAudioManager::isMusicPlaying(void) const {
 }
 
 //-------------------------------------------------------------------------------------------------
-// END @bugfix fnc12 15/12/2026 Was always FALSE, so the skirmish scripts that follow a finished track (the
+// Was always FALSE, so the skirmish scripts that follow a finished track (the
 // pause, the next track, the restart after the last one) never ran on macOS and Linux. Like the Miles backend's loop
 // count: the music track of that name is playing and has played through at least numberOfTimes (it loops, so its
 // time since the start over its length).
@@ -1005,7 +1009,7 @@ void MiniAudioManager::openDevice(void) {
 
 //-------------------------------------------------------------------------------------------------
 void MiniAudioManager::closeDevice(void) {
-    // GeneralsX @bugfix meerzulee 19/07/2026 FP env guard for audio entry point (see #215)
+    // FP env guard for audio entry point (see #215)
     ScopedFPUGuard fpuGuard;
     // Stop all audio first to prevent use-after-free in audio callbacks
     stopAllAudioImmediately();
@@ -1039,7 +1043,7 @@ Bool MiniAudioManager::isCurrentlyPlaying(AudioHandle handle) {
 
 //-------------------------------------------------------------------------------------------------
 void MiniAudioManager::notifyOfAudioCompletion(UnsignedInt audioCompleted, UnsignedInt flags) {
-    // GeneralsX @bugfix meerzulee 19/07/2026 FP env guard for audio entry point (see #215)
+    // FP env guard for audio entry point (see #215)
     ScopedFPUGuard fpuGuard;
     PlayingAudio* playing = findPlayingAudioFrom(audioCompleted, flags);
     if (!playing) {
@@ -1234,7 +1238,7 @@ AudioEventRTS* MiniAudioManager::findLowestPrioritySound(AudioEventRTS* event) {
     AudioEventRTS* lowestPriorityEvent = NULL;
     AudioPriority lowestPriority = AP_LOWEST;
 
-    // GeneralsX @bugfix elmeriniemela 17/10/2026 m_playingSounds also holds music and speech. Like the
+    // m_playingSounds also holds music and speech. Like the
     // Miles backend, only replace sound effects of the same kind (2D or 3D) as the new sound.
     const PlayingAudioType wantedType = event->isPositionalAudio() ? PAT_3DSample : PAT_Sample;
 
@@ -1271,7 +1275,7 @@ Bool MiniAudioManager::isPlayingLowerPriority(AudioEventRTS* event) const {
         return false;
     }
 
-    // GeneralsX @bugfix elmeriniemela 17/10/2026 m_playingSounds also holds music and speech. Like the
+    // m_playingSounds also holds music and speech. Like the
     // Miles backend, only replace sound effects of the same kind (2D or 3D) as the new sound.
     const PlayingAudioType wantedType = event->isPositionalAudio() ? PAT_3DSample : PAT_Sample;
 
@@ -1293,7 +1297,7 @@ Bool MiniAudioManager::isPlayingLowerPriority(AudioEventRTS* event) const {
 
 //-------------------------------------------------------------------------------------------------
 Bool MiniAudioManager::killLowestPrioritySoundImmediately(AudioEventRTS* event) {
-    // GeneralsX @bugfix meerzulee 19/07/2026 FP env guard for audio entry point (see #215)
+    // FP env guard for audio entry point (see #215)
     ScopedFPUGuard fpuGuard;
     AudioEventRTS* lowestPriorityEvent = findLowestPrioritySound(event);
     if (!lowestPriorityEvent) {
@@ -1316,7 +1320,7 @@ Bool MiniAudioManager::killLowestPrioritySoundImmediately(AudioEventRTS* event) 
 
 //-------------------------------------------------------------------------------------------------
 void MiniAudioManager::adjustVolumeOfPlayingAudio(AsciiString eventName, Real newVolume) {
-    // GeneralsX @bugfix meerzulee 19/07/2026 FP env guard for audio entry point (see #215)
+    // FP env guard for audio entry point (see #215)
     ScopedFPUGuard fpuGuard;
     for (auto it = m_playingSounds.begin(); it != m_playingSounds.end(); ++it) {
         PlayingAudio* playing = *it;
@@ -1329,7 +1333,7 @@ void MiniAudioManager::adjustVolumeOfPlayingAudio(AsciiString eventName, Real ne
 
 //-------------------------------------------------------------------------------------------------
 void MiniAudioManager::removePlayingAudio(AsciiString eventName) {
-    // GeneralsX @bugfix meerzulee 19/07/2026 FP env guard for audio entry point (see #215)
+    // FP env guard for audio entry point (see #215)
     ScopedFPUGuard fpuGuard;
     for (auto it = m_playingSounds.begin(); it != m_playingSounds.end();) {
         PlayingAudio* playing = *it;
@@ -1344,7 +1348,7 @@ void MiniAudioManager::removePlayingAudio(AsciiString eventName) {
 
 //-------------------------------------------------------------------------------------------------
 void MiniAudioManager::removeAllDisabledAudio(void) {
-    // GeneralsX @bugfix meerzulee 19/07/2026 FP env guard for audio entry point (see #215)
+    // FP env guard for audio entry point (see #215)
     ScopedFPUGuard fpuGuard;
     for (auto it = m_playingSounds.begin(); it != m_playingSounds.end();) {
         PlayingAudio* playing = *it;
@@ -1399,7 +1403,7 @@ void MiniAudioManager::processPlayingList(void) {
             continue;
         }
 
-        // GeneralsX @bugfix elmeriniemela 17/10/2026 Paused sounds are stopped but not finished.
+        // Paused sounds are stopped but not finished.
         if (playing->m_sound && !playing->m_paused && !ma_sound_is_playing(playing->m_sound)) {
             it = m_playingSounds.erase(it);
             releasePlayingAudio(playing);
@@ -1424,7 +1428,7 @@ void MiniAudioManager::processPlayingList(void) {
     if (m_volumeHasChanged) {
         m_volumeHasChanged = false;
 
-        // GeneralsX @bugfix Push speech volume changes because movie audio bypasses the audio mixer
+        // Push speech volume changes because movie audio bypasses the audio mixer
         if (TheVideoPlayer) {
             TheVideoPlayer->setVolume(getVolume(AudioAffect_Speech));
         }
@@ -1516,7 +1520,7 @@ void MiniAudioManager::setSpeakerSurround(Bool surround) {
 
 //-------------------------------------------------------------------------------------------------
 Real MiniAudioManager::getFileLengthMS(AsciiString strToLoad) const {
-    // GeneralsX @bugfix meerzulee 19/07/2026 FP env guard for audio entry point (see #215)
+    // FP env guard for audio entry point (see #215)
     ScopedFPUGuard fpuGuard;
     if (strToLoad.isEmpty()) {
         return 0.0f;
@@ -1556,7 +1560,7 @@ Real MiniAudioManager::getFileLengthMS(AsciiString strToLoad) const {
 
 //-------------------------------------------------------------------------------------------------
 void MiniAudioManager::closeAnySamplesUsingFile(const void* fileToClose) {
-    // GeneralsX @bugfix meerzulee 19/07/2026 FP env guard for audio entry point (see #215)
+    // FP env guard for audio entry point (see #215)
     ScopedFPUGuard fpuGuard;
     // miniaudio manages file lifecycle internally after decoding
 }
@@ -1601,7 +1605,7 @@ Bool MiniAudioManager::startNextLoop(PlayingAudio* looping) {
                                                looping->m_sound);
 
     if (result == MA_SUCCESS) {
-        // GeneralsX @bugfix Mr. Meeseeks 19/06/2026 - Initialize loop volume using adjustPlayingVolume
+        // Initialize loop volume using adjustPlayingVolume
         adjustPlayingVolume(looping);
         ma_sound_start(looping->m_sound);
         return true;
@@ -1872,7 +1876,7 @@ static ma_result vfsFileSeek(ma_vfs* pVFS, ma_vfs_file file, ma_int64 offset, ma
 
 //-------------------------------------------------------------------------------------------------
 UnsignedInt MiniAudioManager::getNumAvailable2DSamples() const {
-    // GeneralsX @bugfix Mr. Meeseeks 27/06/2026 Fix available samples calculation to prevent voicelines culling
+    // Fix available samples calculation to prevent voicelines culling
     UnsignedInt max2D = getAudioSettings()->m_sampleCount2D;
     UnsignedInt playing = 0;
     for (auto it = m_playingSounds.begin(); it != m_playingSounds.end(); ++it) {
@@ -1885,7 +1889,7 @@ UnsignedInt MiniAudioManager::getNumAvailable2DSamples() const {
 
 //-------------------------------------------------------------------------------------------------
 UnsignedInt MiniAudioManager::getNumAvailable3DSamples() const {
-    // GeneralsX @bugfix Mr. Meeseeks 01/07/2026 Fix available samples calculation to only count 3D samples
+    // Fix available samples calculation to only count 3D samples
     UnsignedInt max3D = getAudioSettings()->m_sampleCount3D;
     UnsignedInt playing = 0;
     for (auto it = m_playingSounds.begin(); it != m_playingSounds.end(); ++it) {

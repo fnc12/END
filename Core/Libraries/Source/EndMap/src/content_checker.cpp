@@ -4,6 +4,8 @@
 #include "end_map/format_version_rule.h"
 #include "end_map/game.h"
 #include "end_map/map_asset_file_name.h"
+#include "end_map/map_audio_file_checker.h"
+#include "end_map/map_audio_file_name.h"
 #include "end_map/map_file_names.h"
 #include "end_map/slot_rules_checker.h"
 #include "end_map/utf8_text.h"
@@ -12,6 +14,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <set>
 #include <string_view>
 #include <vector>
 
@@ -94,14 +97,35 @@ namespace end_map {
                                                         MapFileNames::preview,
                                                         MapFileNames::readme};
         const std::string* previousName = nullptr;
+        // The audio events of the map's audio files, lowercase: one name is one event, in any case and of any kind.
+        std::set<std::string> audioEventNames;
         for (const auto& mapFileRow: mapContent.mapFiles) {
             // Or one of the map's animation clips, checked to be one.
             const MapAssetFileName mapAssetFileName;
+            const MapAudioFileName mapAudioFileName;
             if (mapAssetFileName.isAnimationFileName(mapFileRow.name)) {
                 const W3dAnimationFileChecker w3dAnimationFileChecker;
                 if (auto problem =
                         w3dAnimationFileChecker.check(mapAssetFileName.clipName(mapFileRow.name), mapFileRow.bytes)) {
                     return "map_files: " + mapFileRow.name + ": " + *problem;
+                }
+            } else if (const std::optional<MapAudioKind> mapAudioKind = mapAudioFileName.kind(mapFileRow.name)) {
+                // Or one of the map's audio files, checked to be one the game's audio players all play.
+                const MapAudioFileChecker mapAudioFileChecker;
+                if (auto problem = mapAudioFileChecker.check(*mapAudioKind,
+                                                             mapAudioFileName.extension(mapFileRow.name),
+                                                             mapFileRow.bytes)) {
+                    return "map_files: " + mapFileRow.name + ": " + *problem;
+                }
+                std::string eventName(mapAudioFileName.eventName(mapFileRow.name));
+                std::transform(eventName.begin(), eventName.end(), eventName.begin(), [](char character) {
+                    if (character >= 'A' && character <= 'Z') {
+                        return char(character - 'A' + 'a');
+                    }
+                    return character;
+                });
+                if (!audioEventNames.insert(eventName).second) {
+                    return "map_files: " + mapFileRow.name + ": another audio file of the map has its event name";
                 }
             } else if (std::find(fileNames.begin(), fileNames.end(), mapFileRow.name) == fileNames.end()) {
                 return "map_files: unknown file name";

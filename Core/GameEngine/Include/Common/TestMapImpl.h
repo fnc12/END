@@ -21,6 +21,7 @@
 #include "Common/TestMap.h"
 #include "Common/TestMapAIDifficulties.h"
 #include "Common/TestMapAnimationReport.h"
+#include "Common/TestMapAudioEventReport.h"
 #include "Common/TestMapAttackOrders.h"
 #include "Common/TestMapBuildOrders.h"
 #include "Common/TestMapCameraOrders.h"
@@ -154,6 +155,7 @@ class TestMapImpl final : public TestMap {
     TestMapGameStateReport testMapGameStateReport;
     TestMapCellReport testMapCellReport;
     TestMapAnimationReport testMapAnimationReport;
+    TestMapAudioEventReport testMapAudioEventReport;
     TestMapObjectListReport testMapObjectListReport;
     TestMapMusicScriptReport testMapMusicScriptReport;
     TestMapObjectReport testMapObjectReport;

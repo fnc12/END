@@ -1,6 +1,6 @@
 // The END map file in the editor (END-TRIGGERS-DESIGN.md 7.10): an .endmap opened into the same
 // model as an EA map, and "Save as END map" through the EA map converter of the EndMap library. Its slot rules
-// (map_slots, map_rules) are kept through open and save.
+// (map_slots, map_rules), animation clips and audio files are kept through open and save.
 #include "editor_core.h"
 
 #include "game_launch.h"
@@ -13,6 +13,8 @@
 #include "end_map/format_version_rule.h"
 #include "end_map/map_animation_files.h"
 #include "end_map/map_asset_file_name.h"
+#include "end_map/map_audio_file_name.h"
+#include "end_map/map_audio_files.h"
 #include "end_map/map_file_names.h"
 #include "end_map/map_string_file.h"
 
@@ -63,6 +65,8 @@ namespace end_editor {
                 mapSideFiles.assetUsage = toString(mapFileRow.bytes);
             } else if (end_map::MapAssetFileName{}.isAnimationFileName(mapFileRow.name)) {
                 mapSideFiles.animationFiles.insert_or_assign(mapFileRow.name, toString(mapFileRow.bytes));
+            } else if (end_map::MapAudioFileName{}.isAudioFileName(mapFileRow.name)) {
+                mapSideFiles.audioFiles.insert_or_assign(mapFileRow.name, toString(mapFileRow.bytes));
             }
         }
         return "";
@@ -111,6 +115,9 @@ namespace end_editor {
         // The map's animation clips as they were opened.
         const end_map::MapAnimationFiles mapAnimationFiles;
         mapAnimationFiles.addTo(mapContent, this->sideFiles.animationFiles);
+        // And its own audio files (map.audio.add, or as they were opened).
+        const end_map::MapAudioFiles mapAudioFiles;
+        mapAudioFiles.addTo(mapContent, this->sideFiles.audioFiles);
         mapContent.mapSlots = mapSlotRules.mapSlots;
         mapContent.mapRules = mapSlotRules.mapRules;
         // The format version all of it needs (the slot rules need version 3).

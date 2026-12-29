@@ -179,6 +179,7 @@ namespace end_editor {
         std::optional<std::string> iniText;
         std::optional<std::string> stringsText;
         this->sideFiles = MapSideFiles{};
+        this->audioFilesEdited = false;
         const auto normalized = normalizeArchivePath(mapPath);
         std::string bytes;
         using Wanted = std::pair<std::string, std::optional<std::string>*>;
@@ -202,7 +203,7 @@ namespace end_editor {
                     *text = bytes;
                 }
             }
-            // END @feature fnc12 17/12/2026 The map's animation clips in its art/w3d folder, kept for the END map.
+            // The map's animation clips in its art/w3d folder, kept for the END map.
             this->sideFiles.animationFiles = MapAnimationFolder().read(folder);
         }
         this->layer.load(std::move(iniText), std::move(stringsText));

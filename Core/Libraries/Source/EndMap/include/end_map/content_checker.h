@@ -9,7 +9,8 @@
 //   byte by byte), positions >= 0;
 // - map_ini names MapFileNames::mapIni or soloIni, each once; map_files names preview, readme or
 //   assetUsage, or a W3D animation clip of the map, MapAssetFileName, that
-//   W3dAnimationFileChecker accepts;
+//   W3dAnimationFileChecker accepts, or an audio file of the map, MapAudioFileName, that MapAudioFileChecker
+//   accepts, no two of them with one event name (case aside);
 // - every text column valid UTF-8 without a zero byte; map_strings labels not empty;
 // - map_slots and map_rules as SlotRulesChecker says.
 // Blobs (map_chunks, map_ini text, map_files) may hold any bytes.

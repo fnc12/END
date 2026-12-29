@@ -172,6 +172,10 @@
  *   "map.rules.set\tradar\t<normal|on>"; rules the game cannot play are kept while they are made and
  *   refused by map.save; tables map_slot_rules, map_rules, map_slot_rules_check (why the game cannot play them),
  *   written with the map's properties (map.properties_revision)
+ *   The open map's own audio (README "Map audio"; the END map's map_files audio/sounds/<event>.wav and
+ *   audio/music/<event>.mp3|.wav, not undo steps): "map.audio.add\t<event>\t<sound|music>\t<file path>" (a mono
+ *   .wav sound or a .mp3/.wav track, checked as the END map checks it; an event of that name in any case is
+ *   replaced), "map.audio.delete\t<event>"
  *   The open map's END triggers (README "Triggers", END-TRIGGERS-DESIGN.md 12; one undo step each,
  *   saved in an .endmap only): "triggers.category.add|delete\t<name>",
  *   "triggers.category.rename\t<name>\t<new name>", "triggers.add\t<category>\t<name>" (runs last),

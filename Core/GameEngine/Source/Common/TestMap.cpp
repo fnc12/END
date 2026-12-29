@@ -74,6 +74,7 @@ TestMapImpl::TestMapImpl(const TestMapSettings& testMapSettings) :
     testMapFrameCrcReport(this->testMapSettings.crcLog, this->testMapSettings.crcTraceFrame),
     testMapResultReport(this->testMapPlayerName), testMapDeathLog(this->testMapPlayerName),
     testMapPlayerReport(this->testMapPlayerName), testMapAnimationReport(this->testMapListParser),
+    testMapAudioEventReport(this->testMapListParser),
     testMapObjectListReport(this->testMapListParser, this->testMapCanMakeName, this->testMapAnimationReport) {}
 
 void TestMapImpl::noteStartPositionObject(const Team* team) {
@@ -371,6 +372,9 @@ Int TestMapImpl::runHeadless() {
     }
     if (this->testMapSettings.animations.isNotEmpty()) {
         this->testMapAnimationReport.print(this->testMapSettings.animations.str());
+    }
+    if (this->testMapSettings.audioEvents.isNotEmpty()) {
+        this->testMapAudioEventReport.print(this->testMapSettings.audioEvents.str());
     }
     // The replay of the game ends here, with its frame count, as a
     // game that is quit ends it (a test replay can be recorded headless: Tests/replays/macos/README.md).

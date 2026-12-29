@@ -65,6 +65,7 @@ bool TestMapCommandLineFlags::parse(std::string_view flag, CommandLineArguments&
         {"-testMapRealTime", &TestMapCommandLineFlags::parseTestMapRealTime},
         {"-testMapMusicScripts", &TestMapCommandLineFlags::parseTestMapMusicScripts},
         {"-testMapAnimations", &TestMapCommandLineFlags::parseTestMapAnimations},
+        {"-testMapAudioEvents", &TestMapCommandLineFlags::parseTestMapAudioEvents},
         {"-testMapThen", &TestMapCommandLineFlags::parseTestMapThen},
         {"-testMapSelect", &TestMapCommandLineFlags::parseTestMapSelect},
         {"-testMapMove", &TestMapCommandLineFlags::parseTestMapMove},
@@ -283,6 +284,11 @@ void TestMapCommandLineFlags::parseTestMapThen(CommandLineArguments& arguments) 
 // -testMapAnimations <skeleton.clip;...> (Common/TestMap.h).
 void TestMapCommandLineFlags::parseTestMapAnimations(CommandLineArguments& arguments) {
     arguments.readText(this->testMapSettings.animations);
+}
+
+// -testMapAudioEvents <event;...> (Common/TestMap.h).
+void TestMapCommandLineFlags::parseTestMapAudioEvents(CommandLineArguments& arguments) {
+    arguments.readText(this->testMapSettings.audioEvents);
 }
 
 // -testMapRealTime: headless frames at the game's speed (Common/TestMap.h).

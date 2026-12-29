@@ -2,6 +2,7 @@
 
 #include "end_map/format.h"
 #include "end_map/map_asset_file_name.h"
+#include "end_map/map_audio_file_name.h"
 #include "end_map/map_rule_names.h"
 
 #include <algorithm>
@@ -9,6 +10,9 @@
 namespace end_map {
 
     std::int64_t FormatVersionRule::requiredVersion(const MapContent& mapContent) const {
+        if (this->hasAudioFiles(mapContent)) {
+            return mapAudioVersion;
+        }
         if (this->usesRadar(mapContent)) {
             return radarVersion;
         }
@@ -38,7 +42,7 @@ namespace end_map {
         if (formatVersion == mapAnimationsVersion) {
             return "0.1.6";
         }
-        if (formatVersion >= slotRulesVersion && formatVersion <= radarVersion) {
+        if (formatVersion >= slotRulesVersion && formatVersion <= mapAudioVersion) {
             return "0.1.7";
         }
         return {};
@@ -69,6 +73,13 @@ namespace end_map {
             }
         }
         return false;
+    }
+
+    bool FormatVersionRule::hasAudioFiles(const MapContent& mapContent) const {
+        const MapAudioFileName mapAudioFileName;
+        return std::any_of(mapContent.mapFiles.begin(), mapContent.mapFiles.end(), [&](const MapFileRow& mapFileRow) {
+            return mapAudioFileName.isAudioFileName(mapFileRow.name);
+        });
     }
 
     bool FormatVersionRule::usesExtendModule(std::string_view iniText) const {

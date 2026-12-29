@@ -13,64 +13,117 @@
 #include "Common/AsciiString.h"
 #include "Common/GameAudio.h"
 
-// GeneralsX @feature Codex 04/08/2026 Provide an explicit audio-disabled device contract for browser builds.
-class NullAudioManager final : public AudioManager
-{
-public:
+// Provide an explicit audio-disabled device contract for browser builds.
+class NullAudioManager final : public AudioManager {
+  public:
 #if defined(RTS_DEBUG)
-	void audioDebugDisplay(DebugDisplayInterface *, void *, FILE * = nullptr) override {}
+    void audioDebugDisplay(DebugDisplayInterface*, void*, FILE* = nullptr) override {}
 #endif
 
-	void stopAudio(AudioAffect) override {}
-	void pauseAudio(AudioAffect) override {}
-	void resumeAudio(AudioAffect) override {}
-	void pauseAmbient(Bool) override {}
-	void killAudioEventImmediately(AudioHandle) override {}
+    // Like the other audio managers' reset: the requests and the level's own events (a map's audio, MapAudioEvents;
+    // a script's customized sounds) go when the game ends, so the next map never has them. Nothing plays here.
+    void reset() override {
+        AudioManager::reset();
+        removeAllAudioRequests();
+        removeLevelSpecificAudioEventInfos();
+    }
 
-	AsciiString nextMusicTrack() override { return AsciiString(); }
-	AsciiString prevMusicTrack() override { return AsciiString(); }
-	Bool isMusicPlaying() const override { return false; }
-	Bool hasMusicTrackCompleted(const AsciiString &, Int) const override { return false; }
-	// GeneralsX @port Codex 04/08/2026 Treat intentional silence as a ready audio contract.
-	Bool isMusicAlreadyLoaded() const override { return true; }
+    void stopAudio(AudioAffect) override {}
+    void pauseAudio(AudioAffect) override {}
+    void resumeAudio(AudioAffect) override {}
+    void pauseAmbient(Bool) override {}
+    void killAudioEventImmediately(AudioHandle) override {}
 
-	void openDevice() override {}
-	void closeDevice() override {}
-	void *getDevice() override { return nullptr; }
-	void notifyOfAudioCompletion(UnsignedInt, UnsignedInt) override {}
+    AsciiString nextMusicTrack() override {
+        return AsciiString();
+    }
+    AsciiString prevMusicTrack() override {
+        return AsciiString();
+    }
+    Bool isMusicPlaying() const override {
+        return false;
+    }
+    Bool hasMusicTrackCompleted(const AsciiString&, Int) const override {
+        return false;
+    }
+    // Treat intentional silence as a ready audio contract.
+    Bool isMusicAlreadyLoaded() const override {
+        return true;
+    }
 
-	UnsignedInt getProviderCount() const override { return 0; }
-	AsciiString getProviderName(UnsignedInt) const override { return AsciiString(); }
-	UnsignedInt getProviderIndex(AsciiString) const override { return PROVIDER_ERROR; }
-	void selectProvider(UnsignedInt) override {}
-	void unselectProvider() override {}
-	UnsignedInt getSelectedProvider() const override { return PROVIDER_ERROR; }
-	void setSpeakerType(UnsignedInt) override {}
-	UnsignedInt getSpeakerType() override { return 0; }
+    void openDevice() override {}
+    void closeDevice() override {}
+    void* getDevice() override {
+        return nullptr;
+    }
+    void notifyOfAudioCompletion(UnsignedInt, UnsignedInt) override {}
 
-	UnsignedInt getNum2DSamples() const override { return 0; }
-	UnsignedInt getNum3DSamples() const override { return 0; }
-	UnsignedInt getNumStreams() const override { return 0; }
-	UnsignedInt getNumAvailable2DSamples() const override { return 0; }
-	UnsignedInt getNumAvailable3DSamples() const override { return 0; }
-	Bool doesViolateLimit(AudioEventRTS *) const override { return false; }
-	Bool isPlayingLowerPriority(AudioEventRTS *) const override { return false; }
-	Bool isPlayingAlready(AudioEventRTS *) const override { return false; }
-	Bool isObjectPlayingVoice(UnsignedInt) const override { return false; }
+    UnsignedInt getProviderCount() const override {
+        return 0;
+    }
+    AsciiString getProviderName(UnsignedInt) const override {
+        return AsciiString();
+    }
+    UnsignedInt getProviderIndex(AsciiString) const override {
+        return PROVIDER_ERROR;
+    }
+    void selectProvider(UnsignedInt) override {}
+    void unselectProvider() override {}
+    UnsignedInt getSelectedProvider() const override {
+        return PROVIDER_ERROR;
+    }
+    void setSpeakerType(UnsignedInt) override {}
+    UnsignedInt getSpeakerType() override {
+        return 0;
+    }
 
-	void adjustVolumeOfPlayingAudio(AsciiString, Real) override {}
-	void removePlayingAudio(AsciiString) override {}
-	void removeAllDisabledAudio() override {}
-	Bool has3DSensitiveStreamsPlaying() const { return false; }
+    UnsignedInt getNum2DSamples() const override {
+        return 0;
+    }
+    UnsignedInt getNum3DSamples() const override {
+        return 0;
+    }
+    UnsignedInt getNumStreams() const override {
+        return 0;
+    }
+    UnsignedInt getNumAvailable2DSamples() const override {
+        return 0;
+    }
+    UnsignedInt getNumAvailable3DSamples() const override {
+        return 0;
+    }
+    Bool doesViolateLimit(AudioEventRTS*) const override {
+        return false;
+    }
+    Bool isPlayingLowerPriority(AudioEventRTS*) const override {
+        return false;
+    }
+    Bool isPlayingAlready(AudioEventRTS*) const override {
+        return false;
+    }
+    Bool isObjectPlayingVoice(UnsignedInt) const override {
+        return false;
+    }
 
-	void *getHandleForBink() override { return nullptr; }
-	void releaseHandleForBink() override {}
-	void friend_forcePlayAudioEventRTS(const AudioEventRTS *) override {}
-	void setPreferredProvider(AsciiString) override {}
-	void setPreferredSpeaker(AsciiString) override {}
-	Real getFileLengthMS(AsciiString) const override { return 0.0f; }
-	void closeAnySamplesUsingFile(const void *) override {}
+    void adjustVolumeOfPlayingAudio(AsciiString, Real) override {}
+    void removePlayingAudio(AsciiString) override {}
+    void removeAllDisabledAudio() override {}
+    Bool has3DSensitiveStreamsPlaying() const {
+        return false;
+    }
 
-protected:
-	void setDeviceListenerPosition() override {}
+    void* getHandleForBink() override {
+        return nullptr;
+    }
+    void releaseHandleForBink() override {}
+    void friend_forcePlayAudioEventRTS(const AudioEventRTS*) override {}
+    void setPreferredProvider(AsciiString) override {}
+    void setPreferredSpeaker(AsciiString) override {}
+    Real getFileLengthMS(AsciiString) const override {
+        return 0.0f;
+    }
+    void closeAnySamplesUsingFile(const void*) override {}
+
+  protected:
+    void setDeviceListenerPosition() override {}
 };

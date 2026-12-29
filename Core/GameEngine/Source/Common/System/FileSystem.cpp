@@ -59,6 +59,9 @@
 
 #include "end_map/map_asset_file_name.h"
 
+#include <format>
+#include <iostream>
+
 DECLARE_PERF_TIMER(FileSystem)
 
 //----------------------------------------------------------------------------
@@ -188,7 +191,7 @@ void FileSystem::reset() {
 // FileSystem::open
 //============================================================================
 
-// END @feature fnc12 07/12/2026 A file open on the main thread is a phase of the frame hitch log, and the
+// A file open on the main thread is a phase of the frame hitch log, and the
 // slowest of a frame is named in its line (Common/FrameHitchLog.h).
 File* FileSystem::openFile(const Char* filename, Int access, size_t bufferSize, FileInstance instance) {
     if (!TheFrameHitchLog.isTimingThisThread()) {
@@ -208,7 +211,7 @@ File* FileSystem::openFileUntimed(const Char* filename, Int access, size_t buffe
     USE_PERF_TIMER(FileSystem)
     File* file = nullptr;
 
-    // END @feature fnc12 17/12/2026 The loaded map's own files first: the game has none of their paths (mountMapFiles).
+    // The loaded map's own files first: the game has none of their paths (mountMapFiles).
     if (instance == 0) {
         if (File* mountedMapFile = openMountedMapFile(filename, access)) {
             return mountedMapFile;
@@ -220,7 +223,7 @@ File* FileSystem::openFileUntimed(const Char* filename, Int access, size_t buffe
     const Char* key = getFileExistKey(keyBuffer, ARRAY_SIZE(keyBuffer), filename);
 #endif
 
-    // GeneralsX @bugfix felipebraz 02/10/2026 Allow mod archives (e.g. !*.big, custom SkirmishScripts)
+    // Allow mod archives (e.g. !*.big, custom SkirmishScripts)
     // to override stock loose files that otherwise shadow mod contents.
     const Bool hasModOverride = (TheArchiveFileSystem != nullptr) && !(access & File::WRITE) &&
                                 TheArchiveFileSystem->hasModArchiveOverride(filename);
@@ -281,7 +284,7 @@ File* FileSystem::openFileUntimed(const Char* filename, Int access, size_t buffe
 Bool FileSystem::doesFileExist(const Char* filename, FileInstance instance) const {
     USE_PERF_TIMER(FileSystem)
 
-    // END @feature fnc12 17/12/2026 A file of the loaded map is the only one of its path (mountMapFiles).
+    // A file of the loaded map is the only one of its path (mountMapFiles).
     if (this->mountedMapFiles.find(filename) != nullptr) {
         return instance == 0;
     }
@@ -308,7 +311,7 @@ Bool FileSystem::doesFileExist(const Char* filename, FileInstance instance) cons
     const FileInstance requestedInstance = instance;
     FileInstance remainingInstance = instance;
 
-    // GeneralsX @bugfix felipebraz 02/10/2026 Prioritize mod archive existence if an override is active.
+    // Prioritize mod archive existence if an override is active.
     const Bool hasModOverride =
         (TheArchiveFileSystem != nullptr) && TheArchiveFileSystem->hasModArchiveOverride(filename);
 
@@ -401,7 +404,7 @@ Bool FileSystem::getFileInfo(const AsciiString& filename, FileInfo* fileInfo, Fi
 
     FileInstance remainingInstance = instance;
 
-    // GeneralsX @bugfix felipebraz 02/10/2026 Prioritize mod archive metadata if an override is active.
+    // Prioritize mod archive metadata if an override is active.
     const Bool hasModOverride =
         (TheArchiveFileSystem != nullptr) && TheArchiveFileSystem->hasModArchiveOverride(filename.str());
 
@@ -590,31 +593,35 @@ Int FileSystem::comparePath(const Char* a, const Char* b) {
 //============================================================================
 // FileSystem::mountMapFiles
 //============================================================================
-// END @feature fnc12 17/12/2026
 void FileSystem::mountMapFiles(const std::vector<end_map::MapFileRow>& mapFileRows) {
     this->mountedMapFiles.clear();
     clearFileExistCache();
     const end_map::MapAssetFileName mapAssetFileName;
     for (const end_map::MapFileRow& mapFileRow: mapFileRows) {
-        if (!mapAssetFileName.isAnimationFileName(mapFileRow.name)) {
-            continue;
+        if (mapAssetFileName.isAnimationFileName(mapFileRow.name)) {
+            this->mountMapFile(mapFileRow.name, mapFileRow.bytes);
         }
-        if (doesFileExist(mapFileRow.name.c_str())) {
-            fprintf(stderr,
-                    "[MapFiles] '%s' is a file of the game already: the map's is not used\n",
-                    mapFileRow.name.c_str());
-            continue;
-        }
-        this->mountedMapFiles.add(mapFileRow.name, mapFileRow.bytes);
-        fprintf(stderr, "[MapFiles] mounted '%s' (%d bytes)\n", mapFileRow.name.c_str(), int(mapFileRow.bytes.size()));
     }
+}
+
+//============================================================================
+// FileSystem::mountMapFile
+//============================================================================
+bool FileSystem::mountMapFile(const std::string& path, const std::vector<char>& bytes) {
+    if (doesFileExist(path.c_str())) {
+        std::cerr << std::format("[MapFiles] '{}' is a file of the game already: the map's is not used\n", path);
+        return false;
+    }
+    this->mountedMapFiles.add(path, bytes);
+    // The cache may hold the path as missing.
     clearFileExistCache();
+    std::cerr << std::format("[MapFiles] mounted '{}' ({:d} bytes)\n", path, bytes.size());
+    return true;
 }
 
 //============================================================================
 // FileSystem::unmountMapFiles
 //============================================================================
-// END @feature fnc12 17/12/2026
 void FileSystem::unmountMapFiles() {
     if (this->mountedMapFiles.isEmpty()) {
         return;
@@ -627,7 +634,6 @@ void FileSystem::unmountMapFiles() {
 //============================================================================
 // FileSystem::clearFileExistCache
 //============================================================================
-// END @feature fnc12 17/12/2026
 void FileSystem::clearFileExistCache() {
 #if ENABLE_FILESYSTEM_EXISTENCE_CACHE
     FastCriticalSectionClass::LockClass lock(m_fileExistMutex);
@@ -638,7 +644,7 @@ void FileSystem::clearFileExistCache() {
 //============================================================================
 // FileSystem::openMountedMapFile
 //============================================================================
-// END @feature fnc12 17/12/2026 Read only: a write of that path goes to the local file system as before.
+// Read only: a write of that path goes to the local file system as before.
 File* FileSystem::openMountedMapFile(const Char* filename, Int access) const {
     if ((access & File::WRITE) != 0) {
         return nullptr;

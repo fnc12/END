@@ -54,6 +54,9 @@
 
 #include <Utility/hash_map_adapter.h>
 
+#include <string>
+#include <vector>
+
 #include "WWLib/mutex.h"
 
 //----------------------------------------------------------------------------
@@ -151,7 +154,7 @@ struct FileInfo {
 // TheSuperHackers @feature Mauller 24/04/2026 Add extension removal functions
 //===============================
 class FileSystem : public SubsystemInterface {
-    // END @refactor fnc12 07/12/2026 Deleted, not declared and left undefined.
+    // Deleted, not declared and left undefined.
     FileSystem(const FileSystem&) = delete;
     FileSystem& operator=(const FileSystem&) = delete;
 
@@ -203,20 +206,25 @@ class FileSystem : public SubsystemInterface {
     /// Compares the key forms of two paths like strcmp, without building them.
     static Int comparePath(const Char* a, const Char* b);
 
-    // END @feature fnc12 17/12/2026 The loaded map's own files (MountedMapFiles): its animation clips, opened like the
+    // The loaded map's own files (MountedMapFiles): its animation clips, opened like the
     // game's files until unmountMapFiles. A clip whose path the game already has is not mounted (logged), so a map only
-    // adds names. Both clear the file existence cache, which may hold the clips' paths as missing.
+    // adds names. Both clear the file existence cache, which may hold the clips' paths as missing. mountMapFiles
+    // first unmounts the files of before.
     void mountMapFiles(const std::vector<end_map::MapFileRow>& mapFileRows);
     void unmountMapFiles();
 
+    // One more file of the loaded map at that path (its audio files: MapAudioEvents) until unmountMapFiles; false,
+    // nothing mounted (logged), when the game has a file of that path.
+    bool mountMapFile(const std::string& path, const std::vector<char>& bytes);
+
   protected:
-    // END @feature fnc12 07/12/2026 openFile() without the frame hitch log's timing.
+    // openFile() without the frame hitch log's timing.
     File* openFileUntimed(const Char* filename, Int access, size_t bufferSize, FileInstance instance);
 
-    // END @feature fnc12 17/12/2026 Forgets every cached answer of doesFileExist.
+    // Forgets every cached answer of doesFileExist.
     void clearFileExistCache();
 
-    // END @feature fnc12 17/12/2026 A read of a mounted map file, or null when the path is not one.
+    // A read of a mounted map file, or null when the path is not one.
     File* openMountedMapFile(const Char* filename, Int access) const;
 
     MountedMapFiles mountedMapFiles;
