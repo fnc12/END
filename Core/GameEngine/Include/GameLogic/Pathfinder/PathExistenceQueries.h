@@ -20,20 +20,24 @@
 #pragma once
 
 #include "GameLogic/AIPathfind.h"
+#include "GameLogic/Pathfinder/TerrainLayerLookup.h"
 
 #include <span>
 
 // Whether a path exists between two places, moved out of Pathfinder (AIPathfind.cpp): the quick checks by the zones,
 // the slow one by a full path search, and the broken bridge that joins two places once repaired. It holds only
 // references, so callers make one where they ask:
-// PathExistenceQueries(pathfinder, zoneManager, pathfindLayers, pathfindServices).clientSafeQuickDoesPathExist(...).
+// PathExistenceQueries(pathfinder, zoneManager, pathfindLayers, pathfindServices, terrainLayerLookup)
+//     .clientSafeQuickDoesPathExist(...).
 class PathExistenceQueries {
   public:
-    /// The pathfinder's cells (its public accessors), its zones and layers, and its path search (findPath).
+    /// The pathfinder's cells (its public accessors), its zones and layers, its path search (findPath), and the
+    /// terrain layer of each place asked about.
     PathExistenceQueries(Pathfinder& pathfinder,
                          PathfindZoneManager& zoneManager,
                          std::span<PathfindLayer, LAYER_LAST + 1> pathfindLayers,
-                         PathfindServicesInterface& pathfindServices);
+                         PathfindServicesInterface& pathfindServices,
+                         TerrainLayerLookup& terrainLayerLookup);
 
     /// Whether a broken bridge would join from and to by land once repaired: then bridgeID is that bridge. False (and
     /// INVALID_ID) when the terrain joins them already or no broken bridge does.
@@ -62,4 +66,5 @@ class PathExistenceQueries {
     PathfindZoneManager& zoneManager;
     std::span<PathfindLayer, LAYER_LAST + 1> pathfindLayers;
     PathfindServicesInterface& pathfindServices;
+    TerrainLayerLookup& terrainLayerLookup;
 };

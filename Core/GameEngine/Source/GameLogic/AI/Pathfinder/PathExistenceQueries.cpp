@@ -23,14 +23,14 @@
 
 #include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/Object.h"
-#include "GameLogic/TerrainLogic.h"
 
 PathExistenceQueries::PathExistenceQueries(Pathfinder& pathfinder,
                                            PathfindZoneManager& zoneManager,
                                            std::span<PathfindLayer, LAYER_LAST + 1> pathfindLayers,
-                                           PathfindServicesInterface& pathfindServices) :
+                                           PathfindServicesInterface& pathfindServices,
+                                           TerrainLayerLookup& terrainLayerLookup) :
     pathfinder(pathfinder), zoneManager(zoneManager), pathfindLayers(pathfindLayers),
-    pathfindServices(pathfindServices) {}
+    pathfindServices(pathfindServices), terrainLayerLookup(terrainLayerLookup) {}
 
 /**
  * Does any broken bridge join from and to?
@@ -41,8 +41,8 @@ Bool PathExistenceQueries::findBrokenBridge(const LocomotorSet& locomotorSet,
                                             const Coord3D& to,
                                             ObjectID& bridgeID) {
     // See if terrain or building is blocking the destination.
-    PathfindLayerEnum destinationLayer = TheTerrainLogic->getLayerForDestination(&to);
-    PathfindLayerEnum fromLayer = TheTerrainLogic->getLayerForDestination(&from);
+    PathfindLayerEnum destinationLayer = this->terrainLayerLookup.getLayerForDestination(to);
+    PathfindLayerEnum fromLayer = this->terrainLayerLookup.getLayerForDestination(from);
 
     Int fromZone;
     Int toZone;
@@ -86,11 +86,11 @@ Bool PathExistenceQueries::clientSafeQuickDoesPathExist(const LocomotorSet& loco
                                                         const Coord3D& from,
                                                         const Coord3D& to) {
     // See if terrain or building is blocking the destination.
-    PathfindLayerEnum destinationLayer = TheTerrainLogic->getLayerForDestination(&to);
+    PathfindLayerEnum destinationLayer = this->terrainLayerLookup.getLayerForDestination(to);
     if (!this->pathfinder.validMovementPosition(false, destinationLayer, locomotorSet, &to)) {
         return false;
     }
-    PathfindLayerEnum fromLayer = TheTerrainLogic->getLayerForDestination(&from);
+    PathfindLayerEnum fromLayer = this->terrainLayerLookup.getLayerForDestination(from);
     Int fromZone;
     Int toZone;
 
@@ -145,8 +145,8 @@ Bool PathExistenceQueries::clientSafeQuickDoesPathExistForUI(const LocomotorSet&
                                                              const Coord3D& from,
                                                              const Coord3D& to) {
     // See if terrain or building is blocking the destination.
-    PathfindLayerEnum destinationLayer = TheTerrainLogic->getLayerForDestination(&to);
-    PathfindLayerEnum fromLayer = TheTerrainLogic->getLayerForDestination(&from);
+    PathfindLayerEnum destinationLayer = this->terrainLayerLookup.getLayerForDestination(to);
+    PathfindLayerEnum fromLayer = this->terrainLayerLookup.getLayerForDestination(from);
     Int fromZone;
     Int toZone;
 
@@ -192,8 +192,8 @@ Bool PathExistenceQueries::clientSafeQuickDoesPathExistForUI(const LocomotorSet&
 Bool PathExistenceQueries::quickDoesPathExistWithKnownZones(const LocomotorSet& locomotorSet,
                                                             const Coord3D& from,
                                                             const Coord3D& to) {
-    const PathfindCell* fromCell = this->pathfinder.getClippedCell(TheTerrainLogic->getLayerForDestination(&from), &from);
-    const PathfindCell* toCell = this->pathfinder.getClippedCell(TheTerrainLogic->getLayerForDestination(&to), &to);
+    const PathfindCell* fromCell = this->pathfinder.getClippedCell(this->terrainLayerLookup.getLayerForDestination(from), &from);
+    const PathfindCell* toCell = this->pathfinder.getClippedCell(this->terrainLayerLookup.getLayerForDestination(to), &to);
     if (fromCell->getZone() == PathfindZoneManager::UNINITIALIZED_ZONE ||
         toCell->getZone() == PathfindZoneManager::UNINITIALIZED_ZONE) {
         return false;

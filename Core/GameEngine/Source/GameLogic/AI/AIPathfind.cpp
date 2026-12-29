@@ -32,6 +32,7 @@
 #include "GameLogic/Pathfinder/CellLineWalker.h"
 #include "GameLogic/Pathfinder/LineOfSightQueries.h"
 #include "GameLogic/Pathfinder/PathExistenceQueries.h"
+#include "GameLogic/Pathfinder/TerrainLayerLookupImpl.h"
 #include "GameLogic/Pathfinder/TCheckMovementInfo.h"
 #include "GameLogic/Pathfinder/PassableZonesScope.h"
 #include "Common/LogicFrameProfiler.h"
@@ -4555,33 +4556,38 @@ Bool Pathfinder::findBrokenBridge(const LocomotorSet& locoSet,
                                   const Coord3D* from,
                                   const Coord3D* to,
                                   ObjectID* bridgeID) {
-    return PathExistenceQueries(*this, this->m_zoneManager, this->m_layers, *this)
+    TerrainLayerLookupImpl terrainLayerLookup(*TheTerrainLogic);
+    return PathExistenceQueries(*this, this->m_zoneManager, this->m_layers, *this, terrainLayerLookup)
         .findBrokenBridge(locoSet, *from, *to, *bridgeID);
 }
 
 Bool Pathfinder::clientSafeQuickDoesPathExist(const LocomotorSet& locomotorSet,
                                               const Coord3D* from,
                                               const Coord3D* to) {
-    return PathExistenceQueries(*this, this->m_zoneManager, this->m_layers, *this)
+    TerrainLayerLookupImpl terrainLayerLookup(*TheTerrainLogic);
+    return PathExistenceQueries(*this, this->m_zoneManager, this->m_layers, *this, terrainLayerLookup)
         .clientSafeQuickDoesPathExist(locomotorSet, *from, *to);
 }
 
 Bool Pathfinder::clientSafeQuickDoesPathExistForUI(const LocomotorSet& locomotorSet,
                                                    const Coord3D* from,
                                                    const Coord3D* to) {
-    return PathExistenceQueries(*this, this->m_zoneManager, this->m_layers, *this)
+    TerrainLayerLookupImpl terrainLayerLookup(*TheTerrainLogic);
+    return PathExistenceQueries(*this, this->m_zoneManager, this->m_layers, *this, terrainLayerLookup)
         .clientSafeQuickDoesPathExistForUI(locomotorSet, *from, *to);
 }
 
 Bool Pathfinder::quickDoesPathExistWithKnownZones(const LocomotorSet& locomotorSet,
                                                   const Coord3D* from,
                                                   const Coord3D* to) {
-    return PathExistenceQueries(*this, this->m_zoneManager, this->m_layers, *this)
+    TerrainLayerLookupImpl terrainLayerLookup(*TheTerrainLogic);
+    return PathExistenceQueries(*this, this->m_zoneManager, this->m_layers, *this, terrainLayerLookup)
         .quickDoesPathExistWithKnownZones(locomotorSet, *from, *to);
 }
 
 Bool Pathfinder::slowDoesPathExist(Object* obj, const Coord3D* from, const Coord3D* to, ObjectID ignoreObject) {
-    return PathExistenceQueries(*this, this->m_zoneManager, this->m_layers, *this)
+    TerrainLayerLookupImpl terrainLayerLookup(*TheTerrainLogic);
+    return PathExistenceQueries(*this, this->m_zoneManager, this->m_layers, *this, terrainLayerLookup)
         .slowDoesPathExist(*obj, *from, *to, ignoreObject);
 }
 
