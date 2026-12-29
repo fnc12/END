@@ -550,6 +550,7 @@ set(GAMEENGINE_SRC
 #    Include/GameNetwork/GameSpyOverlay.h
 #    Include/GameNetwork/GameSpyThread.h
     Include/GameNetwork/GUIUtil.h
+    Include/GameNetwork/LobbySlotComboBoxes.h
     Include/GameNetwork/LobbySlotComboItems.h
 #    Include/GameNetwork/IPEnumeration.h
 #    Include/GameNetwork/LANAPI.h
@@ -1145,6 +1146,7 @@ set(GAMEENGINE_SRC
 #    Source/GameNetwork/GameSpy/Thread/ThreadUtils.cpp
 #    Source/GameNetwork/GameSpyOverlay.cpp
     Source/GameNetwork/GUIUtil.cpp
+    Source/GameNetwork/LobbySlotComboBoxes.cpp
     Source/GameNetwork/LobbySlotComboItems.cpp
     Include/GameNetwork/GeneralsOnline/OnlineServices_Manager.h
     Include/GameNetwork/GeneralsOnline/OnlineServices_Auth.h

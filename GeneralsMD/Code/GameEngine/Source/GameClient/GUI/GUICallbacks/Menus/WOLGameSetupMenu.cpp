@@ -64,6 +64,7 @@
 #include "GameNetwork/GameSpyOverlay.h"
 #include "GameNetwork/NAT.h"
 #include "GameNetwork/GUIUtil.h"
+#include "GameNetwork/LobbySlotComboBoxes.h"
 #include "GameNetwork/GameSpy/GSConfig.h"
 #include "GameNetwork/GeneralsOnline/NGMP_interfaces.h"
 
@@ -535,7 +536,7 @@ static void handleColorSelection(int index)
 	GameWindow *combo = comboBoxColor[index];
 	Int color, selIndex;
 	GadgetComboBoxGetSelectedPos(combo, &selIndex);
-	// GeneralsX @bugfix marwanmk999-ai 07/11/2026 Restore missing color assignment dropped during upstream merge (#407)
+	// Restore missing color assignment dropped during upstream merge (#407)
 	// Upstream reference: marwanmk999-ai, Issue #407 https://github.com/fbraz3/GeneralsX/issues/407
 	color = static_cast<Int>(reinterpret_cast<intptr_t>(GadgetComboBoxGetItemData(combo, selIndex)));
 
@@ -623,7 +624,7 @@ static void handlePlayerTemplateSelection(int index)
 	GameWindow *combo = comboBoxPlayerTemplate[index];
 	Int playerTemplate, selIndex;
 	GadgetComboBoxGetSelectedPos(combo, &selIndex);
-	// GeneralsX @build BenderAI 12/02/2026 64-bit safe pointer cast
+	// 64-bit safe pointer cast
 	playerTemplate = static_cast<Int>(reinterpret_cast<intptr_t>(GadgetComboBoxGetItemData(combo, selIndex)));
 
 #if defined(SAGE_USE_NGMP)
@@ -789,7 +790,7 @@ static void handleTeamSelection(int index)
 	GameWindow *combo = comboBoxTeam[index];
 	Int team, selIndex;
 	GadgetComboBoxGetSelectedPos(combo, &selIndex);
-	// GeneralsX @build BenderAI 12/02/2026 64-bit safe pointer cast
+	// 64-bit safe pointer cast
 	team = static_cast<Int>(reinterpret_cast<intptr_t>(GadgetComboBoxGetItemData(combo, selIndex)));
 
 #if defined(SAGE_USE_NGMP)
@@ -857,7 +858,7 @@ static void handleStartingCashSelection()
   GadgetComboBoxGetSelectedPos(comboBoxStartingCash, &selIndex);
 
   Money startingCash;
-  // GeneralsX @build BenderAI 12/02/2026 64-bit safe pointer cast
+  // 64-bit safe pointer cast
   startingCash.deposit( static_cast<UnsignedInt>(reinterpret_cast<intptr_t>(GadgetComboBoxGetItemData( comboBoxStartingCash, selIndex ))), FALSE, FALSE );
 
   if (myGame)
@@ -925,7 +926,7 @@ static void StartPressed()
 #if defined(SAGE_USE_NGMP)
 	if (TheNGMPGame)
 	{
-		// GeneralsX @feature fbraz3 30/08/2026 Validate readiness and start NGMP game
+		// Validate readiness and start NGMP game
 		NGMP_OnlineServices_LobbyInterface* pLobbyInterface = NGMP_OnlineServicesManager::GetInterface<NGMP_OnlineServices_LobbyInterface>();
 		if (pLobbyInterface == nullptr)
 			return;
@@ -1382,7 +1383,7 @@ void WOLDisplaySlotList()
 //-------------------------------------------------------------------------------------------------
 void InitWOLGameGadgets()
 {
-	// GeneralsX @bugfix fbraz3 17/08/2026 Clear any pending modal message box upon entering match setup
+	// Clear any pending modal message box upon entering match setup
 	ClearGSMessageBoxes();
 
 #if defined(SAGE_USE_NGMP)
@@ -1591,6 +1592,9 @@ void InitWOLGameGadgets()
 		buttonBack->winEnable(TRUE);
 	}
 		//GadgetButtonSetEnabledColor(buttonAccept[0], GameSpyColor[GSCOLOR_ACCEPT_TRUE]);
+	// A right click on a slot's list picks its next entry (GBM_SELECTED_RIGHT in WOLGameSetupMenuSystem).
+	const LobbySlotComboBoxes lobbySlotComboBoxes(comboBoxPlayer, comboBoxColor, comboBoxPlayerTemplate, comboBoxTeam);
+	lobbySlotComboBoxes.takeRightClicks();
 }
 
 void DeinitWOLGameGadgets()
@@ -1691,7 +1695,7 @@ void WOLGameSetupMenuInit( WindowLayout *layout, void *userData )
 	//The dialog needs to react differently depending on whether it's the host or not.
 	TheMapCache->updateCache();
 	GameSpyStagingRoom *game = TheGameSpyInfo->getCurrentStagingRoom();
-	// GeneralsX @bugfix fbraz3 12/08/2026 Defensive null-check: getCurrentStagingRoom() returns nullptr
+	// Defensive null-check: getCurrentStagingRoom() returns nullptr
 	// if m_isHosting and m_joinedStagingRoom are both false (state was never set or was reset).
 	// This can happen if markAsStagingRoomHost/Joiner wasn't called before the shell transition.
 	if (!game) {
@@ -1708,7 +1712,7 @@ void WOLGameSetupMenuInit( WindowLayout *layout, void *userData )
 	if (TheNGMPGame) {
 		TheNGMPGame->enterGame();
 	}
-	// GeneralsX @feature fbraz3 23/08/2026 Register for staging room chat callback
+	// Register for staging room chat callback
 	NGMP_OnlineServices_LobbyInterface* pLobbyInterface = NGMP_OnlineServicesManager::GetInterface<NGMP_OnlineServices_LobbyInterface>();
 	if (pLobbyInterface) {
 		pLobbyInterface->RegisterForChatCallback([](UnicodeString strMessage, Color color) {
@@ -1938,7 +1942,7 @@ void WOLGameSetupMenuShutdown( WindowLayout *layout, void *userData )
 		TheGameSpyInfo->unregisterTextWindow(listboxGameSetupChat);
 
 #if defined(SAGE_USE_NGMP)
-	// GeneralsX @bugfix fbraz3 23/08/2026 Deregister staging room chat callback on shutdown
+	// Deregister staging room chat callback on shutdown
 	NGMP_OnlineServices_LobbyInterface* pLobbyInterface = NGMP_OnlineServicesManager::GetInterface<NGMP_OnlineServices_LobbyInterface>();
 	if (pLobbyInterface != nullptr)
 	{
@@ -2035,7 +2039,7 @@ void WOLGameSetupMenuUpdate( WindowLayout * layout, void *userData)
 				if (checkBoxLimitSuperweapons) checkBoxLimitSuperweapons->winEnable(TRUE);
 				initialAcceptEnable = TRUE;
 
-				// GeneralsX @bugfix fbraz3 25/08/2026 Hide static text overlay and re-populate comboBoxPlayer for the new host
+				// Hide static text overlay and re-populate comboBoxPlayer for the new host
 				for (Int i = 0; i < MAX_SLOTS; ++i) {
 					if (staticTextPlayer[i])
 						staticTextPlayer[i]->winHide(TRUE);
@@ -2084,7 +2088,7 @@ void WOLGameSetupMenuUpdate( WindowLayout * layout, void *userData)
 			GadgetListBoxAddEntryText(listboxGameSetupChat, uMsg, GameSpyColor[GSCOLOR_DEFAULT], -1, -1);
 		}
 		else if (ev.type == NGMPEvent::EVENT_GAME_START) {
-			// GeneralsX @bugfix fbraz3 30/08/2026 Fix start game: remove self-assignment,
+			// Fix start game: remove self-assignment,
 			//   skip host echo, sync slots from lobby before launch
 			if (!TheNGMPGame) {
 				fprintf(stderr, "[NGMP] EVENT_GAME_START: TheNGMPGame is null, cannot launch\n");
@@ -3333,7 +3337,7 @@ WindowMsgHandledType WOLGameSetupMenuSystem( GameWindow *window, UnsignedInt msg
 					if (!txtInput.isEmpty())
 					{
 #if defined(SAGE_USE_NGMP)
-						// GeneralsX @feature fbraz3 23/08/2026 Send staging room chat and add local echo
+						// Send staging room chat and add local echo
 						NGMP_OnlineServices_LobbyInterface* pLobbyInterface = NGMP_OnlineServicesManager::GetInterface<NGMP_OnlineServices_LobbyInterface>();
 						if (pLobbyInterface != nullptr)
 						{
@@ -3468,6 +3472,20 @@ WindowMsgHandledType WOLGameSetupMenuSystem( GameWindow *window, UnsignedInt msg
    				break;
 
    			GameWindow *control = (GameWindow *)mData1;
+				// A slot's list: its next entry, through GCM_SELECTED above as a pick in the list.
+				{
+#if defined(SAGE_USE_NGMP)
+					NGMP_OnlineServices_LobbyInterface* slotsLobbyInterface = NGMP_OnlineServicesManager::GetInterface<NGMP_OnlineServices_LobbyInterface>();
+					const GameInfo *slotsGame = TheNGMPGame ? (GameInfo*)TheNGMPGame : (slotsLobbyInterface ? (GameInfo*)slotsLobbyInterface->GetCurrentGame() : (GameInfo*)TheGameSpyInfo->getCurrentStagingRoom());
+#else
+					const GameInfo *slotsGame = TheGameSpyInfo->getCurrentStagingRoom();
+#endif
+					const LobbySlotComboBoxes lobbySlotComboBoxes(comboBoxPlayer, comboBoxColor, comboBoxPlayerTemplate, comboBoxTeam);
+					if (slotsGame != nullptr && lobbySlotComboBoxes.selectNextEntry(*control, *slotsGame))
+					{
+						break;
+					}
+				}
 				Int controlID = control->winGetWindowId();
 				for (Int i = 0; i < MAX_SLOTS; i++)
 				{
@@ -3526,7 +3544,7 @@ WindowMsgHandledType WOLGameSetupMenuSystem( GameWindow *window, UnsignedInt msg
 						if (!handleGameSetupSlashCommands(txtInput))
 						{
 #if defined(SAGE_USE_NGMP)
-							// GeneralsX @feature fbraz3 23/08/2026 Send staging room chat and add local echo
+							// Send staging room chat and add local echo
 							NGMP_OnlineServices_LobbyInterface* pLobbyInterface = NGMP_OnlineServicesManager::GetInterface<NGMP_OnlineServices_LobbyInterface>();
 							if (pLobbyInterface != nullptr)
 							{

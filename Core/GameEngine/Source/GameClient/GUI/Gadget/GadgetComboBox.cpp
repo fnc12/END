@@ -217,6 +217,18 @@ WindowMsgHandledType GadgetComboBoxInput( GameWindow *window, UnsignedInt msg,
 		// ------------------------------------------------------------------------
 		case GWM_RIGHT_UP:
 		{
+			// A combo box marked for right clicks, as push buttons are (WIN_STATUS_RIGHT_CLICK), tells its owner, which
+			// picks the next entry without opening the list (the game setup screens: GameNetwork/LobbySlotComboBoxes.h).
+			// A click on its arrow comes here too: the arrow's button does not take right clicks.
+			if( BitIsSet( window->winGetStatus(), WIN_STATUS_RIGHT_CLICK ) && window->winGetEnabled() )
+			{
+				AudioEventRTS buttonClick("GUIClick");
+				if( TheAudio )
+				{
+					TheAudio->addAudioEvent( &buttonClick );
+				}
+				TheWindowManager->winSendSystemMsg( window->winGetOwner(), GBM_SELECTED_RIGHT, (WindowMsgData)window, mData1 );
+			}
 			break;
 
 		}
@@ -1089,7 +1101,7 @@ void *GadgetComboBoxGetItemData( GameWindow *comboBox, Int index )
 	{
 		TheWindowManager->winSendSystemMsg( comboBox, GCM_GET_ITEM_DATA, index, (WindowMsgData)&data);
 	}
-	return (data);
+	return data;
 }
 
 // GadgetComboBoxGetLength =================================================

@@ -58,6 +58,7 @@
 #include "Common/MultiplayerSettings.h"
 #include "GameClient/GameText.h"
 #include "GameNetwork/GUIUtil.h"
+#include "GameNetwork/LobbySlotComboBoxes.h"
 #include "GameNetwork/LobbySlotRules.h"
 #include "GameNetwork/LobbySlotsImpl.h"
 #include "GameNetwork/PlayerTemplateIndexesImpl.h"
@@ -821,6 +822,9 @@ void InitLanGameGadgets() {
         GadgetButtonSetEnabledColor(buttonAccept[0], acceptTrueColor);
     }
     widenPlayerColumn();
+    // A right click on a slot's list picks its next entry (GBM_SELECTED_RIGHT in LanGameOptionsMenuSystem).
+    const LobbySlotComboBoxes lobbySlotComboBoxes(comboBoxPlayer, comboBoxColor, comboBoxPlayerTemplate, comboBoxTeam);
+    lobbySlotComboBoxes.takeRightClicks();
 }
 
 void DeinitLanGameGadgets() {
@@ -1308,6 +1312,16 @@ LanGameOptionsMenuSystem(GameWindow* window, UnsignedInt msg, WindowMsgData mDat
             }
 
             GameWindow* control = (GameWindow*)mData1;
+            // A slot's list: its next entry, through GCM_SELECTED above as a pick in the list (the host's checks and
+            // the request to the host included).
+            const LobbySlotComboBoxes lobbySlotComboBoxes(comboBoxPlayer,
+                                                          comboBoxColor,
+                                                          comboBoxPlayerTemplate,
+                                                          comboBoxTeam);
+            if (const LANGameInfo* lanGameInfo = TheLAN != nullptr ? TheLAN->GetMyGame() : nullptr;
+                lanGameInfo != nullptr && lobbySlotComboBoxes.selectNextEntry(*control, *lanGameInfo)) {
+                break;
+            }
             Int controlID = control->winGetWindowId();
             for (Int i = 0; i < MAX_SLOTS; i++) {
                 if (controlID == buttonMapStartPositionID[i]) {

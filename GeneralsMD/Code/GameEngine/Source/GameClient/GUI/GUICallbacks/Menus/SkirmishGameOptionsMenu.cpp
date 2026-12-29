@@ -68,6 +68,7 @@
 #include "GameNetwork/GameInfo.h"
 #include "GameNetwork/GUIUtil.h"
 #include "GameNetwork/IPEnumeration.h"
+#include "GameNetwork/LobbySlotComboBoxes.h"
 #include "GameNetwork/LobbySlotRules.h"
 #include "GameNetwork/LobbySlotsImpl.h"
 #include "GameNetwork/PlayerTemplateIndexesImpl.h"
@@ -314,7 +315,7 @@ Bool SkirmishPreferences::getSuperweaponRestricted() const {
         return false;
     }
 
-    return (it->second.compareNoCase("yes") == 0);
+    return it->second.compareNoCase("yes") == 0;
 }
 
 void SkirmishPreferences::setSuperweaponRestricted(Bool superweaponRestricted) {
@@ -1116,6 +1117,9 @@ void InitSkirmishGameGadgets() {
         //		if (buttonStartPosition[i])
         //			buttonStartPosition[i]->winHide(TRUE); // not using these right now
     }
+    // A right click on a slot's list picks its next entry (GBM_SELECTED_RIGHT below).
+    const LobbySlotComboBoxes lobbySlotComboBoxes(comboBoxPlayer, comboBoxColor, comboBoxPlayerTemplate, comboBoxTeam);
+    lobbySlotComboBoxes.takeRightClicks();
 
     populateSkirmishBattleHonors();
 }
@@ -1594,6 +1598,14 @@ SkirmishGameOptionsMenuSystem(GameWindow* window, UnsignedInt msg, WindowMsgData
         //-------------------------------------------------------------------------------------------------
         case GBM_SELECTED_RIGHT: {
             GameWindow* control = (GameWindow*)mData1;
+            // A slot's list: its next entry, through GCM_SELECTED above as a pick in the list.
+            const LobbySlotComboBoxes lobbySlotComboBoxes(comboBoxPlayer,
+                                                          comboBoxColor,
+                                                          comboBoxPlayerTemplate,
+                                                          comboBoxTeam);
+            if (TheSkirmishGameInfo != nullptr && lobbySlotComboBoxes.selectNextEntry(*control, *TheSkirmishGameInfo)) {
+                break;
+            }
             Int controlID = control->winGetWindowId();
             for (Int i = 0; i < MAX_SLOTS; i++) {
                 if (controlID == buttonMapStartPositionID[i]) {
