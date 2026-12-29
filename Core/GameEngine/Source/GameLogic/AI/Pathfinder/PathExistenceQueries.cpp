@@ -192,8 +192,10 @@ Bool PathExistenceQueries::clientSafeQuickDoesPathExistForUI(const LocomotorSet&
 Bool PathExistenceQueries::quickDoesPathExistWithKnownZones(const LocomotorSet& locomotorSet,
                                                             const Coord3D& from,
                                                             const Coord3D& to) {
-    const PathfindCell* fromCell = this->pathfinder.getClippedCell(this->terrainLayerLookup.getLayerForDestination(from), &from);
-    const PathfindCell* toCell = this->pathfinder.getClippedCell(this->terrainLayerLookup.getLayerForDestination(to), &to);
+    const PathfindCell* fromCell =
+        this->pathfinder.getClippedCell(this->terrainLayerLookup.getLayerForDestination(from), &from);
+    const PathfindCell* toCell =
+        this->pathfinder.getClippedCell(this->terrainLayerLookup.getLayerForDestination(to), &to);
     if (fromCell->getZone() == PathfindZoneManager::UNINITIALIZED_ZONE ||
         toCell->getZone() == PathfindZoneManager::UNINITIALIZED_ZONE) {
         return false;

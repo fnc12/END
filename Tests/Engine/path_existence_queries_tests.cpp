@@ -60,7 +60,8 @@ namespace {
     // the grid, the grid's layers, the path search and the terrain's layers.
     struct PathExistenceQueriesFixture {
         explicit PathExistenceQueriesFixture(const std::vector<std::string>& rows) :
-            syntheticPathfindGrid(rows), testablePathfinder(std::make_unique<TestablePathfinder>(syntheticPathfindGrid)) {
+            syntheticPathfindGrid(rows),
+            testablePathfinder(std::make_unique<TestablePathfinder>(syntheticPathfindGrid)) {
             this->zoneManager.allocateBlocks(this->syntheticPathfindGrid.bounds());
             this->zoneManager.calculateZones(this->syntheticPathfindGrid.map(),
                                              this->syntheticPathfindGrid.layers(),
@@ -68,12 +69,12 @@ namespace {
         }
 
         PathExistenceQueries pathExistenceQueries() {
-            return PathExistenceQueries(*this->testablePathfinder,
-                                        this->zoneManager,
-                                        std::span<PathfindLayer, LAYER_LAST + 1>(this->syntheticPathfindGrid.layers(),
-                                                                                 LAYER_LAST + 1),
-                                        this->fakePathfindServices,
-                                        this->terrainLayerLookupMock);
+            return PathExistenceQueries(
+                *this->testablePathfinder,
+                this->zoneManager,
+                std::span<PathfindLayer, LAYER_LAST + 1>(this->syntheticPathfindGrid.layers(), LAYER_LAST + 1),
+                this->fakePathfindServices,
+                this->terrainLayerLookupMock);
         }
 
         // Takes the zone off the cell, as a structure placed or removed since the last calculation does.
@@ -106,7 +107,8 @@ TEST_CASE("PathExistenceQueries", "[findBrokenBridge]") {
         PathExistenceQueriesFixture fixture(openGroundRows);
         ObjectID bridgeID = static_cast<ObjectID>(7);
 
-        const Bool found = fixture.pathExistenceQueries().findBrokenBridge(fixture.locomotorSet, westBank, eastBank, bridgeID);
+        const Bool found =
+            fixture.pathExistenceQueries().findBrokenBridge(fixture.locomotorSet, westBank, eastBank, bridgeID);
 
         CHECK_FALSE(found);
         CHECK(bridgeID == INVALID_ID);
@@ -122,7 +124,8 @@ TEST_CASE("PathExistenceQueries", "[findBrokenBridge]") {
         }
         ObjectID bridgeID = static_cast<ObjectID>(7);
 
-        const Bool found = fixture.pathExistenceQueries().findBrokenBridge(fixture.locomotorSet, westBank, eastBank, bridgeID);
+        const Bool found =
+            fixture.pathExistenceQueries().findBrokenBridge(fixture.locomotorSet, westBank, eastBank, bridgeID);
 
         CHECK_FALSE(found);
         CHECK(bridgeID == INVALID_ID);
@@ -215,7 +218,8 @@ TEST_CASE("PathExistenceQueries", "[quickDoesPathExistWithKnownZones]") {
         REQUIRE(fixture.terrainLayerLookupMock.calls == layerCalls({westBank, eastBank}));
     }
 
-    SECTION("with both zones known it answers as the UI's check: a path where the terrain joins, none across the river") {
+    SECTION(
+        "with both zones known it answers as the UI's check: a path where the terrain joins, none across the river") {
         const auto [rows, expected] = GENERATE_COPY(table<std::vector<std::string>, bool>({
             {openGroundRows, true},
             {riverRows, false},
