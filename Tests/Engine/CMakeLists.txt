@@ -86,6 +86,7 @@ add_executable(z_engine_tests
     pathfinder_unit_cells_tests.cpp
     xfer_load_block_tests.cpp
     object_pool_tests.cpp
+    spectre_gunship_legacy_decal_tests.cpp
     CellAlongLineProcMock.cpp
     TestablePathfinder.cpp
     cell_line_walker_tests.cpp

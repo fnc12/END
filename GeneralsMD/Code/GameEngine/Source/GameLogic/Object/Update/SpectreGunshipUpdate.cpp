@@ -57,6 +57,7 @@
 #include "GameLogic/TerrainLogic.h"
 #include "GameLogic/Module/SpecialPowerModule.h"
 #include "GameLogic/Module/SpectreGunshipUpdate.h"
+#include "GameLogic/Module/SpectreGunshipLegacyDecal.h"
 #include "GameLogic/Module/PhysicsUpdate.h"
 #include "GameLogic/Module/LaserUpdate.h"
 #include "GameLogic/Module/ActiveBody.h"
@@ -886,15 +887,16 @@ void SpectreGunshipUpdate::xfer( Xfer *xfer )
 
 	if( version < 2 )
 	{
-		xfer->xferUser( &m_attackAreaDecal, sizeof( RadiusDecal ) );
-		xfer->xferUser( &m_targetingReticleDecal, sizeof( RadiusDecal ) );
+		// The decals of version 1 are raw 32-bit bytes whose pointers mean nothing now: read them past, keep ours empty.
+		const SpectreGunshipLegacyDecal spectreGunshipLegacyDecal;
+		spectreGunshipLegacyDecal.skip( *xfer );
+		spectreGunshipLegacyDecal.skip( *xfer );
 
 #if defined TRACKERS
-		xfer->xferUser( &m_howitzerTrackerDecal, sizeof( RadiusDecal ) );
+		spectreGunshipLegacyDecal.skip( *xfer );
 #endif
 	}
-
-	if( version >= 2 )
+	else
 	{
 		xfer->xferCoord3D( &m_gattlingTargetPosition );
 		xfer->xferCoord3D( &m_positionToShootAt );
