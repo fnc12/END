@@ -85,6 +85,7 @@ add_executable(z_engine_tests
     pathfind_zone_manager_tests.cpp
     pathfinder_unit_cells_tests.cpp
     xfer_load_block_tests.cpp
+    object_pool_tests.cpp
     CellAlongLineProcMock.cpp
     TestablePathfinder.cpp
     cell_line_walker_tests.cpp

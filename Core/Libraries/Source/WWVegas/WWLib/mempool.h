@@ -214,7 +214,9 @@ T * ObjectPoolClass<T,BLOCK_SIZE>::Allocate_Object_Memory()
 		*(void **)BlockListHead = tmp_block_head;
 
 		// Link the objects in the block into the free object list
-		FreeListHead = (T*)(BlockListHead + 1);
+		// The objects follow the link, a pointer: step over one pointer, not one uint32 (they differ on 64-bit, where
+		// the first object covered the upper half of the link).
+		FreeListHead = (T*)((uint32 **)BlockListHead + 1);
 		for ( int i = 0; i < BLOCK_SIZE; i++ ) {
 			*(T**)(&(FreeListHead[i])) = &(FreeListHead[i+1]);	// link up the elements
 		}
@@ -255,6 +257,8 @@ void * AutoPoolClass<T,BLOCK_SIZE>::operator new( size_t size )
 template<class T, int BLOCK_SIZE>
 void AutoPoolClass<T,BLOCK_SIZE>::operator delete( void * memory )
 {
-	if ( memory == nullptr ) return;
+	if ( memory == nullptr ) {
+		return;
+	}
 	Allocator.Free_Object_Memory((T*)memory);
 }
