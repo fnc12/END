@@ -178,6 +178,15 @@ class EndTriggerFunctions : public etg::EngineFunctions {
     // position (etg::noPositionValue) when the object does not resolve.
     std::int32_t objectPosition(const etg::Program& program, std::span<const std::int32_t> arguments);
 
+    // object.facing_angle: Object::getOrientation (radians) as a fixed cell, cut toward zero to its steps; 0.0 when the
+    // object does not resolve.
+    std::int32_t objectFacingAngle(const etg::Program& program, std::span<const std::int32_t> arguments);
+
+    // object.current_waypoint: the waypoint the object's AI state walks to on its waypoint path
+    // (AIStateMachine::getFollowedPathWaypoint) as waypoint links it (linkWaypoint), no position when the object does
+    // not resolve, has no AI or follows no path.
+    std::int32_t objectCurrentWaypoint(const etg::Program& program, std::span<const std::int32_t> arguments);
+
     // object.create: a new object of the type for the player at the point (a building exactly there, anything else
     // at the free spot nearest to it), complete and counted as built by nobody, free (no money spent); its object ID,
     // no object (INVALID_ID) for no player, no position or no type.
@@ -231,6 +240,9 @@ class EndTriggerFunctions : public etg::EngineFunctions {
     // The spacing of object.create's free spots in the object's radii: EA's reinforcements stand that far apart
     // (ScriptActions::doCreateReinforcements, 2.25 major radii).
     static constexpr Real freeSpotSpacingInRadii = 2.25f;
+
+    // A waypoint's point cut to whole world units (etg::Position's cell): waypoint and object.current_waypoint.
+    std::int32_t waypointPosition(const Waypoint& waypoint) const;
 
     // The player of a player value (a player index), null when there is none.
     Player* playerOf(std::int32_t playerIndex) const;

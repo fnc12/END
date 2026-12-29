@@ -86,7 +86,7 @@ void EndTriggers::reset() {
     this->reportedErrors.clear();
     this->scoredKillVictimID = INVALID_ID;
     this->scoredKillFrame = 0;
-    this->listensToDamage = false;
+    this->listenedEvents.clear();
     this->endTriggerOrders.clear();
 }
 
@@ -147,9 +147,8 @@ void EndTriggers::compile(const end_map::MapContent& mapContent, std::string_vie
     this->programHash = etg::ProgramWriter().hash(*this->program);
     for (const etg::ProgramTrigger& programTrigger: this->program->programTriggers) {
         for (const etg::TriggerEvent& triggerEvent: programTrigger.triggerEvents) {
-            const auto* engineEvent = std::get_if<etg::EngineEvent>(&triggerEvent.event);
-            if (engineEvent != nullptr && engineEvent->functionId == this->objectDidTakeDamageID) {
-                this->listensToDamage = true;
+            if (const auto* engineEvent = std::get_if<etg::EngineEvent>(&triggerEvent.event)) {
+                this->listenedEvents.insert(engineEvent->functionId);
             }
         }
     }
@@ -283,8 +282,12 @@ void EndTriggers::raiseObjectDidDie(const Object& object, const DamageInfo& dama
     this->raise(this->objectDidDieID, object, eventResponses);
 }
 
+bool EndTriggers::listensTo(etg::FunctionId eventFunctionId) const {
+    return this->listenedEvents.contains(eventFunctionId);
+}
+
 void EndTriggers::raiseObjectDidTakeDamage(const Object& object, const DamageInfo& damageInfo) {
-    if (!this->listensToDamage || !this->canRaiseObjectEvents()) {
+    if (!this->listensTo(this->objectDidTakeDamageID) || !this->canRaiseObjectEvents()) {
         return;
     }
     etg::EventResponses eventResponses;
@@ -308,6 +311,15 @@ void EndTriggers::raiseObjectDidTakeDamage(const Object& object, const DamageInf
         eventResponses.attackingPlayer = static_cast<std::int32_t>(attackingPlayer->getPlayerIndex());
     }
     this->raise(this->objectDidTakeDamageID, object, eventResponses);
+}
+
+void EndTriggers::raiseObjectDidFinishFight(const Object& object) {
+    if (!this->listensTo(this->objectDidFinishFightID) || !this->canRaiseObjectEvents()) {
+        return;
+    }
+    etg::EventResponses eventResponses;
+    eventResponses.object = static_cast<std::int32_t>(object.getID());
+    this->raise(this->objectDidFinishFightID, object, eventResponses);
 }
 
 void EndTriggers::raiseObjectWillDestroy(const Object& object) {

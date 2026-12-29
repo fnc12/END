@@ -53,6 +53,7 @@
 #include "GameLogic/AITNGuard.h"
 #include "GameLogic/AIStateMachine.h"
 #include "GameLogic/AIPathfind.h"
+#include "GameLogic/EndTriggers.h"
 #include "GameLogic/PartitionFilterReachableTarget.h"
 #include "GameLogic/Locomotor.h"
 #include "GameLogic/PartitionManager.h"
@@ -990,8 +991,26 @@ bool AIStateMachine::getGoalKeepsGroupOffsets() const {
 /**
  * Return the current goal waypoint
  */
-const Waypoint* AIStateMachine::getGoalWaypoint() {
+const Waypoint* AIStateMachine::getGoalWaypoint() const {
     return m_goalWaypoint;
+}
+
+//----------------------------------------------------------------------------------------------------------
+const Waypoint* AIStateMachine::getFollowedPathWaypoint() {
+    const StateID currentStateID = getCurrentStateID();
+    switch (currentStateID) {
+        case AI_FOLLOW_WAYPOINT_PATH_AS_TEAM:
+        case AI_FOLLOW_WAYPOINT_PATH_AS_INDIVIDUALS:
+        case AI_ATTACKFOLLOW_WAYPOINT_PATH_AS_TEAM:
+        case AI_ATTACKFOLLOW_WAYPOINT_PATH_AS_INDIVIDUALS: {
+            // Each of these ids is an AIFollowWaypointPathState or its AIAttackFollowWaypointPathState (the constructor).
+            const auto* followWaypointPathState =
+                static_cast<const AIFollowWaypointPathState*>(internalGetState(currentStateID));
+            return followWaypointPathState->getCurrentWaypoint();
+        }
+        default:
+            return nullptr;
+    }
 }
 
 //----------------------------------------------------------------------------------------------------------
@@ -3380,8 +3399,8 @@ StateReturnType AIAttackMoveToState::update() {
     Object* owner = getMachineOwner();
     AIUpdateInterface* ai = owner->getAI();
 
-    Bool forceRetargetThisFrame = false;
-    Bool shouldRepathThisFrame = false;
+    bool forceRetargetThisFrame = false;
+    bool shouldRepathThisFrame = false;
 
     JetAIUpdate* jetAI = ai->getJetAIUpdate();
     if (jetAI && jetAI->isOutOfSpecialReloadAmmo()) {
@@ -3389,7 +3408,10 @@ StateReturnType AIAttackMoveToState::update() {
         return STATE_SUCCESS;
     }
 
+    // Whether the attack machine's fight ended in this update: object.did_finish_fight when the unit goes on.
+    bool fightFinished = false;
     if (!m_attackMoveMachine->isInIdleState()) {
+        const bool fighting = m_attackMoveMachine->getCurrentStateID() == AI_ATTACK_OBJECT;
         ai->setLocomotorGoalNone();
         owner->clearModelConditionState(MODELCONDITION_MOVING);
         m_attackMoveMachine->updateStateMachine();
@@ -3398,6 +3420,7 @@ StateReturnType AIAttackMoveToState::update() {
         if (m_attackMoveMachine->isInIdleState()) {
             forceRetargetThisFrame = true;
             shouldRepathThisFrame = true;
+            fightFinished = fighting;
             ai->friend_setLastCommandSource(m_commandSrc);
         } else {
             return STATE_CONTINUE;
@@ -3437,6 +3460,11 @@ StateReturnType AIAttackMoveToState::update() {
     if (shouldRepathThisFrame) {
         AIMoveToState::onEnter();
         forceRepath();
+        // The fight is over, no new target: the unit goes on to its goal (not while it sleeps after a failed move,
+        // when EA goes on only after the sleep).
+        if (fightFinished) {
+            TheEndTriggers->raiseObjectDidFinishFight(*owner);
+        }
     }
 
     StateReturnType ret = AIMoveToState::update();
@@ -3543,6 +3571,11 @@ void AIMoveAndDeleteState::onExit(StateExitType status) {
 //----------------------------------------------------------------------------------------------------------
 //----------------------------------------------------------------------------------------------------------
 //----------------------------------------------------------------------------------------------------------
+
+//----------------------------------------------------------------------------------------------------------
+const Waypoint* AIFollowWaypointPathState::getCurrentWaypoint() const {
+    return m_currentWaypoint;
+}
 
 #define ALLOW_BACKTRACK
 //----------------------------------------------------------------------------------------------------------
@@ -4206,9 +4239,12 @@ StateReturnType AIAttackFollowWaypointPathState::update() {
     Object* owner = getMachineOwner();
     AIUpdateInterface* ai = owner->getAI();
 
-    Bool forceRetargetThisFrame = false;
-    Bool shouldRepathThisFrame = false;
+    bool forceRetargetThisFrame = false;
+    bool shouldRepathThisFrame = false;
+    // Whether the attack machine's fight ended in this update: object.did_finish_fight when the unit goes on.
+    bool fightFinished = false;
     if (!m_attackFollowMachine->isInIdleState()) {
+        const bool fighting = m_attackFollowMachine->getCurrentStateID() == AI_ATTACK_OBJECT;
         ai->setLocomotorGoalNone();
         owner->clearModelConditionState(MODELCONDITION_MOVING);
         m_attackFollowMachine->updateStateMachine();
@@ -4217,6 +4253,7 @@ StateReturnType AIAttackFollowWaypointPathState::update() {
         if (m_attackFollowMachine->isInIdleState()) {
             forceRetargetThisFrame = true;
             shouldRepathThisFrame = true;
+            fightFinished = fighting;
         } else {
             return STATE_CONTINUE;
         }
@@ -4250,6 +4287,10 @@ StateReturnType AIAttackFollowWaypointPathState::update() {
         // Update the goal waypoint if we've moved along the path.
         computeGoal(m_moveAsGroup);
         computePath();
+        // The fight is over, no new target: the unit goes back to its path (m_currentWaypoint) and on.
+        if (fightFinished) {
+            TheEndTriggers->raiseObjectDidFinishFight(*owner);
+        }
     }
 
     return AIFollowWaypointPathState::update();

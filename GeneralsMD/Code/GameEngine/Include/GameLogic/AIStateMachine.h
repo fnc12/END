@@ -146,7 +146,12 @@ class AIStateMachine : public StateMachine {
     }
 
     void setGoalWaypoint(const Waypoint* way);  ///< move toward this waypoint, continue if connected
-    const Waypoint* getGoalWaypoint();
+    const Waypoint* getGoalWaypoint() const;
+
+    // The waypoint the current state walks to when it follows a waypoint path (AIFollowWaypointPathState and its
+    // attack-follow, as a team or as individuals, also during a fight on the way), null for every other state and at
+    // the end of the path. Reads the state only (the END triggers' object.current_waypoint).
+    const Waypoint* getFollowedPathWaypoint();
 
     // Whether the waypoint path state entered now goes not as a team but as the unit's AIGroup
     // (AIUpdateInterface::privateAttackFollowWaypointPathAsGroup sets it around its setState): its onEnter takes the
@@ -651,6 +656,10 @@ class AIFollowWaypointPathState : public AIInternalMoveToState {
     // this is necessary because we derive from FollowWaypointPathState, but we do not want to incur the
     // expense of checking RTTI to determine whether we are actually a FollowWaypointPathState or not
     const Bool m_isFollowWaypointPathState;  // derived classes should set this false.
+
+  public:
+    // The waypoint the state walks to now (null at the end of the path).
+    const Waypoint* getCurrentWaypoint() const;
 
   protected:
     void computeGoal(Bool useGroupOffsets);

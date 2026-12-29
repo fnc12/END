@@ -888,10 +888,14 @@ class AIUpdateInterface : public UpdateModule, public AICommandInterface {
 
     UnsignedInt getPriorWaypointID() {
         return m_priorWaypointID;
-    };
+    }
     UnsignedInt getCurrentWaypointID() {
         return m_currentWaypointID;
-    };
+    }
+
+    // The waypoint the unit walks to on the waypoint path it follows now, null when it follows none
+    // (AIStateMachine::getFollowedPathWaypoint; the END triggers' object.current_waypoint).
+    const Waypoint* getFollowedPathWaypoint();
 
     void clearMoveOutOfWay() {
         m_moveOutOfWay1 = INVALID_ID;

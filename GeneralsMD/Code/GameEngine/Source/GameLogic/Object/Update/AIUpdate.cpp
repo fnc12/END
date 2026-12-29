@@ -2957,12 +2957,17 @@ void AIUpdateInterface::privateIdle(CommandSourceType cmdSource) {
 }
 
 //----------------------------------------------------------------------------------------
+const Waypoint* AIUpdateInterface::getFollowedPathWaypoint() {
+    return getStateMachine()->getFollowedPathWaypoint();
+}
+
+//----------------------------------------------------------------------------------------------------------
 Bool AIUpdateInterface::isIdle() const {
-    const AIStateMachine* state = getStateMachine();
-    if (state->getCurrentStateID() == AI_IDLE) {
+    const AIStateMachine* aiStateMachine = getStateMachine();
+    if (aiStateMachine->getCurrentStateID() == AI_IDLE) {
         return TRUE;
     }
-    return state->isInIdleState();
+    return aiStateMachine->isInIdleState();
 }
 
 //----------------------------------------------------------------------------------------

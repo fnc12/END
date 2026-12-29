@@ -46,6 +46,7 @@
 #include "GameLogic/EndTriggerOrders.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/LiveDepositTable.h"
+#include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/Module/CreateModule.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/PartitionManager.h"
@@ -60,6 +61,7 @@
 #include "end_map/utf8_text.h"
 #include "end_triggers/death_type_names.h"
 #include "end_triggers/difficulty_names.h"
+#include "end_triggers/fixed_point.h"
 #include "end_triggers/function_table.h"
 #include "end_triggers/kind_of_names.h"
 #include "end_triggers/object_status_names.h"
@@ -113,7 +115,7 @@ EndTriggerFunctions::EndTriggerFunctions(EndTriggerOrders& endTriggerOrders) : e
     const std::span<const etg::FunctionEntry> functionEntries = functionTable.functions();
     this->implementations.assign(functionEntries.size(), nullptr);
     this->linkImplementations.assign(functionEntries.size(), nullptr);
-    const std::array<std::pair<std::string_view, Implementation>, 25> namedImplementations{{
+    const std::array<std::pair<std::string_view, Implementation>, 27> namedImplementations{{
         {"area.contains", &EndTriggerFunctions::areaContains},
         {"object.is_structure", &EndTriggerFunctions::objectIsStructure},
         {"object.is_kind_of", &EndTriggerFunctions::objectIsKindOf},
@@ -139,6 +141,8 @@ EndTriggerFunctions::EndTriggerFunctions(EndTriggerOrders& endTriggerOrders) : e
         {"player.are_allies", &EndTriggerFunctions::playersAreAllies},
         {"object.attack_move_to", &EndTriggerFunctions::orderAttackMoveTo},
         {"object.attack_move_path", &EndTriggerFunctions::orderAttackMovePath},
+        {"object.facing_angle", &EndTriggerFunctions::objectFacingAngle},
+        {"object.current_waypoint", &EndTriggerFunctions::objectCurrentWaypoint},
     }};
     const std::array<std::pair<std::string_view, LinkImplementation>, 11> namedLinkImplementations{{
         {"area", &EndTriggerFunctions::linkArea},
@@ -154,10 +158,11 @@ EndTriggerFunctions::EndTriggerFunctions(EndTriggerOrders& endTriggerOrders) : e
         {"difficulty", &EndTriggerFunctions::linkDifficulty},
     }};
     // The events the engine raises where it makes the change (EndTriggers): they are not called.
-    const std::array<std::string_view, 4> raisedEvents{"object.did_die",
+    const std::array<std::string_view, 5> raisedEvents{"object.did_die",
                                                        "object.will_destroy",
                                                        "object.did_destroy",
-                                                       "object.did_take_damage"};
+                                                       "object.did_take_damage",
+                                                       "object.did_finish_fight"};
     for (std::size_t index = 0; index < functionEntries.size(); ++index) {
         const etg::FunctionEntry& functionEntry = functionEntries[index];
         if (functionEntry.builtin != etg::Builtin::none) {
@@ -386,8 +391,12 @@ std::int32_t EndTriggerFunctions::linkWaypoint(const etg::LinkRequest& linkReque
     if (waypoint == nullptr) {
         return etg::noPositionValue;
     }
+    return this->waypointPosition(*waypoint);
+}
+
+std::int32_t EndTriggerFunctions::waypointPosition(const Waypoint& waypoint) const {
     // Whole world units, truncated toward zero (END-TRIGGERS-DESIGN.md 9.2).
-    const Coord3D* location = waypoint->getLocation();
+    const Coord3D* location = waypoint.getLocation();
     return etg::Position::clamped(static_cast<std::int64_t>(location->x), static_cast<std::int64_t>(location->y))
         .cell();
 }
@@ -637,6 +646,32 @@ std::int32_t EndTriggerFunctions::objectPosition(const etg::Program&, std::span<
     const Coord3D* position = object->getPosition();
     return etg::Position::clamped(static_cast<std::int64_t>(position->x), static_cast<std::int64_t>(position->y))
         .cell();
+}
+
+std::int32_t EndTriggerFunctions::objectFacingAngle(const etg::Program&, std::span<const std::int32_t> arguments) {
+    const Object* object = this->objectOf(arguments[0]);
+    if (object == nullptr) {
+        return 0;
+    }
+    // Radians times 2^16 (exact for a float), cut toward zero like every engine float (END-TRIGGERS-DESIGN.md 9.2); an
+    // orientation is within -pi .. pi, so it fits.
+    return static_cast<std::int32_t>(object->getOrientation() * static_cast<Real>(etg::fixedOne));
+}
+
+std::int32_t EndTriggerFunctions::objectCurrentWaypoint(const etg::Program&, std::span<const std::int32_t> arguments) {
+    // The AI state machine is read through the object as the engine keeps it (its states are reached only so).
+    Object* object = TheGameLogic->findObjectByID(static_cast<ObjectID>(arguments[0]));
+    if (object == nullptr) {
+        return etg::noPositionValue;
+    }
+    AIUpdateInterface* aiUpdateInterface = object->getAIUpdateInterface();
+    if (aiUpdateInterface == nullptr) {
+        return etg::noPositionValue;
+    }
+    if (const Waypoint* waypoint = aiUpdateInterface->getFollowedPathWaypoint()) {
+        return this->waypointPosition(*waypoint);
+    }
+    return etg::noPositionValue;
 }
 
 UnicodeString EndTriggerFunctions::text(const etg::Program& program, std::int32_t textIndex) const {
