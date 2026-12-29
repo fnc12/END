@@ -4555,29 +4555,34 @@ Bool Pathfinder::findBrokenBridge(const LocomotorSet& locoSet,
                                   const Coord3D* from,
                                   const Coord3D* to,
                                   ObjectID* bridgeID) {
-    return PathExistenceQueries(*this, m_zoneManager, m_layers, *this).findBrokenBridge(locoSet, from, to, bridgeID);
+    return PathExistenceQueries(*this, this->m_zoneManager, this->m_layers, *this)
+        .findBrokenBridge(locoSet, *from, *to, *bridgeID);
 }
 
 Bool Pathfinder::clientSafeQuickDoesPathExist(const LocomotorSet& locomotorSet,
                                               const Coord3D* from,
                                               const Coord3D* to) {
-    return PathExistenceQueries(*this, m_zoneManager, m_layers, *this).clientSafeQuickDoesPathExist(locomotorSet, from, to);
+    return PathExistenceQueries(*this, this->m_zoneManager, this->m_layers, *this)
+        .clientSafeQuickDoesPathExist(locomotorSet, *from, *to);
 }
 
 Bool Pathfinder::clientSafeQuickDoesPathExistForUI(const LocomotorSet& locomotorSet,
                                                    const Coord3D* from,
                                                    const Coord3D* to) {
-    return PathExistenceQueries(*this, m_zoneManager, m_layers, *this).clientSafeQuickDoesPathExistForUI(locomotorSet, from, to);
+    return PathExistenceQueries(*this, this->m_zoneManager, this->m_layers, *this)
+        .clientSafeQuickDoesPathExistForUI(locomotorSet, *from, *to);
 }
 
 Bool Pathfinder::quickDoesPathExistWithKnownZones(const LocomotorSet& locomotorSet,
                                                   const Coord3D* from,
                                                   const Coord3D* to) {
-    return PathExistenceQueries(*this, m_zoneManager, m_layers, *this).quickDoesPathExistWithKnownZones(locomotorSet, from, to);
+    return PathExistenceQueries(*this, this->m_zoneManager, this->m_layers, *this)
+        .quickDoesPathExistWithKnownZones(locomotorSet, *from, *to);
 }
 
 Bool Pathfinder::slowDoesPathExist(Object* obj, const Coord3D* from, const Coord3D* to, ObjectID ignoreObject) {
-    return PathExistenceQueries(*this, m_zoneManager, m_layers, *this).slowDoesPathExist(obj, from, to, ignoreObject);
+    return PathExistenceQueries(*this, this->m_zoneManager, this->m_layers, *this)
+        .slowDoesPathExist(*obj, *from, *to, ignoreObject);
 }
 
 void Pathfinder::clip(Coord3D* from, Coord3D* to) {

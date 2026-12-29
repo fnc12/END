@@ -27,46 +27,47 @@
 
 PathExistenceQueries::PathExistenceQueries(Pathfinder& pathfinder,
                                            PathfindZoneManager& zoneManager,
-                                           std::span<PathfindLayer, LAYER_LAST + 1> layers,
+                                           std::span<PathfindLayer, LAYER_LAST + 1> pathfindLayers,
                                            PathfindServicesInterface& pathfindServices) :
-    pathfinder(pathfinder), zoneManager(zoneManager), layers(layers), pathfindServices(pathfindServices) {}
+    pathfinder(pathfinder), zoneManager(zoneManager), pathfindLayers(pathfindLayers),
+    pathfindServices(pathfindServices) {}
 
 /**
  * Does any broken bridge join from and to?
  * True means that if bridge BridgeID is repaired, there is a land path from to to..
  */
-Bool PathExistenceQueries::findBrokenBridge(const LocomotorSet& locoSet,
-                                  const Coord3D* from,
-                                  const Coord3D* to,
-                                  ObjectID* bridgeID) {
+Bool PathExistenceQueries::findBrokenBridge(const LocomotorSet& locomotorSet,
+                                            const Coord3D& from,
+                                            const Coord3D& to,
+                                            ObjectID& bridgeID) {
     // See if terrain or building is blocking the destination.
-    PathfindLayerEnum destinationLayer = TheTerrainLogic->getLayerForDestination(to);
-    PathfindLayerEnum fromLayer = TheTerrainLogic->getLayerForDestination(from);
+    PathfindLayerEnum destinationLayer = TheTerrainLogic->getLayerForDestination(&to);
+    PathfindLayerEnum fromLayer = TheTerrainLogic->getLayerForDestination(&from);
 
-    Int zone1, zone2;
-    *bridgeID = INVALID_ID;
+    Int fromZone;
+    Int toZone;
+    bridgeID = INVALID_ID;
 
-    PathfindCell* parentCell = this->pathfinder.getClippedCell(fromLayer, from);
-    PathfindCell* goalCell = this->pathfinder.getClippedCell(destinationLayer, to);
-    zone1 = this->zoneManager.getEffectiveZone(locoSet.getValidSurfaces(), false, parentCell->getZone());
-    zone2 = this->zoneManager.getEffectiveZone(locoSet.getValidSurfaces(), false, goalCell->getZone());
-    zone1 = this->zoneManager.getEffectiveTerrainZone(zone1);
-    zone2 = this->zoneManager.getEffectiveTerrainZone(zone2);
-    zone1 = this->zoneManager.getEffectiveZone(locoSet.getValidSurfaces(), false, zone1);
-    zone2 = this->zoneManager.getEffectiveZone(locoSet.getValidSurfaces(), false, zone2);
+    PathfindCell* fromCell = this->pathfinder.getClippedCell(fromLayer, &from);
+    PathfindCell* toCell = this->pathfinder.getClippedCell(destinationLayer, &to);
+    fromZone = this->zoneManager.getEffectiveZone(locomotorSet.getValidSurfaces(), false, fromCell->getZone());
+    toZone = this->zoneManager.getEffectiveZone(locomotorSet.getValidSurfaces(), false, toCell->getZone());
+    fromZone = this->zoneManager.getEffectiveTerrainZone(fromZone);
+    toZone = this->zoneManager.getEffectiveTerrainZone(toZone);
+    fromZone = this->zoneManager.getEffectiveZone(locomotorSet.getValidSurfaces(), false, fromZone);
+    toZone = this->zoneManager.getEffectiveZone(locomotorSet.getValidSurfaces(), false, toZone);
 
     // If the terrain is connected using this locomotor set, we can path somehow.
-    if (zone1 == zone2) {
+    if (fromZone == toZone) {
         // There is not terrain blocking the from & to.
         return false;
     }
 
     // Check broken bridges.
-    Int i;
-    for (i = 0; i <= LAYER_LAST; i++) {
-        if (this->layers[i].isDestroyed()) {
-            if (this->layers[i].connectsZones(&this->zoneManager, locoSet, zone1, zone2)) {
-                *bridgeID = this->layers[i].getBridgeID();
+    for (PathfindLayer& pathfindLayer: this->pathfindLayers) {
+        if (pathfindLayer.isDestroyed()) {
+            if (pathfindLayer.connectsZones(&this->zoneManager, locomotorSet, fromZone, toZone)) {
+                bridgeID = pathfindLayer.getBridgeID();
                 return true;
             }
         }
@@ -82,54 +83,55 @@ Bool PathExistenceQueries::findBrokenBridge(const LocomotorSet& locoSet,
  * True means it is possible given the terrain, but there may be units in the way.
  */
 Bool PathExistenceQueries::clientSafeQuickDoesPathExist(const LocomotorSet& locomotorSet,
-                                              const Coord3D* from,
-                                              const Coord3D* to) {
+                                                        const Coord3D& from,
+                                                        const Coord3D& to) {
     // See if terrain or building is blocking the destination.
-    PathfindLayerEnum destinationLayer = TheTerrainLogic->getLayerForDestination(to);
-    if (!this->pathfinder.validMovementPosition(false, destinationLayer, locomotorSet, to)) {
+    PathfindLayerEnum destinationLayer = TheTerrainLogic->getLayerForDestination(&to);
+    if (!this->pathfinder.validMovementPosition(false, destinationLayer, locomotorSet, &to)) {
         return false;
     }
-    PathfindLayerEnum fromLayer = TheTerrainLogic->getLayerForDestination(from);
-    Int zone1, zone2;
+    PathfindLayerEnum fromLayer = TheTerrainLogic->getLayerForDestination(&from);
+    Int fromZone;
+    Int toZone;
 
-    PathfindCell* parentCell = this->pathfinder.getClippedCell(fromLayer, from);
-    PathfindCell* goalCell = this->pathfinder.getClippedCell(destinationLayer, to);
-    if (goalCell->getType() == PathfindCell::CELL_CLIFF) {
+    PathfindCell* fromCell = this->pathfinder.getClippedCell(fromLayer, &from);
+    PathfindCell* toCell = this->pathfinder.getClippedCell(destinationLayer, &to);
+    if (toCell->getType() == PathfindCell::CELL_CLIFF) {
         return false;  // No goals on cliffs.
     }
     Bool doingTerrainZone = false;
-    zone1 = this->zoneManager.getEffectiveZone(locomotorSet.getValidSurfaces(), false, parentCell->getZone());
+    fromZone = this->zoneManager.getEffectiveZone(locomotorSet.getValidSurfaces(), false, fromCell->getZone());
 
-    if (parentCell->getType() == PathfindCell::CELL_OBSTACLE) {
+    if (fromCell->getType() == PathfindCell::CELL_OBSTACLE) {
         doingTerrainZone = true;
 #if !(RTS_GENERALS && RETAIL_COMPATIBLE_PATHFINDING)
-        if (zone1 == PathfindZoneManager::UNINITIALIZED_ZONE) {
+        if (fromZone == PathfindZoneManager::UNINITIALIZED_ZONE) {
             // We are in a building that just got placed, and zones haven't been updated yet. [8/8/2003]
             // It is better to return a false positive than a false negative. jba.
             return true;
         }
 #endif
     }
-    zone2 = this->zoneManager.getEffectiveZone(locomotorSet.getValidSurfaces(), false, goalCell->getZone());
-    if (goalCell->getType() == PathfindCell::CELL_OBSTACLE) {
+    toZone = this->zoneManager.getEffectiveZone(locomotorSet.getValidSurfaces(), false, toCell->getZone());
+    if (toCell->getType() == PathfindCell::CELL_OBSTACLE) {
         doingTerrainZone = true;
     }
     if (doingTerrainZone) {
-        zone1 = parentCell->getZone();
-        zone1 = this->zoneManager.getEffectiveTerrainZone(zone1);
-        zone1 = this->zoneManager.getEffectiveZone(locomotorSet.getValidSurfaces(), false, zone1);
-        zone1 = this->zoneManager.getEffectiveTerrainZone(zone1);
-        zone2 = goalCell->getZone();
-        zone2 = this->zoneManager.getEffectiveTerrainZone(zone2);
-        zone2 = this->zoneManager.getEffectiveZone(locomotorSet.getValidSurfaces(), false, zone2);
-        zone2 = this->zoneManager.getEffectiveTerrainZone(zone2);
+        fromZone = fromCell->getZone();
+        fromZone = this->zoneManager.getEffectiveTerrainZone(fromZone);
+        fromZone = this->zoneManager.getEffectiveZone(locomotorSet.getValidSurfaces(), false, fromZone);
+        fromZone = this->zoneManager.getEffectiveTerrainZone(fromZone);
+        toZone = toCell->getZone();
+        toZone = this->zoneManager.getEffectiveTerrainZone(toZone);
+        toZone = this->zoneManager.getEffectiveZone(locomotorSet.getValidSurfaces(), false, toZone);
+        toZone = this->zoneManager.getEffectiveTerrainZone(toZone);
     }
     // If the terrain is connected using this locomotor set, we can path somehow.
-    if (zone1 == zone2) {
+    if (fromZone == toZone) {
         // There is not terrain blocking the from & to.
         return true;
     }
-    return FALSE;  // no path exists
+    return false;  // no path exists
 }
 
 /**
@@ -140,23 +142,24 @@ Bool PathExistenceQueries::clientSafeQuickDoesPathExist(const LocomotorSet& loco
  * True means it is possible given the terrain, but there may be units in the way.
  */
 Bool PathExistenceQueries::clientSafeQuickDoesPathExistForUI(const LocomotorSet& locomotorSet,
-                                                   const Coord3D* from,
-                                                   const Coord3D* to) {
+                                                             const Coord3D& from,
+                                                             const Coord3D& to) {
     // See if terrain or building is blocking the destination.
-    PathfindLayerEnum destinationLayer = TheTerrainLogic->getLayerForDestination(to);
-    PathfindLayerEnum fromLayer = TheTerrainLogic->getLayerForDestination(from);
-    Int zone1, zone2;
+    PathfindLayerEnum destinationLayer = TheTerrainLogic->getLayerForDestination(&to);
+    PathfindLayerEnum fromLayer = TheTerrainLogic->getLayerForDestination(&from);
+    Int fromZone;
+    Int toZone;
 
-    PathfindCell* parentCell = this->pathfinder.getClippedCell(fromLayer, from);
-    PathfindCell* goalCell = this->pathfinder.getClippedCell(destinationLayer, to);
-    if (goalCell->getType() == PathfindCell::CELL_CLIFF) {
+    PathfindCell* fromCell = this->pathfinder.getClippedCell(fromLayer, &from);
+    PathfindCell* toCell = this->pathfinder.getClippedCell(destinationLayer, &to);
+    if (toCell->getType() == PathfindCell::CELL_CLIFF) {
         return false;  // No goals on cliffs.
     }
 
-    zone1 = this->zoneManager.getEffectiveZone(locomotorSet.getValidSurfaces(), false, parentCell->getZone());
-    zone2 = this->zoneManager.getEffectiveZone(locomotorSet.getValidSurfaces(), false, goalCell->getZone());
+    fromZone = this->zoneManager.getEffectiveZone(locomotorSet.getValidSurfaces(), false, fromCell->getZone());
+    toZone = this->zoneManager.getEffectiveZone(locomotorSet.getValidSurfaces(), false, toCell->getZone());
 
-    if (zone1 == PathfindZoneManager::UNINITIALIZED_ZONE || zone2 == PathfindZoneManager::UNINITIALIZED_ZONE) {
+    if (fromZone == PathfindZoneManager::UNINITIALIZED_ZONE || toZone == PathfindZoneManager::UNINITIALIZED_ZONE) {
         // We are in a building that just got placed, and zones haven't been updated yet. [8/8/2003]
         // It is better to return a false positive than a false negative. jba.
         return true;
@@ -164,38 +167,38 @@ Bool PathExistenceQueries::clientSafeQuickDoesPathExistForUI(const LocomotorSet&
     /* Do the effective terrain zone.  This feedback is for the ui, so we won't take structures into account,
 		because if they are visible it will be obvious, and if they are stealthed they should be invisible to the
 		pathing as well. jba. */
-    zone1 = parentCell->getZone();
-    zone1 = this->zoneManager.getEffectiveTerrainZone(zone1);
-    zone1 = this->zoneManager.getEffectiveZone(locomotorSet.getValidSurfaces(), false, zone1);
-    zone1 = this->zoneManager.getEffectiveTerrainZone(zone1);
-    zone2 = goalCell->getZone();
-    zone2 = this->zoneManager.getEffectiveTerrainZone(zone2);
-    zone2 = this->zoneManager.getEffectiveZone(locomotorSet.getValidSurfaces(), false, zone2);
-    zone2 = this->zoneManager.getEffectiveTerrainZone(zone2);
+    fromZone = fromCell->getZone();
+    fromZone = this->zoneManager.getEffectiveTerrainZone(fromZone);
+    fromZone = this->zoneManager.getEffectiveZone(locomotorSet.getValidSurfaces(), false, fromZone);
+    fromZone = this->zoneManager.getEffectiveTerrainZone(fromZone);
+    toZone = toCell->getZone();
+    toZone = this->zoneManager.getEffectiveTerrainZone(toZone);
+    toZone = this->zoneManager.getEffectiveZone(locomotorSet.getValidSurfaces(), false, toZone);
+    toZone = this->zoneManager.getEffectiveTerrainZone(toZone);
 
-    if (zone1 == PathfindZoneManager::UNINITIALIZED_ZONE) {
+    if (fromZone == PathfindZoneManager::UNINITIALIZED_ZONE) {
         // We are in a building that just got placed, and zones haven't been updated yet. [8/8/2003]
         // It is better to return a false positive than a false negative. jba.
         return true;
     }
     // If the terrain is connected using this locomotor set, we can path somehow.
-    if (zone1 == zone2) {
+    if (fromZone == toZone) {
         // There is not terrain blocking the from & to.
         return true;
     }
-    return FALSE;  // no path exists
+    return false;  // no path exists
 }
 
 Bool PathExistenceQueries::quickDoesPathExistWithKnownZones(const LocomotorSet& locomotorSet,
-                                                  const Coord3D* from,
-                                                  const Coord3D* to) {
-    const PathfindCell* fromCell = this->pathfinder.getClippedCell(TheTerrainLogic->getLayerForDestination(from), from);
-    const PathfindCell* toCell = this->pathfinder.getClippedCell(TheTerrainLogic->getLayerForDestination(to), to);
+                                                            const Coord3D& from,
+                                                            const Coord3D& to) {
+    const PathfindCell* fromCell = this->pathfinder.getClippedCell(TheTerrainLogic->getLayerForDestination(&from), &from);
+    const PathfindCell* toCell = this->pathfinder.getClippedCell(TheTerrainLogic->getLayerForDestination(&to), &to);
     if (fromCell->getZone() == PathfindZoneManager::UNINITIALIZED_ZONE ||
         toCell->getZone() == PathfindZoneManager::UNINITIALIZED_ZONE) {
         return false;
     }
-    return clientSafeQuickDoesPathExistForUI(locomotorSet, from, to);
+    return this->clientSafeQuickDoesPathExistForUI(locomotorSet, from, to);
 }
 
 /**
@@ -205,14 +208,17 @@ Bool PathExistenceQueries::quickDoesPathExistWithKnownZones(const LocomotorSet& 
  * False means it is impossible to path.
  * True means it is possible to path.
  */
-Bool PathExistenceQueries::slowDoesPathExist(Object* obj, const Coord3D* from, const Coord3D* to, ObjectID ignoreObject) {
-    AIUpdateInterface* ai = obj->getAI();
-    if (ai == nullptr) {
+Bool PathExistenceQueries::slowDoesPathExist(Object& object,
+                                             const Coord3D& from,
+                                             const Coord3D& to,
+                                             ObjectID ignoredObstacleID) {
+    AIUpdateInterface* aiUpdateInterface = object.getAI();
+    if (aiUpdateInterface == nullptr) {
         return false;
     }
-    const LocomotorSet& locoSet = ai->getLocomotorSet();
-    this->pathfinder.setIgnoreObstacleID(ignoreObject);
-    Path* path = this->pathfindServices.findPath(obj, locoSet, from, to);
+    const LocomotorSet& locomotorSet = aiUpdateInterface->getLocomotorSet();
+    this->pathfinder.setIgnoreObstacleID(ignoredObstacleID);
+    Path* path = this->pathfindServices.findPath(&object, locomotorSet, &from, &to);
     this->pathfinder.setIgnoreObstacleID(INVALID_ID);
     Bool found = (path != nullptr);
 
