@@ -158,7 +158,8 @@ namespace end_map {
     }
 
     std::uint32_t MapAudioFileChecker::readUnsigned32(std::string_view bytes, std::size_t offset) const {
-        return std::uint32_t(std::uint8_t(bytes.at(offset))) | (std::uint32_t(std::uint8_t(bytes.at(offset + 1))) << 8) |
+        return std::uint32_t(std::uint8_t(bytes.at(offset))) |
+               (std::uint32_t(std::uint8_t(bytes.at(offset + 1))) << 8) |
                (std::uint32_t(std::uint8_t(bytes.at(offset + 2))) << 16) |
                (std::uint32_t(std::uint8_t(bytes.at(offset + 3))) << 24);
     }

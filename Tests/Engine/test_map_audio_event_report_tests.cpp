@@ -35,9 +35,8 @@ TEST_CASE("TestMapAudioEventReport", "[print]") {
     SECTION("each event: not known without an audio manager") {
         testMapAudioEventReport.print("BurtonRespawn;Reggaeton");
 
-        CHECK(standardErrorCapture.text() ==
-              "TEST_MAP audio_event name=BurtonRespawn known=no\n"
-              "TEST_MAP audio_event name=Reggaeton known=no\n");
+        CHECK(standardErrorCapture.text() == "TEST_MAP audio_event name=BurtonRespawn known=no\n"
+                                             "TEST_MAP audio_event name=Reggaeton known=no\n");
     }
     SECTION("no events: nothing") {
         testMapAudioEventReport.print("");

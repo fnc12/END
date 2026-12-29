@@ -40,9 +40,10 @@ void MapAudioEvents::registerFor(const std::vector<end_map::MapFileRow>& mapFile
         }
         const std::string_view eventName = mapAudioFileName.eventName(mapFileRow.name);
         if (this->mapAudioServices.hasAudioEvent(eventName)) {
-            std::cerr << std::format("[MapAudio] '{}' is an audio event of the game already: the map's {} is not used\n",
-                                     eventName,
-                                     mapFileRow.name);
+            std::cerr << std::format(
+                "[MapAudio] '{}' is an audio event of the game already: the map's {} is not used\n",
+                eventName,
+                mapFileRow.name);
             continue;
         }
         std::string path;

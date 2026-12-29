@@ -40,7 +40,8 @@ using namespace end_map_tests;
 using namespace end_editor_tests;
 
 namespace {
-    std::optional<std::string> problemOf(MapAudioKind mapAudioKind, std::string_view extension, const std::string& bytes) {
+    std::optional<std::string>
+    problemOf(MapAudioKind mapAudioKind, std::string_view extension, const std::string& bytes) {
         return MapAudioFileChecker().check(mapAudioKind, extension, bytesOf(bytes));
     }
 
@@ -144,8 +145,9 @@ TEST_CASE("MapAudioFileName", "[fileName]") {
 TEST_CASE("MapAudioFileChecker", "[check]") {
     SECTION("a mono sound of PCM or IMA ADPCM samples: accepted") {
         CHECK_FALSE(problemOf(MapAudioKind::sound, ".wav", waveFile()));
-        CHECK_FALSE(problemOf(
-            MapAudioKind::sound, ".wav", waveOf(formatChunk(1, 1, 8) + riffChunk("data", std::string(3, '\x80')))));
+        CHECK_FALSE(problemOf(MapAudioKind::sound,
+                              ".wav",
+                              waveOf(formatChunk(1, 1, 8) + riffChunk("data", std::string(3, '\x80')))));
         CHECK_FALSE(problemOf(MapAudioKind::sound,
                               ".wav",
                               waveOf(formatChunk(0x11, 1, 4) + riffChunk("data", std::string(256, '\0')))));
@@ -261,13 +263,15 @@ TEST_CASE("Map audio files: an END map file carries them; a bad file or a second
     SECTION("a file the checker refuses") {
         MapContent stereoSound = mapContent;
         stereoSound.mapFiles.at(2).bytes = bytesOf(waveFile(2));
-        CHECK(writeError(stereoSound) == "not written: map_files: audio/sounds/BurtonRespawn.wav: a sound has one channel (mono)");
+        CHECK(writeError(stereoSound) ==
+              "not written: map_files: audio/sounds/BurtonRespawn.wav: a sound has one channel (mono)");
     }
     SECTION("two files of one event name, in another case or of another kind") {
         MapContent twice = mapContent;
         MapAudioFiles().addTo(twice, {{"audio/music/burtonrespawn.wav", waveFile()}});
-        CHECK(writeError(twice) ==
-              "not written: map_files: audio/sounds/BurtonRespawn.wav: another audio file of the map has its event name");
+        CHECK(
+            writeError(twice) ==
+            "not written: map_files: audio/sounds/BurtonRespawn.wav: another audio file of the map has its event name");
     }
     SECTION("an audio file in a map that claims an older version") {
         MapContent older = mapContent;

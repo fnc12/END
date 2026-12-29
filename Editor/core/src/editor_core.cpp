@@ -1489,16 +1489,16 @@ namespace end_editor {
             std::count_if(this->document->objects().begin(), this->document->objects().end(), [](const auto& entry) {
                 return entry.id != 0 && !entry.removed;
             }));
-        this->storage->update_all(set(c(&MapRow::objectRevision) = ++this->revision,
-                                      c(&MapRow::undoCount) = int(this->document->undoCount()),
-                                      c(&MapRow::redoCount) = int(this->document->redoCount()),
-                                      c(&MapRow::edited) =
-                                          this->document->edited() || this->layer.edited() || this->audioFilesEdited,
-                                      c(&MapRow::lastObject) = this->document->lastChangedId(),
-                                      c(&MapRow::editMessage) = message,
-                                      c(&MapRow::modelCount) = int(this->mapModelIds.size()),
-                                      c(&MapRow::objectCount) = objectCount),
-                                  where(c(&MapRow::id) == 1));
+        this->storage->update_all(
+            set(c(&MapRow::objectRevision) = ++this->revision,
+                c(&MapRow::undoCount) = int(this->document->undoCount()),
+                c(&MapRow::redoCount) = int(this->document->redoCount()),
+                c(&MapRow::edited) = this->document->edited() || this->layer.edited() || this->audioFilesEdited,
+                c(&MapRow::lastObject) = this->document->lastChangedId(),
+                c(&MapRow::editMessage) = message,
+                c(&MapRow::modelCount) = int(this->mapModelIds.size()),
+                c(&MapRow::objectCount) = objectCount),
+            where(c(&MapRow::id) == 1));
     }
 
     void EditorCore::runEditMap(const commands::Edit& edit) {

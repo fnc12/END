@@ -42,9 +42,8 @@ namespace end_map {
       public:
         // The first rule the bytes of a file of this kind and extension (MapAudioFileName::extension) break, or
         // nothing.
-        std::optional<std::string> check(MapAudioKind mapAudioKind,
-                                         std::string_view extension,
-                                         const std::vector<char>& bytes) const;
+        std::optional<std::string>
+        check(MapAudioKind mapAudioKind, std::string_view extension, const std::vector<char>& bytes) const;
 
       private:
         std::optional<std::string> checkWave(MapAudioKind mapAudioKind, std::string_view bytes) const;

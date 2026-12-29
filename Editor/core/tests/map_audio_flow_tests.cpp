@@ -44,7 +44,8 @@ namespace {
     // The test map in a made-up game, opened.
     class MapAudioFlow {
       public:
-        explicit MapAudioFlow(const std::string& name) : gameTemporaryFolder(name), savedTemporaryFolder(name + "-saved") {
+        explicit MapAudioFlow(const std::string& name) :
+            gameTemporaryFolder(name), savedTemporaryFolder(name + "-saved") {
             this->folder = this->gameTemporaryFolder.path();
             this->saved = this->savedTemporaryFolder.path();
             writeBig(this->folder / "MapsZH.big", {{"Maps\\Test Map\\Test Map.map", refPack(testMap(2))}});
