@@ -33,11 +33,11 @@
 
 namespace {
 
-struct PoolEntry {
-    std::array<std::uint8_t, 16> bytes{};
-};
+    struct PoolEntry {
+        std::array<std::uint8_t, 16> bytes{};
+    };
 
-constexpr int poolBlockSize = 4;
+    constexpr int poolBlockSize = 4;
 
 }  // namespace
 
@@ -53,7 +53,7 @@ TEST_CASE("ObjectPoolClass", "[Allocate_Object_Memory]") {
     const std::uintptr_t firstBlockEnd = firstBlockStart + sizeof(PoolEntry) * poolBlockSize + sizeof(uint32*);
 
     SECTION("the objects of a block start after its link and end inside it") {
-        for (PoolEntry* const poolEntry : firstBlockEntries) {
+        for (PoolEntry* const poolEntry: firstBlockEntries) {
             const std::uintptr_t entryStart = reinterpret_cast<std::uintptr_t>(poolEntry);
             CHECK(entryStart >= firstBlockStart + sizeof(uint32*));
             CHECK(entryStart + sizeof(PoolEntry) <= firstBlockEnd);
@@ -66,7 +66,7 @@ TEST_CASE("ObjectPoolClass", "[Allocate_Object_Memory]") {
         const void* const secondBlock = objectPool.newestBlock();
         REQUIRE(secondBlock != firstBlock);
         firstBlockEntries.push_back(secondBlockEntry);
-        for (PoolEntry* const poolEntry : firstBlockEntries) {
+        for (PoolEntry* const poolEntry: firstBlockEntries) {
             poolEntry->bytes.fill(0xFF);
         }
 
@@ -74,7 +74,7 @@ TEST_CASE("ObjectPoolClass", "[Allocate_Object_Memory]") {
         CHECK(TestableObjectPool<PoolEntry, poolBlockSize>::previousBlock(firstBlock) == nullptr);
     }
 
-    for (PoolEntry* const poolEntry : firstBlockEntries) {
+    for (PoolEntry* const poolEntry: firstBlockEntries) {
         objectPool.Free_Object(poolEntry);
     }
 }
