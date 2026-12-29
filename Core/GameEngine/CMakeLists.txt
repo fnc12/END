@@ -301,6 +301,10 @@ set(GAMEENGINE_SRC
     Include/GameClient/FXList.h
     Include/GameClient/Gadget.h
     Include/GameClient/GadgetCheckBox.h
+    Include/GameClient/ComboBoxDropDownButtonSize.h
+    Include/GameClient/ComboBoxEntries.h
+    Include/GameClient/ComboBoxEntriesImpl.h
+    Include/GameClient/ComboBoxNextEntry.h
     Include/GameClient/GadgetComboBox.h
     Include/GameClient/GadgetListBox.h
     Include/GameClient/GadgetProgressBar.h
@@ -785,6 +789,7 @@ set(GAMEENGINE_SRC
     Include/GameNetwork/LobbySlotRules.h
     Include/GameNetwork/LobbySlots.h
     Include/GameNetwork/LobbySlotsImpl.h
+    Include/GameNetwork/LobbySlotStateCycle.h
     Include/GameNetwork/LobbyTooltips.h
     Include/GameNetwork/NetworkInterface.h
     Include/GameNetwork/PlayerTemplateIndexes.h
@@ -1067,6 +1072,9 @@ set(GAMEENGINE_SRC
 #    Source/GameClient/GUI/DisconnectMenu/DisconnectMenu.cpp
     Source/GameClient/GUI/EstablishConnectionsMenu/EstablishConnectionsMenu.cpp
     Source/GameClient/GUI/Gadget/GadgetCheckBox.cpp
+    Source/GameClient/GUI/Gadget/ComboBoxDropDownButtonSize.cpp
+    Source/GameClient/GUI/Gadget/ComboBoxEntriesImpl.cpp
+    Source/GameClient/GUI/Gadget/ComboBoxNextEntry.cpp
     Source/GameClient/GUI/Gadget/GadgetComboBox.cpp
     Source/GameClient/GUI/Gadget/GadgetHorizontalSlider.cpp
     Source/GameClient/GUI/Gadget/GadgetListBox.cpp
@@ -1546,6 +1554,7 @@ set(GAMEENGINE_SRC
     Source/GameNetwork/GameStartSlotRules.cpp
     Source/GameNetwork/LobbySlotRules.cpp
     Source/GameNetwork/LobbySlotsImpl.cpp
+    Source/GameNetwork/LobbySlotStateCycle.cpp
     Source/GameNetwork/LobbyTooltips.cpp
     Source/GameNetwork/PlayerTemplateIndexesImpl.cpp
     Source/GameNetwork/udp.cpp
