@@ -346,15 +346,6 @@ namespace etg {
         "moment. Nothing for no object, a dead or destroyed object, one inside a transport, a building or a tunnel, "
         "or one without AI or that cannot move (a building).";
 
-    inline constexpr std::string_view objectAttackMovePathAheadHelp =
-        "The attack-move along a path (object.attack_move_path) with one difference: after a fight the object does "
-        "not walk back to the waypoint it was walking to when it has fought its way past it; it goes on from the "
-        "first waypoint of the path it is not yet past (nearer to the path after it than to the path before it). "
-        "Only along a path without a fork, never more than 5 waypoints at once. object.attack_move_path keeps EA's "
-        "way, the one players know: after a fight back to that waypoint, then on. Units given it from the same "
-        "waypoint in one pass go as one group side by side, as with object.attack_move_path; a unit given it alone "
-        "walks on its own. The order, its name in quotes and when it is given are those of object.attack_move_path.";
-
     inline constexpr std::string_view fixedHelp =
         "A decimal number: 1.5, 0.25, -2.0. Written with a point and at most 4 digits after it, from -32768.0 to "
         "32767.9999. Inside it is a whole number of 1/65536 steps (fixed point, Q16.16), never a floating point "

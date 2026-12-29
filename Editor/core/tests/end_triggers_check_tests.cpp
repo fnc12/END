@@ -609,8 +609,7 @@ TEST_CASE("end triggers: the function table", "[end_triggers]") {
                                             "object.attack_move_to",
                                             "object.attack_move_path",
                                             "fixed",
-                                            "wait",
-                                            "object.attack_move_path_ahead"});
+                                            "wait"});
     const PredefinedVariableEntry* deposit = functionTable.findPredefinedVariable("DepositAmount");
     REQUIRE(deposit);
     CHECK(deposit->valueType == ValueType::integer);
@@ -892,9 +891,7 @@ TEST_CASE("end triggers: the engine's names and the \"?\" help of the engine ter
                                                  "object.attack_move_path",
                                                  // The decimal numbers and the wait (END-SANDWORM-PLAN.md 5.5).
                                                  "fixed",
-                                                 "wait",
-                                                 // The path order on ahead after a fight (the corridors' playtest).
-                                                 "object.attack_move_path_ahead"};
+                                                 "wait"};
     for (const FunctionEntry& functionEntry: functionTable.functions()) {
         INFO(functionEntry.id);
         CHECK(functionEntry.help.empty() == !engineTerms.contains(functionEntry.id));
@@ -962,9 +959,6 @@ TEST_CASE("end triggers: the engine's names and the \"?\" help of the engine ter
     CHECK(help("object.attack_move_path").find("aiAttackFollowWaypointPath") != std::string_view::npos);
     CHECK(help("object.attack_move_path").find("linked") != std::string_view::npos);
     CHECK(help("object.attack_move_path").find("then goes back to the path and on") != std::string_view::npos);
-    CHECK(help("object.attack_move_path_ahead").find("object.attack_move_path keeps EA's way") !=
-          std::string_view::npos);
-    CHECK(help("object.attack_move_path_ahead").find("not yet past") != std::string_view::npos);
     for (const std::string_view order: {"object.attack_move_to", "object.attack_move_path"}) {
         INFO(order);
         CHECK(help(order).find("CMD_FROM_SCRIPT") != std::string_view::npos);

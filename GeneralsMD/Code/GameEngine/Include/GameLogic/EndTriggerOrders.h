@@ -44,8 +44,7 @@ class Object;
 // attack is the player's right click (aiAttackObject, not forced): only a target the player could order the object to
 // attack, an enemy its weapons can hit; an attack-move is the player's A-click (aiAttackMoveToPosition, its temporary
 // weapon lock released) or the same along a linked waypoint path (aiAttackFollowWaypointPath; consecutive orders along
-// the same path, as a wave's, go as one AIGroup that keeps its units side by side: givePathAsGroup; with
-// object.attack_move_path_ahead they go on ahead after a fight, not back to their waypoint). An order whose object
+// the same path, as a wave's, go as one AIGroup that keeps its units side by side: givePathAsGroup). An order whose object
 // (or target) no longer resolves, is dead or DESTROYED, whose object is inside a transport, a building or a tunnel (a
 // player cannot select it there) or has no AI, does nothing; so does an attack of the object itself, of an ally or of
 // a neutral, a move to no position and a path from no waypoint.
@@ -64,9 +63,8 @@ class EndTriggerOrders {
   private:
     void give(const EndTriggerOrder& endTriggerOrder) const;
 
-    // The end of the run of orders from first on that go along one path as a group: consecutive path orders of one
-    // kind (object.attack_move_path or object.attack_move_path_ahead) from the same waypoint (first + 1 for any other
-    // order).
+    // The end of the run of orders from first on that go along one path as a group: consecutive object.attack_move_path
+    // orders from the same waypoint (first + 1 for any other order).
     std::size_t endOfPathRun(const std::vector<EndTriggerOrder>& orders, std::size_t first) const;
 
     // Gives a run of path orders (endOfPathRun) to their units as one AIGroup; fewer than two units that may take

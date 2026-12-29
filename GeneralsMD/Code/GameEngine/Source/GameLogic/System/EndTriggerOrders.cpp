@@ -89,12 +89,10 @@ void EndTriggerOrders::prepareForScriptMove(Object& orderedObject, AIUpdateInter
 std::size_t EndTriggerOrders::endOfPathRun(const std::vector<EndTriggerOrder>& orders, std::size_t first) const {
     const EndTriggerOrder& firstOrder = orders.at(first);
     std::size_t runEnd = first + 1;
-    const bool pathOrder = firstOrder.orderKind == EndTriggerOrderKind::attackMovePath ||
-                           firstOrder.orderKind == EndTriggerOrderKind::attackMovePathAhead;
-    if (!pathOrder || firstOrder.pathWaypoint == nullptr) {
+    if (firstOrder.orderKind != EndTriggerOrderKind::attackMovePath || firstOrder.pathWaypoint == nullptr) {
         return runEnd;
     }
-    while (runEnd < orders.size() && orders.at(runEnd).orderKind == firstOrder.orderKind &&
+    while (runEnd < orders.size() && orders.at(runEnd).orderKind == EndTriggerOrderKind::attackMovePath &&
            orders.at(runEnd).pathWaypoint == firstOrder.pathWaypoint) {
         ++runEnd;
     }
@@ -137,14 +135,10 @@ void EndTriggerOrders::givePathAsGroup(std::span<const EndTriggerOrder> pathOrde
         pathGroup->add(groupObject);
     }
     const Waypoint* pathWaypoint = pathOrders.front().pathWaypoint;
-    const bool resumesAhead = pathOrders.front().orderKind == EndTriggerOrderKind::attackMovePathAhead;
     for (Object* groupObject: groupObjects) {
-        AIUpdateInterface* groupAI = groupObject->getAIUpdateInterface();
-        if (resumesAhead) {
-            groupAI->aiAttackFollowWaypointPathAheadAsGroup(pathWaypoint, NO_MAX_SHOTS_LIMIT, CMD_FROM_SCRIPT);
-        } else {
-            groupAI->aiAttackFollowWaypointPathAsGroup(pathWaypoint, NO_MAX_SHOTS_LIMIT, CMD_FROM_SCRIPT);
-        }
+        groupObject->getAIUpdateInterface()->aiAttackFollowWaypointPathAsGroup(pathWaypoint,
+                                                                               NO_MAX_SHOTS_LIMIT,
+                                                                               CMD_FROM_SCRIPT);
     }
 }
 
@@ -218,18 +212,6 @@ void EndTriggerOrders::give(const EndTriggerOrder& endTriggerOrder) const {
             // asTeam false gives the attack-follow of AIAttackFollowWaypointPathState).
             this->prepareForScriptMove(*orderedObject, *aiUpdateInterface);
             aiUpdateInterface->aiAttackFollowWaypointPath(pathWaypoint, NO_MAX_SHOTS_LIMIT, CMD_FROM_SCRIPT);
-            return;
-        }
-        case EndTriggerOrderKind::attackMovePathAhead: {
-            const Waypoint* pathWaypoint = endTriggerOrder.pathWaypoint;
-            if (pathWaypoint == nullptr) {
-                return;
-            }
-            // As attackMovePath, out of any group (so without an offset), on ahead after a fight.
-            this->prepareForScriptMove(*orderedObject, *aiUpdateInterface);
-            aiUpdateInterface->aiAttackFollowWaypointPathAheadAsGroup(pathWaypoint,
-                                                                      NO_MAX_SHOTS_LIMIT,
-                                                                      CMD_FROM_SCRIPT);
             return;
         }
     }

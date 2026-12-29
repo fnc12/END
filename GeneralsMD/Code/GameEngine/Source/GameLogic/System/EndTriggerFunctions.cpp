@@ -113,7 +113,7 @@ EndTriggerFunctions::EndTriggerFunctions(EndTriggerOrders& endTriggerOrders) : e
     const std::span<const etg::FunctionEntry> functionEntries = functionTable.functions();
     this->implementations.assign(functionEntries.size(), nullptr);
     this->linkImplementations.assign(functionEntries.size(), nullptr);
-    const std::array<std::pair<std::string_view, Implementation>, 26> namedImplementations{{
+    const std::array<std::pair<std::string_view, Implementation>, 25> namedImplementations{{
         {"area.contains", &EndTriggerFunctions::areaContains},
         {"object.is_structure", &EndTriggerFunctions::objectIsStructure},
         {"object.is_kind_of", &EndTriggerFunctions::objectIsKindOf},
@@ -139,7 +139,6 @@ EndTriggerFunctions::EndTriggerFunctions(EndTriggerOrders& endTriggerOrders) : e
         {"player.are_allies", &EndTriggerFunctions::playersAreAllies},
         {"object.attack_move_to", &EndTriggerFunctions::orderAttackMoveTo},
         {"object.attack_move_path", &EndTriggerFunctions::orderAttackMovePath},
-        {"object.attack_move_path_ahead", &EndTriggerFunctions::orderAttackMovePathAhead},
     }};
     const std::array<std::pair<std::string_view, LinkImplementation>, 11> namedLinkImplementations{{
         {"area", &EndTriggerFunctions::linkArea},
@@ -860,15 +859,6 @@ std::int32_t EndTriggerFunctions::orderAttackMovePath(const etg::Program& progra
                                                       std::span<const std::int32_t> arguments) {
     const std::string& name = program.textConstants.at(static_cast<std::size_t>(arguments[1])).utf8;
     this->endTriggerOrders.add(EndTriggerOrder{.orderKind = EndTriggerOrderKind::attackMovePath,
-                                               .objectValue = arguments[0],
-                                               .pathWaypoint = this->findWaypoint(name)});
-    return 0;
-}
-
-std::int32_t EndTriggerFunctions::orderAttackMovePathAhead(const etg::Program& program,
-                                                           std::span<const std::int32_t> arguments) {
-    const std::string& name = program.textConstants.at(static_cast<std::size_t>(arguments[1])).utf8;
-    this->endTriggerOrders.add(EndTriggerOrder{.orderKind = EndTriggerOrderKind::attackMovePathAhead,
                                                .objectValue = arguments[0],
                                                .pathWaypoint = this->findWaypoint(name)});
     return 0;

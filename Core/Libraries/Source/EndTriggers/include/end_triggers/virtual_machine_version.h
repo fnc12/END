@@ -16,7 +16,7 @@ namespace etg {
     // object.create, a call that may stand as an action line (its result is dropped); the action player.defeat;
     // the orders object.attack, object.stop and object.move_to; the side and difficulty values: side and difficulty
     // (linked), player.side, player.difficulty and player.are_allies; the attack-move orders object.attack_move_to and
-    // object.attack_move_path, object.attack_move_path_ahead; fixed numbers: decimal literals and fixed variables, ApplyFixedOperator for their + - * /,
+    // object.attack_move_path; fixed numbers: decimal literals and fixed variables, ApplyFixedOperator for their + - * /,
     // and fixed(n) (computed by the library); wait(seconds): Suspend, runs that wait in the process and resumed in the
     // pass after the periodic triggers, RuntimeErrorKind::tooManyWaits.
     inline constexpr std::uint32_t virtualMachineVersion = 5;

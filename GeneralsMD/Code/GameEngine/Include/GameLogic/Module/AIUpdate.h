@@ -269,13 +269,11 @@ class AIUpdateInterface : public UpdateModule, public AICommandInterface {
     void privateAttackFollowWaypointPathAsGroup(
         const Waypoint* way,
         Int maxShotsToFire,
-        bool resumesAheadAfterFight,
         CommandSourceType cmdSource);  ///< attack move along the waypoint path as the unit's AIGroup
     void startAttackFollowWaypointPath(const Waypoint* way,
                                        Int maxShotsToFire,
                                        StateID attackFollowStateID,
                                        bool keepsGroupOffsets,
-                                       bool resumesAheadAfterFight,
                                        CommandSourceType cmdSource);  ///< the attack-follow states' common start
     virtual void privateHunt(CommandSourceType cmdSource);  ///< begin "seek and destroy"
     virtual void privateRepair(Object* obj, CommandSourceType cmdSource);  ///< repair the given object
