@@ -130,6 +130,9 @@ if(UNIX)
 endif()
 
 target_link_libraries(z_engine_tests PRIVATE
+    # WWLib (object_pool_tests.cpp: WWLib/mempool.h) and the WWVegas include root, on every platform; outside
+    # Windows WWLib's own folder also reaches the tests through d3dx8 (CompatLib), on Windows it does not.
+    core_wwvegas
     core_profile_legacy
     d3dx8
     z_gameengine

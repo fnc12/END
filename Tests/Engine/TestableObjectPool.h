@@ -18,7 +18,7 @@
 
 #pragma once
 
-#include "mempool.h"
+#include "WWLib/mempool.h"
 
 // A real ObjectPoolClass that shows where its newest block of objects starts, so a test can check the block's layout:
 // the link to the previous block first, then the objects.
