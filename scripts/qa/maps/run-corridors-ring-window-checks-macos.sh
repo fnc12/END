@@ -19,7 +19,7 @@
 #
 # The human on America's team (team 1, start 1) against two computer players, windowed at the given size (default
 # 1920 1080), the camera held over his team's hospital (x 150, where Burton enters: seen) and then over the enemy's at
-# the other end of the map (x 2850: under his shroud), the game's screenshot at each (<out dir>/ring-1.png, ring-2.png).
+# the other end of the map (x 2850: under his shroud), one game each, the game's screenshot (<out dir>/ring-seen.png, ring-shrouded.png).
 # Checked, by the ring's light green (Color R:96 G:255 B:96) in the middle of each screenshot:
 #   - the ring of the hospital he sees is drawn;
 #   - the ring of the hospital under his shroud is not (before: a green ring on the black shroud).
@@ -46,55 +46,51 @@ APP="${1:?usage: run-corridors-ring-window-checks-macos.sh <app> <out dir> [widt
 OUT="${2:?usage: run-corridors-ring-window-checks-macos.sh <app> <out dir> [width height]}"
 WIDTH="${3:-1920}"
 HEIGHT="${4:-1080}"
-TIMEOUT_SECONDS="${PLAY_TIMEOUT:-240}"
+TIMEOUT_SECONDS="${PLAY_TIMEOUT:-120}"
 [[ -x "${APP}/Contents/MacOS/run.sh" ]] || { echo "not an END app: ${APP}" >&2; exit 100; }
 [[ -f "${MENU_CHECKS_DATA:-}/${MAP}/${MAP}.endmap" ]] || { echo "no ${MAP}/${MAP}.endmap in '${MENU_CHECKS_DATA:-}'" >&2; exit 100; }
 mkdir -p "${OUT}"
 OUT="$(cd "${OUT}" && pwd -P)"
 WORK="$(mktemp -d)"
 trap 'rm -rf "${WORK}"' EXIT
-USER_DATA="${WORK}/user"
-mkdir -p "${USER_DATA}/Maps"
-cp -R "${MENU_CHECKS_DATA}/${MAP}" "${USER_DATA}/Maps/"
-printf 'Resolution = %s %s\n' "${WIDTH}" "${HEIGHT}" > "${USER_DATA}/Options.ini"
 
-# The camera over each hospital in turn (put back on its point every few frames: a windowed game in a VM may scroll by
-# itself), the screenshot in the middle of each stay, then the game quits (a windowed test map does not end by itself).
+# One game for each hospital: the camera held over it from frame 90 to 3000 (put back on its point every few frames: a
+# windowed game in a VM may scroll by itself), a screenshot SHOT_DELAY seconds after the game is up (a game in a VM
+# runs slower than 30 frames a second: by the clock the camera would leave a point before the screenshot), then quit
+# (a windowed test map does not end by itself).
 FIRST_FRAME=90
-STEP_FRAMES=150
+LAST_FRAME=3000
 HOLD_FRAMES=5
-POINTS=("150,1020" "2850,1020")
-cameras=""
-index=0
-for point in "${POINTS[@]}"; do
-    for ((frame = 0; frame < STEP_FRAMES; frame += HOLD_FRAMES)); do
-        cameras+="${cameras:+;}${point},$((FIRST_FRAME + index * STEP_FRAMES + frame))"
+SHOT_DELAY="${SHOT_DELAY:-25}"
+play() {  # play <name> <x,y>: <out>/ring-<name>.png and <out>/ring-<name>.log
+    local cameras="" frame
+    for ((frame = FIRST_FRAME; frame < LAST_FRAME; frame += HOLD_FRAMES)); do
+        cameras+="${cameras:+;}$2,${frame}"
     done
-    index=$((index + 1))
-done
-clicks="@game,2;@screenshot,$(awk "BEGIN {print ${FIRST_FRAME} / 30 + ${STEP_FRAMES} / 60 + 2}")"
-clicks+=";@screenshot,$(awk "BEGIN {print ${STEP_FRAMES} / 30}")"
-clicks+=";@quit,$((STEP_FRAMES / 30 + 6))"
-LOG="${OUT}/ring.log"
-( cd "${APP}/Contents/MacOS" &&
-    CNC_GENERALS_ZH_PATH="${ZH_DATA}" GENERALSX_USER_DATA_DIR="${USER_DATA}" ./run.sh -win -noaudio \
-        -testMap "${USER_DATA}/Maps/${MAP}/${MAP}.endmap" -testMapFaction FactionAmerica -testMapTeam 1 -testMapAI 2 \
-        -testMapAIFaction 'FactionAmerica;FactionChina' -testMapAIStart '1;2' -testMapAITeam '1;2' -testMapSeed 1 \
-        -testMapCameraAt "${cameras}" -shellClicks "${clicks}" ) > "${LOG}" 2>&1 &
-GAME=$!
-for _ in $(seq 1 "${TIMEOUT_SECONDS}"); do
-    kill -0 "${GAME}" 2> /dev/null || break
-    sleep 1
-done
-pkill -P "${GAME}" 2> /dev/null
-kill "${GAME}" 2> /dev/null
-wait "${GAME}" 2> /dev/null
-rm -f "${OUT}"/ring-*.png
-shot=0
-while IFS= read -r screenshot; do
-    shot=$((shot + 1))
-    mv "${screenshot}" "${OUT}/ring-${shot}.png"
-done < <(find "${USER_DATA}" -name '*sshot_*.png' | sort)
+    local user="${WORK}/$1"
+    mkdir -p "${user}/Maps"
+    cp -R "${MENU_CHECKS_DATA}/${MAP}" "${user}/Maps/"
+    printf 'Resolution = %s %s\n' "${WIDTH}" "${HEIGHT}" > "${user}/Options.ini"
+    ( cd "${APP}/Contents/MacOS" &&
+        CNC_GENERALS_ZH_PATH="${ZH_DATA}" GENERALSX_USER_DATA_DIR="${user}" ./run.sh -win -noaudio \
+            -testMap "${user}/Maps/${MAP}/${MAP}.endmap" -testMapFaction FactionAmerica -testMapTeam 1 -testMapAI 2 \
+            -testMapAIFaction 'FactionAmerica;FactionChina' -testMapAIStart '1;2' -testMapAITeam '1;2' -testMapSeed 1 \
+            -testMapCameraAt "${cameras}" -shellClicks "@game,2;@screenshot,${SHOT_DELAY};@quit,4" ) > "${OUT}/ring-$1.log" 2>&1 &
+    local game=$!
+    for _ in $(seq 1 "${TIMEOUT_SECONDS}"); do
+        kill -0 "${game}" 2> /dev/null || break
+        sleep 1
+    done
+    pkill -P "${game}" 2> /dev/null
+    kill "${game}" 2> /dev/null
+    wait "${game}" 2> /dev/null
+    rm -f "${OUT}/ring-$1.png"
+    local screenshot
+    screenshot="$(find "${user}" -name '*sshot_*.png' | sort | tail -1)"
+    [[ -n "${screenshot}" ]] && mv "${screenshot}" "${OUT}/ring-$1.png"
+}
+play seen 150,1020
+play shrouded 2850,1020
 
 # The ring's pixels in the middle of a screenshot (where the camera's point is): light green, its green well above its
 # red and blue. A PNG of the game (8 bits, RGB or RGBA, not interlaced) read with Python's own zlib.
@@ -150,9 +146,13 @@ fail=0
 check() {  # description, condition (0 = true)
     if [[ "$2" == 0 ]]; then echo "PASS  $1"; else echo "FAIL  $1"; fail=$((fail + 1)); fi
 }
-check "the game took a screenshot at each hospital (${shot})" "$([[ "${shot}" == 2 ]]; echo $?)"
-seen="$( [[ -f "${OUT}/ring-1.png" ]] && ringPixels "${OUT}/ring-1.png" || echo 0)"
-shrouded="$( [[ -f "${OUT}/ring-2.png" ]] && ringPixels "${OUT}/ring-2.png" || echo 0)"
+for name in seen shrouded; do
+    check "the game took a screenshot over the ${name} hospital" "$([[ -f "${OUT}/ring-${name}.png" ]]; echo $?)"
+    check "the camera held over the ${name} hospital" \
+        "$(grep -a -q -E '^TEST_MAP camera_at frame=[0-9]+ x=(150|2850)\.0 y=1020\.0 ' "${OUT}/ring-${name}.log"; echo $?)"
+done
+seen="$( [[ -f "${OUT}/ring-seen.png" ]] && ringPixels "${OUT}/ring-seen.png" || echo 0)"
+shrouded="$( [[ -f "${OUT}/ring-shrouded.png" ]] && ringPixels "${OUT}/ring-shrouded.png" || echo 0)"
 check "the ring of the hospital the human sees is drawn (${seen} light green pixels)" \
     "$([[ "${seen}" -ge 2000 ]]; echo $?)"
 check "the ring of the hospital under his shroud is not drawn (${shrouded} light green pixels)" \
