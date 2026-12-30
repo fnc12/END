@@ -37,7 +37,9 @@
 #      the game ends the same, and the wave still walks side by side after the load.
 #   3. Burton dies and is back (probe, China against the GLA, Burton with the GLA, killed at frames 300 and 1200): a new
 #      Burton (a new object, so no veterancy) stands at his team's hospital 10 s (300 frames) later, and the human is
-#      not defeated while Burton is dead. A save at frame 450, in the 10 s wait, changes nothing of it.
+#      not defeated while Burton is dead; at the respawn the human hears the map's respawn sound (CorridorsRespawn,
+#      carried in the map file) and his camera glides to the new Burton. A save at frame 450, in the 10 s wait,
+#      changes nothing of it.
 #   4. The hospital (hospital): Burton and the Rangers and Humvee next to it are healed to full, a Ranger away from
 #      it is not; Jarmen Kell (innate stealth kept) is stealthed, Burton is not; both hospitals show their healing
 #      radius on the ground (a radius decal).
@@ -309,6 +311,20 @@ for killed in 300 1200; do
         "$([[ "${frame}" =~ ^[0-9]+$ && "${frame}" -ge $((killed + 300)) && "${frame}" -le $((killed + 310)) && \
             "${x%.*} ${y%.*}" == "2700 1020" ]]; echo $?)"
 done
+check "Hero: the map carries its respawn sound (CorridorsRespawn registered from the map file)" \
+    "$(line "${log}" "^\\[MapAudio\\] registered sound 'CorridorsRespawn' ")"
+respawnEffects() {  # log name, frame: the respawn sound and the camera move to the new Burton, for the human
+    local respawnLog="${LOG_DIR}/$1.log"
+    check "$1: at the respawn (frame $2) the human hears the respawn sound" \
+        "$(line "${respawnLog}" "^TEST_MAP trigger_sound frame=$2 sound=CorridorsRespawn for=player[0-9]+ at=nowhere result=played$")"
+    check "$1: at the respawn (frame $2) the human's camera glides to the new Burton at the hospital" \
+        "$(line "${respawnLog}" "^TEST_MAP trigger_camera frame=$2 for=player[0-9]+ x=2700 y=1020 milliseconds=1000 ease_in=250 ease_out=250 result=moved$")"
+}
+for killed in 300 1200; do
+    respawnEffects Hero $((killed + 300))
+done
+check "Hero: no other respawn sound or camera move" \
+    "$([[ "$(grep -a -c -E '^TEST_MAP trigger_(sound|camera) ' "${log}")" == 4 ]]; echo $?)"
 check "Hero: the new Burton is no veteran" \
     "$(line "${log}" '^TEST_MAP list_object .* template=AmericaInfantryColonelBurton .* veterancy=0 ')"
 check "Hero: the human is not defeated while Burton is dead (a draw at frame 1800)" "$(line "${log}" '^TEST_MAP result draw frame=1800$')"
@@ -319,6 +335,10 @@ check "HeroSaved: Burton is back at the same frames and the game ends as without
     "$([[ "$(count first "${log}" AmericaInfantryColonelBurton 300) $(count first "${log}" AmericaInfantryColonelBurton 1200)" == \
         "$(count first "${LOG_DIR}/HeroSaved.log" AmericaInfantryColonelBurton 300) $(count first "${LOG_DIR}/HeroSaved.log" AmericaInfantryColonelBurton 1200)" && \
         -n "$(ending Hero)" && "$(ending Hero)" == "$(ending HeroSaved)" ]]; echo $?)"
+
+for killed in 300 1200; do
+    respawnEffects HeroSaved $((killed + 300))
+done
 
 # 4. The hospital.
 play Hospital "${WORK}/hospital" 240 'FactionAmerica;FactionChina' 1 \
