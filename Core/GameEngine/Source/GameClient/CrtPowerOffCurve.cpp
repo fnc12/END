@@ -53,8 +53,9 @@ CrtPowerOffFrame CrtPowerOffCurve::frameAt(float seconds) const {
         const float squeeze = collapse * collapse;
         frame.verticalScale = 1.0f - (1.0f - lineScale) * squeeze;
         frame.horizontalScale = 1.0f - (1.0f - lineWidth) * collapse;
-        frame.brightness = 1.0f + (lineBrightness - 1.0f) * collapse;
-        frame.whiteness = squeeze;
+        // The picture keeps its colours at first and burns white only as it becomes the line.
+        frame.brightness = 1.0f + (lineBrightness - 1.0f) * squeeze;
+        frame.whiteness = squeeze * collapse;
         return frame;
     }
     if (time < pointEnd) {
