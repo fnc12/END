@@ -483,7 +483,8 @@ trigger "Burton enters" category "Hero" {
 }
 
 trigger "Burton dies" category "Hero" {
-  // 10 s after Burton died a new Burton comes at the same point: a new unit, so his veterancy starts again.
+  // 10 s after Burton died a new Burton comes at the same point: a new unit, so his veterancy starts again. His player
+  // hears the map's respawn sound (CorridorsRespawn, carried in the map) and his camera glides to the new Burton in 1 s.
   events {
     object.did_die()
   }
@@ -498,5 +499,7 @@ trigger "Burton dies" category "Hero" {
     } else {
       set Hero = object.create(object_type("AmericaInfantryColonelBurton"), player(1), waypoint("HeroSpawn2"))
     }
+    sound.play_for("CorridorsRespawn", object.controlling_player(Hero))
+    camera.move_to(object.controlling_player(Hero), object.position(Hero), 1.0, 0.25, 0.25)
   }
 }

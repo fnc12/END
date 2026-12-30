@@ -32,7 +32,9 @@ Everything the map holds is the map file's own (the owner's rule: a map carries 
   point per base (Spawn<Corridor><N>) and a linked waypoint path per base to the other base's Command Center
   (Path<Corridor><N>); the hero's spawn point next to each hospital (HeroSpawn<N>);
 - the trigger set corridors.etg (waves, victory, Burton) and the map INI map.ini (Burton visible, his charges weaker
-  against buildings, no power needed, the hospital).
+  against buildings, no power needed, the hospital);
+- the map's own audio (the editor's map.audio.add): Burton's respawn sound CorridorsRespawn (audio/CorridorsRespawn.wav,
+  mono 16 bit PCM, from "Teleport In Arrival" by Qvantor, CC0: CREDITS.md).
 Every size and number here is a first value, not checked: playtests and the balance runs tune them.
 
 Coordinates are world units from the playable area's south-west corner, +y north (as map.place and the radar).
@@ -97,6 +99,9 @@ TOWERS = {
 }
 COMMAND_CENTERS = {"America": "AmericaCommandCenter", "China": "ChinaCommandCenter", "GLA": "GLACommandCenter"}
 HOSPITAL_TEMPLATE = "CorridorsHospital"
+
+# The map's own audio: (event, kind, file in audio/).
+AUDIO = [("CorridorsRespawn", "sound", "CorridorsRespawn.wav")]
 
 # Each base's waves attack-move along their corridor's path from their spawn point to the other base's Command Center:
 # along the corridor's centre line (side 1 a little south of it, side 2 a little north, so the two paths never share a
@@ -281,6 +286,8 @@ def build(agent, user_maps):
     for start in (1, 2):
         waypoints(agent, start)
     agent.command("triggers.set_all_text", trigger_text())
+    for event, kind, file_name in AUDIO:
+        agent.command("map.audio.add", event, kind, os.path.join(HERE, "audio", file_name))
     slot_rules(agent)
     agent.command("map.save_as", NAME, "replace")
     return os.path.join(user_maps, NAME, NAME + ".endmap")
