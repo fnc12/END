@@ -336,8 +336,9 @@ TEST_CASE("EndTriggerClientEffects", "[selectObject]") {
     SECTION("an object of no player: nothing") {
         endTriggerClientEffects.selectObject(5, -1);
 
-        const std::vector<Mock::Call> expectedCalls{Mock::LogicFrameCall{},
-                                                    testLine("trigger_select", "object=5 for=no_player result=no_player")};
+        const std::vector<Mock::Call> expectedCalls{
+            Mock::LogicFrameCall{},
+            testLine("trigger_select", "object=5 for=no_player result=no_player")};
         CHECK(mock.calls == expectedCalls);
     }
     SECTION("no object: nothing") {

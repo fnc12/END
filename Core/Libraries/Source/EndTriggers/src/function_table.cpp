@@ -1081,13 +1081,15 @@ namespace etg {
                           "The items the player keeps go to the object (the new hero), each into its slot.",
                           playerInventoryParameters),
                    playerGiveInventoryHelp),
-            helped(action("object.select",
-                          "Object",
-                          "Select an object",
-                          "Select {0}",
-                          "The object's player has it selected, alone, as EA's OBJECT_FORCE_SELECT; nothing when it is gone.",
-                          objectParameters),
-                   objectSelectHelp),
+            helped(
+                action(
+                    "object.select",
+                    "Object",
+                    "Select an object",
+                    "Select {0}",
+                    "The object's player has it selected, alone, as EA's OBJECT_FORCE_SELECT; nothing when it is gone.",
+                    objectParameters),
+                objectSelectHelp),
         };
 
         constexpr std::array<ValueType, 1> depositKeyValueTypes{ValueType::objectType};
