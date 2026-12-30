@@ -82,6 +82,7 @@ add_executable(z_engine_tests
     test_map_attack_orders_tests.cpp
     test_map_build_orders_tests.cpp
     test_map_camera_orders_tests.cpp
+    test_map_camera_report_tests.cpp
     test_map_can_make_name_tests.cpp
     test_map_cell_report_tests.cpp
     test_map_death_log_tests.cpp
@@ -94,6 +95,7 @@ add_executable(z_engine_tests
     test_map_rally_point_tests.cpp
     test_map_result_report_tests.cpp
     test_map_road_report_tests.cpp
+    view_dummy_tests.cpp
     test_map_sound_report_tests.cpp
     tick_rate_preference_tests.cpp
     pathfind_request_queue_tests.cpp

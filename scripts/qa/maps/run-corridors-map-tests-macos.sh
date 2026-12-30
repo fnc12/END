@@ -88,6 +88,10 @@
 #      stealthed again; the air strike's cooldown went on running while he was dead: not ready at frame 700, ready at
 #      frame 3850 (120 s after its use at 210), the A-10 comes after that use only. A save and load while Burton is
 #      dead (frame 450: the human keeps the items) keeps every CRC, the uses and the ending.
+#  12. The start camera (the owner's playtest of 30.12.2026; -testMapCamera: the point the human's camera looks at):
+#      for each start of his ally (the computer players at starts 1;2 and 2;1) and each team of the human, at frames
+#      1 and 2 the human's camera looks at his Burton at his team's hospital (the map's "Burton enters" moves it there
+#      at once, after the game started it at his ally's start position), and the trigger's move is his.
 # Logs: logs/corridors/. Exit code: number of failed checks.
 #
 # Environment: CNC_GENERALS_ZH_PATH / CNC_GENERALS_PATH (default ~/GeneralsX/GeneralsZH and ~/GeneralsX/Generals),
@@ -384,8 +388,8 @@ respawnEffects() {  # log name, frame: the respawn sound and the camera move to 
 for killed in 300 1200; do
     respawnEffects Hero $((killed + 300))
 done
-check "Hero: no other respawn sound or camera move" \
-    "$([[ "$(grep -a -c -E '^TEST_MAP trigger_(sound|camera) ' "${log}")" == 4 ]]; echo $?)"
+check "Hero: no other respawn sound or camera move (the start's camera move to Burton aside, section 12)" \
+    "$([[ "$(grep -a -E '^TEST_MAP trigger_(sound|camera) ' "${log}" | grep -a -c -v ' milliseconds=0 ')" == 4 ]]; echo $?)"
 check "Hero: the new Burton is no veteran" \
     "$(line "${log}" '^TEST_MAP list_object .* template=AmericaInfantryColonelBurton .* veterancy=0 ')"
 check "Hero: the human is not defeated while Burton is dead (a draw at frame 1800)" "$(line "${log}" '^TEST_MAP result draw frame=1800$')"
@@ -708,6 +712,32 @@ check "KeepSaved: every frame's CRC and every object's CRC to frame 1000 are tho
 check "KeepSaved: the new Burton has the same items and uses, and the game ends as without the load" \
     "$([[ "$(uses "${LOG_DIR}/KeepSaved.log")" == "$(uses "${log}")" && \
         -n "$(ending KeepUnsaved)" && "$(ending KeepUnsaved)" == "$(ending KeepSaved)" ]]; echo $?)"
+
+# 12. The start camera: on the human's Burton from the first frame, wherever his team starts.
+START_CAMERA_DISTANCE=30  # world units: the camera's point and Burton's (his spawn point is half a cell off a cell)
+startCamera() {  # log name, the computer players' starts, the human's team, the hospital's x
+    play "$1" "${WORK}/maps" 30 'FactionAmerica;FactionGLA' "$3" -testMapAIStart "$2" -testMapCamera \
+        -testMapListObjects AmericaInfantryColonelBurton -testMapTrackObjects 1
+    local cameraLog="${LOG_DIR}/$1.log" frame hero camera
+    started "$1" 30
+    check "$1: Burton enters at his team's hospital (x $4)" \
+        "$(line "${cameraLog}" "^TEST_MAP track_object frame=1 id=[0-9]+ template=AmericaInfantryColonelBurton .* x=$4\\.5 y=1020\\.5 ")"
+    check "$1: the trigger's move to Burton at once is the human's (the start's camera move)" \
+        "$(line "${cameraLog}" "^TEST_MAP trigger_camera frame=[01] for=player0 x=$4 y=1020 milliseconds=0 ease_in=0 ease_out=0 result=moved$")"
+    for frame in 1 2; do
+        hero="$(grep -a -E "^TEST_MAP track_object frame=1 id=[0-9]+ template=AmericaInfantryColonelBurton " "${cameraLog}" | \
+            head -1 | sed -E 's/.* x=([0-9.-]+) y=([0-9.-]+) .*/\1 \2/')"
+        camera="$(grep -a -E '^TEST_MAP camera frame=[0-9]+ ' "${cameraLog}" | \
+            awk -v frame="${frame}" '{ split($3, f, "="); if (f[2] + 0 <= frame) { last = $0 } } END { print last }' | \
+            sed -E 's/.* x=([0-9.-]+) y=([0-9.-]+)$/\1 \2/')"
+        check "$1: at frame ${frame} the human's camera looks at his Burton (camera ${camera:-none}, Burton ${hero:-none})" \
+            "$(python3 -I -c "import sys; c, h = '${camera}'.split(), '${hero}'.split(); sys.exit(0 if len(c) == 2 and len(h) == 2 and ((float(c[0]) - float(h[0])) ** 2 + (float(c[1]) - float(h[1])) ** 2) ** 0.5 <= ${START_CAMERA_DISTANCE} else 1)"; echo $?)"
+    done
+}
+startCamera StartCameraWestTeam1 '1;2' 1 300
+startCamera StartCameraWestTeam2 '2;1' 2 300
+startCamera StartCameraEastTeam1 '2;1' 1 2700
+startCamera StartCameraEastTeam2 '1;2' 2 2700
 
 echo "-- ${fail} failed"
 exit "${fail}"
