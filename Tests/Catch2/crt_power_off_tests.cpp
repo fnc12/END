@@ -53,7 +53,8 @@ TEST_CASE("CrtPowerOffCurve", "[frameAt]") {
         const float seconds = GENERATE(-1.0f, 0.0f);
         requireFrame(crtPowerOffCurve.frameAt(seconds), frame(1.0f, 1.0f, 1.0f, 0.0f, 0.0f, 0.0f));
     }
-    SECTION("the picture collapses: halfway its height falls by a quarter, it brightens by a quarter, an eighth white") {
+    SECTION(
+        "the picture collapses: halfway its height falls by a quarter, it brightens by a quarter, an eighth white") {
         requireFrame(crtPowerOffCurve.frameAt(0.15f),
                      frame(1.0f - (1.0f - line) * 0.25f, 0.975f, 1.0f + (bright - 1.0f) * 0.25f, 0.125f, 0.0f, 0.0f));
     }
