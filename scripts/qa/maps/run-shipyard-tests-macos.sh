@@ -45,6 +45,9 @@
 #      its shell at the deck's cannon (ShipyardUSA; owner, 15/12/2026: no shell seen).
 #    - ShipyardVeterancy: a gunboat, a battleship and a tank boat sink unarmed transports of player1 on their own: each
 #      becomes a veteran (owner, 15/12/2026: the ships never ranked up; the battleship's kills are its missiles').
+#    - ShipyardHeroicHeal: each ship and its land unit at veteran, elite and heroic rank, damaged: an elite and a heroic
+#      ship repair themselves as much as their land unit, a veteran one does not (owner, 30/12/2026: a heroic gunboat
+#      did not heal).
 #    - SkirmishMusic: EA's skirmish music scripts as the map loaded them: after a faction's last track the music
 #      starts again from its first, the next track starts 3 s after one ends (owner, 15/12/2026: the music stopped for
 #      good at 25:18, with long silences before).
@@ -257,7 +260,7 @@ play() {
     if [[ -n "${spec}" ]]; then
         cp "${spec}" "${PROFILE}/${name}.json" || exit 100
     else
-        python3 -I -c 'import json, sys; run = [r for r in json.load(open(sys.argv[1]))["runs"] if r["name"] == sys.argv[2]][0]; json.dump(run["scripts"], open(sys.argv[3], "w"))' \
+        python3 -I -c 'import json, sys; run = [r for r in json.load(open(sys.argv[1]))["runs"] if r["name"] == sys.argv[2]][0]; json.dump({"scripts": run["scripts"], "objects": run.get("objects", [])}, open(sys.argv[3], "w"))' \
             "${HERE}/runs.json" "${name}" "${PROFILE}/${name}.json" || exit 100
     fi
     python3 -I "${TOOL}" "${PROFILE}/made/ShipyardTest.map" "${USER_MAPS}/${name}/${name}.map" "${PROFILE}/${name}.json" || exit 100
@@ -358,6 +361,8 @@ def of(template, player=None):
     return [o for o in objects if o["template"] == template and (player is None or o["player_name"] == player)]
 def named(name):
     return [o for o in objects if o["name"] == name][0]
+def healed(name):  # ShipyardHeroicHeal: the health an object won back after its 150 damage
+    return round(float(named(name)["health"]) - (float(named(name)["max_health"]) - 150), 1)
 def shot_frames(name):  # the frames the named object fired on (any weapon slot), in order
     ids = [o["id"] for o in objects if o["name"] == name]
     return sorted({int(shot["frame"]) for shot in shots if shot["object"] in ids})
@@ -585,6 +590,23 @@ expect ShipyardVeterancy "the gunboat, the battleship and the tank boat can gain
     'all(named(n)["trainable"] == "yes" for n in ("VetGunboat", "VetBattleship", "VetTank"))'
 expect ShipyardVeterancy "each of them is a veteran or more after its kills (before: regular, 0 experience)" \
     'all(int(named(n)["veterancy"]) >= 1 for n in ("VetGunboat", "VetBattleship", "VetTank"))'
+
+# The owner's playtest of 30/12/2026: a heroic gunboat did not heal ("ганбоут 3-го ранга, и у нее как будто бы нету
+# авторегена"). Every trainable unit of the game repairs itself at elite and heroic rank, a module of the default object
+# (Default/Object.ini, ModuleTag_DefaultAutoHealBehavior), but the game drops it from an object that is not trainable
+# when its modules are read, and the civilian boats the ships are copied from are not: no ship had it. Each ship and its
+# land unit at veteran, elite and heroic rank (map objects, runs.json), 150 damage at 1 s; healed = health now -
+# (max health - 150). Ranks: GameData's health bonus (120%, 130%, 150%) scales both alike.
+HEAL_PAIRS='(("Gunboat", "Gattling", 300), ("TankBoat", "Crusader", 480), ("Battleship", "Tomahawk", None))'
+play ShipyardHeroicHeal FactionAmerica 480 "" "ChinaTankGattling;AmericaTankCrusader;AmericaVehicleTomahawk"
+expect ShipyardHeroicHeal "all 18 there, each ship at its rank as its land unit (veterancy 1, 2, 3)" \
+    'all(int(named(r + n)["veterancy"]) == level for r, level in (("Veteran", 1), ("Elite", 2), ("Heroic", 3)) for pair in '"${HEAL_PAIRS}"' for n in pair[:2])'
+expect ShipyardHeroicHeal "each rank's health bonus as the land unit's: max health = base x 120%, 130%, 150%" \
+    'all(abs(float(named(r + n)["max_health"]) - base * bonus) < 0.5 for r, bonus in (("Veteran", 1.2), ("Elite", 1.3), ("Heroic", 1.5)) for n, _, base in '"${HEAL_PAIRS}"' if base) and all(abs(float(named(r + "Battleship")["max_health"]) / float(named(r + "Tomahawk")["max_health"]) - 900 / 180) < 0.01 for r in ("Veteran", "Elite", "Heroic"))'
+expect ShipyardHeroicHeal "a veteran ship heals no more than its land unit: neither does (healed 0)" \
+    'all(healed("Veteran" + ship) == 0 and healed("Veteran" + land) == 0 for ship, land, _ in '"${HEAL_PAIRS}"')'
+expect ShipyardHeroicHeal "an elite and a heroic ship heal as their land unit: 50 or more in 10 s, the same amount (before: 0)" \
+    'all(healed(r + land) >= 50 and healed(r + ship) == healed(r + land) for r in ("Elite", "Heroic") for ship, land, _ in '"${HEAL_PAIRS}"')'
 
 # The owner's playtest of 15/12/2026: "Unit lost" each time the supply drop's planes were shot down after the drop (EA's
 # game does the same). The aircraft a special power sends, which the player never commands, are not announced now.
