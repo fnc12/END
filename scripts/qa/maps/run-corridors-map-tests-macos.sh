@@ -639,8 +639,8 @@ check "ShopSaved: the same purchases, uses and ending as without the load" \
 
 # 10. The cash bounty's floating text only for the player who got the money (map.ini's GameData).
 TEAMS='player0,player1;player2'
-read -r texts textMoney <<<"$(count floating_texts "${LOG_DIR}/Levels.log" '*')"
-read -r humanTexts _ <<<"$(count floating_texts "${LOG_DIR}/Levels.log" player0)"
+read -r texts textMoney <<<"$(count bounty_texts "${LOG_DIR}/Levels.log" '*')"
+read -r humanTexts _ <<<"$(count bounty_texts "${LOG_DIR}/Levels.log" player0)"
 check "BountyText: Levels: the human is shown +\$125 for each of Burton's eight kills (${texts:-none} texts, ${textMoney:-none} in all, ${humanTexts:-none} his)" \
     "$([[ "${texts} ${textMoney} ${humanTexts}" == "8 1000 8" ]]; echo $?)"
 bountyTexts() {  # log name, players whose bounties the human is shown: the check of the texts against the deaths
@@ -650,8 +650,8 @@ bountyTexts() {  # log name, players whose bounties the human is shown: the chec
         expectedCount=$((expectedCount + kills))
         expectedMoney=$((expectedMoney + money))
     done
-    read -r shownCount shownMoney <<<"$(count floating_texts "${textLog}" '*')"
-    read -r humanCount _ <<<"$(count floating_texts "${textLog}" player0)"
+    read -r shownCount shownMoney <<<"$(count bounty_texts "${textLog}" '*')"
+    read -r humanCount _ <<<"$(count bounty_texts "${textLog}" player0)"
     check "BountyText: $1: the human is shown the bounties of ${2// /, } by the deaths of the log (${expectedCount} kills, ${expectedMoney}): ${shownCount:-none} texts, ${shownMoney:-none}, ${humanCount:-none} on his screen" \
         "$([[ "${shownCount} ${shownMoney}" == "${expectedCount} ${expectedMoney}" && "${humanCount}" == "${shownCount}" ]]; echo $?)"
 }
@@ -664,7 +664,7 @@ play WavesEaText "${WORK}/eatext" 3000 'FactionAmerica;FactionGLA' 1 -testMapAID
     -testMapFloatingTextLog
 started WavesEaText 3000
 bountyTexts WavesEaText 'player0 player1 player2'
-read -r eaTexts _ <<<"$(count floating_texts "${LOG_DIR}/WavesEaText.log" '*')"
+read -r eaTexts _ <<<"$(count bounty_texts "${LOG_DIR}/WavesEaText.log" '*')"
 check "BountyText: WavesEaText: the game's way shows the human other players' bounties (${eaTexts:-none} texts)" \
     "$([[ "${eaTexts}" -gt 0 ]]; echo $?)"
 
@@ -683,9 +683,9 @@ log="${LOG_DIR}/Keep.log"
 started Keep 4200
 check "Keep: the purchases: the camouflage, two heal kits and the air strike ($(purchases "${log}"))" \
     "$([[ "$(purchases "${log}")" == "Camouflage bought 2600,HealKit bought 2450,HealKit bought 2300,AirStrike bought 800" ]]; echo $?)"
-check "Keep: Burton dies at frame 300, a new one is back at frame 600" \
+check "Keep: Burton dies at frame 300, a new one is back at frame 600 (tracked each 30 frames)" \
     "$([[ "$(grep -a -c -E "${DEATH}${HERO} owner=player0 " "${log}")" == 1 && \
-        "$(count first "${log}" "${HERO}" 300 | cut -d' ' -f1)" =~ ^6[0-1][0-9]$ ]]; echo $?)"
+        "$(count first "${log}" "${HERO}" 300 | cut -d' ' -f1)" =~ ^6[0-3][0-9]$ ]]; echo $?)"
 kept="$(variable "${log}" CamouflageAt9) $(variable "${log}" HealKitAt9) $(variable "${log}" AirStrikeAt9)"
 kept+=" $(variable "${log}" CamouflageAt22) $(variable "${log}" HealKitAt22) $(variable "${log}" AirStrikeAt22)"
 check "Keep: object.item_charges before the death (9 s) and of the new Burton (22 s): the camouflage, 1 heal kit, the air strike both times (${kept})" \

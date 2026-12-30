@@ -16,9 +16,10 @@
     corridors_log.py kill_bounties <log> <percent> <teams> <player>
         the cash bounties of the player's kills by the deaths of the log, as bounties counts them without the structure
         bounty (the money EA's cash bounty floats over the killer): "<count> <money>"
-    corridors_log.py floating_texts <log> <viewer>
-        the floating texts the viewer was shown ("TEST_MAP floating_text" lines of -testMapFloatingTextLog) and the
-        money they show (the number of each +$N): "<count> <money>"; with viewer "*" anybody's
+    corridors_log.py bounty_texts <log> <viewer>
+        the cash bounty texts the viewer was shown ("TEST_MAP floating_text" lines of -testMapFloatingTextLog in the
+        frame of a death with a killer: a money crate's text comes in another frame) and the money they show (the
+        number of each +$N): "<count> <money>"; with viewer "*" anybody's
     corridors_log.py first <log> <template regex> <after frame>
         the first frame after that frame an object of the templates is tracked that was not tracked before it, and its
         position: "<frame> <x> <y>" ("none" when there is none)
@@ -121,11 +122,14 @@ def kill_bounties(path, percent, teams, player):
     return "%d %d" % (count, money)
 
 
-def floating_texts(path, viewer):
+def bounty_texts(path, viewer):
+    kill_frames = {fields["frame"] for fields in lines(path, "death") if fields["killer"] != "0"}
     count = 0
     money = 0
     for fields in lines(path, "floating_text"):
         if viewer != "*" and fields["viewer"] != viewer:
+            continue
+        if fields["frame"] not in kill_frames:
             continue
         count += 1
         digits = re.search(r"\d+", fields["text"])
@@ -236,7 +240,7 @@ def backtracks(trace, epsilon):
 
 def main(argv):
     commands = {"near": (near, 6), "deaths": (deaths, 8), "bounties": (bounties, 5),
-                "kill_bounties": (kill_bounties, 4), "floating_texts": (floating_texts, 2), "first": (first, 3),
+                "kill_bounties": (kill_bounties, 4), "bounty_texts": (bounty_texts, 2), "first": (first, 3),
                 "spread": (spread, 7),
                 "route": (route, 4), "backtracks": (backtracks, 2)}
     if len(argv) < 2 or argv[1] not in commands or len(argv) != commands[argv[1]][1] + 2:
