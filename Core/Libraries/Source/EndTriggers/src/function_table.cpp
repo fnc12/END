@@ -110,7 +110,10 @@ namespace etg {
         // object's cost of the game: a Command Center costs 2000).
         constexpr std::array<Parameter, 2> addMoneyParameters{
             Parameter{.name = "player", .valueType = ValueType::player, .defaultText = "player(1)"},
-            Parameter{.name = "amount", .valueType = ValueType::integer, .defaultText = "100", .range = Range{-1000000, 1000000}},
+            Parameter{.name = "amount",
+                      .valueType = ValueType::integer,
+                      .defaultText = "100",
+                      .range = Range{-1000000, 1000000}},
         };
 
         // player.set_cash_bounty: the player and the share of a killed enemy's cost in percent (the GLA's Cash
@@ -1023,13 +1026,15 @@ namespace etg {
                         playerValueParameters,
                         ValueType::integer),
                    playerMoneyHelp),
-            helped(action("player.set_cash_bounty",
-                          "Player",
-                          "Set a player's cash bounty",
-                          "Set the cash bounty of {0} to {1} percent",
-                          "Each enemy the player's objects kill pays him that share of its cost, as the GLA's Cash Bounty.",
-                          setCashBountyParameters),
-                   playerSetCashBountyHelp),
+            helped(
+                action(
+                    "player.set_cash_bounty",
+                    "Player",
+                    "Set a player's cash bounty",
+                    "Set the cash bounty of {0} to {1} percent",
+                    "Each enemy the player's objects kill pays him that share of its cost, as the GLA's Cash Bounty.",
+                    setCashBountyParameters),
+                playerSetCashBountyHelp),
         };
 
         constexpr std::array<ValueType, 1> depositKeyValueTypes{ValueType::objectType};
