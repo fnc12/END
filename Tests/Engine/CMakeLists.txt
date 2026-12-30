@@ -47,6 +47,7 @@ add_executable(z_engine_tests
     rank_info_store_tests.cpp
     ascii_string_tests.cpp
     camera_follow_tests.cpp
+    cash_bounty_text_rule_tests.cpp
     combo_box_drop_down_button_size_tests.cpp
     combo_box_next_entry_tests.cpp
     container_swallow_rule_tests.cpp

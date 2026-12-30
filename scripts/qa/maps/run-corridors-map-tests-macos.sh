@@ -76,6 +76,18 @@
 #      cooldown); five more heal kits fill the stack (5) and the sixth is refused, as is a purchase out of the shop's
 #      radius; Burton is stealthed with the camouflage only; the replay plays back with its CRCs. A save and load in
 #      the middle (frame 250, a cooldown running) keeps the CRCs, the items and the money.
+#  10. The cash bounty's floating text only for the player who got the money (map.ini's GameData
+#      CashBountyTextForReceiverOnly; -testMapFloatingTextLog: what the human's computer is asked to show): in the
+#      levels game the human sees +$125 over Burton for each of his eight kills; in the waves game he sees exactly his
+#      own bounties (the deaths of the log: his kills' count and money), none of the computer players' bounties, which
+#      they get; the eatext copy (the game's way again, GameData CashBountyTextForReceiverOnly = No, 3000 frames) shows
+#      him every player's bounties.
+#  11. Burton's items stay his (keep copy: corridors/keep-probe.etg, the shop's orders): the camouflage, two heal kits
+#      and the air strike bought, the air strike and one heal kit used, Burton killed at frame 300; the new Burton
+#      (frame 600) has the camouflage, the heal kit with its 1 charge in slot 1 (Z) and the air strike in slot 2 (X),
+#      stealthed again; the air strike's cooldown went on running while he was dead: not ready at frame 700, ready at
+#      frame 3850 (120 s after its use at 210), the A-10 comes after that use only. A save and load while Burton is
+#      dead (frame 450: the human keeps the items) keeps every CRC, the uses and the ending.
 # Logs: logs/corridors/. Exit code: number of failed checks.
 #
 # Environment: CNC_GENERALS_ZH_PATH / CNC_GENERALS_PATH (default ~/GeneralsX/GeneralsZH and ~/GeneralsX/Generals),
@@ -132,13 +144,16 @@ python3 -I "${HERE}/build_corridors_map.py" "${CLI}" "${ZH_DATA}" "${GEN_DATA}" 
     --copy "${WORK}/levels" "${HERE}/levels-probe.etg" - \
     --copy "${WORK}/damage" "${HERE}/damage-probe.etg" - \
     --copy "${WORK}/plain" "${WORK}/plain-probe.etg" - \
-    --copy "${WORK}/shop" "${HERE}/shop-probe.etg" - > "${LOG_DIR}/build.log" 2>&1
+    --copy "${WORK}/shop" "${HERE}/shop-probe.etg" - \
+    --copy "${WORK}/keep" "${HERE}/keep-probe.etg" - \
+    --copy "${WORK}/eatext" "${HERE}/probe.etg" "${HERE}/eatext-probe.ini" > "${LOG_DIR}/build.log" 2>&1
 check "the map and its test copies are built by the editor's agent commands" \
     "$([[ $? == 0 && -f "${WORK}/maps/${MAP}/${MAP}.endmap" && -f "${WORK}/probe/${MAP}/${MAP}.endmap" &&
         -f "${WORK}/hospital/${MAP}/${MAP}.endmap" && -f "${WORK}/climb/${MAP}/${MAP}.endmap" &&
         -f "${WORK}/eapath/${MAP}/${MAP}.endmap" && -f "${WORK}/levels/${MAP}/${MAP}.endmap" &&
         -f "${WORK}/damage/${MAP}/${MAP}.endmap" && -f "${WORK}/plain/${MAP}/${MAP}.endmap" &&
-        -f "${WORK}/shop/${MAP}/${MAP}.endmap" ]]; echo $?)"
+        -f "${WORK}/shop/${MAP}/${MAP}.endmap" && -f "${WORK}/keep/${MAP}/${MAP}.endmap" &&
+        -f "${WORK}/eatext/${MAP}/${MAP}.endmap" ]]; echo $?)"
 # Without the map there is nothing to play: the editor's refusal (an editor older than the map's triggers: "unknown
 # function") instead of a failure for every check.
 if [[ "${fail}" != 0 ]]; then
@@ -194,7 +209,7 @@ wavesRun() {  # log name, more game arguments
     play "$1" "${WORK}/probe" 6000 'FactionAmerica;FactionGLA' 1 -testMapAIDifficulty 'hard;easy' \
         -testMapListObjects "${WAVE_LIST}" -testMapPurchaseScience "${SCIENCE},${PURCHASE_FRAME}" "${@:2}"
 }
-wavesRun Waves -testMapTrackObjects 30 -testMapCrcLog 3001-3600
+wavesRun Waves -testMapTrackObjects 30 -testMapCrcLog 3001-3600 -testMapFloatingTextLog
 cp "${WORK}/home-Waves/user/Replays/"*.rep "${LOG_DIR}/waves.rep" 2>/dev/null
 log="${LOG_DIR}/Waves.log"
 started Waves 6000
@@ -443,7 +458,8 @@ burton() {  # log, field: Burton's field in his last list_object line
     grep -a -E '^TEST_MAP list_object .* template=AmericaInfantryColonelBurton ' "$1" | tail -1 | tr ' ' '\n' |
         sed -n -E "s/^$2=//p"
 }
-levelsRun Levels 1200 -testMapKill 'AmericaInfantryColonelBurton,NORMAL,750' -testMapTrackObjects 10
+levelsRun Levels 1200 -testMapKill 'AmericaInfantryColonelBurton,NORMAL,750' -testMapTrackObjects 10 \
+    -testMapFloatingTextLog
 log="${LOG_DIR}/Levels.log"
 started Levels 1200
 human="$(humanIndex "${log}")"
@@ -620,6 +636,78 @@ check "ShopSaved: the same purchases, uses and ending as without the load" \
     "$([[ "$(purchases "${LOG_DIR}/ShopSaved.log")" == "${EXPECTED_PURCHASES}" && \
         "$(uses "${LOG_DIR}/ShopSaved.log")" == "$(uses "${log}")" && \
         -n "$(ending ShopUnsaved)" && "$(ending ShopUnsaved)" == "$(ending ShopSaved)" ]]; echo $?)"
+
+# 10. The cash bounty's floating text only for the player who got the money (map.ini's GameData).
+TEAMS='player0,player1;player2'
+read -r texts textMoney <<<"$(count floating_texts "${LOG_DIR}/Levels.log" '*')"
+read -r humanTexts _ <<<"$(count floating_texts "${LOG_DIR}/Levels.log" player0)"
+check "BountyText: Levels: the human is shown +\$125 for each of Burton's eight kills (${texts:-none} texts, ${textMoney:-none} in all, ${humanTexts:-none} his)" \
+    "$([[ "${texts} ${textMoney} ${humanTexts}" == "8 1000 8" ]]; echo $?)"
+bountyTexts() {  # log name, players whose bounties the human is shown: the check of the texts against the deaths
+    local textLog="${LOG_DIR}/$1.log" player kills money expectedCount=0 expectedMoney=0 shownCount shownMoney humanCount
+    for player in ${2}; do
+        read -r kills money <<<"$(count kill_bounties "${textLog}" "${KILL_BOUNTY_PERCENT}" "${TEAMS}" "${player}")"
+        expectedCount=$((expectedCount + kills))
+        expectedMoney=$((expectedMoney + money))
+    done
+    read -r shownCount shownMoney <<<"$(count floating_texts "${textLog}" '*')"
+    read -r humanCount _ <<<"$(count floating_texts "${textLog}" player0)"
+    check "BountyText: $1: the human is shown the bounties of ${2// /, } by the deaths of the log (${expectedCount} kills, ${expectedMoney}): ${shownCount:-none} texts, ${shownMoney:-none}, ${humanCount:-none} on his screen" \
+        "$([[ "${shownCount} ${shownMoney}" == "${expectedCount} ${expectedMoney}" && "${humanCount}" == "${shownCount}" ]]; echo $?)"
+}
+bountyTexts Waves player0
+read -r allyKills _ <<<"$(count kill_bounties "${LOG_DIR}/Waves.log" "${KILL_BOUNTY_PERCENT}" "${TEAMS}" player1)"
+read -r enemyKills _ <<<"$(count kill_bounties "${LOG_DIR}/Waves.log" "${KILL_BOUNTY_PERCENT}" "${TEAMS}" player2)"
+check "BountyText: Waves: the computer players got bounties the human was not shown (${allyKills:-none} and ${enemyKills:-none} kills)" \
+    "$([[ "${allyKills}" -gt 0 && "${enemyKills}" -gt 0 ]]; echo $?)"
+play WavesEaText "${WORK}/eatext" 3000 'FactionAmerica;FactionGLA' 1 -testMapAIDifficulty 'hard;easy' \
+    -testMapFloatingTextLog
+started WavesEaText 3000
+bountyTexts WavesEaText 'player0 player1 player2'
+read -r eaTexts _ <<<"$(count floating_texts "${LOG_DIR}/WavesEaText.log" '*')"
+check "BountyText: WavesEaText: the game's way shows the human other players' bounties (${eaTexts:-none} texts)" \
+    "$([[ "${eaTexts}" -gt 0 ]]; echo $?)"
+
+# 11. Burton's items stay his.
+KEEP_ORDERS="Shop1,Command_CorridorsBuyCamouflage,120;Shop1,Command_CorridorsBuyHealKit,150"
+KEEP_ORDERS+=";Shop1,Command_CorridorsBuyHealKit,165;Shop1,Command_CorridorsBuyAirStrike,180"
+KEEP_ORDERS+=";${HERO},Command_CorridorsInventorySlot2,210,1000,750;${HERO},Command_CorridorsInventorySlot1,240"
+KEEP_ORDERS+=";${HERO},Command_CorridorsInventorySlot2,700,1000,750;${HERO},Command_CorridorsInventorySlot1,720"
+KEEP_ORDERS+=";${HERO},Command_CorridorsInventorySlot2,3850,1000,750"
+keepRun() {  # log name, more game arguments
+    play "$1" "${WORK}/keep" 4200 'FactionAmerica;FactionChina' 1 -testMapListObjects "${HERO};AmericaJetA10Thunderbolt" \
+        -testMapBuild "${KEEP_ORDERS}" -testMapKill "${HERO},NORMAL,300" "${@:2}"
+}
+keepRun Keep -testMapTrackObjects 30
+log="${LOG_DIR}/Keep.log"
+started Keep 4200
+check "Keep: the purchases: the camouflage, two heal kits and the air strike ($(purchases "${log}"))" \
+    "$([[ "$(purchases "${log}")" == "Camouflage bought 2600,HealKit bought 2450,HealKit bought 2300,AirStrike bought 800" ]]; echo $?)"
+check "Keep: Burton dies at frame 300, a new one is back at frame 600" \
+    "$([[ "$(grep -a -c -E "${DEATH}${HERO} owner=player0 " "${log}")" == 1 && \
+        "$(count first "${log}" "${HERO}" 300 | cut -d' ' -f1)" =~ ^6[0-1][0-9]$ ]]; echo $?)"
+kept="$(variable "${log}" CamouflageAt9) $(variable "${log}" HealKitAt9) $(variable "${log}" AirStrikeAt9)"
+kept+=" $(variable "${log}" CamouflageAt22) $(variable "${log}" HealKitAt22) $(variable "${log}" AirStrikeAt22)"
+check "Keep: object.item_charges before the death (9 s) and of the new Burton (22 s): the camouflage, 1 heal kit, the air strike both times (${kept})" \
+    "$([[ "${kept}" == "1 1 1 1 1 1" ]]; echo $?)"
+used="$(uses "${log}")"
+check "Keep: the uses (slot, item, charges before, ready): the new Burton's heal kit in slot 1 with its last charge, his air strike in slot 2 still cooling down at frame 700 and ready at 3850, 120 s after its use at 210: ${used:-none}" \
+    "$([[ "${used}" == "2 AirStrike 0 yes,1 HealKit 2 yes,2 AirStrike 0 no,1 HealKit 1 yes,2 AirStrike 0 yes" ]]; echo $?)"
+read -r strikeAfterRespawn _ <<<"$(count first "${log}" AmericaJetA10Thunderbolt 700)"
+check "Keep: the refused use at frame 700 calls no A-10, the one at 3850 does (the first new A-10 after frame 700 at frame ${strikeAfterRespawn:-none})" \
+    "$([[ "${strikeAfterRespawn}" =~ ^[0-9]+$ && "${strikeAfterRespawn}" -gt 3850 ]]; echo $?)"
+check "Keep: Burton stealthed with the camouflage before his death ($(variable "${log}" StealthedBeforeDeath) s of 5), the new Burton too ($(variable "${log}" StealthedAfterRespawn) s)" \
+    "$([[ "$(variable "${log}" StealthedBeforeDeath)" -ge 3 && "$(variable "${log}" StealthedAfterRespawn)" -ge 60 ]]; echo $?)"
+keepRun KeepSaved -testMapCrcLog 451-1000 -testMapSaveFrame 450
+keepRun KeepUnsaved -testMapCrcLog 451-1000
+check "KeepSaved: saved and loaded at frame 450 (Burton dead, the human keeps his items) with the saved CRC" \
+    "$(line "${LOG_DIR}/KeepSaved.log" '^TEST_MAP save_load frame=450 loaded_frame=450 crc_before=([0-9A-F]{8}) crc_after=\1 ')"
+difference="$(diff <(crcLines KeepUnsaved 450) <(crcLines KeepSaved 450) | grep -a -m1 -E '^[<>]' | cut -c1-160)"
+check "KeepSaved: every frame's CRC and every object's CRC to frame 1000 are those without the load${difference:+ (first difference: ${difference})}" \
+    "$([[ -n "$(crcLines KeepUnsaved 450)" && -z "${difference}" ]]; echo $?)"
+check "KeepSaved: the new Burton has the same items and uses, and the game ends as without the load" \
+    "$([[ "$(uses "${LOG_DIR}/KeepSaved.log")" == "$(uses "${log}")" && \
+        -n "$(ending KeepUnsaved)" && "$(ending KeepUnsaved)" == "$(ending KeepSaved)" ]]; echo $?)"
 
 echo "-- ${fail} failed"
 exit "${fail}"

@@ -13,6 +13,12 @@
         player the percent of its cost, rounded up (EA's cash bounty), and for each structure of the templates so
         killed every player of the killer's team the structure bounty: "player0=<money> player1=<money> ..." in the
         teams' order
+    corridors_log.py kill_bounties <log> <percent> <teams> <player>
+        the cash bounties of the player's kills by the deaths of the log, as bounties counts them without the structure
+        bounty (the money EA's cash bounty floats over the killer): "<count> <money>"
+    corridors_log.py floating_texts <log> <viewer>
+        the floating texts the viewer was shown ("TEST_MAP floating_text" lines of -testMapFloatingTextLog) and the
+        money they show (the number of each +$N): "<count> <money>"; with viewer "*" anybody's
     corridors_log.py first <log> <template regex> <after frame>
         the first frame after that frame an object of the templates is tracked that was not tracked before it, and its
         position: "<frame> <x> <y>" ("none" when there is none)
@@ -93,6 +99,38 @@ def bounties(path, percent, structure_bounty, structures, teams):
                 if team == team_of[killer]:
                     paid[player] += int(structure_bounty)
     return " ".join("%s=%d" % (player, money) for player, money in paid.items())
+
+
+def kill_bounties(path, percent, teams, player):
+    team_of = {}
+    for index, team in enumerate(teams.split(";")):
+        for team_player in team.split(","):
+            team_of[team_player] = index
+    count = 0
+    money = 0
+    for fields in lines(path, "death"):
+        killer, owner = fields["killer_owner"], fields["owner"]
+        if killer != player or owner not in team_of or killer not in team_of or team_of[killer] == team_of[owner]:
+            continue
+        if fields["under_construction"] == "yes":
+            continue
+        bounty = (int(fields["cost"]) * int(percent) + 99) // 100
+        if bounty > 0:
+            count += 1
+            money += bounty
+    return "%d %d" % (count, money)
+
+
+def floating_texts(path, viewer):
+    count = 0
+    money = 0
+    for fields in lines(path, "floating_text"):
+        if viewer != "*" and fields["viewer"] != viewer:
+            continue
+        count += 1
+        digits = re.search(r"\d+", fields["text"])
+        money += int(digits.group(0)) if digits else 0
+    return "%d %d" % (count, money)
 
 
 def first(path, templates, after):
@@ -197,7 +235,8 @@ def backtracks(trace, epsilon):
 
 
 def main(argv):
-    commands = {"near": (near, 6), "deaths": (deaths, 8), "bounties": (bounties, 5), "first": (first, 3),
+    commands = {"near": (near, 6), "deaths": (deaths, 8), "bounties": (bounties, 5),
+                "kill_bounties": (kill_bounties, 4), "floating_texts": (floating_texts, 2), "first": (first, 3),
                 "spread": (spread, 7),
                 "route": (route, 4), "backtracks": (backtracks, 2)}
     if len(argv) < 2 or argv[1] not in commands or len(argv) != commands[argv[1]][1] + 2:

@@ -2299,6 +2299,44 @@ trigger "Hero bought" {
             CHECK(runningSet.variable("HealKits") == 0);
         }
     }
+    SECTION("player.take_inventory and player.give_inventory: the dead hero's items kept by his player, given to the "
+            "next hero") {
+        RunningSet runningSet(R"(etg 2
+
+trigger "Hero dies" {
+  events {
+    object.did_die()
+  }
+  actions {
+    player.take_inventory(player(1), event.object())
+  }
+}
+
+trigger "Hero comes" {
+  events {
+    object.did_buy_item()
+  }
+  actions {
+    player.give_inventory(player(1), event.object())
+  }
+}
+)");
+        runningSet.engineFunctionsMock.calls.clear();
+        const FunctionId takeInventory = *builtInFunctionTable().findFunction("player.take_inventory");
+        const FunctionId giveInventory = *builtInFunctionTable().findFunction("player.give_inventory");
+        SECTION("the death: the player takes the dead hero's items") {
+            CHECK(runningSet.raise("object.did_die", EventResponses{7}).triggerFailures.empty());
+            const std::vector<EngineFunctionsMock::Call> expectedCalls{
+                EngineFunctionsMock::CallCall{takeInventory, {101, 7}}};
+            CHECK(runningSet.engineFunctionsMock.calls == expectedCalls);
+        }
+        SECTION("the next hero: the player gives him the items") {
+            CHECK(runningSet.raise("object.did_buy_item", EventResponses{9}).triggerFailures.empty());
+            const std::vector<EngineFunctionsMock::Call> expectedCalls{
+                EngineFunctionsMock::CallCall{giveInventory, {101, 9}}};
+            CHECK(runningSet.engineFunctionsMock.calls == expectedCalls);
+        }
+    }
     SECTION("player.did_gain_level runs its triggers with the player: they read its level and set its hero's health "
             "and damage") {
         RunningSet runningSet(R"(etg 2

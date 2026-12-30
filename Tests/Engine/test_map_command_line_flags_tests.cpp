@@ -166,6 +166,7 @@ TEST_CASE("TestMapCommandLineFlags", "[parse]") {
             {"-testMapRealTime", &TestMapSettings::realTime},
             {"-testMapMusicScripts", &TestMapSettings::musicScripts},
             {"-testMapAudioLog", &TestMapSettings::audioLog},
+            {"-testMapFloatingTextLog", &TestMapSettings::floatingTextLog},
             {"-testMapResult", &TestMapSettings::result},
             {"-testMapDeathLog", &TestMapSettings::deathLog},
         }));
