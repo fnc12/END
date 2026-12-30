@@ -39,8 +39,7 @@ namespace {
 
     // A grey of that level from 0 to 1, opaque: the colour a quad's texture is multiplied by.
     unsigned long greyColor(float level) {
-        const unsigned long component =
-            static_cast<unsigned long>(std::lround(std::clamp(level, 0.0f, 1.0f) * 255.0f));
+        const unsigned long component = static_cast<unsigned long>(std::lround(std::clamp(level, 0.0f, 1.0f) * 255.0f));
         return 0xFF000000UL | (component << 16) | (component << 8) | component;
     }
 }
@@ -166,8 +165,8 @@ void W3DCrtPowerOffEffect::drawQuad(TextureClass* texture, bool additive, const 
 
 void W3DCrtPowerOffEffect::makeStarTexture() {
     RefCountPtr<TextureClass> texture;
-    texture.Assign_No_Add_Ref(
-        MSGNEW("TextureClass") TextureClass(starTextureSize, starTextureSize, WW3D_FORMAT_A8R8G8B8, MIP_LEVELS_1));
+    texture.Assign_No_Add_Ref(MSGNEW("TextureClass")
+                                  TextureClass(starTextureSize, starTextureSize, WW3D_FORMAT_A8R8G8B8, MIP_LEVELS_1));
     RefCountPtr<SurfaceClass> surface;
     surface.Assign_No_Add_Ref(texture->Get_Surface_Level());
     if (!surface) {

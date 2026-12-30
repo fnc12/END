@@ -986,7 +986,8 @@ void parseNoCrtPowerOff(CommandLineArguments& arguments) {
 }
 
 void parseCrtPowerOffMilliseconds(CommandLineArguments& arguments) {
-    if (const std::optional<Int> milliseconds = arguments.nextInteger(); milliseconds.has_value() && *milliseconds > 0) {
+    if (const std::optional<Int> milliseconds = arguments.nextInteger();
+        milliseconds.has_value() && *milliseconds > 0) {
         TheWritableGlobalData->crtPowerOffOptions.durationMilliseconds = *milliseconds;
     }
 }

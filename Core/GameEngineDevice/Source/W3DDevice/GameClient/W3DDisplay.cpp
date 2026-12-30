@@ -2622,8 +2622,8 @@ void W3DDisplay::playCrtPowerOff() {
         // with the game quitting, so draw() copies it.
         this->draw();
     }
-    const CrtPowerOffCurve crtPowerOffCurve(
-        static_cast<float>(TheGlobalData->crtPowerOffOptions.durationMilliseconds) / 1000.0f);
+    const CrtPowerOffCurve crtPowerOffCurve(static_cast<float>(TheGlobalData->crtPowerOffOptions.durationMilliseconds) /
+                                            1000.0f);
     // At most this many frames a second: the switch-off is short, the loop need not spin faster than a display.
     constexpr std::chrono::microseconds frameInterval(1000000 / 120);
     const std::chrono::steady_clock::time_point startTime = std::chrono::steady_clock::now();
