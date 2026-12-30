@@ -25,8 +25,8 @@
 #include "GameLogic/UnmannedVehicleReach.h"
 
 PartitionFilterReachableUnmannedVehicle::PartitionFilterReachableUnmannedVehicle(
-    Team& team, const UnmannedVehicleReach& unmannedVehicleReach) :
-    team(team), unmannedVehicleReach(unmannedVehicleReach) {}
+    Team& team,
+    const UnmannedVehicleReach& unmannedVehicleReach) : team(team), unmannedVehicleReach(unmannedVehicleReach) {}
 
 Bool PartitionFilterReachableUnmannedVehicle::allow(Object* otherObject) {
     if (otherObject == nullptr) {

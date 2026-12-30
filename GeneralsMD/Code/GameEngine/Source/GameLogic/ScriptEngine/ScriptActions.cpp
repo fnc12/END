@@ -5714,7 +5714,9 @@ void ScriptActions::doTeamCaptureNearestUnownedFactionUnit(const AsciiString& te
     team->getTeamAsAIGroup(theGroup.Peek());
 #endif
 
-    PartitionFilterPlayerAffiliation affiliationFilter(team->getControllingPlayer(), ALLOW_ENEMIES | ALLOW_NEUTRAL, true);
+    PartitionFilterPlayerAffiliation affiliationFilter(team->getControllingPlayer(),
+                                                       ALLOW_ENEMIES | ALLOW_NEUTRAL,
+                                                       true);
     PartitionFilterUnmannedObject unmannedFilter(true);
     PartitionFilterOnMap filterMapStatus;
     // Only a vehicle the team's infantry can walk up to: not a ship afloat.
@@ -5724,7 +5726,11 @@ void ScriptActions::doTeamCaptureNearestUnownedFactionUnit(const AsciiString& te
     Coord3D groupCenter;
     theGroup->getCenter(&groupCenter);
 
-    PartitionFilter* filters[] = {&affiliationFilter, &unmannedFilter, &filterMapStatus, &reachableUnmannedVehicle, nullptr};
+    PartitionFilter* filters[] = {&affiliationFilter,
+                                  &unmannedFilter,
+                                  &filterMapStatus,
+                                  &reachableUnmannedVehicle,
+                                  nullptr};
     Object* unmannedObject = ThePartitionManager->getClosestObject(&groupCenter, REALLY_FAR, FROM_CENTER_2D, filters);
     if (!unmannedObject) {
         return;
