@@ -497,13 +497,31 @@ namespace etg {
         "object without an inventory or no object. An item is used up when its last charge is used: its slot is "
         "free again.";
 
+    inline constexpr std::string_view playerTakeInventoryHelp =
+        "The player keeps the items of the object's inventory (InventoryBehavior), as a Dota hero's stay with him "
+        "while he is dead: each item with its slot, its charges and the frame its power is ready again, so its "
+        "cooldown goes on running. The object has none left and loses their upgrades (what they gave it stays, as "
+        "with a used-up item). For a respawned hero, a new object: player.take_inventory(player(1), event.object()) "
+        "in object.did_die, then player.give_inventory(player(1), Hero) once the new hero is made. Added to what the "
+        "player keeps already. Saved and loaded with the game. Nothing for no player, no object or an object "
+        "without an inventory.";
+
+    inline constexpr std::string_view playerGiveInventoryHelp =
+        "The items the player keeps (player.take_inventory) go to the object's inventory (InventoryBehavior): each "
+        "into the slot it was in, or the first free slot of its kind, or its charges onto the same item the object "
+        "has, up to its stack limit. An item in a slot gives its upgrade again (a passive item's effect, the "
+        "camouflage's stealth) and its power is ready at the frame it was (a cooldown that ran out while the hero "
+        "was dead is over). The items with no room stay with the player. Nothing for no player, no object or an "
+        "object without an inventory.";
+
     inline constexpr std::string_view playerSetCashBountyHelp =
         "Sets the player's cash bounty, the GLA's Cash Bounty without the general's power (Player::setCashBounty): "
         "each enemy object his objects kill pays him that many percent of its cost, rounded up "
         "(Player::doBountyForKill: an enemy Ranger of 225 pays 45 at 20 percent). The kill is his whose object "
         "killed it, the last hit: a hero's kill pays the hero's player, a tower's kill the tower's. Only enemies of a "
         "playable side pay, not one under construction. The game shows the money (+$45) floating over the killer to "
-        "each player who sees that place, as EA's Cash Bounty. A new share replaces the old one, 0 is none (every "
+        "each player who sees that place, as EA's Cash Bounty, or only to the player who got it when the map's "
+        "map.ini has GameData CashBountyTextForReceiverOnly = Yes. A new share replaces the old one, 0 is none (every "
         "player's at the start; the GLA's Cash Bounty power sets it too). Saved and loaded with the game. Nothing for "
         "no player.";
 
