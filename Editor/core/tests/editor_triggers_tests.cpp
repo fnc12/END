@@ -552,8 +552,9 @@ TEST_CASE("Triggers: the \"?\" help of the engine terms, from the core, and the 
     // music.play, music.restore, camera.move_to); the general's levels (player.did_gain_level, event.player,
     // player.level, object.set_max_health, object.set_damage_bonus); a hero map's money (player.add_money,
     // player.money, player.set_cash_bounty); a hero map's shop (object.did_buy_item, object.item_charges); a dead
-    // hero's items (player.take_inventory, player.give_inventory).
-    CHECK(helped == 72);
+    // hero's items (player.take_inventory, player.give_inventory); the selection of an object for its player
+    // (object.select).
+    CHECK(helped == 73);
     std::vector<std::pair<std::string, std::string>> objectCreateRows;
     std::vector<std::pair<std::string, std::string>> defeatPlayerRows;
     std::vector<std::pair<std::string, std::string>> orderRows;

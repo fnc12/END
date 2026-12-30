@@ -78,6 +78,11 @@ void EndTriggerClientServicesMock::moveCamera(const Coord3D& destination,
                                          easeOutMilliseconds});
 }
 
+bool EndTriggerClientServicesMock::selectObject(std::int32_t objectValue) {
+    this->calls.push_back(SelectObjectCall{objectValue});
+    return this->selectable;
+}
+
 void EndTriggerClientServicesMock::printTestLine(std::string_view line) {
     this->calls.push_back(PrintTestLineCall{std::string(line)});
 }

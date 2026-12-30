@@ -2337,6 +2337,26 @@ trigger "Hero comes" {
             CHECK(runningSet.engineFunctionsMock.calls == expectedCalls);
         }
     }
+    SECTION("object.select asks the engine with the object, also no object") {
+        RunningSet runningSet(R"(etg 2
+
+trigger "Hero comes" {
+  events {
+    object.did_buy_item()
+  }
+  actions {
+    object.select(event.object())
+    object.select(no_object())
+  }
+}
+)");
+        runningSet.engineFunctionsMock.calls.clear();
+        CHECK(runningSet.raise("object.did_buy_item", EventResponses{9}).triggerFailures.empty());
+        const FunctionId selectObject = *builtInFunctionTable().findFunction("object.select");
+        const std::vector<EngineFunctionsMock::Call> expectedCalls{EngineFunctionsMock::CallCall{selectObject, {9}},
+                                                                   EngineFunctionsMock::CallCall{selectObject, {0}}};
+        CHECK(runningSet.engineFunctionsMock.calls == expectedCalls);
+    }
     SECTION("player.did_gain_level runs its triggers with the player: they read its level and set its hero's health "
             "and damage") {
         RunningSet runningSet(R"(etg 2

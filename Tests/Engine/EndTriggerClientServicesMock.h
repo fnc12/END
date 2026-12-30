@@ -92,6 +92,12 @@ class EndTriggerClientServicesMock final : public EndTriggerClientServices {
         bool operator==(const MoveCameraCall&) const = default;
     };
 
+    struct SelectObjectCall {
+        std::int32_t objectValue = 0;
+
+        bool operator==(const SelectObjectCall&) const = default;
+    };
+
     struct PrintTestLineCall {
         std::string line;
 
@@ -108,6 +114,7 @@ class EndTriggerClientServicesMock final : public EndTriggerClientServices {
                               BackgroundTrackNameCall,
                               GroundHeightCall,
                               MoveCameraCall,
+                              SelectObjectCall,
                               PrintTestLineCall>;
 
     // The calls in the order they were made; the const methods (as the interface's) record too.
@@ -115,13 +122,14 @@ class EndTriggerClientServicesMock final : public EndTriggerClientServices {
 
     // What the methods answer: logicFrame the frame, localPlayerIndex the local player, hasSound whether the name is in
     // sounds, hasMusicTrack whether it is in musicTracks, backgroundTrackName the background track, groundHeight the
-    // ground height everywhere.
+    // ground height everywhere, selectObject whether the object can be selected.
     UnsignedInt frame = 0;
     std::int32_t localPlayer = -1;
     std::set<std::string> sounds;
     std::set<std::string> musicTracks;
     std::string backgroundTrack;
     Real ground = 0.0f;
+    bool selectable = true;
 
     UnsignedInt logicFrame() const override;
     std::int32_t localPlayerIndex() const override;
@@ -136,5 +144,6 @@ class EndTriggerClientServicesMock final : public EndTriggerClientServices {
                     Int milliseconds,
                     Real easeInMilliseconds,
                     Real easeOutMilliseconds) override;
+    bool selectObject(std::int32_t objectValue) override;
     void printTestLine(std::string_view line) override;
 };
