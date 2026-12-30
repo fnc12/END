@@ -1,3 +1,7 @@
+# Files that are the same in both games live only in the Zero Hour folder;
+# the base game builds them from there.
+set(ZERO_HOUR_GAMEENGINE_DIR ${CMAKE_SOURCE_DIR}/GeneralsMD/Code/GameEngine)
+
 set(GAMEENGINE_SRC
     Include/Common/ActionManager.h
 #    Include/Common/ArchiveFile.h
@@ -789,105 +793,105 @@ set(GAMEENGINE_SRC
 #    Source/GameLogic/Map/TerrainLogic.cpp
     Source/GameLogic/Object/Armor.cpp
     Source/GameLogic/Object/Behavior/AutoHealBehavior.cpp
-    Source/GameLogic/Object/Behavior/BehaviorModule.cpp
+    ${ZERO_HOUR_GAMEENGINE_DIR}/Source/GameLogic/Object/Behavior/BehaviorModule.cpp
     Source/GameLogic/Object/Behavior/BridgeBehavior.cpp
-    Source/GameLogic/Object/Behavior/BridgeScaffoldBehavior.cpp
+    ${ZERO_HOUR_GAMEENGINE_DIR}/Source/GameLogic/Object/Behavior/BridgeScaffoldBehavior.cpp
     Source/GameLogic/Object/Behavior/BridgeTowerBehavior.cpp
     Source/GameLogic/Object/Behavior/DumbProjectileBehavior.cpp
-    Source/GameLogic/Object/Behavior/FireWeaponWhenDamagedBehavior.cpp
+    ${ZERO_HOUR_GAMEENGINE_DIR}/Source/GameLogic/Object/Behavior/FireWeaponWhenDamagedBehavior.cpp
     Source/GameLogic/Object/Behavior/FireWeaponWhenDeadBehavior.cpp
     Source/GameLogic/Object/Behavior/GenerateMinefieldBehavior.cpp
-    Source/GameLogic/Object/Behavior/InstantDeathBehavior.cpp
+    ${ZERO_HOUR_GAMEENGINE_DIR}/Source/GameLogic/Object/Behavior/InstantDeathBehavior.cpp
     Source/GameLogic/Object/Behavior/JetSlowDeathBehavior.cpp
     Source/GameLogic/Object/Behavior/MinefieldBehavior.cpp
     Source/GameLogic/Object/Behavior/OverchargeBehavior.cpp
     Source/GameLogic/Object/Behavior/ParkingPlaceBehavior.cpp
     Source/GameLogic/Object/Behavior/PoisonedBehavior.cpp
-    Source/GameLogic/Object/Behavior/POWTruckBehavior.cpp
+    ${ZERO_HOUR_GAMEENGINE_DIR}/Source/GameLogic/Object/Behavior/POWTruckBehavior.cpp
     Source/GameLogic/Object/Behavior/PrisonBehavior.cpp
-    Source/GameLogic/Object/Behavior/PropagandaCenterBehavior.cpp
+    ${ZERO_HOUR_GAMEENGINE_DIR}/Source/GameLogic/Object/Behavior/PropagandaCenterBehavior.cpp
     Source/GameLogic/Object/Behavior/PropagandaTowerBehavior.cpp
     Source/GameLogic/Object/Behavior/RebuildHoleBehavior.cpp
     Source/GameLogic/Object/Behavior/SlowDeathBehavior.cpp
     Source/GameLogic/Object/Behavior/SpawnBehavior.cpp
-    Source/GameLogic/Object/Behavior/SupplyWarehouseCripplingBehavior.cpp
+    ${ZERO_HOUR_GAMEENGINE_DIR}/Source/GameLogic/Object/Behavior/SupplyWarehouseCripplingBehavior.cpp
     Source/GameLogic/Object/Behavior/TechBuildingBehavior.cpp
     Source/GameLogic/Object/Body/ActiveBody.cpp
-    Source/GameLogic/Object/Body/BodyModule.cpp
-    Source/GameLogic/Object/Body/HighlanderBody.cpp
+    ${ZERO_HOUR_GAMEENGINE_DIR}/Source/GameLogic/Object/Body/BodyModule.cpp
+    ${ZERO_HOUR_GAMEENGINE_DIR}/Source/GameLogic/Object/Body/HighlanderBody.cpp
     Source/GameLogic/Object/Body/HiveStructureBody.cpp
-    Source/GameLogic/Object/Body/ImmortalBody.cpp
+    ${ZERO_HOUR_GAMEENGINE_DIR}/Source/GameLogic/Object/Body/ImmortalBody.cpp
     Source/GameLogic/Object/Body/InactiveBody.cpp
-    Source/GameLogic/Object/Body/StructureBody.cpp
-    Source/GameLogic/Object/Collide/CollideModule.cpp
+    ${ZERO_HOUR_GAMEENGINE_DIR}/Source/GameLogic/Object/Body/StructureBody.cpp
+    ${ZERO_HOUR_GAMEENGINE_DIR}/Source/GameLogic/Object/Collide/CollideModule.cpp
     Source/GameLogic/Object/Collide/CrateCollide/ConvertToCarBombCrateCollide.cpp
     Source/GameLogic/Object/Collide/CrateCollide/ConvertToHijackedVehicleCrateCollide.cpp
     Source/GameLogic/Object/Collide/CrateCollide/CrateCollide.cpp
-    Source/GameLogic/Object/Collide/CrateCollide/HealCrateCollide.cpp
+    ${ZERO_HOUR_GAMEENGINE_DIR}/Source/GameLogic/Object/Collide/CrateCollide/HealCrateCollide.cpp
     Source/GameLogic/Object/Collide/CrateCollide/MoneyCrateCollide.cpp
     Source/GameLogic/Object/Collide/CrateCollide/SalvageCrateCollide.cpp
-    Source/GameLogic/Object/Collide/CrateCollide/ShroudCrateCollide.cpp
-    Source/GameLogic/Object/Collide/CrateCollide/UnitCrateCollide.cpp
-    Source/GameLogic/Object/Collide/CrateCollide/VeterancyCrateCollide.cpp
-    Source/GameLogic/Object/Collide/FireWeaponCollide.cpp
-    Source/GameLogic/Object/Collide/SquishCollide.cpp
+    ${ZERO_HOUR_GAMEENGINE_DIR}/Source/GameLogic/Object/Collide/CrateCollide/ShroudCrateCollide.cpp
+    ${ZERO_HOUR_GAMEENGINE_DIR}/Source/GameLogic/Object/Collide/CrateCollide/UnitCrateCollide.cpp
+    ${ZERO_HOUR_GAMEENGINE_DIR}/Source/GameLogic/Object/Collide/CrateCollide/VeterancyCrateCollide.cpp
+    ${ZERO_HOUR_GAMEENGINE_DIR}/Source/GameLogic/Object/Collide/FireWeaponCollide.cpp
+    ${ZERO_HOUR_GAMEENGINE_DIR}/Source/GameLogic/Object/Collide/SquishCollide.cpp
     Source/GameLogic/Object/Contain/CaveContain.cpp
     Source/GameLogic/Object/Contain/GarrisonContain.cpp
-    Source/GameLogic/Object/Contain/HealContain.cpp
+    ${ZERO_HOUR_GAMEENGINE_DIR}/Source/GameLogic/Object/Contain/HealContain.cpp
     Source/GameLogic/Object/Contain/MobNexusContain.cpp
     Source/GameLogic/Object/Contain/OpenContain.cpp
     Source/GameLogic/Object/Contain/OverlordContain.cpp
     Source/GameLogic/Object/Contain/ParachuteContain.cpp
-    Source/GameLogic/Object/Contain/RailedTransportContain.cpp
+    ${ZERO_HOUR_GAMEENGINE_DIR}/Source/GameLogic/Object/Contain/RailedTransportContain.cpp
     Source/GameLogic/Object/Contain/TransportContain.cpp
     Source/GameLogic/Object/Contain/TunnelContain.cpp
-    Source/GameLogic/Object/Create/CreateModule.cpp
+    ${ZERO_HOUR_GAMEENGINE_DIR}/Source/GameLogic/Object/Create/CreateModule.cpp
     Source/GameLogic/Object/Create/GrantUpgradeCreate.cpp
-    Source/GameLogic/Object/Create/PreorderCreate.cpp
-    Source/GameLogic/Object/Create/SpecialPowerCreate.cpp
-    Source/GameLogic/Object/Create/SupplyCenterCreate.cpp
-    Source/GameLogic/Object/Create/SupplyWarehouseCreate.cpp
-    Source/GameLogic/Object/Create/VeterancyGainCreate.cpp
-    Source/GameLogic/Object/Damage/BoneFXDamage.cpp
-    Source/GameLogic/Object/Damage/DamageModule.cpp
+    ${ZERO_HOUR_GAMEENGINE_DIR}/Source/GameLogic/Object/Create/PreorderCreate.cpp
+    ${ZERO_HOUR_GAMEENGINE_DIR}/Source/GameLogic/Object/Create/SpecialPowerCreate.cpp
+    ${ZERO_HOUR_GAMEENGINE_DIR}/Source/GameLogic/Object/Create/SupplyCenterCreate.cpp
+    ${ZERO_HOUR_GAMEENGINE_DIR}/Source/GameLogic/Object/Create/SupplyWarehouseCreate.cpp
+    ${ZERO_HOUR_GAMEENGINE_DIR}/Source/GameLogic/Object/Create/VeterancyGainCreate.cpp
+    ${ZERO_HOUR_GAMEENGINE_DIR}/Source/GameLogic/Object/Damage/BoneFXDamage.cpp
+    ${ZERO_HOUR_GAMEENGINE_DIR}/Source/GameLogic/Object/Damage/DamageModule.cpp
     Source/GameLogic/Object/Damage/TransitionDamageFX.cpp
-    Source/GameLogic/Object/Destroy/DestroyModule.cpp
-    Source/GameLogic/Object/Die/CreateCrateDie.cpp
+    ${ZERO_HOUR_GAMEENGINE_DIR}/Source/GameLogic/Object/Destroy/DestroyModule.cpp
+    ${ZERO_HOUR_GAMEENGINE_DIR}/Source/GameLogic/Object/Die/CreateCrateDie.cpp
     Source/GameLogic/Object/Die/CreateObjectDie.cpp
-    Source/GameLogic/Object/Die/CrushDie.cpp
+    ${ZERO_HOUR_GAMEENGINE_DIR}/Source/GameLogic/Object/Die/CrushDie.cpp
     Source/GameLogic/Object/Die/DamDie.cpp
     Source/GameLogic/Object/Die/DestroyDie.cpp
     Source/GameLogic/Object/Die/DieModule.cpp
-    Source/GameLogic/Object/Die/EjectPilotDie.cpp
+    ${ZERO_HOUR_GAMEENGINE_DIR}/Source/GameLogic/Object/Die/EjectPilotDie.cpp
     Source/GameLogic/Object/Die/FXListDie.cpp
-    Source/GameLogic/Object/Die/KeepObjectDie.cpp
-    Source/GameLogic/Object/Die/RebuildHoleExposeDie.cpp
+    ${ZERO_HOUR_GAMEENGINE_DIR}/Source/GameLogic/Object/Die/KeepObjectDie.cpp
+    ${ZERO_HOUR_GAMEENGINE_DIR}/Source/GameLogic/Object/Die/RebuildHoleExposeDie.cpp
     Source/GameLogic/Object/Die/SpecialPowerCompletionDie.cpp
     Source/GameLogic/Object/Die/UpgradeDie.cpp
-    Source/GameLogic/Object/ExperienceTracker.cpp
+    ${ZERO_HOUR_GAMEENGINE_DIR}/Source/GameLogic/Object/ExperienceTracker.cpp
     Source/GameLogic/Object/FiringTracker.cpp
-    Source/GameLogic/Object/GhostObject.cpp
-    Source/GameLogic/Object/Helper/ObjectDefectionHelper.cpp
-    Source/GameLogic/Object/Helper/ObjectHelper.cpp
-    Source/GameLogic/Object/Helper/ObjectRepulsorHelper.cpp
-    Source/GameLogic/Object/Helper/ObjectSMCHelper.cpp
-    Source/GameLogic/Object/Helper/ObjectWeaponStatusHelper.cpp
+    ${ZERO_HOUR_GAMEENGINE_DIR}/Source/GameLogic/Object/GhostObject.cpp
+    ${ZERO_HOUR_GAMEENGINE_DIR}/Source/GameLogic/Object/Helper/ObjectDefectionHelper.cpp
+    ${ZERO_HOUR_GAMEENGINE_DIR}/Source/GameLogic/Object/Helper/ObjectHelper.cpp
+    ${ZERO_HOUR_GAMEENGINE_DIR}/Source/GameLogic/Object/Helper/ObjectRepulsorHelper.cpp
+    ${ZERO_HOUR_GAMEENGINE_DIR}/Source/GameLogic/Object/Helper/ObjectSMCHelper.cpp
+    ${ZERO_HOUR_GAMEENGINE_DIR}/Source/GameLogic/Object/Helper/ObjectWeaponStatusHelper.cpp
     Source/GameLogic/Object/Locomotor.cpp
     Source/GameLogic/Object/Object.cpp
     Source/GameLogic/Object/ObjectCreationList.cpp
-    Source/GameLogic/Object/ObjectTypes.cpp
+    ${ZERO_HOUR_GAMEENGINE_DIR}/Source/GameLogic/Object/ObjectTypes.cpp
     Source/GameLogic/Object/PartitionManager.cpp
-    Source/GameLogic/Object/SimpleObjectIterator.cpp
-    Source/GameLogic/Object/SpecialPower/BaikonurLaunchPower.cpp
-    Source/GameLogic/Object/SpecialPower/CashBountyPower.cpp
-    Source/GameLogic/Object/SpecialPower/CashHackSpecialPower.cpp
-    Source/GameLogic/Object/SpecialPower/CleanupAreaPower.cpp
-    Source/GameLogic/Object/SpecialPower/DefectorSpecialPower.cpp
-    Source/GameLogic/Object/SpecialPower/DemoralizeSpecialPower.cpp
+    ${ZERO_HOUR_GAMEENGINE_DIR}/Source/GameLogic/Object/SimpleObjectIterator.cpp
+    ${ZERO_HOUR_GAMEENGINE_DIR}/Source/GameLogic/Object/SpecialPower/BaikonurLaunchPower.cpp
+    ${ZERO_HOUR_GAMEENGINE_DIR}/Source/GameLogic/Object/SpecialPower/CashBountyPower.cpp
+    ${ZERO_HOUR_GAMEENGINE_DIR}/Source/GameLogic/Object/SpecialPower/CashHackSpecialPower.cpp
+    ${ZERO_HOUR_GAMEENGINE_DIR}/Source/GameLogic/Object/SpecialPower/CleanupAreaPower.cpp
+    ${ZERO_HOUR_GAMEENGINE_DIR}/Source/GameLogic/Object/SpecialPower/DefectorSpecialPower.cpp
+    ${ZERO_HOUR_GAMEENGINE_DIR}/Source/GameLogic/Object/SpecialPower/DemoralizeSpecialPower.cpp
     Source/GameLogic/Object/SpecialPower/OCLSpecialPower.cpp
-    Source/GameLogic/Object/SpecialPower/SpecialAbility.cpp
+    ${ZERO_HOUR_GAMEENGINE_DIR}/Source/GameLogic/Object/SpecialPower/SpecialAbility.cpp
     Source/GameLogic/Object/SpecialPower/SpecialPowerModule.cpp
-    Source/GameLogic/Object/SpecialPower/SpyVisionSpecialPower.cpp
+    ${ZERO_HOUR_GAMEENGINE_DIR}/Source/GameLogic/Object/SpecialPower/SpyVisionSpecialPower.cpp
     Source/GameLogic/Object/Update/AIUpdate.cpp
     Source/GameLogic/Object/Update/AIUpdate/AssaultTransportAIUpdate.cpp
     Source/GameLogic/Object/Update/AIUpdate/ChinookAIUpdate.cpp
@@ -897,65 +901,65 @@ set(GAMEENGINE_SRC
     Source/GameLogic/Object/Update/AIUpdate/HackInternetAIUpdate.cpp
     Source/GameLogic/Object/Update/AIUpdate/JetAIUpdate.cpp
     Source/GameLogic/Object/Update/AIUpdate/MissileAIUpdate.cpp
-    Source/GameLogic/Object/Update/AIUpdate/POWTruckAIUpdate.cpp
-    Source/GameLogic/Object/Update/AIUpdate/RailedTransportAIUpdate.cpp
+    ${ZERO_HOUR_GAMEENGINE_DIR}/Source/GameLogic/Object/Update/AIUpdate/POWTruckAIUpdate.cpp
+    ${ZERO_HOUR_GAMEENGINE_DIR}/Source/GameLogic/Object/Update/AIUpdate/RailedTransportAIUpdate.cpp
     Source/GameLogic/Object/Update/AIUpdate/RailroadGuideAIUpdate.cpp
     Source/GameLogic/Object/Update/AIUpdate/SupplyTruckAIUpdate.cpp
     Source/GameLogic/Object/Update/AIUpdate/TransportAIUpdate.cpp
-    Source/GameLogic/Object/Update/AIUpdate/WanderAIUpdate.cpp
+    ${ZERO_HOUR_GAMEENGINE_DIR}/Source/GameLogic/Object/Update/AIUpdate/WanderAIUpdate.cpp
     Source/GameLogic/Object/Update/AIUpdate/WorkerAIUpdate.cpp
     Source/GameLogic/Object/Update/AssistedTargetingUpdate.cpp
     Source/GameLogic/Object/Update/AutoDepositUpdate.cpp
-    Source/GameLogic/Object/Update/AutoFindHealingUpdate.cpp
+    ${ZERO_HOUR_GAMEENGINE_DIR}/Source/GameLogic/Object/Update/AutoFindHealingUpdate.cpp
     Source/GameLogic/Object/Update/BaseRenerateUpdate.cpp
     Source/GameLogic/Object/Update/BattlePlanUpdate.cpp
     Source/GameLogic/Object/Update/BoneFXUpdate.cpp
-    Source/GameLogic/Object/Update/CheckpointUpdate.cpp
-    Source/GameLogic/Object/Update/CleanupHazardUpdate.cpp
+    ${ZERO_HOUR_GAMEENGINE_DIR}/Source/GameLogic/Object/Update/CheckpointUpdate.cpp
+    ${ZERO_HOUR_GAMEENGINE_DIR}/Source/GameLogic/Object/Update/CleanupHazardUpdate.cpp
     Source/GameLogic/Object/Update/CommandButtonHuntUpdate.cpp
     Source/GameLogic/Object/Update/DelayedWeaponSetUpgradeUpdate.cpp
-    Source/GameLogic/Object/Update/DeletionUpdate.cpp
+    ${ZERO_HOUR_GAMEENGINE_DIR}/Source/GameLogic/Object/Update/DeletionUpdate.cpp
     Source/GameLogic/Object/Update/DemoTrapUpdate.cpp
     Source/GameLogic/Object/Update/DockUpdate/DockUpdate.cpp
-    Source/GameLogic/Object/Update/DockUpdate/PrisonDockUpdate.cpp
+    ${ZERO_HOUR_GAMEENGINE_DIR}/Source/GameLogic/Object/Update/DockUpdate/PrisonDockUpdate.cpp
     Source/GameLogic/Object/Update/DockUpdate/RailedTransportDockUpdate.cpp
-    Source/GameLogic/Object/Update/DockUpdate/RepairDockUpdate.cpp
+    ${ZERO_HOUR_GAMEENGINE_DIR}/Source/GameLogic/Object/Update/DockUpdate/RepairDockUpdate.cpp
     Source/GameLogic/Object/Update/DockUpdate/SupplyCenterDockUpdate.cpp
-    Source/GameLogic/Object/Update/DockUpdate/SupplyWarehouseDockUpdate.cpp
-    Source/GameLogic/Object/Update/DynamicGeometryInfoUpdate.cpp
-    Source/GameLogic/Object/Update/DynamicShroudClearingRangeUpdate.cpp
+    ${ZERO_HOUR_GAMEENGINE_DIR}/Source/GameLogic/Object/Update/DockUpdate/SupplyWarehouseDockUpdate.cpp
+    ${ZERO_HOUR_GAMEENGINE_DIR}/Source/GameLogic/Object/Update/DynamicGeometryInfoUpdate.cpp
+    ${ZERO_HOUR_GAMEENGINE_DIR}/Source/GameLogic/Object/Update/DynamicShroudClearingRangeUpdate.cpp
     Source/GameLogic/Object/Update/EMPUpdate.cpp
-    Source/GameLogic/Object/Update/EnemyNearUpdate.cpp
+    ${ZERO_HOUR_GAMEENGINE_DIR}/Source/GameLogic/Object/Update/EnemyNearUpdate.cpp
     Source/GameLogic/Object/Update/FireOCLAfterWeaponCooldownUpdate.cpp
-    Source/GameLogic/Object/Update/FireSpreadUpdate.cpp
+    ${ZERO_HOUR_GAMEENGINE_DIR}/Source/GameLogic/Object/Update/FireSpreadUpdate.cpp
     Source/GameLogic/Object/Update/FirestormDynamicGeometryInfoUpdate.cpp
     Source/GameLogic/Object/Update/FireWeaponUpdate.cpp
-    Source/GameLogic/Object/Update/FlammableUpdate.cpp
-    Source/GameLogic/Object/Update/FloatUpdate.cpp
-    Source/GameLogic/Object/Update/HeightDieUpdate.cpp
+    ${ZERO_HOUR_GAMEENGINE_DIR}/Source/GameLogic/Object/Update/FlammableUpdate.cpp
+    ${ZERO_HOUR_GAMEENGINE_DIR}/Source/GameLogic/Object/Update/FloatUpdate.cpp
+    ${ZERO_HOUR_GAMEENGINE_DIR}/Source/GameLogic/Object/Update/HeightDieUpdate.cpp
     Source/GameLogic/Object/Update/HelicopterSlowDeathUpdate.cpp
-    Source/GameLogic/Object/Update/HijackerUpdate.cpp
+    ${ZERO_HOUR_GAMEENGINE_DIR}/Source/GameLogic/Object/Update/HijackerUpdate.cpp
     Source/GameLogic/Object/Update/HordeUpdate.cpp
     Source/GameLogic/Object/Update/LaserUpdate.cpp
-    Source/GameLogic/Object/Update/LifetimeUpdate.cpp
+    ${ZERO_HOUR_GAMEENGINE_DIR}/Source/GameLogic/Object/Update/LifetimeUpdate.cpp
     Source/GameLogic/Object/Update/MissileLauncherBuildingUpdate.cpp
-    Source/GameLogic/Object/Update/MobMemberSlavedUpdate.cpp
-    Source/GameLogic/Object/Update/NeutronMissileSlowDeathUpdate.cpp
+    ${ZERO_HOUR_GAMEENGINE_DIR}/Source/GameLogic/Object/Update/MobMemberSlavedUpdate.cpp
+    ${ZERO_HOUR_GAMEENGINE_DIR}/Source/GameLogic/Object/Update/NeutronMissileSlowDeathUpdate.cpp
     Source/GameLogic/Object/Update/NeutronMissileUpdate.cpp
     Source/GameLogic/Object/Update/OCLUpdate.cpp
     Source/GameLogic/Object/Update/ParticleUplinkCannonUpdate.cpp
     Source/GameLogic/Object/Update/PhysicsUpdate.cpp
-    Source/GameLogic/Object/Update/PilotFindVehicleUpdate.cpp
+    ${ZERO_HOUR_GAMEENGINE_DIR}/Source/GameLogic/Object/Update/PilotFindVehicleUpdate.cpp
     Source/GameLogic/Object/Update/PointDefenseLaserUpdate.cpp
-    Source/GameLogic/Object/Update/PowerPlantUpdate.cpp
+    ${ZERO_HOUR_GAMEENGINE_DIR}/Source/GameLogic/Object/Update/PowerPlantUpdate.cpp
     Source/GameLogic/Object/Update/ProductionExitUpdate/DefaultProductionExitUpdate.cpp
     Source/GameLogic/Object/Update/ProductionExitUpdate/QueueProductionExitUpdate.cpp
-    Source/GameLogic/Object/Update/ProductionExitUpdate/SpawnPointProductionExitUpdate.cpp
+    ${ZERO_HOUR_GAMEENGINE_DIR}/Source/GameLogic/Object/Update/ProductionExitUpdate/SpawnPointProductionExitUpdate.cpp
     Source/GameLogic/Object/Update/ProductionExitUpdate/SupplyCenterProductionExitUpdate.cpp
     Source/GameLogic/Object/Update/ProductionUpdate.cpp
     Source/GameLogic/Object/Update/ProjectileStreamUpdate.cpp
-    Source/GameLogic/Object/Update/ProneUpdate.cpp
-    Source/GameLogic/Object/Update/RadarUpdate.cpp
+    ${ZERO_HOUR_GAMEENGINE_DIR}/Source/GameLogic/Object/Update/ProneUpdate.cpp
+    ${ZERO_HOUR_GAMEENGINE_DIR}/Source/GameLogic/Object/Update/RadarUpdate.cpp
     Source/GameLogic/Object/Update/RadiusDecalUpdate.cpp
     Source/GameLogic/Object/Update/SlavedUpdate.cpp
     Source/GameLogic/Object/Update/SpecialAbilityUpdate.cpp
@@ -965,28 +969,28 @@ set(GAMEENGINE_SRC
     Source/GameLogic/Object/Update/StickyBombUpdate.cpp
     Source/GameLogic/Object/Update/StructureCollapseUpdate.cpp
     Source/GameLogic/Object/Update/StructureToppleUpdate.cpp
-    Source/GameLogic/Object/Update/TensileFormationUpdate.cpp
-    Source/GameLogic/Object/Update/ToppleUpdate.cpp
+    ${ZERO_HOUR_GAMEENGINE_DIR}/Source/GameLogic/Object/Update/TensileFormationUpdate.cpp
+    ${ZERO_HOUR_GAMEENGINE_DIR}/Source/GameLogic/Object/Update/ToppleUpdate.cpp
     Source/GameLogic/Object/Update/UpdateModule.cpp
     Source/GameLogic/Object/Update/WaveGuideUpdate.cpp
-    Source/GameLogic/Object/Upgrade/ActiveShroudUpgrade.cpp
+    ${ZERO_HOUR_GAMEENGINE_DIR}/Source/GameLogic/Object/Upgrade/ActiveShroudUpgrade.cpp
     Source/GameLogic/Object/Upgrade/ArmorUpgrade.cpp
     Source/GameLogic/Object/Upgrade/CommandSetUpgrade.cpp
-    Source/GameLogic/Object/Upgrade/CostModifierUpgrade.cpp
+    ${ZERO_HOUR_GAMEENGINE_DIR}/Source/GameLogic/Object/Upgrade/CostModifierUpgrade.cpp
     Source/GameLogic/Object/Upgrade/DelayedUpgrade.cpp
-    Source/GameLogic/Object/Upgrade/ExperienceScalarUpgrade.cpp
-    Source/GameLogic/Object/Upgrade/LocomotorSetUpgrade.cpp
-    Source/GameLogic/Object/Upgrade/MaxHealthUpgrade.cpp
-    Source/GameLogic/Object/Upgrade/ObjectCreationUpgrade.cpp
-    Source/GameLogic/Object/Upgrade/PowerPlantUpgrade.cpp
-    Source/GameLogic/Object/Upgrade/RadarUpgrade.cpp
-    Source/GameLogic/Object/Upgrade/StatusBitsUpgrade.cpp
+    ${ZERO_HOUR_GAMEENGINE_DIR}/Source/GameLogic/Object/Upgrade/ExperienceScalarUpgrade.cpp
+    ${ZERO_HOUR_GAMEENGINE_DIR}/Source/GameLogic/Object/Upgrade/LocomotorSetUpgrade.cpp
+    ${ZERO_HOUR_GAMEENGINE_DIR}/Source/GameLogic/Object/Upgrade/MaxHealthUpgrade.cpp
+    ${ZERO_HOUR_GAMEENGINE_DIR}/Source/GameLogic/Object/Upgrade/ObjectCreationUpgrade.cpp
+    ${ZERO_HOUR_GAMEENGINE_DIR}/Source/GameLogic/Object/Upgrade/PowerPlantUpgrade.cpp
+    ${ZERO_HOUR_GAMEENGINE_DIR}/Source/GameLogic/Object/Upgrade/RadarUpgrade.cpp
+    ${ZERO_HOUR_GAMEENGINE_DIR}/Source/GameLogic/Object/Upgrade/StatusBitsUpgrade.cpp
     Source/GameLogic/Object/Upgrade/StealthUpgrade.cpp
-    Source/GameLogic/Object/Upgrade/SubObjectsUpgrade.cpp
-    Source/GameLogic/Object/Upgrade/UnpauseSpecialPowerUpgrade.cpp
+    ${ZERO_HOUR_GAMEENGINE_DIR}/Source/GameLogic/Object/Upgrade/SubObjectsUpgrade.cpp
+    ${ZERO_HOUR_GAMEENGINE_DIR}/Source/GameLogic/Object/Upgrade/UnpauseSpecialPowerUpgrade.cpp
     Source/GameLogic/Object/Upgrade/UpgradeModule.cpp
-    Source/GameLogic/Object/Upgrade/WeaponBonusUpgrade.cpp
-    Source/GameLogic/Object/Upgrade/WeaponSetUpgrade.cpp
+    ${ZERO_HOUR_GAMEENGINE_DIR}/Source/GameLogic/Object/Upgrade/WeaponBonusUpgrade.cpp
+    ${ZERO_HOUR_GAMEENGINE_DIR}/Source/GameLogic/Object/Upgrade/WeaponSetUpgrade.cpp
     Source/GameLogic/Object/Weapon.cpp
     Source/GameLogic/Object/WeaponSet.cpp
     Source/GameLogic/ScriptEngine/ScriptActions.cpp
