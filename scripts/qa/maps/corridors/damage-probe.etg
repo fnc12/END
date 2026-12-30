@@ -1,0 +1,27 @@
+category "Probe"
+
+variable integer Dozers = 0
+
+trigger "Probe: Burton's damage bonus" category "Probe" {
+  // Test data for scripts/qa/maps/run-corridors-map-tests-macos.sh, added after the map's triggers in its test copy:
+  // Burton (made by the map's "Burton enters" before) deals 50% more damage from the start; an American dozer of
+  // start 2's player (an enemy that does not shoot back, 250 health) comes next to him at 4 s.
+  events {
+    map.init()
+  }
+  actions {
+    object.set_damage_bonus(Hero, 50)
+  }
+}
+
+trigger "Probe: a dozer for Burton" category "Probe" {
+  events {
+    time.every(4)
+  }
+  actions {
+    if Dozers < 1 {
+      set Dozers = Dozers + 1
+      object.create(object_type("AmericaVehicleDozer"), start_player(2), waypoint("HeroSpawn1"))
+    }
+  }
+}

@@ -2197,4 +2197,57 @@ trigger "Go on" {
             CHECK(runningSet.variable("Finished") == 0);
         }
     }
+    SECTION("player.did_gain_level runs its triggers with the player: they read its level and set its hero's health "
+            "and damage") {
+        RunningSet runningSet(R"(etg 2
+
+variable object Hero = no_object()
+variable integer Gained = 0
+
+trigger "Hero grows" {
+  events {
+    player.did_gain_level()
+  }
+  conditions {
+    event.player() == player(1)
+  }
+  actions {
+    set Gained = Gained + 1
+    object.set_max_health(Hero, 200 + 50 * (player.level(event.player()) - 1))
+    object.set_damage_bonus(Hero, 10 * (player.level(event.player()) - 1))
+  }
+}
+)");
+        runningSet.engineFunctionsMock.playerLevels = {{101, 4}};
+        runningSet.engineFunctionsMock.calls.clear();
+        const FunctionId level = *builtInFunctionTable().findFunction("player.level");
+        const FunctionId setMaxHealth = *builtInFunctionTable().findFunction("object.set_max_health");
+        const FunctionId setDamageBonus = *builtInFunctionTable().findFunction("object.set_damage_bonus");
+        EventResponses responses;
+        SECTION("the hero's player") {
+            responses.player = 101;
+            CHECK(runningSet.raise("player.did_gain_level", responses).triggerFailures.empty());
+            const std::vector<EngineFunctionsMock::Call> expectedCalls{EngineFunctionsMock::CallCall{level, {101}},
+                                                                       EngineFunctionsMock::CallCall{setMaxHealth,
+                                                                                                     {0, 350}},
+                                                                       EngineFunctionsMock::CallCall{level, {101}},
+                                                                       EngineFunctionsMock::CallCall{setDamageBonus,
+                                                                                                     {0, 30}}};
+            CHECK(runningSet.engineFunctionsMock.calls == expectedCalls);
+            CHECK(runningSet.variable("Gained") == 1);
+        }
+        SECTION("another player") {
+            responses.player = 102;
+            CHECK(runningSet.raise("player.did_gain_level", responses).triggerFailures.empty());
+            CHECK(runningSet.engineFunctionsMock.calls.empty());
+            CHECK(runningSet.variable("Gained") == 0);
+        }
+        SECTION("a health out of its range stops the trigger before the call") {
+            runningSet.engineFunctionsMock.playerLevels = {{101, -10}};
+            responses.player = 101;
+            CHECK_FALSE(runningSet.raise("player.did_gain_level", responses).triggerFailures.empty());
+            const std::vector<EngineFunctionsMock::Call> expectedCalls{EngineFunctionsMock::CallCall{level, {101}}};
+            CHECK(runningSet.engineFunctionsMock.calls == expectedCalls);
+        }
+    }
 }
