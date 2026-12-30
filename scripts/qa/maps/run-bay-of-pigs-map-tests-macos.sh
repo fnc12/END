@@ -52,6 +52,12 @@
 #      the creek's end (2005,2815) and stayed there for good (its attack path search had no room for the way round,
 #      and the fallback went to the water nearest the tank); the soldier stood on the shore (a ground unit's
 #      hierarchical path always failed, its cell by cell search ran out of cells, findClosestPath took the shore).
+#    - BayOfPigsUnmannedShip (a test copy, check_map.py scripts unmanned-ship; the owner's playtest of 30/12/2026, his
+#      save 00000053.sav): an unmanned gunboat (as after Jarmen Kell's shot: the neutral player's) off the shore where he
+#      saw it; one rebel ordered into it, a team of two to capture the nearest unowned unit (the script action of the
+#      computer's team "Alert Capture Neutrals"): none runs on the spot 5 s; a rebel still takes over a Humvee made
+#      unmanned on land. Before: the three walked to the shore nearest the gunboat (1760,2680) and ran on the spot there
+#      for good (an infantryman may take over any unmanned vehicle, ActionManager::canEnterObject, also one afloat).
 #    - BayOfPigsSix (five computer players and the idle local player, AI_FRAMES frames; the local player may be beaten by
 #      then): the game runs without a crash,
 #      the computers capture shipyards and build ships (../shipyard/ai_additions.py, as on Hormuz).
@@ -124,7 +130,7 @@ ferry() {  # run, extra arguments...
 # (build_bay_of_pigs_map.py --copy: the copies are the files a session of their own makes, one map build instead of
 # eight), each copy into a Maps folder of its own (test_copy below puts it under its run's name).
 COPIES=()
-for kind in sail sail-direct capture ally-capture coast-sail ship-hunt shore-attack; do
+for kind in sail sail-direct capture ally-capture coast-sail ship-hunt shore-attack unmanned-ship; do
     python3 -I "${HERE}/check_map.py" scripts "${kind}" "${PROFILE}/${kind}-test.json"
     COPIES+=(--copy "${PROFILE}/${kind}-maps" "${PROFILE}/${kind}-test.json")
 done
@@ -242,6 +248,14 @@ PLAY_MAP="${USER_MAPS}/BayOfPigsShoreAttack/BayOfPigsShoreAttack.endmap" play Ba
     -testMapStart 6 -testMapFaction FactionAmerica -testMapAIStart 3 -testMapAIDifficulty easy \
     -testMapTrackObjects 30 -testMapListObjects "EndShipGunboat;AmericaInfantryMissileDefender"
 checks shore-attack BayOfPigsShoreAttack
+
+# The owner's playtest of 30/12/2026 (his save 00000053.sav): the computer's Toxin Rebel ran on the spot on the shore next
+# to a gunboat whose crew Jarmen Kell had shot.
+test_copy unmanned-ship BayOfPigsUnmannedShip
+PLAY_MAP="${USER_MAPS}/BayOfPigsUnmannedShip/BayOfPigsUnmannedShip.endmap" play BayOfPigsUnmannedShip 1800 1 \
+    -testMapFaction FactionAmerica -testMapAIDifficulty easy -testMapTrackObjects 15 \
+    -testMapListObjects "EndShipGunboat;GLAInfantryRebel;AmericaVehicleHumvee"
+checks unmanned-ship BayOfPigsUnmannedShip
 
 LOCAL_MAY_LOSE=1 play BayOfPigsSix "${AI_FRAMES}" 5 -testMapFaction FactionAmerica \
     -testMapListObjects "EndTechShipyard;EndShipTransport;EndShipGunboat;EndShipTank;EndShipBattleship"
