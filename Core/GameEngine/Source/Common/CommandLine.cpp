@@ -979,6 +979,19 @@ void parseFrameHitchLog(CommandLineArguments& arguments) {
     TheFrameHitchLog.setCommandLineThreshold(50);
 }
 
+// The old TV's switch-off when the game closes (GameClient/CrtPowerOffOptions.h): -noCrtPowerOff closes at once,
+// -crtPowerOffMilliseconds <ms> plays it that long.
+void parseNoCrtPowerOff(CommandLineArguments& arguments) {
+    TheWritableGlobalData->crtPowerOffOptions.enabled = false;
+}
+
+void parseCrtPowerOffMilliseconds(CommandLineArguments& arguments) {
+    if (const std::optional<Int> milliseconds = arguments.nextInteger();
+        milliseconds.has_value() && *milliseconds > 0) {
+        TheWritableGlobalData->crtPowerOffOptions.durationMilliseconds = *milliseconds;
+    }
+}
+
 // -lanNamesCheck: 8 long Cyrillic names through the game options (Common/LanNamesCheck.h).
 // -listMaps: print the map dialog's lists and exit (Common/MapListReport.h). Headless
 // and a second instance: it may run while the player's game runs and leaves it alone.
@@ -1114,6 +1127,8 @@ static const std::array<CommandLineFlag, 1> flagsForModInit = {{
 // std::array instead of a C array (std::to_array counts the entries).
 static const auto flagsForEngineInit = std::to_array<CommandLineFlag>({
     {"-nologo", parseNoLogo},  // TheSuperHackers @tweak Is now available in Release builds.
+    {"-noCrtPowerOff", parseNoCrtPowerOff},
+    {"-crtPowerOffMilliseconds", parseCrtPowerOffMilliseconds},
     {"-noshellmap", parseNoShellMap},
     {"-noShellAnim", parseNoWindowAnimation},  // TheSuperHackers @tweak Is now available in Release builds.
     {"-xres", parseXRes},
@@ -1381,7 +1396,7 @@ void CommandLine::parseCommandLineForEngineInit() {
     // Headless runs and test harnesses are silent. GameData.ini (AudioOn = Yes)
     // has just undone what parseHeadless set, so it is applied again here. GENERALSX_NO_AUDIO=1 does what -noaudio
     // does for games started by a tool that sets no arguments of its own (the END Editor's UI checks press Play).
-    const char* noAudioVariable = getenv("GENERALSX_NO_AUDIO");
+    const char* noAudioVariable = std::getenv("GENERALSX_NO_AUDIO");
     const bool noAudioRequested = noAudioVariable != nullptr && std::string_view(noAudioVariable) == "1";
     if (TheGlobalData->m_headless || noAudioRequested) {
         turnAudioOff();

@@ -37,6 +37,7 @@
 #include "Common/SubsystemInterface.h"
 #include "Common/TestMapSettings.h"
 #include "GameClient/Color.h"
+#include "GameClient/CrtPowerOffOptions.h"
 #include "Common/STLTypedefs.h"
 #include "Common/Money.h"
 
@@ -582,7 +583,7 @@ class GlobalData : public SubsystemInterface {
     // network timing values.
     UnsignedInt m_networkFPSHistoryLength;  ///< The number of fps history entries
     UnsignedInt m_networkLatencyHistoryLength;  ///< The number of ping history entries.
-    UnsignedInt m_networkRunAheadMetricsTime;  ///< The number of miliseconds between run ahead metrics things
+    UnsignedInt m_networkRunAheadMetricsTime;  ///< The number of milliseconds between run ahead metrics things
     UnsignedInt m_networkCushionHistoryLength;  ///< The number of cushion values to keep.
     UnsignedInt
         m_networkRunAheadSlack;  ///< The amount of slack in the run ahead value.  This is the percentage of the calculated run ahead that is added.
@@ -671,6 +672,9 @@ class GlobalData : public SubsystemInterface {
     AsciiString m_assetPath;
     // Force loose files on disk to override mod archives (#397)
     Bool m_looseFilesWin;
+
+    // The old TV's switch-off when the game closes (GameClient/CrtPowerOffOptions.h).
+    CrtPowerOffOptions crtPowerOffOptions;
 
     // the trailing '\' is included!
     AsciiString getPath_UserData() const;

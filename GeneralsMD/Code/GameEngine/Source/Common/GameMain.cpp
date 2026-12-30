@@ -37,6 +37,7 @@
 #include "Common/MapListReport.h"
 #include "Common/LanTest.h"
 #include "Common/TestMap.h"
+#include "GameClient/Display.h"
 
 /**
  * This is the entry point for the game system.
@@ -81,9 +82,13 @@ Int GameMain() {
                TheGlobalData->m_headless && testMap != nullptr && testMap->isRequested()) {
         exitCode = testMap->runHeadless();
     } else {
-        // Style: a comment that says what runs.
         // The game itself, until the player quits.
         TheGameEngine->execute();
+        // The old TV's switch-off over the last frame before the window closes, whatever way the player quit:
+        // the main menu's Exit, the quit menu, Alt+F4, the window's close button, Cmd+Q (Display::playCrtPowerOff).
+        if (Display* display = TheDisplay) {
+            display->playCrtPowerOff();
+        }
     }
 
     // The frame hitch log's summary of the run (Common/FrameHitchLog.h).

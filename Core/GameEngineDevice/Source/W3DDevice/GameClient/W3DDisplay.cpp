@@ -39,13 +39,18 @@ static void drawFramerateBar();
 #include <functional>
 #include <stdlib.h>
 #include <windows.h>
-// GeneralsX @bugfix BenderAI 13/02/2026 - io.h is Windows-specific, use unistd.h on Linux
+// - io.h is Windows-specific, use unistd.h on Linux
 #ifdef _WIN32
 #include <io.h>
 #else
 #include <unistd.h>  // access() for file existence checks
 #include <SDL3/SDL.h>  // For SDL_ShowWindow() on Linux
 #endif
+#include <chrono>
+#include <format>
+#include <iostream>
+#include <string_view>
+#include <thread>
 #include <time.h>
 #include <vector>
 
@@ -53,6 +58,7 @@ static void drawFramerateBar();
 #include "Common/DefaultResolutionChoice.h"
 #include "Common/DisplayModeFilter.h"
 #include "Common/FramePacer.h"
+#include "Common/GameEngine.h"
 #include "Common/ThingFactory.h"
 #include "Common/GlobalData.h"
 #include "Common/PerfTimer.h"
@@ -66,6 +72,7 @@ static void drawFramerateBar();
 #include "GameLogic/AIPathfind.h"
 #include "GameLogic/Module/PhysicsUpdate.h"
 
+#include "GameClient/CrtPowerOffCurve.h"
 #include "GameClient/Drawable.h"
 #include "GameClient/GameText.h"
 #include "GameClient/GraphDraw.h"
@@ -403,7 +410,7 @@ W3DAssetManager* W3DDisplay::m_assetManager = nullptr;
 //=============================================================================
 // note, can't use the ones from PerfTimer.h 'cuz they are currently
 // only valid when "-vtune" is used... (srj)
-// GeneralsX @build BenderAI 13/02/2026 Add platform-specific performance counter wrappers
+// Add platform-specific performance counter wrappers
 inline Int64 getPerformanceCounter() {
     Int64 tmp;
 #ifdef _WIN32
@@ -511,8 +518,10 @@ W3DDisplay::~W3DDisplay() {
         m_2DRender = nullptr;
     }
 
-    // END @feature fnc12 07/12/2026 The ModelCameo textures, before WW3D shuts down.
+    // The ModelCameo textures, before WW3D shuts down.
     m_modelCameoTextures.releaseAll();
+    // The switch-off's textures, before WW3D shuts down.
+    this->crtPowerOffEffect.release();
 
     //
     // delete all our views now since they are W3D views and we need to
@@ -584,7 +593,7 @@ static bool SDL3_GetWindowSizeInPixels(int& outW, int& outH, float& outDensity) 
     return true;
 }
 
-// GeneralsX @bugfix GitHub Copilot 28/04/2026 Ensure SDL3 fullscreen transition actually lands in native fullscreen and foreground.
+// Ensure SDL3 fullscreen transition actually lands in native fullscreen and foreground.
 static void SDL3_EnsureNativeFullscreen(SDL_Window* window) {
     if (!window) {
         return;
@@ -604,7 +613,7 @@ static void SDL3_EnsureNativeFullscreen(SDL_Window* window) {
     SDL_RaiseWindow(window);
 }
 
-// GeneralsX @bugfix Claude 11/08/2026 Re-center the window after a resolution change. SDL keeps the
+// Re-center the window after a resolution change. SDL keeps the
 // window's top-left anchor across SDL_SetWindowSize(), so growing from the 1024x768 bootstrap size to
 // the configured resolution expanded the window down and to the right, pushing it partly off-screen.
 // Center on the window's current display, clamped to the usable bounds so it stays clear of the macOS
@@ -641,7 +650,7 @@ static void SDL3_CenterWindowOnCurrentDisplay(SDL_Window* window, Int width, Int
     }
 }
 
-// GeneralsX @bugfix GitHub Copilot 27/04/2026 Apply SDL3 window sizing/fullscreen only after the final render resolution is known.
+// Apply SDL3 window sizing/fullscreen only after the final render resolution is known.
 static void SDL3_ApplyWindowModeForRenderConfig(Bool windowed, Int renderWidth, Int renderHeight) {
     extern SDL_Window* TheSDL3Window;
     if (!TheSDL3Window) {
@@ -655,7 +664,7 @@ static void SDL3_ApplyWindowModeForRenderConfig(Bool windowed, Int renderWidth, 
     return;
 #endif
 
-    // END @bugfix fnc12 11/12/2026 A fullscreen game that changes its resolution stays a desktop-sized fullscreen
+    // A fullscreen game that changes its resolution stays a desktop-sized fullscreen
     // window: the game draws pillarboxed into an image of the new size, and the back buffer keeps the window's size. Leaving
     // fullscreen and entering it again (macOS animates both, Spaces) only blanked the screen and resized the back buffer
     // twice under the menu.
@@ -671,7 +680,7 @@ static void SDL3_ApplyWindowModeForRenderConfig(Bool windowed, Int renderWidth, 
         SDL_DisplayID displayId = SDL_GetDisplayForWindow(TheSDL3Window);
         const SDL_DisplayMode* mode = SDL_GetCurrentDisplayMode(displayId);
         if (mode) {
-            // GeneralsX @bugfix MrMeeseeks 02/07/2026 Pass nullptr to request Desktop Fullscreen (Spaces) instead of Exclusive mode.
+            // Pass nullptr to request Desktop Fullscreen (Spaces) instead of Exclusive mode.
             if (!SDL_SetWindowFullscreenMode(TheSDL3Window, nullptr)) {
                 fprintf(stderr, "WARNING: SDL_SetWindowFullscreenMode(nullptr) failed: %s\n", SDL_GetError());
             }
@@ -679,7 +688,7 @@ static void SDL3_ApplyWindowModeForRenderConfig(Bool windowed, Int renderWidth, 
             fprintf(stderr, "WARNING: SDL_GetCurrentDisplayMode failed for fullscreen transition\n");
         }
     } else {
-        // GeneralsX @bugfix Claude 11/08/2026 Convert the render resolution to logical points before
+        // Convert the render resolution to logical points before
         // sizing the window. renderWidth/Height are PHYSICAL pixels — buildFilteredResolutions() clamps
         // against SDL3_GetNativeDisplaySize(), which returns mode->w * pixel_density — but
         // SDL_SetWindowSize() takes LOGICAL points. On a 2x Retina display that made the window twice as
@@ -727,7 +736,7 @@ static void SDL3_ApplyWindowModeForRenderConfig(Bool windowed, Int renderWidth, 
 }
 #endif
 
-// END @bugfix fnc12 11/12/2026 The Options menu's resolutions, built once (Common/DisplayModeFilter.h): on Windows
+// The Options menu's resolutions, built once (Common/DisplayModeFilter.h): on Windows
 // only modes the monitor has; the SDL builds draw pillarboxed onto a back buffer of the window's size and clamp the
 // shape into 4:3..16:9 as before. TheSuperHackers' rule stays: no 4:3-only filter, at least 800 wide, 24 bits.
 static std::vector<DisplayMode> s_displayModes;
@@ -769,7 +778,7 @@ void W3DDisplay::getDisplayModeDescription(Int modeIndex, Int* xres, Int* yres, 
     }
 }
 
-// END @bugfix fnc12 10/12/2026 The desktop's resolution in pixels (the primary monitor's on Windows, the
+// The desktop's resolution in pixels (the primary monitor's on Windows, the
 // window's display under SDL), or 0x0 when it is not known.
 static DisplayResolution currentDesktopResolution() {
 #ifdef SAGE_USE_SDL3
@@ -789,11 +798,11 @@ static DisplayResolution currentDesktopResolution() {
     return DisplayResolution{};
 }
 
-// END @bugfix fnc12 10/12/2026 A fullscreen game whose player chose no resolution (no Resolution in Options.ini,
+// A fullscreen game whose player chose no resolution (no Resolution in Options.ini,
 // no -xres/-yres: a fresh install) takes the desktop's instead of GameData.ini's 800x600, which showed 4:3 with black
 // bars on a wide monitor (Common/DefaultResolutionChoice.h). A windowed game keeps its size: a desktop-sized window
 // would not fit under its title bar.
-// END @bugfix fnc12 11/12/2026 So does an Options.ini resolution the device does not list.
+// So does an Options.ini resolution the device does not list.
 static void chooseDesktopResolution(W3DDisplay& w3dDisplay) {
     if (TheGlobalData->m_windowed) {
         return;
@@ -849,7 +858,7 @@ void W3DDisplay::setGamma(Real gamma, Real bright, Real contrast, Bool calibrate
 
 /** Set resolution of display */
 //=============================================================================
-// END @bugfix fnc12 11/12/2026 A change that the device takes but cannot show (its reset fails, or the first frame
+// A change that the device takes but cannot show (its reset fails, or the first frame
 // in the new mode is refused) goes back to the old mode at once, instead of leaving the screen black with the menu
 // music playing; the menu then shows no "keep this resolution?" dialog, as for any refused mode.
 Bool W3DDisplay::setDisplayMode(UnsignedInt xres, UnsignedInt yres, UnsignedInt bitdepth, Bool windowed) {
@@ -888,7 +897,7 @@ Bool W3DDisplay::setDisplayMode(UnsignedInt xres, UnsignedInt yres, UnsignedInt 
     return FALSE;  //did not change to a new mode.
 }
 
-// END @bugfix fnc12 11/12/2026 The device's presents since the start (Display::getPresentedFrameCount).
+// The device's presents since the start (Display::getPresentedFrameCount).
 UnsignedInt W3DDisplay::getPresentedFrameCount() const {
     return static_cast<UnsignedInt>(DX8Wrapper::Get_Presented_Frame_Count());
 }
@@ -1025,7 +1034,7 @@ void W3DDisplay::init3DScene() {}
 //=============================================================================
 void W3DDisplay::init2DScene() {}
 
-// END @feature fnc12 08/12/2026 Chooses the width of the terrain atlases once the render device is made
+// Chooses the width of the terrain atlases once the render device is made
 // (Common/TerrainTextureSize.h): the GPU's largest texture, the texture memory it says is free, the kind of
 // process, and Options.ini TerrainTextureMaxSize. Render only: the game logic does not depend on it (TerrainTex.h).
 static void chooseTerrainTextureWidth() {
@@ -1147,7 +1156,7 @@ void W3DDisplay::init() {
         DX8Wrapper::Set_Display_Size_Provider(SDL3_GetNativeDisplaySize, SDL3_GetWindowSizeInPixels);
 #endif
 
-        // GeneralsX @bugfix felipebraz 16/02/2026 Add detailed WW3D init logging
+        // Add detailed WW3D init logging
         fprintf(stderr, "DEBUG: About to call WW3D::Init() with ApplicationHWnd=%p\n", ApplicationHWnd);
         WW3DErrorType ww3d_result = WW3D::Init(ApplicationHWnd);
 
@@ -1166,7 +1175,7 @@ void W3DDisplay::init() {
             throw ERROR_INVALID_D3D;  //failed to initialize.  User probably doesn't have DX 8.1
         }
 
-// GeneralsX @bugfix felipebraz 16/02/2026 Show window after DirectX8/DXVK initialized
+// Show window after DirectX8/DXVK initialized
 #ifndef _WIN32
         extern SDL_Window* TheSDL3Window;
         if (TheSDL3Window) {
@@ -1195,7 +1204,7 @@ void W3DDisplay::init() {
         do {
             switch (attempt) {
                 case 0: {
-                    // END @bugfix fnc12 10/12/2026 No resolution chosen: the desktop's.
+                    // No resolution chosen: the desktop's.
                     chooseDesktopResolution(*this);
                     // set our default width and height and bit depth
                     setWidth(TheGlobalData->m_xResolution);
@@ -1259,7 +1268,7 @@ void W3DDisplay::init() {
             DEBUG_CRASH(("Unable to set render device"));
             return;
         }
-        // GeneralsX @bugfix Jaredl-Dev 28/08/2026 Import display-based texture depth and normalize it for WW3D.
+        // Import display-based texture depth and normalize it for WW3D.
         // Upstream PR: https://github.com/TheSuperHackers/GeneralsGameCode/pull/3181
         WW3D::Set_Texture_Bitdepth(getBitDepth() == 16 ? 16 : 32);
         chooseTerrainTextureWidth();
@@ -2264,7 +2273,7 @@ void W3DDisplay::step() {
 void W3DDisplay::draw() {
     //USE_PERF_TIMER(W3DDisplay_draw)
 
-    // GeneralsX @feature xxorza 15/04/2026 Process deferred window resize for pillarbox
+    // Process deferred window resize for pillarbox
     DX8Wrapper::Pillarbox_Process_Resize();
 
     extern HWND ApplicationHWnd;
@@ -2403,7 +2412,7 @@ AGAIN:
 
             TheParticleSystemManager->DRAW();
 
-            // GeneralsX @feature fbraz3 08/10/2026 Update water render target for all water types (Reforged pattern)
+            // Update water render target for all water types (Reforged pattern)
             if (TheWaterRenderObj) {
                 TheWaterRenderObj->updateRenderTargetTextures(
                     primaryW3DView->get3DCamera());  //do a render into each texture
@@ -2456,7 +2465,7 @@ AGAIN:
                                                                     ShaderClass::_PresetOpaqueShader);
                 }
 
-                // GeneralsX @feature fbraz3 08/10/2026 Redirect 3D world rendering to post-processing pipeline
+                // Redirect 3D world rendering to post-processing pipeline
                 if (TheW3DPostProcess) {
                     TheW3DPostProcess->beginScene();
                 }
@@ -2464,12 +2473,12 @@ AGAIN:
                 // draw all views of the world
                 drawViews();
 
-                // GeneralsX @feature fbraz3 08/10/2026 Apply bloom, HDR tone curve, and FXAA before UI drawing
+                // Apply bloom, HDR tone curve, and FXAA before UI drawing
                 if (TheW3DPostProcess) {
                     TheW3DPostProcess->endSceneAndApply();
                 }
 
-                // GeneralsX @feature ClaudeCode 22/11/2026 Menus are laid out in the centred UI layout rect on displays wider
+                // Menus are laid out in the centred UI layout rect on displays wider
                 // than 16:9. Cover the shell map on both sides of that rect so the menu sits between black bars.
                 if (TheGameLogic && TheGameLogic->isInShellGame()) {
                     const Int uiOriginX = getUILayoutOriginX();
@@ -2560,6 +2569,12 @@ AGAIN:
                     m_profilerFrameCapture->Capture(getWidth(), getHeight());
                 }
 #endif
+                // The last frame of a game that is closing: the picture the old TV's switch-off starts from
+                // (playCrtPowerOff).
+                if (TheGameEngine != nullptr && TheGameEngine->getQuitting() &&
+                    TheGlobalData->crtPowerOffOptions.enabled) {
+                    this->crtPowerOffEffect.captureRenderTarget();
+                }
                 // render is all done!
                 WW3D::End_Render();
             } else {
@@ -2584,7 +2599,88 @@ AGAIN:
 #endif
 }
 
-constexpr Real LETTER_BOX_FADE_TIME = 1000.0f;  ///< 1000 ms. END @refactor fnc12 08/12/2026 A constant, not a macro.
+void W3DDisplay::playCrtPowerOff() {
+    if (TheGlobalData->m_headless) {
+        return;
+    }
+    // A line for the checks (scripts/qa/menus/run-crt-power-off-checks-macos.sh): played or why not.
+    std::string_view skipReason;
+    if (!TheGlobalData->crtPowerOffOptions.enabled) {
+        skipReason = "off";
+    } else if (TheGameEngine == nullptr || DX8Wrapper::_Get_D3D_Device8() == nullptr) {
+        skipReason = "device";
+    } else if (!this->isWindowShown()) {
+        skipReason = "window";
+    }
+    if (!skipReason.empty()) {
+        std::cerr << std::format("CRT_POWER_OFF played=no reason={}\n", skipReason);
+        this->crtPowerOffEffect.release();
+        return;
+    }
+    if (!this->crtPowerOffEffect.hasCapturedFrame()) {
+        // The quit came after the last frame was drawn (a window close between frames): that frame once more, now
+        // with the game quitting, so draw() copies it.
+        this->draw();
+    }
+    const CrtPowerOffCurve crtPowerOffCurve(static_cast<float>(TheGlobalData->crtPowerOffOptions.durationMilliseconds) /
+                                            1000.0f);
+    // At most this many frames a second: the switch-off is short, the loop need not spin faster than a display.
+    constexpr std::chrono::microseconds frameInterval(1000000 / 120);
+    const std::chrono::steady_clock::time_point startTime = std::chrono::steady_clock::now();
+    std::chrono::steady_clock::time_point nextFrameTime = startTime;
+    const bool capturedFrame = this->crtPowerOffEffect.hasCapturedFrame();
+    int frames = 0;
+    float seconds = 0.0f;
+    for (;;) {
+        seconds = std::chrono::duration<float>(std::chrono::steady_clock::now() - startTime).count();
+        this->drawCrtPowerOffFrame(crtPowerOffCurve.frameAt(seconds));
+        ++frames;
+        // The window stays responsive: its messages (another close among them) are handled; the game has already
+        // stopped, so they change nothing.
+        TheGameEngine->serviceWindowsOS();
+        if (crtPowerOffCurve.finishedAt(seconds)) {
+            break;
+        }
+        nextFrameTime += frameInterval;
+        std::this_thread::sleep_until(nextFrameTime);
+    }
+    this->crtPowerOffEffect.release();
+    std::cerr << std::format("CRT_POWER_OFF played=yes picture={} frames={} seconds={:.2f}\n",
+                             capturedFrame ? "yes" : "no",
+                             frames,
+                             seconds);
+}
+
+bool W3DDisplay::isWindowShown() const {
+#if defined(SAGE_USE_SDL3)
+    extern SDL_Window* TheSDL3Window;
+    if (TheSDL3Window == nullptr) {
+        return false;
+    }
+    return (SDL_GetWindowFlags(TheSDL3Window) & (SDL_WINDOW_MINIMIZED | SDL_WINDOW_HIDDEN)) == 0;
+#elif defined(_WIN32)
+    extern HWND ApplicationHWnd;
+    return ApplicationHWnd != nullptr && ::IsWindowVisible(ApplicationHWnd) && !::IsIconic(ApplicationHWnd);
+#else
+    return true;
+#endif
+}
+
+void W3DDisplay::drawCrtPowerOffFrame(const CrtPowerOffFrame& crtPowerOffFrame) {
+    IDirect3DDevice8* device = DX8Wrapper::_Get_D3D_Device8();
+    if (device == nullptr || device->TestCooperativeLevel() != D3D_OK) {
+        return;
+    }
+    // Drawn as the game's frames are: into the game's resolution, framed by the pillarbox bars when it has them.
+    DX8Wrapper::Pillarbox_Begin();
+    if (WW3D::Begin_Render(true, true, Vector3(0.0f, 0.0f, 0.0f)) != WW3D_ERROR_OK) {
+        return;
+    }
+    this->crtPowerOffEffect.draw(crtPowerOffFrame, static_cast<float>(getWidth()), static_cast<float>(getHeight()));
+    WW3D::End_Render();
+}
+
+constexpr Real LETTER_BOX_FADE_TIME = 1000.0f;  ///< 1000 ms.
 
 /** Render letter-box border at top/bottom of display
 */
@@ -3255,7 +3351,7 @@ void W3DDisplay::drawImage(const Image* image,
     const Region2D* uv = image->getUV();
 
     TextureClass* tex = nullptr;
-    // END @feature fnc12 07/12/2026 A picture drawn from models (a ModelCameo block) has a texture of its own,
+    // A picture drawn from models (a ModelCameo block) has a texture of its own,
     // which the display keeps: it is released with the display, not after each draw like the asset manager's.
     const Bool ownTexture = BitIsSet(image->getStatus(), IMAGE_STATUS_RAW_TEXTURE) || image->getModelCameo() != nullptr;
     if (BitIsSet(image->getStatus(), IMAGE_STATUS_RAW_TEXTURE)) {
@@ -3285,7 +3381,7 @@ void W3DDisplay::drawImage(const Image* image,
                 //	Clip the polygons to the specified area
                 //
 
-                // GeneralsX @bugfix BenderAI 13/02/2026 Use MAX/MIN macros (cross-platform, defined in BaseTypeCore.h)
+                // Use MAX/MIN macros (cross-platform, defined in BaseTypeCore.h)
                 clipped_rect.Left = MAX(screen_rect.Left, m_clipRegion.lo.x);
                 clipped_rect.Right = MIN(screen_rect.Right, m_clipRegion.hi.x);
                 clipped_rect.Top = MAX(screen_rect.Top, m_clipRegion.lo.y);
@@ -3314,7 +3410,7 @@ void W3DDisplay::drawImage(const Image* image,
                 //	Clip the polygons to the specified area
                 //
 
-                // GeneralsX @bugfix BenderAI 13/02/2026 Use MAX/MIN macros (cross-platform, defined in BaseTypeCore.h)
+                // Use MAX/MIN macros (cross-platform, defined in BaseTypeCore.h)
                 clipped_rect.Left = MAX(screen_rect.Left, m_clipRegion.lo.x);
                 clipped_rect.Right = MIN(screen_rect.Right, m_clipRegion.hi.x);
                 clipped_rect.Top = MAX(screen_rect.Top, m_clipRegion.lo.y);
@@ -3603,7 +3699,6 @@ void W3DDisplay::dumpModelAssets(const char* path) {
 //-------------------------------------------------------------------------------------------------
 /** Preload using the W3D asset manager the model referenced by the string parameter */
 //-------------------------------------------------------------------------------------------------
-// END @feature fnc12 17/12/2026
 Int W3DDisplay::getAnimationFrameCount(const AsciiString& animationName) {
     if (m_assetManager == nullptr) {
         return -1;
@@ -3648,7 +3743,7 @@ void W3DDisplay::doSmartAssetPurgeAndPreload(std::string_view usageText) {
 
     DynamicVectorClass<StringClass> names(8000);
 
-    // END @refactor fnc12 01/12/2026 The names of the list, read as File::scanString reads
+    // The names of the list, read as File::scanString reads
     // them from the file: runs of characters between whitespace.
     std::size_t position = 0;
     for (;;) {

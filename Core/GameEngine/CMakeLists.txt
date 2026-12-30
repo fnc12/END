@@ -283,6 +283,10 @@ set(GAMEENGINE_SRC
     Include/GameClient/ControlBarResizer.h
     Include/GameClient/ControlBarScheme.h
     Include/GameClient/Credits.h
+    Include/GameClient/CrtPowerOffCurve.h
+    Include/GameClient/CrtPowerOffFrame.h
+    Include/GameClient/CrtPowerOffOptions.h
+    Include/GameClient/CrtPowerOffStar.h
     Include/GameClient/DebugDisplay.h
     Include/GameClient/Diplomacy.h
 #    Include/GameClient/DisconnectMenu.h
@@ -1040,6 +1044,8 @@ set(GAMEENGINE_SRC
     Source/GameClient/ClientInstance.cpp
     Source/GameClient/Color.cpp
     Source/GameClient/Credits.cpp
+    Source/GameClient/CrtPowerOffCurve.cpp
+    Source/GameClient/CrtPowerOffStar.cpp
     Source/GameClient/Display.cpp
     Source/GameClient/DisplayString.cpp
     Source/GameClient/DisplayStringManager.cpp
