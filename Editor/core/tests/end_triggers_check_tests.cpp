@@ -1009,8 +1009,7 @@ TEST_CASE("end triggers: the engine's names and the \"?\" help of the engine ter
     CHECK(help("music.restore").find("EA's scripts chose last") != std::string_view::npos);
     CHECK(help("camera.move_to").find("MOVE_CAMERA_TO") != std::string_view::npos);
     CHECK(help("camera.move_to").find("ease_out is cut") != std::string_view::npos);
-    for (const std::string_view clientEffect:
-         {"sound.play", "music.play", "camera.move_to"}) {
+    for (const std::string_view clientEffect: {"sound.play", "music.play", "camera.move_to"}) {
         INFO(clientEffect);
         CHECK(help(clientEffect).find("the logic CRC and the replays stay as they are") != std::string_view::npos);
     }

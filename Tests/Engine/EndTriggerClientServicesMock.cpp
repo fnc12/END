@@ -16,7 +16,6 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-
 #include "Precompiled/PreRTS.h"  // first in every engine .cpp: the platform types the engine headers need
 
 #include "EndTriggerClientServicesMock.h"

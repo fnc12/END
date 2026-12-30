@@ -16,7 +16,6 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-
 // What the END triggers make one computer hear and see (see EndTriggerClientEffects.h).
 
 #include "PreRTS.h"  // This must go first in EVERY cpp file in the GameEngine
@@ -51,7 +50,8 @@ void EndTriggerClientEffects::playSoundForPlayer(std::string_view soundName, std
 
 void EndTriggerClientEffects::playSoundAt(std::string_view soundName, std::int32_t positionCell) {
     if (positionCell == etg::noPositionValue) {
-        this->printTestLine("trigger_sound", std::format("sound={} for=everyone at=no_position result=no_position", soundName));
+        this->printTestLine("trigger_sound",
+                            std::format("sound={} for=everyone at=no_position result=no_position", soundName));
         return;
     }
     this->playCheckedSound(soundName, "everyone", etg::Position::ofCell(positionCell), true);

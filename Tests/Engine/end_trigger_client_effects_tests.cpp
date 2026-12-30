@@ -16,7 +16,6 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-
 // EndTriggerClientEffects (GameLogic/EndTriggerClientEffects.h): the sounds, the music and the camera of the END
 // triggers through EndTriggerClientServicesMock. That the game plays them is the headless trigger test's
 // (scripts/qa/maps/run-trigger-client-effects-test-macos.sh) and the windowed check's.
@@ -247,8 +246,8 @@ TEST_CASE("EndTriggerClientEffects", "[moveCamera]") {
     const std::int32_t point = etg::Position{300, 400}.cell();
     SECTION("this computer's player's camera moves to the point on the ground, the ease times held within the move") {
         // The seconds, the ease-in and the ease-out in thousandths of a second, and the milliseconds the camera gets.
-        const auto [seconds, easeIn, easeOut, milliseconds, easeInMilliseconds, easeOutMilliseconds] = GENERATE(
-            table<std::int32_t, std::int32_t, std::int32_t, Int, Int, Int>({
+        const auto [seconds, easeIn, easeOut, milliseconds, easeInMilliseconds, easeOutMilliseconds] =
+            GENERATE(table<std::int32_t, std::int32_t, std::int32_t, Int, Int, Int>({
                 {1500, 500, 250, 1500, 500, 250},
                 {1000, 2000, 500, 1000, 1000, 0},  // an ease-in longer than the move is the move, no ease-out is left
                 {1000, 750, 500, 1000, 750, 250},  // the ease-out cut to what the ease-in leaves

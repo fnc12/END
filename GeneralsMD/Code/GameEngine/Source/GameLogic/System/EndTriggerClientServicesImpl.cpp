@@ -16,7 +16,6 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-
 // The game's side of the END triggers' sounds, music and camera (see EndTriggerClientServicesImpl.h).
 
 #include "PreRTS.h"  // This must go first in EVERY cpp file in the GameEngine
