@@ -1401,8 +1401,10 @@ void GameLogic::tryStartNewGame(Bool loadingSaveGame) {
         lobbyMapSlotRows = TheGameInfo->getMapSlotRules();
     }
     const GameStartMapSlotRows gameStartMapSlotRows;
-    const std::span<const end_map::MapSlotRow> mapSlotRules = gameStartMapSlotRows.find(
-        loadingSaveGame, TheEndMap->isOpen() ? &TheEndMap->content() : nullptr, lobbyMapSlotRows);
+    const std::span<const end_map::MapSlotRow> mapSlotRules =
+        gameStartMapSlotRows.find(loadingSaveGame,
+                                  TheEndMap->isOpen() ? &TheEndMap->content() : nullptr,
+                                  lobbyMapSlotRows);
     const PlayerTemplateIndexesImpl playerTemplateIndexes(*ThePlayerTemplateStore);
     const LobbySlotRules lobbySlotRules(mapSlotRules, playerTemplateIndexes);
     const GameStartSlotRules gameStartSlotRules(lobbySlotRules);
