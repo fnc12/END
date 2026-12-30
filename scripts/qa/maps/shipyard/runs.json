@@ -2421,6 +2421,486 @@
       ]
     },
     {
+      "name": "ShipyardHeroicHeal",
+      "faction": "FactionAmerica",
+      "frames": 480,
+      "comment": "The owner's playtest of 30/12/2026: a heroic gunboat did not heal. A gunboat, a tank boat and a battleship of player0 on the strait and their land units (the Gattling Tank, the Crusader, the Tomahawk) on the west shore, each at veteran, elite and heroic rank (the map object's objectVeterancy, as a map maker sets it), all given 150 damage at 1 s. 15 s later each elite and heroic one has healed as much as its land unit of the same rank (the default object's self-repair, 10 health a second from 5 s after the damage), and no veteran one has healed.",
+      "objects": [
+        {
+          "type": "EndShipGunboat",
+          "x": 700,
+          "y": 100,
+          "angle": 0.0,
+          "properties": {
+            "originalOwner": "teamplayer0",
+            "objectName": "VeteranGunboat",
+            "objectVeterancy": 1
+          }
+        },
+        {
+          "type": "ChinaTankGattling",
+          "x": 100,
+          "y": 100,
+          "angle": 0.0,
+          "properties": {
+            "originalOwner": "teamplayer0",
+            "objectName": "VeteranGattling",
+            "objectVeterancy": 1
+          }
+        },
+        {
+          "type": "EndShipGunboat",
+          "x": 950,
+          "y": 100,
+          "angle": 0.0,
+          "properties": {
+            "originalOwner": "teamplayer0",
+            "objectName": "EliteGunboat",
+            "objectVeterancy": 2
+          }
+        },
+        {
+          "type": "ChinaTankGattling",
+          "x": 200,
+          "y": 100,
+          "angle": 0.0,
+          "properties": {
+            "originalOwner": "teamplayer0",
+            "objectName": "EliteGattling",
+            "objectVeterancy": 2
+          }
+        },
+        {
+          "type": "EndShipGunboat",
+          "x": 1200,
+          "y": 100,
+          "angle": 0.0,
+          "properties": {
+            "originalOwner": "teamplayer0",
+            "objectName": "HeroicGunboat",
+            "objectVeterancy": 3
+          }
+        },
+        {
+          "type": "ChinaTankGattling",
+          "x": 300,
+          "y": 100,
+          "angle": 0.0,
+          "properties": {
+            "originalOwner": "teamplayer0",
+            "objectName": "HeroicGattling",
+            "objectVeterancy": 3
+          }
+        },
+        {
+          "type": "EndShipTank",
+          "x": 700,
+          "y": 230,
+          "angle": 0.0,
+          "properties": {
+            "originalOwner": "teamplayer0",
+            "objectName": "VeteranTankBoat",
+            "objectVeterancy": 1
+          }
+        },
+        {
+          "type": "AmericaTankCrusader",
+          "x": 100,
+          "y": 170,
+          "angle": 0.0,
+          "properties": {
+            "originalOwner": "teamplayer0",
+            "objectName": "VeteranCrusader",
+            "objectVeterancy": 1
+          }
+        },
+        {
+          "type": "EndShipTank",
+          "x": 950,
+          "y": 230,
+          "angle": 0.0,
+          "properties": {
+            "originalOwner": "teamplayer0",
+            "objectName": "EliteTankBoat",
+            "objectVeterancy": 2
+          }
+        },
+        {
+          "type": "AmericaTankCrusader",
+          "x": 200,
+          "y": 170,
+          "angle": 0.0,
+          "properties": {
+            "originalOwner": "teamplayer0",
+            "objectName": "EliteCrusader",
+            "objectVeterancy": 2
+          }
+        },
+        {
+          "type": "EndShipTank",
+          "x": 1200,
+          "y": 230,
+          "angle": 0.0,
+          "properties": {
+            "originalOwner": "teamplayer0",
+            "objectName": "HeroicTankBoat",
+            "objectVeterancy": 3
+          }
+        },
+        {
+          "type": "AmericaTankCrusader",
+          "x": 300,
+          "y": 170,
+          "angle": 0.0,
+          "properties": {
+            "originalOwner": "teamplayer0",
+            "objectName": "HeroicCrusader",
+            "objectVeterancy": 3
+          }
+        },
+        {
+          "type": "EndShipBattleship",
+          "x": 700,
+          "y": 380,
+          "angle": 0.0,
+          "properties": {
+            "originalOwner": "teamplayer0",
+            "objectName": "VeteranBattleship",
+            "objectVeterancy": 1
+          }
+        },
+        {
+          "type": "AmericaVehicleTomahawk",
+          "x": 100,
+          "y": 240,
+          "angle": 0.0,
+          "properties": {
+            "originalOwner": "teamplayer0",
+            "objectName": "VeteranTomahawk",
+            "objectVeterancy": 1
+          }
+        },
+        {
+          "type": "EndShipBattleship",
+          "x": 950,
+          "y": 380,
+          "angle": 0.0,
+          "properties": {
+            "originalOwner": "teamplayer0",
+            "objectName": "EliteBattleship",
+            "objectVeterancy": 2
+          }
+        },
+        {
+          "type": "AmericaVehicleTomahawk",
+          "x": 200,
+          "y": 240,
+          "angle": 0.0,
+          "properties": {
+            "originalOwner": "teamplayer0",
+            "objectName": "EliteTomahawk",
+            "objectVeterancy": 2
+          }
+        },
+        {
+          "type": "EndShipBattleship",
+          "x": 1200,
+          "y": 380,
+          "angle": 0.0,
+          "properties": {
+            "originalOwner": "teamplayer0",
+            "objectName": "HeroicBattleship",
+            "objectVeterancy": 3
+          }
+        },
+        {
+          "type": "AmericaVehicleTomahawk",
+          "x": 300,
+          "y": 240,
+          "angle": 0.0,
+          "properties": {
+            "originalOwner": "teamplayer0",
+            "objectName": "HeroicTomahawk",
+            "objectVeterancy": 3
+          }
+        }
+      ],
+      "scripts": [
+        {
+          "name": "Setup",
+          "oneShot": true,
+          "actions": [
+            {
+              "type": "SET_MILLISECOND_TIMER",
+              "params": [
+                [
+                  "COUNTER",
+                  "Damage"
+                ],
+                [
+                  "REAL",
+                  1.0
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Damage",
+          "oneShot": true,
+          "conditions": [
+            [
+              {
+                "type": "TIMER_EXPIRED",
+                "params": [
+                  [
+                    "COUNTER",
+                    "Damage"
+                  ]
+                ]
+              }
+            ]
+          ],
+          "actions": [
+            {
+              "type": "NAMED_DAMAGE",
+              "params": [
+                [
+                  "UNIT",
+                  "VeteranGunboat"
+                ],
+                [
+                  "INT",
+                  150
+                ]
+              ]
+            },
+            {
+              "type": "NAMED_DAMAGE",
+              "params": [
+                [
+                  "UNIT",
+                  "VeteranGattling"
+                ],
+                [
+                  "INT",
+                  150
+                ]
+              ]
+            },
+            {
+              "type": "NAMED_DAMAGE",
+              "params": [
+                [
+                  "UNIT",
+                  "EliteGunboat"
+                ],
+                [
+                  "INT",
+                  150
+                ]
+              ]
+            },
+            {
+              "type": "NAMED_DAMAGE",
+              "params": [
+                [
+                  "UNIT",
+                  "EliteGattling"
+                ],
+                [
+                  "INT",
+                  150
+                ]
+              ]
+            },
+            {
+              "type": "NAMED_DAMAGE",
+              "params": [
+                [
+                  "UNIT",
+                  "HeroicGunboat"
+                ],
+                [
+                  "INT",
+                  150
+                ]
+              ]
+            },
+            {
+              "type": "NAMED_DAMAGE",
+              "params": [
+                [
+                  "UNIT",
+                  "HeroicGattling"
+                ],
+                [
+                  "INT",
+                  150
+                ]
+              ]
+            },
+            {
+              "type": "NAMED_DAMAGE",
+              "params": [
+                [
+                  "UNIT",
+                  "VeteranTankBoat"
+                ],
+                [
+                  "INT",
+                  150
+                ]
+              ]
+            },
+            {
+              "type": "NAMED_DAMAGE",
+              "params": [
+                [
+                  "UNIT",
+                  "VeteranCrusader"
+                ],
+                [
+                  "INT",
+                  150
+                ]
+              ]
+            },
+            {
+              "type": "NAMED_DAMAGE",
+              "params": [
+                [
+                  "UNIT",
+                  "EliteTankBoat"
+                ],
+                [
+                  "INT",
+                  150
+                ]
+              ]
+            },
+            {
+              "type": "NAMED_DAMAGE",
+              "params": [
+                [
+                  "UNIT",
+                  "EliteCrusader"
+                ],
+                [
+                  "INT",
+                  150
+                ]
+              ]
+            },
+            {
+              "type": "NAMED_DAMAGE",
+              "params": [
+                [
+                  "UNIT",
+                  "HeroicTankBoat"
+                ],
+                [
+                  "INT",
+                  150
+                ]
+              ]
+            },
+            {
+              "type": "NAMED_DAMAGE",
+              "params": [
+                [
+                  "UNIT",
+                  "HeroicCrusader"
+                ],
+                [
+                  "INT",
+                  150
+                ]
+              ]
+            },
+            {
+              "type": "NAMED_DAMAGE",
+              "params": [
+                [
+                  "UNIT",
+                  "VeteranBattleship"
+                ],
+                [
+                  "INT",
+                  150
+                ]
+              ]
+            },
+            {
+              "type": "NAMED_DAMAGE",
+              "params": [
+                [
+                  "UNIT",
+                  "VeteranTomahawk"
+                ],
+                [
+                  "INT",
+                  150
+                ]
+              ]
+            },
+            {
+              "type": "NAMED_DAMAGE",
+              "params": [
+                [
+                  "UNIT",
+                  "EliteBattleship"
+                ],
+                [
+                  "INT",
+                  150
+                ]
+              ]
+            },
+            {
+              "type": "NAMED_DAMAGE",
+              "params": [
+                [
+                  "UNIT",
+                  "EliteTomahawk"
+                ],
+                [
+                  "INT",
+                  150
+                ]
+              ]
+            },
+            {
+              "type": "NAMED_DAMAGE",
+              "params": [
+                [
+                  "UNIT",
+                  "HeroicBattleship"
+                ],
+                [
+                  "INT",
+                  150
+                ]
+              ]
+            },
+            {
+              "type": "NAMED_DAMAGE",
+              "params": [
+                [
+                  "UNIT",
+                  "HeroicTomahawk"
+                ],
+                [
+                  "INT",
+                  150
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "LostUnitAnnounced",
       "faction": "FactionAmerica",
       "frames": 15,
