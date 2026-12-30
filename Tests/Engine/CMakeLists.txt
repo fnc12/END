@@ -55,6 +55,7 @@ add_executable(z_engine_tests
     die_module_death_rule_tests.cpp
     game_engine_tests.cpp
     game_frame_pacing_tests.cpp
+    game_start_map_slot_rows_tests.cpp
     game_start_slot_rules_tests.cpp
     general_powers_windows_tests.cpp
     game_state_tests.cpp
