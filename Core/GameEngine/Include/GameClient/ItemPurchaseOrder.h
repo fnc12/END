@@ -22,8 +22,8 @@ class Object;
 class UpgradeTemplate;
 
 // The order a click on a shop's item button sends (a PURCHASE_ITEM button, ControlBar::processCommandUI; the tests'
-// -testMapBuild): MSG_PURCHASE_ITEM with the shop and the item's upgrade, played in every player's game by
-// GameLogic::onPurchaseItem.
+// -testMapBuild): MSG_PURCHASE_ITEM with the shop and its item's button (ShopBehavior::findItemButtonIndex), played
+// in every player's game by GameLogic::onPurchaseItem.
 class ItemPurchaseOrder {
   public:
     void send(const Object& shop, const UpgradeTemplate& itemUpgrade) const;

@@ -22,10 +22,17 @@
 
 #include "Common/MessageStream.h"
 #include "Common/Upgrade.h"
+#include "GameLogic/Module/ShopBehavior.h"
 #include "GameLogic/Object.h"
 
+#include <optional>
+
 void ItemPurchaseOrder::send(const Object& shop, const UpgradeTemplate& itemUpgrade) const {
+    const ShopBehavior* shopBehavior = shop.getShop();
+    const std::optional<Int> buttonIndex =
+        shopBehavior != nullptr ? shopBehavior->findItemButtonIndex(itemUpgrade) : std::nullopt;
     GameMessage* message = TheMessageStream->appendMessage(GameMessage::MSG_PURCHASE_ITEM);
     message->appendObjectIDArgument(shop.getID());
-    message->appendIntegerArgument(itemUpgrade.getUpgradeNameKey());
+    // The item's button in the shop's command set; -1 (sold by no button) the logic refuses.
+    message->appendIntegerArgument(buttonIndex.value_or(-1));
 }

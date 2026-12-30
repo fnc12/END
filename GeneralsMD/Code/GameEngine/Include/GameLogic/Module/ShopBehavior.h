@@ -20,6 +20,9 @@
 
 #include "GameLogic/Module/BehaviorModule.h"
 
+#include <optional>
+
+class CommandSet;
 class Object;
 class Player;
 class UpgradeTemplate;
@@ -53,4 +56,15 @@ class ShopBehavior : public BehaviorModule {
 
     // Whether one of the shop's command set buttons is a PURCHASE_ITEM button of the upgrade.
     bool sells(const UpgradeTemplate& upgrade) const;
+
+    // The index in the shop's command set of the first PURCHASE_ITEM button of the upgrade (what MSG_PURCHASE_ITEM
+    // carries: an upgrade's name key a map's INI made is not the same in its replay, its place in the map's command set
+    // is); none when the shop does not sell it.
+    std::optional<Int> findItemButtonIndex(const UpgradeTemplate& upgrade) const;
+
+    // The item of the PURCHASE_ITEM button at that index of the shop's command set; none for another button or index.
+    const UpgradeTemplate* findItemOfButton(Int buttonIndex) const;
+
+  private:
+    const CommandSet* findCommandSet() const;
 };

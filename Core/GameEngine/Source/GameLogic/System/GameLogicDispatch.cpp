@@ -62,6 +62,7 @@
 #include "GameLogic/EndTriggers.h"
 #include "GameLogic/ItemPurchaseRule.h"
 #include "GameLogic/ItemPurchaseServicesImpl.h"
+#include "GameLogic/Module/ShopBehavior.h"
 #include "GameLogic/RallyPointPathCheck.h"
 #include "GameLogic/RallyPointTargetImpl.h"
 #include "GameLogic/RallyPointTargetRule.h"
@@ -1057,8 +1058,11 @@ bool GameLogic::onPurchaseItem(GameMessage* msg) {
         return false;
     }
     const ObjectID shopID = msg->getArgument(0)->objectID;
+    // The item: the shop's button at that index (ItemPurchaseOrder); none when it is not a shop or not such a button.
+    const Object* shop = findObjectByID(shopID);
+    const ShopBehavior* shopBehavior = shop != nullptr ? shop->getShop() : nullptr;
     const UpgradeTemplate* itemUpgrade =
-        TheUpgradeCenter->findUpgradeByKey(static_cast<NameKeyType>(msg->getArgument(1)->integer));
+        shopBehavior != nullptr ? shopBehavior->findItemOfButton(msg->getArgument(1)->integer) : nullptr;
     ItemPurchaseServicesImpl itemPurchaseServices(*msgPlayer, shopID, itemUpgrade);
     const ItemPurchaseRule itemPurchaseRule;
     const ItemPurchaseResult purchaseResult = itemPurchaseRule.purchase(itemPurchaseServices);

@@ -55,22 +55,36 @@ bool ShopBehavior::sellsTo(const Player& player) const {
 }
 
 bool ShopBehavior::sells(const UpgradeTemplate& upgrade) const {
-    if (TheControlBar == nullptr) {
-        return false;
-    }
-    // The logic reads the command set as Object::canProduceUpgrade does.
-    const CommandSet* commandSet = TheControlBar->findCommandSet(this->getObject()->getCommandSetString());
-    if (commandSet == nullptr) {
-        return false;
-    }
+    return this->findItemButtonIndex(upgrade).has_value();
+}
+
+std::optional<Int> ShopBehavior::findItemButtonIndex(const UpgradeTemplate& upgrade) const {
     for (Int buttonIndex = 0; buttonIndex < MAX_COMMANDS_PER_SET; ++buttonIndex) {
-        const CommandButton* commandButton = commandSet->getCommandButton(buttonIndex);
-        if (commandButton != nullptr && commandButton->getCommandType() == GUI_COMMAND_PURCHASE_ITEM &&
-            commandButton->getUpgradeTemplate() == &upgrade) {
-            return true;
+        if (this->findItemOfButton(buttonIndex) == &upgrade) {
+            return buttonIndex;
         }
     }
-    return false;
+    return std::nullopt;
+}
+
+const UpgradeTemplate* ShopBehavior::findItemOfButton(Int buttonIndex) const {
+    const CommandSet* commandSet = this->findCommandSet();
+    if (commandSet == nullptr || buttonIndex < 0 || buttonIndex >= MAX_COMMANDS_PER_SET) {
+        return nullptr;
+    }
+    const CommandButton* commandButton = commandSet->getCommandButton(buttonIndex);
+    if (commandButton == nullptr || commandButton->getCommandType() != GUI_COMMAND_PURCHASE_ITEM) {
+        return nullptr;
+    }
+    return commandButton->getUpgradeTemplate();
+}
+
+const CommandSet* ShopBehavior::findCommandSet() const {
+    // The logic reads the command set as Object::canProduceUpgrade does.
+    if (TheControlBar == nullptr) {
+        return nullptr;
+    }
+    return TheControlBar->findCommandSet(this->getObject()->getCommandSetString());
 }
 
 void ShopBehavior::crc(Xfer* xfer) {

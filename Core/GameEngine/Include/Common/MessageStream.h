@@ -597,8 +597,8 @@ class GameMessage : public MemoryPoolObject {
         MSG_LOGIC_CRC,  ///< CRC from the logic passed around in a network game
         MSG_SET_MINE_CLEARING_DETAIL,  ///< Order selected unit(s) to clear mines
         MSG_ENABLE_RETALIATION_MODE,  ///< Turn retaliation mode on or off. Added in Zero Hour
-        // END: buy an item at a shop for the player's hero near it (shop object ID, item upgrade NameKey;
-        // GameLogic::onPurchaseItem). Appended: the messages before it keep their numbers.
+        // END: buy an item at a shop for the player's hero near it (shop object ID, the item's button index in the
+        // shop's command set; GameLogic::onPurchaseItem). Appended: the messages before it keep their numbers.
         MSG_PURCHASE_ITEM,
 
         MSG_BEGIN_DEBUG_NETWORK_MESSAGES =
