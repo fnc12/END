@@ -23,7 +23,8 @@ namespace end_map {
         // As always: no row says the same.
         static constexpr std::string_view generalPowersOn = "on";
 
-        // None: no general's points, no promotion, nothing to buy.
+        // None: no general's points, nothing to buy; the general's level still rises with his experience (a hero
+        // map's levels, its INI's Rank blocks).
         static constexpr std::string_view generalPowersOff = "off";
 
         // Whether the players have the radar from the start (RadarRule): as EA's script action RADAR_FORCE_ENABLE

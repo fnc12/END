@@ -20,8 +20,8 @@
 
 // Whether a map's players have the general's powers (its map rule general_powers, MapRuleNames): on (no rule, or
 // general_powers = on: general's points from the ranks, the general's powers to buy with them, as always) or off
-// (general_powers = off: no general's points and no promotion, so nothing to buy, for a human or a computer player;
-// GameLogic and Player in the game).
+// (general_powers = off: no general's points, so nothing to buy, for a human or a computer player, while the general's
+// level still rises with his experience; GameLogic and Player in the game).
 
 #include "map_rule_row.h"
 

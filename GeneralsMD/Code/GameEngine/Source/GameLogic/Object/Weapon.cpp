@@ -1892,9 +1892,14 @@ void Weapon::computeBonus(const Object* source, WeaponBonusConditionFlags extraB
     if (TheGlobalData->m_weaponBonusSet) {
         TheGlobalData->m_weaponBonusSet->appendBonuses(flags, bonus);
     }
-    const WeaponBonusSet* extra = m_template->getExtraBonus();
-    if (extra) {
+    if (const WeaponBonusSet* extra = m_template->getExtraBonus(); extra != nullptr) {
         extra->appendBonuses(flags, bonus);
+    }
+    // The damage bonus the map's END triggers gave the object (object.set_damage_bonus), added as EA adds a bonus
+    // (WeaponBonus::appendBonuses): +10% is 0.1 more. None (every object of an EA map) leaves the damage as it was.
+    if (const Int triggerDamageBonusPercent = source->getTriggerDamageBonusPercent(); triggerDamageBonusPercent != 0) {
+        bonus.setField(WeaponBonus::DAMAGE,
+                       bonus.getField(WeaponBonus::DAMAGE) + INT_TO_REAL(triggerDamageBonusPercent) / 100.0f);
     }
 }
 

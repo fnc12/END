@@ -184,6 +184,14 @@ void TestMapObjectListReport::printObject(Object& object) const {
                                  object.getTemplate()->getName().str(),
                                  radiusDecalUpdate->getShownDecalRadius());
     }
+    // The damage bonus the map's END triggers gave it (object.set_damage_bonus), "TEST_MAP damage_bonus id=...
+    // template=... percent=...": a line only while it has one (a hero map's hero by his level).
+    if (const Int damageBonusPercent = object.getTriggerDamageBonusPercent(); damageBonusPercent != 0) {
+        std::cerr << std::format("TEST_MAP damage_bonus id={:d} template={} percent={:d}\n",
+                                 UnsignedInt(object.getID()),
+                                 object.getTemplate()->getName().str(),
+                                 damageBonusPercent);
+    }
 #endif
     // For each weapon that fires a projectile: the projectile's template and its
     // scale, and where the shot starts (Weapon::calcProjectileLaunchPosition, the logic's own computation from the

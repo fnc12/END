@@ -1443,7 +1443,7 @@ void GameLogic::tryStartNewGame(Bool loadingSaveGame) {
         m_background = nullptr;
     }
     setFPMode();
-    if (TheCampaignManager) {
+    if (TheCampaignManager != nullptr) {
         TheCampaignManager->SetVictorious(FALSE);
     }
     m_startNewGame = FALSE;
@@ -1471,13 +1471,11 @@ void GameLogic::tryStartNewGame(Bool loadingSaveGame) {
         }
     }
     // A map whose rule takes the general's powers away (general_powers = off): before the players are made, so none
-    // gets a general's point (Player::grantedSciencePurchasePoints), and nobody is promoted past rank 1. A load sets
-    // the same, then reads the saved limit (the same 1) and points (none).
+    // gets a general's point (Player::grantedSciencePurchasePoints). The general's level still rises with his
+    // experience (the levels of the game's Rank.ini or of the map's INI: a hero map's levels). A load sets the same,
+    // then reads the saved points (none).
     const end_map::GeneralPowersRule generalPowersRule;
     this->generalPowersOff = TheEndMap->isOpen() && generalPowersRule.areOff(TheEndMap->content().mapRules);
-    if (this->generalPowersOff) {
-        this->setRankLevelLimit(1);
-    }
 
     // before loading the map, load the map.ini file in the same directory.
     loadMapINI(TheGlobalData->m_mapName.str());

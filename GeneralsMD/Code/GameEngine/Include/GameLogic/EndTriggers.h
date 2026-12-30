@@ -50,6 +50,7 @@
 
 class DamageInfo;
 class Object;
+class Player;
 
 // TheEndTriggers: the END triggers of the map being played
 // (docs/WORKDIR/planning/END-TRIGGERS-DESIGN.md 4, 9, 10). The map load compiles the trigger rows of
@@ -61,7 +62,8 @@ class Object;
 // GameLogic::destroyObject object.will_destroy first and object.did_destroy last (DESTROYED, deleted
 // at the end of the frame), Object::attemptDamage object.did_take_damage last (its health went down), the
 // attack-move states (AIAttackMoveToState, AIAttackFollowWaypointPathState) object.did_finish_fight (the fight on the
-// way is over and the object goes on with its order).
+// way is over and the object goes on with its order), Player::setRankLevel player.did_gain_level (the player's
+// general's level went up by one).
 // A map without trigger rows (every EA map) has no END triggers: nothing runs, nothing is added to
 // the logic CRC.
 //
@@ -107,6 +109,11 @@ class EndTriggers : public Snapshot {
     // object.did_finish_fight triggers run now, with the object as event.object(). Nothing at all when no trigger
     // listens to the event: it comes after every fight of every attack-move.
     void raiseObjectDidFinishFight(const Object& object);
+
+    // Player::setRankLevel, once per level it gains (the player's general's experience reached it): the
+    // player.did_gain_level triggers run now, with the player as event.player() and the new level already the
+    // player's. Nothing while a save game loads (it sets the saved level without this) or when the level goes down.
+    void raisePlayerDidGainLevel(const Player& player);
 
     // GameLogic::destroyObject, before it does anything: the object.will_destroy triggers run now.
     void raiseObjectWillDestroy(const Object& object);
@@ -196,6 +203,9 @@ class EndTriggers : public Snapshot {
     // prints it as a TEST_MAP object_event line (client output, for the tests).
     void raise(etg::FunctionId eventFunctionId, const Object& object, const etg::EventResponses& eventResponses);
 
+    // The triggers of an engine event run now, their failures are reported (raise and the player events).
+    void runEvent(etg::FunctionId eventFunctionId, const etg::EventResponses& eventResponses);
+
     // The INIException of a refused trigger set, after the [EndTriggers] ERROR line on stderr.
     [[noreturn]] void refuse(std::string_view message) const;
 
@@ -253,6 +263,9 @@ class EndTriggers : public Snapshot {
 
     const etg::FunctionId objectDidFinishFightID =
         etg::builtInFunctionTable().findFunction("object.did_finish_fight").value();
+
+    const etg::FunctionId playerDidGainLevelID =
+        etg::builtInFunctionTable().findFunction("player.did_gain_level").value();
 };
 
 extern EndTriggers* TheEndTriggers;

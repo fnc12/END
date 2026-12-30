@@ -294,7 +294,7 @@ class GameLogic : public SubsystemInterface, public Snapshot {
     }
 
     // The game's map takes the general's powers away (its map rule general_powers = off, end_map::GeneralPowersRule):
-    // no player gets general's points or is promoted (Player). Set by startNewGame from the map file, on every
+    // no player gets general's points (Player), so nobody buys a power; the general's level still rises. Set by startNewGame from the map file, on every
     // computer and in a replay or a load alike; false between games.
     bool areGeneralPowersOff() const;
 

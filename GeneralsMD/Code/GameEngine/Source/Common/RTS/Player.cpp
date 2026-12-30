@@ -80,6 +80,7 @@
 #include "GameLogic/AI.h"
 #include "GameLogic/AIPathfind.h"
 #include "GameLogic/AISkirmishPlayer.h"
+#include "GameLogic/EndTriggers.h"
 #include "GameLogic/ExperienceTracker.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/Scripts.h"
@@ -2291,13 +2292,13 @@ Bool Player::addSkillPoints(Int delta) {
     Int pointCap =
         TheRankInfoStore->getRankInfo(levelCap)->m_skillPointsNeeded;  // Cap at lowest point of cap level, not highest.
 
-    Bool levelGained = FALSE;
+    bool levelGained = false;
     m_skillPoints = min(pointCap, (m_skillPoints + delta));
     while (m_skillPoints >= m_levelUp) {
         // LevelUp gets increased as a side effect of setRankLevel, and this won't infinitely loop,
         // because when there are no more levels to be gained, m_levelUp is set to INT_MAX.
         setRankLevel(m_rankLevel + 1);
-        levelGained = TRUE;
+        levelGained = true;
     }
 
     return levelGained;
@@ -2513,6 +2514,7 @@ Bool Player::setRankLevel(Int newLevel) {
     if (newLevel == m_rankLevel) {
         return false;
     }
+    const Int oldLevel = m_rankLevel;
 
     //DEBUG_LOG(("Set Rank Level %d -> %d",m_rankLevel,newLevel));
 
@@ -2573,6 +2575,11 @@ Bool Player::setRankLevel(Int newLevel) {
         if (oldSciencePurchasePoints != m_sciencePurchasePoints) {
             TheControlBar->onPlayerSciencePurchasePointsChanged(this);
         }
+    }
+
+    // A level gained (not one taken away): the map's player.did_gain_level triggers, now that the player has it.
+    if (newLevel > oldLevel && TheEndTriggers != nullptr) {
+        TheEndTriggers->raisePlayerDidGainLevel(*this);
     }
 
     return true;

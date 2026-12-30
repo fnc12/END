@@ -212,6 +212,17 @@ class EndTriggerFunctions : public etg::EngineFunctions {
     // player.difficulty: Player::getPlayerDifficulty, -1 for no player.
     std::int32_t playerDifficulty(const etg::Program& program, std::span<const std::int32_t> arguments);
 
+    // player.level: the player's general's level (Player::getRankLevel), 0 for no player.
+    std::int32_t playerLevel(const etg::Program& program, std::span<const std::int32_t> arguments);
+
+    // object.set_max_health: the object's body's maximum health (BodyModule::setMaxHealth, PRESERVE_RATIO) is the
+    // health times its veterancy's health bonus (GlobalData::m_healthBonus, as ActiveBody::onVeterancyLevelChanged
+    // gives it); nothing when the object does not resolve.
+    std::int32_t setObjectMaxHealth(const etg::Program& program, std::span<const std::int32_t> arguments);
+
+    // object.set_damage_bonus: Object::setTriggerDamageBonusPercent; nothing when the object does not resolve.
+    std::int32_t setObjectDamageBonus(const etg::Program& program, std::span<const std::int32_t> arguments);
+
     // player.are_allies: each player's relationship to the other's default team is ALLIES, as VictoryConditions asks
     // it (false for no player and for a player and himself).
     std::int32_t playersAreAllies(const etg::Program& program, std::span<const std::int32_t> arguments);
