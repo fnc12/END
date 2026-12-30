@@ -31,9 +31,8 @@
 AutoReplayKeeper::AutoReplayKeeper(ReplayFiles& replayFiles, std::string replayExtension) :
     replayFiles(replayFiles), replayExtension(std::move(replayExtension)) {}
 
-std::string AutoReplayKeeper::keepReplay(std::string_view replayFileName,
-                                         const SYSTEMTIME& startTime,
-                                         std::string_view mapPath) {
+std::string
+AutoReplayKeeper::keepReplay(std::string_view replayFileName, const SYSTEMTIME& startTime, std::string_view mapPath) {
     for (int number = 1; number <= static_cast<int>(keptReplayCount); ++number) {
         std::string autoReplayFileName = this->makeFileName(startTime, mapPath, number);
         if (this->replayFiles.copyReplayFile(replayFileName, autoReplayFileName)) {
@@ -46,8 +45,9 @@ std::string AutoReplayKeeper::keepReplay(std::string_view replayFileName,
 
 void AutoReplayKeeper::deleteOldAutoReplays() {
     std::vector<std::string> autoReplayFileNames = this->replayFiles.getReplayFileNames();
-    std::erase_if(autoReplayFileNames,
-                  [this](const std::string& fileName) { return !this->isAutoReplayFileName(fileName); });
+    std::erase_if(autoReplayFileNames, [this](const std::string& fileName) {
+        return !this->isAutoReplayFileName(fileName);
+    });
     if (autoReplayFileNames.size() <= keptReplayCount) {
         return;
     }
@@ -101,8 +101,8 @@ bool AutoReplayKeeper::isAutoReplayFileName(std::string_view fileName) const {
         }
     }
     // After the start time: the extension, or a space and the map name and/or number (not starting with a space).
-    const std::string_view rest = fileName.substr(fileNamePrefix.size() + startTimePattern.size(),
-                                                  fileName.size() - shortestSize);
+    const std::string_view rest =
+        fileName.substr(fileNamePrefix.size() + startTimePattern.size(), fileName.size() - shortestSize);
     if (rest.empty()) {
         return true;
     }
@@ -144,7 +144,8 @@ std::string AutoReplayKeeper::makeMapName(std::string_view mapPath) {
 
 bool AutoReplayKeeper::equalsNoCase(std::string_view left, std::string_view right) {
     return std::equal(left.begin(), left.end(), right.begin(), right.end(), [](char leftChar, char rightChar) {
-        return std::tolower(static_cast<unsigned char>(leftChar)) == std::tolower(static_cast<unsigned char>(rightChar));
+        return std::tolower(static_cast<unsigned char>(leftChar)) ==
+               std::tolower(static_cast<unsigned char>(rightChar));
     });
 }
 

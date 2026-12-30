@@ -184,8 +184,9 @@ TEST_CASE("AutoReplayKeeper", "[deleteOldAutoReplays]") {
             autoReplayAt(8),
             autoReplayAt(10),
         };
-        replayFilesMock.replayFileNames.insert(
-            replayFilesMock.replayFileNames.end(), autoReplayNames.begin(), autoReplayNames.end());
+        replayFilesMock.replayFileNames.insert(replayFilesMock.replayFileNames.end(),
+                                               autoReplayNames.begin(),
+                                               autoReplayNames.end());
 
         autoReplayKeeper.deleteOldAutoReplays();
 
@@ -266,7 +267,8 @@ TEST_CASE("AutoReplayKeeper", "[isAutoReplayFileName]") {
     }
 
     SECTION("other replays") {
-        const std::string fileName = GENERATE(Catch::Generators::from_range(playerReplayNames.begin(), playerReplayNames.end()));
+        const std::string fileName =
+            GENERATE(Catch::Generators::from_range(playerReplayNames.begin(), playerReplayNames.end()));
 
         CHECK_FALSE(autoReplayKeeper.isAutoReplayFileName(fileName));
     }
