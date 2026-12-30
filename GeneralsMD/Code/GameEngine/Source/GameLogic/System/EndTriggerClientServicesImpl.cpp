@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// The game's side of the END triggers' sounds, music and camera (see EndTriggerClientServicesImpl.h).
+// The game's side of the END triggers' sounds, music, camera and selection (see EndTriggerClientServicesImpl.h).
 
 #include "PreRTS.h"  // This must go first in EVERY cpp file in the GameEngine
 
@@ -27,10 +27,14 @@
 #include "Common/AudioHandleSpecialValues.h"
 #include "Common/GameAudio.h"
 #include "Common/GlobalData.h"
+#include "Common/MessageStream.h"
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
+#include "GameClient/Drawable.h"
+#include "GameClient/InGameUI.h"
 #include "GameClient/View.h"
 #include "GameLogic/GameLogic.h"
+#include "GameLogic/Object.h"
 #include "GameLogic/ScriptEngine.h"
 #include "GameLogic/TerrainLogic.h"
 
@@ -133,6 +137,28 @@ void EndTriggerClientServicesImpl::moveCamera(const Coord3D& destination,
     }
     // ScriptActions::doMoveCameraTo with no camera stutter.
     TheTacticalView->moveCameraTo(&destination, milliseconds, 0, true, easeInMilliseconds, easeOutMilliseconds);
+}
+
+bool EndTriggerClientServicesImpl::selectObject(std::int32_t objectValue) {
+    if (TheGameLogic == nullptr || TheInGameUI == nullptr || TheMessageStream == nullptr) {
+        return false;
+    }
+    Object* object = TheGameLogic->findObjectByID(static_cast<ObjectID>(objectValue));
+    if (object == nullptr || !object->isSelectable()) {
+        return false;
+    }
+    Drawable* drawable = object->getDrawable();
+    if (drawable == nullptr) {
+        return false;
+    }
+    // As a click on the object (SelectionXlat) and ScriptActions::doForceObjectSelection: the interface selects it
+    // alone, and the player's selection message makes it his selection in the game logic, so his orders go to it.
+    TheInGameUI->deselectAllDrawables();
+    TheInGameUI->selectDrawable(drawable);
+    GameMessage* selectionMessage = TheMessageStream->appendMessage(GameMessage::MSG_CREATE_SELECTED_GROUP_NO_SOUND);
+    selectionMessage->appendBooleanArgument(true);
+    selectionMessage->appendObjectIDArgument(object->getID());
+    return true;
 }
 
 void EndTriggerClientServicesImpl::printTestLine(std::string_view line) {
