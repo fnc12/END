@@ -1,0 +1,24 @@
+category "Probe"
+
+variable integer Hackers = 0
+
+trigger "Probe: hackers for Burton and the tower" category "Probe" {
+  // Test data for scripts/qa/maps/run-corridors-money-window-checks-macos.sh (CAMERA_AT between Burton and the top
+  // corridor's last Fire Base of start 1), added after the map's triggers in its test copy (the human with start 1,
+  // Burton at HeroSpawn1; the probe's waypoint BountyTower, 620,1250, next to that Fire Base): every 2 s, eight times,
+  // a Chinese hacker of start 2's player (an enemy that does not shoot), in turn next to Burton, who kills it (the
+  // human's bounty, +$125), and next to the Fire Base, whose Rangers kill it (the computer ally's bounty).
+  events {
+    time.every(2)
+  }
+  actions {
+    if Hackers < 8 {
+      set Hackers = Hackers + 1
+      if Hackers % 2 == 1 {
+        object.create(object_type("ChinaInfantryHacker"), start_player(2), waypoint("HeroSpawn1"))
+      } else {
+        object.create(object_type("ChinaInfantryHacker"), start_player(2), waypoint("BountyTower"))
+      }
+    }
+  }
+}

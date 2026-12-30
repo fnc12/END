@@ -47,6 +47,9 @@ HEIGHT="${4:-720}"
 TIMEOUT_SECONDS="${PLAY_TIMEOUT:-150}"
 KEYS_START="${KEYS_START:-30}"  # seconds of the clicks before the first key (after the shop's screenshots)
 SELECT_FRAME="${SELECT_FRAME:-450}"
+# KILL_FRAME: Burton is killed at that frame (-testMapKill) after the purchases, so the keys go to the new Burton the
+# map brings 10 s later, with the items kept (corridors.etg, "Burton dies"); none by default.
+KILL_FRAME="${KILL_FRAME:-}"
 [[ -x "${APP}/Contents/MacOS/run.sh" ]] || { echo "not an END app: ${APP}" >&2; exit 100; }
 [[ -f "${MENU_CHECKS_DATA:-}/${MAP}/${MAP}.endmap" ]] || { echo "no ${MAP}/${MAP}.endmap in '${MENU_CHECKS_DATA:-}'" >&2; exit 100; }
 mkdir -p "${OUT}"
@@ -88,7 +91,7 @@ RAW="${WORK}/game.log"
         -testMap "${USER_DATA}/Maps/${MAP}/${MAP}.endmap" -testMapFaction FactionAmerica -testMapTeam 1 -testMapAI 2 \
         -testMapAIFaction 'FactionAmerica;FactionChina' -testMapAIStart '1;2' -testMapAITeam '1;2' -testMapSeed 1 \
         -testMapBuild "${orders}" -testMapSelect "Shop1,160;${HERO},${SELECT_FRAME}" -testMapCameraAt "${cameras}" \
-        -shellClicks "${clicks}" ) > "${RAW}" 2>&1 &
+        ${KILL_FRAME:+-testMapKill "${HERO},NORMAL,${KILL_FRAME}"} -shellClicks "${clicks}" ) > "${RAW}" 2>&1 &
 GAME=$!
 python3 -I -u -c '
 import os, sys, time

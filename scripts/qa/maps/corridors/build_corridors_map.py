@@ -34,7 +34,8 @@ Everything the map holds is the map file's own (the owner's rule: a map carries 
 - the trigger set corridors.etg (waves, victory, Burton and his growth with his level, the money of kills and of
   the minute) and the map INI map.ini (Burton visible, his charges weaker against buildings, no power needed, the
   hospital, the hero's ten levels, named in the map's strings "Level 1" ... "Level 10", the shop of items next to each
-  hospital (CorridorsShop, indestructible, named Shop<N>) and the items, named in the map's strings);
+  hospital (CorridorsShop, indestructible, named Shop<N>) and the items, named in the map's strings, and a kill's cash
+  bounty floating only on the screen of the player who got it);
 - the map's own audio (the editor's map.audio.add): Burton's respawn sound CorridorsRespawn (audio/CorridorsRespawn.wav,
   mono 16 bit PCM, from "Teleport In Arrival" by Qvantor, CC0: CREDITS.md).
 Every size and number here is a first value, not checked: playtests and the balance runs tune them.

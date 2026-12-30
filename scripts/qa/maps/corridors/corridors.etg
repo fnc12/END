@@ -493,6 +493,8 @@ trigger "Burton enters" category "Hero" {
 trigger "Burton dies" category "Hero" {
   // 10 s after Burton died a new Burton comes at the same point: a new unit, so his veterancy starts again. His player
   // hears the map's respawn sound (CorridorsRespawn, carried in the map) and his camera glides to the new Burton in 1 s.
+  // His items stay his, as a Dota hero's (the owner, 30.12.2026): the human keeps them while Burton is dead and the new
+  // Burton gets them, each in its slot with its charges, the cooldowns going on running meanwhile.
   events {
     object.did_die()
   }
@@ -500,6 +502,7 @@ trigger "Burton dies" category "Hero" {
     event.object() == Hero
   }
   actions {
+    player.take_inventory(player(1), Hero)
     set Hero = no_object()
     wait(10)
     if player.are_allies(player(1), start_player(1)) {
@@ -510,6 +513,7 @@ trigger "Burton dies" category "Hero" {
     // The new Burton as strong as his level (as "Burton grows").
     object.set_max_health(Hero, HeroHealth + HeroHealthPerLevel * (player.level(player(1)) - 1))
     object.set_damage_bonus(Hero, HeroDamageBonusPerLevel * (player.level(player(1)) - 1))
+    player.give_inventory(player(1), Hero)
     sound.play_for("CorridorsRespawn", object.controlling_player(Hero))
     camera.move_to(object.controlling_player(Hero), object.position(Hero), 1.0, 0.25, 0.25)
   }
@@ -542,7 +546,8 @@ trigger "Money rules" category "Money" {
   //   the kill is his whose object made the last hit, so Burton's kills pay the human, a tower's kills its player): a
   //   Ranger (225) 45, a Rebel (150) 30, a Red Guard, a Missile Defender, a Tank Hunter or an RPG Trooper (300) 60, a
   //   Humvee (700) 140, a Battlemaster (800) 160, a tower (400 to 1200) 80 to 240, Burton (1500) 300; the game shows
-  //   the money floating over the killer (+$45), as EA's Cash Bounty;
+  //   the money floating over the killer (+$45), as EA's Cash Bounty, but only to the player who got it (map.ini's
+  //   GameData);
   // - an enemy structure destroyed (a tower) pays StructureTeamBounty more to every player of the killer's alliance
   //   ("Structure bounty");
   // - IncomePerHalfMinute every 30 s to everybody, with the waves ("Income").
