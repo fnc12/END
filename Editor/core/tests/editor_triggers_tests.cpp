@@ -548,11 +548,13 @@ TEST_CASE("Triggers: the \"?\" help of the engine terms, from the core, and the 
     // and the five orders only among the actions; the calls about a player (side, player.side, difficulty,
     // player.difficulty, player.are_allies) and fixed(n) of the decimal numbers among the values; wait among the
     // actions; the event object.did_finish_fight, object.facing_angle, object.current_waypoint and the two angle
-    // conversions.
-    CHECK(helped == 54);
+    // conversions; the six actions of what one computer hears and sees (sound.play, sound.play_for, sound.play_at,
+    // music.play, music.restore, camera.move_to).
+    CHECK(helped == 60);
     std::vector<std::pair<std::string, std::string>> objectCreateRows;
     std::vector<std::pair<std::string, std::string>> defeatPlayerRows;
     std::vector<std::pair<std::string, std::string>> orderRows;
+    std::vector<std::pair<std::string, std::string>> clientEffectRows;
     for (const auto& function: functions) {
         if (function.functionId == "object.create") {
             objectCreateRows.emplace_back(function.kind, function.returnType);
@@ -565,6 +567,10 @@ TEST_CASE("Triggers: the \"?\" help of the engine terms, from the core, and the 
             function.functionId == "object.attack_move_path") {
             orderRows.emplace_back(function.kind, function.returnType);
         }
+        if (function.functionId.starts_with("sound.") || function.functionId.starts_with("music.") ||
+            function.functionId.starts_with("camera.")) {
+            clientEffectRows.emplace_back(function.functionId, function.kind);
+        }
     }
     const std::vector<std::pair<std::string, std::string>> expectedObjectCreateRows{{"call", "object"}, {"action", ""}};
     CHECK(objectCreateRows == expectedObjectCreateRows);
@@ -576,6 +582,13 @@ TEST_CASE("Triggers: the \"?\" help of the engine terms, from the core, and the 
                                                                              {"action", ""},
                                                                              {"action", ""}};
     CHECK(orderRows == expectedOrderRows);
+    const std::vector<std::pair<std::string, std::string>> expectedClientEffectRows{{"sound.play", "action"},
+                                                                                    {"sound.play_for", "action"},
+                                                                                    {"sound.play_at", "action"},
+                                                                                    {"music.play", "action"},
+                                                                                    {"music.restore", "action"},
+                                                                                    {"camera.move_to", "action"}};
+    CHECK(clientEffectRows == expectedClientEffectRows);
 
     // The argument dialog's presets: every engine name of the four enumerations, in its order.
     const auto presets = [&](const std::string& valueType) {
