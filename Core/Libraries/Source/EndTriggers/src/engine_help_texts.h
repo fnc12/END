@@ -470,6 +470,28 @@ namespace etg {
         "one, 0 is none "
         "(every object's at the start). Saved and loaded with the game. Nothing for no object.";
 
+    inline constexpr std::string_view playerAddMoneyHelp =
+        "Gives the player money, as EA's script action PLAYER_GIVE_MONEY (Money::deposit): his money in the control "
+        "bar rises by the amount and his computer plays the money sound, as for a crate of money. A negative amount "
+        "takes money away (Money::withdraw), never below 0: a player cannot go into debt. A hero map's income by the "
+        "minute: player.add_money(player(1), 50) every 30 seconds (time.every(30)). Saved and loaded with the game. "
+        "Nothing for no player.";
+
+    inline constexpr std::string_view playerMoneyHelp =
+        "The money the player has now (Money::countMoney), the number in his control bar: what the slot gave him at "
+        "the start, plus what he earned (supplies, oil derricks, crates, a cash bounty, player.add_money), less what "
+        "he spent. 0 for no player.";
+
+    inline constexpr std::string_view playerSetCashBountyHelp =
+        "Sets the player's cash bounty, the GLA's Cash Bounty without the general's power (Player::setCashBounty): "
+        "each enemy object his objects kill pays him that many percent of its cost, rounded up "
+        "(Player::doBountyForKill: an enemy Ranger of 225 pays 45 at 20 percent). The kill is his whose object "
+        "killed it, the last hit: a hero's kill pays the hero's player, a tower's kill the tower's. Only enemies of a "
+        "playable side pay, not one under construction. The game shows the money (+$45) floating over the killer to "
+        "each player who sees that place, as EA's Cash Bounty. A new share replaces the old one, 0 is none (every "
+        "player's at the start; the GLA's Cash Bounty power sets it too). Saved and loaded with the game. Nothing for "
+        "no player.";
+
     inline constexpr std::string_view moveCameraHelp =
         "Moves the camera of the player to the point in that many seconds of real time (EA's MOVE_CAMERA_TO, "
         "View::moveCameraTo): it glides there in a straight line, keeps its angle, height and zoom, and stops there; "

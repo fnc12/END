@@ -26,8 +26,9 @@ class TestMapPlayerName;
 struct TestMapDeath;
 
 // -testMapDeathLog (Common/TestMap.h): one line for each death of the game, "TEST_MAP death frame=... victim=...
-// template=... owner=... killer=... killer_template=... x=... y=...", from Object::onDie (the dying object, its killer
-// from the damage's source). Read only.
+// template=... owner=... killer=... killer_template=... x=... y=... killer_owner=... cost=... under_construction=...",
+// from Object::onDie (the dying object, its killer from the damage's source, the killer's player, what the dying object
+// cost its player and whether it was still being built: what a cash bounty pays by). Read only.
 class TestMapDeathLog {
   public:
     explicit TestMapDeathLog(const TestMapPlayerName& testMapPlayerName);

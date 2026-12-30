@@ -87,7 +87,6 @@ namespace etg {
             Parameter{.name = "number", .valueType = ValueType::integer, .defaultText = "1", .range = playerNumbers},
         };
 
-        // A player value (player(1), start_player(1), object.controlling_player(...)).
         // object.set_max_health: the object and its health without its veterancy (a million is far above any object's
         // of the game: a Command Center has 5000).
         constexpr std::array<Parameter, 2> setMaxHealthParameters{
@@ -107,6 +106,24 @@ namespace etg {
                       .range = Range{-100, 10000}},
         };
 
+        // player.add_money: the player and the money, a negative amount taken away (a million is far above any
+        // object's cost of the game: a Command Center costs 2000).
+        constexpr std::array<Parameter, 2> addMoneyParameters{
+            Parameter{.name = "player", .valueType = ValueType::player, .defaultText = "player(1)"},
+            Parameter{.name = "amount",
+                      .valueType = ValueType::integer,
+                      .defaultText = "100",
+                      .range = Range{-1000000, 1000000}},
+        };
+
+        // player.set_cash_bounty: the player and the share of a killed enemy's cost in percent (the GLA's Cash
+        // Bounty gives 5, 10 or 20; 0 is none, every player's at the start).
+        constexpr std::array<Parameter, 2> setCashBountyParameters{
+            Parameter{.name = "player", .valueType = ValueType::player, .defaultText = "player(1)"},
+            Parameter{.name = "percent", .valueType = ValueType::integer, .defaultText = "20", .range = Range{0, 1000}},
+        };
+
+        // A player value (player(1), start_player(1), object.controlling_player(...)).
         constexpr std::array<Parameter, 1> playerValueParameters{
             Parameter{.name = "player", .valueType = ValueType::player, .defaultText = "player(1)"},
         };
@@ -400,9 +417,10 @@ namespace etg {
         // a fight on an attack-move, the object's facing and its waypoint, and the angle conversions (the corridors'
         // playtest), then what one computer sees and hears: the sounds, the music instead of the background music and
         // a player's camera, then the general's levels of a hero map: the event of a level gained, its player, the
-        // level, and the hero's health and damage the map's triggers set by it. Ids are stable forever: append new entries, never reorder or remove after release (the
-        // FunctionId is the index).
-        constexpr std::array<FunctionEntry, 73> functionEntries{
+        // level, and the hero's health and damage the map's triggers set by it, then a hero map's money: money given
+        // or taken, the player's money and his cash bounty. Ids are stable forever: append new entries, never reorder
+        // or remove after release (the FunctionId is the index).
+        constexpr std::array<FunctionEntry, 76> functionEntries{
             computedBy(
                 event("map.init", "Map", "Map initialization", "Map initialization", "Once, when the game starts."),
                 Builtin::mapInitialization),
@@ -993,6 +1011,30 @@ namespace etg {
                           "Its weapons deal that many percent more damage, beside the bonus of its veterancy.",
                           setDamageBonusParameters),
                    objectSetDamageBonusHelp),
+            helped(action("player.add_money",
+                          "Player",
+                          "Give a player money",
+                          "Give {0} {1} money",
+                          "Money for the player as EA's PLAYER_GIVE_MONEY: a negative amount takes it away, down to 0.",
+                          addMoneyParameters),
+                   playerAddMoneyHelp),
+            helped(call("player.money",
+                        "Player",
+                        "Player's money",
+                        "Money of {0}",
+                        "The money the player has (Money::countMoney); 0 for no player.",
+                        playerValueParameters,
+                        ValueType::integer),
+                   playerMoneyHelp),
+            helped(
+                action(
+                    "player.set_cash_bounty",
+                    "Player",
+                    "Set a player's cash bounty",
+                    "Set the cash bounty of {0} to {1} percent",
+                    "Each enemy the player's objects kill pays him that share of its cost, as the GLA's Cash Bounty.",
+                    setCashBountyParameters),
+                playerSetCashBountyHelp),
         };
 
         constexpr std::array<ValueType, 1> depositKeyValueTypes{ValueType::objectType};

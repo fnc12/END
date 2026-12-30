@@ -3,6 +3,7 @@ etg 2
 category "Waves"
 category "Victory"
 category "Hero"
+category "Money"
 
 variable integer WaveNumber = 0
 variable object Hero = no_object()
@@ -11,6 +12,10 @@ variable position Here = no_position()
 variable integer HeroHealth = 200
 variable integer HeroHealthPerLevel = 50
 variable integer HeroDamageBonusPerLevel = 10
+variable integer KillBountyPercent = 20
+variable integer IncomePerHalfMinute = 50
+variable integer StructureTeamBounty = 200
+variable player BountyPlayer = player(1)
 
 trigger "Waves" category "Waves" {
   // The trigger set of the map Corridors (scripts/qa/maps/corridors/build_corridors_map.py; END-CORRIDORS-PLAN-ru.md 5,
@@ -527,5 +532,73 @@ trigger "Burton grows" category "Hero" {
   actions {
     object.set_max_health(Hero, HeroHealth + HeroHealthPerLevel * (player.level(player(1)) - 1))
     object.set_damage_bonus(Hero, HeroDamageBonusPerLevel * (player.level(player(1)) - 1))
+  }
+}
+
+trigger "Money rules" category "Money" {
+  // The hero's money (the owner, 30.12.2026: gold as in Dota, for the tavern's items of the next step). Every player
+  // starts with none (the slots' starting money 0) and earns it by the same rules, the computer players too:
+  // - a kill pays the killer's player KillBountyPercent percent of the enemy's cost, rounded up (the GLA's Cash Bounty:
+  //   the kill is his whose object made the last hit, so Burton's kills pay the human, a tower's kills its player): a
+  //   Ranger (225) 45, a Rebel (150) 30, a Red Guard, a Missile Defender, a Tank Hunter or an RPG Trooper (300) 60, a
+  //   Humvee (700) 140, a Battlemaster (800) 160, a tower (400 to 1200) 80 to 240, Burton (1500) 300; the game shows
+  //   the money floating over the killer (+$45), as EA's Cash Bounty;
+  // - an enemy structure destroyed (a tower) pays StructureTeamBounty more to every player of the killer's alliance
+  //   ("Structure bounty");
+  // - IncomePerHalfMinute every 30 s to everybody, with the waves ("Income").
+  // The formula of the first values (not checked: playtests tune them; there are no item prices yet, the assumption is
+  // items of 1000 to 2000, as the game's units of the middle): by 20 minutes the human should afford three or four. The
+  // income gives 100 a minute, 2000 in 20 minutes; Burton taking two of the five units of each wave of his corridor
+  // (40 waves in 20 minutes) is 80 kills of about 45, 3600; two or three towers of his team's 200 each, and the last
+  // hit's 20%, about 600: about 6000 in all. 20% is the third level of the GLA's Cash Bounty (5, 10, 20).
+  events {
+    map.init()
+  }
+  actions {
+    player.set_cash_bounty(player(1), KillBountyPercent)
+    player.set_cash_bounty(start_player(1), KillBountyPercent)
+    player.set_cash_bounty(start_player(2), KillBountyPercent)
+  }
+}
+
+trigger "Income" category "Money" {
+  // The money of the minute ("Money rules"): every 30 s the same to every player, the first at 30 s.
+  events {
+    time.every(30)
+  }
+  actions {
+    player.add_money(player(1), IncomePerHalfMinute)
+    player.add_money(start_player(1), IncomePerHalfMinute)
+    player.add_money(start_player(2), IncomePerHalfMinute)
+  }
+}
+
+trigger "Structure bounty" category "Money" {
+  // An enemy structure destroyed pays every player of the killer's alliance StructureTeamBounty, on top of the
+  // killer's own cash bounty ("Money rules"). A tower in this map: its Command Center's death ends the game. Not a
+  // GLA structure's rebuild hole (the GLA's fallen towers come back from it), nor a structure still being built (as
+  // EA's cash bounty and experience, which a kill of it does not pay).
+  // BountyPlayer: the killer's player (no player when the killer is gone; player(1) before the first).
+  events {
+    object.did_die()
+  }
+  conditions {
+    object.is_structure(event.object())
+    not object.is_kind_of(event.object(), kind_of("REBUILD_HOLE"))
+    not object.test_status(event.object(), object_status("UNDER_CONSTRUCTION"))
+  }
+  actions {
+    set BountyPlayer = object.controlling_player(event.killer())
+    if BountyPlayer != object.controlling_player(event.object()) and not player.are_allies(BountyPlayer, object.controlling_player(event.object())) {
+      if player(1) == BountyPlayer or player.are_allies(player(1), BountyPlayer) {
+        player.add_money(player(1), StructureTeamBounty)
+      }
+      if start_player(1) == BountyPlayer or player.are_allies(start_player(1), BountyPlayer) {
+        player.add_money(start_player(1), StructureTeamBounty)
+      }
+      if start_player(2) == BountyPlayer or player.are_allies(start_player(2), BountyPlayer) {
+        player.add_money(start_player(2), StructureTeamBounty)
+      }
+    }
   }
 }
