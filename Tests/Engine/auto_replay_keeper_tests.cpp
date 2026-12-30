@@ -294,6 +294,11 @@ TEST_CASE("AutoReplayKeeper", "[makeMapName]") {
         {"", ""},
         {"Maps\\Folder\\", ""},
         {"Maps/" + std::string(100, 'm') + ".map", std::string(AutoReplayKeeper::maximumMapNameLength, 'm')},
+        // Cut in the middle of a two byte UTF-8 character ("\xD0\x96" is Cyrillic Zhe): the character goes.
+        {"Maps/" + std::string(AutoReplayKeeper::maximumMapNameLength - 1, 'm') + "\xD0\x96.map",
+         std::string(AutoReplayKeeper::maximumMapNameLength - 1, 'm')},
+        {"Maps/" + std::string(AutoReplayKeeper::maximumMapNameLength - 2, 'm') + "\xD0\x96.map",
+         std::string(AutoReplayKeeper::maximumMapNameLength - 2, 'm') + "\xD0\x96"},
     }));
 
     CHECK(AutoReplayKeeper::makeMapName(mapPath) == expectedMapName);
