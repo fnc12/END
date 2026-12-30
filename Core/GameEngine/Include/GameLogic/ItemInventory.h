@@ -22,6 +22,7 @@
 #include "GameLogic/InventoryChargeResult.h"
 #include "GameLogic/InventoryItem.h"
 #include "GameLogic/InventorySlotKind.h"
+#include "GameLogic/StoredInventoryItem.h"
 
 #include <optional>
 #include <vector>
@@ -55,6 +56,15 @@ class ItemInventory {
 
     // The slots of the kind in their order (free ones too); no slots for InventorySlotKind::none.
     const std::vector<InventoryItem>& getSlots(InventorySlotKind slotKind) const;
+
+    // Every item taken out, in slot order (active, then passive), each with its slot (no ready frame): every slot is
+    // free.
+    std::vector<StoredInventoryItem> takeAll();
+
+    // An item taken out (takeAll) put back: into the slot it was in when that one is free, else into the first free
+    // slot of its kind (addedToFreeSlot), or its charges onto the same item's (stacked, up to the stack limit). The
+    // other results change nothing, as add's.
+    InventoryAddResult put(const StoredInventoryItem& storedItem, const InventoryItemDefinition& definition);
 
     // A save game's slot put back (InventoryBehavior::xfer); nothing for an index past the slots.
     void setSlot(InventorySlotKind slotKind, size_t slotIndex, const InventoryItem& inventoryItem);

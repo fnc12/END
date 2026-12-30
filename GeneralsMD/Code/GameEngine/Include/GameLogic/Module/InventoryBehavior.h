@@ -21,9 +21,11 @@
 #include "GameLogic/ItemInventory.h"
 #include "GameLogic/Module/BehaviorModule.h"
 
+#include <span>
 #include <utility>
 #include <vector>
 
+class SpecialPowerModuleInterface;
 class SpecialPowerTemplate;
 class UpgradeTemplate;
 
@@ -73,10 +75,20 @@ class InventoryBehavior : public BehaviorModule {
     // The item whose use button fires the power; none when no item's does.
     const UpgradeTemplate* findItemOfSpecialPower(const SpecialPowerTemplate& specialPowerTemplate) const;
 
+    // Every item taken out of the hero (player.take_inventory): each with its slot, its charges and the frame its power
+    // is ready again; the hero loses their upgrades (what the upgrades' modules gave stays, as with a used-up item).
+    std::vector<StoredInventoryItem> takeItems();
+
+    // Items taken out of a hero given to this one (player.give_inventory, ItemInventory::put): an item put into a slot
+    // gives its upgrade (a passive item's effect) and its power is ready at the frame it was (its cooldown went on
+    // running). The items with no room here are given back.
+    std::vector<StoredInventoryItem> giveItems(std::span<const StoredInventoryItem> storedItems);
+
     // The items into the object's CRC (Object::crc): the same as the save game's.
     void crcInventory(Xfer* xfer);
 
   private:
+    SpecialPowerModuleInterface* findSpecialPowerModuleOfItem(const UpgradeTemplate& upgrade) const;
     void xferSlots(Xfer* xfer);
     void markControlBarDirty() const;
     const std::vector<std::pair<const SpecialPowerTemplate*, const UpgradeTemplate*>>& getItemPowers() const;

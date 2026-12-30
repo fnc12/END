@@ -134,6 +134,10 @@ class GlobalData : public SubsystemInterface {
     // Opt-out toggle for the in-game update checker.
     Bool m_checkForUpdates;
 
+    // CashBountyTextForReceiverOnly (a map's map.ini GameData): a cash bounty's floating text only on the screen of the
+    // player who got the money (CashBountyTextRule); EA shows it to whoever sees the spot.
+    bool cashBountyTextForReceiverOnly = false;
+
     Bool m_windowed;
     Int m_xResolution;
     Int m_yResolution;

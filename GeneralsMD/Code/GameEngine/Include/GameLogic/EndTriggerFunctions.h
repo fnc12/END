@@ -237,6 +237,15 @@ class EndTriggerFunctions : public etg::EngineFunctions {
     // owned permanent item; 0 for no object, no inventory, no such upgrade or an item the object does not own.
     std::int32_t objectItemCharges(const etg::Program& program, std::span<const std::int32_t> arguments);
 
+    // player.take_inventory: InventoryBehavior::takeItems of the object into Player::storeInventoryItems; nothing for
+    // no player, no object or an object without an inventory.
+    std::int32_t takePlayerInventory(const etg::Program& program, std::span<const std::int32_t> arguments);
+
+    // player.give_inventory: the player's kept items (Player::takeStoredInventoryItems) to InventoryBehavior::giveItems
+    // of the object, the items with no room kept again; nothing for no player, no object or an object without an
+    // inventory.
+    std::int32_t givePlayerInventory(const etg::Program& program, std::span<const std::int32_t> arguments);
+
     // player.are_allies: each player's relationship to the other's default team is ALLIES, as VictoryConditions asks
     // it (false for no player and for a player and himself).
     std::int32_t playersAreAllies(const etg::Program& program, std::span<const std::int32_t> arguments);

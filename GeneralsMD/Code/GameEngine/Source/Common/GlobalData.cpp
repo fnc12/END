@@ -76,7 +76,7 @@
 #include <cstdlib>  // getenv()
 #include <filesystem>  // std::filesystem::create_directories()
 
-// GeneralsX @feature BenderAI 24/02/2026 Phase 5 macOS cross-platform exe path detection
+// Phase 5 macOS cross-platform exe path detection
 #ifdef __APPLE__
 #include <mach-o/dyld.h>  // _NSGetExecutablePath()
 #endif
@@ -93,7 +93,7 @@ GlobalData* GlobalData::m_theOriginal = nullptr;
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 /*static*/ const FieldParse GlobalData::s_GlobalDataFieldParseTable[] = {
     {"Windowed", INI::parseBool, nullptr, offsetof(GlobalData, m_windowed)},
-    // GeneralsX @feature BenderAI 21/04/2026 Opt-out for in-game update checker via Options.ini
+    // Opt-out for in-game update checker via Options.ini
     {"CheckForUpdates", INI::parseBool, nullptr, offsetof(GlobalData, m_checkForUpdates)},
     {"XResolution", INI::parseInt, nullptr, offsetof(GlobalData, m_xResolution)},
     {"YResolution", INI::parseInt, nullptr, offsetof(GlobalData, m_yResolution)},
@@ -103,7 +103,7 @@ GlobalData* GlobalData::m_theOriginal = nullptr;
     {"UseFPSLimit", INI::parseBool, nullptr, offsetof(GlobalData, m_useFpsLimit)},
     {"DumpAssetUsage", INI::parseBool, nullptr, offsetof(GlobalData, m_dumpAssetUsage)},
     {"FramesPerSecondLimit", INI::parseInt, nullptr, offsetof(GlobalData, m_framesPerSecondLimit)},
-    // GeneralsX @feature felipebraz 17/09/2026 Skirmish simulation tick rate configuration (#281)
+    // Skirmish simulation tick rate configuration (#281)
     {"SkirmishTickRate", INI::parseInt, nullptr, offsetof(GlobalData, m_skirmishTickRate)},
     {"TickRate", INI::parseInt, nullptr, offsetof(GlobalData, m_skirmishTickRate)},
     {"ChipsetType", INI::parseInt, nullptr, offsetof(GlobalData, m_chipSetType)},
@@ -126,13 +126,13 @@ GlobalData* GlobalData::m_theOriginal = nullptr;
     {"UseCloudPlane", INI::parseBool, nullptr, offsetof(GlobalData, m_useCloudPlane)},
     {"DownwindAngle", INI::parseReal, nullptr, offsetof(GlobalData, m_downwindAngle)},
     {"UseShadowVolumes", INI::parseBool, nullptr, offsetof(GlobalData, m_useShadowVolumes)},
-    // GeneralsX @feature Olcay Seygan / Ilyas Akin 08/10/2026 Also cast volume shadows off skinned meshes
+    // Also cast volume shadows off skinned meshes
     {"UseShadowVolumesForSkins", INI::parseBool, nullptr, offsetof(GlobalData, m_useShadowVolumesForSkins)},
-    // GeneralsX @feature Olcay Seygan / Ilyas Akin 08/10/2026 Missiles and bombs get decal shadows
+    // Missiles and bombs get decal shadows
     {"ShadowsForProjectiles", INI::parseBool, nullptr, offsetof(GlobalData, m_shadowsForProjectiles)},
-    // GeneralsX @feature Olcay Seygan / Ilyas Akin 08/10/2026 Scenery and props without shadows get one
+    // Scenery and props without shadows get one
     {"ShadowsForProps", INI::parseBool, nullptr, offsetof(GlobalData, m_shadowsForProps)},
-    // GeneralsX @feature fbraz3 08/10/2026 Enhanced graphics & lighting toggleable options
+    // Enhanced graphics & lighting toggleable options
     {"AdvancedShadows", INI::parseBool, nullptr, offsetof(GlobalData, m_advancedShadows)},
     {"AdvancedLighting", INI::parseBool, nullptr, offsetof(GlobalData, m_advancedLighting)},
     {"ExtendedShadowFrustumCulling", INI::parseBool, nullptr, offsetof(GlobalData, m_extendedShadowFrustumCulling)},
@@ -145,9 +145,10 @@ GlobalData* GlobalData::m_theOriginal = nullptr;
     {"PostProcessBloom", INI::parseBool, nullptr, offsetof(GlobalData, m_postProcessBloom)},
     {"PostProcessHDR", INI::parseBool, nullptr, offsetof(GlobalData, m_postProcessHDR)},
     {"PostProcessFXAA", INI::parseBool, nullptr, offsetof(GlobalData, m_postProcessFXAA)},
-    // GeneralsX @feature Mr. Meeseeks 16/10/2026 Tactical ground indicator for airborne units (C&C3 style ground ring)
+    // Tactical ground indicator for airborne units (C&C3 style ground ring)
     {"AirUnitGroundIndicator", INI::parseBool, nullptr, offsetof(GlobalData, m_airUnitGroundIndicator)},
     {"UseShadowDecals", INI::parseBool, nullptr, offsetof(GlobalData, m_useShadowDecals)},
+    {"CashBountyTextForReceiverOnly", INI::parseBool, nullptr, offsetof(GlobalData, cashBountyTextForReceiverOnly)},
     {"TextureReductionFactor", INI::parseInt, nullptr, offsetof(GlobalData, m_textureReductionFactor)},
     {"UseBehindBuildingMarker", INI::parseBool, nullptr, offsetof(GlobalData, m_enableBehindBuildingMarkers)},
     {"WaterPositionX", INI::parseReal, nullptr, offsetof(GlobalData, m_waterPositionX)},
@@ -713,7 +714,7 @@ GlobalData* GlobalData::m_theOriginal = nullptr;
     {"CameraAdjustSpeed", INI::parseReal, nullptr, offsetof(GlobalData, m_cameraAdjustSpeed)},
     {"EnforceMaxCameraHeight", INI::parseBool, nullptr, offsetof(GlobalData, m_enforceMaxCameraHeight)},
     {"KeyboardScrollSpeedFactor", INI::parseReal, nullptr, offsetof(GlobalData, m_keyboardScrollFactor)},
-    // GeneralsX @feature Gabriel Petry 30/09/2026 Load configurable mouse scrolling speed.
+    // Load configurable mouse scrolling speed.
     {"MouseScrollSpeedFactor", INI::parseReal, nullptr, offsetof(GlobalData, m_mouseScrollFactor)},
     {"KeyboardDefaultScrollSpeedFactor", INI::parseReal, nullptr, offsetof(GlobalData, m_keyboardDefaultScrollFactor)},
     {"KeyboardCameraRotateSpeed", INI::parseReal, nullptr, offsetof(GlobalData, m_keyboardCameraRotateSpeed)},
@@ -972,11 +973,11 @@ GlobalData::GlobalData() {
     m_useTreeSway = TRUE;
     m_useDrawModuleLOD = FALSE;
     m_useHeatEffects = TRUE;
-    // GeneralsX @tweak felipebraz 20/06/2026 Default render FPS limit to 60 FPS instead of uncapped/0.
+    // Default render FPS limit to 60 FPS instead of uncapped/0.
     m_useFpsLimit = TRUE;
     m_dumpAssetUsage = FALSE;
     m_framesPerSecondLimit = 60;
-    // GeneralsX @feature felipebraz 17/09/2026 Skirmish simulation tick rate configuration (#281)
+    // Skirmish simulation tick rate configuration (#281)
     m_skirmishTickRate = LOGICFRAMES_PER_SECOND;
     m_chipSetType = 0;
     m_headless = FALSE;
@@ -1009,7 +1010,7 @@ GlobalData::GlobalData() {
     m_useShadowVolumesForSkins = TRUE;
     m_shadowsForProjectiles = TRUE;
     m_shadowsForProps = TRUE;
-    // GeneralsX @feature fbraz3 08/10/2026 Enhanced graphics & lighting toggleable options defaults
+    // Enhanced graphics & lighting toggleable options defaults
     m_advancedShadows = TRUE;
     m_advancedLighting = TRUE;
     m_extendedShadowFrustumCulling = TRUE;
@@ -1331,7 +1332,7 @@ GlobalData::GlobalData() {
 
     m_debugShowGraphicalFramerate = FALSE;
 
-    // GeneralsX @feature dogefly233/felipebraz 13/11/2026 Force loose files on disk to override mod archives (#397)
+    // Force loose files on disk to override mod archives (#397)
     m_looseFilesWin = FALSE;
 
     // By default, show all asserts.
@@ -1384,7 +1385,7 @@ GlobalData::GlobalData() {
     m_loadScreenRender = FALSE;
 
     m_keyboardDefaultScrollFactor = m_keyboardScrollFactor = 0.5f;
-    // GeneralsX @bugfix Gabriel Petry 30/09/2026 Preserve retail mouse-wheel zoom speed by default.
+    // Preserve retail mouse-wheel zoom speed by default.
     m_mouseScrollFactor = 1.0f;
     m_drawScrollAnchor = FALSE;
     m_moveScrollAnchor = FALSE;
@@ -1414,7 +1415,7 @@ GlobalData::GlobalData() {
 
     m_keyboardCameraRotateSpeed = 0.1f;
 
-    // GeneralsX @feature Bender 01/04/2026 Cross-platform user data directory (Registry-based)
+    // Cross-platform user data directory (Registry-based)
     // Adopts upstream refactoring with extended cross-platform support
     // Set user data directory based on registry settings instead of INI parameters.
     // This allows us to localize the leaf name.
@@ -1425,14 +1426,14 @@ GlobalData::GlobalData() {
     //m_allAdvice = FALSE;
 
     m_useAlternateMouse = FALSE;
-    // GeneralsX @bugfix Meeseeks 18/06/2026 Default to TRUE to allow right-click drag scrolling under alternate controls by default
+    // Default to TRUE to allow right-click drag scrolling under alternate controls by default
     m_useRightMouseScrollWithAlternateMouse = TRUE;
-    // GeneralsX @feature fbraz3 20/11/2026 Enable Command+Left-Click-Drag map panning on macOS by default
+    // Enable Command+Left-Click-Drag map panning on macOS by default
     m_useCommandDragScroll = TRUE;
-    // GeneralsX @feature ClaudeCode 22/11/2026 Hor+ camera projection, opt-in (GeneralsX menu or Options.ini), horizontal fov capped at 70 degrees
+    // Hor+ camera projection, opt-in (GeneralsX menu or Options.ini), horizontal fov capped at 70 degrees
     m_ultrawideHorPlus = FALSE;
     m_ultrawideMaxHorizontalFOV = 70.0f;
-    // GeneralsX @feature ClaudeCode 22/11/2026 Centred 16:9 UI layout on wider displays, opt-in (GeneralsX menu or Options.ini)
+    // Centred 16:9 UI layout on wider displays, opt-in (GeneralsX menu or Options.ini)
     m_ultrawideUI = FALSE;
     m_clientRetaliationModeEnabled = TRUE;  //On by default.
     m_doubleClickAttackMove = FALSE;
@@ -1495,7 +1496,7 @@ GlobalData* GlobalData::newOverride() {
 }
 
 //-------------------------------------------------------------------------------------------------
-// END @feature fnc12 13/12/2026 See m_headlessFullData.
+// See m_headlessFullData.
 Bool GlobalData::isHeadlessSlim() const {
     return m_headless && !m_headlessFullData;
 }
@@ -1567,7 +1568,7 @@ void GlobalData::parseGameDataDefinition(INI* ini) {
     TheWritableGlobalData->m_useCommandDragScroll = optionPref.getCommandDragScrollEnabled();
     TheWritableGlobalData->m_ultrawideHorPlus = optionPref.getUltrawideHorPlusEnabled();
     TheWritableGlobalData->m_ultrawideMaxHorizontalFOV = optionPref.getUltrawideMaxHorizontalFOV();
-    // GeneralsX @bugfix ClaudeCode 22/11/2026 The UI layout rect must not change while layouts exist. A map.ini with a
+    // The UI layout rect must not change while layouts exist. A map.ini with a
     // GameData block re-runs this parse as an override load; keep the value the running layouts were built with
     // (the override copy inherits it) so a choice saved in the GeneralsX menu only applies after a restart.
     if (ini->getLoadType() != INI_LOAD_CREATE_OVERRIDES) {
@@ -1576,7 +1577,7 @@ void GlobalData::parseGameDataDefinition(INI* ini) {
     TheWritableGlobalData->m_clientRetaliationModeEnabled = optionPref.getRetaliationModeEnabled();
     TheWritableGlobalData->m_doubleClickAttackMove = optionPref.getDoubleClickAttackMoveEnabled();
     TheWritableGlobalData->m_jpegQuality = optionPref.getJpegQuality();
-    // END @feature fnc12 07/12/2026 The frame hitch log, when Options.ini turns it on (Common/FrameHitchLog.h).
+    // The frame hitch log, when Options.ini turns it on (Common/FrameHitchLog.h).
     TheFrameHitchLog.setOptionsThreshold(optionPref.getFrameHitchLogMilliseconds());
     TheWritableGlobalData->m_keyboardScrollFactor = optionPref.getScrollFactor();
     TheWritableGlobalData->m_drawScrollAnchor = optionPref.getDrawScrollAnchor();
@@ -1597,8 +1598,8 @@ void GlobalData::parseGameDataDefinition(INI* ini) {
     TheWritableGlobalData->m_playerInfoListFontSize = optionPref.getPlayerInfoListFontSize();
     TheWritableGlobalData->m_showMoneyPerMinute = optionPref.getShowMoneyPerMinute();
     TheWritableGlobalData->m_gameWindowTransitionSpeedMultiplier = optionPref.getGameWindowTransitionSpeedMultiplier();
-    // GeneralsX @feature fbraz3 14/10/2026 Camera height and terrain draw distance overridden from Options.ini
-    // GeneralsX @bugfix fbraz3 15/10/2026 Validate finite Real before assigning to GlobalData
+    // Camera height and terrain draw distance overridden from Options.ini
+    // Validate finite Real before assigning to GlobalData
     if (optionPref.find("MaxCameraHeight") != optionPref.end()) {
         Real maxCam = optionPref.getMaxCameraHeight();
         if (!isFinite(maxCam) || maxCam < 100.0f) {
@@ -1618,10 +1619,10 @@ void GlobalData::parseGameDataDefinition(INI* ini) {
         }
         TheWritableGlobalData->m_terrainDrawDistanceScale = drawDist;
     }
-    // GeneralsX @feature felipebraz 17/09/2026 Skirmish simulation tick rate configuration (#281)
+    // Skirmish simulation tick rate configuration (#281)
     TheWritableGlobalData->m_skirmishTickRate = optionPref.getSkirmishTickRate();
 
-    // GeneralsX @feature fbraz3 08/10/2026 Enhanced graphics & lighting options overridden from Options.ini
+    // Enhanced graphics & lighting options overridden from Options.ini
     TheWritableGlobalData->m_advancedShadows = optionPref.getAdvancedShadows(TheWritableGlobalData->m_advancedShadows);
     TheWritableGlobalData->m_advancedLighting =
         optionPref.getAdvancedLighting(TheWritableGlobalData->m_advancedLighting);
@@ -1672,8 +1673,8 @@ void GlobalData::parseGameDataDefinition(INI* ini) {
 
     TheWritableGlobalData->m_xResolution = xres;
     TheWritableGlobalData->m_yResolution = yres;
-    // END @bugfix fnc12 10/12/2026 Options.ini's resolution is the player's; a fresh install has none.
-    // END @bugfix fnc12 11/12/2026 Whichever is read first, -xres/-yres stay the command line's.
+    // Options.ini's resolution is the player's; a fresh install has none.
+    // Whichever is read first, -xres/-yres stay the command line's.
     if (optionPref.find("Resolution") != optionPref.end() &&
         TheWritableGlobalData->m_resolutionSource != ResolutionSource::CommandLine) {
         TheWritableGlobalData->m_resolutionSource = ResolutionSource::OptionsFile;
@@ -1706,7 +1707,6 @@ UnsignedInt GlobalData::generateExeCRC() {
     DEBUG_LOG(("Fake EXE CRC is 0x%8.8X", exeCRC.get()));
 
 #elif defined(__linux__)
-    // GeneralsX @bugfix BenderAI 18/02/2026
     // On Linux, reading the entire 180MB+ binary for CRC is prohibitively slow
     // and unnecessary. Instead, use version-based CRC which is fast and sufficient.
     // Only compute CRC from version number below.
@@ -1759,7 +1759,7 @@ UnsignedInt GlobalData::generateExeCRC() {
         version = TheVersion->getVersionNumber();
         exeCRC.computeCRC(&version, sizeof(UnsignedInt));
     }
-    // GeneralsX @bugfix Copilot 22/03/2026 Load shared script CRC inputs relative to the configured asset root.
+    // Load shared script CRC inputs relative to the configured asset root.
     // Add in MP scripts to the EXE CRC, since the game will go out of sync if they change
     fp = TheFileSystem->openFile("Data\\Scripts\\SkirmishScripts.scb", File::READ | File::BINARY);
     if (fp != nullptr) {
@@ -1789,7 +1789,7 @@ UnsignedInt GlobalData::generateExeCRC() {
 AsciiString GlobalData::BuildUserDataPathFromRegistry() {
     AsciiString userDataDir;
 
-    // END @feature fnc12 26/11/2026 GENERALSX_USER_DATA_DIR replaces the user data folder (Maps,
+    // GENERALSX_USER_DATA_DIR replaces the user data folder (Maps,
     // Replays, Options.ini), so replay tests run with a throwaway profile on every platform.
     const char* userDataOverride = getenv("GENERALSX_USER_DATA_DIR");
     if (userDataOverride && *userDataOverride) {
@@ -1807,7 +1807,7 @@ AsciiString GlobalData::BuildUserDataPathFromRegistry() {
     }
 
 #ifdef _WIN32
-    // GeneralsX @refactor Bender 01/04/2026 Windows-specific path handling (Registry-based)
+    // Windows-specific path handling (Registry-based)
     // Integrates upstream bug-fix for OneDrive/Group Policy folder redirection
 #if defined(_MSC_VER) && (_MSC_VER < 1300)
     // VC6 lacks FOLDERID_Documents and KF_FLAG_DEFAULT
@@ -1815,7 +1815,7 @@ AsciiString GlobalData::BuildUserDataPathFromRegistry() {
     const DWORD KF_FLAG_DEFAULT = 0;
 #endif
 
-    // END @refactor fnc12 07/12/2026 using, not typedef.
+    // Using, not typedef.
     using PFN_SHGetKnownFolderPath = HRESULT(WINAPI*)(const GUID& rfid, DWORD dwFlags, HANDLE hToken, PWSTR* ppszPath);
 
     AsciiString myDocumentsDirectory;
@@ -1862,7 +1862,7 @@ AsciiString GlobalData::BuildUserDataPathFromRegistry() {
             myDocumentsDirectory.concat('\\');
         }
 
-        // END @bugfix fnc12 07/12/2026 The path is UTF-8 and the process reads narrow paths as UTF-8
+        // The path is UTF-8 and the process reads narrow paths as UTF-8
         // (app.manifest). Builds before that read it in the system's code page and used another folder when
         // it had letters outside ASCII (OneDrive's Documents in Russian): its saves, options and maps are
         // copied here, nothing is deleted.
@@ -1873,7 +1873,7 @@ AsciiString GlobalData::BuildUserDataPathFromRegistry() {
     userDataDir = myDocumentsDirectory;
 
 #elif defined(__APPLE__)
-    // GeneralsX @feature Bender 01/04/2026 macOS user data directory
+    // macOS user data directory
     // Uses ~/Library/Application Support as standard macOS location for Zero Hour
     {
         const char* home = getenv("HOME");
@@ -1891,7 +1891,7 @@ AsciiString GlobalData::BuildUserDataPathFromRegistry() {
     }
 
 #else
-    // GeneralsX @feature Bender 01/04/2026 Linux user data directory
+    // Linux user data directory
     // Uses XDG Base Directory specification for Zero Hour
     {
         std::filesystem::path path;

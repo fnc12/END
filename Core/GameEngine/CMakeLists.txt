@@ -1500,6 +1500,7 @@ set(GAMEENGINE_SRC
     Source/GameLogic/System/RallyPointPathCheck.cpp
     Source/GameLogic/System/RallyPointTargetImpl.cpp
     Source/GameLogic/System/RallyPointTargetRule.cpp
+    Source/GameLogic/System/CashBountyTextRule.cpp
     Source/GameLogic/System/InventoryItem.cpp
     Source/GameLogic/System/InventoryItemDefinition.cpp
     Source/GameLogic/System/ItemInventory.cpp
