@@ -190,7 +190,7 @@ class TriggerHighlighter:
         the predefined variables' names, checked against the sizes of the table's arrays."""
         text = cls.read(path)
         functions = {}
-        for match in re.finditer(r'\b(event|action|call)\("([^"]+)"', text):
+        for match in re.finditer(r'\b(event|action|call)\(\s*"([^"]+)"', text):
             kind, name = match.groups()
             if kind == "call":
                 arguments = text[match.end(1):cls.call_end(text, match.end(1))]

@@ -1,0 +1,23 @@
+etg 2
+
+variable integer Ticks = 0
+
+trigger "Effects" {
+  // effects.etg without its sounds, music and camera: the same process (run-trigger-client-effects-test-macos.sh), so
+  // the logic CRC of both maps must be the same in every frame.
+  events {
+    map.init()
+  }
+  actions {
+    set Ticks = 0
+  }
+}
+
+trigger "Restore" {
+  events {
+    time.every(12)
+  }
+  actions {
+    set Ticks = Ticks + 1
+  }
+}

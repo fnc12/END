@@ -404,4 +404,45 @@ namespace etg {
         "stops only its new runs. The event's answers stay the event's: event.object() and the other objects give "
         "no object when they are gone from the game by then. A run started inside another run's action waits on "
         "its own: the other run goes on at once. Saved and loaded with the game.";
+
+    inline constexpr std::string_view playSoundHelp =
+        "Plays an audio event by its name, as EA's PLAY_SOUND_EFFECT: one of the game's sounds (SoundEffects.ini, "
+        "Voice.ini, Speech.ini) or one the map carries (the editor's map.audio.add: audio/sounds/<Name>.wav, known by "
+        "<Name> while the map is played). Every player hears it at its own volume, wherever his camera is. It is "
+        "what each computer hears, not part of the game: no logic reads it, every computer plays it for itself in "
+        "the same frame, the logic CRC and the replays stay as they are (the sound's random choices are each "
+        "computer's own, as for the sounds of the interface). A name the game does not know plays nothing; a music "
+        "track is no sound here (music.play plays it).";
+
+    inline constexpr std::string_view playSoundForPlayerHelp =
+        "The sound of sound.play, heard only on the computer of that player: the others hear nothing. Nothing for no "
+        "player.";
+
+    inline constexpr std::string_view playSoundAtHelp =
+        "The sound of sound.play from a point of the map (positional, as EA's PLAY_SOUND_EFFECT_AT at a waypoint): "
+        "every player hears it as loud as his camera is near the point, not at all far away. "
+        "sound.play_at(\"Sound\", object.position(Unit)) plays it where the unit is now. Nothing for no position.";
+
+    inline constexpr std::string_view playMusicHelp =
+        "Plays a music track instead of the background music, as EA's MUSIC_SET_TRACK: one of the game's tracks "
+        "(Music.ini) or one the map carries (audio/music/<Name>.mp3 or .wav, map.audio.add). The background music "
+        "stops (fading out) and the track plays once, for every player. While it plays, the music EA's scripts choose "
+        "(the skirmish music, a mission's tracks) is not played, only remembered: music.restore() plays it again. "
+        "Another music.play plays another track instead. What each computer hears, not part of the game: the logic "
+        "CRC and the replays stay as they are. Saved and loaded with the game. A name the game does not know as a "
+        "music track plays nothing and stops nothing.";
+
+    inline constexpr std::string_view restoreMusicHelp =
+        "Ends music.play: its track stops (fading out) and the background music plays again, the track EA's scripts "
+        "chose last, from its start; the skirmish music goes on with its next tracks from there. Nothing when no "
+        "track of music.play plays.";
+
+    inline constexpr std::string_view moveCameraHelp =
+        "Moves the camera of the player to the point in that many seconds of real time (EA's MOVE_CAMERA_TO, "
+        "View::moveCameraTo): it glides there in a straight line, keeps its angle, height and zoom, and stops there; "
+        "the player may scroll away again at once. The ease times make it start slowly (the first ease_in seconds) and "
+        "stop slowly (the last ease_out seconds); 0.0 moves at one speed. 0.0 seconds or less puts it there at once. "
+        "An ease time below 0.0 is 0.0, one longer than the move is as long as the move, and ease_out is cut so that "
+        "both fit into the move. Only the computer of that player moves its camera: what it sees, not part of the "
+        "game, so the logic CRC and the replays stay as they are. Nothing for no player or no position.";
 }

@@ -614,7 +614,13 @@ TEST_CASE("end triggers: the function table", "[end_triggers]") {
                                             "object.facing_angle",
                                             "object.current_waypoint",
                                             "math.deg_to_rad",
-                                            "math.rad_to_deg"});
+                                            "math.rad_to_deg",
+                                            "sound.play",
+                                            "sound.play_for",
+                                            "sound.play_at",
+                                            "music.play",
+                                            "music.restore",
+                                            "camera.move_to"});
     const PredefinedVariableEntry* deposit = functionTable.findPredefinedVariable("DepositAmount");
     REQUIRE(deposit);
     CHECK(deposit->valueType == ValueType::integer);
@@ -905,7 +911,15 @@ TEST_CASE("end triggers: the engine's names and the \"?\" help of the engine ter
                                                  "object.facing_angle",
                                                  "object.current_waypoint",
                                                  "math.deg_to_rad",
-                                                 "math.rad_to_deg"};
+                                                 "math.rad_to_deg",
+                                                 // What one computer hears and sees: the sounds, the music, the
+                                                 // camera.
+                                                 "sound.play",
+                                                 "sound.play_for",
+                                                 "sound.play_at",
+                                                 "music.play",
+                                                 "music.restore",
+                                                 "camera.move_to"};
     for (const FunctionEntry& functionEntry: functionTable.functions()) {
         INFO(functionEntry.id);
         CHECK(functionEntry.help.empty() == !engineTerms.contains(functionEntry.id));
@@ -983,6 +997,22 @@ TEST_CASE("end triggers: the engine's names and the \"?\" help of the engine ter
     CHECK(help("object.current_waypoint").find("waypoint(\"Name\")") != std::string_view::npos);
     CHECK(help("math.deg_to_rad") == help("math.rad_to_deg"));
     CHECK(help("math.deg_to_rad").find("integers only") != std::string_view::npos);
+    CHECK(help("sound.play").find("PLAY_SOUND_EFFECT") != std::string_view::npos);
+    CHECK(help("sound.play").find("map.audio.add") != std::string_view::npos);
+    CHECK(help("sound.play").find("music.play") != std::string_view::npos);
+    CHECK(help("sound.play_for").find("only on the computer of that player") != std::string_view::npos);
+    CHECK(help("sound.play_at").find("PLAY_SOUND_EFFECT_AT") != std::string_view::npos);
+    CHECK(help("sound.play_at").find("object.position(Unit)") != std::string_view::npos);
+    CHECK(help("music.play").find("MUSIC_SET_TRACK") != std::string_view::npos);
+    CHECK(help("music.play").find("music.restore()") != std::string_view::npos);
+    CHECK(help("music.play").find("Saved and loaded") != std::string_view::npos);
+    CHECK(help("music.restore").find("EA's scripts chose last") != std::string_view::npos);
+    CHECK(help("camera.move_to").find("MOVE_CAMERA_TO") != std::string_view::npos);
+    CHECK(help("camera.move_to").find("ease_out is cut") != std::string_view::npos);
+    for (const std::string_view clientEffect: {"sound.play", "music.play", "camera.move_to"}) {
+        INFO(clientEffect);
+        CHECK(help(clientEffect).find("the logic CRC and the replays stay as they are") != std::string_view::npos);
+    }
     for (const std::string_view order: {"object.attack_move_to", "object.attack_move_path"}) {
         INFO(order);
         CHECK(help(order).find("CMD_FROM_SCRIPT") != std::string_view::npos);

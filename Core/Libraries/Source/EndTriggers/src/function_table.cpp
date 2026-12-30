@@ -256,6 +256,32 @@ namespace etg {
             Parameter{.name = "on", .valueType = ValueType::boolean, .defaultText = "true"},
         };
 
+        constexpr std::array<Parameter, 1> soundParameters{
+            Parameter{.name = "sound", .valueType = ValueType::text, .defaultText = "\"\"", .constantOnly = true},
+        };
+
+        constexpr std::array<Parameter, 2> soundForPlayerParameters{
+            Parameter{.name = "sound", .valueType = ValueType::text, .defaultText = "\"\"", .constantOnly = true},
+            Parameter{.name = "player", .valueType = ValueType::player, .defaultText = "player(1)"},
+        };
+
+        constexpr std::array<Parameter, 2> soundAtParameters{
+            Parameter{.name = "sound", .valueType = ValueType::text, .defaultText = "\"\"", .constantOnly = true},
+            Parameter{.name = "position", .valueType = ValueType::position, .defaultText = "no_position()"},
+        };
+
+        constexpr std::array<Parameter, 1> musicParameters{
+            Parameter{.name = "track", .valueType = ValueType::text, .defaultText = "\"\"", .constantOnly = true},
+        };
+
+        constexpr std::array<Parameter, 5> cameraMoveParameters{
+            Parameter{.name = "player", .valueType = ValueType::player, .defaultText = "player(1)"},
+            Parameter{.name = "position", .valueType = ValueType::position, .defaultText = "no_position()"},
+            Parameter{.name = "seconds", .valueType = ValueType::fixed, .defaultText = "1.0"},
+            Parameter{.name = "ease_in", .valueType = ValueType::fixed, .defaultText = "0.0"},
+            Parameter{.name = "ease_out", .valueType = ValueType::fixed, .defaultText = "0.0"},
+        };
+
         constexpr FunctionEntry event(std::string_view id,
                                       std::string_view category,
                                       std::string_view name,
@@ -353,9 +379,10 @@ namespace etg {
         // orders (END-SANDWORM-PLAN.md 6.3), then the player's side, difficulty and allies, then the attack-move orders
         // (END-CORRIDORS, C11), then fixed(n) of the decimal numbers and wait (END-SANDWORM-PLAN.md 5.5), then the end of
         // a fight on an attack-move, the object's facing and its waypoint, and the angle conversions (the corridors'
-        // playtest). Ids are stable forever: append new entries, never reorder or remove after release (the FunctionId
-        // is the index).
-        constexpr std::array<FunctionEntry, 62> functionEntries{
+        // playtest), then what one computer sees and hears: the sounds, the music instead of the background music and
+        // a player's camera. Ids are stable forever: append new entries, never reorder or remove after release (the
+        // FunctionId is the index).
+        constexpr std::array<FunctionEntry, 68> functionEntries{
             computedBy(
                 event("map.init", "Map", "Map initialization", "Map initialization", "Once, when the game starts."),
                 Builtin::mapInitialization),
@@ -861,6 +888,51 @@ namespace etg {
                                    ValueType::fixed),
                               Builtin::radiansToDegrees),
                    angleConversionHelp),
+            helped(
+                action(
+                    "sound.play",
+                    "Sound",
+                    "Play a sound",
+                    "Play sound {0}",
+                    "Every player hears the sound (an audio event of the game or of the map), wherever his camera is.",
+                    soundParameters),
+                playSoundHelp),
+            helped(action("sound.play_for",
+                          "Sound",
+                          "Play a sound for a player",
+                          "Play sound {0} for {1}",
+                          "Only that player hears the sound; nothing for no player.",
+                          soundForPlayerParameters),
+                   playSoundForPlayerHelp),
+            helped(action("sound.play_at",
+                          "Sound",
+                          "Play a sound at a position",
+                          "Play sound {0} at {1}",
+                          "The sound comes from the point: loud near it, quiet or silent far from it; nothing for no "
+                          "position.",
+                          soundAtParameters),
+                   playSoundAtHelp),
+            helped(action("music.play",
+                          "Music",
+                          "Play music",
+                          "Play music {0}",
+                          "The track plays instead of the background music until music.restore().",
+                          musicParameters),
+                   playMusicHelp),
+            helped(action("music.restore",
+                          "Music",
+                          "Restore the background music",
+                          "Restore the background music",
+                          "The game's background music again after music.play.",
+                          {}),
+                   restoreMusicHelp),
+            helped(action("camera.move_to",
+                          "Camera",
+                          "Move a player's camera",
+                          "Move the camera of {0} to {1} in {2} seconds (ease in {3}, ease out {4})",
+                          "The player's camera glides to the point in that many seconds, as EA's camera move.",
+                          cameraMoveParameters),
+                   moveCameraHelp),
         };
 
         constexpr std::array<ValueType, 1> depositKeyValueTypes{ValueType::objectType};

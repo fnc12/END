@@ -1625,6 +1625,41 @@ TEST_CASE("VirtualMachine", "[runPass]") {
             EngineFunctionsMock::CallCall{defeatPlayer, {-1}}};
         CHECK(runningSet.engineFunctionsMock.calls == expectedCalls);
     }
+    SECTION("the sounds, the music and the camera ask the engine with the name, the player, the position and the "
+            "seconds as fixed cells, also no player and no position") {
+        RunningSet runningSet(positionSet("    sound.play(\"Respawn\")\n"
+                                          "    sound.play_for(\"Respawn\", start_player(1))\n"
+                                          "    sound.play_at(\"Respawn\", Home)\n"
+                                          "    sound.play_for(\"Respawn\", object.controlling_player(Creature))\n"
+                                          "    sound.play_at(\"Respawn\", Seen)\n"
+                                          "    music.play(\"Reggaeton\")\n"
+                                          "    music.restore()\n"
+                                          "    camera.move_to(start_player(1), Home, 1.5, 0.5, 0.25)\n"
+                                          "    camera.move_to(start_player(1), no_position(), 2, 0.0, 0.0)\n"));
+        runningSet.engineFunctionsMock.calls.clear();
+        runningSet.pass(0);
+        const FunctionId playSound = *builtInFunctionTable().findFunction("sound.play");
+        const FunctionId playSoundFor = *builtInFunctionTable().findFunction("sound.play_for");
+        const FunctionId playSoundAt = *builtInFunctionTable().findFunction("sound.play_at");
+        const FunctionId controllingPlayer = *builtInFunctionTable().findFunction("object.controlling_player");
+        const FunctionId playMusic = *builtInFunctionTable().findFunction("music.play");
+        const FunctionId restoreMusic = *builtInFunctionTable().findFunction("music.restore");
+        const FunctionId moveCamera = *builtInFunctionTable().findFunction("camera.move_to");
+        const std::int32_t respawn = textConstantIndex(runningSet.program, "Respawn");
+        const std::int32_t home = Position{1000, 2000}.cell();
+        const std::vector<EngineFunctionsMock::Call> expectedCalls{
+            EngineFunctionsMock::CallCall{playSound, {respawn}},
+            EngineFunctionsMock::CallCall{playSoundFor, {respawn, 101}},
+            EngineFunctionsMock::CallCall{playSoundAt, {respawn, home}},
+            EngineFunctionsMock::CallCall{controllingPlayer, {0}},
+            EngineFunctionsMock::CallCall{playSoundFor, {respawn, -1}},
+            EngineFunctionsMock::CallCall{playSoundAt, {respawn, noPositionValue}},
+            EngineFunctionsMock::CallCall{playMusic, {textConstantIndex(runningSet.program, "Reggaeton")}},
+            EngineFunctionsMock::CallCall{restoreMusic, {}},
+            EngineFunctionsMock::CallCall{moveCamera, {101, home, 98304, 32768, 16384}},
+            EngineFunctionsMock::CallCall{moveCamera, {101, noPositionValue, 131072, 0, 0}}};
+        CHECK(runningSet.engineFunctionsMock.calls == expectedCalls);
+    }
     SECTION("the orders ask the engine with the object, the target and the position, also no object and no position") {
         RunningSet runningSet(positionSet("    set Creature = object_named(\"Creature\")\n"
                                           "    object.attack(Creature, object_named(\"Victim\"))\n"

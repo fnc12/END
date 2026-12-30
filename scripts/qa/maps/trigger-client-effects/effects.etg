@@ -1,0 +1,38 @@
+etg 2
+
+variable integer Ticks = 0
+
+trigger "Effects" {
+  // The sounds, the music and the camera of the END triggers (run-trigger-client-effects-test-macos.sh): player(1) is
+  // this computer's player, player(2) the computer player; EndTestBoom is the map's own sound, EndTestTrack its own
+  // music track, EndTestMissing no sound at all.
+  events {
+    map.init()
+  }
+  actions {
+    sound.play("EndTestBoom")
+    sound.play_for("EndTestBoom", player(1))
+    sound.play_for("EndTestBoom", player(2))
+    sound.play_for("EndTestBoom", object.controlling_player(no_object()))
+    sound.play_at("EndTestBoom", waypoint("Spot"))
+    sound.play("EndTestMissing")
+    camera.move_to(player(1), waypoint("Spot"), 1.5, 0.5, 0.25)
+    camera.move_to(player(2), waypoint("Spot"), 1.0, 0.0, 0.0)
+    music.play("EndTestTrack")
+  }
+}
+
+trigger "Restore" {
+  // 12 s later, after the skirmish music chose its first track at 10 s, the background music again; a second
+  // music.restore does nothing.
+  events {
+    time.every(12)
+  }
+  actions {
+    set Ticks = Ticks + 1
+    if Ticks == 1 {
+      music.restore()
+      music.restore()
+    }
+  }
+}

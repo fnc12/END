@@ -34,6 +34,7 @@ add_executable(z_engine_tests
     ComboBoxEntriesMock.cpp
     ObjectContentsServicesMock.cpp
     MapAudioServicesMock.cpp
+    EndTriggerClientServicesMock.cpp
     PlayerTemplateIndexesMock.cpp
     RallyPointTargetMock.cpp
     TerrainLayerLookupMock.cpp
@@ -60,6 +61,7 @@ add_executable(z_engine_tests
     main_menu_transition_tests.cpp
     name_key_generator_tests.cpp
     map_audio_events_tests.cpp
+    end_trigger_client_effects_tests.cpp
     map_ini_layer_tests.cpp
     object_contents_loader_tests.cpp
     object_contents_parser_tests.cpp
