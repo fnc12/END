@@ -497,6 +497,9 @@ set(GAMEENGINE_SRC
     Include/GameLogic/ScriptEngine.h
     Include/GameLogic/LiveDepositEntry.h
     Include/GameLogic/LiveDepositTable.h
+    Include/GameLogic/EndTriggerClientEffects.h
+    Include/GameLogic/EndTriggerClientServices.h
+    Include/GameLogic/EndTriggerClientServicesImpl.h
     Include/GameLogic/EndTriggerFunctions.h
     Include/GameLogic/EndTriggerMapNames.h
     Include/GameLogic/EndTriggerOrder.h
@@ -1111,6 +1114,8 @@ set(GAMEENGINE_SRC
     Source/GameLogic/System/ObjectContentsLoader.cpp
     Source/GameLogic/System/ObjectContentsServicesImpl.cpp
     Source/GameLogic/System/LiveDepositTable.cpp
+    Source/GameLogic/System/EndTriggerClientEffects.cpp
+    Source/GameLogic/System/EndTriggerClientServicesImpl.cpp
     Source/GameLogic/System/EndTriggerFunctions.cpp
     Source/GameLogic/System/EndTriggerMapNames.cpp
     Source/GameLogic/System/EndTriggerOrders.cpp

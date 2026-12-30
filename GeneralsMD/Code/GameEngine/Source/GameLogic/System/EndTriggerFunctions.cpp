@@ -43,6 +43,7 @@
 #include "GameLogic/AI.h"
 #include "GameLogic/AIPathfind.h"
 #include "GameLogic/Damage.h"
+#include "GameLogic/EndTriggerClientEffects.h"
 #include "GameLogic/EndTriggerOrders.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/LiveDepositTable.h"
@@ -70,6 +71,8 @@
 
 #include <algorithm>
 #include <array>
+#include <format>
+#include <iostream>
 #include <utility>
 
 // The trigger library's lists of the engine's names have the engine's sizes (their names are
@@ -110,12 +113,14 @@ namespace {
     }
 }
 
-EndTriggerFunctions::EndTriggerFunctions(EndTriggerOrders& endTriggerOrders) : endTriggerOrders(endTriggerOrders) {
+EndTriggerFunctions::EndTriggerFunctions(EndTriggerOrders& endTriggerOrders,
+                                         EndTriggerClientEffects& endTriggerClientEffects) :
+    endTriggerOrders(endTriggerOrders), endTriggerClientEffects(endTriggerClientEffects) {
     const etg::FunctionTable& functionTable = etg::builtInFunctionTable();
     const std::span<const etg::FunctionEntry> functionEntries = functionTable.functions();
     this->implementations.assign(functionEntries.size(), nullptr);
     this->linkImplementations.assign(functionEntries.size(), nullptr);
-    const std::array<std::pair<std::string_view, Implementation>, 27> namedImplementations{{
+    const std::array<std::pair<std::string_view, Implementation>, 33> namedImplementations{{
         {"area.contains", &EndTriggerFunctions::areaContains},
         {"object.is_structure", &EndTriggerFunctions::objectIsStructure},
         {"object.is_kind_of", &EndTriggerFunctions::objectIsKindOf},
@@ -143,6 +148,12 @@ EndTriggerFunctions::EndTriggerFunctions(EndTriggerOrders& endTriggerOrders) : e
         {"object.attack_move_path", &EndTriggerFunctions::orderAttackMovePath},
         {"object.facing_angle", &EndTriggerFunctions::objectFacingAngle},
         {"object.current_waypoint", &EndTriggerFunctions::objectCurrentWaypoint},
+        {"sound.play", &EndTriggerFunctions::playSound},
+        {"sound.play_for", &EndTriggerFunctions::playSoundForPlayer},
+        {"sound.play_at", &EndTriggerFunctions::playSoundAt},
+        {"music.play", &EndTriggerFunctions::playMusic},
+        {"music.restore", &EndTriggerFunctions::restoreMusic},
+        {"camera.move_to", &EndTriggerFunctions::moveCamera},
     }};
     const std::array<std::pair<std::string_view, LinkImplementation>, 11> namedLinkImplementations{{
         {"area", &EndTriggerFunctions::linkArea},
@@ -577,7 +588,7 @@ std::int32_t EndTriggerFunctions::messageToAll(const etg::Program& program, std:
     if (TheGlobalData != nullptr && TheGlobalData->m_headless) {
         AsciiString line;
         line.translate(message);
-        fprintf(stderr, "TEST_MAP trigger_message frame=%u text='%s'\n", TheGameLogic->getFrame(), line.str());
+        std::cerr << std::format("TEST_MAP trigger_message frame={} text='{}'\n", TheGameLogic->getFrame(), line.str());
     }
     // -replayTrace: a "message" line.
     if (TheReplayTrace->isOn()) {
@@ -897,6 +908,41 @@ std::int32_t EndTriggerFunctions::orderAttackMovePath(const etg::Program& progra
                                                .objectValue = arguments[0],
                                                .pathWaypoint = this->findWaypoint(name)});
     return 0;
+}
+
+std::int32_t EndTriggerFunctions::playSound(const etg::Program& program, std::span<const std::int32_t> arguments) {
+    this->endTriggerClientEffects.playSound(this->textConstantOf(program, arguments[0]));
+    return 0;
+}
+
+std::int32_t EndTriggerFunctions::playSoundForPlayer(const etg::Program& program,
+                                                     std::span<const std::int32_t> arguments) {
+    this->endTriggerClientEffects.playSoundForPlayer(this->textConstantOf(program, arguments[0]), arguments[1]);
+    return 0;
+}
+
+std::int32_t EndTriggerFunctions::playSoundAt(const etg::Program& program, std::span<const std::int32_t> arguments) {
+    this->endTriggerClientEffects.playSoundAt(this->textConstantOf(program, arguments[0]), arguments[1]);
+    return 0;
+}
+
+std::int32_t EndTriggerFunctions::playMusic(const etg::Program& program, std::span<const std::int32_t> arguments) {
+    this->endTriggerClientEffects.playMusic(this->textConstantOf(program, arguments[0]));
+    return 0;
+}
+
+std::int32_t EndTriggerFunctions::restoreMusic(const etg::Program&, std::span<const std::int32_t>) {
+    this->endTriggerClientEffects.restoreMusic();
+    return 0;
+}
+
+std::int32_t EndTriggerFunctions::moveCamera(const etg::Program&, std::span<const std::int32_t> arguments) {
+    this->endTriggerClientEffects.moveCamera(arguments[0], arguments[1], arguments[2], arguments[3], arguments[4]);
+    return 0;
+}
+
+const std::string& EndTriggerFunctions::textConstantOf(const etg::Program& program, std::int32_t textIndex) const {
+    return program.textConstants.at(static_cast<std::size_t>(textIndex)).utf8;
 }
 
 Player* EndTriggerFunctions::playerOf(std::int32_t playerIndex) const {

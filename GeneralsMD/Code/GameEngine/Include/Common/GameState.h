@@ -63,7 +63,7 @@ struct SaveDate {
     SaveDate() {
         year = month = day = dayOfWeek = hour = minute = second = milliseconds = 0;
     }
-    Bool isNewerThan(SaveDate* other);
+    bool isNewerThan(const SaveDate& other) const;
 
     UnsignedShort year;
     UnsignedShort month;

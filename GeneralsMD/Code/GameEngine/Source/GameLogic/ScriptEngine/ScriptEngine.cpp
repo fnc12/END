@@ -5186,7 +5186,7 @@ void ScriptEngine::init() {
     curTemplate->m_numUiStrings = 1;
     curTemplate->m_uiStrings[0] = "Show Weather = ";
 
-    // END @feature fnc12 28/11/2026 Oil derrick income: objects with an AutoDepositUpdate.
+    // Oil derrick income: objects with an AutoDepositUpdate.
     curTemplate = &m_actionTemplates[ScriptAction::OIL_DERRICK_SET_INCOME];
     curTemplate->m_internalName = "OIL_DERRICK_SET_INCOME";
     curTemplate->m_uiName = "Map/Oil Derricks/Set the income of all oil derricks.";
@@ -5234,7 +5234,7 @@ void ScriptEngine::init() {
     curTemplate->m_uiStrings[0] = "Hide the income of ";
     curTemplate->m_uiStrings[1] = " shown on screen.";
 
-    // END @feature fnc12 15/12/2026 A model condition flag set or cleared by a script (a scripted animation).
+    // A model condition flag set or cleared by a script (a scripted animation).
     curTemplate = &m_actionTemplates[ScriptAction::NAMED_SET_MODEL_CONDITION];
     curTemplate->m_internalName = "NAMED_SET_MODEL_CONDITION";
     curTemplate->m_uiName = "Unit_/Animation/Set or clear a model condition.";
@@ -5495,7 +5495,6 @@ void ScriptEngine::newMap() {
     /* Run through scripts & set condition team names. */
     for (i = 0; i < TheSidesList->getNumSides(); i++) {
         ScriptList* pSL = TheSidesList->getSideInfo(i)->getScriptList();
-        // END @refactor fnc12 02/12/2026 One null check (there were two of the same).
         if (!pSL) {
             continue;
         }
@@ -5620,7 +5619,7 @@ void ScriptEngine::update() {
         m_currentPlayer = nullptr;
     }
 
-    // END @feature fnc12 02/12/2026 The END trigger pass (END-TRIGGERS-DESIGN.md 9.1): after the EA
+    // The END trigger pass (END-TRIGGERS-DESIGN.md 9.1): after the EA
     // scripts (their writes come first), before the team states and UI interactions are reset; under
     // the same gates (not while the end-game timer runs down, not under the debug time freeze).
     TheEndTriggers->update();
@@ -9262,7 +9261,8 @@ void ScriptEngine::loadPostProcess() {
     // currently think they should be.
     TheScriptActions->doEnableOrDisableObjectDifficultyBonuses(m_objectsShouldReceiveDifficultyBonus);
 
-    if (m_currentTrackName.isNotEmpty()) {
+    // A track of the END triggers' music.play plays instead (EndTriggerClientEffects::loadPostProcess).
+    if (m_currentTrackName.isNotEmpty() && !TheEndTriggers->clientEffects().overridesBackgroundMusic()) {
         AudioEventRTS event(m_currentTrackName);
         event.setPlayerIndex(ThePlayerList->getLocalPlayer()->getPlayerIndex());
         TheAudio->addAudioEvent(&event);

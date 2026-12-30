@@ -61,6 +61,7 @@
 
 #include <cstdio>
 #include <format>
+#include <iostream>
 #include <string>
 #include <variant>
 #include <vector>
@@ -88,6 +89,11 @@ void EndTriggers::reset() {
     this->scoredKillFrame = 0;
     this->listenedEvents.clear();
     this->endTriggerOrders.clear();
+    this->endTriggerClientEffects.reset();
+}
+
+EndTriggerClientEffects& EndTriggers::clientEffects() {
+    return this->endTriggerClientEffects;
 }
 
 void EndTriggers::giveOrders() {
@@ -100,8 +106,7 @@ void EndTriggers::giveOrders() {
 void EndTriggers::refuse(std::string_view message) const {
     std::string text = "Error in map '" + this->mapPath + "', ";
     text += message;
-    fprintf(stderr, "[EndTriggers] ERROR %s\n", text.c_str());
-    fflush(stderr);
+    std::cerr << std::format("[EndTriggers] ERROR {}\n", text) << std::flush;
     throw INIException(text.c_str());
 }
 

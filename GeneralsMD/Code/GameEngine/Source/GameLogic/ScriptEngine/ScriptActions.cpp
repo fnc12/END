@@ -66,6 +66,7 @@
 
 #include "GameLogic/AI.h"
 #include "GameLogic/AISkirmishPlayer.h"
+#include "GameLogic/EndTriggers.h"
 #include "GameLogic/Locomotor.h"
 #include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/LiveDepositTable.h"
@@ -529,7 +530,6 @@ void ScriptActions::doCreateReinforcements(const AsciiString& team, const AsciiS
     }
 
     //Now create the units that make up the team.
-    // END @refactor fnc12 02/12/2026 One declaration per statement.
     Int i;
     Int j;
     for (i = 0; i < pInfo->m_numUnitsInfo; i++) {
@@ -3154,6 +3154,13 @@ void ScriptActions::doAmbientSoundsPause(Bool pausing)  // if true, then pause, 
 /** doMusicTrackChange */
 //-------------------------------------------------------------------------------------------------
 void ScriptActions::doMusicTrackChange(const AsciiString& newTrackName, Bool fadeout, Bool fadein) {
+    // While a track of the END triggers' music.play plays instead of the background music, the new track is only
+    // remembered: music.restore plays it (EndTriggerClientEffects).
+    if (TheEndTriggers->clientEffects().overridesBackgroundMusic()) {
+        TheScriptEngine->setCurrentTrackName(newTrackName);
+        return;
+    }
+
     // Stop playing the music
     if (fadeout) {
         TheAudio->removeAudioEvent(AHSV_StopTheMusicFade);
@@ -3838,8 +3845,8 @@ void ScriptActions::doHideCounter(const AsciiString& counterName) {
 }
 
 //-------------------------------------------------------------------------------------------------
-/** END @feature fnc12 28/11/2026 doSetOilDerrickIncome
-	* END @feature fnc12 02/12/2026 Writes the live deposit table (LiveDepositTable.h,
+/** doSetOilDerrickIncome
+	* Writes the live deposit table (LiveDepositTable.h,
 	* END-TRIGGERS-DESIGN.md 8.4): every type with an AutoDepositUpdate of objectType (a template, its
 	* reskins and build variations, or an object type list; empty: every type) pays `value` per payout
 	* from now on, whoever owns its objects and including the ones built later: an amount (negative:
@@ -3869,7 +3876,7 @@ void ScriptActions::doSetOilDerrickIncome(const AsciiString& objectType, Int val
 }
 
 //-------------------------------------------------------------------------------------------------
-/** END @feature fnc12 28/11/2026 doDisplayOilDerrickIncome
+/** doDisplayOilDerrickIncome
 	* Shows "<label> <income>" with the named timers and counters: the income per payout (before
 	* upgrade boosts) of the objects with an AutoDepositUpdate of objectType, the highest one if they
 	* differ, kept up to date. The label is a string of the map's or the game's string file, or
@@ -3885,14 +3892,14 @@ void ScriptActions::doDisplayOilDerrickIncome(const AsciiString& objectType, con
 }
 
 //-------------------------------------------------------------------------------------------------
-/** END @feature fnc12 28/11/2026 doHideOilDerrickIncome */
+/** doHideOilDerrickIncome */
 //-------------------------------------------------------------------------------------------------
 void ScriptActions::doHideOilDerrickIncome(const AsciiString& objectType) {
     TheInGameUI->removeIncomeDisplay(objectType);
 }
 
 //-------------------------------------------------------------------------------------------------
-// END @feature fnc12 15/12/2026 NAMED_SET_MODEL_CONDITION / TEAM_SET_MODEL_CONDITION: a script sets or clears a
+// NAMED_SET_MODEL_CONDITION / TEAM_SET_MODEL_CONDITION: a script sets or clears a
 // model condition flag (ModelConditionFlags by name: USER_1, USER_2, SPECIAL_CHEERING, ...) of units, so a map's INI
 // can give their object a ConditionState for it (a dance, a pose) and the script starts and stops it on cue. Every unit
 // set in the same frame starts the state's animation together. Only the look changes: the flags are the drawable's,
@@ -6802,7 +6809,7 @@ void ScriptActions::executeAction(ScriptAction* pAction) {
         case ScriptAction::SHOW_WEATHER:
             doWeather(pAction->getParameter(0)->getInt());
             return;
-        // END @feature fnc12 28/11/2026 Oil derrick income.
+        // Oil derrick income.
         case ScriptAction::OIL_DERRICK_SET_INCOME:
             doSetOilDerrickIncome(pAction->getParameter(0)->getString(), pAction->getParameter(1)->getInt(), FALSE);
             return;

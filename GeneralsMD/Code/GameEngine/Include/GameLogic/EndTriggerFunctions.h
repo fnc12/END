@@ -31,6 +31,7 @@
 #include <string_view>
 #include <vector>
 
+class EndTriggerClientEffects;
 class EndTriggerOrders;
 class Object;
 class Player;
@@ -43,8 +44,9 @@ class Waypoint;
 // (docs/WORKDIR/planning/END-TRIGGERS-DESIGN.md 4, 11, 13): areas, objects, players, object types, the oil
 // actions, messages, radar events, the players of objects, the placed objects by name, the positions of waypoints
 // and objects, the objects triggers create, the defeat of a player, the orders (kept in EndTriggerOrders until the
-// engine gives them), the players' sides, difficulties and alliances, and the live value behind DepositAmount (the live
-// deposit table). Each entry of
+// engine gives them), the players' sides, difficulties and alliances, what one computer hears and sees (the sounds, the
+// music and the camera: EndTriggerClientEffects) and the live value behind DepositAmount (the live deposit table). Each
+// entry of
 // the table that the trigger library does not compute itself is paired with its implementation by
 // its id when the object is made; missingImplementations() names an entry without one (the headless
 // test map prints it, and a debug build stops).
@@ -65,8 +67,9 @@ class Waypoint;
 // are looked up by walking the lists, never through NAMEKEY, so linking makes no name key.
 class EndTriggerFunctions : public etg::EngineFunctions {
   public:
-    // The orders the triggers give wait in endTriggerOrders (it outlives this object).
-    explicit EndTriggerFunctions(EndTriggerOrders& endTriggerOrders);
+    // The orders the triggers give wait in endTriggerOrders; the sounds, the music and the camera go to
+    // endTriggerClientEffects (both outlive this object).
+    EndTriggerFunctions(EndTriggerOrders& endTriggerOrders, EndTriggerClientEffects& endTriggerClientEffects);
 
     // Forgets what was linked (a new map).
     void clear();
@@ -219,6 +222,23 @@ class EndTriggerFunctions : public etg::EngineFunctions {
 
     std::int32_t orderAttackMovePath(const etg::Program& program, std::span<const std::int32_t> arguments);
 
+    // sound.play, sound.play_for, sound.play_at, music.play, music.restore, camera.move_to: endTriggerClientEffects with
+    // the sound's or the track's name (a text constant of the program) and the other values as they come.
+    std::int32_t playSound(const etg::Program& program, std::span<const std::int32_t> arguments);
+
+    std::int32_t playSoundForPlayer(const etg::Program& program, std::span<const std::int32_t> arguments);
+
+    std::int32_t playSoundAt(const etg::Program& program, std::span<const std::int32_t> arguments);
+
+    std::int32_t playMusic(const etg::Program& program, std::span<const std::int32_t> arguments);
+
+    std::int32_t restoreMusic(const etg::Program& program, std::span<const std::int32_t> arguments);
+
+    std::int32_t moveCamera(const etg::Program& program, std::span<const std::int32_t> arguments);
+
+    // The text of a text constant argument as it is (a name).
+    const std::string& textConstantOf(const etg::Program& program, std::int32_t textIndex) const;
+
     // The game side of a made object, as for one built: a unit is created for the player, a structure is
     // completed (its power, the AI and the scripts told) and counted as built free (StructureCompletionScore::builtFree),
     // then the create modules' onBuildComplete.
@@ -265,6 +285,8 @@ class EndTriggerFunctions : public etg::EngineFunctions {
     UnicodeString text(const etg::Program& program, std::int32_t textIndex) const;
 
     EndTriggerOrders& endTriggerOrders;
+
+    EndTriggerClientEffects& endTriggerClientEffects;
 
     std::vector<Implementation> implementations;
 

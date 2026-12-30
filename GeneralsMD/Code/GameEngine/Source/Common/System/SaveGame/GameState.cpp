@@ -112,55 +112,55 @@ SaveGameInfo::~SaveGameInfo() {}
 // ------------------------------------------------------------------------------------------------
 /** Is this date newer than the other one passed in? */
 // ------------------------------------------------------------------------------------------------
-Bool SaveDate::isNewerThan(SaveDate* other) {
+bool SaveDate::isNewerThan(const SaveDate& other) const {
 
     // year
-    if (year > other->year) {
-        return TRUE;
-    } else if (year < other->year) {
-        return FALSE;
+    if (year > other.year) {
+        return true;
+    } else if (year < other.year) {
+        return false;
     } else {
 
         // month
-        if (month > other->month) {
-            return TRUE;
-        } else if (month < other->month) {
-            return FALSE;
+        if (month > other.month) {
+            return true;
+        } else if (month < other.month) {
+            return false;
         } else {
 
             // day
-            if (day > other->day) {
-                return TRUE;
-            } else if (day < other->day) {
-                return FALSE;
+            if (day > other.day) {
+                return true;
+            } else if (day < other.day) {
+                return false;
             } else {
 
                 // hour
-                if (hour > other->hour) {
-                    return TRUE;
-                } else if (hour < other->hour) {
-                    return FALSE;
+                if (hour > other.hour) {
+                    return true;
+                } else if (hour < other.hour) {
+                    return false;
                 } else {
 
                     // minute
-                    if (minute > other->minute) {
-                        return TRUE;
-                    } else if (minute < other->minute) {
-                        return FALSE;
+                    if (minute > other.minute) {
+                        return true;
+                    } else if (minute < other.minute) {
+                        return false;
                     } else {
 
                         // second
-                        if (second > other->second) {
-                            return TRUE;
-                        } else if (second < other->second) {
-                            return FALSE;
+                        if (second > other.second) {
+                            return true;
+                        } else if (second < other.second) {
+                            return false;
                         } else {
 
                             // millisecond
-                            if (milliseconds > other->milliseconds) {
-                                return TRUE;
+                            if (milliseconds > other.milliseconds) {
+                                return true;
                             } else {
-                                return FALSE;
+                                return false;
                             }
                         }
                     }
@@ -317,6 +317,11 @@ void GameState::init() {
     addSnapshotBlock("CHUNK_LiveDepositTable", TheLiveDepositTable, SNAPSHOT_SAVELOAD);
     // The END triggers' process (compiled and linked at the map load).
     addSnapshotBlock("CHUNK_EndTriggers", TheEndTriggers, SNAPSHOT_SAVELOAD);
+    // The track of the END triggers' music.play (not logic: no CRC block). A save without it plays the background
+    // music; an older game skips it as an unknown block.
+    if (TheEndTriggers != nullptr) {
+        addSnapshotBlock("CHUNK_EndTriggerMusic", &TheEndTriggers->clientEffects(), SNAPSHOT_SAVELOAD);
+    }
     addSnapshotBlock("CHUNK_SidesList", TheSidesList, SNAPSHOT_SAVELOAD);
     addSnapshotBlock("CHUNK_TacticalView", TheTacticalView, SNAPSHOT_SAVELOAD);
     addSnapshotBlock("CHUNK_GameClient", TheGameClient, SNAPSHOT_SAVELOAD);
@@ -1101,7 +1106,7 @@ static void addGameToAvailableList(AsciiString filename, void* userData) {
                 prev = curr;
 
                 // check to see if curr is older than the new info, if so, put new info just ahead of curr
-                if (newInfo->saveGameInfo.date.isNewerThan(&curr->saveGameInfo.date)) {
+                if (newInfo->saveGameInfo.date.isNewerThan(curr->saveGameInfo.date)) {
 
                     if (curr->prev) {
                         curr->prev->next = newInfo;

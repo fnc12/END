@@ -20,6 +20,8 @@
 
 #include "Common/GameType.h"
 #include "Common/Snapshot.h"
+#include "GameLogic/EndTriggerClientEffects.h"
+#include "GameLogic/EndTriggerClientServicesImpl.h"
 #include "GameLogic/EndTriggerFunctions.h"
 #include "GameLogic/EndTriggerOrders.h"
 
@@ -125,6 +127,10 @@ class EndTriggers : public Snapshot {
 
     void reset();
 
+    // What the triggers make this computer hear and see (the sounds, the music, the camera): the script engine asks
+    // it about the background music, the save keeps its track (CHUNK_EndTriggerMusic).
+    EndTriggerClientEffects& clientEffects();
+
     // Whether the map being played has END triggers.
     bool isActive() const;
 
@@ -204,10 +210,14 @@ class EndTriggers : public Snapshot {
     // Whether the process is started (link()): an event raised before has no process to run on.
     bool started = false;
 
-    // Before endTriggerFunctions, which keeps a reference to it.
+    // Before endTriggerFunctions, which keeps references to them.
     EndTriggerOrders endTriggerOrders;
 
-    EndTriggerFunctions endTriggerFunctions{this->endTriggerOrders};
+    EndTriggerClientServicesImpl endTriggerClientServicesImpl;
+
+    EndTriggerClientEffects endTriggerClientEffects{this->endTriggerClientServicesImpl};
+
+    EndTriggerFunctions endTriggerFunctions{this->endTriggerOrders, this->endTriggerClientEffects};
 
     etg::VirtualMachine virtualMachine;
 
