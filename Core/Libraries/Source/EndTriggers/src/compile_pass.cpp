@@ -360,6 +360,9 @@ namespace etg {
             case Builtin::eventAttackingPlayer:
                 this->emit(LoadEventResponse{Responses::attackingPlayer, targetRegister}, sourceIndex);
                 return;
+            case Builtin::eventPlayer:
+                this->emit(LoadEventResponse{Responses::player, targetRegister}, sourceIndex);
+                return;
             case Builtin::trigger: {
                 const auto index = static_cast<std::int32_t>(this->triggerIndex(this->textArgument(call, 0)));
                 this->emit(LoadInteger{index, targetRegister}, sourceIndex);
