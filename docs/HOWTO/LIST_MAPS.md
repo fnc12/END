@@ -49,5 +49,9 @@ its list box from that list. `-listMaps` starts only what reading the maps needs
 file systems with the game's archives and mods (the official and END maps and their `MapCache.ini` are inside them),
 the name keys (the map reader's waypoints) and the game's strings (the official maps' names).
 
-CI: `scripts/qa/maps/check_list_maps.py <game> <map.endmap>` puts a map, a misplaced copy and a broken file into a
-throwaway user folder and checks the output (Woodpecker, macOS, Linux and Windows).
+No tab lists the END Editor's Play test copy (`<user data>/Maps/__EditorTest/__EditorTest.endmap`): it holds the
+edited map under that map's own name, so it would show as a second copy of it under Unofficial Maps. `-listMaps`
+prints it as a rejection, "the END Editor's Play test copy, not one of the maps".
+
+CI: `scripts/qa/maps/check_list_maps.py <game> <map.endmap>` puts a map, a misplaced copy, a broken file and an
+editor test copy into a throwaway user folder and checks the output (Woodpecker, macOS, Linux and Windows).
