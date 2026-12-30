@@ -482,6 +482,21 @@ namespace etg {
         "the start, plus what he earned (supplies, oil derricks, crates, a cash bounty, player.add_money), less what "
         "he spent. 0 for no player.";
 
+    inline constexpr std::string_view objectDidBuyItemHelp =
+        "A hero got an item: his player selected a shop (an object with a ShopBehavior, his own or his ally's) and "
+        "clicked one of its item buttons (PURCHASE_ITEM) while the hero (an object with an InventoryBehavior) was "
+        "within the shop's radius, with room for the item and the money for it (the item's Upgrade BuildCost). The "
+        "money is paid and the item is in the hero's inventory: event.object() is the hero, "
+        "object.item_charges(event.object(), \"Upgrade_CorridorsHealKit\") its charges now. Not raised for a refused "
+        "purchase (no hero near the shop, no room, not enough money) nor when a game is loaded.";
+
+    inline constexpr std::string_view objectItemChargesHelp =
+        "The charges left of the item (its Upgrade's name in the map's INI) in the object's inventory "
+        "(InventoryBehavior): a heal kit bought twice and used once has 1. A permanent item (an air strike with a "
+        "cooldown, a passive item as the camouflage) the object owns gives 1, an item it does not own 0, as an "
+        "object without an inventory or no object. An item is used up when its last charge is used: its slot is "
+        "free again.";
+
     inline constexpr std::string_view playerSetCashBountyHelp =
         "Sets the player's cash bounty, the GLA's Cash Bounty without the general's power (Player::setCashBounty): "
         "each enemy object his objects kill pays him that many percent of its cost, rounded up "

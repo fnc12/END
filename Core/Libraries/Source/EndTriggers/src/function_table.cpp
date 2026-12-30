@@ -123,6 +123,12 @@ namespace etg {
             Parameter{.name = "percent", .valueType = ValueType::integer, .defaultText = "20", .range = Range{0, 1000}},
         };
 
+        // object.item_charges: the object and an item's upgrade name (its Upgrade in the map's INI).
+        constexpr std::array<Parameter, 2> itemChargesParameters{
+            Parameter{.name = "object", .valueType = ValueType::object, .defaultText = "event.object()"},
+            Parameter{.name = "item", .valueType = ValueType::text, .defaultText = "\"\""},
+        };
+
         // A player value (player(1), start_player(1), object.controlling_player(...)).
         constexpr std::array<Parameter, 1> playerValueParameters{
             Parameter{.name = "player", .valueType = ValueType::player, .defaultText = "player(1)"},
@@ -420,7 +426,7 @@ namespace etg {
         // level, and the hero's health and damage the map's triggers set by it, then a hero map's money: money given
         // or taken, the player's money and his cash bounty. Ids are stable forever: append new entries, never reorder
         // or remove after release (the FunctionId is the index).
-        constexpr std::array<FunctionEntry, 76> functionEntries{
+        constexpr std::array<FunctionEntry, 78> functionEntries{
             computedBy(
                 event("map.init", "Map", "Map initialization", "Map initialization", "Once, when the game starts."),
                 Builtin::mapInitialization),
@@ -1035,6 +1041,23 @@ namespace etg {
                     "Each enemy the player's objects kill pays him that share of its cost, as the GLA's Cash Bounty.",
                     setCashBountyParameters),
                 playerSetCashBountyHelp),
+            helped(event("object.did_buy_item",
+                         "Object",
+                         "An object did buy an item",
+                         "An object did buy an item",
+                         "A hero got an item his player bought at a shop (MSG_PURCHASE_ITEM): the money is paid.",
+                         {},
+                         Responses::object),
+                   objectDidBuyItemHelp),
+            helped(call("object.item_charges",
+                        "Object",
+                        "Object's charges of an item",
+                        "Charges of {1} of {0}",
+                        "The charges left of the item in the object's inventory; 1 for a permanent item it owns, 0 when "
+                        "it has none.",
+                        itemChargesParameters,
+                        ValueType::integer),
+                   objectItemChargesHelp),
         };
 
         constexpr std::array<ValueType, 1> depositKeyValueTypes{ValueType::objectType};
