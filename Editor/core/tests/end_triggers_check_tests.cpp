@@ -625,7 +625,10 @@ TEST_CASE("end triggers: the function table", "[end_triggers]") {
                                             "event.player",
                                             "player.level",
                                             "object.set_max_health",
-                                            "object.set_damage_bonus"});
+                                            "object.set_damage_bonus",
+                                            "player.add_money",
+                                            "player.money",
+                                            "player.set_cash_bounty"});
     const PredefinedVariableEntry* deposit = functionTable.findPredefinedVariable("DepositAmount");
     REQUIRE(deposit);
     CHECK(deposit->valueType == ValueType::integer);
@@ -659,6 +662,20 @@ TEST_CASE("end triggers: the function table", "[end_triggers]") {
     REQUIRE(setDamageBonus.parameters[1].range);
     CHECK(setDamageBonus.parameters[1].range->minimum == -100);
     CHECK(setDamageBonus.parameters[1].range->maximum == 10000);
+    const FunctionEntry& addMoney = functionTable.at(*functionTable.findFunction("player.add_money"));
+    CHECK(addMoney.functionKind == FunctionKind::action);
+    REQUIRE(addMoney.parameters.size() == 2);
+    CHECK(addMoney.parameters[0].valueType == ValueType::player);
+    REQUIRE(addMoney.parameters[1].range);
+    CHECK(addMoney.parameters[1].range->minimum == -1000000);
+    CHECK(addMoney.parameters[1].range->maximum == 1000000);
+    CHECK(functionTable.at(*functionTable.findFunction("player.money")).returnValueType == ValueType::integer);
+    const FunctionEntry& setCashBounty = functionTable.at(*functionTable.findFunction("player.set_cash_bounty"));
+    CHECK(setCashBounty.functionKind == FunctionKind::action);
+    REQUIRE(setCashBounty.parameters.size() == 2);
+    REQUIRE(setCashBounty.parameters[1].range);
+    CHECK(setCashBounty.parameters[1].range->minimum == 0);
+    CHECK(setCashBounty.parameters[1].range->maximum == 1000);
     // unit.dies was renamed in place: its index, which compiled programs hold, is the same.
     CHECK(functionTable.findFunction("object.did_die") == FunctionId(2));
     CHECK_FALSE(functionTable.findFunction("unit.dies"));
@@ -946,7 +963,11 @@ TEST_CASE("end triggers: the engine's names and the \"?\" help of the engine ter
                                                  "event.player",
                                                  "player.level",
                                                  "object.set_max_health",
-                                                 "object.set_damage_bonus"};
+                                                 "object.set_damage_bonus",
+                                                 // A hero map's money: given, read, and the cash bounty of kills.
+                                                 "player.add_money",
+                                                 "player.money",
+                                                 "player.set_cash_bounty"};
     for (const FunctionEntry& functionEntry: functionTable.functions()) {
         INFO(functionEntry.id);
         CHECK(functionEntry.help.empty() == !engineTerms.contains(functionEntry.id));
@@ -1048,6 +1069,12 @@ TEST_CASE("end triggers: the engine's names and the \"?\" help of the engine ter
     CHECK(help("object.set_damage_bonus").find("WeaponBonus") != std::string_view::npos);
     CHECK(help("object.set_damage_bonus").find("veterancy") != std::string_view::npos);
     CHECK(help("object.set_damage_bonus").find("Saved and loaded") != std::string_view::npos);
+    CHECK(help("player.add_money").find("PLAYER_GIVE_MONEY") != std::string_view::npos);
+    CHECK(help("player.add_money").find("never below 0") != std::string_view::npos);
+    CHECK(help("player.money").find("Money::countMoney") != std::string_view::npos);
+    CHECK(help("player.set_cash_bounty").find("Player::doBountyForKill") != std::string_view::npos);
+    CHECK(help("player.set_cash_bounty").find("the last hit") != std::string_view::npos);
+    CHECK(help("player.set_cash_bounty").find("Saved and loaded") != std::string_view::npos);
     for (const std::string_view clientEffect: {"sound.play", "music.play", "camera.move_to"}) {
         INFO(clientEffect);
         CHECK(help(clientEffect).find("the logic CRC and the replays stay as they are") != std::string_view::npos);

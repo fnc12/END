@@ -128,6 +128,10 @@ namespace end_triggers_tests {
         std::set<std::pair<std::int32_t, std::int32_t>> alliances;
         // The general's level of each player (player.level; none: 0, no player).
         std::map<std::int32_t, std::int32_t> playerLevels;
+        // The objects that are structures (object.is_structure).
+        std::set<std::int32_t> structures;
+        // The money of each player (player.money; none: 0, no player).
+        std::map<std::int32_t, std::int32_t> playerMoneys;
         // The income displays on screen: (object type, text) by type; oil.show_income and oil.hide_income change
         // them.
         std::map<std::int32_t, std::string> incomeDisplays;

@@ -550,8 +550,9 @@ TEST_CASE("Triggers: the \"?\" help of the engine terms, from the core, and the 
     // actions; the event object.did_finish_fight, object.facing_angle, object.current_waypoint and the two angle
     // conversions; the six actions of what one computer hears and sees (sound.play, sound.play_for, sound.play_at,
     // music.play, music.restore, camera.move_to); the general's levels (player.did_gain_level, event.player,
-    // player.level, object.set_max_health, object.set_damage_bonus).
-    CHECK(helped == 65);
+    // player.level, object.set_max_health, object.set_damage_bonus); a hero map's money (player.add_money,
+    // player.money, player.set_cash_bounty).
+    CHECK(helped == 68);
     std::vector<std::pair<std::string, std::string>> objectCreateRows;
     std::vector<std::pair<std::string, std::string>> defeatPlayerRows;
     std::vector<std::pair<std::string, std::string>> orderRows;

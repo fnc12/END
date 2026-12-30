@@ -2073,6 +2073,70 @@ trigger "Every second" {
         CHECK_FALSE(runningSet.run(0));
         CHECK(runningSet.process.suspendedRuns.size() == maximumSuspendedRuns);
     }
+    SECTION("a hero map's money: map.init sets every player's cash bounty, every 30 s each player gets the income, "
+            "and the triggers read a player's money") {
+        RunningSet runningSet(R"(etg 2
+
+variable integer KillBountyPercent = 20
+variable integer IncomePerHalfMinute = 50
+variable integer Seen = 0
+
+trigger "Money rules" {
+  events {
+    map.init()
+  }
+  actions {
+    player.set_cash_bounty(player(1), KillBountyPercent)
+    player.set_cash_bounty(player(2), KillBountyPercent)
+  }
+}
+
+trigger "Income" {
+  events {
+    time.every(30)
+  }
+  actions {
+    player.add_money(player(1), IncomePerHalfMinute)
+    player.add_money(player(2), IncomePerHalfMinute)
+    set Seen = player.money(player(1))
+  }
+}
+)");
+        runningSet.engineFunctionsMock.calls.clear();
+        runningSet.engineFunctionsMock.playerMoneys = {{101, 350}};
+        const FunctionId setCashBounty = *builtInFunctionTable().findFunction("player.set_cash_bounty");
+        const FunctionId addMoney = *builtInFunctionTable().findFunction("player.add_money");
+        const FunctionId money = *builtInFunctionTable().findFunction("player.money");
+        SECTION("the start: the cash bounty only") {
+            runningSet.pass(0);
+            const std::vector<EngineFunctionsMock::Call> expectedCalls{
+                EngineFunctionsMock::CallCall{setCashBounty, {101, 20}},
+                EngineFunctionsMock::CallCall{setCashBounty, {102, 20}}};
+            CHECK(runningSet.engineFunctionsMock.calls == expectedCalls);
+            CHECK(runningSet.variable("Seen") == 0);
+        }
+        SECTION("at 30 s the income, and the money read") {
+            runningSet.process.mapInitialized = true;
+            runningSet.pass(900);
+            const std::vector<EngineFunctionsMock::Call> expectedCalls{
+                EngineFunctionsMock::CallCall{addMoney, {101, 50}},
+                EngineFunctionsMock::CallCall{addMoney, {102, 50}},
+                EngineFunctionsMock::CallCall{money, {101}}};
+            CHECK(runningSet.engineFunctionsMock.calls == expectedCalls);
+            CHECK(runningSet.variable("Seen") == 350);
+        }
+        SECTION("between the periods nothing") {
+            runningSet.process.mapInitialized = true;
+            runningSet.pass(899);
+            CHECK(runningSet.engineFunctionsMock.calls.empty());
+        }
+        SECTION("an amount out of its range stops the trigger before the call") {
+            runningSet.process.mapInitialized = true;
+            runningSet.process.variableValues.at(1) = 2000000;
+            CHECK_FALSE(runningSet.pass(900).triggerFailures.empty());
+            CHECK(runningSet.engineFunctionsMock.calls.empty());
+        }
+    }
 }
 
 TEST_CASE("VirtualMachine", "[raiseEvent]") {
@@ -2246,6 +2310,100 @@ trigger "Hero grows" {
             responses.player = 101;
             CHECK_FALSE(runningSet.raise("player.did_gain_level", responses).triggerFailures.empty());
             const std::vector<EngineFunctionsMock::Call> expectedCalls{EngineFunctionsMock::CallCall{level, {101}}};
+            CHECK(runningSet.engineFunctionsMock.calls == expectedCalls);
+        }
+    }
+    SECTION("object.did_die of an enemy structure pays every player of the killer's alliance (a hero map's structure "
+            "bounty): the triggers read the killer's player and give money") {
+        RunningSet runningSet(R"(etg 2
+
+variable integer StructureTeamBounty = 200
+variable player BountyPlayer = player(1)
+
+trigger "Structure bounty" {
+  events {
+    object.did_die()
+  }
+  conditions {
+    object.is_structure(event.object())
+  }
+  actions {
+    set BountyPlayer = object.controlling_player(event.killer())
+    if BountyPlayer != object.controlling_player(event.object()) and not player.are_allies(BountyPlayer, object.controlling_player(event.object())) {
+      if player(1) == BountyPlayer or player.are_allies(player(1), BountyPlayer) {
+        player.add_money(player(1), StructureTeamBounty)
+      }
+      if player(2) == BountyPlayer or player.are_allies(player(2), BountyPlayer) {
+        player.add_money(player(2), StructureTeamBounty)
+      }
+      if player(3) == BountyPlayer or player.are_allies(player(3), BountyPlayer) {
+        player.add_money(player(3), StructureTeamBounty)
+      }
+    }
+  }
+}
+)");
+        // Players 1 and 2 are allies, 3 their enemy; the towers 31 (player 3's) and 52 (player 2's), the units 41
+        // (player 1's) and 42 (player 3's).
+        runningSet.engineFunctionsMock.alliances = {{101, 102}, {102, 101}};
+        runningSet.engineFunctionsMock.controllingPlayers = {{31, 103}, {41, 101}, {42, 103}, {52, 102}};
+        runningSet.engineFunctionsMock.structures = {31, 52};
+        runningSet.engineFunctionsMock.calls.clear();
+        const FunctionId isStructure = *builtInFunctionTable().findFunction("object.is_structure");
+        const FunctionId controllingPlayer = *builtInFunctionTable().findFunction("object.controlling_player");
+        const FunctionId areAllies = *builtInFunctionTable().findFunction("player.are_allies");
+        const FunctionId addMoney = *builtInFunctionTable().findFunction("player.add_money");
+        SECTION("player 1's unit destroys player 3's tower: players 1 and 2 get the bounty, 3 nothing") {
+            CHECK(runningSet.objectDidDie(EventResponses{31, 41, 0, 1}).triggerFailures.empty());
+            const std::vector<EngineFunctionsMock::Call> expectedCalls{
+                EngineFunctionsMock::CallCall{isStructure, {31}},
+                EngineFunctionsMock::CallCall{controllingPlayer, {41}},
+                EngineFunctionsMock::CallCall{controllingPlayer, {31}},
+                EngineFunctionsMock::CallCall{controllingPlayer, {31}},
+                EngineFunctionsMock::CallCall{areAllies, {101, 103}},
+                EngineFunctionsMock::CallCall{addMoney, {101, 200}},
+                EngineFunctionsMock::CallCall{areAllies, {102, 101}},
+                EngineFunctionsMock::CallCall{addMoney, {102, 200}},
+                EngineFunctionsMock::CallCall{areAllies, {103, 101}}};
+            CHECK(runningSet.engineFunctionsMock.calls == expectedCalls);
+            CHECK(runningSet.variable("BountyPlayer") == 101);
+        }
+        SECTION("a structure destroyed by its own player's object pays nobody") {
+            CHECK(runningSet.objectDidDie(EventResponses{31, 42, 0, 1}).triggerFailures.empty());
+            const std::vector<EngineFunctionsMock::Call> expectedCalls{
+                EngineFunctionsMock::CallCall{isStructure, {31}},
+                EngineFunctionsMock::CallCall{controllingPlayer, {42}},
+                EngineFunctionsMock::CallCall{controllingPlayer, {31}}};
+            CHECK(runningSet.engineFunctionsMock.calls == expectedCalls);
+        }
+        SECTION("a structure destroyed by an ally's object pays nobody") {
+            CHECK(runningSet.objectDidDie(EventResponses{52, 41, 0, 1}).triggerFailures.empty());
+            const std::vector<EngineFunctionsMock::Call> expectedCalls{
+                EngineFunctionsMock::CallCall{isStructure, {52}},
+                EngineFunctionsMock::CallCall{controllingPlayer, {41}},
+                EngineFunctionsMock::CallCall{controllingPlayer, {52}},
+                EngineFunctionsMock::CallCall{controllingPlayer, {52}},
+                EngineFunctionsMock::CallCall{areAllies, {101, 102}}};
+            CHECK(runningSet.engineFunctionsMock.calls == expectedCalls);
+        }
+        SECTION("a structure with no killer (no player) pays nobody") {
+            CHECK(runningSet.objectDidDie(EventResponses{31, 0, 0, 1}).triggerFailures.empty());
+            const std::vector<EngineFunctionsMock::Call> expectedCalls{
+                EngineFunctionsMock::CallCall{isStructure, {31}},
+                EngineFunctionsMock::CallCall{controllingPlayer, {0}},
+                EngineFunctionsMock::CallCall{controllingPlayer, {31}},
+                EngineFunctionsMock::CallCall{controllingPlayer, {31}},
+                EngineFunctionsMock::CallCall{areAllies, {-1, 103}},
+                EngineFunctionsMock::CallCall{areAllies, {101, -1}},
+                EngineFunctionsMock::CallCall{areAllies, {102, -1}},
+                EngineFunctionsMock::CallCall{areAllies, {103, -1}}};
+            CHECK(runningSet.engineFunctionsMock.calls == expectedCalls);
+            CHECK(runningSet.variable("BountyPlayer") == -1);
+        }
+        SECTION("a unit killed pays no structure bounty") {
+            CHECK(runningSet.objectDidDie(EventResponses{41, 42, 0, 1}).triggerFailures.empty());
+            const std::vector<EngineFunctionsMock::Call> expectedCalls{
+                EngineFunctionsMock::CallCall{isStructure, {41}}};
             CHECK(runningSet.engineFunctionsMock.calls == expectedCalls);
         }
     }

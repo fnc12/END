@@ -58,6 +58,15 @@
 #      damage and no veterancy, the level stays 4; nobody has a general's point; a save in the middle (frame 450, at
 #      level 3) changes nothing; without the kill the replay plays back with its CRCs. The damage bonus (damage copy, +50%) takes a
 #      dozer's health down 1.5 times as fast.
+#   8. Money (the map's "Money rules", "Income" and "Structure bounty"): every player, the computer players too, gets 50
+#      every 30 s, and each kill pays the killer's player 20% of the enemy's cost (EA's cash bounty), each enemy
+#      structure destroyed 200 more to every player of the killer's team: in the levels game Burton's eight hackers
+#      (625 each) pay the human 8 x 125, not his ally nor the hackers' player; in the waves and the towers games every
+#      player's money at the end is his income plus what the deaths of the log (-testMapDeathLog: the killer's player,
+#      the victim's cost, whether it was still being built) pay him, the computer players' kills theirs, a fallen tower
+#      its killer's team (not a GLA rebuild hole, not a tower being rebuilt), and the GLA's at most 75 more for each
+#      enemy vehicle it killed (EA's salvage crates). Every save and load above keeps every player's money (ending: the
+#      players' money lines).
 # Logs: logs/corridors/. Exit code: number of failed checks.
 #
 # Environment: CNC_GENERALS_ZH_PATH / CNC_GENERALS_PATH (default ~/GeneralsX/GeneralsZH and ~/GeneralsX/Generals),
@@ -284,6 +293,7 @@ ending() {
         sed -E 's/^TEST_MAP list_object (id=[0-9]+) .* (crc=[0-9A-F]+ exact=[^ ]+) .*/\1 \2/'
     grep -a -E "^TEST_MAP trigger_variable " "${LOG_DIR}/$1.log"
     grep -a -E "^TEST_MAP logic_crc " "${LOG_DIR}/$1.log" | tail -1
+    grep -a -E "^TEST_MAP player " "${LOG_DIR}/$1.log"
 }
 
 # 2. Save and load in the middle.
@@ -483,6 +493,53 @@ plain="$(dozerLoss "${LOG_DIR}/DamagePlain.log")"
 bonus="$(dozerLoss "${LOG_DIR}/DamageBonus.log")"
 check "Damage: with a damage bonus of 50% Burton takes 1.5 times the health off the dozer in the same time (${plain:-none} without, ${bonus:-none} with)" \
     "$(python3 -I -c "import sys; p, b = float('${plain:-0}'), float('${bonus:-0}'); sys.exit(0 if p > 0 and abs(b - 1.5 * p) < 0.5 else 1)"; echo $?)"
+
+# 8. Money: the map's first values (corridors.etg, "Money rules").
+KILL_BOUNTY_PERCENT=20
+INCOME=50
+STRUCTURE_BOUNTY=200
+money() {  # log, player name: his money at the end
+    grep -a -E "^TEST_MAP player index=[0-9]+ name='$2' " "$1" | tail -1 | sed -E 's/.* money=([0-9]+) .*/\1/'
+}
+earned() {  # log, player name: the money the score counts as earned (supplies, bounties; not the triggers' money)
+    grep -a -E "^TEST_MAP player index=[0-9]+ name='$2' " "$1" | tail -1 | sed -E 's/.* earned=([0-9]+)$/\1/'
+}
+paid() {  # log, teams, player name: what the log's deaths paid him by the map's bounties
+    count bounties "$1" "${KILL_BOUNTY_PERCENT}" "${STRUCTURE_BOUNTY}" "(${TOWERS}|[A-Za-z]+CommandCenter)" "$2" |
+        tr ' ' '\n' | sed -n -E "s/^$3=//p"
+}
+SALVAGE_MAXIMUM=75  # a GLA salvage crate's money at most (Crate.ini, SalvageCrate: MinMoney 25, MaxMoney 75)
+moneyChecks() {  # log name, teams, the GLA's player or -: every player's money is the income of the waves sent plus
+    # his bounties; the GLA's units also pick up the salvage crates of the enemy vehicles they kill (EA's
+    # SalvageCrateData: money for an infantry, an upgrade for a vehicle), at most SALVAGE_MAXIMUM each
+    local moneyLog="${LOG_DIR}/$1.log" incomes player expected actual vehicles
+    incomes="$(variable "${moneyLog}" WaveNumber)"
+    for player in player0 player1 player2; do
+        expected=$((INCOME * ${incomes:-0} + $(paid "${moneyLog}" "$2" "${player}")))
+        actual="$(money "${moneyLog}" "${player}")"
+        if [[ "${player}" == "$3" ]]; then
+            vehicles="$(grep -a -c -E "${DEATH}[A-Za-z]*(Vehicle|Tank)[A-Za-z]* owner=player[0-9]+ .* killer_owner=${player} " "${moneyLog}")"
+            check "$1: ${player} (the GLA) has ${INCOME} x ${incomes:-none} income plus his bounties, ${expected}, and at most ${SALVAGE_MAXIMUM} more for each of the ${vehicles} enemy vehicles his units killed (${actual:-none})" \
+                "$([[ "${incomes}" =~ ^[1-9][0-9]*$ && "${actual}" =~ ^[0-9]+$ && "${actual}" -ge "${expected}" && \
+                    "${actual}" -le $((expected + SALVAGE_MAXIMUM * vehicles)) ]]; echo $?)"
+            continue
+        fi
+        check "$1: ${player} has ${INCOME} x ${incomes:-none} income plus his bounties, ${expected} (${actual:-none})" \
+            "$([[ "${incomes}" =~ ^[1-9][0-9]*$ && "${actual}" == "${expected}" ]]; echo $?)"
+    done
+}
+log="${LOG_DIR}/Levels.log"
+check "Money: Levels: the eight hackers (625 each) Burton kills pay the human 8 x 125 = 1000 and his ally and the hackers' player nothing ($(paid "${log}" 'player0,player1;player2' player0) $(paid "${log}" 'player0,player1;player2' player1) $(paid "${log}" 'player0,player1;player2' player2), the score's earned $(earned "${log}" player0))" \
+    "$([[ "$(paid "${log}" 'player0,player1;player2' player0) $(paid "${log}" 'player0,player1;player2' player1) $(paid "${log}" 'player0,player1;player2' player2)" == "1000 0 0" && \
+        "$(earned "${log}" player0)" == 1000 ]]; echo $?)"
+moneyChecks Levels 'player0,player1;player2' -
+moneyChecks Waves 'player0,player1;player2' player2
+check "Money: Waves: both computer players' wave units and towers earned bounties ($(paid "${LOG_DIR}/Waves.log" 'player0,player1;player2' player1) and $(paid "${LOG_DIR}/Waves.log" 'player0,player1;player2' player2))" \
+    "$([[ "$(paid "${LOG_DIR}/Waves.log" 'player0,player1;player2' player1)" -gt 0 && "$(paid "${LOG_DIR}/Waves.log" 'player0,player1;player2' player2)" -gt 0 ]]; echo $?)"
+moneyChecks Towers 'player0,player1;player2' player2
+towerKiller="$(grep -a -m1 -E "${DEATH}(${TOWERS}) owner=player[12] " "${LOG_DIR}/Towers.log" | sed -n -E 's/.* killer_owner=([^ ]+) .*/\1/p')"
+check "Money: Towers: the first tower fallen was killed by an enemy's object (${towerKiller:-none}), so its team got the structure bounty" \
+    "$([[ "${towerKiller}" =~ ^player[012]$ ]]; echo $?)"
 
 echo "-- ${fail} failed"
 exit "${fail}"

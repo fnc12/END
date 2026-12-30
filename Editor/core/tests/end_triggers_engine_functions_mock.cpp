@@ -101,6 +101,9 @@ namespace end_triggers_tests {
         if (functionEntry.id == "object.is_kind_of") {
             return this->kindsOf.contains({arguments[0], arguments[1]}) ? 1 : 0;
         }
+        if (functionEntry.id == "object.is_structure") {
+            return this->structures.contains(arguments[0]) ? 1 : 0;
+        }
         if (functionEntry.id == "object.test_status") {
             return this->statuses.contains({arguments[0], arguments[1]}) ? 1 : 0;
         }
@@ -158,6 +161,10 @@ namespace end_triggers_tests {
         if (functionEntry.id == "player.level") {
             const auto found = this->playerLevels.find(arguments[0]);
             return found == this->playerLevels.end() ? 0 : found->second;
+        }
+        if (functionEntry.id == "player.money") {
+            const auto found = this->playerMoneys.find(arguments[0]);
+            return found == this->playerMoneys.end() ? 0 : found->second;
         }
         if (functionEntry.id == "start_player" || functionEntry.id == "player") {
             return 100 + arguments[0];

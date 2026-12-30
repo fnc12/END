@@ -81,9 +81,9 @@ check "decided: the local player's slot line" Decided \
 check "decided: the AI's slot line" Decided \
     "^TEST_MAP slot index=1 player_index=[0-9]+ player_name=player1 faction=FactionChina controller=computer difficulty=medium ai=AISkirmishPlayer team=- local=no$"
 check "decided: the Command Center's death" Decided \
-    "^TEST_MAP death frame=30 victim=[0-9]+ template=ChinaCommandCenter owner=player1 killer=0 killer_template=- x=[0-9.]+ y=[0-9.]+$"
+    "^TEST_MAP death frame=30 victim=[0-9]+ template=ChinaCommandCenter owner=player1 killer=0 killer_template=- x=[0-9.]+ y=[0-9.]+ killer_owner=- cost=[1-9][0-9]* under_construction=no$"
 check "decided: the dozer's death" Decided \
-    "^TEST_MAP death frame=30 victim=[0-9]+ template=ChinaVehicleDozer owner=player1 killer=0 killer_template=- x=[0-9.]+ y=[0-9.]+$"
+    "^TEST_MAP death frame=30 victim=[0-9]+ template=ChinaVehicleDozer owner=player1 killer=0 killer_template=- x=[0-9.]+ y=[0-9.]+ killer_owner=- cost=[1-9][0-9]* under_construction=no$"
 check "decided: the debris' deaths" Decided "^TEST_MAP death frame=[0-9]+ victim=[0-9]+ template=GenericDebris owner=player1 "
 check "decided: player0 won" Decided "^TEST_MAP result winner=player0 frame=[0-9]+$"
 check "decided: the run ended at the victory and passed" Decided "^TEST_MAP ok frames=([3-9][0-9]|[0-9]{3}|[12][0-9]{3}) "

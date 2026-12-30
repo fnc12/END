@@ -7,6 +7,12 @@
     corridors_log.py deaths <log> <victim owner> <victim template regex> <killer template regex> <x0> <x1> <y0> <y1>
         how many objects of the owner and templates were killed by an object of the killer templates inside the box
         ("TEST_MAP death" lines of -testMapDeathLog)
+    corridors_log.py bounties <log> <percent> <structure bounty> <structure template regex> <teams>
+        what the map's bounties ("Money rules", corridors.etg) paid each player of the teams ("player0,player1;player2")
+        by the deaths of the log: for each object killed by an enemy's object, not one still being built, the killer's
+        player the percent of its cost, rounded up (EA's cash bounty), and for each structure of the templates so
+        killed every player of the killer's team the structure bounty: "player0=<money> player1=<money> ..." in the
+        teams' order
     corridors_log.py first <log> <template regex> <after frame>
         the first frame after that frame an object of the templates is tracked that was not tracked before it, and its
         position: "<frame> <x> <y>" ("none" when there is none)
@@ -66,6 +72,27 @@ def deaths(path, owner, victims, killers, x0, x1, y0, y1):
         if float(x0) <= float(fields["x"]) <= float(x1) and float(y0) <= float(fields["y"]) <= float(y1):
             count += 1
     return count
+
+
+def bounties(path, percent, structure_bounty, structures, teams):
+    structure_pattern = re.compile(structures)
+    team_of = {}
+    for index, team in enumerate(teams.split(";")):
+        for player in team.split(","):
+            team_of[player] = index
+    paid = {player: 0 for player in team_of}
+    for fields in lines(path, "death"):
+        killer, owner = fields["killer_owner"], fields["owner"]
+        if killer not in team_of or owner not in team_of or team_of[killer] == team_of[owner]:
+            continue
+        if fields["under_construction"] == "yes":
+            continue
+        paid[killer] += (int(fields["cost"]) * int(percent) + 99) // 100
+        if structure_pattern.fullmatch(fields["template"]):
+            for player, team in team_of.items():
+                if team == team_of[killer]:
+                    paid[player] += int(structure_bounty)
+    return " ".join("%s=%d" % (player, money) for player, money in paid.items())
 
 
 def first(path, templates, after):
@@ -170,7 +197,8 @@ def backtracks(trace, epsilon):
 
 
 def main(argv):
-    commands = {"near": (near, 6), "deaths": (deaths, 8), "first": (first, 3), "spread": (spread, 7),
+    commands = {"near": (near, 6), "deaths": (deaths, 8), "bounties": (bounties, 5), "first": (first, 3),
+                "spread": (spread, 7),
                 "route": (route, 4), "backtracks": (backtracks, 2)}
     if len(argv) < 2 or argv[1] not in commands or len(argv) != commands[argv[1]][1] + 2:
         sys.stderr.write(__doc__)
