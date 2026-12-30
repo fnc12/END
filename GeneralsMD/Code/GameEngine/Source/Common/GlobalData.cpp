@@ -1477,10 +1477,16 @@ Bool GlobalData::setTimeOfDay(TimeOfDay tod) {
 GlobalData* GlobalData::newOverride() {
     // TheSuperHackers @info This copy is not implemented in VS6 builds
     GlobalData* overrideData = NEW GlobalData;
+    WeaponBonusSet* overrideWeaponBonusSet = overrideData->m_weaponBonusSet;
 
     // copy the data from the latest override (TheWritableGlobalData) to the newly created instance
     DEBUG_ASSERTCRASH(TheWritableGlobalData, ("GlobalData::newOverride() - no existing data"));
     *overrideData = *TheWritableGlobalData;
+
+    // The copy took the latest data's weapon bonus set itself, which the override's destructor (reset) deleted under
+    // the original: the override keeps its own set, with the latest data's bonuses.
+    *overrideWeaponBonusSet = *TheWritableGlobalData->m_weaponBonusSet;
+    overrideData->m_weaponBonusSet = overrideWeaponBonusSet;
 
     //
     // link the override to the previously created one, the link order is important here
@@ -1510,7 +1516,10 @@ void GlobalData::init() {
 	*/
 //-------------------------------------------------------------------------------------------------
 void GlobalData::reset() {
-    DEBUG_ASSERTCRASH(this == TheWritableGlobalData, ("calling reset on wrong GlobalData"));
+    // The subsystem list resets the instance it was given at startup, the original one, while a map's overrides are
+    // on top of it: reset works from whichever instance it is called on.
+    DEBUG_ASSERTCRASH(this == TheWritableGlobalData || this == GlobalData::m_theOriginal,
+                      ("calling reset on wrong GlobalData"));
 
     //
     // delete	any data instances that were loaded as an override and set the original
@@ -1518,8 +1527,9 @@ void GlobalData::reset() {
     //
     while (TheWritableGlobalData != GlobalData::m_theOriginal) {
 
-        // get next instance
-        GlobalData* next = m_next;
+        // get next instance: the head's own link (this one's is the original's, null, when called on the original;
+        // following it never reached the original and never ended)
+        GlobalData* next = TheWritableGlobalData->m_next;
 
         // delete the head of the global data list (the latest override)
         delete TheWritableGlobalData;
