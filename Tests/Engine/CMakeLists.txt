@@ -33,6 +33,7 @@ add_executable(z_engine_tests
     LobbySlotsMock.cpp
     ComboBoxEntriesMock.cpp
     ObjectContentsServicesMock.cpp
+    ItemPurchaseServicesMock.cpp
     MapAudioServicesMock.cpp
     EndTriggerClientServicesMock.cpp
     PlayerTemplateIndexesMock.cpp
@@ -57,6 +58,8 @@ add_executable(z_engine_tests
     game_start_slot_rules_tests.cpp
     general_powers_windows_tests.cpp
     game_state_tests.cpp
+    item_inventory_tests.cpp
+    item_purchase_rule_tests.cpp
     lobby_slot_rules_tests.cpp
     lobby_slot_state_cycle_tests.cpp
     main_menu_transition_tests.cpp

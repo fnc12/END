@@ -93,6 +93,8 @@
 #include "GameLogic/Module/ProductionUpdate.h"
 #include "GameLogic/Module/RadarUpgrade.h"
 #include "GameLogic/Module/RebuildHoleBehavior.h"
+#include "GameLogic/Module/InventoryBehavior.h"
+#include "GameLogic/Module/ShopBehavior.h"
 #include "GameLogic/Module/SpawnBehavior.h"
 #include "GameLogic/Module/SpecialPowerModule.h"
 #include "GameLogic/Module/SpecialAbilityUpdate.h"
@@ -381,9 +383,18 @@ Object::Object(const ThingTemplate* tt, const ObjectStatusMaskType& objectStatus
             m_contain = contain;
         }
 
-        if (StealthUpdate* stealth = (StealthUpdate*)newMod->getStealth()) {
+        if (StealthUpdate* stealth = newMod->getStealth()) {
             DEBUG_ASSERTCRASH(m_stealth == nullptr, ("DuplicateStealthUpdates!"));
             m_stealth = stealth;
+        }
+
+        if (InventoryBehavior* inventoryBehavior = newMod->getInventoryBehavior();
+            inventoryBehavior != nullptr && this->inventory == nullptr) {
+            this->inventory = inventoryBehavior;
+        }
+
+        if (ShopBehavior* shopBehavior = newMod->getShopBehavior(); shopBehavior != nullptr && this->shop == nullptr) {
+            this->shop = shopBehavior;
         }
 
         if (AIUpdateInterface* ai = newMod->getAIUpdateInterface()) {
@@ -3724,6 +3735,11 @@ void Object::crc(Xfer* xfer) {
             xfer->xferSnapshot(thisWeapon);
         }
     }
+
+    // A hero's items and their charges (an object without an inventory, every one of an EA map, adds nothing).
+    if (this->inventory != nullptr) {
+        this->inventory->crcInventory(xfer);
+    }
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -5059,6 +5075,15 @@ void Object::notifySubdualDamage(Real amount) {
 //-------------------------------------------------------------------------------------------------
 /** Given a special power template, find the module in the object that can implement it.
 	* There can be at most one */
+//-------------------------------------------------------------------------------------------------
+InventoryBehavior* Object::getInventory() const {
+    return this->inventory;
+}
+
+ShopBehavior* Object::getShop() const {
+    return this->shop;
+}
+
 //-------------------------------------------------------------------------------------------------
 SpecialPowerModuleInterface* Object::getSpecialPowerModule(const SpecialPowerTemplate* specialPowerTemplate) const {
 

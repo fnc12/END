@@ -33,7 +33,8 @@ Everything the map holds is the map file's own (the owner's rule: a map carries 
   (Path<Corridor><N>); the hero's spawn point next to each hospital (HeroSpawn<N>);
 - the trigger set corridors.etg (waves, victory, Burton and his growth with his level, the money of kills and of
   the minute) and the map INI map.ini (Burton visible, his charges weaker against buildings, no power needed, the
-  hospital, the hero's ten levels, named in the map's strings "Level 1" ... "Level 10");
+  hospital, the hero's ten levels, named in the map's strings "Level 1" ... "Level 10", the shop of items next to each
+  hospital (CorridorsShop, indestructible, named Shop<N>) and the items, named in the map's strings);
 - the map's own audio (the editor's map.audio.add): Burton's respawn sound CorridorsRespawn (audio/CorridorsRespawn.wav,
   mono 16 bit PCM, from "Teleport In Arrival" by Qvantor, CC0: CREDITS.md).
 Every size and number here is a first value, not checked: playtests and the balance runs tune them.
@@ -72,6 +73,30 @@ COMMAND_CENTER = (150, 750)
 HOSPITAL = (150, 1020)
 LEVELS = 10  # the hero's levels (map.ini's Rank blocks), each named in the map's strings
 HERO_SPAWN = (300, 1020)  # within the hospital's healing radius (map.ini, 200)
+SHOP = (250, 1220)  # the shop of items (map.ini's CorridorsShop): the hero's spawn point within its radius (250)
+SHOP_TEMPLATE = "CorridorsShop"
+# The shop's and the items' names in the map's strings (map.ini's labels).
+SHOP_STRINGS = [
+    ("MAP:CorridorsShop", "Shop"),
+    ("MAP:CorridorsCamouflage", "Camouflage"),
+    ("MAP:CorridorsHealKit", "Heal Kit"),
+    ("MAP:CorridorsAirStrike", "Air Strike"),
+    ("MAP:CorridorsBuyCamouflage", "&Camouflage"),
+    ("MAP:CorridorsBuyCamouflageTooltip",
+     "Burton is stealthed while he stands still and does not fire, as a stealth hero is. Passive: it works while he "
+     "has it."),
+    ("MAP:CorridorsBuyHealKit", "&Heal Kit"),
+    ("MAP:CorridorsBuyHealKitTooltip", "Heals Burton by 150 at once. One use a purchase, up to 5."),
+    ("MAP:CorridorsBuyAirStrike", "&Air Strike"),
+    ("MAP:CorridorsBuyAirStrikeTooltip", "An A-10 missile strike where Burton points. Used again after 2 minutes."),
+    ("MAP:CorridorsUseHealKit", "Heal Kit"),
+    ("MAP:CorridorsUseHealKitTooltip", "Heals Burton by 150 at once."),
+    ("MAP:CorridorsUseAirStrike", "Air Strike"),
+    ("MAP:CorridorsUseAirStrikeTooltip", "An A-10 missile strike at the point. Ready again after 2 minutes."),
+    ("MAP:CorridorsInventorySlot1", "Item &Z"),
+    ("MAP:CorridorsInventorySlot2", "Item &X"),
+    ("MAP:CorridorsInventorySlot3", "Item &C"),
+]
 SPAWN_X = 450  # each corridor's spawn point (on its centre line)
 # The towers of a corridor by tier, from the far one (tier 1) to the base's entrance (tier 3): x, and for each side
 # the objects there as (template, dy from the corridor's centre line, dx, contents).
@@ -202,9 +227,11 @@ def walls():
     return [rect(BASE_DEPTH, low, WIDTH - BASE_DEPTH, high) for low, high in bands]
 
 
-def place(agent, template, point, angle, start, side="", contents="", indestructible=False):
+def place(agent, template, point, angle, start, side="", contents="", indestructible=False, name=""):
     agent.command("map.place", template, "%d" % round(point[0]), "%d" % round(point[1]), "%g" % angle,
                   "teamStart%d" % start)
+    if name:
+        agent.command("selection.property", "objectName", "string", name)
     if side:
         agent.command("selection.property", "objectForSide", "string", side)
     if contents:
@@ -226,6 +253,7 @@ def base(agent, start):
     for side, template in COMMAND_CENTERS.items():
         place(agent, template, at(COMMAND_CENTER), angle, start, side)
     place(agent, HOSPITAL_TEMPLATE, at(HOSPITAL), angle, start, indestructible=True)
+    place(agent, SHOP_TEMPLATE, at(SHOP), angle, start, indestructible=True, name="Shop%d" % start)
     for side, tiers in TOWERS.items():
         for tier, towers in tiers.items():
             for corridor_y in CORRIDORS.values():
@@ -286,6 +314,8 @@ def build(agent, user_maps):
     # window shows the level's name as its title).
     for level in range(1, LEVELS + 1):
         agent.command("map.str.set", "MAP:CorridorsLevel%d" % level, "Level %d" % level)
+    for label, text in SHOP_STRINGS:
+        agent.command("map.str.set", label, text)
     agent.command("map.ini.set", map_ini_text())
     for start in (1, 2):
         base(agent, start)

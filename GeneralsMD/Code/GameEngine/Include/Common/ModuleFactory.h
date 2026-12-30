@@ -46,6 +46,10 @@
 #include "Common/Module.h"
 #include "Common/STLTypedefs.h"
 
+#include <map>
+#include <string>
+#include <string_view>
+
 // FORWARD REFERENCES /////////////////////////////////////////////////////////////////////////////
 class Thing;
 class Object;
@@ -80,7 +84,7 @@ class ModuleFactory : public SubsystemInterface, public Snapshot {
     // module-data
     ModuleData* newModuleDataFromINI(INI* ini, const AsciiString& name, ModuleType type, const AsciiString& moduleTag);
 
-    // END @feature fnc12 17/12/2026 Module data made outside newModuleDataFromINI (ModuleData::newExtendedCopy), owned
+    // Module data made outside newModuleDataFromINI (ModuleData::newExtendedCopy), owned
     // from now on like the data it makes: until the factory goes.
     const ModuleData& adoptModuleData(std::unique_ptr<ModuleData> moduleData, const AsciiString& moduleTag);
 
@@ -115,12 +119,31 @@ class ModuleFactory : public SubsystemInterface, public Snapshot {
                       AsciiString(#classname),                                                                         \
                       classname::getInterfaceMask())
 
+    // An END module (InventoryBehavior, ShopBehavior, ...): kept by its name and type, with no NameKey made for it at
+    // startup. EA's modules each make a NameKey here, in this order; a new one among them would move every NameKey made
+    // after it, and the replays of earlier versions, which carry NameKeys (an upgrade's), would play something else
+    // (the revert of 13903c827). The name gets a NameKey when an object of a map that uses the module is made.
+    void addEndModuleInternal(NewModuleProc proc,
+                              NewModuleDataProc dataproc,
+                              ModuleType type,
+                              std::string_view name,
+                              Int whichIntf);
+#define addEndModule(classname)                                                                                        \
+    addEndModuleInternal(classname::friend_newModuleInstance,                                                          \
+                         classname::friend_newModuleData,                                                              \
+                         classname::getModuleType(),                                                                   \
+                         #classname,                                                                                   \
+                         classname::getInterfaceMask())
+
+    static std::string makeDecoratedName(std::string_view name, ModuleType type);
+
     static NameKeyType makeDecoratedNameKey(const AsciiString& name, ModuleType type);
 
-    typedef std::map<NameKeyType, ModuleTemplate, std::less<NameKeyType> /**/> ModuleTemplateMap;
+    using ModuleTemplateMap = std::map<NameKeyType, ModuleTemplate, std::less<NameKeyType>>;
     typedef std::vector<const ModuleData*> ModuleDataList;
 
     ModuleTemplateMap m_moduleTemplateMap;
+    std::map<std::string, ModuleTemplate, std::less<>> endModuleTemplates;
     ModuleDataList m_moduleDataList;
 };
 

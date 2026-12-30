@@ -59,6 +59,7 @@ class ControlBarResizer;
 class GameWindowTransitionsHandler;
 class DisplayString;
 class GeneralPowersWindows;
+struct InventoryItem;
 
 enum ProductionID CPP_11( : Int);
 
@@ -211,6 +212,11 @@ enum GUICommandType CPP_11( : Int){
     GUI_COMMAND_SPECIAL_POWER_CONSTRUCT_FROM_SHORTCUT,  ///< do a shortcut special power using the construct building interface
 
     GUI_COMMAND_SELECT_ALL_UNITS_OF_TYPE,
+    // Buy the button's Upgrade, an item, at the selected shop (ShopBehavior) for the player's hero near it.
+    GUI_COMMAND_PURCHASE_ITEM,
+    // The hero's active item of the button's InventorySlot (InventoryBehavior): its use button is shown in the
+    // slot's place with the slot's hotkey, nothing while the slot is free.
+    GUI_COMMAND_INVENTORY_SLOT,
 
     // add more commands here, don't forget to update the string command list below too ...
 
@@ -262,6 +268,8 @@ static const char* const TheGuiCommandNames[] = {"NONE",
                                                  "SPECIAL_POWER_CONSTRUCT",
                                                  "SPECIAL_POWER_CONSTRUCT_FROM_SHORTCUT",
                                                  "SELECT_ALL_UNITS_OF_TYPE",
+                                                 "PURCHASE_ITEM",
+                                                 "INVENTORY_SLOT",
 
                                                  nullptr};
 static_assert(ARRAY_SIZE(TheGuiCommandNames) == GUI_COMMAND_NUM_COMMANDS + 1, "Incorrect array size");
@@ -361,6 +369,9 @@ class CommandButton : public Overridable {
     RadiusCursorType getRadiusCursorType() const {
         return m_radiusCursor;
     }
+    // An INVENTORY_SLOT button's slot among the hero's active slots, from 1.
+    Int getInventorySlot() const;
+
     WeaponSlotType getWeaponSlot() const {
         return m_weaponSlot;
     }
@@ -437,6 +448,7 @@ class CommandButton : public Overridable {
     AsciiString
         m_conflictingLabel;  ///< Description for the current command if it can't be selected due to multually-exclusive choice.
     WeaponSlotType m_weaponSlot;  ///< for commands that refer to a weapon slot
+    Int inventorySlot = 0;
     Int m_maxShotsToFire;  ///< for commands that fire weapons
     ScienceVec m_science;  ///< actual science
     CommandButtonMappedBorderType m_commandButtonBorder;
@@ -455,7 +467,7 @@ class CommandButton : public Overridable {
 	* command context sensitive window in the battle user interface */
 //-------------------------------------------------------------------------------------------------
 enum { MAX_COMMANDS_PER_SET = 18 };  // user interface max is 14 (but internally it's 18 for script only buttons!)
-enum { MAX_RIGHT_HUD_UPGRADE_CAMEOS = 5 };
+constexpr Int MAX_RIGHT_HUD_UPGRADE_CAMEOS = 5;
 enum {
     MAX_PURCHASE_SCIENCE_RANK_1 = 4,
     MAX_PURCHASE_SCIENCE_RANK_3 = 15,
@@ -820,6 +832,13 @@ class ControlBar : public SubsystemInterface {
     /// set the command data into the button
     void setControlCommand(GameWindow* button, const CommandButton* commandButton);
 
+    // The hero's active item an INVENTORY_SLOT button stands for (its InventorySlot among the inventory's active
+    // slots); none while the slot is free or the object has no inventory.
+    const InventoryItem* findInventorySlotItem(const Object& object, const CommandButton& slotButton) const;
+
+    // The use button of an active item (its Upgrade's InventoryUseCommand); none when the map has no such button.
+    const CommandButton* findInventoryItemUseButton(const InventoryItem& inventoryItem);
+
     void getForegroundMarkerPos(Int* x, Int* y);
     void getBackgroundMarkerPos(Int* x, Int* y);
 
@@ -892,6 +911,15 @@ class ControlBar : public SubsystemInterface {
     static void populateButtonProc(Object* obj, void* userData);
     void populatePurchaseScience(Player* player);
     void populateCommand(Object* obj);
+    // An INVENTORY_SLOT button of the selected hero: the item's use button with the slot's hotkey and the charges, or
+    // the window hidden while the slot is free.
+    void populateInventorySlot(GameWindow& window, const Object& object, const CommandButton& slotButton);
+    // setControlCommand with the hotkey of another button's label (an inventory slot's), before the key bindings or
+    // not.
+    void setControlCommand(GameWindow* button,
+                           const CommandButton* commandButton,
+                           const AsciiString& hotKeyTextLabel,
+                           bool hotKeyBeforeKeyBindings);
     void populateMultiSelect();
     void populateBuildQueue(Object* producer);
     void populateStructureInventory(Object* building);
@@ -969,6 +997,8 @@ class ControlBar : public SubsystemInterface {
     GameWindow* m_rightHUDWindow;  ///< window of the right HUD display
     GameWindow* m_rightHUDCameoWindow;  ///< window of the right HUD display
     GameWindow* m_rightHUDUpgradeCameos[MAX_RIGHT_HUD_UPGRADE_CAMEOS];
+    // The command windows that show an inventory item's charges: setControlCommand clears their text.
+    std::vector<GameWindow*> inventoryCountWindows;
     GameWindow* m_rightHUDUnitSelectParent;
 
     GameWindow* m_communicatorButton;  ///< button for the communicator

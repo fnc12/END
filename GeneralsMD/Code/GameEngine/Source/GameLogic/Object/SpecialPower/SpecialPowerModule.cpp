@@ -48,6 +48,7 @@
 #include "GameLogic/Module/UpdateModule.h"
 #include "GameLogic/Module/SpecialPowerModule.h"
 #include "GameLogic/Module/SpecialPowerUpdateModule.h"
+#include "GameLogic/Module/InventoryBehavior.h"
 #include "GameLogic/ReplayTrace.h"
 #include "GameLogic/ScriptEngine.h"
 
@@ -351,8 +352,8 @@ Real SpecialPowerModule::getPercentReady() const {
     }
 
     // calculate the percent
-    Real percent =
-        1.0f - ((readyFrame - TheGameLogic->getFrame()) / (Real)modData->m_specialPowerTemplate->getReloadTime());
+    Real percent = 1.0f - ((readyFrame - TheGameLogic->getFrame()) /
+                           static_cast<Real>(modData->m_specialPowerTemplate->getReloadTime()));
 
     return percent;
 #else
@@ -444,7 +445,7 @@ Bool SpecialPowerModule::initiateIntentToDoSpecialPower(const Object* targetObj,
                                                         UnsignedInt commandOptions) {
     Bool valid = false;
     // tell our update modules that we intend to do this special power.
-    // END @refactor fnc12 03/12/2026 Names without abbreviations.
+    // Names without abbreviations.
     for (BehaviorModule** behaviorModule = getObject()->getBehaviorModules(); *behaviorModule; ++behaviorModule) {
         SpecialPowerUpdateInterface* specialPowerUpdate = (*behaviorModule)->getSpecialPowerUpdateInterface();
         if (specialPowerUpdate) {
@@ -496,7 +497,7 @@ Bool SpecialPowerModule::initiateIntentToDoSpecialPower(const Object* targetObj,
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
 void SpecialPowerModule::triggerSpecialPower(const Coord3D* location) {
-    // END @feature fnc12 03/12/2026 -replayTrace: the power fires (a "power" line).
+    // -replayTrace: the power fires (a "power" line).
     if (TheReplayTrace->isOn()) {
         TheReplayTrace->specialPowerTriggered(*getObject(),
                                               *getSpecialPowerModuleData()->m_specialPowerTemplate,
@@ -509,6 +510,11 @@ void SpecialPowerModule::triggerSpecialPower(const Coord3D* location) {
 
     // we won't be able to use the power for X number of frames now
     startPowerRecharge();
+
+    // An item's power takes one of the item's charges (InventoryBehavior).
+    if (InventoryBehavior* inventory = getObject()->getInventory()) {
+        inventory->onSpecialPowerTriggered(*getSpecialPowerModuleData()->m_specialPowerTemplate);
+    }
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -666,6 +672,13 @@ Bool SpecialPowerModule::canDoSpecialPower() const {
         return false;
     }
 #endif
+
+    // An item's power only while the hero owns the item (InventoryBehavior; no object of an EA map has one).
+    if (const InventoryBehavior* inventory = getObject()->getInventory();
+        inventory != nullptr &&
+        !inventory->isSpecialPowerAllowed(*getSpecialPowerModuleData()->m_specialPowerTemplate)) {
+        return false;
+    }
 
     return true;
 }

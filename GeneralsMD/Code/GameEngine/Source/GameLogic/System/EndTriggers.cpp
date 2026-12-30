@@ -331,6 +331,15 @@ void EndTriggers::raiseObjectDidFinishFight(const Object& object) {
     this->raise(this->objectDidFinishFightID, object, eventResponses);
 }
 
+void EndTriggers::raiseObjectDidBuyItem(const Object& hero) {
+    if (!this->canRaiseObjectEvents()) {
+        return;
+    }
+    etg::EventResponses eventResponses;
+    eventResponses.object = static_cast<std::int32_t>(hero.getID());
+    this->raise(this->objectDidBuyItemID, hero, eventResponses);
+}
+
 void EndTriggers::raisePlayerDidGainLevel(const Player& player) {
     if (!this->canRaiseObjectEvents()) {
         return;

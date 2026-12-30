@@ -50,6 +50,7 @@
 #include "GameClient/GUICallbacks.h"
 #include "GameClient/DebugDisplay.h"  // for AudioDebugDisplay
 #include "GameClient/GameText.h"
+#include "GameClient/HotKey.h"
 #include "GameClient/MetaEvent.h"
 #include "GameClient/CameraFollow.h"
 #include "GameClient/CameraFollowContextImpl.h"
@@ -555,7 +556,7 @@ void MetaEventTranslator::onKeyEvent(const GameMessage* msg, GameMessageDisposit
     const Int systemKey = msg->getArgument(0)->integer;
     const Int systemKeyState = msg->getArgument(1)->integer;
 
-    const MappableKeyType key = (MappableKeyType)systemKey;
+    const MappableKeyType key = static_cast<MappableKeyType>(systemKey);
 
     // for our purposes here, we don't care to distinguish between right and left keys,
     // so just fudge a little to simplify things.
@@ -594,6 +595,13 @@ void MetaEventTranslator::onKeyEvent(const GameMessage* msg, GameMessageDisposit
              (map->m_transition == DOWN && (systemKeyState & KEY_STATE_DOWN))  //||
              //(map->m_transition == DOUBLEDOWN && (systemKeyState & KEY_STATE_DOWN) && m_lastKeyDown == key)
              )) {
+            // A key binding without modifiers gives way to a shown hotkey that goes before the bindings (an
+            // inventory slot's, HotKeyManager::addHotKeyBeforeKeyBindings): HotKeyTranslator clicks its button.
+            if (map->m_modState == NONE && TheHotKeyManager != nullptr &&
+                TheHotKeyManager->takesKeyFromKeyBindings(static_cast<KeyDefType>(key))) {
+                continue;
+            }
+
             // The follow key gives way: in a replay to the fast forward, in a game to a shown command bar
             // button with the same hotkey. The search goes on to the key's other bindings.
             if (map->m_meta == GameMessage::MSG_META_TOGGLE_CAMERA_FOLLOW) {

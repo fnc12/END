@@ -459,6 +459,8 @@ set(GAMEENGINE_SRC
     Include/GameLogic/Module/SupplyWarehouseCreate.h
     Include/GameLogic/Module/SupplyWarehouseCripplingBehavior.h
     Include/GameLogic/Module/SupplyWarehouseDockUpdate.h
+    Include/GameLogic/Module/InventoryBehavior.h
+    Include/GameLogic/Module/ShopBehavior.h
     Include/GameLogic/Module/TechBuildingBehavior.h
     Include/GameLogic/Module/TempWeaponBonusHelper.h
     Include/GameLogic/Module/TensileFormationUpdate.h
@@ -896,6 +898,8 @@ set(GAMEENGINE_SRC
     Source/GameLogic/Object/Behavior/SlowDeathBehavior.cpp
     Source/GameLogic/Object/Behavior/SpawnBehavior.cpp
     Source/GameLogic/Object/Behavior/SupplyWarehouseCripplingBehavior.cpp
+    Source/GameLogic/Object/Behavior/InventoryBehavior.cpp
+    Source/GameLogic/Object/Behavior/ShopBehavior.cpp
     Source/GameLogic/Object/Behavior/TechBuildingBehavior.cpp
     Source/GameLogic/Object/Body/ActiveBody.cpp
     Source/GameLogic/Object/Body/BodyModule.cpp

@@ -1,0 +1,62 @@
+category "Probe"
+
+variable integer Seconds = 0
+variable integer StealthedBeforeCamouflage = 0
+variable integer StealthedWithCamouflage = 0
+variable integer CamouflageAt9 = 0
+variable integer HealKitAt9 = 0
+variable integer AirStrikeAt9 = 0
+variable integer HealKitAt13 = 0
+variable integer HealKitAt17 = 0
+variable integer ItemsBought = 0
+
+trigger "Probe: the shop's customer" category "Probe" {
+  // Test data for scripts/qa/maps/run-corridors-map-tests-macos.sh, added after the map's triggers in its test copy
+  // (the human on start 1's team, Burton at HeroSpawn1, 206 from Shop1): the script's -testMapBuild orders click the
+  // shops' buttons and Burton's inventory slots; this trigger gives the human 5000 at 3 s (after a purchase without
+  // money), reads Burton's items at 9, 13 and 17 s and his stealth each second, and at 18 s sends him to the middle
+  // corridor's spawn point, out of the shop's radius (250).
+  events {
+    time.every(1)
+  }
+  actions {
+    set Seconds = Seconds + 1
+    if Seconds == 3 {
+      player.add_money(player(1), 5000)
+    }
+    if object.test_status(Hero, object_status("STEALTHED")) {
+      if Seconds <= 4 {
+        set StealthedBeforeCamouflage = StealthedBeforeCamouflage + 1
+      } else {
+        set StealthedWithCamouflage = StealthedWithCamouflage + 1
+      }
+    }
+    if Seconds == 9 {
+      set CamouflageAt9 = object.item_charges(Hero, "Upgrade_CorridorsCamouflage")
+      set HealKitAt9 = object.item_charges(Hero, "Upgrade_CorridorsHealKit")
+      set AirStrikeAt9 = object.item_charges(Hero, "Upgrade_CorridorsAirStrike")
+    }
+    if Seconds == 13 {
+      set HealKitAt13 = object.item_charges(Hero, "Upgrade_CorridorsHealKit")
+    }
+    if Seconds == 17 {
+      set HealKitAt17 = object.item_charges(Hero, "Upgrade_CorridorsHealKit")
+    }
+    if Seconds == 18 {
+      object.move_to(Hero, waypoint("SpawnMiddle1"))
+    }
+  }
+}
+
+trigger "Probe: purchases" category "Probe" {
+  // Every item the human's hero bought (object.did_buy_item, only reads).
+  events {
+    object.did_buy_item()
+  }
+  conditions {
+    event.object() == Hero
+  }
+  actions {
+    set ItemsBought = ItemsBought + 1
+  }
+}

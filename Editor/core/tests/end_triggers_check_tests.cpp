@@ -628,7 +628,9 @@ TEST_CASE("end triggers: the function table", "[end_triggers]") {
                                             "object.set_damage_bonus",
                                             "player.add_money",
                                             "player.money",
-                                            "player.set_cash_bounty"});
+                                            "player.set_cash_bounty",
+                                            "object.did_buy_item",
+                                            "object.item_charges"});
     const PredefinedVariableEntry* deposit = functionTable.findPredefinedVariable("DepositAmount");
     REQUIRE(deposit);
     CHECK(deposit->valueType == ValueType::integer);
@@ -676,6 +678,15 @@ TEST_CASE("end triggers: the function table", "[end_triggers]") {
     REQUIRE(setCashBounty.parameters[1].range);
     CHECK(setCashBounty.parameters[1].range->minimum == 0);
     CHECK(setCashBounty.parameters[1].range->maximum == 1000);
+    const FunctionEntry& didBuyItem = functionTable.at(*functionTable.findFunction("object.did_buy_item"));
+    CHECK(didBuyItem.functionKind == FunctionKind::event);
+    CHECK(didBuyItem.providedResponses == Responses::object);
+    const FunctionEntry& itemCharges = functionTable.at(*functionTable.findFunction("object.item_charges"));
+    CHECK(itemCharges.functionKind == FunctionKind::call);
+    CHECK(itemCharges.returnValueType == ValueType::integer);
+    REQUIRE(itemCharges.parameters.size() == 2);
+    CHECK(itemCharges.parameters[0].valueType == ValueType::object);
+    CHECK(itemCharges.parameters[1].valueType == ValueType::text);
     // unit.dies was renamed in place: its index, which compiled programs hold, is the same.
     CHECK(functionTable.findFunction("object.did_die") == FunctionId(2));
     CHECK_FALSE(functionTable.findFunction("unit.dies"));
@@ -967,7 +978,10 @@ TEST_CASE("end triggers: the engine's names and the \"?\" help of the engine ter
                                                  // A hero map's money: given, read, and the cash bounty of kills.
                                                  "player.add_money",
                                                  "player.money",
-                                                 "player.set_cash_bounty"};
+                                                 "player.set_cash_bounty",
+                                                 // A hero map's shop: an item bought, an item's charges.
+                                                 "object.did_buy_item",
+                                                 "object.item_charges"};
     for (const FunctionEntry& functionEntry: functionTable.functions()) {
         INFO(functionEntry.id);
         CHECK(functionEntry.help.empty() == !engineTerms.contains(functionEntry.id));
@@ -1075,6 +1089,10 @@ TEST_CASE("end triggers: the engine's names and the \"?\" help of the engine ter
     CHECK(help("player.set_cash_bounty").find("Player::doBountyForKill") != std::string_view::npos);
     CHECK(help("player.set_cash_bounty").find("the last hit") != std::string_view::npos);
     CHECK(help("player.set_cash_bounty").find("Saved and loaded") != std::string_view::npos);
+    CHECK(help("object.did_buy_item").find("ShopBehavior") != std::string_view::npos);
+    CHECK(help("object.did_buy_item").find("Not raised for a refused purchase") != std::string_view::npos);
+    CHECK(help("object.item_charges").find("InventoryBehavior") != std::string_view::npos);
+    CHECK(help("object.item_charges").find("permanent item") != std::string_view::npos);
     for (const std::string_view clientEffect: {"sound.play", "music.play", "camera.move_to"}) {
         INFO(clientEffect);
         CHECK(help(clientEffect).find("the logic CRC and the replays stay as they are") != std::string_view::npos);

@@ -79,7 +79,8 @@ class Team;
 //                                  "TEST_MAP rally_point ..." says where it is (a shipyard's rally point on the
 //                                  water) and on which target
 //   -testMapBuild <name,button,frame;...>  with -headless: at each frame the local player orders a unit from the named
-//                                  object with its command button as a click does (the object selected, then
+//                                  object (not a name: the first live object of that template) with its command
+//                                  button as a click does (the object selected, then
 //                                  MSG_QUEUE_UNIT_CREATE with the button's template id through the message stream,
 //                                  refused like the click when BuildAssistant::canMakeUnit says no): "TEST_MAP build ...".
 //                                  An order "dozer,button,frame,x,y" with a dozer's construct button: the dozer builds the
@@ -87,6 +88,14 @@ class Team;
 //                                  With a player upgrade's button the object researches the upgrade as the click
 //                                  queues it (MSG_QUEUE_UPGRADE, refused like the click when the player cannot afford it
 //                                  or the queue is full): "TEST_MAP build ... upgrade=... affordable=... can_make=...".
+//                                  With a shop's item button (PURCHASE_ITEM) the local player buys the item as the
+//                                  click does (the shop selected, MSG_PURCHASE_ITEM; sent even when the click would
+//                                  not be, affordable=no, to test the logic's own checks): "TEST_MAP buy_item ..." and
+//                                  the logic's "TEST_MAP purchase ... result=...".
+//                                  With a hero's inventory slot button (INVENTORY_SLOT; "hero,button,frame,x,y" for an
+//                                  item with a target) the slot's item is used as the click on its use button does
+//                                  (MSG_DO_SPECIAL_POWER, MSG_DO_SPECIAL_POWER_AT_LOCATION at x,y): "TEST_MAP use_item
+//                                  ... item=... charges=... ready=..." before the use.
 //                                  After the last frame each listed object's production queue is printed,
 //                                  "TEST_MAP list_production ...": what is built (builds= a unit, upgrade= an upgrade),
 //                                  its price and time for the owner and the picture the control bar's queue shows. In a

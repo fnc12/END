@@ -1213,6 +1213,7 @@ set(GAMEENGINE_SRC
     Source/GameClient/VideoStream.cpp
     Source/GameClient/CameraFollow.cpp
     Source/GameClient/CameraFollowContextImpl.cpp
+    Source/GameClient/ItemPurchaseOrder.cpp
     Source/GameClient/View.cpp
     Source/GameClient/Water.cpp
 #    Source/GameLogic/AI/AI.cpp
@@ -1499,6 +1500,11 @@ set(GAMEENGINE_SRC
     Source/GameLogic/System/RallyPointPathCheck.cpp
     Source/GameLogic/System/RallyPointTargetImpl.cpp
     Source/GameLogic/System/RallyPointTargetRule.cpp
+    Source/GameLogic/System/InventoryItem.cpp
+    Source/GameLogic/System/InventoryItemDefinition.cpp
+    Source/GameLogic/System/ItemInventory.cpp
+    Source/GameLogic/System/ItemPurchaseRule.cpp
+    Source/GameLogic/System/ItemPurchaseServicesImpl.cpp
     Source/GameLogic/System/RankInfo.cpp
     Source/GameNetwork/Connection.cpp
     Source/GameNetwork/ConnectionManager.cpp

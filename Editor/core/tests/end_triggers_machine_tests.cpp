@@ -2261,6 +2261,44 @@ trigger "Go on" {
             CHECK(runningSet.variable("Finished") == 0);
         }
     }
+    SECTION("object.did_buy_item runs its triggers with the hero: they read his charges of the item") {
+        RunningSet runningSet(R"(etg 2
+
+variable integer Bought = 0
+variable integer HealKits = 0
+
+trigger "Hero bought" {
+  events {
+    object.did_buy_item()
+  }
+  actions {
+    set Bought = Bought + 1
+    set HealKits = object.item_charges(event.object(), "Upgrade_CorridorsHealKit")
+  }
+}
+)");
+        runningSet.engineFunctionsMock.itemCharges = {{{7, "Upgrade_CorridorsHealKit"}, 2}};
+        runningSet.engineFunctionsMock.calls.clear();
+        const FunctionId itemCharges = *builtInFunctionTable().findFunction("object.item_charges");
+        SECTION("a hero with two heal kits") {
+            CHECK(runningSet.raise("object.did_buy_item", EventResponses{7}).triggerFailures.empty());
+            const std::vector<EngineFunctionsMock::Call> expectedCalls{
+                EngineFunctionsMock::CallCall{itemCharges,
+                                              {7, textConstantIndex(runningSet.program, "Upgrade_CorridorsHealKit")}}};
+            CHECK(runningSet.engineFunctionsMock.calls == expectedCalls);
+            CHECK(runningSet.variable("Bought") == 1);
+            CHECK(runningSet.variable("HealKits") == 2);
+        }
+        SECTION("a hero without one") {
+            CHECK(runningSet.raise("object.did_buy_item", EventResponses{8}).triggerFailures.empty());
+            const std::vector<EngineFunctionsMock::Call> expectedCalls{
+                EngineFunctionsMock::CallCall{itemCharges,
+                                              {8, textConstantIndex(runningSet.program, "Upgrade_CorridorsHealKit")}}};
+            CHECK(runningSet.engineFunctionsMock.calls == expectedCalls);
+            CHECK(runningSet.variable("Bought") == 1);
+            CHECK(runningSet.variable("HealKits") == 0);
+        }
+    }
     SECTION("player.did_gain_level runs its triggers with the player: they read its level and set its hero's health "
             "and damage") {
         RunningSet runningSet(R"(etg 2

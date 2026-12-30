@@ -20,6 +20,8 @@
 
 #include "Common/AsciiString.h"
 
+#include <optional>
+
 class CommandButton;
 class Object;
 class TestMapCanMakeName;
@@ -27,7 +29,8 @@ class TestMapListParser;
 struct Coord2D;
 
 // -testMapBuild <name,button,frame;...> (Common/TestMap.h): at each frame the local player's orders sent as a click on
-// a build button sends them: a unit, a structure a dozer builds where a click puts it, or a player upgrade's research.
+// a build button sends them: a unit, a structure a dozer builds where a click puts it, a player upgrade's research, an
+// item bought at a shop or a hero's item used from its inventory slot.
 class TestMapBuildOrders {
   public:
     TestMapBuildOrders(const AsciiString& build,
@@ -43,6 +46,13 @@ class TestMapBuildOrders {
     sendConstructionOrder(UnsignedInt frame, Object* dozer, const CommandButton* button, const Coord2D& where) const;
     // "producer,button,frame" of a player upgrade's button: its research queued as a click queues it.
     void sendUpgradeOrder(UnsignedInt frame, Object& producer, const CommandButton& upgradeButton) const;
+    // "shop,button,frame" of an item's button (PURCHASE_ITEM): the item bought as a click buys it.
+    void sendItemPurchaseOrder(UnsignedInt frame, Object& shop, const CommandButton& itemButton) const;
+    // "hero,button,frame[,x,y]" of an inventory slot's button: the slot's item used as a click uses it.
+    void sendItemUseOrder(UnsignedInt frame,
+                          Object& hero,
+                          const CommandButton& slotButton,
+                          const std::optional<Coord2D>& where) const;
 
     AsciiString build;
     const TestMapListParser& testMapListParser;

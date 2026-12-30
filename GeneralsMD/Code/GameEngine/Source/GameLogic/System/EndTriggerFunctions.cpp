@@ -36,6 +36,7 @@
 #include "Common/Team.h"
 #include "Common/ThingFactory.h"
 #include "Common/ThingTemplate.h"
+#include "Common/Upgrade.h"
 #include "GameClient/GameText.h"
 #include "GameClient/InGameUI.h"
 #include "Common/MapObject.h"
@@ -50,6 +51,7 @@
 #include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/Module/BodyModule.h"
 #include "GameLogic/Module/CreateModule.h"
+#include "GameLogic/Module/InventoryBehavior.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/PartitionManager.h"
 #include "GameLogic/PolygonTrigger.h"
@@ -122,7 +124,7 @@ EndTriggerFunctions::EndTriggerFunctions(EndTriggerOrders& endTriggerOrders,
     const std::span<const etg::FunctionEntry> functionEntries = functionTable.functions();
     this->implementations.assign(functionEntries.size(), nullptr);
     this->linkImplementations.assign(functionEntries.size(), nullptr);
-    const std::array<std::pair<std::string_view, Implementation>, 39> namedImplementations{{
+    const std::array<std::pair<std::string_view, Implementation>, 40> namedImplementations{{
         {"area.contains", &EndTriggerFunctions::areaContains},
         {"object.is_structure", &EndTriggerFunctions::objectIsStructure},
         {"object.is_kind_of", &EndTriggerFunctions::objectIsKindOf},
@@ -162,6 +164,7 @@ EndTriggerFunctions::EndTriggerFunctions(EndTriggerOrders& endTriggerOrders,
         {"player.add_money", &EndTriggerFunctions::addPlayerMoney},
         {"player.money", &EndTriggerFunctions::playerMoney},
         {"player.set_cash_bounty", &EndTriggerFunctions::setPlayerCashBounty},
+        {"object.item_charges", &EndTriggerFunctions::objectItemCharges},
     }};
     const std::array<std::pair<std::string_view, LinkImplementation>, 11> namedLinkImplementations{{
         {"area", &EndTriggerFunctions::linkArea},
@@ -177,11 +180,12 @@ EndTriggerFunctions::EndTriggerFunctions(EndTriggerOrders& endTriggerOrders,
         {"difficulty", &EndTriggerFunctions::linkDifficulty},
     }};
     // The events the engine raises where it makes the change (EndTriggers): they are not called.
-    const std::array<std::string_view, 6> raisedEvents{"object.did_die",
+    const std::array<std::string_view, 7> raisedEvents{"object.did_die",
                                                        "object.will_destroy",
                                                        "object.did_destroy",
                                                        "object.did_take_damage",
                                                        "object.did_finish_fight",
+                                                       "object.did_buy_item",
                                                        "player.did_gain_level"};
     for (std::size_t index = 0; index < functionEntries.size(); ++index) {
         const etg::FunctionEntry& functionEntry = functionEntries[index];
@@ -925,6 +929,25 @@ std::int32_t EndTriggerFunctions::addPlayerMoney(const etg::Program&, std::span<
         money->deposit(static_cast<UnsignedInt>(amount));
     }
     return 0;
+}
+
+std::int32_t EndTriggerFunctions::objectItemCharges(const etg::Program& program,
+                                                    std::span<const std::int32_t> arguments) {
+    const Object* object = this->objectOf(arguments[0]);
+    const InventoryBehavior* inventory = object != nullptr ? object->getInventory() : nullptr;
+    if (inventory == nullptr || TheUpgradeCenter == nullptr) {
+        return 0;
+    }
+    const UpgradeTemplate* itemUpgrade =
+        TheUpgradeCenter->findUpgrade(this->textConstantOf(program, arguments[1]).c_str());
+    if (itemUpgrade == nullptr) {
+        return 0;
+    }
+    const std::optional<Int> charges = inventory->getInventory().getCharges(itemUpgrade);
+    if (!charges.has_value()) {
+        return 0;
+    }
+    return std::max<std::int32_t>(charges.value(), 1);
 }
 
 std::int32_t EndTriggerFunctions::playerMoney(const etg::Program&, std::span<const std::int32_t> arguments) {
