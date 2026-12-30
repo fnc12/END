@@ -74,6 +74,7 @@ class DieModuleInterface;
 class ExitInterface;
 class ExperienceTracker;
 class FiringTracker;
+class InventoryBehavior;
 class Module;
 class PartitionData;
 class PhysicsBehavior;
@@ -83,6 +84,7 @@ class PolygonTrigger;
 class ProductionUpdateInterface;
 class ProjectileUpdateInterface;
 class RadarObject;
+class ShopBehavior;
 class SightingInfo;
 class SpawnBehaviorInterface;
 class SpecialAbilityUpdate;
@@ -342,6 +344,10 @@ class Object : public Thing, public Snapshot {
     ContainModuleInterface* getContain() const {
         return m_contain;
     }
+    // The object's items (InventoryBehavior) and its shop of items (ShopBehavior); none without the module.
+    InventoryBehavior* getInventory() const;
+    ShopBehavior* getShop() const;
+
     StealthUpdate* getStealth() const {
         return m_stealth;
     }
@@ -848,9 +854,9 @@ class Object : public Thing, public Snapshot {
     // All of our cheating for radars and power go here.
 
     // snapshot methods
-    virtual void crc(Xfer* xfer) override;
-    virtual void xfer(Xfer* xfer) override;
-    virtual void loadPostProcess() override;
+    void crc(Xfer* xfer) override;
+    void xfer(Xfer* xfer) override;
+    void loadPostProcess() override;
 
     void handleShroud();
     void handleValueMap();
@@ -966,6 +972,8 @@ class Object : public Thing, public Snapshot {
     ContainModuleInterface* m_contain;
     BodyModuleInterface* m_body;
     StealthUpdate* m_stealth;
+    InventoryBehavior* inventory = nullptr;
+    ShopBehavior* shop = nullptr;
 
     AIUpdateInterface*
         m_ai;  ///< ai interface (if any), cached for handy access. (duplicate of entry in the module array!)

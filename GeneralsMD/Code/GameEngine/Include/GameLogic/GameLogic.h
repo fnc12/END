@@ -78,7 +78,7 @@ using ConstCommandButtonPtr = const CommandButton*;
 enum { CRC_CACHED, CRC_RECALC };
 
 /// Function pointers for use by GameLogic callback functions.
-typedef void (*GameLogicFuncPtr)(Object* obj, void* userData);
+using GameLogicFuncPtr = void (*)(Object* obj, void* userData);
 typedef std::hash_map<ObjectID, Object*, rts::hash<ObjectID>, rts::equal_to<ObjectID> /**/> ObjectPtrHash;
 typedef ObjectPtrHash::const_iterator ObjectPtrIter;
 
@@ -379,6 +379,8 @@ class GameLogic : public SubsystemInterface, public Snapshot {
     bool onDoSwitchWeapons(GameMessage* msg, AIGroupPtr& currentlySelectedGroup);
     bool onSetMineClearingDetail(GameMessage* msg, AIGroupPtr& currentlySelectedGroup);
     bool onEnableRetaliationMode(GameMessage* msg);
+    // MSG_PURCHASE_ITEM: the player's hero buys an item at a shop (ItemPurchaseRule); true when bought.
+    bool onPurchaseItem(GameMessage* msg);
     bool onDoWeaponAtLocation(GameMessage* msg, AIGroupPtr& currentlySelectedGroup);
     bool onDoSpecialPower(GameMessage* msg, AIGroupPtr& currentlySelectedGroup);
     bool onDoSpecialPowerAtLocation(GameMessage* msg, AIGroupPtr& currentlySelectedGroup);

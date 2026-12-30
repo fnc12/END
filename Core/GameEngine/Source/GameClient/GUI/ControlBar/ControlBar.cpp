@@ -57,6 +57,8 @@
 #include "GameLogic/Module/ProductionUpdate.h"
 #include "GameLogic/Module/OCLUpdate.h"
 #include "GameLogic/Module/ContainModule.h"
+#include "GameLogic/Module/InventoryBehavior.h"
+#include "GameLogic/Module/ShopBehavior.h"
 #include "GameLogic/Module/SpecialPowerModule.h"
 #include "GameLogic/Module/StealthUpdate.h"
 #include "GameLogic/Module/RebuildHoleBehavior.h"
@@ -114,6 +116,7 @@ const FieldParse CommandButton::s_commandButtonFieldParseTable[] = {
     {"Object", INI::parseThingTemplate, nullptr, offsetof(CommandButton, m_thingTemplate)},
     {"Upgrade", INI::parseUpgradeTemplate, nullptr, offsetof(CommandButton, m_upgradeTemplate)},
     {"WeaponSlot", INI::parseLookupList, TheWeaponSlotTypeNamesLookupList, offsetof(CommandButton, m_weaponSlot)},
+    {"InventorySlot", INI::parseInt, nullptr, offsetof(CommandButton, inventorySlot)},
     {"MaxShotsToFire", INI::parseInt, nullptr, offsetof(CommandButton, m_maxShotsToFire)},
     {"Science", INI::parseScienceVector, nullptr, offsetof(CommandButton, m_science)},
     {"SpecialPower", INI::parseSpecialPowerTemplate, nullptr, offsetof(CommandButton, m_specialPower)},
@@ -526,8 +529,8 @@ void CommandButton::parseCommand(INI* ini, void* instance, void* store, const vo
 
         if (stricmp(TheGuiCommandNames[i], token) == 0) {
 
-            GUICommandType* command = (GUICommandType*)store;
-            *command = (GUICommandType)i;
+            GUICommandType* command = static_cast<GUICommandType*>(store);
+            *command = static_cast<GUICommandType>(i);
             return;
         }
     }
@@ -714,6 +717,41 @@ const FieldParse CommandSet::m_commandSetFieldParseTable[] = {
     {nullptr, nullptr, nullptr, 0}
 
 };
+
+//-------------------------------------------------------------------------------------------------
+const InventoryItem* ControlBar::findInventorySlotItem(const Object& object, const CommandButton& slotButton) const {
+    const InventoryBehavior* inventory = object.getInventory();
+    if (inventory == nullptr || slotButton.getCommandType() != GUI_COMMAND_INVENTORY_SLOT) {
+        return nullptr;
+    }
+    const std::vector<InventoryItem>& activeSlots = inventory->getInventory().getSlots(InventorySlotKind::active);
+    const Int slotIndex = slotButton.getInventorySlot() - 1;
+    if (slotIndex < 0 || static_cast<size_t>(slotIndex) >= activeSlots.size()) {
+        return nullptr;
+    }
+    const InventoryItem& inventoryItem = activeSlots.at(static_cast<size_t>(slotIndex));
+    if (inventoryItem.isFree()) {
+        return nullptr;
+    }
+    return &inventoryItem;
+}
+
+//-------------------------------------------------------------------------------------------------
+const CommandButton* ControlBar::findInventoryItemUseButton(const InventoryItem& inventoryItem) {
+    if (inventoryItem.upgrade == nullptr) {
+        return nullptr;
+    }
+    const AsciiString& useCommandName = inventoryItem.upgrade->getInventoryItemDefinition().useCommandName;
+    if (useCommandName.isEmpty()) {
+        return nullptr;
+    }
+    return this->findCommandButton(useCommandName);
+}
+
+//-------------------------------------------------------------------------------------------------
+Int CommandButton::getInventorySlot() const {
+    return this->inventorySlot;
+}
 
 //-------------------------------------------------------------------------------------------------
 Bool CommandButton::isContextCommand() const {
@@ -1711,9 +1749,16 @@ void ControlBar::evaluateContextUI() {
             switchToContext(CB_CONTEXT_NONE, draw);
         }
 
+        // A shop of items (ShopBehavior) sells to its owner's allies as well: they see its item buttons.
+        const Player* localPlayer = ThePlayerList->getLocalPlayer();
+        const ShopBehavior* shop = obj->getShop();
+        const bool alliedShop = shop != nullptr && localPlayer != nullptr && shop->sellsTo(*localPlayer);
+
         //Check for a contain interface and a enemy relationship and reject that!
         ContainModuleInterface* contain = obj->getContain();
-        if (contain && contain->getContainMax() > 0) {
+        if (alliedShop) {
+            // the command context below, with the item buttons only (populateCommand)
+        } else if (contain && contain->getContainMax() > 0) {
 
             const Player* otherPlayer = contain->getApparentControllingPlayer(ThePlayerList->getLocalPlayer());
             if (!otherPlayer) {
@@ -2293,6 +2338,15 @@ void ControlBar::setCommandBarBorder(GameWindow* button, CommandButtonMappedBord
 /** Set the command data into the control */
 //-------------------------------------------------------------------------------------------------
 void ControlBar::setControlCommand(GameWindow* button, const CommandButton* commandButton) {
+    const AsciiString hotKeyTextLabel = commandButton != nullptr ? commandButton->getTextLabel() : AsciiString();
+    this->setControlCommand(button, commandButton, hotKeyTextLabel, false);
+}
+
+//-------------------------------------------------------------------------------------------------
+void ControlBar::setControlCommand(GameWindow* button,
+                                   const CommandButton* commandButton,
+                                   const AsciiString& hotKeyTextLabel,
+                                   bool hotKeyBeforeKeyBindings) {
 
     // the window must be a gadget button
     if (button->winGetInputFunc() != GadgetPushButtonInput) {
@@ -2357,9 +2411,18 @@ void ControlBar::setControlCommand(GameWindow* button, const CommandButton* comm
 
     setCommandBarBorder(button, commandButton->getCommandButtonMappedBorderType());
 
+    // An inventory item's charges drawn on the window before are not this button's.
+    if (const auto countWindow = std::ranges::find(this->inventoryCountWindows, button);
+        countWindow != this->inventoryCountWindows.end()) {
+        this->inventoryCountWindows.erase(countWindow);
+        GadgetButtonSetText(button, L"");
+    }
+
     if (TheHotKeyManager) {
-        AsciiString hotKey = TheHotKeyManager->searchHotKey(commandButton->getTextLabel());
-        if (hotKey.isNotEmpty()) {
+        AsciiString hotKey = TheHotKeyManager->searchHotKey(hotKeyTextLabel);
+        if (hotKey.isNotEmpty() && hotKeyBeforeKeyBindings) {
+            TheHotKeyManager->addHotKeyBeforeKeyBindings(button, hotKey);
+        } else if (hotKey.isNotEmpty()) {
             TheHotKeyManager->addHotKey(button, hotKey);
         }
     }
@@ -2484,6 +2547,24 @@ void ControlBar::setPortraitByObject(Object* obj) {
         //m_rightHUDWindow->winSetEnabledImage( 0, portrait );
         m_rightHUDWindow->winClearStatus(WIN_STATUS_IMAGE);
         m_rightHUDCameoWindow->winSetStatus(WIN_STATUS_IMAGE);
+
+        // A hero's passive items take the upgrade icons' place (InventoryBehavior): the icon of each item he owns.
+        if (const InventoryBehavior* inventory = obj->getInventory()) {
+            const std::vector<InventoryItem>& passiveSlots =
+                inventory->getInventory().getSlots(InventorySlotKind::passive);
+            for (Int cameoIndex = 0; cameoIndex < MAX_UPGRADE_CAMEO_UPGRADES; ++cameoIndex) {
+                GameWindow* cameoWindow = m_rightHUDUpgradeCameos[cameoIndex];
+                const size_t slotIndex = static_cast<size_t>(cameoIndex);
+                if (slotIndex >= passiveSlots.size() || passiveSlots.at(slotIndex).isFree()) {
+                    cameoWindow->winHide(TRUE);
+                    continue;
+                }
+                cameoWindow->winHide(FALSE);
+                cameoWindow->winSetEnabledImage(0, passiveSlots.at(slotIndex).upgrade->getButtonImage());
+                cameoWindow->winEnable(TRUE);
+            }
+            return;
+        }
 
         for (Int i = 0; i < MAX_UPGRADE_CAMEO_UPGRADES; ++i) {
             AsciiString upgradeName = thing->getUpgradeCameoName(i);

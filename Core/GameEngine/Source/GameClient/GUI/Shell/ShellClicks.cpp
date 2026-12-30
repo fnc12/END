@@ -22,6 +22,7 @@
 
 #include "GameClient/ShellClicks.h"
 
+#include <array>
 #include <cstdio>
 #include <cstdlib>
 #include <string>
@@ -429,6 +430,38 @@ unsigned char ShellClicks::keyCode(std::string_view keyName) const {
     }
     if (keyName == "enter") {
         return KEY_ENTER;
+    }
+    // A letter, "a" to "z" (an inventory slot's Z X C): the keyboard's key of it.
+    constexpr std::array<unsigned char, 26> letterKeys{
+        KEY_A,
+        KEY_B,
+        KEY_C,
+        KEY_D,
+        KEY_E,
+        KEY_F,
+        KEY_G,
+        KEY_H,
+        KEY_I,
+        KEY_J,
+        KEY_K,
+        KEY_L,
+        KEY_M,
+        KEY_N,
+        KEY_O,
+        KEY_P,
+        KEY_Q,
+        KEY_R,
+        KEY_S,
+        KEY_T,
+        KEY_U,
+        KEY_V,
+        KEY_W,
+        KEY_X,
+        KEY_Y,
+        KEY_Z,
+    };
+    if (keyName.size() == 1 && keyName.front() >= 'a' && keyName.front() <= 'z') {
+        return letterKeys.at(static_cast<size_t>(keyName.front() - 'a'));
     }
     return 0;
 }

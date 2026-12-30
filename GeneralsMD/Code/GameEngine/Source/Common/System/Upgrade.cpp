@@ -32,6 +32,9 @@
 
 #define DEFINE_VETERANCY_NAMES
 #include "Common/Upgrade.h"
+
+#include <string_view>
+
 #include "Common/Player.h"
 #include "Common/Xfer.h"
 #include "GameClient/InGameUI.h"
@@ -106,6 +109,22 @@ const FieldParse UpgradeTemplate::m_upgradeFieldParseTable[] = {
      INI::parseIndexList,
      TheAcademyClassificationTypeNames,
      offsetof(UpgradeTemplate, m_academyClassificationType)},
+    {"InventorySlot",
+     UpgradeTemplate::parseInventorySlot,
+     nullptr,
+     offsetof(UpgradeTemplate, inventoryItemDefinition) + offsetof(InventoryItemDefinition, slotKind)},
+    {"InventoryCharges",
+     INI::parseInt,
+     nullptr,
+     offsetof(UpgradeTemplate, inventoryItemDefinition) + offsetof(InventoryItemDefinition, chargesPerPurchase)},
+    {"InventoryMaxCharges",
+     INI::parseInt,
+     nullptr,
+     offsetof(UpgradeTemplate, inventoryItemDefinition) + offsetof(InventoryItemDefinition, maxCharges)},
+    {"InventoryUseCommand",
+     INI::parseAsciiString,
+     nullptr,
+     offsetof(UpgradeTemplate, inventoryItemDefinition) + offsetof(InventoryItemDefinition, useCommandName)},
     {nullptr, nullptr, nullptr, 0}
 
 };
@@ -126,6 +145,24 @@ UpgradeTemplate::UpgradeTemplate() {
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
 UpgradeTemplate::~UpgradeTemplate() {}
+
+const InventoryItemDefinition& UpgradeTemplate::getInventoryItemDefinition() const {
+    return this->inventoryItemDefinition;
+}
+
+void UpgradeTemplate::parseInventorySlot(INI* ini, void*, void* store, const void*) {
+    const std::string_view slotName = ini->getNextToken();
+    InventorySlotKind& slotKind = *static_cast<InventorySlotKind*>(store);
+    if (slotName == "ACTIVE") {
+        slotKind = InventorySlotKind::active;
+    } else if (slotName == "PASSIVE") {
+        slotKind = InventorySlotKind::passive;
+    } else if (slotName == "NONE") {
+        slotKind = InventorySlotKind::none;
+    } else {
+        throw INI_INVALID_DATA;
+    }
+}
 
 //-------------------------------------------------------------------------------------------------
 /** Calculate the time it takes (in logic frames) for a player to build this UpgradeTemplate */
@@ -204,7 +241,7 @@ UpgradeCenter::~UpgradeCenter() {
 
     // delete all the upgrades loaded from the INI database
     UpgradeTemplate* next;
-    while (m_upgradeList) {
+    while (m_upgradeList != nullptr) {
 
         // get next
         next = m_upgradeList->friend_getNext();

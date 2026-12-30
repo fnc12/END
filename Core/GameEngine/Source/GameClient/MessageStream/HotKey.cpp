@@ -95,7 +95,7 @@ GameMessageDisposition HotKeyTranslator::translateGameMessage(const GameMessage*
         if (newModState != 0 || TheKeyboard == nullptr) {
             return disp;
         }
-        WideChar key = TheKeyboard->getPrintableKey((KeyDefType)msg->getArgument(0)->integer, 0);
+        WideChar key = TheKeyboard->getPrintableKey(static_cast<KeyDefType>(msg->getArgument(0)->integer), 0);
         UnicodeString uKey;
         uKey.concat(key);
         AsciiString aKey;
@@ -129,6 +129,27 @@ void HotKeyManager::init() {
 //-----------------------------------------------------------------------------
 void HotKeyManager::reset() {
     m_hotKeyMap.clear();
+    this->keysBeforeKeyBindings.clear();
+}
+
+void HotKeyManager::addHotKeyBeforeKeyBindings(GameWindow* win, const AsciiString& keyIn) {
+    this->addHotKey(win, keyIn);
+    AsciiString key = keyIn;
+    key.toLower();
+    this->keysBeforeKeyBindings.insert(key);
+}
+
+bool HotKeyManager::takesKeyFromKeyBindings(KeyDefType key) const {
+    if (this->keysBeforeKeyBindings.empty() || TheKeyboard == nullptr) {
+        return false;
+    }
+    // The key as HotKeyTranslator gives it to the hotkeys: its printable character without modifiers.
+    UnicodeString printableKey;
+    printableKey.concat(TheKeyboard->getPrintableKey(key, 0));
+    AsciiString hotKey;
+    hotKey.translate(printableKey);
+    hotKey.toLower();
+    return this->keysBeforeKeyBindings.contains(hotKey) && this->isHotKeyShown(hotKey);
 }
 
 //-----------------------------------------------------------------------------

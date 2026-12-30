@@ -37,6 +37,7 @@
 #include "Common/GameEngine.h"
 #include "Common/GameFramePacing.h"
 #include "Common/GlobalData.h"
+#include "Common/Money.h"
 #include "Common/NameKeyGenerator.h"
 #include "Common/ThingFactory.h"
 #include "Common/Player.h"
@@ -58,6 +59,9 @@
 #include "GameLogic/Object.h"
 #include "GameLogic/ObjectCreationList.h"
 #include "GameLogic/ObjectIter.h"
+#include "GameLogic/EndTriggers.h"
+#include "GameLogic/ItemPurchaseRule.h"
+#include "GameLogic/ItemPurchaseServicesImpl.h"
 #include "GameLogic/RallyPointPathCheck.h"
 #include "GameLogic/RallyPointTargetImpl.h"
 #include "GameLogic/RallyPointTargetRule.h"
@@ -484,6 +488,10 @@ void GameLogic::logicMessageDispatcher(GameMessage* msg, void* userData) {
         }
         case GameMessage::MSG_ENABLE_RETALIATION_MODE: {
             onEnableRetaliationMode(msg);
+            break;
+        }
+        case GameMessage::MSG_PURCHASE_ITEM: {
+            onPurchaseItem(msg);
             break;
         }
         case GameMessage::MSG_DO_WEAPON_AT_LOCATION: {
@@ -942,7 +950,7 @@ bool GameLogic::onSetRallyPoint(MAYBE_UNUSED GameMessage* msg) {
 }
 
 bool GameLogic::onDoWeapon(MAYBE_UNUSED GameMessage* msg, AIGroupPtr& currentlySelectedGroup) {
-    WeaponSlotType weaponSlot = (WeaponSlotType)msg->getArgument(0)->integer;
+    const WeaponSlotType weaponSlot = static_cast<WeaponSlotType>(msg->getArgument(0)->integer);
     Int maxShotsToFire = msg->getArgument(1)->integer;
 
     // lock it just till the weapon is empty or the attack is "done"
@@ -1036,6 +1044,52 @@ bool GameLogic::onSetMineClearingDetail(MAYBE_UNUSED GameMessage* msg, AIGroupPt
     }
 
     return true;
+}
+
+bool GameLogic::onPurchaseItem(GameMessage* msg) {
+    // The shop and the item's upgrade (ItemPurchaseOrder); any other message of this type is ignored.
+    if (msg->getArgumentCount() != 2 || msg->getArgumentDataType(0) != ARGUMENTDATATYPE_OBJECTID ||
+        msg->getArgumentDataType(1) != ARGUMENTDATATYPE_INTEGER) {
+        return false;
+    }
+    Player* msgPlayer = getMessagePlayer(msg);
+    if (msgPlayer == nullptr) {
+        return false;
+    }
+    const ObjectID shopID = msg->getArgument(0)->objectID;
+    const UpgradeTemplate* itemUpgrade =
+        TheUpgradeCenter->findUpgradeByKey(static_cast<NameKeyType>(msg->getArgument(1)->integer));
+    ItemPurchaseServicesImpl itemPurchaseServices(*msgPlayer, shopID, itemUpgrade);
+    const ItemPurchaseRule itemPurchaseRule;
+    const ItemPurchaseResult purchaseResult = itemPurchaseRule.purchase(itemPurchaseServices);
+    const Object* hero = itemPurchaseServices.getHero();
+    if (TheGlobalData != nullptr && TheGlobalData->m_headless) {
+        std::cerr << std::format("TEST_MAP purchase frame={} player={} shop={} item={} hero={} result={} money={}\n",
+                                 this->getFrame(),
+                                 msgPlayer->getPlayerIndex(),
+                                 UnsignedInt(shopID),
+                                 itemUpgrade != nullptr ? itemUpgrade->getUpgradeName().str() : "",
+                                 hero != nullptr ? UnsignedInt(hero->getID()) : 0U,
+                                 itemPurchaseRule.getResultName(purchaseResult),
+                                 msgPlayer->getMoney()->countMoney());
+    }
+    if (purchaseResult == ItemPurchaseResult::bought && hero != nullptr && TheEndTriggers != nullptr) {
+        TheEndTriggers->raiseObjectDidBuyItem(*hero);
+    }
+    // Why not, to the buyer only (client output).
+    if (purchaseResult != ItemPurchaseResult::bought && msgPlayer->isLocalPlayer() && TheInGameUI != nullptr &&
+        TheGameText != nullptr) {
+        if (purchaseResult == ItemPurchaseResult::noHeroInRange) {
+            TheInGameUI->message(TheGameText->FETCH_OR_SUBSTITUTE("END:ItemNoHeroInRange",
+                                                                  L"Bring your hero closer to the shop"));
+        } else if (purchaseResult == ItemPurchaseResult::noRoom) {
+            TheInGameUI->message(TheGameText->FETCH_OR_SUBSTITUTE("END:ItemNoRoom",
+                                                                  L"Your hero has no room for this item"));
+        } else if (purchaseResult == ItemPurchaseResult::notEnoughMoney) {
+            TheInGameUI->message(TheGameText->FETCH_OR_SUBSTITUTE("END:ItemNotEnoughMoney", L"Not enough money"));
+        }
+    }
+    return purchaseResult == ItemPurchaseResult::bought;
 }
 
 bool GameLogic::onEnableRetaliationMode(MAYBE_UNUSED GameMessage* msg) {

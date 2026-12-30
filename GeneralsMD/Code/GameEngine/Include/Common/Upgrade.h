@@ -34,6 +34,7 @@
 #include "Common/INI.h"
 #include "Common/Snapshot.h"
 #include "Common/BitFlags.h"
+#include "GameLogic/InventoryItemDefinition.h"
 
 // FORWARD REFERENCES /////////////////////////////////////////////////////////////////////////////
 class Player;
@@ -131,9 +132,9 @@ public:
 protected:
 
 	// snapshot methods
-	virtual void crc( Xfer *xfer ) override;
-	virtual void xfer( Xfer *xfer ) override;
-	virtual void loadPostProcess() override;
+	void crc( Xfer *xfer ) override;
+	void xfer( Xfer *xfer ) override;
+	void loadPostProcess() override;
 
 	const UpgradeTemplate *m_template;	///< template this upgrade instance is based on
 	UpgradeStatusType m_status;							///< status of upgrade
@@ -185,6 +186,9 @@ public:
 	void cacheButtonImage();
 	const Image* getButtonImage() const { return m_buttonImage; }
 
+	// The upgrade as an item of a hero's inventory (its Inventory* INI fields); not an item when they are not set.
+	const InventoryItemDefinition& getInventoryItemDefinition() const;
+
 	/// INI parsing
 	const FieldParse *getFieldParse() const { return m_upgradeFieldParseTable; }
 
@@ -216,6 +220,11 @@ protected:
 
 	AsciiString m_buttonImageName;			///< "Queue" images to show in the build queue
 	const Image *m_buttonImage;
+
+	InventoryItemDefinition inventoryItemDefinition;
+
+	// InventorySlot = ACTIVE | PASSIVE | NONE.
+	static void parseInventorySlot( INI *ini, void *instance, void *store, const void *userData );
 
 	/// INI field table
 	static const FieldParse m_upgradeFieldParseTable[];		///< the parse table

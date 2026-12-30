@@ -78,6 +78,8 @@ class DamageInfo;
 class ParticleSystemTemplate;
 class StealthUpdate;
 class SpyVisionUpdate;
+class InventoryBehavior;
+class ShopBehavior;
 
 
 //-------------------------------------------------------------------------------------------------
@@ -153,18 +155,21 @@ public:
 	static Int getInterfaceMask() { return 0; }
 	static ModuleType getModuleType() { return MODULETYPE_BEHAVIOR; }
 
-	virtual BodyModuleInterface* getBody() override { return nullptr; }
-	virtual CollideModuleInterface* getCollide() override { return nullptr; }
-	virtual ContainModuleInterface* getContain() override { return nullptr; }
-	virtual CreateModuleInterface* getCreate() override { return nullptr; }
-	virtual DamageModuleInterface* getDamage() override { return nullptr; }
-	virtual DestroyModuleInterface* getDestroy() override { return nullptr; }
-	virtual DieModuleInterface* getDie() override { return nullptr; }
-	virtual SpecialPowerModuleInterface* getSpecialPower() override { return nullptr; }
-	virtual UpdateModuleInterface* getUpdate() override { return nullptr; }
-	virtual UpgradeModuleInterface* getUpgrade() override { return nullptr; }
-  virtual StealthUpdate* getStealth() { return nullptr; }
+	BodyModuleInterface* getBody() override { return nullptr; }
+	CollideModuleInterface* getCollide() override { return nullptr; }
+	ContainModuleInterface* getContain() override { return nullptr; }
+	CreateModuleInterface* getCreate() override { return nullptr; }
+	DamageModuleInterface* getDamage() override { return nullptr; }
+	DestroyModuleInterface* getDestroy() override { return nullptr; }
+	DieModuleInterface* getDie() override { return nullptr; }
+	SpecialPowerModuleInterface* getSpecialPower() override { return nullptr; }
+	UpdateModuleInterface* getUpdate() override { return nullptr; }
+	UpgradeModuleInterface* getUpgrade() override { return nullptr; }
+	virtual StealthUpdate* getStealth() { return nullptr; }
 	virtual SpyVisionUpdate* getSpyVisionUpdate() { return nullptr; }
+	// A hero's items (InventoryBehavior) and a shop of them (ShopBehavior); the Object keeps the first of each.
+	virtual InventoryBehavior* getInventoryBehavior() { return nullptr; }
+	virtual ShopBehavior* getShopBehavior() { return nullptr; }
 
 	virtual ParkingPlaceBehaviorInterface* getParkingPlaceBehaviorInterface() override { return nullptr; }
 	virtual RebuildHoleBehaviorInterface* getRebuildHoleBehaviorInterface() override { return nullptr; }

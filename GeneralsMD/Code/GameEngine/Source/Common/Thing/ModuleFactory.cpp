@@ -52,6 +52,8 @@
 #include "GameLogic/Module/CountermeasuresBehavior.h"
 #include "GameLogic/Module/DumbProjectileBehavior.h"
 #include "GameLogic/Module/InstantDeathBehavior.h"
+#include "GameLogic/Module/InventoryBehavior.h"
+#include "GameLogic/Module/ShopBehavior.h"
 #include "GameLogic/Module/SlowDeathBehavior.h"
 #include "GameLogic/Module/HelicopterSlowDeathUpdate.h"
 #include "GameLogic/Module/NeutronMissileSlowDeathUpdate.h"
@@ -550,6 +552,10 @@ void ModuleFactory::init() {
     addModule(AnimatedParticleSysBoneClientUpdate);
     addModule(SwayClientUpdate);
     addModule(BeaconClientUpdate);
+
+    // END's modules: no NameKey made for them at startup (addEndModuleInternal)
+    addEndModule(InventoryBehavior);
+    addEndModule(ShopBehavior);
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -585,7 +591,6 @@ ModuleFactory::newModuleDataFromINI(INI* ini, const AsciiString& name, ModuleTyp
 }
 
 //-------------------------------------------------------------------------------------------------
-// END @feature fnc12 17/12/2026
 const ModuleData& ModuleFactory::adoptModuleData(std::unique_ptr<ModuleData> moduleData, const AsciiString& moduleTag) {
     moduleData->setModuleTagNameKey(NAMEKEY(moduleTag));
     const ModuleData& adoptedModuleData = *moduleData;
@@ -605,6 +610,10 @@ const ModuleData& ModuleFactory::adoptModuleData(std::unique_ptr<ModuleData> mod
 
 //-------------------------------------------------------------------------------------------------
 const ModuleFactory::ModuleTemplate* ModuleFactory::findModuleTemplate(const AsciiString& name, ModuleType type) {
+    if (const auto endModule = this->endModuleTemplates.find(makeDecoratedName(name.str(), type));
+        endModule != this->endModuleTemplates.end()) {
+        return &endModule->second;
+    }
     NameKeyType namekey = makeDecoratedNameKey(name, type);
 
     ModuleTemplateMap::const_iterator it = m_moduleTemplateMap.find(namekey);
@@ -631,7 +640,7 @@ Module* ModuleFactory::newModule(Thing* thing, const AsciiString& name, const Mo
 
 #ifdef DEBUG_CRASHING
         if (type == MODULETYPE_BEHAVIOR) {
-            BehaviorModule* bm = (BehaviorModule*)mod;
+            BehaviorModule* bm = static_cast<BehaviorModule*>(mod);
 
             DEBUG_ASSERTCRASH(((mt->m_whichInterfaces & (MODULEINTERFACE_BODY)) != 0) == (bm->getBody() != nullptr),
                               ("getInterfaceMask bad for MODULE_BODY (%s)", name.str()));
@@ -680,6 +689,26 @@ void ModuleFactory::addModuleInternal(NewModuleProc proc,
     mtm.m_createProc = proc;
     mtm.m_createDataProc = dataproc;
     mtm.m_whichInterfaces = whichIntf;
+}
+
+//-------------------------------------------------------------------------------------------------
+void ModuleFactory::addEndModuleInternal(NewModuleProc proc,
+                                         NewModuleDataProc dataproc,
+                                         ModuleType type,
+                                         std::string_view name,
+                                         Int whichIntf) {
+    ModuleTemplate& moduleTemplate = this->endModuleTemplates[makeDecoratedName(name, type)];
+    moduleTemplate.m_createProc = proc;
+    moduleTemplate.m_createDataProc = dataproc;
+    moduleTemplate.m_whichInterfaces = whichIntf;
+}
+
+//-------------------------------------------------------------------------------------------------
+std::string ModuleFactory::makeDecoratedName(std::string_view name, ModuleType type) {
+    // As makeDecoratedNameKey decorates EA's names: the type's digit first.
+    std::string decoratedName(1, static_cast<char>('0' + static_cast<Int>(type)));
+    decoratedName.append(name);
+    return decoratedName;
 }
 
 //-------------------------------------------------------------------------------------------------

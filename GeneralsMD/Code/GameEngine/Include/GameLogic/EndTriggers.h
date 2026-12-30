@@ -63,7 +63,7 @@ class Player;
 // at the end of the frame), Object::attemptDamage object.did_take_damage last (its health went down), the
 // attack-move states (AIAttackMoveToState, AIAttackFollowWaypointPathState) object.did_finish_fight (the fight on the
 // way is over and the object goes on with its order), Player::setRankLevel player.did_gain_level (the player's
-// general's level went up by one).
+// general's level went up by one), GameLogic::onPurchaseItem object.did_buy_item (a hero got a bought item).
 // A map without trigger rows (every EA map) has no END triggers: nothing runs, nothing is added to
 // the logic CRC.
 //
@@ -114,6 +114,10 @@ class EndTriggers : public Snapshot {
     // player.did_gain_level triggers run now, with the player as event.player() and the new level already the
     // player's. Nothing while a save game loads (it sets the saved level without this) or when the level goes down.
     void raisePlayerDidGainLevel(const Player& player);
+
+    // GameLogic::onPurchaseItem, once a purchase is paid and the item is in the hero's inventory: the
+    // object.did_buy_item triggers run now, with the hero as event.object().
+    void raiseObjectDidBuyItem(const Object& hero);
 
     // GameLogic::destroyObject, before it does anything: the object.will_destroy triggers run now.
     void raiseObjectWillDestroy(const Object& object);
@@ -266,6 +270,8 @@ class EndTriggers : public Snapshot {
 
     const etg::FunctionId playerDidGainLevelID =
         etg::builtInFunctionTable().findFunction("player.did_gain_level").value();
+
+    const etg::FunctionId objectDidBuyItemID = etg::builtInFunctionTable().findFunction("object.did_buy_item").value();
 };
 
 extern EndTriggers* TheEndTriggers;

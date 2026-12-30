@@ -54,6 +54,9 @@
 //-----------------------------------------------------------------------------
 #include "Common/SubsystemInterface.h"
 #include "Common/MessageStream.h"
+#include "GameClient/KeyDefs.h"
+
+#include <set>
 //-----------------------------------------------------------------------------
 // FORWARD REFERENCES /////////////////////////////////////////////////////////
 //-----------------------------------------------------------------------------
@@ -94,12 +97,19 @@ class HotKeyManager : public SubsystemInterface {
     // when the button is disabled, the disabled click.
     Bool isHotKeyShown(const AsciiString& key) const;
 
+    // A hotkey that goes before the key bindings of CommandMap.ini (MetaEventTranslator): an inventory slot's Z X C of
+    // the map Corridors (X is EA's SCATTER). Until the next reset.
+    void addHotKeyBeforeKeyBindings(GameWindow* win, const AsciiString& key);
+    // Whether the key, pressed with no modifier, belongs to a shown hotkey that goes before the key bindings.
+    bool takesKeyFromKeyBindings(KeyDefType key) const;
+
     AsciiString searchHotKey(const AsciiString& label);
     AsciiString searchHotKey(const UnicodeString& uStr);
 
   private:
-    typedef std::map<AsciiString, HotKey> HotKeyMap;
+    using HotKeyMap = std::map<AsciiString, HotKey>;
     HotKeyMap m_hotKeyMap;
+    std::set<AsciiString> keysBeforeKeyBindings;
 };
 extern HotKeyManager* TheHotKeyManager;
 //-----------------------------------------------------------------------------

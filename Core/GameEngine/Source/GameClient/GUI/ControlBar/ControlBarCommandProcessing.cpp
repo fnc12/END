@@ -50,6 +50,7 @@
 #include "GameClient/GameWindow.h"
 #include "GameClient/GameWindowManager.h"
 #include "GameClient/InGameUI.h"
+#include "GameClient/ItemPurchaseOrder.h"
 #include "GameClient/AnimateWindowManager.h"
 
 #include "GameLogic/GameLogic.h"
@@ -66,7 +67,7 @@ struct SelectObjectsInfo {
 //-------------------------------------------------------------------------------------------------
 
 static void selectObjectOfType(Object* obj, void* selectObjectsInfo) {
-    SelectObjectsInfo* soInfo = (SelectObjectsInfo*)selectObjectsInfo;
+    SelectObjectsInfo* soInfo = static_cast<SelectObjectsInfo*>(selectObjectsInfo);
 
     //Do the templates match?
     if (obj->getTemplate()->isEquivalentTo(soInfo->thingTemplate)) {
@@ -468,6 +469,22 @@ CBCommandStatus ControlBar::processCommandUI(GameWindow* control, GadgetGameMess
                 msg->appendObjectIDArgument(obj->getID());
                 msg->appendIntegerArgument(upgradeT->getUpgradeNameKey());
 
+                break;
+            }
+
+            //---------------------------------------------------------------------------------------------
+            case GUI_COMMAND_PURCHASE_ITEM: {
+                // The selected shop sells the item to the local player's hero near it (GameLogic::onPurchaseItem
+                // checks the hero, the room and the money in every player's game).
+                const UpgradeTemplate* itemUpgrade = commandButton->getUpgradeTemplate();
+                if (obj == nullptr || itemUpgrade == nullptr) {
+                    break;
+                }
+                if (TheUpgradeCenter->canAffordUpgrade(ThePlayerList->getLocalPlayer(), itemUpgrade, TRUE) == FALSE) {
+                    break;
+                }
+                const ItemPurchaseOrder itemPurchaseOrder;
+                itemPurchaseOrder.send(*obj, *itemUpgrade);
                 break;
             }
 

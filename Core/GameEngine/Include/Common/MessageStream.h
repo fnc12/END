@@ -37,7 +37,7 @@ enum { TRANSLATOR_ID_INVALID = -1 };
 
 // how far the the cursor moves before a click becomes a drag
 
-typedef UnsignedInt TranslatorID;  ///< Unique identifiers for message stream translators
+using TranslatorID = UnsignedInt;  ///< Unique identifiers for message stream translators
 
 class Drawable;
 class GameMessageList;
@@ -597,6 +597,9 @@ class GameMessage : public MemoryPoolObject {
         MSG_LOGIC_CRC,  ///< CRC from the logic passed around in a network game
         MSG_SET_MINE_CLEARING_DETAIL,  ///< Order selected unit(s) to clear mines
         MSG_ENABLE_RETALIATION_MODE,  ///< Turn retaliation mode on or off. Added in Zero Hour
+        // END: buy an item at a shop for the player's hero near it (shop object ID, item upgrade NameKey;
+        // GameLogic::onPurchaseItem). Appended: the messages before it keep their numbers.
+        MSG_PURCHASE_ITEM,
 
         MSG_BEGIN_DEBUG_NETWORK_MESSAGES =
             1900,  ///< network messages that exist only in debug/internal builds. all grouped separately.

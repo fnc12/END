@@ -233,6 +233,10 @@ class EndTriggerFunctions : public etg::EngineFunctions {
     // player.set_cash_bounty: Player::setCashBounty of the percent as a share (20 is 0.2); nothing for no player.
     std::int32_t setPlayerCashBounty(const etg::Program& program, std::span<const std::int32_t> arguments);
 
+    // object.item_charges: ItemInventory::getCharges of the upgrade named by the text (TheUpgradeCenter), 1 for an
+    // owned permanent item; 0 for no object, no inventory, no such upgrade or an item the object does not own.
+    std::int32_t objectItemCharges(const etg::Program& program, std::span<const std::int32_t> arguments);
+
     // player.are_allies: each player's relationship to the other's default team is ALLIES, as VictoryConditions asks
     // it (false for no player and for a player and himself).
     std::int32_t playersAreAllies(const etg::Program& program, std::span<const std::int32_t> arguments);

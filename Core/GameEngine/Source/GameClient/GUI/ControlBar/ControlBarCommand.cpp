@@ -50,6 +50,8 @@
 #include "GameLogic/Module/SpecialAbilityUpdate.h"
 #include "GameLogic/Module/VeterancyGainCreate.h"
 #include "GameLogic/Module/HackInternetAIUpdate.h"
+#include "GameLogic/Module/InventoryBehavior.h"
+#include "GameLogic/Module/ShopBehavior.h"
 #include "GameLogic/Weapon.h"
 
 #include "GameClient/InGameUI.h"
@@ -87,7 +89,7 @@ struct PopulateInvButtonData {
 /** Used for the callback iterator on transport contents to do the actual GUI fill */
 //-------------------------------------------------------------------------------------------------
 void ControlBar::populateInvDataCallback(Object* obj, void* userData) {
-    PopulateInvButtonData* data = (PopulateInvButtonData*)userData;
+    PopulateInvButtonData* data = static_cast<PopulateInvButtonData*>(userData);
 
     //
     // if we're beyond the max the GUI can support, design needs to change the parameters
@@ -288,6 +290,9 @@ void ControlBar::populateCommand(Object* obj) {
         doTransportInventoryUI(obj, commandSet);
     }
 
+    // Another player's shop of items (ShopBehavior, an ally's) shows its item buttons only.
+    const bool otherPlayersShop = obj->getShop() != nullptr && !obj->isLocallyControlled();
+
     // populate the button with commands defined
     const CommandButton* commandButton;
     for (i = 0; i < MAX_COMMANDS_PER_SET; i++) {
@@ -298,6 +303,18 @@ void ControlBar::populateCommand(Object* obj) {
 
         // get command button
         commandButton = commandSet->getCommandButton(i);
+
+        if (commandButton != nullptr && otherPlayersShop &&
+            commandButton->getCommandType() != GUI_COMMAND_PURCHASE_ITEM) {
+            m_commandWindows[i]->winHide(TRUE);
+            continue;
+        }
+
+        // A hero's inventory slot: the item's own button in the slot's place (populateInventorySlot).
+        if (commandButton != nullptr && commandButton->getCommandType() == GUI_COMMAND_INVENTORY_SLOT) {
+            this->populateInventorySlot(*m_commandWindows[i], *obj, *commandButton);
+            continue;
+        }
 
         // if button is not present, just hide the window
         if (commandButton == nullptr) {
@@ -516,6 +533,27 @@ static void setBuildQueueCountText(GameWindow& button, const UnicodeString& text
                                                           : GameMakeColor(255, 255, 255, 255),
                                    GameMakeColor(0, 0, 0, 255));
     GadgetButtonSetText(&button, text);
+}
+
+//-------------------------------------------------------------------------------------------------
+void ControlBar::populateInventorySlot(GameWindow& window, const Object& object, const CommandButton& slotButton) {
+    const InventoryItem* inventoryItem = this->findInventorySlotItem(object, slotButton);
+    const CommandButton* useButton = inventoryItem != nullptr ? this->findInventoryItemUseButton(*inventoryItem) : nullptr;
+    if (useButton == nullptr) {
+        window.winHide(TRUE);
+        return;
+    }
+    window.winHide(FALSE);
+    window.winEnable(TRUE);
+    // The slot's hotkey (Z X C), not the item's: it goes before the key bindings (X is EA's SCATTER).
+    this->setControlCommand(&window, useButton, slotButton.getTextLabel(), true);
+    // The charges left, drawn as the build queue's count ("1" for the last heal kit); none for a permanent item.
+    if (inventoryItem->charges > 0) {
+        UnicodeString chargesText;
+        chargesText.format(L"%d", inventoryItem->charges);
+        setBuildQueueCountText(window, chargesText);
+        this->inventoryCountWindows.push_back(&window);
+    }
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -1176,6 +1214,19 @@ CommandAvailability ControlBar::getCommandAvailability(const CommandButton* comm
                 if (!player->hasScience(scienceType)) {
                     return COMMAND_RESTRICTED;
                 }
+            }
+            break;
+        }
+
+        case GUI_COMMAND_PURCHASE_ITEM: {
+            // The local player buys, with his money, at his own or his ally's shop.
+            Player* buyingPlayer = ThePlayerList != nullptr ? ThePlayerList->getLocalPlayer() : nullptr;
+            const UpgradeTemplate* itemUpgrade = command->getUpgradeTemplate();
+            if (buyingPlayer == nullptr || itemUpgrade == nullptr) {
+                return COMMAND_HIDDEN;
+            }
+            if (TheUpgradeCenter->canAffordUpgrade(buyingPlayer, itemUpgrade) == FALSE) {
+                return COMMAND_RESTRICTED;
             }
             break;
         }
