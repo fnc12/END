@@ -92,13 +92,19 @@ namespace etg {
         // of the game: a Command Center has 5000).
         constexpr std::array<Parameter, 2> setMaxHealthParameters{
             Parameter{.name = "object", .valueType = ValueType::object, .defaultText = "event.object()"},
-            Parameter{.name = "health", .valueType = ValueType::integer, .defaultText = "200", .range = Range{1, 1000000}},
+            Parameter{.name = "health",
+                      .valueType = ValueType::integer,
+                      .defaultText = "200",
+                      .range = Range{1, 1000000}},
         };
 
         // object.set_damage_bonus: the object and its bonus in percent (-100: no damage at all).
         constexpr std::array<Parameter, 2> setDamageBonusParameters{
             Parameter{.name = "object", .valueType = ValueType::object, .defaultText = "event.object()"},
-            Parameter{.name = "percent", .valueType = ValueType::integer, .defaultText = "10", .range = Range{-100, 10000}},
+            Parameter{.name = "percent",
+                      .valueType = ValueType::integer,
+                      .defaultText = "10",
+                      .range = Range{-100, 10000}},
         };
 
         constexpr std::array<Parameter, 1> playerValueParameters{

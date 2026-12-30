@@ -16,7 +16,6 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-
 // RankInfoStore (GameLogic/RankInfo.h): the general's levels of the game's Rank.ini and of a map's INI (its Rank
 // blocks change a level of the game or add the next ones, for its game only; the game's reset takes them away). One
 // test case per function, a section per branch. The store is made alone (no subsystem list); a level is filled as

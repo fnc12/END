@@ -336,10 +336,11 @@ void EndTriggers::raisePlayerDidGainLevel(const Player& player) {
         return;
     }
     if (TheGlobalData != nullptr && TheGlobalData->m_headless) {
-        std::cerr << std::format("TEST_MAP player_event event=player.did_gain_level frame={:d} player={:d} level={:d}\n",
-                                 TheGameLogic->getFrame(),
-                                 player.getPlayerIndex(),
-                                 player.getRankLevel());
+        std::cerr << std::format(
+            "TEST_MAP player_event event=player.did_gain_level frame={:d} player={:d} level={:d}\n",
+            TheGameLogic->getFrame(),
+            player.getPlayerIndex(),
+            player.getRankLevel());
     }
     etg::EventResponses eventResponses;
     eventResponses.player = static_cast<std::int32_t>(player.getPlayerIndex());

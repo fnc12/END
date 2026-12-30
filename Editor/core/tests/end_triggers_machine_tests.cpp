@@ -2227,12 +2227,11 @@ trigger "Hero grows" {
         SECTION("the hero's player") {
             responses.player = 101;
             CHECK(runningSet.raise("player.did_gain_level", responses).triggerFailures.empty());
-            const std::vector<EngineFunctionsMock::Call> expectedCalls{EngineFunctionsMock::CallCall{level, {101}},
-                                                                       EngineFunctionsMock::CallCall{setMaxHealth,
-                                                                                                     {0, 350}},
-                                                                       EngineFunctionsMock::CallCall{level, {101}},
-                                                                       EngineFunctionsMock::CallCall{setDamageBonus,
-                                                                                                     {0, 30}}};
+            const std::vector<EngineFunctionsMock::Call> expectedCalls{
+                EngineFunctionsMock::CallCall{level, {101}},
+                EngineFunctionsMock::CallCall{setMaxHealth, {0, 350}},
+                EngineFunctionsMock::CallCall{level, {101}},
+                EngineFunctionsMock::CallCall{setDamageBonus, {0, 30}}};
             CHECK(runningSet.engineFunctionsMock.calls == expectedCalls);
             CHECK(runningSet.variable("Gained") == 1);
         }

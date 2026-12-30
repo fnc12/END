@@ -2816,7 +2816,8 @@ void ControlBar::populateGeneralLevel(const Player& player) {
         pointsWindow->winHide(true);
     }
     if (GameWindow* titleWindow = TheWindowManager->winGetWindowFromId(
-            purchaseScienceWindow, TheNameKeyGenerator->nameToKey("GeneralsExpPoints.wnd:StaticTextTitle"))) {
+            purchaseScienceWindow,
+            TheNameKeyGenerator->nameToKey("GeneralsExpPoints.wnd:StaticTextTitle"))) {
         GadgetStaticTextSetText(titleWindow, this->generalLevelTitle(player));
     }
     updateContextPurchaseScience();

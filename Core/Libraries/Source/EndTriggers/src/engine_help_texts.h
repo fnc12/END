@@ -442,7 +442,8 @@ namespace etg {
         "experience of the player's kills (each object type's SkillPointValue, by default its ExperienceValue) "
         "reached the next level's SkillPointsNeeded. Experience raises it one level at a time, so a kill worth two "
         "levels raises it twice, the lower level first (EA's script action that sets a level raises it once); "
-        "event.player() is the player, player.level(event.player()) the level he has now. The levels are the game's Rank.ini, or the map's own: the map's INI may change them and add more after "
+        "event.player() is the player, player.level(event.player()) the level he has now. The levels are the game's "
+        "Rank.ini, or the map's own: the map's INI may change them and add more after "
         "the game's (Rank 6, Rank 7, ...), for this map only. The level is the player's: it is kept when the hero "
         "dies, unlike an object's veterancy. Not raised when a game is loaded, nor when a level is taken away (EA's "
         "script actions can do that).";
@@ -465,7 +466,8 @@ namespace etg {
         "Sets the object's damage bonus: its weapons deal that many percent more damage (10 is 110%, -50 half), as "
         "the hero of a map grows with his level: object.set_damage_bonus(Hero, 10 * (player.level(player(1)) - 1)). "
         "It adds to the other bonuses of its weapons (WeaponBonus: veterancy, upgrades, the general's powers) as EA "
-        "adds them to each other: a veteran's +10% (GameData.ini) and this +30% are +40%. A new bonus replaces the old one, 0 is none "
+        "adds them to each other: a veteran's +10% (GameData.ini) and this +30% are +40%. A new bonus replaces the old "
+        "one, 0 is none "
         "(every object's at the start). Saved and loaded with the game. Nothing for no object.";
 
     inline constexpr std::string_view moveCameraHelp =
