@@ -5084,6 +5084,12 @@ Path* Pathfinder::findClosestPath(Object* obj,
     PathfindCell* closestCell = nullptr;
     Real closestDistanceSqr = FLT_MAX;
     Real closestDistScreenSqr = FLT_MAX;
+    // A ship's closest cell keeps off the shore (isTooNearShore) when the search finds one that does: ordered to a
+    // point on land, it stopped on the coast's cell nearest the point, its centre on the beach (the boat audit after
+    // the owner's playtest of Bay of Pigs, 30/12/2026). The closest cell near the shore is kept for a ship that finds
+    // no other (a narrow bay). Never set for a unit that is not a ship.
+    PathfindCell* closestCellNearShore = nullptr;
+    Real closestDistanceNearShoreSqr = FLT_MAX;
 
     // initialize "open" list to contain start cell
 #if RETAIL_COMPATIBLE_PATHFINDING
@@ -5103,7 +5109,7 @@ Path* Pathfinder::findClosestPath(Object* obj,
     // Continue search until "open" list is empty, or
     // until goal is found.
     //
-    Bool foundGoal = false;
+    bool foundGoal = false;
     while (!m_openList.empty()) {
         Real dx;
         Real dy;
@@ -5116,7 +5122,7 @@ Path* Pathfinder::findClosestPath(Object* obj,
             // success - found a path to the goal
             if (!goalOnObstacle) {
                 // See if the goal is a valid destination.  If not, accept closest cell.
-                if (closestCell != nullptr && !canPathThroughUnits &&
+                if ((closestCell != nullptr || closestCellNearShore != nullptr) && !canPathThroughUnits &&
                     !checkDestinationInSearch(obj,
                                               parentCell->getXIndex(),
                                               parentCell->getYIndex(),
@@ -5189,7 +5195,17 @@ Path* Pathfinder::findClosestPath(Object* obj,
                 }
                 distSqr += (parentCell->getCostSoFar() * (parentCell->getCostSoFar() * COST_TO_DISTANCE_FACTOR_SQR)) *
                            pathCostMultiplier;
-                if (distSqr < closestDistanceSqr) {
+                if (isTooNearShore(obj,
+                                   locomotorSet.getValidSurfaces(),
+                                   radius,
+                                   *parentCell,
+                                   parentCell->getXIndex(),
+                                   parentCell->getYIndex())) {
+                    if (distSqr < closestDistanceNearShoreSqr) {
+                        closestCellNearShore = parentCell;
+                        closestDistanceNearShoreSqr = distSqr;
+                    }
+                } else if (distSqr < closestDistanceSqr) {
                     closestCell = parentCell;
                     closestDistanceSqr = distSqr;
                 }
@@ -5231,6 +5247,9 @@ Path* Pathfinder::findClosestPath(Object* obj,
         }
     }
 
+    if (closestCell == nullptr) {
+        closestCell = closestCellNearShore;
+    }
     if (closestCell) {
         // success - found a path to near the goal
 
