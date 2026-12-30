@@ -52,6 +52,7 @@
 #include "Common/RandomValue.h"
 #include "Common/Radar.h"
 #include "Common/Recorder.h"
+#include "Common/SaveGameReadFailureMessage.h"
 #include "Common/SaveLoadFailureReason.h"
 #include "Common/Team.h"
 #include "Common/version.h"
@@ -466,14 +467,17 @@ AsciiString GameState::findNextSaveFilename(UnicodeString desc) {
     //
     // This method has code to support two modes of finding the next filename, one of
     // them starts with a filename of 00000000.sav and counts up the number looking for
-    // a file that doesn't exist and therefore a filename we can use (LOWEST_NUMBER).
+    // a file that doesn't exist and therefore a filename we can use (FindNextFileType::lowestNumber).
     // The other method iterates all save files and returns a filename that is one larger
-    // than the largest filename number encountered (HIGHEST_NUMBER)
+    // than the largest filename number encountered (FindNextFileType::highestNumber)
     //
-    enum FindNextFileType { LOWEST_NUMBER = 0, HIGHEST_NUMBER = 1 };
-    FindNextFileType searchType = LOWEST_NUMBER;
+    enum class FindNextFileType : Int {
+        lowestNumber = 0,
+        highestNumber = 1,
+    };
+    FindNextFileType searchType = FindNextFileType::lowestNumber;
 
-    if (searchType == HIGHEST_NUMBER) {
+    if (searchType == FindNextFileType::highestNumber) {
 
         // iterate all the save files in the directory and find the highest file number
         Int highFileNumber = -1;
@@ -489,7 +493,7 @@ AsciiString GameState::findNextSaveFilename(UnicodeString desc) {
         filename.format("%08d%s", highFileNumber + 1, SAVE_GAME_EXTENSION);
         return filename;
 
-    } else if (searchType == LOWEST_NUMBER) {
+    } else if (searchType == FindNextFileType::lowestNumber) {
         AsciiString filename;
         AsciiString fullPath;
         Int i = 0;
@@ -518,7 +522,7 @@ AsciiString GameState::findNextSaveFilename(UnicodeString desc) {
 
     } else {
 
-        DEBUG_CRASH(("GameState::findNextSaveFilename - Unknown file search type '%d'", searchType));
+        DEBUG_CRASH(("GameState::findNextSaveFilename - Unknown file search type '%d'", static_cast<Int>(searchType)));
         return AsciiString::TheEmptyString;
     }
 #endif
@@ -1493,6 +1497,18 @@ void GameState::xferSaveData(Xfer* xfer, SnapshotType which) {
                     DEBUG_CRASH(("Error loading block '%s' in file '%s'",
                                  blockInfo->blockName.str(),
                                  xfer->getIdentifier().str()));
+                    // Also in a release build: which block failed, and the player learns which END made the save.
+                    const std::string_view endVersion(getSaveGameInfo()->endVersion.str());
+                    std::cerr << std::format("[SaveLoad] ERROR the block '{}' of the save game '{}' (made by '{}') "
+                                             "could not be read\n",
+                                             blockInfo->blockName.str(),
+                                             xfer->getIdentifier().str(),
+                                             endVersion);
+                    if (SaveLoadFailureReason::get().empty()) {
+                        const SaveGameReadFailureMessage saveGameReadFailureMessage;
+                        SaveLoadFailureReason::set(
+                            saveGameReadFailureMessage.text(endVersion, blockInfo->blockName.str()));
+                    }
                     throw;
                 }
             }

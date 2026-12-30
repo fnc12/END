@@ -99,6 +99,7 @@ set(GAMEENGINE_SRC
     Include/Common/CachedFileInputStream.h
     Include/Common/EndMap.h
     Include/Common/MountedMapFiles.h
+    Include/Common/SaveGameReadFailureMessage.h
     Include/Common/SaveLoadFailureReason.h
     Include/Common/EndMapCache.h
     Include/Common/MapLinkInbox.h
@@ -955,6 +956,7 @@ set(GAMEENGINE_SRC
     Source/Common/MapLinkStartFlow.cpp
     Source/Common/ScratchPadMapFiles.cpp
     Source/Common/EndMapSource.cpp
+    Source/Common/SaveGameReadFailureMessage.cpp
     Source/Common/SaveLoadFailureReason.cpp
     Source/Common/RTS/AcademyStats.cpp
 #    Source/Common/RTS/ActionManager.cpp
