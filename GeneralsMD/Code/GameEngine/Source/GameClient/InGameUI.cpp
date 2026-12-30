@@ -31,6 +31,9 @@
 
 #include <stdio.h>
 
+#include <format>
+#include <iostream>
+
 #define DEFINE_SHADOW_NAMES
 
 #include "Common/ActionManager.h"
@@ -5071,6 +5074,19 @@ void InGameUI::buildRegion(const ICoord2D* anchor, const ICoord2D* dest, IRegion
 /** Add a new floating text to our list */
 //-------------------------------------------------------------------------------------------------
 void InGameUI::addFloatingText(const UnicodeString& text, const Coord3D* pos, Color color) {
+    // -testMapFloatingTextLog: what this computer's player is shown (Common/TestMapSettings.h).
+    if (TheGlobalData->m_commandLineData.testMapSettings.floatingTextLog) {
+        AsciiString asciiText;
+        asciiText.translate(text);
+        const Player* viewer = rts::getObservedOrLocalPlayer_Safe();
+        std::cerr << std::format("TEST_MAP floating_text frame={} viewer={} x={:.0f} y={:.0f} text='{}'\n",
+                                 TheGameLogic->getFrame(),
+                                 viewer != nullptr ? TheNameKeyGenerator->keyToName(viewer->getPlayerNameKey()).str()
+                                                   : "-",
+                                 pos->x,
+                                 pos->y,
+                                 asciiText.str());
+    }
     if (TheGameLogic->getDrawIconUI()) {
         FloatingTextData* newFTD = newInstance(FloatingTextData);
         newFTD->m_frameCount = 0;

@@ -13,6 +13,8 @@
 # (../maps/run-road-draw-checks-macos.sh: the roads drawn wherever the camera is).
 # MENU_CHECKS_DATA=<folder> is copied into the VM too, and the check script finds it there in MENU_CHECKS_DATA (the build
 # queue checks' map: run-build-queue-checks-macos.sh).
+# MENU_CHECKS_ENV="NAME=value ..." sets those variables for the check script in the VM (a check script's options, as
+# KILL_FRAME=200 of run-corridors-shop-window-checks-macos.sh).
 set -uo pipefail
 
 APP="${1:?usage: run-map-dialog-checks-gui-sandbox.sh <app> <out dir> [\"W H\" ...]}"
@@ -42,7 +44,7 @@ fail=0
 for size in "${SIZES[@]}"; do
     read -r width height <<<"${size}"
     echo "== ${width}x${height}"
-    "${SSH[@]}" "cd ~/${REMOTE} && ${DATA_ENV} ./${CHECKS} ~/${REMOTE}/app/$(basename "${APP}") ~/${REMOTE}/out-${width}x${height} ${width} ${height}"
+    "${SSH[@]}" "cd ~/${REMOTE} && ${DATA_ENV} ${MENU_CHECKS_ENV:-} ./${CHECKS} ~/${REMOTE}/app/$(basename "${APP}") ~/${REMOTE}/out-${width}x${height} ${width} ${height}"
     fail=$((fail + $?))
     scp -q -r "admin@${IP}:${REMOTE}/out-${width}x${height}" "${OUT}/"
 done

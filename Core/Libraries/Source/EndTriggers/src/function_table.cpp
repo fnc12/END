@@ -129,6 +129,12 @@ namespace etg {
             Parameter{.name = "item", .valueType = ValueType::text, .defaultText = "\"\""},
         };
 
+        // player.take_inventory and player.give_inventory: the player who keeps the items and the hero.
+        constexpr std::array<Parameter, 2> playerInventoryParameters{
+            Parameter{.name = "player", .valueType = ValueType::player, .defaultText = "player(1)"},
+            Parameter{.name = "object", .valueType = ValueType::object, .defaultText = "event.object()"},
+        };
+
         // A player value (player(1), start_player(1), object.controlling_player(...)).
         constexpr std::array<Parameter, 1> playerValueParameters{
             Parameter{.name = "player", .valueType = ValueType::player, .defaultText = "player(1)"},
@@ -424,9 +430,10 @@ namespace etg {
         // playtest), then what one computer sees and hears: the sounds, the music instead of the background music and
         // a player's camera, then the general's levels of a hero map: the event of a level gained, its player, the
         // level, and the hero's health and damage the map's triggers set by it, then a hero map's money: money given
-        // or taken, the player's money and his cash bounty. Ids are stable forever: append new entries, never reorder
-        // or remove after release (the FunctionId is the index).
-        constexpr std::array<FunctionEntry, 78> functionEntries{
+        // or taken, the player's money and his cash bounty, then a hero map's shop: an item bought, an item's charges,
+        // and a dead hero's items kept by his player and given to the next one. Ids are stable forever: append new
+        // entries, never reorder or remove after release (the FunctionId is the index).
+        constexpr std::array<FunctionEntry, 80> functionEntries{
             computedBy(
                 event("map.init", "Map", "Map initialization", "Map initialization", "Once, when the game starts."),
                 Builtin::mapInitialization),
@@ -1059,6 +1066,20 @@ namespace etg {
                      itemChargesParameters,
                      ValueType::integer),
                 objectItemChargesHelp),
+            helped(action("player.take_inventory",
+                          "Player",
+                          "Player takes an object's items",
+                          "{0} takes the items of {1}",
+                          "The player keeps the object's items (a dead hero's), with their charges and cooldowns.",
+                          playerInventoryParameters),
+                   playerTakeInventoryHelp),
+            helped(action("player.give_inventory",
+                          "Player",
+                          "Player gives his items to an object",
+                          "{0} gives his items to {1}",
+                          "The items the player keeps go to the object (the new hero), each into its slot.",
+                          playerInventoryParameters),
+                   playerGiveInventoryHelp),
         };
 
         constexpr std::array<ValueType, 1> depositKeyValueTypes{ValueType::objectType};

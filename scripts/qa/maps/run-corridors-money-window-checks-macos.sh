@@ -18,7 +18,10 @@
 # next to Burton, who kills it; 625 each, 125 of bounty), the human on team 1 (Burton at HeroSpawn1, 300,1020) against
 # two computer players, windowed at the given size (default 1280 720), the camera held on Burton. SHOT_START seconds
 # after the game is up a screenshot, then SHOTS more SHOT_EVERY seconds apart (<out dir>/money-NNN.png; each line of the
-# game's log and each screenshot with the seconds since the start: <out dir>/money.log, <out dir>/shots.txt). Checked:
+# game's log and each screenshot with the seconds since the start: <out dir>/money.log, <out dir>/shots.txt). With
+# the bounty window copy (corridors/bounty-window-probe.etg, its waypoint BountyTower=620,1250, CAMERA_AT=440,1150) the
+# hackers die in turn by Burton and by his ally's Fire Base: the screenshots show whose bounty floats (the map's: only
+# Burton's, the human's own; the eatext-probe.ini copy, the game's way: the Fire Base's too). Checked:
 #   - Burton kills the hackers (TEST_MAP death ... killer_template=AmericaInfantryColonelBurton);
 #   - screenshots after the first kill were taken (looking at them is the check of the money shown: the control bar's
 #     money rising by 125 a kill, +$125 floating over Burton).
@@ -40,6 +43,7 @@ TIMEOUT_SECONDS="${PLAY_TIMEOUT:-150}"
 SHOT_START="${SHOT_START:-15}"
 SHOT_EVERY="${SHOT_EVERY:-0.3}"
 SHOTS="${SHOTS:-50}"
+CAMERA_AT="${CAMERA_AT:-300,1020}"  # the point the camera is held on
 [[ -x "${APP}/Contents/MacOS/run.sh" ]] || { echo "not an END app: ${APP}" >&2; exit 100; }
 [[ -f "${MENU_CHECKS_DATA:-}/${MAP}/${MAP}.endmap" ]] || { echo "no ${MAP}/${MAP}.endmap in '${MENU_CHECKS_DATA:-}'" >&2; exit 100; }
 mkdir -p "${OUT}"
@@ -52,10 +56,10 @@ mkdir -p "${USER_DATA}/Maps"
 cp -R "${MENU_CHECKS_DATA}/${MAP}" "${USER_DATA}/Maps/"
 printf 'Resolution = %s %s\n' "${WIDTH}" "${HEIGHT}" > "${USER_DATA}/Options.ini"
 
-# The camera held on Burton (put back on his point every few frames: a windowed game in a VM may scroll by itself).
+# The camera held on Burton, or CAMERA_AT (put back every few frames: a windowed game in a VM may scroll by itself).
 cameras=""
 for ((frame = 30; frame <= 900; frame += 5)); do
-    cameras+="${cameras:+;}300,1020,${frame}"
+    cameras+="${cameras:+;}${CAMERA_AT},${frame}"
 done
 # The cursor on the command bar first: at an edge of the window it would scroll the camera.
 hover="@hover:ControlBar.wnd:ControlBarParent"

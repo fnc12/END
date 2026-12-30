@@ -75,6 +75,10 @@ struct TestMapSettings {
     // -testMapAudioLog: each sound the game asks for is printed ("TEST_MAP
     // audio frame=... event=... object=... voice=yes|no"), also with the sound off: which voices an action starts.
     Bool audioLog = FALSE;
+    // -testMapFloatingTextLog: each floating text this computer is asked to show (a cash bounty's +$45 over the
+    // killer) is printed ("TEST_MAP floating_text frame=... viewer=<the observed or local player's name> x=... y=...
+    // text='...'"), with or without a screen: what this computer's player gets to see.
+    bool floatingTextLog = false;
     // -testMapAnimations "skeleton.clip;...": after the run, whether each animation is
     // found as the models find it ("TEST_MAP animation name=... found=yes|no frames=..."), a clip of the loaded map's
     // own (FileSystem::mountMapFiles) included. -testMapListObjects also prints, for each listed object, the animation

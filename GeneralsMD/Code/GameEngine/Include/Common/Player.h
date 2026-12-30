@@ -61,6 +61,10 @@
 #include "Common/StructureCompletionScore.h"
 #include "Common/Team.h"
 #include "Common/Upgrade.h"
+#include "GameLogic/StoredInventoryItem.h"
+
+#include <span>
+#include <vector>
 
 // ----------------------------------------------------------------------------------------------
 
@@ -764,6 +768,14 @@ class Player : public Snapshot {
     }
     void doBountyForKill(const Object* killer, const Object* victim);
 
+    // A hero's items the player keeps while the hero is dead (player.take_inventory), added to what he keeps.
+    void storeInventoryItems(std::span<const StoredInventoryItem> storedItems);
+
+    // The items the player kept, taken (player.give_inventory gives them to his next hero): he keeps none.
+    std::vector<StoredInventoryItem> takeStoredInventoryItems();
+
+    const std::vector<StoredInventoryItem>& getStoredInventoryItems() const;
+
     AcademyStats* getAcademyStats() {
         return &m_academyStats;
     }
@@ -961,4 +973,9 @@ class Player : public Snapshot {
 
     Bool m_isPlayerDead;
     Bool m_logicalRetaliationModeEnabled;
+
+    // A dead hero's items (storeInventoryItems): saved (xfer version 10) and in the CRC while there are any.
+    std::vector<StoredInventoryItem> storedInventoryItems;
+
+    void xferStoredInventoryItems(Xfer* xfer);
 };

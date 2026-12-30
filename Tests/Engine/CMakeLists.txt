@@ -47,6 +47,7 @@ add_executable(z_engine_tests
     rank_info_store_tests.cpp
     ascii_string_tests.cpp
     camera_follow_tests.cpp
+    cash_bounty_text_rule_tests.cpp
     combo_box_drop_down_button_size_tests.cpp
     combo_box_next_entry_tests.cpp
     container_swallow_rule_tests.cpp
@@ -57,6 +58,7 @@ add_executable(z_engine_tests
     game_frame_pacing_tests.cpp
     game_start_slot_rules_tests.cpp
     general_powers_windows_tests.cpp
+    global_data_tests.cpp
     game_state_tests.cpp
     item_inventory_tests.cpp
     item_purchase_rule_tests.cpp

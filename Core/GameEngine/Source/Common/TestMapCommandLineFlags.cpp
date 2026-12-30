@@ -72,6 +72,7 @@ bool TestMapCommandLineFlags::parse(std::string_view flag, CommandLineArguments&
         {"-testMapAgent", &TestMapCommandLineFlags::parseTestMapAgent},
         {"-testMapAgentCounters", &TestMapCommandLineFlags::parseTestMapAgentCounters},
         {"-testMapAudioLog", &TestMapCommandLineFlags::parseTestMapAudioLog},
+        {"-testMapFloatingTextLog", &TestMapCommandLineFlags::parseTestMapFloatingTextLog},
         {"-testMapKill", &TestMapCommandLineFlags::parseTestMapKill},
         {"-testMapPurchaseScience", &TestMapCommandLineFlags::parseTestMapPurchaseScience},
         {"-testMapTeam", &TestMapCommandLineFlags::parseTestMapTeam},
@@ -211,7 +212,7 @@ void TestMapCommandLineFlags::parseTestMapCrcTrace(CommandLineArguments& argumen
     arguments.readInteger(this->testMapSettings.crcTraceFrame);
 }
 
-// -testMapSelect, -testMapMove, -testMapAudioLog (Common/TestMap.h).
+// -testMapSelect, -testMapMove, -testMapAudioLog, -testMapFloatingTextLog (Common/TestMap.h).
 void TestMapCommandLineFlags::parseTestMapSelect(CommandLineArguments& arguments) {
     arguments.readText(this->testMapSettings.select);
 }
@@ -230,6 +231,10 @@ void TestMapCommandLineFlags::parseTestMapAgentCounters(CommandLineArguments& ar
 
 void TestMapCommandLineFlags::parseTestMapAudioLog(CommandLineArguments& arguments) {
     this->testMapSettings.audioLog = TRUE;
+}
+
+void TestMapCommandLineFlags::parseTestMapFloatingTextLog(CommandLineArguments& arguments) {
+    this->testMapSettings.floatingTextLog = true;
 }
 
 // -testMapKill <name,DEATH_TYPE,frame;...> (Common/TestMap.h)

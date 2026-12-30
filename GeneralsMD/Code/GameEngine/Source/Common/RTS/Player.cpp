@@ -51,6 +51,7 @@
 #include "Common/CRCDebug.h"
 #include "Common/DisabledTypes.h"
 #include "Common/GameState.h"
+#include "Common/GameUtility.h"
 #include "Common/GlobalData.h"
 #include "Common/MessageStream.h"
 #include "Common/MiscAudio.h"
@@ -80,6 +81,7 @@
 #include "GameLogic/AI.h"
 #include "GameLogic/AIPathfind.h"
 #include "GameLogic/AISkirmishPlayer.h"
+#include "GameLogic/CashBountyTextRule.h"
 #include "GameLogic/EndTriggers.h"
 #include "GameLogic/ExperienceTracker.h"
 #include "GameLogic/Object.h"
@@ -102,6 +104,8 @@
 #include "GameLogic/VictoryConditions.h"
 
 #include "GameNetwork/GameInfo.h"
+
+#include <utility>
 
 //Grey for neutral.
 #define NEUTRAL_PLAYER_COLOR 0xffffffff
@@ -482,6 +486,8 @@ void Player::init(const PlayerTemplate* pt) {
     //Always off at the beginning of a game! Only GameLogic::update has
     //the power to turn it on. Don't want to cause desyncs!
     m_logicalRetaliationModeEnabled = FALSE;
+
+    this->storedInventoryItems.clear();
 }
 
 //=============================================================================
@@ -2241,7 +2247,7 @@ Bool Player::calcClosestConstructionZoneLocation(const ThingTemplate* constructT
 
 //=============================================================================
 void Player::doBountyForKill(const Object* killer, const Object* victim) {
-    if (!killer || !victim) {
+    if (killer == nullptr || victim == nullptr) {
         return;
     }
 
@@ -2264,13 +2270,60 @@ void Player::doBountyForKill(const Object* killer, const Object* victim) {
         m_scoreKeeper.addMoneyEarned(bounty);
 
         //Display cash income floating over the recipient.
-        UnicodeString moneyString;
-        moneyString.format(TheGameText->fetch("GUI:AddCash"), bounty);
-        Coord3D pos;
-        pos.zero();
-        pos.add(*killer->getPosition());
-        pos.z += 10.0f;  //add a little z to make it show up above the unit.
-        TheInGameUI->addFloatingText(moneyString, &pos, GameMakeColor(255, 255, 0, 255));
+        // Only what this computer's screen shows: a map may show it to the receiver only (CashBountyTextRule).
+        if (CashBountyTextRule::isShownTo(TheGlobalData->cashBountyTextForReceiverOnly,
+                                          *this,
+                                          *rts::getObservedOrLocalPlayer())) {
+            UnicodeString moneyString;
+            moneyString.format(TheGameText->fetch("GUI:AddCash"), bounty);
+            Coord3D pos;
+            pos.zero();
+            pos.add(*killer->getPosition());
+            pos.z += 10.0f;  //add a little z to make it show up above the unit.
+            TheInGameUI->addFloatingText(moneyString, &pos, GameMakeColor(255, 255, 0, 255));
+        }
+    }
+}
+
+//=============================================================================
+void Player::storeInventoryItems(std::span<const StoredInventoryItem> storedItems) {
+    this->storedInventoryItems.insert(this->storedInventoryItems.end(), storedItems.begin(), storedItems.end());
+}
+
+//=============================================================================
+std::vector<StoredInventoryItem> Player::takeStoredInventoryItems() {
+    return std::exchange(this->storedInventoryItems, {});
+}
+
+//=============================================================================
+const std::vector<StoredInventoryItem>& Player::getStoredInventoryItems() const {
+    return this->storedInventoryItems;
+}
+
+//=============================================================================
+// Each kept item: its upgrade's name, its slot, its charges and its power's ready frame.
+void Player::xferStoredInventoryItems(Xfer* xfer) {
+    UnsignedShort itemCount = static_cast<UnsignedShort>(this->storedInventoryItems.size());
+    xfer->xferUnsignedShort(&itemCount);
+    if (xfer->getXferMode() == XFER_LOAD) {
+        this->storedInventoryItems.assign(itemCount, StoredInventoryItem{});
+    }
+    for (StoredInventoryItem& storedItem: this->storedInventoryItems) {
+        AsciiString upgradeName;
+        if (storedItem.inventoryItem.upgrade != nullptr) {
+            upgradeName = storedItem.inventoryItem.upgrade->getUpgradeName();
+        }
+        xfer->xferAsciiString(&upgradeName);
+        Int slotKind = static_cast<Int>(storedItem.slotKind);
+        xfer->xferInt(&slotKind);
+        xfer->xferUnsignedInt(&storedItem.slotIndex);
+        xfer->xferInt(&storedItem.inventoryItem.charges);
+        xfer->xferUnsignedInt(&storedItem.specialPowerReadyFrame);
+        if (xfer->getXferMode() == XFER_LOAD) {
+            storedItem.slotKind = static_cast<InventorySlotKind>(slotKind);
+            storedItem.inventoryItem.upgrade =
+                upgradeName.isEmpty() ? nullptr : TheUpgradeCenter->findUpgrade(upgradeName);
+        }
     }
 }
 
@@ -3677,6 +3730,12 @@ void Player::crc(Xfer* xfer) {
 
     xfer->xferInt(&m_skillPoints);
     xfer->xferInt(&m_sciencePurchasePoints);
+
+    // Only while the player keeps a dead hero's items (player.take_inventory): the CRC of a game without them (every
+    // EA map and replay) stays as it was.
+    if (!this->storedInventoryItems.empty()) {
+        this->xferStoredInventoryItems(xfer);
+    }
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -3691,6 +3750,7 @@ void Player::crc(Xfer* xfer) {
 	* 7: added Preorder flag
 	* 8: Save m_disabledSciences & m_hiddenSciences. jba.
 	* 9: GeneralsX: m_logicalRetaliationModeEnabled
+	* 10: the items kept of a dead hero (storedInventoryItems)
 	*/
 // ------------------------------------------------------------------------------------------------
 void Player::xfer(Xfer* xfer) {
@@ -3699,7 +3759,7 @@ void Player::xfer(Xfer* xfer) {
 #if RETAIL_COMPATIBLE_XFER_SAVE
     const XferVersion currentVersion = 8;
 #else
-    const XferVersion currentVersion = 9;
+    const XferVersion currentVersion = 10;
 #endif
     XferVersion version = currentVersion;
     xfer->xferVersion(&version, currentVersion);
@@ -4158,6 +4218,12 @@ void Player::xfer(Xfer* xfer) {
     // local player's client sent its retaliation option again (Player::update): a command the saved game never had.
     if (version >= 9) {
         xfer->xferBool(&m_logicalRetaliationModeEnabled);
+    }
+
+    if (version >= 10) {
+        this->xferStoredInventoryItems(xfer);
+    } else {
+        this->storedInventoryItems.clear();
     }
 }
 

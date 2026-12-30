@@ -16,8 +16,9 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// ItemInventory (GameLogic/ItemInventory.h): a hero's items in active and passive slots. One test case per function, a
-// section per branch; the upgrades are distinct fake addresses (the inventory only compares them).
+// ItemInventory (GameLogic/ItemInventory.h): a hero's items in active and passive slots, taken out and put back. One
+// test case per function, a section per branch; the upgrades are distinct fake addresses (the inventory only compares
+// them).
 #include "Precompiled/PreRTS.h"  // first in every engine .cpp: the platform types the engine headers need
 
 #include <catch2/catch_test_macros.hpp>
@@ -246,5 +247,149 @@ TEST_CASE("ItemInventory", "[setSlot]") {
         itemInventory.setSlot(InventorySlotKind::none, 0, {.upgrade = camouflage, .charges = 0});
 
         CHECK(itemInventory.getCharges(camouflage) == std::nullopt);
+    }
+}
+
+TEST_CASE("ItemInventory", "[takeAll]") {
+    ItemInventory itemInventory(3, 2);
+
+    SECTION("no items: none taken") {
+        CHECK(itemInventory.takeAll().empty());
+    }
+    SECTION("every item with its slot, active first; every slot is free after") {
+        itemInventory.add(healKit, healKitDefinition());
+        itemInventory.add(healKit, healKitDefinition());
+        itemInventory.add(airStrike, airStrikeDefinition());
+        itemInventory.add(camouflage, camouflageDefinition());
+        itemInventory.useCharge(healKit);
+        itemInventory.useCharge(healKit);
+
+        const std::vector<StoredInventoryItem> expectedItems{
+            {.slotKind = InventorySlotKind::active,
+             .slotIndex = 1,
+             .inventoryItem = {.upgrade = airStrike, .charges = 0}},
+            {.slotKind = InventorySlotKind::passive,
+             .slotIndex = 0,
+             .inventoryItem = {.upgrade = camouflage, .charges = 0}},
+        };
+        CHECK(itemInventory.takeAll() == expectedItems);
+        CHECK(itemInventory.getSlots(InventorySlotKind::active) == slotsOf({{}, {}, {}}));
+        CHECK(itemInventory.getSlots(InventorySlotKind::passive) == slotsOf({{}, {}}));
+    }
+    SECTION("an item with charges keeps them") {
+        itemInventory.add(airStrike, airStrikeDefinition());
+        itemInventory.add(healKit, healKitDefinition());
+        itemInventory.add(healKit, healKitDefinition());
+
+        const std::vector<StoredInventoryItem> expectedItems{
+            {.slotKind = InventorySlotKind::active,
+             .slotIndex = 0,
+             .inventoryItem = {.upgrade = airStrike, .charges = 0}},
+            {.slotKind = InventorySlotKind::active,
+             .slotIndex = 1,
+             .inventoryItem = {.upgrade = healKit, .charges = 2}},
+        };
+        CHECK(itemInventory.takeAll() == expectedItems);
+        CHECK(itemInventory.getCharges(healKit) == std::nullopt);
+    }
+}
+
+TEST_CASE("ItemInventory", "[put]") {
+    ItemInventory itemInventory(3, 2);
+    const StoredInventoryItem storedHealKits{.slotKind = InventorySlotKind::active,
+                                             .slotIndex = 2,
+                                             .inventoryItem = {.upgrade = healKit, .charges = 2}};
+
+    SECTION("no upgrade: notAnItem, nothing changed") {
+        const StoredInventoryItem storedNothing{.slotKind = InventorySlotKind::active, .slotIndex = 0};
+
+        CHECK(itemInventory.put(storedNothing, healKitDefinition()) == InventoryAddResult::notAnItem);
+        CHECK(itemInventory.getSlots(InventorySlotKind::active) == slotsOf({{}, {}, {}}));
+    }
+    SECTION("an upgrade that is not an item: notAnItem") {
+        CHECK(itemInventory.put(storedHealKits, InventoryItemDefinition{}) == InventoryAddResult::notAnItem);
+    }
+    SECTION("its own slot free: put there with its charges") {
+        CHECK(itemInventory.put(storedHealKits, healKitDefinition()) == InventoryAddResult::addedToFreeSlot);
+        CHECK(itemInventory.getSlots(InventorySlotKind::active) ==
+              slotsOf({{}, {}, {.upgrade = healKit, .charges = 2}}));
+    }
+    SECTION("its own slot taken: the first free slot of its kind") {
+        itemInventory.setSlot(InventorySlotKind::active, 2, {.upgrade = grenade, .charges = 1});
+
+        CHECK(itemInventory.put(storedHealKits, healKitDefinition()) == InventoryAddResult::addedToFreeSlot);
+        CHECK(itemInventory.getSlots(InventorySlotKind::active) ==
+              slotsOf({{.upgrade = healKit, .charges = 2}, {}, {.upgrade = grenade, .charges = 1}}));
+    }
+    SECTION("its slot past the row: the first free slot of its kind") {
+        ItemInventory smallInventory(1, 1);
+
+        CHECK(smallInventory.put(storedHealKits, healKitDefinition()) == InventoryAddResult::addedToFreeSlot);
+        CHECK(smallInventory.getSlots(InventorySlotKind::active) == slotsOf({{.upgrade = healKit, .charges = 2}}));
+    }
+    SECTION("kept as another kind than the item's now: the first free slot of the item's kind") {
+        const StoredInventoryItem storedCamouflage{.slotKind = InventorySlotKind::active,
+                                                   .slotIndex = 1,
+                                                   .inventoryItem = {.upgrade = camouflage, .charges = 0}};
+
+        CHECK(itemInventory.put(storedCamouflage, camouflageDefinition()) == InventoryAddResult::addedToFreeSlot);
+        CHECK(itemInventory.getSlots(InventorySlotKind::passive) ==
+              slotsOf({{.upgrade = camouflage, .charges = 0}, {}}));
+        CHECK(itemInventory.getSlots(InventorySlotKind::active) == slotsOf({{}, {}, {}}));
+    }
+    SECTION("the same item owned, room for the charges: stacked") {
+        itemInventory.add(healKit, healKitDefinition());
+
+        CHECK(itemInventory.put(storedHealKits, healKitDefinition()) == InventoryAddResult::stacked);
+        CHECK(itemInventory.getSlots(InventorySlotKind::active) ==
+              slotsOf({{.upgrade = healKit, .charges = 3}, {}, {}}));
+    }
+    SECTION("the same item owned, the charges above its limit: stackFull, nothing changed") {
+        itemInventory.add(healKit, healKitDefinition());
+        itemInventory.add(healKit, healKitDefinition());
+
+        CHECK(itemInventory.put(storedHealKits, healKitDefinition()) == InventoryAddResult::stackFull);
+        CHECK(itemInventory.getCharges(healKit) == std::optional<Int>(2));
+    }
+    SECTION("the same permanent item owned: alreadyOwned") {
+        itemInventory.add(airStrike, airStrikeDefinition());
+        const StoredInventoryItem storedAirStrike{.slotKind = InventorySlotKind::active,
+                                                  .slotIndex = 1,
+                                                  .inventoryItem = {.upgrade = airStrike, .charges = 0}};
+
+        CHECK(itemInventory.put(storedAirStrike, airStrikeDefinition()) == InventoryAddResult::alreadyOwned);
+        CHECK(itemInventory.getSlots(InventorySlotKind::active) ==
+              slotsOf({{.upgrade = airStrike, .charges = 0}, {}, {}}));
+    }
+    SECTION("every slot of its kind taken: noFreeSlot") {
+        itemInventory.add(airStrike, airStrikeDefinition());
+        itemInventory.setSlot(InventorySlotKind::active, 1, {.upgrade = grenade, .charges = 1});
+        itemInventory.setSlot(InventorySlotKind::active, 2, {.upgrade = camouflage, .charges = 1});
+
+        CHECK(itemInventory.put(storedHealKits, healKitDefinition()) == InventoryAddResult::noFreeSlot);
+        CHECK(itemInventory.getCharges(healKit) == std::nullopt);
+    }
+    SECTION("taken and put back: the same slots") {
+        itemInventory.add(healKit, healKitDefinition());
+        itemInventory.add(airStrike, airStrikeDefinition());
+        itemInventory.add(camouflage, camouflageDefinition());
+        itemInventory.useCharge(healKit);
+        itemInventory.add(grenade, healKitDefinition());
+        const std::vector<InventoryItem> activeSlots = itemInventory.getSlots(InventorySlotKind::active);
+        const std::vector<InventoryItem> passiveSlots = itemInventory.getSlots(InventorySlotKind::passive);
+        ItemInventory nextInventory(3, 2);
+
+        for (const StoredInventoryItem& storedItem: itemInventory.takeAll()) {
+            InventoryItemDefinition definition = healKitDefinition();
+            if (storedItem.inventoryItem.upgrade == airStrike) {
+                definition = airStrikeDefinition();
+            } else if (storedItem.inventoryItem.upgrade == camouflage) {
+                definition = camouflageDefinition();
+            }
+            CHECK(nextInventory.put(storedItem, definition) == InventoryAddResult::addedToFreeSlot);
+        }
+
+        CHECK(nextInventory.getSlots(InventorySlotKind::active) == activeSlots);
+        CHECK(nextInventory.getSlots(InventorySlotKind::passive) == passiveSlots);
     }
 }

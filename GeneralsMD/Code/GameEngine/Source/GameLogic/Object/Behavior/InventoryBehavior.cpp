@@ -63,22 +63,75 @@ InventoryAddResult InventoryBehavior::addItem(const UpgradeTemplate& upgrade) {
     const InventoryItemDefinition& definition = upgrade.getInventoryItemDefinition();
     const InventoryAddResult addResult = this->inventory.add(&upgrade, definition);
     if (addResult == InventoryAddResult::addedToFreeSlot) {
-        Object& object = *this->getObject();
-        object.giveUpgrade(&upgrade);
+        this->getObject()->giveUpgrade(&upgrade);
         // A bought power is ready at once; its reload starts when it is used.
-        for (const auto& [specialPowerTemplate, itemUpgrade]: this->getItemPowers()) {
-            if (itemUpgrade != &upgrade) {
-                continue;
-            }
-            if (SpecialPowerModuleInterface* specialPowerModule = object.getSpecialPowerModule(specialPowerTemplate)) {
-                specialPowerModule->setReadyFrame(TheGameLogic->getFrame());
-            }
+        if (SpecialPowerModuleInterface* specialPowerModule = this->findSpecialPowerModuleOfItem(upgrade)) {
+            specialPowerModule->setReadyFrame(TheGameLogic->getFrame());
         }
     }
     if (addResult == InventoryAddResult::addedToFreeSlot || addResult == InventoryAddResult::stacked) {
         this->markControlBarDirty();
     }
     return addResult;
+}
+
+std::vector<StoredInventoryItem> InventoryBehavior::takeItems() {
+    std::vector<StoredInventoryItem> storedItems = this->inventory.takeAll();
+    Object& object = *this->getObject();
+    for (StoredInventoryItem& storedItem: storedItems) {
+        const UpgradeTemplate& upgrade = *storedItem.inventoryItem.upgrade;
+        if (const SpecialPowerModuleInterface* specialPowerModule = this->findSpecialPowerModuleOfItem(upgrade)) {
+            storedItem.specialPowerReadyFrame = specialPowerModule->getReadyFrame();
+        }
+        object.removeUpgrade(&upgrade);
+    }
+    if (!storedItems.empty()) {
+        this->markControlBarDirty();
+    }
+    return storedItems;
+}
+
+std::vector<StoredInventoryItem> InventoryBehavior::giveItems(std::span<const StoredInventoryItem> storedItems) {
+    std::vector<StoredInventoryItem> itemsWithoutRoom;
+    bool inventoryChanged = false;
+    for (const StoredInventoryItem& storedItem: storedItems) {
+        if (storedItem.inventoryItem.upgrade == nullptr) {
+            continue;
+        }
+        const UpgradeTemplate& upgrade = *storedItem.inventoryItem.upgrade;
+        switch (this->inventory.put(storedItem, upgrade.getInventoryItemDefinition())) {
+            case InventoryAddResult::addedToFreeSlot:
+                this->getObject()->giveUpgrade(&upgrade);
+                if (SpecialPowerModuleInterface* specialPowerModule = this->findSpecialPowerModuleOfItem(upgrade)) {
+                    specialPowerModule->setReadyFrame(storedItem.specialPowerReadyFrame);
+                }
+                inventoryChanged = true;
+                break;
+            case InventoryAddResult::stacked:
+                inventoryChanged = true;
+                break;
+            case InventoryAddResult::alreadyOwned:
+            case InventoryAddResult::stackFull:
+            case InventoryAddResult::noFreeSlot:
+                itemsWithoutRoom.push_back(storedItem);
+                break;
+            case InventoryAddResult::notAnItem:
+                break;
+        }
+    }
+    if (inventoryChanged) {
+        this->markControlBarDirty();
+    }
+    return itemsWithoutRoom;
+}
+
+SpecialPowerModuleInterface* InventoryBehavior::findSpecialPowerModuleOfItem(const UpgradeTemplate& upgrade) const {
+    for (const auto& [specialPowerTemplate, itemUpgrade]: this->getItemPowers()) {
+        if (itemUpgrade == &upgrade) {
+            return this->getObject()->getSpecialPowerModule(specialPowerTemplate);
+        }
+    }
+    return nullptr;
 }
 
 bool InventoryBehavior::isSpecialPowerAllowed(const SpecialPowerTemplate& specialPowerTemplate) const {

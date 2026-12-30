@@ -124,7 +124,7 @@ EndTriggerFunctions::EndTriggerFunctions(EndTriggerOrders& endTriggerOrders,
     const std::span<const etg::FunctionEntry> functionEntries = functionTable.functions();
     this->implementations.assign(functionEntries.size(), nullptr);
     this->linkImplementations.assign(functionEntries.size(), nullptr);
-    const std::array<std::pair<std::string_view, Implementation>, 40> namedImplementations{{
+    const std::array<std::pair<std::string_view, Implementation>, 42> namedImplementations{{
         {"area.contains", &EndTriggerFunctions::areaContains},
         {"object.is_structure", &EndTriggerFunctions::objectIsStructure},
         {"object.is_kind_of", &EndTriggerFunctions::objectIsKindOf},
@@ -165,6 +165,8 @@ EndTriggerFunctions::EndTriggerFunctions(EndTriggerOrders& endTriggerOrders,
         {"player.money", &EndTriggerFunctions::playerMoney},
         {"player.set_cash_bounty", &EndTriggerFunctions::setPlayerCashBounty},
         {"object.item_charges", &EndTriggerFunctions::objectItemCharges},
+        {"player.take_inventory", &EndTriggerFunctions::takePlayerInventory},
+        {"player.give_inventory", &EndTriggerFunctions::givePlayerInventory},
     }};
     const std::array<std::pair<std::string_view, LinkImplementation>, 11> namedLinkImplementations{{
         {"area", &EndTriggerFunctions::linkArea},
@@ -948,6 +950,30 @@ std::int32_t EndTriggerFunctions::objectItemCharges(const etg::Program& program,
         return 0;
     }
     return std::max<std::int32_t>(charges.value(), 1);
+}
+
+std::int32_t EndTriggerFunctions::takePlayerInventory(const etg::Program&, std::span<const std::int32_t> arguments) {
+    Player* inventoryPlayer = this->playerOf(arguments[0]);
+    const Object* object = this->objectOf(arguments[1]);
+    if (inventoryPlayer == nullptr || object == nullptr) {
+        return 0;
+    }
+    if (InventoryBehavior* inventoryBehavior = object->getInventory()) {
+        inventoryPlayer->storeInventoryItems(inventoryBehavior->takeItems());
+    }
+    return 0;
+}
+
+std::int32_t EndTriggerFunctions::givePlayerInventory(const etg::Program&, std::span<const std::int32_t> arguments) {
+    Player* inventoryPlayer = this->playerOf(arguments[0]);
+    const Object* object = this->objectOf(arguments[1]);
+    if (inventoryPlayer == nullptr || object == nullptr) {
+        return 0;
+    }
+    if (InventoryBehavior* inventoryBehavior = object->getInventory()) {
+        inventoryPlayer->storeInventoryItems(inventoryBehavior->giveItems(inventoryPlayer->takeStoredInventoryItems()));
+    }
+    return 0;
 }
 
 std::int32_t EndTriggerFunctions::playerMoney(const etg::Program&, std::span<const std::int32_t> arguments) {

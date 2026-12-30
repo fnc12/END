@@ -81,6 +81,58 @@ InventoryChargeResult ItemInventory::useCharge(const UpgradeTemplate* upgrade) {
     return InventoryChargeResult::chargeUsed;
 }
 
+std::vector<StoredInventoryItem> ItemInventory::takeAll() {
+    std::vector<StoredInventoryItem> storedItems;
+    for (const InventorySlotKind slotKind: {InventorySlotKind::active, InventorySlotKind::passive}) {
+        std::vector<InventoryItem>& slots = *this->findSlots(slotKind);
+        for (size_t slotIndex = 0; slotIndex < slots.size(); ++slotIndex) {
+            InventoryItem& inventoryItem = slots.at(slotIndex);
+            if (inventoryItem.isFree()) {
+                continue;
+            }
+            storedItems.push_back(StoredInventoryItem{.slotKind = slotKind,
+                                                      .slotIndex = static_cast<UnsignedInt>(slotIndex),
+                                                      .inventoryItem = inventoryItem});
+            inventoryItem = InventoryItem{};
+        }
+    }
+    return storedItems;
+}
+
+InventoryAddResult ItemInventory::put(const StoredInventoryItem& storedItem,
+                                      const InventoryItemDefinition& definition) {
+    const UpgradeTemplate* upgrade = storedItem.inventoryItem.upgrade;
+    if (upgrade == nullptr || !definition.isItem()) {
+        return InventoryAddResult::notAnItem;
+    }
+    if (InventoryItem* ownedItem = this->findNonConstItem(upgrade)) {
+        if (!definition.hasCharges()) {
+            return InventoryAddResult::alreadyOwned;
+        }
+        if (ownedItem->charges + storedItem.inventoryItem.charges > definition.getStackLimit()) {
+            return InventoryAddResult::stackFull;
+        }
+        ownedItem->charges += storedItem.inventoryItem.charges;
+        return InventoryAddResult::stacked;
+    }
+    std::vector<InventoryItem>* slots = this->findSlots(definition.slotKind);
+    if (slots == nullptr) {
+        return InventoryAddResult::notAnItem;
+    }
+    if (storedItem.slotKind == definition.slotKind && storedItem.slotIndex < slots->size() &&
+        slots->at(storedItem.slotIndex).isFree()) {
+        slots->at(storedItem.slotIndex) = storedItem.inventoryItem;
+        return InventoryAddResult::addedToFreeSlot;
+    }
+    for (InventoryItem& inventoryItem: *slots) {
+        if (inventoryItem.isFree()) {
+            inventoryItem = storedItem.inventoryItem;
+            return InventoryAddResult::addedToFreeSlot;
+        }
+    }
+    return InventoryAddResult::noFreeSlot;
+}
+
 bool ItemInventory::remove(const UpgradeTemplate* upgrade) {
     InventoryItem* ownedItem = this->findNonConstItem(upgrade);
     if (ownedItem == nullptr) {

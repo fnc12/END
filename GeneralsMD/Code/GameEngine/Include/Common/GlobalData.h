@@ -134,6 +134,14 @@ class GlobalData : public SubsystemInterface {
     // Opt-out toggle for the in-game update checker.
     Bool m_checkForUpdates;
 
+    // CashBountyTextForReceiverOnly (a map's map.ini GameData): a cash bounty's floating text only on the screen of the
+    // player who got the money (CashBountyTextRule); EA shows it to whoever sees the spot.
+    bool cashBountyTextForReceiverOnly = false;
+
+    // A new override (a map.ini's GameData block): a copy of the latest data, the latest from now on; reset takes it
+    // away again.
+    virtual GlobalData* newOverride();
+
     Bool m_windowed;
     Int m_xResolution;
     Int m_yResolution;
@@ -700,8 +708,6 @@ class GlobalData : public SubsystemInterface {
 
     static GlobalData* m_theOriginal;  ///< the original global data instance (no overrides)
     GlobalData* m_next;  ///< next instance (for overrides)
-    virtual GlobalData* newOverride(); /** create a new override, copy data from previous
-																			override, and return it */
 
 #if defined(_MSC_VER) && _MSC_VER < 1300
     GlobalData(const GlobalData& that) {
