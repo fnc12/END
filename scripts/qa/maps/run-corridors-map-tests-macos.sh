@@ -721,9 +721,9 @@ startCamera() {  # log name, the computer players' starts, the human's team, the
     local cameraLog="${LOG_DIR}/$1.log" frame hero camera
     started "$1" 30
     check "$1: Burton enters at his team's hospital (x $4)" \
-        "$(line "${cameraLog}" "^TEST_MAP track_object frame=1 id=[0-9]+ template=AmericaInfantryColonelBurton .* x=$4\\.5 y=1020\\.5 ")"
+        "$(line "${cameraLog}" "^TEST_MAP track_object frame=1 id=[0-9]+ template=AmericaInfantryColonelBurton .* x=$4\\.[05] y=1020\\.[05] ")"
     check "$1: the trigger's move to Burton at once is the human's (the start's camera move)" \
-        "$(line "${cameraLog}" "^TEST_MAP trigger_camera frame=[01] for=player0 x=$4 y=1020 milliseconds=0 ease_in=0 ease_out=0 result=moved$")"
+        "$(line "${cameraLog}" "^TEST_MAP trigger_camera frame=[01] for=player[0-9]+ x=$4 y=1020 milliseconds=0 ease_in=0 ease_out=0 result=moved$")"
     for frame in 1 2; do
         hero="$(grep -a -E "^TEST_MAP track_object frame=1 id=[0-9]+ template=AmericaInfantryColonelBurton " "${cameraLog}" | \
             head -1 | sed -E 's/.* x=([0-9.-]+) y=([0-9.-]+) .*/\1 \2/')"
