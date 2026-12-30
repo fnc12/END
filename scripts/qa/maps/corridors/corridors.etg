@@ -8,6 +8,9 @@ variable integer WaveNumber = 0
 variable object Hero = no_object()
 variable position Ahead = no_position()
 variable position Here = no_position()
+variable integer HeroHealth = 200
+variable integer HeroHealthPerLevel = 50
+variable integer HeroDamageBonusPerLevel = 10
 
 trigger "Waves" category "Waves" {
   // The trigger set of the map Corridors (scripts/qa/maps/corridors/build_corridors_map.py; END-CORRIDORS-PLAN-ru.md 5,
@@ -499,7 +502,30 @@ trigger "Burton dies" category "Hero" {
     } else {
       set Hero = object.create(object_type("AmericaInfantryColonelBurton"), player(1), waypoint("HeroSpawn2"))
     }
+    // The new Burton as strong as his level (as "Burton grows").
+    object.set_max_health(Hero, HeroHealth + HeroHealthPerLevel * (player.level(player(1)) - 1))
+    object.set_damage_bonus(Hero, HeroDamageBonusPerLevel * (player.level(player(1)) - 1))
     sound.play_for("CorridorsRespawn", object.controlling_player(Hero))
     camera.move_to(object.controlling_player(Hero), object.position(Hero), 1.0, 0.25, 0.25)
+  }
+}
+
+trigger "Burton grows" category "Hero" {
+  // Burton's growth with his level (the owner, 30.12.2026: the level is the human's general's level, which his kills'
+  // experience raises and Burton's death keeps; map.ini has the levels): his maximum health is HeroHealth at level 1
+  // and HeroHealthPerLevel more each level, his weapons deal HeroDamageBonusPerLevel percent more each level. First
+  // values, not checked: playtests tune them.
+  // The human gained a level (his general's experience reached the next level of map.ini): Burton grows with it, his
+  // health keeping its share of the maximum (a whole Burton stays whole, a hurt one as hurt). While Burton is dead
+  // nothing (no object); the new one gets his level's at the respawn ("Burton dies").
+  events {
+    player.did_gain_level()
+  }
+  conditions {
+    event.player() == player(1)
+  }
+  actions {
+    object.set_max_health(Hero, HeroHealth + HeroHealthPerLevel * (player.level(player(1)) - 1))
+    object.set_damage_bonus(Hero, HeroDamageBonusPerLevel * (player.level(player(1)) - 1))
   }
 }
