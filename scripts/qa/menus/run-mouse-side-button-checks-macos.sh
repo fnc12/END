@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The side mouse buttons in the menus (GameClient/ShellMouseSideButtons.h), checked through the real menus with
+# The side mouse buttons in the menus and in a match (GameClient/MouseSideButtons.h), checked through the real menus with
 # -shellClicks: "@mouse:back" and "@mouse:forward" press X1 and X2 through the mouse device's own events (SDL's
 # SDL_BUTTON_X1 and X2), the screens' state is reported by "@state" lines.
 #
@@ -9,8 +9,10 @@
 # 2. The skirmish map dialog: X1 closes it as Cancel, the game keeps its map.
 # 3. Options over the main menu: X1 closes it.
 # 4. The replay list: X1 goes back to the main menu.
-# 5. In a match X1 does nothing: no in-game menu, the match goes on (Esc right after it does open the menu, so the
-#    check sees the menu when it is there).
+# 5. In a match with nothing open over the game X1 does nothing: no in-game menu, the match goes on (Esc right after it
+#    does open the menu, so the check sees the menu when it is there).
+# 6. In a match X1 closes the General's Powers window (opened by the control bar's general's star) as its own close
+#    button does, and opens no in-game menu; Esc still closes the window too, as before.
 # The game runs windowed at the given size (default 1920 1080): it takes the screen, so only on a machine nobody uses
 # (the gui-sandbox VM: MENU_CHECKS=run-mouse-side-button-checks-macos.sh run-map-dialog-checks-gui-sandbox.sh), never on
 # someone's desktop and never in the CI. Game data: CNC_GENERALS_ZH_PATH (default ~/GeneralsX/GeneralsZH). Exit code: the
@@ -38,6 +40,8 @@ DIALOG="SkirmishMapSelectMenu.wnd:SkirmishMapSelectMenuParent"
 OPTIONS="OptionsMenu.wnd:OptionsMenuParent"
 REPLAYS="ReplayMenu.wnd:ParentReplayMenu"
 QUIT_MENU="QuitMenu.wnd:ButtonReturn"
+GENERALS_POWERS="GeneralsExpPoints.wnd:GenExpParent"
+GENERAL_STAR="ControlBar.wnd:ButtonGeneral"
 # From the main menu to the skirmish setup.
 OPEN_SKIRMISH="MainMenu.wnd:ButtonSinglePlayer,6;MainMenu.wnd:ButtonSkirmish,2"
 
@@ -117,6 +121,19 @@ expect "both side buttons went through the mouse in the match" "$(sent "${log}")
 expect "X1 (Back) opens no in-game menu" "$(shown "$(state "${log}" "${QUIT_MENU}" 1)")" "no"
 expect "the match goes on after X1 and X2" "$(field "$(sed -n 2p <<<"${games}")" inGame)" "1"
 expect "Esc after them opens the in-game menu (the check sees it)" "$(shown "$(state "${log}" "${QUIT_MENU}" 2)")" "yes"
+
+# 6. The General's Powers window in a match: Back closes it, Esc too.
+play generals-powers "${OPEN_SKIRMISH};${SCREEN}:ButtonStart,4;@game,40;${GENERAL_STAR},1;@state:${GENERALS_POWERS},1;@mouse:back,1;@state:${GENERALS_POWERS},0;@state:${QUIT_MENU},1;${GENERAL_STAR},1;@state:${GENERALS_POWERS},1;@key:escape,1;@state:${GENERALS_POWERS},0;@state:${QUIT_MENU},1;@quit,1"
+log="${OUT}/generals-powers.log"
+games="$(grep -a '^SHELL_GAME' "${log}")"
+expect "the match started" "$(field "$(sed -n 1p <<<"${games}")" inGame)" "1"
+expect "the side button went through the mouse in the match" "$(sent "${log}")" "1"
+expect "the general's star opens the General's Powers window" "$(shown "$(state "${log}" "${GENERALS_POWERS}" 1)")" "yes"
+expect "X1 (Back) closes the General's Powers window" "$(shown "$(state "${log}" "${GENERALS_POWERS}" 2)")" "no"
+expect "X1 (Back) opens no in-game menu" "$(shown "$(state "${log}" "${QUIT_MENU}" 1)")" "no"
+expect "the star opens the window again" "$(shown "$(state "${log}" "${GENERALS_POWERS}" 3)")" "yes"
+expect "Esc closes the General's Powers window" "$(shown "$(state "${log}" "${GENERALS_POWERS}" 4)")" "no"
+expect "Esc on the window opens no in-game menu" "$(shown "$(state "${log}" "${QUIT_MENU}" 2)")" "no"
 
 echo "Failed checks: ${fail}"
 exit "${fail}"

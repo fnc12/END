@@ -1,4 +1,4 @@
-// END @feature fnc12 08/12/2026 What Esc acts on in a game and in the shell (Core/GameEngine/Include/GameClient/EscapeRouting.h):
+// What Esc acts on in a game and in the shell (Core/GameEngine/Include/GameClient/EscapeRouting.h):
 // the owner's playtest of 08/12/2026, Esc on the Tab player list opened the pause menu instead of closing the list.
 #include <catch2/catch_all.hpp>
 
@@ -40,7 +40,7 @@ TEST_CASE("Esc: an open pause menu is closed whatever is under it") {
     CHECK(escapeRouting.route(true, overlays(true, true)) == EscapeTarget::PauseMenu);
 }
 
-// END @feature fnc12 09/12/2026 Esc in the shell presses the Back button of the screen on top: the owner's
+// Esc in the shell presses the Back button of the screen on top: the owner's
 // playtest of 09/12/2026, Esc on the main menu's MULTIPLAYER submenu did nothing.
 namespace {
     ShellButton shown(const char* name) {
@@ -109,7 +109,7 @@ TEST_CASE("Esc in the shell: which window names are Back or Cancel buttons") {
     CHECK_FALSE(escapeRouting.isBackButtonName("Screen.wnd:Button"));
 }
 
-// END @bugfix fnc12 10/12/2026 A message box answers Esc and Enter: the owner's report of 10/12/2026, the MAP
+// A message box answers Esc and Enter: the owner's report of 10/12/2026, the MAP
 // LINK box ("The map could not be opened: ...") has a single OK and Esc and Enter did nothing.
 namespace {
     // EA's MessageBox.wnd as gogoMessageBox leaves it: the buttons it was not asked for stay hidden.
@@ -183,4 +183,27 @@ TEST_CASE("Message box: which window names are message box buttons") {
     CHECK_FALSE(escapeRouting.isMessageBoxButtonName("MessageBox.wnd:MessageBoxParent"));
     CHECK_FALSE(escapeRouting.isMessageBoxButtonName("OptionsMenu.wnd:ButtonOk"));
     CHECK_FALSE(escapeRouting.isMessageBoxButtonName("ButtonOk"));
+}
+
+// The Back side button of the mouse in a match closes the window over the game Esc closes first (the owner's request
+// of 30/12/2026: Back on the General's promotion window), but it never opens or closes the pause menu.
+TEST_CASE("EscapeRouting", "[routeBack]") {
+    const EscapeRouting escapeRouting;
+    SECTION("nothing open over the game: nothing, Back opens no pause menu") {
+        CHECK_FALSE(escapeRouting.routeBack(false, overlays(false, false)).has_value());
+        CHECK_FALSE(escapeRouting.routeBack(false, {}).has_value());
+    }
+    SECTION("the General's Powers window is closed") {
+        CHECK(escapeRouting.routeBack(false, overlays(false, true)) == std::optional(EscapeTarget::GeneralsPowers));
+    }
+    SECTION("the Tab player list is closed") {
+        CHECK(escapeRouting.routeBack(false, overlays(true, false)) == std::optional(EscapeTarget::Diplomacy));
+    }
+    SECTION("with both open the topmost is closed first, as Esc does") {
+        CHECK(escapeRouting.routeBack(false, overlays(true, true)) == std::optional(EscapeTarget::Diplomacy));
+    }
+    SECTION("an open pause menu: nothing, neither the menu nor a window under it is closed") {
+        CHECK_FALSE(escapeRouting.routeBack(true, overlays(false, false)).has_value());
+        CHECK_FALSE(escapeRouting.routeBack(true, overlays(true, true)).has_value());
+    }
 }

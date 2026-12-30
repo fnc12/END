@@ -66,6 +66,7 @@
 #include "GameClient/Shell.h"
 #include "GameClient/ControlBar.h"
 #include "GameClient/EscapeRouting.h"
+#include "GameClient/InGameOverlays.h"
 #include "GameClient/SelectionInfo.h"
 #include "GameClient/SelectionXlat.h"
 
@@ -349,8 +350,7 @@ static CanAttackResult canObjectForceAttack(Object* obj, const Object* victim, c
                 SpawnBehaviorInterface* spawnInterface = obj->getSpawnBehaviorInterface();
                 if (spawnInterface) {
                     //We found the spawn interface, now get the closest slave to the target.
-                    Object* slave = spawnInterface->getClosestSlave(pos);
-                    if (slave) {
+                    if (Object* slave = spawnInterface->getClosestSlave(pos)) {
                         testObj = slave;
                     }
                 } else {
@@ -3024,30 +3024,14 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
             // Also the player list Tab opens (Diplomacy), which
             // takes no focus either: Esc opened the pause menu over it (the owner's playtest of
             // 08/12/2026). The windows Esc closes first, topmost first: GameClient/EscapeRouting.h.
-            const std::vector<InGameOverlay> inGameOverlays = {
-                {EscapeTarget::Diplomacy, IsDiplomacyVisible()},
-                {EscapeTarget::GeneralsPowers, TheControlBar != nullptr && TheControlBar->isPurchaseScienceVisible()},
-            };
+            const InGameOverlays inGameOverlays;
             const EscapeRouting escapeRouting;
-            switch (escapeRouting.route(TheInGameUI != nullptr && TheInGameUI->isQuitMenuVisible(), inGameOverlays)) {
-                case EscapeTarget::Diplomacy:
-                    HideDiplomacy(FALSE);
-                    break;
-                case EscapeTarget::GeneralsPowers:
-                    TheControlBar->hidePurchaseScience();
-                    break;
-                case EscapeTarget::PauseMenu:
-                    ToggleQuitMenu();
-                    break;
-                // The online sign-in's windows are the shell's (their own Esc:
-                // OnlineConnectDialog), never over a game.
-                case EscapeTarget::OnlineSignInProgress:
-                case EscapeTarget::OnlineSignInProviders:
-                case EscapeTarget::OnlineTelegramWays:
-                case EscapeTarget::OnlineTelegramWaiting:
-                case EscapeTarget::OnlineBrowserWays:
-                case EscapeTarget::OnlineBrowserWaiting:
-                    break;
+            const EscapeTarget escapeTarget = escapeRouting.route(
+                TheInGameUI != nullptr && TheInGameUI->isQuitMenuVisible(), inGameOverlays.list());
+            if (escapeTarget == EscapeTarget::PauseMenu) {
+                ToggleQuitMenu();
+            } else {
+                inGameOverlays.close(escapeTarget);
             }
             disp = DESTROY_MESSAGE;
             break;

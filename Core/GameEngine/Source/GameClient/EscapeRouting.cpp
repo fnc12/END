@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// END @feature fnc12 08/12/2026 What Esc acts on in a game and in the shell (GameClient/EscapeRouting.h).
+// What Esc acts on in a game and in the shell (GameClient/EscapeRouting.h).
 
 #include "GameClient/EscapeRouting.h"
 
@@ -24,12 +24,20 @@ EscapeTarget EscapeRouting::route(bool pauseMenuVisible, const std::vector<InGam
     if (pauseMenuVisible) {
         return EscapeTarget::PauseMenu;
     }
+    return this->routeBack(false, inGameOverlays).value_or(EscapeTarget::PauseMenu);
+}
+
+std::optional<EscapeTarget> EscapeRouting::routeBack(bool pauseMenuVisible,
+                                                     const std::vector<InGameOverlay>& inGameOverlays) const {
+    if (pauseMenuVisible) {
+        return std::nullopt;
+    }
     for (const InGameOverlay& inGameOverlay: inGameOverlays) {
         if (inGameOverlay.visible) {
             return inGameOverlay.target;
         }
     }
-    return EscapeTarget::PauseMenu;
+    return std::nullopt;
 }
 
 std::optional<std::size_t> EscapeRouting::shellBackButton(const std::vector<ShellButton>& shellButtons) const {

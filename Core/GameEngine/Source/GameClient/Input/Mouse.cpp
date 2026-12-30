@@ -45,7 +45,7 @@
 #include "GameClient/Keyboard.h"
 #include "GameClient/Mouse.h"
 #include "GameClient/GlobalLanguage.h"
-#include "GameClient/ShellMouseSideButtons.h"
+#include "GameClient/MouseSideButtons.h"
 
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/ScriptEngine.h"
@@ -165,7 +165,7 @@ void Mouse::updateMouseData() {
     }
 
     if (index > 0) {
-        // GeneralsX @bugfix BenderAI 17/02/2026 Debug mouse events
+        // Debug mouse events
         //fprintf(stderr, "[MOUSE] updateMouseData: %d events this frame\n", index - 1);
         m_eventsThisFrame = index - 1;
     } else {
@@ -204,12 +204,12 @@ void Mouse::processMouseEvent(Int index) {
     // Cumulate Wheel Adjustments
     m_currMouse.wheelPos += m_mouseEvents[index].wheelPos;
 
-    // END @feature fnc12 27/11/2026 Trackpad gestures are per event, never cumulated.
+    // Trackpad gestures are per event, never cumulated.
     m_currMouse.gesture = m_mouseEvents[index].gesture;
     m_currMouse.gestureX = m_mouseEvents[index].gestureX;
     m_currMouse.gestureY = m_mouseEvents[index].gestureY;
 
-    // END @feature fnc12 15/12/2026 A side button press is per event too.
+    // A side button press is per event too.
     m_currMouse.sideButton = m_mouseEvents[index].sideButton;
 
     // Check Left Mouse State
@@ -751,7 +751,7 @@ void Mouse::createStreamMessages() {
             msg->appendIntegerArgument(TheKeyboard->getModifierFlags());
         }
 
-        // END @feature fnc12 27/11/2026 Trackpad pan/pinch (macOS). Same message as the wheel so
+        // Trackpad pan/pinch (macOS). Same message as the wheel so
         // the window system sees it first (list boxes scroll), with 3 extra arguments:
         // (3) Int kind (TrackpadGesture::Kind), (4) Real x, (5) Real y. Spin (1) is 0, so code that
         // only knows the wheel treats it as no wheel movement. Raw input messages are client-only:
@@ -766,11 +766,11 @@ void Mouse::createStreamMessages() {
             msg->appendRealArgument(m_currMouse.gestureY);
         }
 
-        // END @feature fnc12 15/12/2026 The side buttons: Back in a shell menu is Esc
-        // (GameClient/ShellMouseSideButtons.h); nothing in a match.
+        // The side buttons: Back in a shell menu is Esc, in a match it closes the window over the game Esc closes
+        // first (GameClient/MouseSideButtons.h).
         if (m_currMouse.sideButton != MouseSideButton::None) {
-            const ShellMouseSideButtons shellMouseSideButtons;
-            shellMouseSideButtons.press(m_currMouse.sideButton);
+            const MouseSideButtons mouseSideButtons;
+            mouseSideButtons.press(m_currMouse.sideButton);
         }
     }
 }
@@ -788,7 +788,7 @@ void Mouse::setCursorTooltip(UnicodeString tooltip, Int delay, const RGBColor* c
     Bool forceRecalc = FALSE;
     if (!tooltip.isEmpty() && width != m_lastTooltipWidth) {
         forceRecalc = TRUE;
-        // GeneralsX @feature ClaudeCode 22/11/2026 Tooltip width follows the UI layout rect so tooltips are not twice as wide on 32:9.
+        // Tooltip width follows the UI layout rect so tooltips are not twice as wide on 32:9.
         Int widthInPixels = (Int)(TheDisplay->getUILayoutWidth() * m_tooltipWidth * width);
         if (widthInPixels < 10) {
             widthInPixels = 120;
