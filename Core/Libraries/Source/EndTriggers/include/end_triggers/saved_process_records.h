@@ -19,7 +19,8 @@ namespace etg {
     //             ...), failure_frame, failure_instruction (integers), failure_line_path (text),
     //             failure_first_operand, failure_second_operand (integers)
     //   suspended_run: trigger (text: its name), line_path (text: its wait's), resume_frame, object, killer, death_type,
-    //             kill_scored, attacker, attacking_player (integers: the event's responses), one per run that waits,
+    //             kill_scored, attacker, attacking_player, player (integers: the event's responses), one per run that
+    //             waits,
     //             in the order they were suspended (END-SANDWORM-PLAN.md 7)
     // Only process.map_initialized, the names and a suspended run's trigger, line path and frame are required: a
     // missing variable type is not checked, a missing value or on/off takes the new game's, missing failure details

@@ -53,6 +53,7 @@
 
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/Object.h"
+#include "GameLogic/RankInfo.h"
 #include "GameLogic/Module/ProductionUpdate.h"
 #include "GameLogic/Module/OCLUpdate.h"
 #include "GameLogic/Module/ContainModule.h"
@@ -86,6 +87,9 @@
 #include "GameClient/GUICallbacks.h"
 
 #include "GameNetwork/GameInfo.h"
+
+#include <algorithm>
+#include <array>
 
 // PUBLIC /////////////////////////////////////////////////////////////////////////////////////////
 ControlBar* TheControlBar = nullptr;
@@ -217,6 +221,13 @@ void ControlBar::populatePurchaseScience(Player* player) {
         if (m_sciencePurchaseWindowsRank8[i] != nullptr) {
             m_sciencePurchaseWindowsRank8[i]->winHide(TRUE);
         }
+    }
+
+    // A map without the general's powers: the level only, every power's button and row hidden.
+    this->showRankRequiredLabels(!this->areGeneralPowersOff());
+    if (this->areGeneralPowersOff()) {
+        this->populateGeneralLevel(*player);
+        return;
     }
 
     // if no command set match is found hide all the buttons
@@ -382,6 +393,8 @@ void ControlBar::populatePurchaseScience(Player* player) {
         m_contextParent[CP_PURCHASE_SCIENCE],
         TheNameKeyGenerator->nameToKey("GeneralsExpPoints.wnd:StaticTextRankPointsAvailable"));
     if (win) {
+        // Shown again after a map without the general's powers hid it (populateGeneralLevel).
+        win->winHide(false);
         tempUS.format(L"%d", player->getSciencePurchasePoints());
         GadgetStaticTextSetText(win, tempUS);
     }
@@ -409,11 +422,8 @@ void ControlBar::populatePurchaseScience(Player* player) {
 
     win = TheWindowManager->winGetWindowFromId(m_contextParent[CP_PURCHASE_SCIENCE],
                                                TheNameKeyGenerator->nameToKey("GeneralsExpPoints.wnd:StaticTextTitle"));
-    if (win) {
-        AsciiString tempAs;
-
-        tempAs.format("SCIENCE:Rank%d", player->getRankLevel());
-        GadgetStaticTextSetText(win, TheGameText->fetch(tempAs));
+    if (win != nullptr) {
+        GadgetStaticTextSetText(win, this->generalLevelTitle(*player));
     }
 
     //
@@ -2597,7 +2607,7 @@ void ControlBar::setControlBarSchemeByPlayer(Player* p) {
         if (buttonIdleWorker) {
             buttonIdleWorker->winHide(TRUE);
         }
-        generalPowersWindows.showForObserver(this->areGeneralPowersOff());
+        generalPowersWindows.showForObserver();
     } else {
         switchToContext(CB_CONTEXT_NONE, nullptr);
         m_isObserverCommandBar = FALSE;
@@ -2610,7 +2620,7 @@ void ControlBar::setControlBarSchemeByPlayer(Player* p) {
         if (buttonIdleWorker) {
             buttonIdleWorker->winHide(FALSE);
         }
-        generalPowersWindows.showForPlayer(this->areGeneralPowersOff());
+        generalPowersWindows.showForPlayer();
     }
     switchControlBarStage(CONTROL_BAR_STAGE_DEFAULT);
 }
@@ -2637,7 +2647,7 @@ void ControlBar::setControlBarSchemeByPlayerTemplate(const PlayerTemplate* pt) {
         if (buttonIdleWorker) {
             buttonIdleWorker->winHide(TRUE);
         }
-        generalPowersWindows.showForObserver(this->areGeneralPowersOff());
+        generalPowersWindows.showForObserver();
     } else {
         switchToContext(CB_CONTEXT_NONE, nullptr);
         m_isObserverCommandBar = FALSE;
@@ -2650,7 +2660,7 @@ void ControlBar::setControlBarSchemeByPlayerTemplate(const PlayerTemplate* pt) {
         if (buttonIdleWorker) {
             buttonIdleWorker->winHide(FALSE);
         }
-        generalPowersWindows.showForPlayer(this->areGeneralPowersOff());
+        generalPowersWindows.showForPlayer();
     }
     switchControlBarStage(CONTROL_BAR_STAGE_DEFAULT);
 
@@ -2744,8 +2754,7 @@ void ControlBar::updatePurchaseScience() {
 }
 
 void ControlBar::showPurchaseScience() {
-    // A map without the general's powers (general_powers = off) has no general's powers window to open.
-    if (TheScriptEngine->isGameEnding() || this->areGeneralPowersOff()) {
+    if (TheScriptEngine->isGameEnding()) {
         return;
     }
     populatePurchaseScience(ThePlayerList->getLocalPlayer());
@@ -2796,6 +2805,50 @@ void ControlBar::togglePurchaseScience() {
         showPurchaseScience();
     } else {
         hidePurchaseScience();
+    }
+}
+
+void ControlBar::populateGeneralLevel(const Player& player) {
+    GameWindow* purchaseScienceWindow = m_contextParent[CP_PURCHASE_SCIENCE];
+    if (GameWindow* pointsWindow = TheWindowManager->winGetWindowFromId(
+            purchaseScienceWindow,
+            TheNameKeyGenerator->nameToKey("GeneralsExpPoints.wnd:StaticTextRankPointsAvailable"))) {
+        pointsWindow->winHide(true);
+    }
+    if (GameWindow* titleWindow = TheWindowManager->winGetWindowFromId(
+            purchaseScienceWindow,
+            TheNameKeyGenerator->nameToKey("GeneralsExpPoints.wnd:StaticTextTitle"))) {
+        GadgetStaticTextSetText(titleWindow, this->generalLevelTitle(player));
+    }
+    updateContextPurchaseScience();
+}
+
+UnicodeString ControlBar::generalLevelTitle(const Player& player) const {
+    if (const RankInfo* rankInfo = TheRankInfoStore->getRankInfo(player.getRankLevel());
+        rankInfo != nullptr && rankInfo->isOverride() && !rankInfo->m_rankName.isEmpty()) {
+        return rankInfo->m_rankName;
+    }
+    AsciiString label;
+    label.format("SCIENCE:Rank%d", player.getRankLevel());
+    return TheGameText->fetch(label);
+}
+
+void ControlBar::showRankRequiredLabels(bool shown) {
+    GameWindow* purchaseScienceWindow = m_contextParent[CP_PURCHASE_SCIENCE];
+    if (purchaseScienceWindow == nullptr) {
+        return;
+    }
+    const std::array<UnicodeString, 3> labels = {TheGameText->fetch("GUI:Rank1Required"),
+                                                 TheGameText->fetch("GUI:Rank3Required"),
+                                                 TheGameText->fetch("GUI:Rank8Required")};
+    for (GameWindow* child = purchaseScienceWindow->winGetChild(); child != nullptr; child = child->winGetNext()) {
+        if (!BitIsSet(child->winGetStyle(), GWS_STATIC_TEXT)) {
+            continue;
+        }
+        const UnicodeString text = GadgetStaticTextGetText(child);
+        if (std::find(labels.begin(), labels.end(), text) != labels.end()) {
+            child->winHide(!shown);
+        }
     }
 }
 

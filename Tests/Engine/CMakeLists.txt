@@ -43,6 +43,7 @@ add_executable(z_engine_tests
     PathfindRequestQueueXfer.cpp
     PathfinderXfer.cpp
     armor_store_tests.cpp
+    rank_info_store_tests.cpp
     ascii_string_tests.cpp
     camera_follow_tests.cpp
     combo_box_drop_down_button_size_tests.cpp

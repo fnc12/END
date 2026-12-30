@@ -16,9 +16,10 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// GeneralPowersWindows (GameClient/GeneralPowersWindows.h): the control bar's general's button and rank bar on a map
-// with the general's powers and on one without them (its rule general_powers = off). One test case per function, a
-// section per branch; the windows are real windows of the headless game's window manager.
+// GeneralPowersWindows (GameClient/GeneralPowersWindows.h): the control bar's general's button and rank bar, the same
+// on a map with the general's powers and on one without them (its rule general_powers = off: the window shows the
+// general's level). One test case per function, a section per branch; the windows are real windows of the headless
+// game's window manager.
 #include "Precompiled/PreRTS.h"  // first in every engine .cpp: the platform types the engine headers need
 
 #include <catch2/catch_test_macros.hpp>
@@ -60,56 +61,40 @@ namespace {
 TEST_CASE("GeneralPowersWindows", "[showForPlayer]") {
     ControlBarWindows controlBarWindows;
 
-    SECTION("the general's powers on: the button shown and enabled, the rank bar shown") {
+    SECTION("the button shown and enabled, the rank bar shown, on a map with the general's powers or without them") {
         controlBarWindows.hideAll();
         controlBarWindows.generalButtonWindow.winEnable(false);
 
-        controlBarWindows.generalPowersWindows().showForPlayer(false);
+        controlBarWindows.generalPowersWindows().showForPlayer();
 
         CHECK_FALSE(controlBarWindows.generalButtonWindow.winIsHidden());
         CHECK(controlBarWindows.generalButtonWindow.winGetEnabled());
         CHECK_FALSE(controlBarWindows.experienceBarWindow.winIsHidden());
         CHECK_FALSE(controlBarWindows.experienceBarFrameWindow.winIsHidden());
     }
-    SECTION("the general's powers off: the button and the rank bar hidden") {
-        controlBarWindows.generalPowersWindows().showForPlayer(true);
-
-        CHECK(controlBarWindows.generalButtonWindow.winIsHidden());
-        CHECK(controlBarWindows.experienceBarWindow.winIsHidden());
-        CHECK(controlBarWindows.experienceBarFrameWindow.winIsHidden());
-    }
     SECTION("no windows (a .wnd without them): nothing happens") {
         GeneralPowersWindows generalPowersWindows(nullptr, nullptr, nullptr);
 
-        generalPowersWindows.showForPlayer(false);
-        generalPowersWindows.showForPlayer(true);
+        generalPowersWindows.showForPlayer();
     }
 }
 
 TEST_CASE("GeneralPowersWindows", "[showForObserver]") {
     ControlBarWindows controlBarWindows;
 
-    SECTION("the general's powers on: the button shown but disabled, the rank bar shown") {
+    SECTION("the button shown but disabled, the rank bar shown") {
         controlBarWindows.hideAll();
 
-        controlBarWindows.generalPowersWindows().showForObserver(false);
+        controlBarWindows.generalPowersWindows().showForObserver();
 
         CHECK_FALSE(controlBarWindows.generalButtonWindow.winIsHidden());
         CHECK_FALSE(controlBarWindows.generalButtonWindow.winGetEnabled());
         CHECK_FALSE(controlBarWindows.experienceBarWindow.winIsHidden());
         CHECK_FALSE(controlBarWindows.experienceBarFrameWindow.winIsHidden());
     }
-    SECTION("the general's powers off: the button and the rank bar hidden") {
-        controlBarWindows.generalPowersWindows().showForObserver(true);
-
-        CHECK(controlBarWindows.generalButtonWindow.winIsHidden());
-        CHECK(controlBarWindows.experienceBarWindow.winIsHidden());
-        CHECK(controlBarWindows.experienceBarFrameWindow.winIsHidden());
-    }
     SECTION("no windows (a .wnd without them): nothing happens") {
         GeneralPowersWindows generalPowersWindows(nullptr, nullptr, nullptr);
 
-        generalPowersWindows.showForObserver(false);
-        generalPowersWindows.showForObserver(true);
+        generalPowersWindows.showForObserver();
     }
 }

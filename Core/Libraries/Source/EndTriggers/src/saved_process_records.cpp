@@ -69,7 +69,8 @@ namespace etg {
                                                 integerField("death_type", eventResponses.deathType),
                                                 integerField("kill_scored", eventResponses.killScored),
                                                 integerField("attacker", eventResponses.attacker),
-                                                integerField("attacking_player", eventResponses.attackingPlayer)}});
+                                                integerField("attacking_player", eventResponses.attackingPlayer),
+                                                integerField("player", eventResponses.player)}});
         }
         return savedRecords;
     }
@@ -151,6 +152,7 @@ namespace etg {
                 eventResponses.attacker = savedRecordReader.signedInteger("attacker").value_or(eventResponses.attacker);
                 eventResponses.attackingPlayer =
                     savedRecordReader.signedInteger("attacking_player").value_or(eventResponses.attackingPlayer);
+                eventResponses.player = savedRecordReader.signedInteger("player").value_or(eventResponses.player);
                 savedProcess.suspendedRuns.push_back(std::move(savedSuspendedRun));
             } else {
                 return SaveRefusal{SaveRefusalKind::unknownContent,

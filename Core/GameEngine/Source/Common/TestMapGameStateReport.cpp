@@ -79,6 +79,16 @@ void TestMapGameStateReport::print() const {
                                  player->getRankLevel(),
                                  player->getSciencePurchasePoints(),
                                  this->boughtPowers(*player));
+        // The general's experience: the level (the rank), the skill points of the kills, the points of this level
+        // and of the next (none at the last: -1), of the game's Rank.ini or of the map's INI.
+        const Int nextLevelPoints = player->getSkillPointsLevelUp();
+        std::cerr << std::format("TEST_MAP general_level index={:d} level={:d} experience={:d} level_points={:d} "
+                                 "next_level_points={:d}\n",
+                                 i,
+                                 player->getRankLevel(),
+                                 player->getSkillPoints(),
+                                 player->getSkillPointsLevelDown(),
+                                 nextLevelPoints == INT_MAX ? -1 : nextLevelPoints);
     }
 
     // By object type: the number of drawables and the tint (the drawables' template's).

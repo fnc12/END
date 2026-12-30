@@ -2788,9 +2788,19 @@ void Object::friend_bindToDrawable(Drawable* draw) {
 //-------------------------------------------------------------------------------------------------
 void Object::setSelectable(Bool selectable) {
     m_isSelectable = selectable;
-    if (m_drawable) {
+    if (m_drawable != nullptr) {
         m_drawable->setSelectable(selectable);
     }
+}
+
+//-------------------------------------------------------------------------------------------------
+Int Object::getTriggerDamageBonusPercent() const {
+    return this->triggerDamageBonusPercent;
+}
+
+//-------------------------------------------------------------------------------------------------
+void Object::setTriggerDamageBonusPercent(Int percent) {
+    this->triggerDamageBonusPercent = percent;
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -3729,6 +3739,7 @@ void Object::crc(Xfer* xfer) {
 	* 8: Kris: Conversion of object status bits from UnsignedInt to BitFlags<>
 	* 9: Extra sighting for reveal to all with different range units
 	* 10: GeneralsX: the orientation as the object had it, not as derived from the matrix
+	* 11: the damage bonus of the END triggers (object.set_damage_bonus)
 	*/
 //-------------------------------------------------------------------------------------------------
 void Object::xfer(Xfer* xfer) {
@@ -3747,7 +3758,7 @@ void Object::xfer(Xfer* xfer) {
 #if RETAIL_COMPATIBLE_XFER_SAVE
     const XferVersion currentVersion = 9;
 #else
-    const XferVersion currentVersion = 10;
+    const XferVersion currentVersion = 11;
 #endif
 
 #endif
@@ -4193,6 +4204,13 @@ void Object::xfer(Xfer* xfer) {
         xfer->xferBool(&m_isReceivingDifficultyBonus);
     } else {
         m_isReceivingDifficultyBonus = FALSE;
+    }
+
+    // Of an older save: none (no END trigger gave it a bonus then).
+    if (version >= 11) {
+        xfer->xferInt(&this->triggerDamageBonusPercent);
+    } else {
+        this->triggerDamageBonusPercent = 0;
     }
 }
 

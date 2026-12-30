@@ -23,25 +23,22 @@ class GameWindow;
 // The control bar's windows of the general's powers (ControlBar.wnd): the general's button (the star next to the
 // money; a click or its hotkey opens the general's powers window) and the rank bar beside it (GeneralsExp, its fill,
 // and ExpBarForeground, its frame). A window the control bar's .wnd lacks is null and left alone.
-// A map whose rule takes the general's powers away (general_powers = off, GameLogic::areGeneralPowersOff) hides them
-// all: nobody has a general's point or a rank above 1 there, so there is nothing to open or to show. A hidden button
-// takes no hotkey either (HotKeyManager::executeHotKey skips a hidden window).
+// The same on a map whose rule takes the general's powers away (general_powers = off, GameLogic::areGeneralPowersOff):
+// the general's level still rises there (a hero map's levels), the bar shows how far the next one is and the window
+// shows the level, with no power to buy (ControlBar::populateGeneralLevel).
 class GeneralPowersWindows {
   public:
     GeneralPowersWindows(GameWindow* generalButtonWindow,
                          GameWindow* experienceBarWindow,
                          GameWindow* experienceBarFrameWindow);
 
-    // For the player who plays: the button shown and enabled and the rank bar shown, or all hidden when the general's
-    // powers are off.
-    void showForPlayer(bool generalPowersOff);
+    // For the player who plays: the button shown and enabled and the rank bar shown.
+    void showForPlayer();
 
-    // For an observer: the button shown but disabled and the rank bar shown, or all hidden when the general's powers
-    // are off.
-    void showForObserver(bool generalPowersOff);
+    // For an observer: the button shown but disabled and the rank bar shown.
+    void showForObserver();
 
   private:
-    void hideAll();
     void showExperienceBar();
 
     GameWindow* generalButtonWindow = nullptr;

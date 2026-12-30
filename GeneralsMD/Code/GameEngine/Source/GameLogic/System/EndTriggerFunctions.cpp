@@ -48,6 +48,7 @@
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/LiveDepositTable.h"
 #include "GameLogic/Module/AIUpdate.h"
+#include "GameLogic/Module/BodyModule.h"
 #include "GameLogic/Module/CreateModule.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/PartitionManager.h"
@@ -120,7 +121,7 @@ EndTriggerFunctions::EndTriggerFunctions(EndTriggerOrders& endTriggerOrders,
     const std::span<const etg::FunctionEntry> functionEntries = functionTable.functions();
     this->implementations.assign(functionEntries.size(), nullptr);
     this->linkImplementations.assign(functionEntries.size(), nullptr);
-    const std::array<std::pair<std::string_view, Implementation>, 33> namedImplementations{{
+    const std::array<std::pair<std::string_view, Implementation>, 36> namedImplementations{{
         {"area.contains", &EndTriggerFunctions::areaContains},
         {"object.is_structure", &EndTriggerFunctions::objectIsStructure},
         {"object.is_kind_of", &EndTriggerFunctions::objectIsKindOf},
@@ -154,6 +155,9 @@ EndTriggerFunctions::EndTriggerFunctions(EndTriggerOrders& endTriggerOrders,
         {"music.play", &EndTriggerFunctions::playMusic},
         {"music.restore", &EndTriggerFunctions::restoreMusic},
         {"camera.move_to", &EndTriggerFunctions::moveCamera},
+        {"player.level", &EndTriggerFunctions::playerLevel},
+        {"object.set_max_health", &EndTriggerFunctions::setObjectMaxHealth},
+        {"object.set_damage_bonus", &EndTriggerFunctions::setObjectDamageBonus},
     }};
     const std::array<std::pair<std::string_view, LinkImplementation>, 11> namedLinkImplementations{{
         {"area", &EndTriggerFunctions::linkArea},
@@ -169,11 +173,12 @@ EndTriggerFunctions::EndTriggerFunctions(EndTriggerOrders& endTriggerOrders,
         {"difficulty", &EndTriggerFunctions::linkDifficulty},
     }};
     // The events the engine raises where it makes the change (EndTriggers): they are not called.
-    const std::array<std::string_view, 5> raisedEvents{"object.did_die",
+    const std::array<std::string_view, 6> raisedEvents{"object.did_die",
                                                        "object.will_destroy",
                                                        "object.did_destroy",
                                                        "object.did_take_damage",
-                                                       "object.did_finish_fight"};
+                                                       "object.did_finish_fight",
+                                                       "player.did_gain_level"};
     for (std::size_t index = 0; index < functionEntries.size(); ++index) {
         const etg::FunctionEntry& functionEntry = functionEntries[index];
         if (functionEntry.builtin != etg::Builtin::none) {
@@ -865,6 +870,37 @@ std::int32_t EndTriggerFunctions::playerDifficulty(const etg::Program&, std::spa
         return -1;
     }
     return difficultyPlayer->getPlayerDifficulty();
+}
+
+std::int32_t EndTriggerFunctions::playerLevel(const etg::Program&, std::span<const std::int32_t> arguments) {
+    if (const Player* levelPlayer = this->playerOf(arguments[0])) {
+        return levelPlayer->getRankLevel();
+    }
+    return 0;
+}
+
+std::int32_t EndTriggerFunctions::setObjectMaxHealth(const etg::Program&, std::span<const std::int32_t> arguments) {
+    // The body is changed through the object as the engine keeps it.
+    Object* object = TheGameLogic->findObjectByID(static_cast<ObjectID>(arguments[0]));
+    if (object == nullptr) {
+        return 0;
+    }
+    BodyModuleInterface* bodyModule = object->getBodyModule();
+    if (bodyModule == nullptr) {
+        return 0;
+    }
+    // The bonus of the veterancy the object has now on top (GameData.ini HealthBonus_Veteran ...): a later veterancy
+    // multiplies the maximum by its own bonus over this one (ActiveBody::onVeterancyLevelChanged).
+    const Real veterancyHealthBonus = TheGlobalData->m_healthBonus[object->getVeterancyLevel()];
+    bodyModule->setMaxHealth(static_cast<Real>(arguments[1]) * veterancyHealthBonus, PRESERVE_RATIO);
+    return 0;
+}
+
+std::int32_t EndTriggerFunctions::setObjectDamageBonus(const etg::Program&, std::span<const std::int32_t> arguments) {
+    if (Object* object = TheGameLogic->findObjectByID(static_cast<ObjectID>(arguments[0]))) {
+        object->setTriggerDamageBonusPercent(arguments[1]);
+    }
+    return 0;
 }
 
 std::int32_t EndTriggerFunctions::playersAreAllies(const etg::Program&, std::span<const std::int32_t> arguments) {

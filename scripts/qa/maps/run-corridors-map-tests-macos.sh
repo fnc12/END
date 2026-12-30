@@ -7,7 +7,10 @@
 #
 # The map is built at run time from nothing by corridors/build_corridors_map.py (the END Editor's agent server only),
 # with test copies of it: "probe" adds corridors/probe.etg (it counts the seconds, the seconds Burton is on the map
-# and the seconds he is stealthed; it only reads), "hospital" adds corridors/hospital-probe.etg and
+# and the seconds he is stealthed; it only reads), "levels" corridors/levels-probe.etg (eight enemy hackers next to
+# Burton, who kills them), "damage" corridors/damage-probe.etg (Burton with a damage bonus of 50%, one dozer),
+# "plain" the same with a bonus of 0, "hospital" adds
+# corridors/hospital-probe.etg and
 # hospital-probe.ini (units at half health next to the hospital and away from it, and Jarmen Kell for a control of
 # the stealth check), "eapath" the probe's triggers with the map's "Waves go on ahead" turned off, "climb" adds
 # corridors/climb-probe.etg and its waypoints. The human plays slot 1 (Colonel Burton only), the map's triggers drive the two computer players
@@ -19,9 +22,9 @@
 #      infantry more, easy one less; every 3rd wave a Humvee / a Technical; the units of a wave created at one point
 #      stand and walk side by side, not on each other), the waves meet and kill each other in
 #      every corridor, Burton is never stealthed (map.ini removes his innate stealth). Every player starts
-#      with no money (the slots' starting money 0) at rank 1 without a general's point and with the radar on (the map's
+#      with no money (the slots' starting money 0) at level 1 without a general's point and with the radar on (the map's
 #      rule radar on), the human cannot buy a general's power (the map's general's powers are off) and after the run
-#      still nobody has a point, a rank above 1 or a power. Its replay plays back with the same CRCs, and in the
+#      still nobody has a point or a power (the levels rise with the kills). Its replay plays back with the same CRCs, and in the
 #      replay's trace no wave unit walks back along its path after a fight: the engine raises object.did_finish_fight
 #      when a wave unit's fight is over and the map's trigger "Waves go on ahead" sends it on from the first waypoint
 #      it is not past (object.current_waypoint, object.position, distance).
@@ -47,6 +50,14 @@
 #      two orders that took him over a cliff keep him on the corridors' ground, the one along the corridor arrives.
 #   6. Victory: destroying China's Command Center (-testMapKill) ends the game for China's alliance: with the human on
 #      America's team he and America win, on China's team America alone wins.
+#   7. The hero's levels (levels copy, America and China, the human on America's team): Burton kills eight enemy
+#      hackers (50 points each), the human's general's experience is 400 and his level rises at the map's levels
+#      (map.ini: 2 at 100, 3 at 230, 4 at 390; player.did_gain_level once per level, at the kill), Burton grows with it (the map's
+#      "Burton grows": health 200 + 50 per level, +10% damage per level: 350 and 30% at level 4, his veterancy's
+#      health bonus on top: elite, 455); killed at frame 750, the new Burton at frame 1050 has the level's health and
+#      damage and no veterancy, the level stays 4; nobody has a general's point; a save in the middle (frame 450, at
+#      level 3) changes nothing; without the kill the replay plays back with its CRCs. The damage bonus (damage copy, +50%) takes a
+#      dozer's health down 1.5 times as fast.
 # Logs: logs/corridors/. Exit code: number of failed checks.
 #
 # Environment: CNC_GENERALS_ZH_PATH / CNC_GENERALS_PATH (default ~/GeneralsX/GeneralsZH and ~/GeneralsX/Generals),
@@ -92,16 +103,22 @@ CLIMB_EAST_START="ClimbEastStart=1565,1190"
 CLIMB_EAST_GOAL="ClimbEastGoal=2779,1021"
 CLIMB_SOUTH_START="ClimbSouthStart=2293,720"
 CLIMB_SOUTH_GOAL="ClimbSouthGoal=2192,581"
+# The damage copy without its bonus: the same dozer for the same Burton (bonus 0), to compare with.
+sed -E 's/object\.set_damage_bonus\(Hero, 50\)/object.set_damage_bonus(Hero, 0)/' "${HERE}/damage-probe.etg" > "${WORK}/plain-probe.etg"
 python3 -I "${HERE}/build_corridors_map.py" "${CLI}" "${ZH_DATA}" "${GEN_DATA}" "${WORK}/maps" \
     --copy "${WORK}/probe" "${HERE}/probe.etg" - \
     --copy "${WORK}/eapath" "${HERE}/probe.etg" - --ea-path-orders \
     --copy "${WORK}/hospital" "${HERE}/hospital-probe.etg" "${HERE}/hospital-probe.ini" \
     --copy "${WORK}/climb" "${HERE}/climb-probe.etg" - \
-    --waypoints "${CLIMB_EAST_START};${CLIMB_EAST_GOAL};${CLIMB_SOUTH_START};${CLIMB_SOUTH_GOAL}" > "${LOG_DIR}/build.log" 2>&1
+    --waypoints "${CLIMB_EAST_START};${CLIMB_EAST_GOAL};${CLIMB_SOUTH_START};${CLIMB_SOUTH_GOAL}" \
+    --copy "${WORK}/levels" "${HERE}/levels-probe.etg" - \
+    --copy "${WORK}/damage" "${HERE}/damage-probe.etg" - \
+    --copy "${WORK}/plain" "${WORK}/plain-probe.etg" - > "${LOG_DIR}/build.log" 2>&1
 check "the map and its test copies are built by the editor's agent commands" \
     "$([[ $? == 0 && -f "${WORK}/maps/${MAP}/${MAP}.endmap" && -f "${WORK}/probe/${MAP}/${MAP}.endmap" &&
         -f "${WORK}/hospital/${MAP}/${MAP}.endmap" && -f "${WORK}/climb/${MAP}/${MAP}.endmap" &&
-        -f "${WORK}/eapath/${MAP}/${MAP}.endmap" ]]; echo $?)"
+        -f "${WORK}/eapath/${MAP}/${MAP}.endmap" && -f "${WORK}/levels/${MAP}/${MAP}.endmap" &&
+        -f "${WORK}/damage/${MAP}/${MAP}.endmap" && -f "${WORK}/plain/${MAP}/${MAP}.endmap" ]]; echo $?)"
 # Without the map there is nothing to play: the editor's refusal (an editor older than the map's triggers: "unknown
 # function") instead of a failure for every check.
 if [[ "${fail}" != 0 ]]; then
@@ -170,7 +187,7 @@ check "Waves: Burton enters at his team's hospital (HeroSpawn1, 300,1020)" \
 check "Waves: America's Patriots need no power (none underpowered)" \
     "$([[ "$(line "${log}" '^TEST_MAP list_object .* template=AmericaPatriotBattery .* underpowered=no ')" == 0 && \
         "$(line "${log}" '^TEST_MAP list_object .* template=AmericaPatriotBattery .* underpowered=yes ')" != 0 ]]; echo $?)"
-check "Waves: every player starts with no money at rank 1 without a general's point (the slots' starting money 0)" \
+check "Waves: every player starts with no money at level 1 without a general's point (the slots' starting money 0)" \
     "$([[ "$(grep -a -c -E '^TEST_MAP slot_money index=[0-2] money=0 rank=1 general_points=0$' "${log}")" == 3 ]]; echo $?)"
 check "Waves: every player's radar shows from the first frame, the human's too (the map's rule radar on)" \
     "$([[ "$(grep -a -c -E '^TEST_MAP slot_radar index=[0-2] radar=yes$' "${log}")" == 3 && \
@@ -178,8 +195,8 @@ check "Waves: every player's radar shows from the first frame, the human's too (
 check "Waves: the human cannot buy a general's power (the map's general's powers are off)" \
     "$(line "${log}" "^TEST_MAP purchase_science frame=${PURCHASE_FRAME} science=${SCIENCE} points=0 capable=no$")"
 generals="$(grep -a -c -E '^TEST_MAP general index=[0-9]+ ' "${log}")"
-check "Waves: after 6000 frames of fighting nobody has a general's point, a rank above 1 or a power (${generals} players)" \
-    "$([[ "${generals}" -ge 3 && "$(grep -a -c -E '^TEST_MAP general index=[0-9]+ rank=1 general_points=0 powers=-$' "${log}")" == "${generals}" ]]; echo $?)"
+check "Waves: after 6000 frames of fighting nobody has a general's point or a power, whatever his level (${generals} players)" \
+    "$([[ "${generals}" -ge 3 && "$(grep -a -c -E '^TEST_MAP general index=[0-9]+ rank=[0-9]+ general_points=0 powers=-$' "${log}")" == "${generals}" ]]; echo $?)"
 check "Waves: six waves in 200 s (WaveNumber $(variable "${log}" WaveNumber))" "$([[ "$(variable "${log}" WaveNumber)" == 6 ]]; echo $?)"
 for corridor in Top Middle Bottom; do
     y="$(corridorY "${corridor}")"
@@ -392,6 +409,80 @@ check "VictoryTeam1: China's Command Center destroyed: the human and America win
 play VictoryTeam2 "${WORK}/maps" 1500 'FactionAmerica;FactionChina' 2 -testMapKill 'ChinaCommandCenter,NORMAL,600'
 check "VictoryTeam2: China's Command Center destroyed: the human on China's team loses with China, America wins" \
     "$(line "${LOG_DIR}/VictoryTeam2.log" '^TEST_MAP result winner=player1 frame=600$')"
+
+# 7. The hero's levels.
+levelsRun() {  # log name, frames, more game arguments
+    play "$1" "${WORK}/levels" "$2" 'FactionAmerica;FactionChina' 1 \
+        -testMapListObjects 'AmericaInfantryColonelBurton;ChinaInfantryHacker' "${@:3}"
+}
+humanIndex() {  # log: the human's player index
+    grep -a -m1 -E '^TEST_MAP slot index=0 ' "$1" | sed -E 's/.* player_index=([0-9]+) .*/\1/'
+}
+burton() {  # log, field: Burton's field in his last list_object line
+    grep -a -E '^TEST_MAP list_object .* template=AmericaInfantryColonelBurton ' "$1" | tail -1 | tr ' ' '\n' |
+        sed -n -E "s/^$2=//p"
+}
+levelsRun Levels 1200 -testMapKill 'AmericaInfantryColonelBurton,NORMAL,750' -testMapTrackObjects 10
+log="${LOG_DIR}/Levels.log"
+started Levels 1200
+human="$(humanIndex "${log}")"
+kills="$(grep -a -E "${DEATH}ChinaInfantryHacker .* killer_template=AmericaInfantryColonelBurton " "${log}" |
+    sed -E 's/^TEST_MAP death frame=([0-9]+) .*/\1/' | paste -sd' ' -)"
+check "Levels: Burton kills the eight hackers (frames ${kills:-none})" "$([[ "$(wc -w <<<"${kills}" | tr -d ' ')" == 8 ]]; echo $?)"
+read -r _ second _ _ fifth _ _ eighth <<<"${kills}"
+gained="$(grep -a -E "^TEST_MAP player_event event=player.did_gain_level frame=[0-9]+ player=${human} " "${log}" |
+    sed -E 's/.* frame=([0-9]+) .* level=([0-9]+)$/\1:\2/' | paste -sd' ' -)"
+check "Levels: the human gains level 2 at the second kill, 3 at the fifth, 4 at the eighth, each once (${gained:-none})" \
+    "$([[ -n "${eighth}" && "${gained}" == "${second}:2 ${fifth}:3 ${eighth}:4" ]]; echo $?)"
+check "Levels: nobody else gains a level" \
+    "$([[ "$(grep -a -c -E '^TEST_MAP player_event event=player.did_gain_level ' "${log}")" == 3 ]]; echo $?)"
+check "Levels: the map's triggers see it (LevelsGained $(variable "${log}" LevelsGained), LastLevel $(variable "${log}" LastLevel))" \
+    "$([[ "$(variable "${log}" LevelsGained)" == 3 && "$(variable "${log}" LastLevel)" == 4 ]]; echo $?)"
+experience="$(grep -a -E "^TEST_MAP general_level index=${human} " "${log}" | tail -1 | cut -d' ' -f4-)"
+check "Levels: the human's general's experience is the eight kills' 400 at level 4 of the map's ten (${experience:-none})" \
+    "$([[ "${experience}" == "level=4 experience=400 level_points=390 next_level_points=580" ]]; echo $?)"
+check "Levels: still no general's point or power for anybody" \
+    "$([[ "$(grep -a -c -E '^TEST_MAP general index=[0-9]+ rank=[0-9]+ general_points=0 powers=-$' "${log}")" == "$(grep -a -c -E '^TEST_MAP general index=' "${log}")" ]]; echo $?)"
+check "Levels: Burton dies at frame 750, a new one is back at frame 1050" \
+    "$([[ "$(grep -a -c -E "${DEATH}AmericaInfantryColonelBurton owner=player0 " "${log}")" == 1 && \
+        "$(count first "${log}" AmericaInfantryColonelBurton 750 | cut -d' ' -f1)" =~ ^10(5[0-9]|60)$ ]]; echo $?)"
+check "Levels: the new Burton has the level's health (350 at level 4), no veterancy and the level's damage bonus (30%) (health $(burton "${log}" health)/$(burton "${log}" max_health), veterancy $(burton "${log}" veterancy))" \
+    "$([[ "$(burton "${log}" max_health)" == 350.0 && "$(burton "${log}" health)" == 350.0 && "$(burton "${log}" veterancy)" == 0 && \
+        "$(line "${log}" '^TEST_MAP damage_bonus id=[0-9]+ template=AmericaInfantryColonelBurton percent=30$')" == 0 ]]; echo $?)"
+levelsRun LevelsAlive 900
+cp "${WORK}/home-LevelsAlive/user/Replays/"*.rep "${LOG_DIR}/levels.rep" 2>/dev/null
+log="${LOG_DIR}/LevelsAlive.log"
+check "LevelsAlive: Burton alive after the eight kills is elite, his health the level's 350 with the elite's 130% (health $(burton "${log}" health)/$(burton "${log}" max_health), veterancy $(burton "${log}" veterancy)), damage bonus 30%" \
+    "$([[ "$(burton "${log}" max_health)" == 455.0 && "$(burton "${log}" veterancy)" == 2 && \
+        "$(line "${log}" '^TEST_MAP damage_bonus id=[0-9]+ template=AmericaInfantryColonelBurton percent=30$')" == 0 ]]; echo $?)"
+levelsRun LevelsSaved 1200 -testMapKill 'AmericaInfantryColonelBurton,NORMAL,750' -testMapTrackObjects 10 -testMapSaveFrame 450
+check "LevelsSaved: saved and loaded at frame 450, at level 3, with the saved CRC" \
+    "$(line "${LOG_DIR}/LevelsSaved.log" '^TEST_MAP save_load frame=450 loaded_frame=450 crc_before=([0-9A-F]{8}) crc_after=\1 ')"
+check "LevelsSaved: the game ends as without the load (CRC, every unit's CRC and position, the trigger variables, the experience)" \
+    "$([[ -n "$(ending Levels)" && "$(ending Levels)" == "$(ending LevelsSaved)" && \
+        "$(grep -a -E '^TEST_MAP general_level ' "${LOG_DIR}/Levels.log")" == "$(grep -a -E '^TEST_MAP general_level ' "${LOG_DIR}/LevelsSaved.log")" ]]; echo $?)"
+if [[ -f "${LOG_DIR}/levels.rep" ]]; then
+    game LevelsAlive LevelsReplay -replay "${LOG_DIR}/levels.rep"
+    compares="$(grep -a -c "REPLAY_CRC_COMPARE" "${LOG_DIR}/LevelsReplay.log")"
+    mismatches="$(grep -a -c "REPLAY_CRC_COMPARE.* MISMATCH" "${LOG_DIR}/LevelsReplay.log")"
+    check "LevelsAlive: the replay plays back with its CRCs (compared ${compares}, mismatched ${mismatches})" \
+        "$([[ "${compares}" -gt 0 && "${mismatches}" == 0 ]]; echo $?)"
+else
+    check "Levels: the game recorded a replay" 1
+fi
+DAMAGE_FRAMES=240
+dozerLoss() {  # log: the health the dozer lost by the end
+    grep -a -m1 -E '^TEST_MAP list_object .* template=AmericaVehicleDozer ' "$1" | tr ' ' '\n' |
+        sed -n -E 's/^(max_)?health=//p' | paste -sd' ' - | awk '{ printf "%.1f", $2 - $1 }'
+}
+play DamagePlain "${WORK}/plain" "${DAMAGE_FRAMES}" 'FactionAmerica;FactionChina' 1 \
+    -testMapListObjects 'AmericaInfantryColonelBurton;AmericaVehicleDozer'
+play DamageBonus "${WORK}/damage" "${DAMAGE_FRAMES}" 'FactionAmerica;FactionChina' 1 \
+    -testMapListObjects 'AmericaInfantryColonelBurton;AmericaVehicleDozer'
+plain="$(dozerLoss "${LOG_DIR}/DamagePlain.log")"
+bonus="$(dozerLoss "${LOG_DIR}/DamageBonus.log")"
+check "Damage: with a damage bonus of 50% Burton takes 1.5 times the health off the dozer in the same time (${plain:-none} without, ${bonus:-none} with)" \
+    "$(python3 -I -c "import sys; p, b = float('${plain:-0}'), float('${bonus:-0}'); sys.exit(0 if p > 0 and abs(b - 1.5 * p) < 0.5 else 1)"; echo $?)"
 
 echo "-- ${fail} failed"
 exit "${fail}"

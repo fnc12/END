@@ -549,8 +549,9 @@ TEST_CASE("Triggers: the \"?\" help of the engine terms, from the core, and the 
     // player.difficulty, player.are_allies) and fixed(n) of the decimal numbers among the values; wait among the
     // actions; the event object.did_finish_fight, object.facing_angle, object.current_waypoint and the two angle
     // conversions; the six actions of what one computer hears and sees (sound.play, sound.play_for, sound.play_at,
-    // music.play, music.restore, camera.move_to).
-    CHECK(helped == 60);
+    // music.play, music.restore, camera.move_to); the general's levels (player.did_gain_level, event.player,
+    // player.level, object.set_max_health, object.set_damage_bonus).
+    CHECK(helped == 65);
     std::vector<std::pair<std::string, std::string>> objectCreateRows;
     std::vector<std::pair<std::string, std::string>> defeatPlayerRows;
     std::vector<std::pair<std::string, std::string>> orderRows;

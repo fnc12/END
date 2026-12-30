@@ -88,6 +88,25 @@ namespace etg {
         };
 
         // A player value (player(1), start_player(1), object.controlling_player(...)).
+        // object.set_max_health: the object and its health without its veterancy (a million is far above any object's
+        // of the game: a Command Center has 5000).
+        constexpr std::array<Parameter, 2> setMaxHealthParameters{
+            Parameter{.name = "object", .valueType = ValueType::object, .defaultText = "event.object()"},
+            Parameter{.name = "health",
+                      .valueType = ValueType::integer,
+                      .defaultText = "200",
+                      .range = Range{1, 1000000}},
+        };
+
+        // object.set_damage_bonus: the object and its bonus in percent (-100: no damage at all).
+        constexpr std::array<Parameter, 2> setDamageBonusParameters{
+            Parameter{.name = "object", .valueType = ValueType::object, .defaultText = "event.object()"},
+            Parameter{.name = "percent",
+                      .valueType = ValueType::integer,
+                      .defaultText = "10",
+                      .range = Range{-100, 10000}},
+        };
+
         constexpr std::array<Parameter, 1> playerValueParameters{
             Parameter{.name = "player", .valueType = ValueType::player, .defaultText = "player(1)"},
         };
@@ -380,9 +399,10 @@ namespace etg {
         // (END-CORRIDORS, C11), then fixed(n) of the decimal numbers and wait (END-SANDWORM-PLAN.md 5.5), then the end of
         // a fight on an attack-move, the object's facing and its waypoint, and the angle conversions (the corridors'
         // playtest), then what one computer sees and hears: the sounds, the music instead of the background music and
-        // a player's camera. Ids are stable forever: append new entries, never reorder or remove after release (the
+        // a player's camera, then the general's levels of a hero map: the event of a level gained, its player, the
+        // level, and the hero's health and damage the map's triggers set by it. Ids are stable forever: append new entries, never reorder or remove after release (the
         // FunctionId is the index).
-        constexpr std::array<FunctionEntry, 68> functionEntries{
+        constexpr std::array<FunctionEntry, 73> functionEntries{
             computedBy(
                 event("map.init", "Map", "Map initialization", "Map initialization", "Once, when the game starts."),
                 Builtin::mapInitialization),
@@ -933,6 +953,46 @@ namespace etg {
                           "The player's camera glides to the point in that many seconds, as EA's camera move.",
                           cameraMoveParameters),
                    moveCameraHelp),
+            helped(event("player.did_gain_level",
+                         "Player",
+                         "A player did gain a level",
+                         "A player did gain a level",
+                         "Player::setRankLevel: the general's experience reached the next level; one level at a time.",
+                         {},
+                         Responses::player),
+                   playerDidGainLevelHelp),
+            helped(computedBy(response(call("event.player",
+                                            "Event response",
+                                            "Triggering player",
+                                            "Triggering player",
+                                            "The player of the event being handled (player.did_gain_level).",
+                                            {},
+                                            ValueType::player),
+                                       Responses::player),
+                              Builtin::eventPlayer),
+                   playerDidGainLevelHelp),
+            helped(call("player.level",
+                        "Player",
+                        "Player's level",
+                        "Level of {0}",
+                        "The player's general's level (Player::getRankLevel), 1 at the start; 0 for no player.",
+                        playerValueParameters,
+                        ValueType::integer),
+                   playerLevelHelp),
+            helped(action("object.set_max_health",
+                          "Object",
+                          "Set an object's maximum health",
+                          "Set the maximum health of {0} to {1}",
+                          "Its health keeps its share of the maximum; its veterancy's bonus is added on top.",
+                          setMaxHealthParameters),
+                   objectSetMaxHealthHelp),
+            helped(action("object.set_damage_bonus",
+                          "Object",
+                          "Set an object's damage bonus",
+                          "Set the damage bonus of {0} to {1} percent",
+                          "Its weapons deal that many percent more damage, beside the bonus of its veterancy.",
+                          setDamageBonusParameters),
+                   objectSetDamageBonusHelp),
         };
 
         constexpr std::array<ValueType, 1> depositKeyValueTypes{ValueType::objectType};

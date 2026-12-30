@@ -28,11 +28,7 @@ GeneralPowersWindows::GeneralPowersWindows(GameWindow* generalButtonWindow,
     generalButtonWindow(generalButtonWindow), experienceBarWindow(experienceBarWindow),
     experienceBarFrameWindow(experienceBarFrameWindow) {}
 
-void GeneralPowersWindows::showForPlayer(bool generalPowersOff) {
-    if (generalPowersOff) {
-        this->hideAll();
-        return;
-    }
+void GeneralPowersWindows::showForPlayer() {
     if (this->generalButtonWindow != nullptr) {
         this->generalButtonWindow->winHide(false);
         this->generalButtonWindow->winEnable(true);
@@ -40,24 +36,12 @@ void GeneralPowersWindows::showForPlayer(bool generalPowersOff) {
     this->showExperienceBar();
 }
 
-void GeneralPowersWindows::showForObserver(bool generalPowersOff) {
-    if (generalPowersOff) {
-        this->hideAll();
-        return;
-    }
+void GeneralPowersWindows::showForObserver() {
     if (this->generalButtonWindow != nullptr) {
         this->generalButtonWindow->winHide(false);
         this->generalButtonWindow->winEnable(false);
     }
     this->showExperienceBar();
-}
-
-void GeneralPowersWindows::hideAll() {
-    for (GameWindow* window: {this->generalButtonWindow, this->experienceBarWindow, this->experienceBarFrameWindow}) {
-        if (window != nullptr) {
-            window->winHide(true);
-        }
-    }
 }
 
 void GeneralPowersWindows::showExperienceBar() {

@@ -126,6 +126,8 @@ namespace end_triggers_tests {
         std::map<std::int32_t, std::int32_t> playerDifficulties;
         // The pairs of players that are allies (player.are_allies, in this order).
         std::set<std::pair<std::int32_t, std::int32_t>> alliances;
+        // The general's level of each player (player.level; none: 0, no player).
+        std::map<std::int32_t, std::int32_t> playerLevels;
         // The income displays on screen: (object type, text) by type; oil.show_income and oil.hide_income change
         // them.
         std::map<std::int32_t, std::string> incomeDisplays;

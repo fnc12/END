@@ -337,7 +337,7 @@ TEST_CASE("ProcessMapper", "[save]") {
         const std::uint32_t dies = triggerIndex(program, "Dies");
         Process process = newGame(program);
         process.mapInitialized = true;
-        const EventResponses responses{42, 7, 3, 1, 9, 2};
+        const EventResponses responses{42, 7, 3, 1, 9, 2, 1};
         process.suspendedRuns = {SuspendedRun{dies, afterWait(program, dies, "actions/2/then/0"), 1234, responses},
                                  SuspendedRun{dies, afterWait(program, dies, "actions/0"), 900, EventResponses{}}};
         const SavedProcess savedProcess = ProcessMapper().save(program, hash, process);
@@ -358,7 +358,8 @@ TEST_CASE("ProcessMapper", "[save]") {
                                           SavedField{"death_type", SavedValue{std::int64_t{3}}},
                                           SavedField{"kill_scored", SavedValue{std::int64_t{1}}},
                                           SavedField{"attacker", SavedValue{std::int64_t{9}}},
-                                          SavedField{"attacking_player", SavedValue{std::int64_t{2}}}}};
+                                          SavedField{"attacking_player", SavedValue{std::int64_t{2}}},
+                                          SavedField{"player", SavedValue{std::int64_t{1}}}}};
         CHECK(savedRecords.at(3) == expectedRecord);
         CHECK(savedRecords.at(4).kind == "suspended_run");
 
@@ -434,6 +435,7 @@ TEST_CASE("SavedProcessRecords", "[savedProcess]") {
         REQUIRE(std::holds_alternative<SavedProcess>(loaded));
         const std::vector<SavedSuspendedRun> expectedRuns{SavedSuspendedRun{"Dies", "actions/0", 60, EventResponses{}}};
         CHECK(std::get<SavedProcess>(loaded).suspendedRuns == expectedRuns);
+        CHECK(std::get<SavedProcess>(loaded).suspendedRuns.at(0).eventResponses.player == -1);
     }
     SECTION("a suspended_run record without its trigger, line path or frame is refused") {
         const std::string_view missing = GENERATE("trigger", "line_path", "resume_frame");

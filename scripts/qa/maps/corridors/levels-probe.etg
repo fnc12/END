@@ -1,0 +1,36 @@
+category "Probe"
+
+variable integer Hackers = 0
+variable integer LevelsGained = 0
+variable integer LastLevel = 0
+
+trigger "Probe: a hacker for Burton" category "Probe" {
+  // Test data for scripts/qa/maps/run-corridors-map-tests-macos.sh, added after the map's triggers in its test copy
+  // (the human with start 1, Burton at HeroSpawn1): every 2 s, eight times, a Chinese hacker of start 2's player (an
+  // enemy that does not shoot, 50 points of experience for its killer's player, 100 health) comes next to Burton, who
+  // kills it. Eight kills are 400 points: level 2 at 100 (the second), 3 at 230 (the fifth) and 4 at 390 (the
+  // eighth) (map.ini).
+  events {
+    time.every(2)
+  }
+  actions {
+    if Hackers < 8 {
+      set Hackers = Hackers + 1
+      object.create(object_type("ChinaInfantryHacker"), start_player(2), waypoint("HeroSpawn1"))
+    }
+  }
+}
+
+trigger "Probe: the human's levels" category "Probe" {
+  // How many levels the human gained and the last he reached (only reads).
+  events {
+    player.did_gain_level()
+  }
+  conditions {
+    event.player() == player(1)
+  }
+  actions {
+    set LevelsGained = LevelsGained + 1
+    set LastLevel = player.level(event.player())
+  }
+}

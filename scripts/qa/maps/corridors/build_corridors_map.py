@@ -31,8 +31,9 @@ Everything the map holds is the map file's own (the owner's rule: a map carries 
 - three corridors (top, middle, bottom) between the bases, walled off from each other by cliffs, each with a spawn
   point per base (Spawn<Corridor><N>) and a linked waypoint path per base to the other base's Command Center
   (Path<Corridor><N>); the hero's spawn point next to each hospital (HeroSpawn<N>);
-- the trigger set corridors.etg (waves, victory, Burton) and the map INI map.ini (Burton visible, his charges weaker
-  against buildings, no power needed, the hospital);
+- the trigger set corridors.etg (waves, victory, Burton and his growth with his level) and the map INI map.ini (Burton
+  visible, his charges weaker against buildings, no power needed, the hospital, the hero's ten levels, named in the
+  map's strings "Level 1" ... "Level 10");
 - the map's own audio (the editor's map.audio.add): Burton's respawn sound CorridorsRespawn (audio/CorridorsRespawn.wav,
   mono 16 bit PCM, from "Teleport In Arrival" by Qvantor, CC0: CREDITS.md).
 Every size and number here is a first value, not checked: playtests and the balance runs tune them.
@@ -69,6 +70,7 @@ CORRIDOR_HALF_WIDTH = 130
 START = (330, 750)
 COMMAND_CENTER = (150, 750)
 HOSPITAL = (150, 1020)
+LEVELS = 10  # the hero's levels (map.ini's Rank blocks), each named in the map's strings
 HERO_SPAWN = (300, 1020)  # within the hospital's healing radius (map.ini, 200)
 SPAWN_X = 450  # each corridor's spawn point (on its centre line)
 # The towers of a corridor by tier, from the far one (tier 1) to the base's entrance (tier 3): x, and for each side
@@ -280,6 +282,10 @@ def build(agent, user_maps):
     for shape in walls():
         agent.command("terrain.height", shape, "set", "%g" % WALL, str(WALL_FEATHER))
         agent.command("terrain.paint", shape, WALL_TEXTURE)
+    # The names of the hero's levels before the INI that names them (map.ini's Rank blocks: the general's powers
+    # window shows the level's name as its title).
+    for level in range(1, LEVELS + 1):
+        agent.command("map.str.set", "MAP:CorridorsLevel%d" % level, "Level %d" % level)
     agent.command("map.ini.set", map_ini_text())
     for start in (1, 2):
         base(agent, start)

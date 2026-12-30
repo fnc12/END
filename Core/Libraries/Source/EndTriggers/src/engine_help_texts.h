@@ -437,6 +437,39 @@ namespace etg {
         "chose last, from its start; the skirmish music goes on with its next tracks from there. Nothing when no "
         "track of music.play plays.";
 
+    inline constexpr std::string_view playerDidGainLevelHelp =
+        "A player's general reached his next level (Player::setRankLevel; EA calls the level a rank): the general's "
+        "experience of the player's kills (each object type's SkillPointValue, by default its ExperienceValue) "
+        "reached the next level's SkillPointsNeeded. Experience raises it one level at a time, so a kill worth two "
+        "levels raises it twice, the lower level first (EA's script action that sets a level raises it once); "
+        "event.player() is the player, player.level(event.player()) the level he has now. The levels are the game's "
+        "Rank.ini, or the map's own: the map's INI may change them and add more after "
+        "the game's (Rank 6, Rank 7, ...), for this map only. The level is the player's: it is kept when the hero "
+        "dies, unlike an object's veterancy. Not raised when a game is loaded, nor when a level is taken away (EA's "
+        "script actions can do that).";
+
+    inline constexpr std::string_view playerLevelHelp =
+        "The general's level of the player (Player::getRankLevel; EA calls it his rank): 1 when the game starts, one "
+        "more each time his experience reaches the next level of the game's Rank.ini or of the map's INI "
+        "(player.did_gain_level). It is the player's, kept when the hero dies, unlike an object's veterancy (veteran, "
+        "elite, heroic), which a new object starts without. 0 for no player.";
+
+    inline constexpr std::string_view objectSetMaxHealthHelp =
+        "Sets the object's maximum health (BodyModule::setMaxHealth), as the hero of a map grows with his level: "
+        "object.set_max_health(Hero, 200 + 50 * (player.level(player(1)) - 1)). The health is the object's without "
+        "its veterancy: a veteran's, elite's or heroic's bonus (GameData.ini, HealthBonus_Veteran ...) is added on "
+        "top of it, and still when the object gains veterancy later. The object keeps the same share of its maximum "
+        "health (half of 200 is 100, half of 400 is 200), so a hurt hero stays as hurt and a whole one whole. "
+        "Saved and loaded with the game. Nothing for no object.";
+
+    inline constexpr std::string_view objectSetDamageBonusHelp =
+        "Sets the object's damage bonus: its weapons deal that many percent more damage (10 is 110%, -50 half), as "
+        "the hero of a map grows with his level: object.set_damage_bonus(Hero, 10 * (player.level(player(1)) - 1)). "
+        "It adds to the other bonuses of its weapons (WeaponBonus: veterancy, upgrades, the general's powers) as EA "
+        "adds them to each other: a veteran's +10% (GameData.ini) and this +30% are +40%. A new bonus replaces the old "
+        "one, 0 is none "
+        "(every object's at the start). Saved and loaded with the game. Nothing for no object.";
+
     inline constexpr std::string_view moveCameraHelp =
         "Moves the camera of the player to the point in that many seconds of real time (EA's MOVE_CAMERA_TO, "
         "View::moveCameraTo): it glides there in a straight line, keeps its angle, height and zoom, and stops there; "

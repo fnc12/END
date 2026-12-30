@@ -443,7 +443,7 @@ class Object : public Thing, public Snapshot {
     // jba.
     void setSelectable(Bool selectable);
     Bool isSelectable() const;
-    // END @bugfix fnc12 15/12/2026 Whether its death is announced to its player as "Unit lost".
+    // Whether its death is announced to its player as "Unit lost".
     Bool isAnnouncedAsLostUnit() const;
 
     Bool isMassSelectable() const;
@@ -741,6 +741,11 @@ class Object : public Thing, public Snapshot {
         return m_weaponBonusCondition;
     }
 
+    // The bonus to its weapons' damage the map's END triggers gave it (object.set_damage_bonus), in percent: 10 deals
+    // 110% of the damage, 0 (every object's at the start) none. Weapon::computeBonus adds it to the other bonuses.
+    Int getTriggerDamageBonusPercent() const;
+    void setTriggerDamageBonusPercent(Int percent);
+
     Bool getSingleLogicalBonePosition(const char* boneName, Coord3D* position, Matrix3D* transform) const;
     Bool getSingleLogicalBonePositionOnTurret(WhichTurretType whichTurret,
                                               const char* boneName,
@@ -832,7 +837,7 @@ class Object : public Thing, public Snapshot {
     // player. These are friend_s for player.
     void friend_adjustPowerForPlayer(Bool incoming);
 
-    // END @bugfix fnc12 05/12/2026 A POWERED object without energy of its own: disabled (DISABLED_UNDERPOWERED)
+    // A POWERED object without energy of its own: disabled (DISABLED_UNDERPOWERED)
     // as its controlling player's power is short, or not. Called when it joins a team (not when a save restores it).
     void takePowerStateOfControllingPlayer();
 
@@ -1033,6 +1038,7 @@ class Object : public Thing, public Snapshot {
     Byte m_numTriggerAreasActive;
     Bool m_singleUseCommandUsed;
     Bool m_isReceivingDifficultyBonus;
+    Int triggerDamageBonusPercent = 0;
 };
 
 // deleteInstance is not meant to be used with Object in order to require the use of TheGameLogic->destroyObject()

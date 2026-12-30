@@ -34,6 +34,7 @@ namespace etg {
         waitSeconds,
         degreesToRadians,
         radiansToDegrees,
+        eventPlayer,
     };
 
     // The value of no_object(): the object ID that names no object (the engine's INVALID_ID).

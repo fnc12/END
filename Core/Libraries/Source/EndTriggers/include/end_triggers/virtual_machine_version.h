@@ -20,7 +20,9 @@ namespace etg {
     // and fixed(n) (computed by the library); wait(seconds): Suspend, runs that wait in the process and resumed in the
     // pass after the periodic triggers, RuntimeErrorKind::tooManyWaits; the event object.did_finish_fight, the calls
     // object.facing_angle and object.current_waypoint, math.deg_to_rad and math.rad_to_deg (computed by the library);
-    // the actions sound.play, sound.play_for, sound.play_at, music.play, music.restore and camera.move_to.
+    // the actions sound.play, sound.play_for, sound.play_at, music.play, music.restore and camera.move_to; the event
+    // player.did_gain_level (LoadEventResponse loads event.player()), player.level, object.set_max_health and
+    // object.set_damage_bonus.
     inline constexpr std::uint32_t virtualMachineVersion = 5;
 
     // The instructions one run of a trigger may execute (END-TRIGGERS-DESIGN.md 9.5).

@@ -13,6 +13,7 @@ namespace etg {
         killScored = 8,
         attacker = 16,
         attackingPlayer = 32,
+        player = 64,
     };
 
     constexpr Responses operator|(Responses leftResponses, Responses rightResponses) {

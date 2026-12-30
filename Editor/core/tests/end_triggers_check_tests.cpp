@@ -620,7 +620,12 @@ TEST_CASE("end triggers: the function table", "[end_triggers]") {
                                             "sound.play_at",
                                             "music.play",
                                             "music.restore",
-                                            "camera.move_to"});
+                                            "camera.move_to",
+                                            "player.did_gain_level",
+                                            "event.player",
+                                            "player.level",
+                                            "object.set_max_health",
+                                            "object.set_damage_bonus"});
     const PredefinedVariableEntry* deposit = functionTable.findPredefinedVariable("DepositAmount");
     REQUIRE(deposit);
     CHECK(deposit->valueType == ValueType::integer);
@@ -639,6 +644,21 @@ TEST_CASE("end triggers: the function table", "[end_triggers]") {
           Responses::object);
     CHECK(functionTable.at(*functionTable.findFunction("object.did_take_damage")).providedResponses ==
           (Responses::object | Responses::attacker | Responses::attackingPlayer));
+    CHECK(functionTable.at(*functionTable.findFunction("player.did_gain_level")).providedResponses ==
+          Responses::player);
+    CHECK(functionTable.at(*functionTable.findFunction("event.player")).neededResponses == Responses::player);
+    CHECK(functionTable.at(*functionTable.findFunction("event.player")).builtin == Builtin::eventPlayer);
+    CHECK(functionTable.at(*functionTable.findFunction("player.level")).returnValueType == ValueType::integer);
+    const FunctionEntry& setMaxHealth = functionTable.at(*functionTable.findFunction("object.set_max_health"));
+    REQUIRE(setMaxHealth.parameters.size() == 2);
+    REQUIRE(setMaxHealth.parameters[1].range);
+    CHECK(setMaxHealth.parameters[1].range->minimum == 1);
+    CHECK(setMaxHealth.parameters[1].range->maximum == 1000000);
+    const FunctionEntry& setDamageBonus = functionTable.at(*functionTable.findFunction("object.set_damage_bonus"));
+    REQUIRE(setDamageBonus.parameters.size() == 2);
+    REQUIRE(setDamageBonus.parameters[1].range);
+    CHECK(setDamageBonus.parameters[1].range->minimum == -100);
+    CHECK(setDamageBonus.parameters[1].range->maximum == 10000);
     // unit.dies was renamed in place: its index, which compiled programs hold, is the same.
     CHECK(functionTable.findFunction("object.did_die") == FunctionId(2));
     CHECK_FALSE(functionTable.findFunction("unit.dies"));
@@ -919,7 +939,14 @@ TEST_CASE("end triggers: the engine's names and the \"?\" help of the engine ter
                                                  "sound.play_at",
                                                  "music.play",
                                                  "music.restore",
-                                                 "camera.move_to"};
+                                                 "camera.move_to",
+                                                 // The general's levels of a hero map: the event, its player, the
+                                                 // level and what the map's triggers change of its hero.
+                                                 "player.did_gain_level",
+                                                 "event.player",
+                                                 "player.level",
+                                                 "object.set_max_health",
+                                                 "object.set_damage_bonus"};
     for (const FunctionEntry& functionEntry: functionTable.functions()) {
         INFO(functionEntry.id);
         CHECK(functionEntry.help.empty() == !engineTerms.contains(functionEntry.id));
@@ -1009,6 +1036,18 @@ TEST_CASE("end triggers: the engine's names and the \"?\" help of the engine ter
     CHECK(help("music.restore").find("EA's scripts chose last") != std::string_view::npos);
     CHECK(help("camera.move_to").find("MOVE_CAMERA_TO") != std::string_view::npos);
     CHECK(help("camera.move_to").find("ease_out is cut") != std::string_view::npos);
+    CHECK(help("player.did_gain_level").find("Player::setRankLevel") != std::string_view::npos);
+    CHECK(help("player.did_gain_level").find("one level at a time") != std::string_view::npos);
+    CHECK(help("player.did_gain_level").find("map's INI") != std::string_view::npos);
+    CHECK(help("event.player") == help("player.did_gain_level"));
+    CHECK(help("player.level").find("Player::getRankLevel") != std::string_view::npos);
+    CHECK(help("player.level").find("kept when the hero dies") != std::string_view::npos);
+    CHECK(help("object.set_max_health").find("BodyModule::setMaxHealth") != std::string_view::npos);
+    CHECK(help("object.set_max_health").find("veterancy") != std::string_view::npos);
+    CHECK(help("object.set_max_health").find("same share") != std::string_view::npos);
+    CHECK(help("object.set_damage_bonus").find("WeaponBonus") != std::string_view::npos);
+    CHECK(help("object.set_damage_bonus").find("veterancy") != std::string_view::npos);
+    CHECK(help("object.set_damage_bonus").find("Saved and loaded") != std::string_view::npos);
     for (const std::string_view clientEffect: {"sound.play", "music.play", "camera.move_to"}) {
         INFO(clientEffect);
         CHECK(help(clientEffect).find("the logic CRC and the replays stay as they are") != std::string_view::npos);

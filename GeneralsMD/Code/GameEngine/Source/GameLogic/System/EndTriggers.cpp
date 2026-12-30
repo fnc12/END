@@ -250,6 +250,10 @@ void EndTriggers::raise(etg::FunctionId eventFunctionId,
         }
         fprintf(stderr, "\n");
     }
+    this->runEvent(eventFunctionId, eventResponses);
+}
+
+void EndTriggers::runEvent(etg::FunctionId eventFunctionId, const etg::EventResponses& eventResponses) {
     this->report(this->virtualMachine.raiseEvent(*this->program,
                                                  this->links,
                                                  this->process,
@@ -325,6 +329,22 @@ void EndTriggers::raiseObjectDidFinishFight(const Object& object) {
     etg::EventResponses eventResponses;
     eventResponses.object = static_cast<std::int32_t>(object.getID());
     this->raise(this->objectDidFinishFightID, object, eventResponses);
+}
+
+void EndTriggers::raisePlayerDidGainLevel(const Player& player) {
+    if (!this->canRaiseObjectEvents()) {
+        return;
+    }
+    if (TheGlobalData != nullptr && TheGlobalData->m_headless) {
+        std::cerr << std::format(
+            "TEST_MAP player_event event=player.did_gain_level frame={:d} player={:d} level={:d}\n",
+            TheGameLogic->getFrame(),
+            player.getPlayerIndex(),
+            player.getRankLevel());
+    }
+    etg::EventResponses eventResponses;
+    eventResponses.player = static_cast<std::int32_t>(player.getPlayerIndex());
+    this->runEvent(this->playerDidGainLevelID, eventResponses);
 }
 
 void EndTriggers::raiseObjectWillDestroy(const Object& object) {
