@@ -915,6 +915,9 @@ std::int32_t EndTriggerFunctions::addPlayerMoney(const etg::Program&, std::span<
     // As EA's PLAYER_GIVE_MONEY (ScriptActions::doGiveMoney): a deposit with the money sound, a negative amount
     // withdrawn down to 0.
     Money* money = moneyPlayer->getMoney();
+    if (money == nullptr) {
+        return 0;
+    }
     const std::int32_t amount = arguments[1];
     if (amount < 0) {
         money->withdraw(static_cast<UnsignedInt>(-static_cast<std::int64_t>(amount)));
@@ -925,10 +928,14 @@ std::int32_t EndTriggerFunctions::addPlayerMoney(const etg::Program&, std::span<
 }
 
 std::int32_t EndTriggerFunctions::playerMoney(const etg::Program&, std::span<const std::int32_t> arguments) {
-    if (const Player* moneyPlayer = this->playerOf(arguments[0])) {
+    const Player* moneyPlayer = this->playerOf(arguments[0]);
+    if (moneyPlayer == nullptr) {
+        return 0;
+    }
+    if (const Money* money = moneyPlayer->getMoney()) {
         // The money is unsigned: more than the largest integer of the triggers is that integer.
-        const UnsignedInt money = moneyPlayer->getMoney()->countMoney();
-        return static_cast<std::int32_t>(std::min<UnsignedInt>(money, std::numeric_limits<std::int32_t>::max()));
+        const UnsignedInt amount = money->countMoney();
+        return static_cast<std::int32_t>(std::min<UnsignedInt>(amount, std::numeric_limits<std::int32_t>::max()));
     }
     return 0;
 }
