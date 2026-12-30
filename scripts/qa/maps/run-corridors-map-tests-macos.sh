@@ -102,6 +102,14 @@ check "the map and its test copies are built by the editor's agent commands" \
     "$([[ $? == 0 && -f "${WORK}/maps/${MAP}/${MAP}.endmap" && -f "${WORK}/probe/${MAP}/${MAP}.endmap" &&
         -f "${WORK}/hospital/${MAP}/${MAP}.endmap" && -f "${WORK}/climb/${MAP}/${MAP}.endmap" &&
         -f "${WORK}/eapath/${MAP}/${MAP}.endmap" ]]; echo $?)"
+# Without the map there is nothing to play: the editor's refusal (an editor older than the map's triggers: "unknown
+# function") instead of a failure for every check.
+if [[ "${fail}" != 0 ]]; then
+    tail -c 600 "${LOG_DIR}/build.log" | sed 's/^/  build: /'
+    echo
+    echo "-- the map was not built, nothing played"
+    exit "${fail}"
+fi
 
 game() {  # home name, log name, game arguments
     local home="${WORK}/home-$1" log="${LOG_DIR}/$2.log"
