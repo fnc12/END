@@ -20,9 +20,9 @@ Everything the map holds is the map file's own (the owner's rule: a map carries 
 - the slot rules (the editor's map.slots.* and map.rules.set): slot 1 the human, locked, his faction America hidden
   (he plays Colonel Burton only), no start position, team 1 or 2, no starting objects; slots 2 and 3 computer players
   the map's triggers drive (controller map), locked, America, China or the GLA, difficulty medium by default, start 1
-  or 2, team 1 and team 2, no starting objects; every slot starts with no money (starting money 0: nobody builds or
-  buys, the waves and Burton are the triggers'); victory by the triggers, no general's powers (general_powers off),
-  every player's radar on from the start, as in Dota (radar on);
+  or 2, team 1 and team 2, no starting objects; every slot starts with no money (starting money 0: nobody builds, the
+  waves and Burton are the triggers'; the money comes from the triggers' bounties and income); victory by the
+  triggers, no general's powers (general_powers off), every player's radar on from the start, as in Dota (radar on);
 - the bases (one per start position, west and east, mirrored left to right): for each of America, China and the GLA a
   variant of the base drawn over the others (objectForSide), owned by the start position (teamStart<N>): the Command
   Center at the far edge and per corridor three tiers of towers (END-CORRIDORS-PLAN-ru.md 4.4), the garrisons of the
@@ -31,9 +31,9 @@ Everything the map holds is the map file's own (the owner's rule: a map carries 
 - three corridors (top, middle, bottom) between the bases, walled off from each other by cliffs, each with a spawn
   point per base (Spawn<Corridor><N>) and a linked waypoint path per base to the other base's Command Center
   (Path<Corridor><N>); the hero's spawn point next to each hospital (HeroSpawn<N>);
-- the trigger set corridors.etg (waves, victory, Burton and his growth with his level) and the map INI map.ini (Burton
-  visible, his charges weaker against buildings, no power needed, the hospital, the hero's ten levels, named in the
-  map's strings "Level 1" ... "Level 10");
+- the trigger set corridors.etg (waves, victory, Burton and his growth with his level, the money of kills and of
+  the minute) and the map INI map.ini (Burton visible, his charges weaker against buildings, no power needed, the
+  hospital, the hero's ten levels, named in the map's strings "Level 1" ... "Level 10");
 - the map's own audio (the editor's map.audio.add): Burton's respawn sound CorridorsRespawn (audio/CorridorsRespawn.wav,
   mono 16 bit PCM, from "Teleport In Arrival" by Qvantor, CC0: CREDITS.md).
 Every size and number here is a first value, not checked: playtests and the balance runs tune them.
