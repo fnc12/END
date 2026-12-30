@@ -61,6 +61,7 @@
 #include "GameLogic/Module/SupplyWarehouseDockUpdate.h"
 #include "GameLogic/Module/SpecialPowerModule.h"
 #include "GameLogic/Module/SpecialAbilityUpdate.h"
+#include "GameLogic/UnmannedVehicleReach.h"
 #include "GameLogic/Weapon.h"
 
 #include "GameLogic/ExperienceTracker.h"  //LORENZEN
@@ -590,6 +591,10 @@ Bool ActionManager::canEnterObject(const Object* obj,
     if (obj->isKindOf(KINDOF_INFANTRY) && objectToEnter->isDisabledByType(DISABLED_UNMANNED)) {
         if (!obj->isKindOf(KINDOF_REJECT_UNMANNED)) {
             //But only if it's allowed to.
+            // And only one he can walk up to: not a ship afloat (UnmannedVehicleReach).
+            if (TerrainLogic* terrainLogic = TheTerrainLogic) {
+                return UnmannedVehicleReach(*terrainLogic).canWalkUpTo(*obj, *objectToEnter);
+            }
             return TRUE;
         }
     }
@@ -682,7 +687,7 @@ Bool ActionManager::canEnterObject(const Object* obj,
             return FALSE;
         }
     } else {
-        Bool checkCapacity = (mode == CHECK_CAPACITY);
+        bool checkCapacity = mode == CHECK_CAPACITY;
         Int containCount = contain->getContainCount();
         Int stealthContainCount = contain->getStealthUnitsContained();
         Int nonStealthContainCount = containCount - stealthContainCount;
@@ -702,7 +707,7 @@ Bool ActionManager::canEnterObject(const Object* obj,
             // it's stealth-garrisoned... ignore check-cap and fall thru to
             // normal isValid test.
             if (stealthContainCount > 0 && nonStealthContainCount == 0) {
-                checkCapacity = FALSE;
+                checkCapacity = false;
             }
         }
 
