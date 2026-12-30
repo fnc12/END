@@ -20,12 +20,12 @@
 
 #include "Common/ReplayFiles.h"
 
+#include <filesystem>
 #include <string>
 #include <string_view>
 #include <vector>
 
-// The replay folder on the disk: listed by the file system (as the Load Replay menu lists it), copied and deleted
-// with the platform's file functions (as RecorderClass::archiveReplay and the menu's Save Replay copy).
+// The replay folder on the disk (std::filesystem, the paths in the game's narrow encoding: UTF-8, also on Windows).
 class ReplayFilesImpl final : public ReplayFiles {
   public:
     // The folder ends in a path separator (RecorderClass::getReplayDir); the extension starts with a dot.
@@ -36,7 +36,9 @@ class ReplayFilesImpl final : public ReplayFiles {
     bool deleteReplayFile(std::string_view fileName) override;
 
   private:
-    std::string getPath(std::string_view fileName) const;
+    std::filesystem::path getPath(std::string_view fileName) const;
+    // Whether the name ends in the replay extension, in any case, after at least one character.
+    bool hasReplayExtension(std::string_view fileName) const;
 
     std::string replayDirectory;
     std::string replayExtension;

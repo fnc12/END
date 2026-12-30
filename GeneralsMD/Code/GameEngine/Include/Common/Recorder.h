@@ -181,7 +181,7 @@ class RecorderClass : public SubsystemInterface {
         Bool playerDiscons[MAX_SLOTS];
         AsciiString gameOptions;
         Int localPlayerIndex;
-        // END @feature fnc12 04/12/2026 A replay of a game continued from a save (Common/ReplayStart.h):
+        // A replay of a game continued from a save (Common/ReplayStart.h):
         // the logic frame the save was loaded at, the logic random state the game had then (only in a section of
         // version 1, written when a save did not hold it), the save file's size and CRC and where its bytes are in
         // the replay. A new game starts at frame 0.
@@ -227,14 +227,14 @@ class RecorderClass : public SubsystemInterface {
         m_archiveReplays = enable;
     }  ///< Enable or disable replay archiving.
     void stopRecording();  ///< Stop recording and close m_file.
-    // END @feature fnc12 03/12/2026 Lets the engine finish a recording a game left without the usual end.
+    // Lets the engine finish a recording a game left without the usual end.
     Bool isRecording() const;  ///< Is a game being recorded into m_file right now?
-    // END @feature fnc12 04/12/2026 A game just loaded from this save file (GameState::loadGame) is recorded
+    // A game just loaded from this save file (GameState::loadGame) is recorded
     // as a replay that starts from the save, when its game mode is one a new game is recorded in.
     void startRecordingFromSave(std::string_view saveFilePath);
 
   protected:
-    // END @feature fnc12 04/12/2026 replayStart and startSave (the save file's bytes, empty for a new game).
+    // replayStart and startSave (the save file's bytes, empty for a new game).
     void startRecording(GameDifficulty diff,
                         GameMode originalGameMode,
                         Int rankPoints,
@@ -254,7 +254,9 @@ class RecorderClass : public SubsystemInterface {
     void enterPlaybackOfLoadedGame(
         const ReplayHeader& header);  ///< The loaded game becomes a replay, as GameLogic::startNewGame makes one.
     void writeToFile(GameMessage* msg);  ///< Write this GameMessage to m_file.
-    void archiveReplay(AsciiString fileName);  ///< Move the specified replay file to the archive directory.
+    void archiveReplay(const AsciiString& fileName);  ///< Copy the specified replay file to the archive directory.
+    // Keeps a copy of the finished replay as an auto replay of the last matches (AutoReplayKeeper).
+    void keepAutoReplay(const AsciiString& fileName);
 
     void logGameStart(AsciiString options);
     void logGameEnd();
@@ -293,6 +295,11 @@ class RecorderClass : public SubsystemInterface {
     Bool m_archiveReplays;  ///< if true, each replay is archived to the replay archive folder after recording
 
     GameMode m_originalGameMode;  // valid while recording and in replays
+
+    // The local time the recorded match started (as the replay's header holds it) and its map: they name its auto
+    // replay. Valid while recording.
+    SYSTEMTIME recordingStartTime = {};
+    AsciiString recordingMapPath;
 
     UnsignedInt m_nextFrame;  ///< The Frame that the next message is to be executed on.  This can be -1.
 };

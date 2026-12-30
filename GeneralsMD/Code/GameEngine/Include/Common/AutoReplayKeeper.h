@@ -59,6 +59,20 @@ class AutoReplayKeeper {
     static constexpr std::size_t maximumMapNameLength = 48;
 
   private:
+    // Every auto replay's name starts with the prefix and the match's start time ('9' stands for a digit).
+    static constexpr std::string_view fileNamePrefix = "Auto ";
+    static constexpr std::string_view startTimePattern = "9999-99-99 99-99-99";
+
+    static bool equalsNoCase(std::string_view left, std::string_view right);
+    static bool isCharacterAllowedInFileName(char character);
+
+    // Whether the left auto replay is older: its start time is earlier; of two matches started in the same second,
+    // the numbered copy is the newer one (a longer name: "... (2)", "... (10)").
+    static bool isOlderAutoReplay(const std::string& left, const std::string& right);
+
+    // Removes the last UTF-8 character of the text when it is cut (the text was cut in the middle of it).
+    static void removeIncompleteLastCharacter(std::string& text);
+
     ReplayFiles& replayFiles;
     std::string replayExtension;
 };
