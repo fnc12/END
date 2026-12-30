@@ -161,6 +161,7 @@ int GeneralsXBrowserShouldHoldMatch(void);
 #include "GameNetwork/GameSpy/PersistentStorageThread.h"
 #endif
 #include "GameNetwork/GameSpy/ThreadUtils.h"
+#include "GameNetwork/GameStartMapSlotRows.h"
 #include "GameNetwork/GameStartSlotRules.h"
 #include "GameNetwork/LANAPICallbacks.h"
 #include "GameNetwork/LobbySlotRules.h"
@@ -883,7 +884,7 @@ static const WaypointMap s_emptyWaypoints = WaypointMap();
 // A slot that takes no start position by the map's slot rules (lobbySlotRules) gets none, and a random start position
 // is one the slot's rules offer; a map without rules picks as always.
 static void populateRandomStartPosition(GameInfo* game, const LobbySlotRules& lobbySlotRules) {
-    if (!game) {
+    if (game == nullptr) {
         return;
     }
 
@@ -1387,13 +1388,23 @@ void GameLogic::tryStartNewGame(Bool loadingSaveGame) {
         }
     }
 
+    // The map as END map content, before anything of it is loaded:
+    // an END map file as it is, an EA map converted with its side files (END-TRIGGERS-DESIGN.md 7.4).
+    TheEndMap->open(TheGlobalData->m_mapName.str());
+
     // The map's slot rules (none for most maps and for a game without slots): the start refuses slots that break them,
     // as a malformed map is refused, before anything of the game is made (every peer runs the same check on the
     // same slots, so all of them refuse); then the random picks, the starting objects and the camera follow them.
-    std::span<const end_map::MapSlotRow> mapSlotRules;
+    // A save game's load takes them from the map the save carries (GameStartMapSlotRows), not the installed map's.
+    std::span<const end_map::MapSlotRow> lobbyMapSlotRows;
     if (TheGameInfo != nullptr) {
-        mapSlotRules = TheGameInfo->getMapSlotRules();
+        lobbyMapSlotRows = TheGameInfo->getMapSlotRules();
     }
+    const GameStartMapSlotRows gameStartMapSlotRows;
+    const std::span<const end_map::MapSlotRow> mapSlotRules =
+        gameStartMapSlotRows.find(loadingSaveGame,
+                                  TheEndMap->isOpen() ? &TheEndMap->content() : nullptr,
+                                  lobbyMapSlotRows);
     const PlayerTemplateIndexesImpl playerTemplateIndexes(*ThePlayerTemplateStore);
     const LobbySlotRules lobbySlotRules(mapSlotRules, playerTemplateIndexes);
     const GameStartSlotRules gameStartSlotRules(lobbySlotRules);
@@ -1455,9 +1466,6 @@ void GameLogic::tryStartNewGame(Bool loadingSaveGame) {
 
     DEBUG_ASSERTCRASH(m_frame == 0, ("framecounter expected to be 0 here"));
 
-    // The map as END map content, before anything of it is loaded:
-    // an END map file as it is, an EA map converted with its side files (END-TRIGGERS-DESIGN.md 7.4).
-    TheEndMap->open(TheGlobalData->m_mapName.str());
     // The map's own animation clips, found like the game's files until the map is done with
     // (reset). Every client has the same map file (its digest is checked), so all see the same clips.
     if (TheEndMap->isOpen()) {

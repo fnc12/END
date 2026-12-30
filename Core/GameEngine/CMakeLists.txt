@@ -99,6 +99,7 @@ set(GAMEENGINE_SRC
     Include/Common/CachedFileInputStream.h
     Include/Common/EndMap.h
     Include/Common/MountedMapFiles.h
+    Include/Common/SaveGameReadFailureMessage.h
     Include/Common/SaveLoadFailureReason.h
     Include/Common/EndMapCache.h
     Include/Common/MapLinkInbox.h
@@ -786,6 +787,7 @@ set(GAMEENGINE_SRC
     Include/GameNetwork/NetPacketStructs.h
     Include/GameNetwork/NetworkDefs.h
     Include/GameNetwork/GameStartSlotRules.h
+    Include/GameNetwork/GameStartMapSlotRows.h
     Include/GameNetwork/LobbySlotRules.h
     Include/GameNetwork/LobbySlots.h
     Include/GameNetwork/LobbySlotsImpl.h
@@ -954,6 +956,7 @@ set(GAMEENGINE_SRC
     Source/Common/MapLinkStartFlow.cpp
     Source/Common/ScratchPadMapFiles.cpp
     Source/Common/EndMapSource.cpp
+    Source/Common/SaveGameReadFailureMessage.cpp
     Source/Common/SaveLoadFailureReason.cpp
     Source/Common/RTS/AcademyStats.cpp
 #    Source/Common/RTS/ActionManager.cpp
@@ -1559,6 +1562,7 @@ set(GAMEENGINE_SRC
     Source/GameNetwork/Transport.cpp
     Source/GameNetwork/GameStartSlotRules.cpp
     Source/GameNetwork/LobbySlotRules.cpp
+    Source/GameNetwork/GameStartMapSlotRows.cpp
     Source/GameNetwork/LobbySlotsImpl.cpp
     Source/GameNetwork/LobbySlotStateCycle.cpp
     Source/GameNetwork/LobbyTooltips.cpp

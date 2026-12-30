@@ -56,6 +56,7 @@ add_executable(z_engine_tests
     die_module_death_rule_tests.cpp
     game_engine_tests.cpp
     game_frame_pacing_tests.cpp
+    game_start_map_slot_rows_tests.cpp
     game_start_slot_rules_tests.cpp
     general_powers_windows_tests.cpp
     global_data_tests.cpp
@@ -75,6 +76,7 @@ add_executable(z_engine_tests
     rally_point_target_rule_tests.cpp
     random_player_templates_tests.cpp
     save_file_type_tests.cpp
+    save_game_read_failure_message_tests.cpp
     test_map_tests.cpp
     test_map_ai_difficulties_tests.cpp
     test_map_animation_report_tests.cpp
