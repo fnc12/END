@@ -14,6 +14,15 @@ with the map's InnerPerimeter / OuterPerimeter areas); the engine lets a capture
 (AIPlayer::findFactory). The teams:
   - "<side> END Ship Gunboats": gunboats that hunt (TEAM_HUNT) once built;
   - "<side> END Ship Battleship": a battleship that hunts;
+  - (30/12/2026, the owner's playtest on Bay of Pigs: a battleship hunted once, when built, then stood at its shipyard
+    for 10 minutes) both ship teams hunt again on every attack wave, as the side's tanks do. The stock skirmish scripts
+    send the army in waves: "<faction> <difficulty> Attack Wave <n> Execute" raises the flag _LAUNCH_ATTACK (again and
+    again: every 210 s on Easy, 90 s then 60 s on Normal, 30 s on Hard, once the counter _ESCALATION is high enough)
+    and "Reset Attack Flag" lowers it the next frame; a wave team's generic script "<faction> Attack Sequence Center"
+    (or Flank, Back) sees it and the team hunts (Team::updateGenericScripts, every frame). The ship teams get such a
+    generic script of their own, "<side> END Ships Attack Wave": on _LAUNCH_ATTACK they hunt. A hunt ends when no
+    enemy is left in the ship's reach (AIHuntState: the ship goes idle where it is), so a ship without it never moved
+    again; the team still lived, so no other was built;
   - (06/12/2026, the owner's wish after a playtest) once the side has lost every shipyard it had: its superweapon is
     built (SKIRMISH_BUILD_BUILDING; the stock scripts fire it when ready) and a GLA side fires its Sneak Attack when it
     has the power and it is ready; its land units defend (with the engine's hunt that skips what they cannot reach);
@@ -136,6 +145,8 @@ ALL_SURFACES = 3  # SURFACES_ALLOWED: ground and air
 GREATER_EQUAL = 3  # Parameter COMPARISON (Scripts.h)
 
 THIS_TEAM = "<This Team>"
+# The stock skirmish scripts' attack wave flag (each side's "Attack Waves" group raises it, "Reset Attack Flag" lowers it).
+LAUNCH_ATTACK = "_LAUNCH_ATTACK"
 # (15/12/2026) The team an invasion joins once landed: its infantry fights on there, its transport goes home.
 LANDED = "END Ship Landed"
 ENEMY_BASE = "[Skirmish]EnemyOuterPerimeter"
@@ -226,6 +237,7 @@ def owns(object_type, comparison, count):
 def side_spec(side, infantry):
     """The side's teams and its script groups: the ships' scripts, and the invasion team's idle steps."""
     hunt = "%s END Ships Hunt" % side
+    attack_wave = "%s END Ships Attack Wave" % side
     owns_one = "%s END Owns A Shipyard" % side
     gather = "%s END Invasion Gather" % side
     load = "%s END Invasion Load" % side
@@ -236,8 +248,8 @@ def side_spec(side, infantry):
     capture = "%s END Shipyard Capture Orders" % side
     teams = [
         team(side, "END Shipyard Capture", [(infantry, SHIPYARD_CAPTURERS)], capture, no_shipyard),
-        team(side, "END Ship Gunboats", [("EndShipGunboat", GUNBOATS)], hunt, owns_one),
-        team(side, "END Ship Battleship", [("EndShipBattleship", BATTLESHIPS)], hunt, owns_one),
+        team(side, "END Ship Gunboats", [("EndShipGunboat", GUNBOATS)], hunt, owns_one, hooks=[attack_wave]),
+        team(side, "END Ship Battleship", [("EndShipBattleship", BATTLESHIPS)], hunt, owns_one, hooks=[attack_wave]),
         team(side, "END Ship Invasion", [("EndShipTransport", 1), (infantry, INVASION_INFANTRY)], gather, owns_one,
              hooks=[load, land, stranded], on_idle=sail),
         team(side, LANDED, [], "", "", transports_return=True),
@@ -273,6 +285,11 @@ def side_spec(side, infantry):
          "conditions": [[owns(BARRACKS[side], GREATER_EQUAL, 1), owns_shipyards(EQUAL, 0)]],
          "actions": [action("AI_PLAYER_BUILD_UPGRADE", ("SIDE", "<This Player>"), ("UPGRADE", CAPTURE_UPGRADE))]},
         {"name": hunt, "comment": "Ships hunt the enemy once built.", "subroutine": True,
+         "actions": [action("TEAM_HUNT", ("TEAM", THIS_TEAM))]},
+        {"name": attack_wave, "comment": "The ship teams' generic script: on every attack wave of the stock skirmish "
+                                         "scripts (their flag _LAUNCH_ATTACK, the one their tank teams attack on) the "
+                                         "ships hunt again.", "subroutine": True,
+         "conditions": [[{"type": "FLAG", "params": [["FLAG", LAUNCH_ATTACK], ["BOOLEAN", 1]]}]],
          "actions": [action("TEAM_HUNT", ("TEAM", THIS_TEAM))]},
         {"name": gather, "comment": "Built: the team gathers in its own inner base, on land (the transport leaves the water by a beach).",
          "subroutine": True,
