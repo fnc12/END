@@ -1,0 +1,12 @@
+category "Probe"
+
+trigger "Probe: money for the shop" category "Probe" {
+  // Test data for scripts/qa/maps/run-corridors-shop-window-checks-macos.sh, added after the map's triggers in its test
+  // copy (with shop-window-probe.ini): the human has 10000 at the start, enough for every item of the shop.
+  events {
+    map.init()
+  }
+  actions {
+    player.add_money(player(1), 10000)
+  }
+}
