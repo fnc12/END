@@ -393,8 +393,7 @@ Object::Object(const ThingTemplate* tt, const ObjectStatusMaskType& objectStatus
             this->inventory = inventoryBehavior;
         }
 
-        if (ShopBehavior* shopBehavior = newMod->getShopBehavior();
-            shopBehavior != nullptr && this->shop == nullptr) {
+        if (ShopBehavior* shopBehavior = newMod->getShopBehavior(); shopBehavior != nullptr && this->shop == nullptr) {
             this->shop = shopBehavior;
         }
 

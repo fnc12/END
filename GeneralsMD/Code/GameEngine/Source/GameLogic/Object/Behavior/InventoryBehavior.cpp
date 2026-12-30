@@ -42,9 +42,8 @@ void InventoryBehaviorModuleData::buildFieldParse(MultiIniFieldParse& fieldParse
 }
 
 InventoryBehavior::InventoryBehavior(Thing* thing, const ModuleData* moduleData) :
-    BehaviorModule(thing, moduleData),
-    inventory(this->getInventoryBehaviorModuleData()->activeSlots,
-              this->getInventoryBehaviorModuleData()->passiveSlots) {}
+    BehaviorModule(thing, moduleData), inventory(this->getInventoryBehaviorModuleData()->activeSlots,
+                                                 this->getInventoryBehaviorModuleData()->passiveSlots) {}
 
 InventoryBehavior::~InventoryBehavior() {}
 
@@ -101,7 +100,8 @@ void InventoryBehavior::onSpecialPowerTriggered(const SpecialPowerTemplate& spec
     }
 }
 
-const UpgradeTemplate* InventoryBehavior::findItemOfSpecialPower(const SpecialPowerTemplate& specialPowerTemplate) const {
+const UpgradeTemplate*
+InventoryBehavior::findItemOfSpecialPower(const SpecialPowerTemplate& specialPowerTemplate) const {
     for (const auto& [itemSpecialPowerTemplate, itemUpgrade]: this->getItemPowers()) {
         if (itemSpecialPowerTemplate == &specialPowerTemplate) {
             return itemUpgrade;

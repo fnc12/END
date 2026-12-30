@@ -81,7 +81,8 @@ void TestMapBuildOrders::send(UnsignedInt frame) const {
         if (object != nullptr && button != nullptr && button->getCommandType() == GUI_COMMAND_INVENTORY_SLOT) {
             std::optional<Coord2D> where;
             if (order.size() == 5) {
-                where = Coord2D{static_cast<Real>(atof(order.at(3).c_str())), static_cast<Real>(atof(order.at(4).c_str()))};
+                where =
+                    Coord2D{static_cast<Real>(atof(order.at(3).c_str())), static_cast<Real>(atof(order.at(4).c_str()))};
             }
             this->sendItemUseOrder(frame, *object, *button, where);
             continue;
@@ -173,9 +174,7 @@ void TestMapBuildOrders::sendUpgradeOrder(UnsignedInt frame,
     message->appendIntegerArgument(upgradeTemplate->getUpgradeNameKey());
 }
 
-void TestMapBuildOrders::sendItemPurchaseOrder(UnsignedInt frame,
-                                               Object& shop,
-                                               const CommandButton& itemButton) const {
+void TestMapBuildOrders::sendItemPurchaseOrder(UnsignedInt frame, Object& shop, const CommandButton& itemButton) const {
     const UpgradeTemplate* itemUpgrade = itemButton.getUpgradeTemplate();
     Player* localPlayer = ThePlayerList != nullptr ? ThePlayerList->getLocalPlayer() : nullptr;
     if (itemUpgrade == nullptr || localPlayer == nullptr || TheUpgradeCenter == nullptr) {
@@ -208,7 +207,8 @@ void TestMapBuildOrders::sendItemUseOrder(UnsignedInt frame,
     const InventoryItem* inventoryItem = TheControlBar->findInventorySlotItem(hero, slotButton);
     const CommandButton* useButton =
         inventoryItem != nullptr ? TheControlBar->findInventoryItemUseButton(*inventoryItem) : nullptr;
-    const SpecialPowerTemplate* specialPowerTemplate = useButton != nullptr ? useButton->getSpecialPowerTemplate() : nullptr;
+    const SpecialPowerTemplate* specialPowerTemplate =
+        useButton != nullptr ? useButton->getSpecialPowerTemplate() : nullptr;
     const SpecialPowerModuleInterface* specialPowerModule =
         specialPowerTemplate != nullptr ? hero.getSpecialPowerModule(specialPowerTemplate) : nullptr;
     std::cerr << std::format("TEST_MAP use_item frame={} object={} slot={} item={} charges={} ready={}\n",

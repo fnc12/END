@@ -1080,11 +1080,11 @@ bool GameLogic::onPurchaseItem(GameMessage* msg) {
     if (purchaseResult != ItemPurchaseResult::bought && msgPlayer->isLocalPlayer() && TheInGameUI != nullptr &&
         TheGameText != nullptr) {
         if (purchaseResult == ItemPurchaseResult::noHeroInRange) {
-            TheInGameUI->message(TheGameText->FETCH_OR_SUBSTITUTE("END:ItemNoHeroInRange",
-                                                                  L"Bring your hero closer to the shop"));
+            TheInGameUI->message(
+                TheGameText->FETCH_OR_SUBSTITUTE("END:ItemNoHeroInRange", L"Bring your hero closer to the shop"));
         } else if (purchaseResult == ItemPurchaseResult::noRoom) {
-            TheInGameUI->message(TheGameText->FETCH_OR_SUBSTITUTE("END:ItemNoRoom",
-                                                                  L"Your hero has no room for this item"));
+            TheInGameUI->message(
+                TheGameText->FETCH_OR_SUBSTITUTE("END:ItemNoRoom", L"Your hero has no room for this item"));
         } else if (purchaseResult == ItemPurchaseResult::notEnoughMoney) {
             TheInGameUI->message(TheGameText->FETCH_OR_SUBSTITUTE("END:ItemNotEnoughMoney", L"Not enough money"));
         }

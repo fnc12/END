@@ -740,8 +740,9 @@ std::string ReplayTrace::describeArgument(const GameMessage& gameMessage,
     const bool namesTemplate =
         argumentIndex == 0 && (type == GameMessage::MSG_QUEUE_UNIT_CREATE || type == GameMessage::MSG_DOZER_CONSTRUCT ||
                                type == GameMessage::MSG_DOZER_CONSTRUCT_LINE);
-    const bool namesUpgrade = (argumentIndex == 1 && (type == GameMessage::MSG_QUEUE_UPGRADE || type == GameMessage::MSG_PURCHASE_ITEM)) ||
-                              (argumentIndex == 0 && type == GameMessage::MSG_CANCEL_UPGRADE);
+    const bool namesUpgrade =
+        (argumentIndex == 1 && (type == GameMessage::MSG_QUEUE_UPGRADE || type == GameMessage::MSG_PURCHASE_ITEM)) ||
+        (argumentIndex == 0 && type == GameMessage::MSG_CANCEL_UPGRADE);
     const bool namesScience = argumentIndex == 0 && type == GameMessage::MSG_PURCHASE_SCIENCE;
     const bool namesSpecialPower = argumentIndex == 0 && (type == GameMessage::MSG_DO_SPECIAL_POWER ||
                                                           type == GameMessage::MSG_DO_SPECIAL_POWER_AT_LOCATION ||

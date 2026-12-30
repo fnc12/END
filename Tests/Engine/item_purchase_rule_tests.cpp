@@ -63,8 +63,10 @@ TEST_CASE("ItemPurchaseRule", "[purchase]") {
         itemPurchaseServices.heroInRange = false;
 
         CHECK(itemPurchaseRule.purchase(itemPurchaseServices) == ItemPurchaseResult::noHeroInRange);
-        const std::vector<Call> expectedCalls = {
-            Mock::IsShopCall{}, Mock::IsCustomerCall{}, Mock::SellsItemCall{}, Mock::FindHeroInRangeCall{}};
+        const std::vector<Call> expectedCalls = {Mock::IsShopCall{},
+                                                 Mock::IsCustomerCall{},
+                                                 Mock::SellsItemCall{},
+                                                 Mock::FindHeroInRangeCall{}};
         CHECK(itemPurchaseServices.calls == expectedCalls);
     }
     SECTION("no free slot: refused") {

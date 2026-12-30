@@ -1049,15 +1049,16 @@ namespace etg {
                          {},
                          Responses::object),
                    objectDidBuyItemHelp),
-            helped(call("object.item_charges",
-                        "Object",
-                        "Object's charges of an item",
-                        "Charges of {1} of {0}",
-                        "The charges left of the item in the object's inventory; 1 for a permanent item it owns, 0 when "
-                        "it has none.",
-                        itemChargesParameters,
-                        ValueType::integer),
-                   objectItemChargesHelp),
+            helped(
+                call("object.item_charges",
+                     "Object",
+                     "Object's charges of an item",
+                     "Charges of {1} of {0}",
+                     "The charges left of the item in the object's inventory; 1 for a permanent item it owns, 0 when "
+                     "it has none.",
+                     itemChargesParameters,
+                     ValueType::integer),
+                objectItemChargesHelp),
         };
 
         constexpr std::array<ValueType, 1> depositKeyValueTypes{ValueType::objectType};

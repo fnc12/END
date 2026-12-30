@@ -538,7 +538,8 @@ static void setBuildQueueCountText(GameWindow& button, const UnicodeString& text
 //-------------------------------------------------------------------------------------------------
 void ControlBar::populateInventorySlot(GameWindow& window, const Object& object, const CommandButton& slotButton) {
     const InventoryItem* inventoryItem = this->findInventorySlotItem(object, slotButton);
-    const CommandButton* useButton = inventoryItem != nullptr ? this->findInventoryItemUseButton(*inventoryItem) : nullptr;
+    const CommandButton* useButton =
+        inventoryItem != nullptr ? this->findInventoryItemUseButton(*inventoryItem) : nullptr;
     if (useButton == nullptr) {
         window.winHide(TRUE);
         return;

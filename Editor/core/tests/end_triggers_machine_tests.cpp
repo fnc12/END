@@ -2282,16 +2282,18 @@ trigger "Hero bought" {
         const FunctionId itemCharges = *builtInFunctionTable().findFunction("object.item_charges");
         SECTION("a hero with two heal kits") {
             CHECK(runningSet.raise("object.did_buy_item", EventResponses{7}).triggerFailures.empty());
-            const std::vector<EngineFunctionsMock::Call> expectedCalls{EngineFunctionsMock::CallCall{
-                itemCharges, {7, textConstantIndex(runningSet.program, "Upgrade_CorridorsHealKit")}}};
+            const std::vector<EngineFunctionsMock::Call> expectedCalls{
+                EngineFunctionsMock::CallCall{itemCharges,
+                                              {7, textConstantIndex(runningSet.program, "Upgrade_CorridorsHealKit")}}};
             CHECK(runningSet.engineFunctionsMock.calls == expectedCalls);
             CHECK(runningSet.variable("Bought") == 1);
             CHECK(runningSet.variable("HealKits") == 2);
         }
         SECTION("a hero without one") {
             CHECK(runningSet.raise("object.did_buy_item", EventResponses{8}).triggerFailures.empty());
-            const std::vector<EngineFunctionsMock::Call> expectedCalls{EngineFunctionsMock::CallCall{
-                itemCharges, {8, textConstantIndex(runningSet.program, "Upgrade_CorridorsHealKit")}}};
+            const std::vector<EngineFunctionsMock::Call> expectedCalls{
+                EngineFunctionsMock::CallCall{itemCharges,
+                                              {8, textConstantIndex(runningSet.program, "Upgrade_CorridorsHealKit")}}};
             CHECK(runningSet.engineFunctionsMock.calls == expectedCalls);
             CHECK(runningSet.variable("Bought") == 1);
             CHECK(runningSet.variable("HealKits") == 0);

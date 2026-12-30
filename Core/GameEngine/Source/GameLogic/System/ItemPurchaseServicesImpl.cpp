@@ -29,11 +29,14 @@
 #include "GameLogic/Object.h"
 #include "GameLogic/PartitionManager.h"
 
-ItemPurchaseServicesImpl::ItemPurchaseServicesImpl(Player& player, ObjectID shopID, const UpgradeTemplate* itemUpgrade) :
+ItemPurchaseServicesImpl::ItemPurchaseServicesImpl(Player& player,
+                                                   ObjectID shopID,
+                                                   const UpgradeTemplate* itemUpgrade) :
     player(player), shopObject(TheGameLogic->findObjectByID(shopID)), itemUpgrade(itemUpgrade) {}
 
 bool ItemPurchaseServicesImpl::isShop() const {
-    return this->shopObject != nullptr && !this->shopObject->isEffectivelyDead() && this->shopObject->getShop() != nullptr;
+    return this->shopObject != nullptr && !this->shopObject->isEffectivelyDead() &&
+           this->shopObject->getShop() != nullptr;
 }
 
 bool ItemPurchaseServicesImpl::isCustomer() const {
@@ -55,9 +58,9 @@ bool ItemPurchaseServicesImpl::findHeroInRange() {
             object->isEffectivelyDead()) {
             continue;
         }
-        const Real distanceSquared =
-            ThePartitionManager->getDistanceSquared(this->shopObject, object, FROM_CENTER_2D);
-        if (distanceSquared <= nearestDistanceSquared && (this->hero == nullptr || distanceSquared < nearestDistanceSquared)) {
+        const Real distanceSquared = ThePartitionManager->getDistanceSquared(this->shopObject, object, FROM_CENTER_2D);
+        if (distanceSquared <= nearestDistanceSquared &&
+            (this->hero == nullptr || distanceSquared < nearestDistanceSquared)) {
             this->hero = object;
             nearestDistanceSquared = distanceSquared;
         }

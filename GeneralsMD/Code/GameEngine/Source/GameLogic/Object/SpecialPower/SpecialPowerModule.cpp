@@ -352,8 +352,8 @@ Real SpecialPowerModule::getPercentReady() const {
     }
 
     // calculate the percent
-    Real percent =
-        1.0f - ((readyFrame - TheGameLogic->getFrame()) / static_cast<Real>(modData->m_specialPowerTemplate->getReloadTime()));
+    Real percent = 1.0f - ((readyFrame - TheGameLogic->getFrame()) /
+                           static_cast<Real>(modData->m_specialPowerTemplate->getReloadTime()));
 
     return percent;
 #else
@@ -675,7 +675,8 @@ Bool SpecialPowerModule::canDoSpecialPower() const {
 
     // An item's power only while the hero owns the item (InventoryBehavior; no object of an EA map has one).
     if (const InventoryBehavior* inventory = getObject()->getInventory();
-        inventory != nullptr && !inventory->isSpecialPowerAllowed(*getSpecialPowerModuleData()->m_specialPowerTemplate)) {
+        inventory != nullptr &&
+        !inventory->isSpecialPowerAllowed(*getSpecialPowerModuleData()->m_specialPowerTemplate)) {
         return false;
     }
 

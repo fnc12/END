@@ -938,7 +938,8 @@ std::int32_t EndTriggerFunctions::objectItemCharges(const etg::Program& program,
     if (inventory == nullptr || TheUpgradeCenter == nullptr) {
         return 0;
     }
-    const UpgradeTemplate* itemUpgrade = TheUpgradeCenter->findUpgrade(this->textConstantOf(program, arguments[1]).c_str());
+    const UpgradeTemplate* itemUpgrade =
+        TheUpgradeCenter->findUpgrade(this->textConstantOf(program, arguments[1]).c_str());
     if (itemUpgrade == nullptr) {
         return 0;
     }
