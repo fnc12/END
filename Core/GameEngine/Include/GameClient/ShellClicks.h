@@ -29,8 +29,8 @@
 // frames it presented: GameClient/ShellDisplayReport.h) and "@quit".
 //
 // Steps that go through the input as a player's do, for the checks of the skirmish
-// map dialog (scripts/qa/menus/): "@click:<window>" (GameClient/ShellMouseClick.h), "@key:escape", "@key:enter" and "@key:<a-z>"
-// (GameClient/ShellKeyPress.h); and reports: "@state:<window>" (GameClient/ShellWindowReport.h), "@game"
+// map dialog (scripts/qa/menus/): "@click:<window>" (GameClient/ShellMouseClick.h), "@key:escape", "@key:enter"
+// and "@key:<a-z>" (GameClient/ShellKeyPress.h); and reports: "@state:<window>" (GameClient/ShellWindowReport.h), "@game"
 // (GameClient/ShellGameReport.h). "<list box>=<entry text>" selects a list box's entry.
 //
 // "@mouse:back" and "@mouse:forward": a side mouse button through the mouse device

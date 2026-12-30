@@ -88,10 +88,10 @@ class Team;
 //                                  With a player upgrade's button the object researches the upgrade as the click
 //                                  queues it (MSG_QUEUE_UPGRADE, refused like the click when the player cannot afford it
 //                                  or the queue is full): "TEST_MAP build ... upgrade=... affordable=... can_make=...".
-//                                  With a shop's item button (PURCHASE_ITEM) the local player buys the item as the click
-//                                  does (the shop selected, MSG_PURCHASE_ITEM; sent even when the click would not be,
-//                                  affordable=no, to test the logic's own checks): "TEST_MAP buy_item ..." and the
-//                                  logic's "TEST_MAP purchase ... result=...".
+//                                  With a shop's item button (PURCHASE_ITEM) the local player buys the item as the
+//                                  click does (the shop selected, MSG_PURCHASE_ITEM; sent even when the click would
+//                                  not be, affordable=no, to test the logic's own checks): "TEST_MAP buy_item ..." and
+//                                  the logic's "TEST_MAP purchase ... result=...".
 //                                  With a hero's inventory slot button (INVENTORY_SLOT; "hero,button,frame,x,y" for an
 //                                  item with a target) the slot's item is used as the click on its use button does
 //                                  (MSG_DO_SPECIAL_POWER, MSG_DO_SPECIAL_POWER_AT_LOCATION at x,y): "TEST_MAP use_item

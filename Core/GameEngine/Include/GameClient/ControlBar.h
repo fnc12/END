@@ -832,8 +832,8 @@ class ControlBar : public SubsystemInterface {
     /// set the command data into the button
     void setControlCommand(GameWindow* button, const CommandButton* commandButton);
 
-    // The hero's active item an INVENTORY_SLOT button stands for (its InventorySlot among the inventory's active slots);
-    // none while the slot is free or the object has no inventory.
+    // The hero's active item an INVENTORY_SLOT button stands for (its InventorySlot among the inventory's active
+    // slots); none while the slot is free or the object has no inventory.
     const InventoryItem* findInventorySlotItem(const Object& object, const CommandButton& slotButton) const;
 
     // The use button of an active item (its Upgrade's InventoryUseCommand); none when the map has no such button.
@@ -914,7 +914,8 @@ class ControlBar : public SubsystemInterface {
     // An INVENTORY_SLOT button of the selected hero: the item's use button with the slot's hotkey and the charges, or
     // the window hidden while the slot is free.
     void populateInventorySlot(GameWindow& window, const Object& object, const CommandButton& slotButton);
-    // setControlCommand with the hotkey of another button's label (an inventory slot's), before the key bindings or not.
+    // setControlCommand with the hotkey of another button's label (an inventory slot's), before the key bindings or
+    // not.
     void setControlCommand(GameWindow* button,
                            const CommandButton* commandButton,
                            const AsciiString& hotKeyTextLabel,
