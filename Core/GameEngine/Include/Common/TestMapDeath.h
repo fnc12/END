@@ -22,7 +22,8 @@
 
 #include <string>
 
-// One death of a -testMapDeathLog line (Common/TestMapDeathLog.h): what died, whose it was, who killed it and where.
+// One death of a -testMapDeathLog line (Common/TestMapDeathLog.h): what died, whose it was, who killed it, where,
+// what it cost and whether it was still being built.
 struct TestMapDeath {
     UnsignedInt frame = 0;
     UnsignedInt victimID = 0;
@@ -30,6 +31,9 @@ struct TestMapDeath {
     std::string ownerName;  // the dying object's player (TestMapPlayerName), "-" for none
     UnsignedInt killerID = 0;  // the damage's source object, 0 for none
     std::string killerTemplate;  // "-" when the source object is none or gone
+    std::string killerOwnerName;  // the killer's player (TestMapPlayerName), "-" when the source object is none or gone
+    Int cost = 0;  // what the dying object costs its player (ThingTemplate::calcCostToBuild): a cash bounty's base
+    bool underConstruction = false;  // still being built (OBJECT_STATUS_UNDER_CONSTRUCTION): its kill pays no bounty
     Real x = 0.0f;
     Real y = 0.0f;
 };

@@ -74,6 +74,7 @@
 #include <array>
 #include <format>
 #include <iostream>
+#include <limits>
 #include <utility>
 
 // The trigger library's lists of the engine's names have the engine's sizes (their names are
@@ -121,7 +122,7 @@ EndTriggerFunctions::EndTriggerFunctions(EndTriggerOrders& endTriggerOrders,
     const std::span<const etg::FunctionEntry> functionEntries = functionTable.functions();
     this->implementations.assign(functionEntries.size(), nullptr);
     this->linkImplementations.assign(functionEntries.size(), nullptr);
-    const std::array<std::pair<std::string_view, Implementation>, 36> namedImplementations{{
+    const std::array<std::pair<std::string_view, Implementation>, 39> namedImplementations{{
         {"area.contains", &EndTriggerFunctions::areaContains},
         {"object.is_structure", &EndTriggerFunctions::objectIsStructure},
         {"object.is_kind_of", &EndTriggerFunctions::objectIsKindOf},
@@ -158,6 +159,9 @@ EndTriggerFunctions::EndTriggerFunctions(EndTriggerOrders& endTriggerOrders,
         {"player.level", &EndTriggerFunctions::playerLevel},
         {"object.set_max_health", &EndTriggerFunctions::setObjectMaxHealth},
         {"object.set_damage_bonus", &EndTriggerFunctions::setObjectDamageBonus},
+        {"player.add_money", &EndTriggerFunctions::addPlayerMoney},
+        {"player.money", &EndTriggerFunctions::playerMoney},
+        {"player.set_cash_bounty", &EndTriggerFunctions::setPlayerCashBounty},
     }};
     const std::array<std::pair<std::string_view, LinkImplementation>, 11> namedLinkImplementations{{
         {"area", &EndTriggerFunctions::linkArea},
@@ -899,6 +903,39 @@ std::int32_t EndTriggerFunctions::setObjectMaxHealth(const etg::Program&, std::s
 std::int32_t EndTriggerFunctions::setObjectDamageBonus(const etg::Program&, std::span<const std::int32_t> arguments) {
     if (Object* object = TheGameLogic->findObjectByID(static_cast<ObjectID>(arguments[0]))) {
         object->setTriggerDamageBonusPercent(arguments[1]);
+    }
+    return 0;
+}
+
+std::int32_t EndTriggerFunctions::addPlayerMoney(const etg::Program&, std::span<const std::int32_t> arguments) {
+    Player* moneyPlayer = this->playerOf(arguments[0]);
+    if (moneyPlayer == nullptr) {
+        return 0;
+    }
+    // As EA's PLAYER_GIVE_MONEY (ScriptActions::doGiveMoney): a deposit with the money sound, a negative amount
+    // withdrawn down to 0.
+    Money* money = moneyPlayer->getMoney();
+    const std::int32_t amount = arguments[1];
+    if (amount < 0) {
+        money->withdraw(static_cast<UnsignedInt>(-static_cast<std::int64_t>(amount)));
+    } else {
+        money->deposit(static_cast<UnsignedInt>(amount));
+    }
+    return 0;
+}
+
+std::int32_t EndTriggerFunctions::playerMoney(const etg::Program&, std::span<const std::int32_t> arguments) {
+    if (const Player* moneyPlayer = this->playerOf(arguments[0])) {
+        // The money is unsigned: more than the largest integer of the triggers is that integer.
+        const UnsignedInt money = moneyPlayer->getMoney()->countMoney();
+        return static_cast<std::int32_t>(std::min<UnsignedInt>(money, std::numeric_limits<std::int32_t>::max()));
+    }
+    return 0;
+}
+
+std::int32_t EndTriggerFunctions::setPlayerCashBounty(const etg::Program&, std::span<const std::int32_t> arguments) {
+    if (Player* bountyPlayer = this->playerOf(arguments[0])) {
+        bountyPlayer->setCashBounty(static_cast<Real>(arguments[1]) / 100.0f);
     }
     return 0;
 }

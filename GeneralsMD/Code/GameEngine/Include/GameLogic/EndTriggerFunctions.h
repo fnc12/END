@@ -223,6 +223,16 @@ class EndTriggerFunctions : public etg::EngineFunctions {
     // object.set_damage_bonus: Object::setTriggerDamageBonusPercent; nothing when the object does not resolve.
     std::int32_t setObjectDamageBonus(const etg::Program& program, std::span<const std::int32_t> arguments);
 
+    // player.add_money: Money::deposit of the amount, Money::withdraw of a negative one (EA's
+    // ScriptActions::doGiveMoney); nothing for no player.
+    std::int32_t addPlayerMoney(const etg::Program& program, std::span<const std::int32_t> arguments);
+
+    // player.money: Money::countMoney, 0 for no player.
+    std::int32_t playerMoney(const etg::Program& program, std::span<const std::int32_t> arguments);
+
+    // player.set_cash_bounty: Player::setCashBounty of the percent as a share (20 is 0.2); nothing for no player.
+    std::int32_t setPlayerCashBounty(const etg::Program& program, std::span<const std::int32_t> arguments);
+
     // player.are_allies: each player's relationship to the other's default team is ALLIES, as VictoryConditions asks
     // it (false for no player and for a player and himself).
     std::int32_t playersAreAllies(const etg::Program& program, std::span<const std::int32_t> arguments);

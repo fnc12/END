@@ -34,7 +34,7 @@ TestMapDeathLog::TestMapDeathLog(const TestMapPlayerName& testMapPlayerName) : t
 
 std::string TestMapDeathLog::line(const TestMapDeath& testMapDeath) const {
     return std::format("TEST_MAP death frame={:d} victim={:d} template={} owner={} killer={:d} killer_template={} "
-                       "x={:.1f} y={:.1f}\n",
+                       "x={:.1f} y={:.1f} killer_owner={} cost={:d} under_construction={}\n",
                        testMapDeath.frame,
                        testMapDeath.victimID,
                        testMapDeath.victimTemplate,
@@ -42,7 +42,10 @@ std::string TestMapDeathLog::line(const TestMapDeath& testMapDeath) const {
                        testMapDeath.killerID,
                        testMapDeath.killerTemplate,
                        testMapDeath.x,
-                       testMapDeath.y);
+                       testMapDeath.y,
+                       testMapDeath.killerOwnerName,
+                       testMapDeath.cost,
+                       testMapDeath.underConstruction ? "yes" : "no");
 }
 
 void TestMapDeathLog::print(const Object& object, const DamageInfo& damageInfo) const {
@@ -53,9 +56,13 @@ void TestMapDeathLog::print(const Object& object, const DamageInfo& damageInfo) 
     testMapDeath.ownerName = this->testMapPlayerName.of(object.getControllingPlayer()).str();
     testMapDeath.killerID = UnsignedInt(damageInfo.in.m_sourceID);
     testMapDeath.killerTemplate = "-";
+    testMapDeath.killerOwnerName = "-";
     if (const Object* killerObject = TheGameLogic->findObjectByID(damageInfo.in.m_sourceID)) {
         testMapDeath.killerTemplate = killerObject->getTemplate()->getName().str();
+        testMapDeath.killerOwnerName = this->testMapPlayerName.of(killerObject->getControllingPlayer()).str();
     }
+    testMapDeath.cost = object.getTemplate()->calcCostToBuild(object.getControllingPlayer());
+    testMapDeath.underConstruction = object.testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION);
     const Coord3D& position = *object.getPosition();
     testMapDeath.x = position.x;
     testMapDeath.y = position.y;
