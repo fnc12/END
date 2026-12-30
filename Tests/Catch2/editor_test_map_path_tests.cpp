@@ -41,14 +41,14 @@ TEST_CASE("EditorTestMapPath", "[isTestCopy]") {
     }
 
     SECTION("the player's maps and END's own maps") {
-        const std::string_view mapPath = GENERATE(
-            std::string_view("c:\\users\\player\\documents\\command and conquer generals zero hour "
-                             "data\\maps\\corridors\\corridors.endmap"),
-            std::string_view("maps\\bay of pigs\\bay of pigs.endmap"),
-            std::string_view("maps\\straight to hormuz\\straight to hormuz.endmap"),
-            std::string_view("/home/player/maps/__editortest2/__editortest2.endmap"),
-            std::string_view("/home/player/maps/my__editortest/my__editortest.endmap"),
-            std::string_view("/home/player/maps/__editortest/bay of pigs/bay of pigs.endmap"));
+        const std::string_view mapPath =
+            GENERATE(std::string_view("c:\\users\\player\\documents\\command and conquer generals zero hour "
+                                      "data\\maps\\corridors\\corridors.endmap"),
+                     std::string_view("maps\\bay of pigs\\bay of pigs.endmap"),
+                     std::string_view("maps\\straight to hormuz\\straight to hormuz.endmap"),
+                     std::string_view("/home/player/maps/__editortest2/__editortest2.endmap"),
+                     std::string_view("/home/player/maps/my__editortest/my__editortest.endmap"),
+                     std::string_view("/home/player/maps/__editortest/bay of pigs/bay of pigs.endmap"));
         CHECK_FALSE(editorTestMapPath.isTestCopy(mapPath));
     }
 
