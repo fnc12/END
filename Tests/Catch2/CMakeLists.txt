@@ -189,6 +189,10 @@ add_executable(unit_tests
     ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/Common/TestMapAgentOrderParser.cpp
     health_bar_band_tests.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/Common/HealthBarBand.cpp
+    # The old TV's switch-off that closes the game: its timing and its star (standalone).
+    crt_power_off_tests.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/GameClient/CrtPowerOffCurve.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/GameClient/CrtPowerOffStar.cpp
 )
 target_compile_definitions(unit_tests PRIVATE END_VERSION_FILE="${CMAKE_CURRENT_SOURCE_DIR}/../../end-version.txt")
 

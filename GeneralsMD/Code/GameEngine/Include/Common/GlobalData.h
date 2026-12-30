@@ -37,6 +37,7 @@
 #include "Common/SubsystemInterface.h"
 #include "Common/TestMapSettings.h"
 #include "GameClient/Color.h"
+#include "GameClient/CrtPowerOffOptions.h"
 #include "Common/STLTypedefs.h"
 #include "Common/Money.h"
 #include "Common/ReplayTraceOptions.h"
@@ -591,7 +592,7 @@ class GlobalData : public SubsystemInterface {
     UnsignedInt m_networkFPSHistoryLength;  ///< The number of fps history entries
     UnsignedInt m_networkLatencyHistoryLength;  ///< The number of ping history entries.
     UnsignedInt m_networkCushionHistoryLength;  ///< The number of cushion values to keep.
-    UnsignedInt m_networkRunAheadMetricsTime;  ///< The number of miliseconds between run ahead metrics things
+    UnsignedInt m_networkRunAheadMetricsTime;  ///< The number of milliseconds between run ahead metrics things
     UnsignedInt
         m_networkKeepAliveDelay;  ///< The number of seconds between when the connections to each player send a keep-alive packet.
     UnsignedInt
@@ -679,6 +680,9 @@ class GlobalData : public SubsystemInterface {
     AsciiString m_generalsAssetPath;
     // Force loose files on disk to override mod archives (#397)
     Bool m_looseFilesWin;
+
+    // The old TV's switch-off when the game closes (GameClient/CrtPowerOffOptions.h).
+    CrtPowerOffOptions crtPowerOffOptions;
 
     //-allAdvice feature
     //Bool m_allAdvice;
