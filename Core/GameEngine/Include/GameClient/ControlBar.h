@@ -1067,10 +1067,19 @@ class ControlBar : public SubsystemInterface {
     CommandSet* findNonConstCommandSet(const AsciiString& name);
 
     // The game's map takes the general's powers away (its rule general_powers = off, GameLogic::areGeneralPowersOff):
-    // the general's button and the rank bar are hidden and the general's powers window does not open.
+    // the general's powers window shows the general's level and his experience, with no power to buy.
     bool areGeneralPowersOff() const;
     // The general's button and the rank bar of ControlBar.wnd.
     GeneralPowersWindows findGeneralPowersWindows() const;
+    // The general's powers window of a map without the general's powers: its title (the level), its experience bar,
+    // no general's points and no power to buy.
+    void populateGeneralLevel(const Player& player);
+    // The title of the general's powers window for the player's level: the level's own name when the map's INI
+    // defines the level (its RankName), else the game's SCIENCE:Rank<level>.
+    UnicodeString generalLevelTitle(const Player& player) const;
+    // The general's powers window's labels of its rows of powers ("RANK REQUIRED - 1 Star General", GUI:Rank1Required,
+    // Rank3Required and Rank8Required) shown, or hidden on a map without the general's powers.
+    void showRankRequiredLabels(bool shown);
 
     const Image* m_genStarOn;
     const Image* m_genStarOff;
