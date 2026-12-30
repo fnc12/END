@@ -65,11 +65,13 @@
 #      its centre on the beach (4185,4505; the pathfinder's closest cell to the point was a cell of the coast).
 #    - BayOfPigsFleetWaves (a test copy, check_map.py scripts fleet-waves; the owner's playtest of 30/12/2026: the
 #      computer's battleship hunted once, when built, and then stood at its shipyard for 10 minutes): a Normal America
-#      computer at start 4 owns that base's shipyard from the start (and $20000); gunboats of the idle local player come
-#      on the open sea at 5 s, 330 s and 600 s, each far from the last, FLEET_FRAMES frames: the computer's ships sink
-#      each of them (a ship of it within 700 when the gunboat is gone). Its ship teams hunt again on every attack wave
-#      of the stock skirmish scripts (../shipyard/ai_additions.py, the flag _LAUNCH_ATTACK its tanks attack on). Before:
-#      only the first was sunk (when the ships were built), the other two stayed afloat to the end.
+#      computer at start 4 owns that base's shipyard from the start (and $20000); the local player's Command Center and
+#      dozer go at 1 s, an indestructible Power Plant of his on a plateau top (out of every ship's reach) keeps him in
+#      the game; unarmed transports of his come on the open sea at 5 s, 450 s and 660 s, each far from the last and out
+#      of sight of the computer's idle ships, FLEET_FRAMES frames: the computer's ships sink each of them (a ship of it
+#      within 700 when the transport is gone). Its ship teams hunt again on every attack wave of the stock skirmish
+#      scripts (../shipyard/ai_additions.py, the flag _LAUNCH_ATTACK its tanks attack on). Before: only the first was
+#      sunk (by the gunboats' hunt when built), the other two stayed afloat to the end.
 #    - BayOfPigsSix (five computer players and the idle local player, AI_FRAMES frames; the local player may be beaten by
 #      then): the game runs without a crash,
 #      the computers capture shipyards and build ships (../shipyard/ai_additions.py, as on Hormuz).
@@ -281,9 +283,10 @@ checks land-click BayOfPigsLandClick
 
 # The owner's playtest of 30/12/2026: the computer's battleship hunted once and then stood at its shipyard.
 test_copy fleet-waves BayOfPigsFleetWaves
-LOCAL_MAY_LOSE=1 PLAY_MAP="${USER_MAPS}/BayOfPigsFleetWaves/BayOfPigsFleetWaves.endmap" play BayOfPigsFleetWaves \
+PLAY_MAP="${USER_MAPS}/BayOfPigsFleetWaves/BayOfPigsFleetWaves.endmap" play BayOfPigsFleetWaves \
     "${FLEET_FRAMES}" 1 -testMapFaction FactionAmerica -testMapAIStart 4 -testMapAIFaction FactionAmerica \
-    -testMapAIDifficulty normal -testMapTrackObjects 30 -testMapListObjects "EndShipGunboat;EndShipBattleship"
+    -testMapAIDifficulty normal -testMapTrackObjects 30 \
+    -testMapListObjects "EndShipGunboat;EndShipBattleship;EndShipTransport;AmericaPowerPlant"
 checks fleet-waves BayOfPigsFleetWaves
 
 LOCAL_MAY_LOSE=1 play BayOfPigsSix "${AI_FRAMES}" 5 -testMapFaction FactionAmerica \

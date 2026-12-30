@@ -84,12 +84,17 @@ LAND_CLICK_SHIPS = (("LandClickBattleship", "EndShipBattleship", (4999, 5474)),
                     ("LandClickGunboat", "EndShipGunboat", (5150, 5300)))
 LAND_CLICK_STILL_FRAMES = 300  # stopped: no move over 3 in the last 10 s
 # The owner's playtest of 30/12/2026: the computer's battleship hunted once, right after it was built, and then stood at
-# its shipyard for 10 minutes. The computer player1 at start 4 gets that base's shipyard at the start; gunboats of the
-# local player come on the open sea one after another, each far from the last (name, position, second it comes): its
-# ships must go after each, as its tanks go on each attack wave of the stock skirmish scripts.
+# its shipyard for 10 minutes. The computer player1 at start 4 gets that base's shipyard at the start; the local
+# player's only own object is an indestructible Power Plant on the plateau top south-west of the middle (out of every
+# ship's reach: the computer cannot win, its ships have nothing to hunt but what comes on the sea); unarmed transports
+# of his come on the open sea one after another, each far from the last and out of sight of the computer's idle ships
+# (name, position, second it comes; the last two after the computer's ships are all built and idle). Its ships must go
+# after each, as its tanks go on each attack wave of the stock skirmish scripts.
 FLEET_SHIPYARD = "ShipyardBase4"
-FLEET_PREYS = (("FleetPrey1", (5336, 2030), 5), ("FleetPrey2", (664, 3970), 330), ("FleetPrey3", (5237, 5237), 600))
-FLEET_PREY_NEAR = 150  # a gunboat this near a prey's spot is that prey (they stand still)
+FLEET_KEEPER = (2300, 2300)  # the plateau top 600 from the nearest coast
+FLEET_PREYS = (("FleetPrey1", (5336, 2030), 5), ("FleetPrey2", (4673, 1327), 450), ("FleetPrey3", (5366, 3525), 660))
+FLEET_PREY = "EndShipTransport"
+FLEET_PREY_NEAR = 150  # a transport this near a prey's spot is that prey (they stand still)
 FLEET_SHIP_NEAR = 700  # a computer ship this near a prey when it is gone sank it (the battleship's reach is 525)
 
 failures = 0
@@ -525,8 +530,8 @@ def check_unmanned_ship(log):
 
 
 def check_fleet_waves(log):
-    """The computer's ships sank each of the local player's gunboats that came on the sea, one after another: not only
-    the first, which they hunted when built."""
+    """The computer's ships sank each of the local player's transports that came on the sea, one after another: not
+    only the first, which they hunted when built."""
     tracks = read_tracks(log)
     if not tracks:
         report(False, "the objects are tracked")
@@ -536,7 +541,7 @@ def check_fleet_waves(log):
     report(bool(fleet), "the computer built ships (%d of them)" % len({t["id"] for t in fleet}))
     sunk = 0
     for name, (x, y), second in FLEET_PREYS:
-        ids = {t["id"] for t in tracks if t["template"] == "EndShipGunboat" and t["player_name"] != "player1" and
+        ids = {t["id"] for t in tracks if t["template"] == FLEET_PREY and t["player_name"] != "player1" and
                math.hypot(t["x"] - x, t["y"] - y) <= FLEET_PREY_NEAR}
         prey = sorted((t for t in tracks if t["id"] in ids), key=lambda t: t["frame"])
         if not prey:
@@ -552,7 +557,7 @@ def check_fleet_waves(log):
                "computer ships near it then: %s" % (name, second, x, y, gone, gone / 30.0,
                                                     sorted({"%s %s" % (t["template"], t["id"]) for t in near}) or "none"))
         sunk += bool(near)
-    report(sunk == len(FLEET_PREYS), "the computer's ships attacked %d times, one per gunboat that came (%d of %d sunk)" %
+    report(sunk == len(FLEET_PREYS), "the computer's ships attacked %d times, one per transport that came (%d of %d sunk)" %
            (sunk, sunk, len(FLEET_PREYS)))
 
 
@@ -905,20 +910,33 @@ def scripts(kind):
     if kind == "fleet-waves":
         setup = [
             {"type": "NAMED_TRANSFER_OWNERSHIP_PLAYER", "params": [["UNIT", FLEET_SHIPYARD], ["SIDE", "player1"]]},
-            {"type": "PLAYER_GIVE_MONEY", "params": [["SIDE", "player1"], ["INT", 20000]]}]
+            {"type": "PLAYER_GIVE_MONEY", "params": [["SIDE", "player1"], ["INT", 20000]]},
+            {"type": "SET_MILLISECOND_TIMER", "params": [["COUNTER", "FleetKeeper"], ["REAL", 1.0]]}]
         for name, _, second in FLEET_PREYS:
             setup.append({"type": "SET_MILLISECOND_TIMER", "params": [["COUNTER", name], ["REAL", float(second)]]})
         result = [
             {"name": "Setup", "comment": "Test only (run-bay-of-pigs-map-tests-macos.sh, BayOfPigsFleetWaves; the "
              "owner's playtest of 30/12/2026): the computer player1 owns the shipyard of its base from the start, with "
-             "money for its ships; gunboats of the local player come on the open sea one after another, far apart. "
+             "money for its ships; unarmed transports of the local player come on the open sea one after another, far "
+             "apart. "
              "Before the fix its ships hunted once, when built, and then stayed where that hunt ended.",
-             "oneShot": True, "conditions": [[{"type": "CONDITION_TRUE"}]], "actions": setup}]
+             "oneShot": True, "conditions": [[{"type": "CONDITION_TRUE"}]], "actions": setup},
+            {"name": "FleetKeeper", "comment": "At 1 s the local player's Command Center and dozer go (the computer's "
+             "battleship reached them from the sea and kept the hunt going); his indestructible Power Plant on the "
+             "plateau top keeps him in the game.",
+             "oneShot": True, "conditions": [[{"type": "TIMER_EXPIRED", "params": [["COUNTER", "FleetKeeper"]]}]],
+             "actions": [
+                {"type": "TEAM_DELETE", "params": [["TEAM", "teamplayer0"]]},
+                {"type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION", "params": [
+                    ["UNIT", "FleetKeeper"], ["OBJECT_TYPE", "AmericaPowerPlant"], ["TEAM", "teamplayer0"],
+                    ["COORD3D", [FLEET_KEEPER[0], FLEET_KEEPER[1], 0]], ["ANGLE", 0.0]]},
+                {"type": "UNIT_AFFECT_OBJECT_PANEL_FLAGS", "params": [
+                    ["UNIT", "FleetKeeper"], ["OBJECT_PANEL_FLAG", "Indestructible"], ["BOOLEAN", 1]]}]}]
         for name, (x, y), _ in FLEET_PREYS:
             result.append({"name": name, "oneShot": True,
                            "conditions": [[{"type": "TIMER_EXPIRED", "params": [["COUNTER", name]]}]], "actions": [
                 {"type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION", "params": [
-                    ["UNIT", name], ["OBJECT_TYPE", "EndShipGunboat"], ["TEAM", "teamplayer0"],
+                    ["UNIT", name], ["OBJECT_TYPE", FLEET_PREY], ["TEAM", "teamplayer0"],
                     ["COORD3D", [x, y, 0]], ["ANGLE", 0.0]]}]})
         return result
     if kind == "land-click":
