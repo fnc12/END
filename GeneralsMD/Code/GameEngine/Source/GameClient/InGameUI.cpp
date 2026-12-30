@@ -5079,13 +5079,13 @@ void InGameUI::addFloatingText(const UnicodeString& text, const Coord3D* pos, Co
         AsciiString asciiText;
         asciiText.translate(text);
         const Player* viewer = rts::getObservedOrLocalPlayer_Safe();
-        std::cerr << std::format(
-            "TEST_MAP floating_text frame={} viewer={} x={:.0f} y={:.0f} text='{}'\n",
-            TheGameLogic->getFrame(),
-            viewer != nullptr ? TheNameKeyGenerator->keyToName(viewer->getPlayerNameKey()).str() : "-",
-            pos->x,
-            pos->y,
-            asciiText.str());
+        std::cerr << std::format("TEST_MAP floating_text frame={} viewer={} x={:.0f} y={:.0f} text='{}'\n",
+                                 TheGameLogic->getFrame(),
+                                 viewer != nullptr ? TheNameKeyGenerator->keyToName(viewer->getPlayerNameKey()).str()
+                                                   : "-",
+                                 pos->x,
+                                 pos->y,
+                                 asciiText.str());
     }
     if (TheGameLogic->getDrawIconUI()) {
         FloatingTextData* newFTD = newInstance(FloatingTextData);

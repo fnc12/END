@@ -2271,8 +2271,9 @@ void Player::doBountyForKill(const Object* killer, const Object* victim) {
 
         //Display cash income floating over the recipient.
         // Only what this computer's screen shows: a map may show it to the receiver only (CashBountyTextRule).
-        if (CashBountyTextRule::isShownTo(
-                TheGlobalData->cashBountyTextForReceiverOnly, *this, *rts::getObservedOrLocalPlayer())) {
+        if (CashBountyTextRule::isShownTo(TheGlobalData->cashBountyTextForReceiverOnly,
+                                          *this,
+                                          *rts::getObservedOrLocalPlayer())) {
             UnicodeString moneyString;
             moneyString.format(TheGameText->fetch("GUI:AddCash"), bounty);
             Coord3D pos;

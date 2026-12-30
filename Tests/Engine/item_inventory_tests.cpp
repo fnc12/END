@@ -285,7 +285,9 @@ TEST_CASE("ItemInventory", "[takeAll]") {
             {.slotKind = InventorySlotKind::active,
              .slotIndex = 0,
              .inventoryItem = {.upgrade = airStrike, .charges = 0}},
-            {.slotKind = InventorySlotKind::active, .slotIndex = 1, .inventoryItem = {.upgrade = healKit, .charges = 2}},
+            {.slotKind = InventorySlotKind::active,
+             .slotIndex = 1,
+             .inventoryItem = {.upgrade = healKit, .charges = 2}},
         };
         CHECK(itemInventory.takeAll() == expectedItems);
         CHECK(itemInventory.getCharges(healKit) == std::nullopt);
@@ -294,8 +296,9 @@ TEST_CASE("ItemInventory", "[takeAll]") {
 
 TEST_CASE("ItemInventory", "[put]") {
     ItemInventory itemInventory(3, 2);
-    const StoredInventoryItem storedHealKits{
-        .slotKind = InventorySlotKind::active, .slotIndex = 2, .inventoryItem = {.upgrade = healKit, .charges = 2}};
+    const StoredInventoryItem storedHealKits{.slotKind = InventorySlotKind::active,
+                                             .slotIndex = 2,
+                                             .inventoryItem = {.upgrade = healKit, .charges = 2}};
 
     SECTION("no upgrade: notAnItem, nothing changed") {
         const StoredInventoryItem storedNothing{.slotKind = InventorySlotKind::active, .slotIndex = 0};
