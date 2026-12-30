@@ -132,6 +132,8 @@ namespace end_triggers_tests {
         std::set<std::int32_t> structures;
         // The money of each player (player.money; none: 0, no player).
         std::map<std::int32_t, std::int32_t> playerMoneys;
+        // The charges of each object's items by the item's upgrade name (object.item_charges; none: 0).
+        std::map<std::pair<std::int32_t, std::string>, std::int32_t> itemCharges;
         // The income displays on screen: (object type, text) by type; oil.show_income and oil.hide_income change
         // them.
         std::map<std::int32_t, std::string> incomeDisplays;

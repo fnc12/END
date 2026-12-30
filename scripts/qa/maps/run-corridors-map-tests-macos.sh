@@ -67,6 +67,15 @@
 #      its killer's team (not a GLA rebuild hole, not a tower being rebuilt), and the GLA's at most 75 more for each
 #      enemy vehicle it killed (EA's salvage crates). Every save and load above keeps every player's money (ending: the
 #      players' money lines).
+#   9. The shop and Burton's items (shop copy, the human on America's team, Burton at HeroSpawn1 within Shop1's radius;
+#      the clicks are -testMapBuild orders: a shop's button, an inventory slot's button): a heal kit bought without
+#      money is refused, with 5000 the camouflage, two heal kits (one slot, 2 charges) and the air strike are bought
+#      (5000 - 2400 - 2 x 150 - 1500 = 800 left), the camouflage again and the enemy's shop are refused; the heal kit
+#      takes the first active slot (Z) and the air strike the second (X), the camouflage a passive slot; each use of
+#      the heal kit takes a charge, the last one empties its slot; the air strike is ready, then not (its 2 minute
+#      cooldown); five more heal kits fill the stack (5) and the sixth is refused, as is a purchase out of the shop's
+#      radius; Burton is stealthed with the camouflage only; the replay plays back with its CRCs. A save and load in
+#      the middle (frame 250, a cooldown running) keeps the CRCs, the items and the money.
 # Logs: logs/corridors/. Exit code: number of failed checks.
 #
 # Environment: CNC_GENERALS_ZH_PATH / CNC_GENERALS_PATH (default ~/GeneralsX/GeneralsZH and ~/GeneralsX/Generals),
@@ -122,12 +131,14 @@ python3 -I "${HERE}/build_corridors_map.py" "${CLI}" "${ZH_DATA}" "${GEN_DATA}" 
     --waypoints "${CLIMB_EAST_START};${CLIMB_EAST_GOAL};${CLIMB_SOUTH_START};${CLIMB_SOUTH_GOAL}" \
     --copy "${WORK}/levels" "${HERE}/levels-probe.etg" - \
     --copy "${WORK}/damage" "${HERE}/damage-probe.etg" - \
-    --copy "${WORK}/plain" "${WORK}/plain-probe.etg" - > "${LOG_DIR}/build.log" 2>&1
+    --copy "${WORK}/plain" "${WORK}/plain-probe.etg" - \
+    --copy "${WORK}/shop" "${HERE}/shop-probe.etg" - > "${LOG_DIR}/build.log" 2>&1
 check "the map and its test copies are built by the editor's agent commands" \
     "$([[ $? == 0 && -f "${WORK}/maps/${MAP}/${MAP}.endmap" && -f "${WORK}/probe/${MAP}/${MAP}.endmap" &&
         -f "${WORK}/hospital/${MAP}/${MAP}.endmap" && -f "${WORK}/climb/${MAP}/${MAP}.endmap" &&
         -f "${WORK}/eapath/${MAP}/${MAP}.endmap" && -f "${WORK}/levels/${MAP}/${MAP}.endmap" &&
-        -f "${WORK}/damage/${MAP}/${MAP}.endmap" && -f "${WORK}/plain/${MAP}/${MAP}.endmap" ]]; echo $?)"
+        -f "${WORK}/damage/${MAP}/${MAP}.endmap" && -f "${WORK}/plain/${MAP}/${MAP}.endmap" &&
+        -f "${WORK}/shop/${MAP}/${MAP}.endmap" ]]; echo $?)"
 # Without the map there is nothing to play: the editor's refusal (an editor older than the map's triggers: "unknown
 # function") instead of a failure for every check.
 if [[ "${fail}" != 0 ]]; then
@@ -540,6 +551,75 @@ moneyChecks Towers 'player0,player1;player2' player2
 towerKiller="$(grep -a -m1 -E "${DEATH}(${TOWERS}) owner=player[12] " "${LOG_DIR}/Towers.log" | sed -n -E 's/.* killer_owner=([^ ]+) .*/\1/p')"
 check "Money: Towers: the first tower fallen was killed by an enemy's object (${towerKiller:-none}), so its team got the structure bounty" \
     "$([[ "${towerKiller}" =~ ^player[012]$ ]]; echo $?)"
+
+# 9. The shop and Burton's items.
+HERO=AmericaInfantryColonelBurton
+SHOP_ORDERS="Shop1,Command_CorridorsBuyHealKit,60;Shop1,Command_CorridorsBuyCamouflage,120"
+SHOP_ORDERS+=";Shop1,Command_CorridorsBuyHealKit,150;Shop1,Command_CorridorsBuyHealKit,165"
+SHOP_ORDERS+=";Shop1,Command_CorridorsBuyAirStrike,180;Shop1,Command_CorridorsBuyCamouflage,195"
+SHOP_ORDERS+=";Shop2,Command_CorridorsBuyAirStrike,210"
+SHOP_ORDERS+=";${HERO},Command_CorridorsInventorySlot1,240"
+SHOP_ORDERS+=";${HERO},Command_CorridorsInventorySlot2,300,1000,750;${HERO},Command_CorridorsInventorySlot2,330,1000,750"
+SHOP_ORDERS+=";${HERO},Command_CorridorsInventorySlot1,360;${HERO},Command_CorridorsInventorySlot1,390"
+for frame in 420 435 450 465 480 495; do
+    SHOP_ORDERS+=";Shop1,Command_CorridorsBuyHealKit,${frame}"
+done
+SHOP_ORDERS+=";Shop1,Command_CorridorsBuyHealKit,720"
+shopRun() {  # log name, more game arguments
+    play "$1" "${WORK}/shop" 800 'FactionAmerica;FactionChina' 1 -testMapListObjects "${HERO};CorridorsShop;AmericaJetA10Thunderbolt" \
+        -testMapBuild "${SHOP_ORDERS}" "${@:2}"
+}
+shopRun Shop -testMapTrackObjects 30
+log="${LOG_DIR}/Shop.log"
+started Shop 800
+purchases() {  # log: the purchases' "item result money" in order
+    grep -a -E '^TEST_MAP purchase ' "$1" | sed -E 's/.* item=([^ ]*) hero=[0-9]+ result=([^ ]*) money=([0-9]+).*/\1 \2 \3/' |
+        sed -E 's/Upgrade_Corridors//' | paste -sd',' -
+}
+uses() {  # log: the uses' "slot item charges ready" in order
+    grep -a -E '^TEST_MAP use_item ' "$1" | sed -E 's/.* slot=([0-9]+) item=([^ ]*) charges=([0-9]+) ready=([a-z]+).*/\1 \2 \3 \4/' |
+        sed -E 's/Upgrade_Corridors//' | paste -sd',' -
+}
+bought="$(purchases "${log}")"
+EXPECTED_PURCHASES="HealKit notEnoughMoney 0,Camouflage bought 2600,HealKit bought 2450,HealKit bought 2300"
+EXPECTED_PURCHASES+=",AirStrike bought 800,Camouflage noRoom 800,AirStrike notACustomer 800"
+EXPECTED_PURCHASES+=",HealKit bought 650,HealKit bought 500,HealKit bought 350,HealKit bought 200,HealKit bought 50"
+EXPECTED_PURCHASES+=",HealKit noRoom 50,HealKit noHeroInRange 50"
+check "Shop: the purchases in order (item, result, money after): ${bought:-none}" \
+    "$([[ "${bought}" == "${EXPECTED_PURCHASES}" ]]; echo $?)"
+used="$(uses "${log}")"
+check "Shop: the slots' uses (slot, item, charges before, ready): heal kit in slot 1 (Z) with 2, the air strike in slot 2 (X) ready then cooling down, the heal kit's last charge, then an empty slot: ${used:-none}" \
+    "$([[ "${used}" == "1 HealKit 2 yes,2 AirStrike 0 yes,2 AirStrike 0 no,1 HealKit 1 yes,1  0 no" ]]; echo $?)"
+check "Shop: object.item_charges at 9 s: camouflage 1 (permanent), heal kit 1, air strike 1; at 13 s the heal kit is used up (0); at 17 s 5 heal kits (the stack's limit) ($(variable "${log}" CamouflageAt9) $(variable "${log}" HealKitAt9) $(variable "${log}" AirStrikeAt9) $(variable "${log}" HealKitAt13) $(variable "${log}" HealKitAt17))" \
+    "$([[ "$(variable "${log}" CamouflageAt9) $(variable "${log}" HealKitAt9) $(variable "${log}" AirStrikeAt9) $(variable "${log}" HealKitAt13) $(variable "${log}" HealKitAt17)" == "1 1 1 0 5" ]]; echo $?)"
+check "Shop: object.did_buy_item for each of the 9 purchases, not for a refused one ($(variable "${log}" ItemsBought))" \
+    "$([[ "$(variable "${log}" ItemsBought)" == 9 ]]; echo $?)"
+check "Shop: the air strike came: an A-10 of the human's over the map after the use (frame 300)" \
+    "$(line "${log}" '^TEST_MAP track_object frame=(3[3-9]|[4-7][0-9])[0-9] id=[0-9]+ template=AmericaJetA10Thunderbolt ')"
+check "Shop: Burton is not stealthed before the camouflage, stealthed with it ($(variable "${log}" StealthedBeforeCamouflage) s before, $(variable "${log}" StealthedWithCamouflage) s of 22 with it)" \
+    "$([[ "$(variable "${log}" StealthedBeforeCamouflage)" == 0 && "$(variable "${log}" StealthedWithCamouflage)" -ge 18 ]]; echo $?)"
+# The purchases and the uses are orders of the message stream as a network game sends them: the replay, made of the
+# same messages, plays them back with the same CRCs.
+if cp "${WORK}/home-Shop/user/Replays/"*.rep "${LOG_DIR}/shop.rep" 2>/dev/null; then
+    game Shop ShopReplay -replay "${LOG_DIR}/shop.rep"
+    compares="$(grep -a -c "REPLAY_CRC_COMPARE" "${LOG_DIR}/ShopReplay.log")"
+    mismatches="$(grep -a -c "REPLAY_CRC_COMPARE.* MISMATCH" "${LOG_DIR}/ShopReplay.log")"
+    check "Shop: the replay (the purchases' and the uses' messages) plays back with its CRCs (compared ${compares}, mismatched ${mismatches})" \
+        "$([[ "${compares}" -gt 0 && "${mismatches}" == 0 ]]; echo $?)"
+else
+    check "Shop: the game recorded a replay" 1
+fi
+shopRun ShopSaved -testMapCrcLog 251-600 -testMapSaveFrame 250
+shopRun ShopUnsaved -testMapCrcLog 251-600
+check "ShopSaved: saved and loaded at frame 250 (items owned, the heal kit used) with the saved CRC" \
+    "$(line "${LOG_DIR}/ShopSaved.log" '^TEST_MAP save_load frame=250 loaded_frame=250 crc_before=([0-9A-F]{8}) crc_after=\1 ')"
+difference="$(diff <(crcLines ShopUnsaved 250) <(crcLines ShopSaved 250) | grep -a -m1 -E '^[<>]' | cut -c1-160)"
+check "ShopSaved: every frame's CRC and every object's CRC to frame 600 are those without the load${difference:+ (first difference: ${difference})}" \
+    "$([[ -n "$(crcLines ShopUnsaved 250)" && -z "${difference}" ]]; echo $?)"
+check "ShopSaved: the same purchases, uses and ending as without the load" \
+    "$([[ "$(purchases "${LOG_DIR}/ShopSaved.log")" == "${EXPECTED_PURCHASES}" && \
+        "$(uses "${LOG_DIR}/ShopSaved.log")" == "$(uses "${log}")" && \
+        -n "$(ending ShopUnsaved)" && "$(ending ShopUnsaved)" == "$(ending ShopSaved)" ]]; echo $?)"
 
 echo "-- ${fail} failed"
 exit "${fail}"

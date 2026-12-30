@@ -162,6 +162,11 @@ namespace end_triggers_tests {
             const auto found = this->playerLevels.find(arguments[0]);
             return found == this->playerLevels.end() ? 0 : found->second;
         }
+        if (functionEntry.id == "object.item_charges") {
+            const std::string& itemName = program.textConstants.at(static_cast<std::size_t>(arguments[1])).utf8;
+            const auto found = this->itemCharges.find({arguments[0], itemName});
+            return found == this->itemCharges.end() ? 0 : found->second;
+        }
         if (functionEntry.id == "player.money") {
             const auto found = this->playerMoneys.find(arguments[0]);
             return found == this->playerMoneys.end() ? 0 : found->second;
