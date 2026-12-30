@@ -226,7 +226,10 @@ steps:
       # A reskinned unit (a Technical's second chassis) keeps its weapons after a save and a load: its veterancy later
       # changes nothing of them.
       - reskinsave=0; ./scripts/qa/maps/run-reskin-save-load-test-macos.sh "$${END_CI_ROOT}/app/GeneralsXZH.app" build/editor-cli/end-editor-cli || reskinsave=$$?
-      - exit $$((shipyard + hormuz + bop + pripyat + order + picture + layer + follow + slots + contents + aisave + movesave + fightsave + observer + controller + victory + players + attackmove + guardsave + waits + corridors + reskinsave + money))
+      # The saves of every END release (Tests/saves) still load in this build, with the logic CRC listed for each, and
+      # the game goes on.
+      - oldsaves=0; ./scripts/qa/maps/run-old-saves-load-test-macos.sh "$${END_CI_ROOT}/app/GeneralsXZH.app" || oldsaves=$$?
+      - exit $$((shipyard + hormuz + bop + pripyat + order + picture + layer + follow + slots + contents + aisave + movesave + fightsave + observer + controller + victory + players + attackmove + guardsave + waits + corridors + reskinsave + money + oldsaves))
     when:
       - event: [push, manual]
         status: [success, failure]
