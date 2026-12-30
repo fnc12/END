@@ -789,6 +789,30 @@ class TriggerHighlighterTest(unittest.TestCase):
         self.assertEqual(self.described("a.b."), ["a.b:error", ".:error"])
         self.assertEqual(self.described("variable\nboolean"), ["variable:keyword", "boolean:variable"])
 
+    def test_the_function_table_is_read_whatever_its_line_breaks(self):
+        # clang-format may break an entry after its "action(": the name on the next line (sound.play).
+        table = """
+constexpr std::array<FunctionEntry, 3> functionEntries{
+    helped(action(
+        "sound.play", "Sound"), help),
+    event("map.init", "Map"),
+    call("player.is_alive",
+         ValueType::boolean),
+};
+constexpr std::array<PredefinedVariableEntry, 0> predefinedVariableEntries{};
+"""
+        with tempfile.NamedTemporaryFile("w", suffix=".cpp", delete=False) as stream:
+            stream.write(table)
+        try:
+            functions, _ = load_build_site().TriggerHighlighter.function_table(stream.name)
+        finally:
+            os.unlink(stream.name)
+        self.assertEqual(functions, {"sound.play": "action", "map.init": "event", "player.is_alive": "condition"})
+
+    def test_the_sounds_music_and_camera_are_colored_as_actions(self):
+        for name in ["sound.play", "sound.play_for", "sound.play_at", "music.play", "music.restore", "camera.move_to"]:
+            self.assertEqual(self.described(name + "("), [name + ":action", "(:punctuation"])
+
     def test_the_markup_is_escaped(self):
         markup = self.highlighter.markup('message.all("<b> & \\"x\\"") // a < b')
         self.assertEqual(markup, '<span class="etg-action">message.all</span>(<span class="etg-text">'
