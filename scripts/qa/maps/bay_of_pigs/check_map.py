@@ -6,10 +6,11 @@
                                                 plateaus' buildings)
     check_map.py scripts <kind> <out>           a test copy's scripts (add_map_scripts.py's form; kinds: sail,
                                                 sail-direct, capture, ally-capture, coast-sail, ship-hunt,
-                                                shore-attack, unmanned-ship), and its own
+                                                shore-attack, unmanned-ship, land-click), and its own
                                                 waypoints in <out>.waypoints.json if it has any
     check_map.py coast-points <out file>        the -testMapCells points of every cell within 45 of a coast
-    check_map.py <load|coast|sail|sail-direct|capture|ally-capture|coast-sail|ship-hunt|shore-attack|unmanned-ship|six>
+    check_map.py <load|coast|sail|sail-direct|capture|ally-capture|coast-sail|ship-hunt|shore-attack|unmanned-ship|
+                 land-click|six>
                                                 <log>  the checks of
                                                 that run: PASS / FAIL lines, exit code the failures
 
@@ -76,6 +77,12 @@ UNMANNED_WALKERS = (1698, 2324)  # on the rebel's way there, 360 inland of the g
 UNMANNED_HUMVEE = (1720, 2100)  # an unmanned Humvee on land: a soldier still takes it over
 UNMANNED_LAND_BOARDER = (1650, 2100)
 UNMANNED_STILL_FRAMES = 150  # running on the spot (MOVING, within 3 of one place) this long (5 s) is being stuck
+# The boat audit after that playtest: a player's ships ordered to a point on land inland of the bay between bases 1 and 2
+# (a right click on the shore) sailed to the bay's end and the battleship stopped with its centre on the beach.
+LAND_CLICK = (4600, 4600)
+LAND_CLICK_SHIPS = (("LandClickBattleship", "EndShipBattleship", (4999, 5474)),
+                    ("LandClickGunboat", "EndShipGunboat", (5150, 5300)))
+LAND_CLICK_STILL_FRAMES = 300  # stopped: no move over 3 in the last 10 s
 
 failures = 0
 
@@ -509,6 +516,31 @@ def check_unmanned_ship(log):
                unmanned[0]["player_name"] if unmanned else None, humvee[-1]["player_name"] if humvee else None))
 
 
+def check_land_click(log):
+    """Each ship ordered to the point on land stopped on the water off the shore, its centre COAST_CLEARANCE or more
+    from dry ground, nearer the point than it started."""
+    tracks = read_tracks(log)
+    dry = DryGround()
+    for name, template, start in LAND_CLICK_SHIPS:
+        placed = [t for t in tracks if t["template"] == template and t["frame"] <= 30 and
+                  math.hypot(t["x"] - start[0], t["y"] - start[1]) < 20]
+        report(bool(placed), "%s is tracked" % name)
+        if not placed:
+            continue
+        track = sorted((t for t in tracks if t["id"] == placed[0]["id"]), key=lambda t: t["frame"])
+        last = track[-1]
+        recent = [t for t in track if t["frame"] >= last["frame"] - LAND_CLICK_STILL_FRAMES]
+        still = all(math.hypot(t["x"] - last["x"], t["y"] - last["y"]) < 3 for t in recent)
+        clearance = dry.distance(last["x"], last["y"])
+        report(still and last["over_water"] == "yes" and clearance >= COAST_CLEARANCE,
+               "%s stopped on the water %d or more from dry ground (at %.0f,%.0f: over water %s, %.0f from dry ground, "
+               "stopped %s)" % (name, COAST_CLEARANCE, last["x"], last["y"], last["over_water"], clearance, still))
+        report(math.hypot(last["x"] - LAND_CLICK[0], last["y"] - LAND_CLICK[1]) <
+               math.hypot(start[0] - LAND_CLICK[0], start[1] - LAND_CLICK[1]) - 200,
+               "%s sailed towards the point on land (%.0f from it at the end)" % (
+                   name, math.hypot(last["x"] - LAND_CLICK[0], last["y"] - LAND_CLICK[1])))
+
+
 def one_unit(tracks, template, start):
     """The track of player1's unit of this template that the test placed at start (the computer builds its own too)."""
     placed = [t for t in tracks if t["template"] == template and t["player_name"] == "player1" and
@@ -830,6 +862,22 @@ def scripts(kind):
              "conditions": [[{"type": "TIMER_EXPIRED", "params": [["COUNTER", "LandOrder"]]}]], "actions": [
                 {"type": "NAMED_SET_UNMANNED_STATUS", "params": [["UNIT", "UnmannedHumvee"]]},
                 {"type": "NAMED_ENTER_NAMED", "params": [["UNIT", "LandBoarder"], ["UNIT", "UnmannedHumvee"]]}]}]
+    if kind == "land-click":
+        actions = []
+        for name, template, start in LAND_CLICK_SHIPS:
+            actions += [
+                {"type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION", "params": [
+                    ["UNIT", name], ["OBJECT_TYPE", template], ["TEAM", "teamplayer0"],
+                    ["COORD3D", [start[0], start[1], 0]], ["ANGLE", 0.0]]},
+                {"type": "UNIT_AFFECT_OBJECT_PANEL_FLAGS", "params": [
+                    ["UNIT", name], ["OBJECT_PANEL_FLAG", "Indestructible"], ["BOOLEAN", 1]]}]
+        return [
+            {"name": "Setup", "comment": "Test only (run-bay-of-pigs-map-tests-macos.sh, BayOfPigsLandClick; the boat "
+             "audit after the owner's playtest of 30/12/2026): an indestructible battleship and gunboat of the local "
+             "player on the sea off base 2; the run selects them and orders them to a point on land inland of the bay "
+             "between bases 1 and 2 (-testMapSelect, -testMapMove: a right click there). Before the fix the battleship "
+             "stopped at the bay's end with its centre on the beach.",
+             "oneShot": True, "conditions": [[{"type": "CONDITION_TRUE"}]], "actions": actions}]
     raise SystemExit("no such test copy: %s" % kind)
 
 
@@ -856,7 +904,8 @@ def main(argv):
     checks = {"load": check_load, "coast": check_coast, "sail": check_sail,
               "sail-direct": lambda log: check_sail(log, direct=True), "capture": check_capture, "six": check_six,
               "ally-capture": check_ally_capture, "coast-sail": check_coast_sail, "ship-hunt": check_ship_hunt,
-              "shore-attack": check_shore_attack, "unmanned-ship": check_unmanned_ship}
+              "shore-attack": check_shore_attack, "unmanned-ship": check_unmanned_ship,
+              "land-click": check_land_click}
     if len(argv) != 3 or argv[1] not in checks:
         sys.stderr.write(__doc__)
         return 100

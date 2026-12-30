@@ -58,6 +58,11 @@
 #      computer's team "Alert Capture Neutrals"): none runs on the spot 5 s; a rebel still takes over a Humvee made
 #      unmanned on land. Before: the three walked to the shore nearest the gunboat (1760,2680) and ran on the spot there
 #      for good (an infantryman may take over any unmanned vehicle, ActionManager::canEnterObject, also one afloat).
+#    - BayOfPigsLandClick (a test copy, check_map.py scripts land-click; the boat audit after the owner's playtest of
+#      30/12/2026): the local player's battleship and gunboat on the sea off base 2, selected and ordered to a point on
+#      land inland of the bay between bases 1 and 2 (-testMapSelect, -testMapMove: his right click): each stops on the
+#      water off the shore, its centre 15 or more from dry ground. Before: the battleship stopped at the bay's end with
+#      its centre on the beach (4185,4505; the pathfinder's closest cell to the point was a cell of the coast).
 #    - BayOfPigsSix (five computer players and the idle local player, AI_FRAMES frames; the local player may be beaten by
 #      then): the game runs without a crash,
 #      the computers capture shipyards and build ships (../shipyard/ai_additions.py, as on Hormuz).
@@ -130,7 +135,7 @@ ferry() {  # run, extra arguments...
 # (build_bay_of_pigs_map.py --copy: the copies are the files a session of their own makes, one map build instead of
 # eight), each copy into a Maps folder of its own (test_copy below puts it under its run's name).
 COPIES=()
-for kind in sail sail-direct capture ally-capture coast-sail ship-hunt shore-attack unmanned-ship; do
+for kind in sail sail-direct capture ally-capture coast-sail ship-hunt shore-attack unmanned-ship land-click; do
     python3 -I "${HERE}/check_map.py" scripts "${kind}" "${PROFILE}/${kind}-test.json"
     COPIES+=(--copy "${PROFILE}/${kind}-maps" "${PROFILE}/${kind}-test.json")
 done
@@ -256,6 +261,14 @@ PLAY_MAP="${USER_MAPS}/BayOfPigsUnmannedShip/BayOfPigsUnmannedShip.endmap" play 
     -testMapFaction FactionAmerica -testMapAIDifficulty easy -testMapTrackObjects 15 \
     -testMapListObjects "EndShipGunboat;GLAInfantryRebel;AmericaVehicleHumvee"
 checks unmanned-ship BayOfPigsUnmannedShip
+
+# The boat audit after that playtest: ships ordered to a point on land (a right click on the shore).
+test_copy land-click BayOfPigsLandClick
+PLAY_MAP="${USER_MAPS}/BayOfPigsLandClick/BayOfPigsLandClick.endmap" play BayOfPigsLandClick 2700 1 \
+    -testMapFaction FactionAmerica -testMapAIStart 4 -testMapAIDifficulty easy -testMapTrackObjects 15 \
+    -testMapListObjects "EndShipGunboat;EndShipBattleship" \
+    -testMapSelect "LandClickBattleship+LandClickGunboat,45" -testMapMove "4600,4600,46"
+checks land-click BayOfPigsLandClick
 
 LOCAL_MAY_LOSE=1 play BayOfPigsSix "${AI_FRAMES}" 5 -testMapFaction FactionAmerica \
     -testMapListObjects "EndTechShipyard;EndShipTransport;EndShipGunboat;EndShipTank;EndShipBattleship"
