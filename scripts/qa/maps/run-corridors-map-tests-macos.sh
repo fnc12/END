@@ -210,7 +210,7 @@ wavesRun() {  # log name, more game arguments
         -testMapListObjects "${WAVE_LIST}" -testMapPurchaseScience "${SCIENCE},${PURCHASE_FRAME}" "${@:2}"
 }
 wavesRun Waves -testMapTrackObjects 30 -testMapCrcLog 3001-3600 -testMapFloatingTextLog
-cp "${WORK}/home-Waves/user/Replays/"*.rep "${LOG_DIR}/waves.rep" 2>/dev/null
+cp "${WORK}/home-Waves/user/Replays/00000000.rep" "${LOG_DIR}/waves.rep" 2>/dev/null
 log="${LOG_DIR}/Waves.log"
 started Waves 6000
 check "Waves: America on team 1 (start 1), the GLA on team 2 (start 2), the human on team 1" \
@@ -290,7 +290,7 @@ fi
 # to the waypoint it was walking to, as EA's units always did; the trace of the same game shows it.
 play WavesEA "${WORK}/eapath" 6000 'FactionAmerica;FactionGLA' 1 -testMapAIDifficulty 'hard;easy'
 started WavesEA 6000
-if cp "${WORK}/home-WavesEA/user/Replays/"*.rep "${LOG_DIR}/waves-ea.rep" 2>/dev/null; then
+if cp "${WORK}/home-WavesEA/user/Replays/00000000.rep" "${LOG_DIR}/waves-ea.rep" 2>/dev/null; then
     END_APP="${APP}" MAPS_DIR="${WORK}/eapath" "${PROJECT_ROOT}/scripts/qa/replays/trace-replay-macos.sh" \
         "${LOG_DIR}/waves-ea.rep" "${LOG_DIR}/waves-ea.trace.sqlite" -noaudio -replayTracePositions 15 \
         > "${LOG_DIR}/TraceEA.log" 2>&1
@@ -487,7 +487,7 @@ check "Levels: the new Burton has the level's health (350 at level 4), no vetera
     "$([[ "$(burton "${log}" max_health)" == 350.0 && "$(burton "${log}" health)" == 350.0 && "$(burton "${log}" veterancy)" == 0 && \
         "$(line "${log}" '^TEST_MAP damage_bonus id=[0-9]+ template=AmericaInfantryColonelBurton percent=30$')" == 0 ]]; echo $?)"
 levelsRun LevelsAlive 900
-cp "${WORK}/home-LevelsAlive/user/Replays/"*.rep "${LOG_DIR}/levels.rep" 2>/dev/null
+cp "${WORK}/home-LevelsAlive/user/Replays/00000000.rep" "${LOG_DIR}/levels.rep" 2>/dev/null
 log="${LOG_DIR}/LevelsAlive.log"
 check "LevelsAlive: Burton alive after the eight kills is elite, his health the level's 350 with the elite's 130% (health $(burton "${log}" health)/$(burton "${log}" max_health), veterancy $(burton "${log}" veterancy)), damage bonus 30%" \
     "$([[ "$(burton "${log}" max_health)" == 455.0 && "$(burton "${log}" veterancy)" == 2 && \
@@ -616,7 +616,7 @@ check "Shop: Burton is not stealthed before the camouflage, stealthed with it ($
     "$([[ "$(variable "${log}" StealthedBeforeCamouflage)" == 0 && "$(variable "${log}" StealthedWithCamouflage)" -ge 18 ]]; echo $?)"
 # The purchases and the uses are orders of the message stream as a network game sends them: the replay, made of the
 # same messages, plays them back with the same CRCs.
-if cp "${WORK}/home-Shop/user/Replays/"*.rep "${LOG_DIR}/shop.rep" 2>/dev/null; then
+if cp "${WORK}/home-Shop/user/Replays/00000000.rep" "${LOG_DIR}/shop.rep" 2>/dev/null; then
     game Shop ShopReplay -replay "${LOG_DIR}/shop.rep"
     compares="$(grep -a -c "REPLAY_CRC_COMPARE" "${LOG_DIR}/ShopReplay.log")"
     mismatches="$(grep -a -c "REPLAY_CRC_COMPARE.* MISMATCH" "${LOG_DIR}/ShopReplay.log")"

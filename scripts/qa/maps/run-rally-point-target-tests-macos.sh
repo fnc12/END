@@ -147,7 +147,7 @@ checkBunker() {  # log name
 }
 
 bunkerRun bunker
-cp "${USER_DATA}/Replays/"*.rep "${LOG_DIR}/bunker.rep" 2>/dev/null
+cp "${USER_DATA}/Replays/00000000.rep" "${LOG_DIR}/bunker.rep" 2>/dev/null
 checkBunker bunker
 
 bunkerRun save-load -testMapSaveFrame "${SAVE_FRAME}"
