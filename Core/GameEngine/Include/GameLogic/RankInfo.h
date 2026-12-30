@@ -30,6 +30,7 @@
 #pragma once
 
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
+#include "Common/INI.h"
 #include "Common/Science.h"
 #include "Common/UnicodeString.h"
 #include "Common/STLTypedefs.h"
@@ -42,8 +43,8 @@ class RankInfo : public Overridable
 	MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE( RankInfo, "RankInfo" );
 public:
 	UnicodeString		m_rankName;
-	Int							m_skillPointsNeeded;
-	Int							m_sciencePurchasePointsGranted;
+	Int							m_skillPointsNeeded = 0;
+	Int							m_sciencePurchasePointsGranted = 0;
 	ScienceVec			m_sciencesGranted;
 };
 //EMPTY_DTOR(RankInfo)
@@ -52,12 +53,12 @@ public:
 class RankInfoStore : public SubsystemInterface
 {
 public:
-	virtual ~RankInfoStore() override;
+	~RankInfoStore() override;
 
 public:
-	virtual void init() override;
-	virtual void reset() override;
-	virtual void update() override { }
+	void init() override;
+	void reset() override;
+	void update() override { }
 
 	Int getRankLevelCount() const;
 
@@ -65,6 +66,12 @@ public:
 	const RankInfo* getRankInfo(Int level) const;
 
 	static void friend_parseRankDefinition(INI* ini);
+
+	// The level a Rank block of an INI fills: of the game's INI (INI_LOAD_OVERWRITE, Rank.ini) the next level, in order;
+	// of a map's INI (INI_LOAD_CREATE_OVERRIDES) an override of a level, the game's values to start from, or the level
+	// after the last, added for the map's game only. Both are overrides: reset() takes them away when the game ends.
+	// Null for a level the INI may not define (out of order, past the next, below 1).
+	RankInfo* defineRankInfo(Int rank, INILoadType loadType);
 
 private:
 

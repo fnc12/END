@@ -74,9 +74,9 @@ void RankInfoStore::reset()
 		if (ri)
 		{
 			Overridable* temp = ri->deleteOverrides();
-			if (!temp)
+			if (temp == nullptr)
 			{
-				DEBUG_CRASH(("hmm, should not be possible for RankInfo"));
+				// A level the map's INI added after the game's (defineRankInfo): gone with the map.
 				it = m_rankInfos.erase(it);
 			}
 			else
@@ -124,47 +124,56 @@ void RankInfoStore::friend_parseRankDefinition( INI* ini )
 			{ nullptr, nullptr, nullptr, 0 }
 		};
 
-		if (ini->getLoadType() == INI_LOAD_CREATE_OVERRIDES)
+		RankInfo* info = TheRankInfoStore->defineRankInfo(rank, ini->getLoadType());
+		if (info == nullptr)
 		{
-			// we aren't allowed to add ranks in overrides, only to override existing ones.
-			if (rank < 1 || rank > TheRankInfoStore->m_rankInfos.size())
-			{
-				DEBUG_CRASH(("Rank not found in map.ini"));
-				throw INI_INVALID_DATA;
-			}
-
-			RankInfo* info = TheRankInfoStore->m_rankInfos[rank-1];
-			if (!info)
-			{
-				DEBUG_CRASH(("Rank not found in map.ini"));
-				throw INI_INVALID_DATA;
-			}
-
-			RankInfo* newInfo = newInstance(RankInfo);
-
-			// copy data from final override to 'newInfo' as a set of initial default values
-			info = (RankInfo*)(info->friend_getFinalOverride());
-
-			*newInfo = *info;
-			info->setNextOverride(newInfo);
-			newInfo->markAsOverride();	// must do AFTER the copy
-
-			ini->initFromINI(newInfo, myFieldParse);
-			//TheRankInfoStore->m_rankInfos.push_back(newInfo);	// NO, BAD, WRONG -- don't add in this case.
-
+			DEBUG_CRASH(("Rank %d is not the next one, nor one to override", rank));
+			throw INI_INVALID_DATA;
 		}
-		else
-		{
-			if (rank != TheRankInfoStore->m_rankInfos.size() + 1)
-			{
-				DEBUG_CRASH(("Ranks must increase monotonically"));
-				throw INI_INVALID_DATA;
-			}
-			RankInfo* info = newInstance(RankInfo);
-			ini->initFromINI(info, myFieldParse);
-			TheRankInfoStore->m_rankInfos.push_back(info);
-		}
+		ini->initFromINI(info, myFieldParse);
 	}
+}
+
+//-----------------------------------------------------------------------------
+RankInfo* RankInfoStore::defineRankInfo(Int rank, INILoadType loadType)
+{
+	const Int nextRank = getRankLevelCount() + 1;
+	if (loadType == INI_LOAD_CREATE_OVERRIDES)
+	{
+		if (rank < 1 || rank > nextRank)
+		{
+			return nullptr;
+		}
+		RankInfo* newInfo = newInstance(RankInfo);
+		if (rank == nextRank)
+		{
+			// A level after the last: the map's own, removed by reset() (an override with nothing under it).
+			newInfo->markAsOverride();
+			m_rankInfos.push_back(newInfo);
+			return newInfo;
+		}
+		RankInfo* info = m_rankInfos[rank-1];
+		if (!info)
+		{
+			deleteInstance(newInfo);
+			return nullptr;
+		}
+
+		// copy data from final override to 'newInfo' as a set of initial default values
+		info = (RankInfo*)(info->friend_getFinalOverride());
+
+		*newInfo = *info;
+		info->setNextOverride(newInfo);
+		newInfo->markAsOverride();	// must do AFTER the copy
+		return newInfo;
+	}
+	if (rank != nextRank)
+	{
+		return nullptr;
+	}
+	RankInfo* info = newInstance(RankInfo);
+	m_rankInfos.push_back(info);
+	return info;
 }
 
 //-----------------------------------------------------------------------------
