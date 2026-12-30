@@ -24,6 +24,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
+#include <catch2/generators/catch_generators_range.hpp>
 
 #include "Common/AutoReplayKeeper.h"
 
@@ -265,7 +266,7 @@ TEST_CASE("AutoReplayKeeper", "[isAutoReplayFileName]") {
     }
 
     SECTION("other replays") {
-        const std::string fileName = GENERATE(from_range(playerReplayNames.begin(), playerReplayNames.end()));
+        const std::string fileName = GENERATE(Catch::Generators::from_range(playerReplayNames.begin(), playerReplayNames.end()));
 
         CHECK_FALSE(autoReplayKeeper.isAutoReplayFileName(fileName));
     }
