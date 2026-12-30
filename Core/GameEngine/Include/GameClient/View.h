@@ -615,6 +615,9 @@ class ViewLocation {
 // View that does nothing. Used for Headless Mode.
 class ViewDummy : public View {
   public:
+    // The view looks at the point, as W3DView::lookAt: its position is the point it looks at (View::getPosition), not
+    // the corner of a 2D view's rectangle (View::lookAt). Moves of a script or a trigger (moveCameraTo) come here too.
+    void lookAt(const Coord3D* o) override;
     Drawable* pickDrawable(const ICoord2D* screen, Bool forceAttack, PickType pickType) override {
         return nullptr;
     }

@@ -73,6 +73,7 @@ class TestMapCommandLineFlags : public CommandLineFlags {
     void parseTestMapDeathLog(CommandLineArguments& arguments);
     void parseTestMapCameraAt(CommandLineArguments& arguments);
     void parseTestMapRoads(CommandLineArguments& arguments);
+    void parseTestMapCamera(CommandLineArguments& arguments);
     void parseTestMapMusicScripts(CommandLineArguments& arguments);
     void parseTestMapThen(CommandLineArguments& arguments);
     void parseTestMapAnimations(CommandLineArguments& arguments);

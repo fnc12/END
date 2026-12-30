@@ -25,6 +25,7 @@
 #include "Common/TestMapAttackOrders.h"
 #include "Common/TestMapBuildOrders.h"
 #include "Common/TestMapCameraOrders.h"
+#include "Common/TestMapCameraReport.h"
 #include "Common/TestMapCanMakeName.h"
 #include "Common/TestMapCellReport.h"
 #include "Common/TestMapDeathLog.h"
@@ -136,6 +137,7 @@ class TestMapImpl final : public TestMap {
     TestMapBuildOrders testMapBuildOrders;
     TestMapRoadReport testMapRoadReport;
     TestMapCameraOrders testMapCameraOrders;
+    TestMapCameraReport testMapCameraReport;
     TestMapAttackOrders testMapAttackOrders;
     TestMapGuardOrders testMapGuardOrders;
     TestMapSelectAndMoveOrders testMapSelectAndMoveOrders;

@@ -163,6 +163,7 @@ TEST_CASE("TestMapCommandLineFlags", "[parse]") {
     SECTION("a switch: on, no argument read") {
         const auto [flag, setting] = GENERATE(table<std::string, Bool TestMapSettings::*>({
             {"-testMapRoads", &TestMapSettings::roads},
+            {"-testMapCamera", &TestMapSettings::camera},
             {"-testMapRealTime", &TestMapSettings::realTime},
             {"-testMapMusicScripts", &TestMapSettings::musicScripts},
             {"-testMapAudioLog", &TestMapSettings::audioLog},

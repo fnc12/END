@@ -168,6 +168,7 @@ set(GAMEENGINE_SRC
     Include/Common/TestMapAttackOrders.h
     Include/Common/TestMapBuildOrders.h
     Include/Common/TestMapCameraOrders.h
+    Include/Common/TestMapCameraReport.h
     Include/Common/TestMapCanMakeName.h
     Include/Common/TestMapCellReport.h
     Include/Common/TestMapCrcTraceXfer.h
@@ -923,6 +924,7 @@ set(GAMEENGINE_SRC
     Source/Common/TestMapAttackOrders.cpp
     Source/Common/TestMapBuildOrders.cpp
     Source/Common/TestMapCameraOrders.cpp
+    Source/Common/TestMapCameraReport.cpp
     Source/Common/TestMapCanMakeName.cpp
     Source/Common/TestMapCellReport.cpp
     Source/Common/TestMapCrcTraceXfer.cpp
