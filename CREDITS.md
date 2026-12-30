@@ -17,3 +17,15 @@ permission. Their files are in the repository as the authors shared them; the re
 - Files: `scripts/qa/maps/pripyat/Pripyat V3/` (the author's `Pripyat V3.map`, `map.ini` and `Pripyat V3.tga`,
   unchanged). In the game's END map the credit is in its `readme.txt`, and the map got a name string so the list
   shows "Pripyat V3" (`scripts/qa/maps/pripyat/build_pripyat_map.py`).
+
+## Sounds
+
+Sounds that END maps carry in their files (the editor's `map.audio.add`).
+
+### Teleport In Arrival - by Qvantor
+
+- Author: **Qvantor** (freesound.org).
+- Source: https://freesound.org/people/Qvantor/sounds/880773/
+- License: CC0 (public domain dedication).
+- Used as: Colonel Burton's respawn sound in the map Corridors (`CorridorsRespawn`), converted to a mono 16 bit WAV
+  (`scripts/qa/maps/corridors/audio/CorridorsRespawn.wav`, `afconvert -f WAVE -d LEI16 -c 1`).
