@@ -95,6 +95,9 @@ set(GAMEENGINE_SRC
 #    Include/Common/RAMFile.h
 #    Include/Common/RandomValue.h
     Include/Common/Recorder.h
+    Include/Common/AutoReplayKeeper.h
+    Include/Common/ReplayFiles.h
+    Include/Common/ReplayFilesImpl.h
     Include/Common/ReplayTraceOptions.h
 #    Include/Common/ReplaySimulation.h
     Include/Common/Registry.h
@@ -634,6 +637,8 @@ set(GAMEENGINE_SRC
 #    Source/Common/PerfTimer.cpp
 #    Source/Common/RandomValue.cpp
     Source/Common/Recorder.cpp
+    Source/Common/AutoReplayKeeper.cpp
+    Source/Common/ReplayFilesImpl.cpp
 #    Source/Common/ReplaySimulation.cpp
 #    Source/Common/RTS/AcademyStats.cpp
     Source/Common/RTS/ActionManager.cpp

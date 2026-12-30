@@ -27,6 +27,8 @@ add_executable(z_engine_tests
     StandardErrorCapture.cpp
     TestMapMock.cpp
     GameStateFoldersMock.cpp
+    ReplayFilesMock.cpp
+    TemporaryReplayFolder.cpp
     MenuWindows.cpp
     CameraFollowContextMock.cpp
     FramePacerSettingsMock.cpp
@@ -46,6 +48,7 @@ add_executable(z_engine_tests
     armor_store_tests.cpp
     rank_info_store_tests.cpp
     ascii_string_tests.cpp
+    auto_replay_keeper_tests.cpp
     camera_follow_tests.cpp
     cash_bounty_text_rule_tests.cpp
     combo_box_drop_down_button_size_tests.cpp
@@ -74,6 +77,7 @@ add_executable(z_engine_tests
     object_contents_parser_tests.cpp
     object_definition_rule_tests.cpp
     rally_point_target_rule_tests.cpp
+    replay_files_impl_tests.cpp
     random_player_templates_tests.cpp
     save_file_type_tests.cpp
     save_game_read_failure_message_tests.cpp
