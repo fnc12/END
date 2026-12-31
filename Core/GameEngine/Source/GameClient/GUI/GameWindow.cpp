@@ -54,6 +54,7 @@
 #include "GameClient/GameWindow.h"
 #include "GameClient/GameWindowManager.h"
 #include "GameClient/Gadget.h"
+#include "GameClient/GameClient.h"
 #include "GameClient/DisplayStringManager.h"
 #include "GameClient/GadgetListBox.h"
 #include "GameClient/GadgetComboBox.h"
@@ -1334,8 +1335,10 @@ GameWinBlockInput(GameWindow* window, UnsignedInt msg, WindowMsgData mData1, Win
     {
         //stop drag selecting
 
-        TheSelectionTranslator->setLeftMouseButton(FALSE);
-        TheSelectionTranslator->setDragSelecting(FALSE);
+        if (SelectionTranslator* selectionTranslator = TheGameClient->getSelectionTranslator()) {
+            selectionTranslator->setLeftMouseButton(FALSE);
+            selectionTranslator->setDragSelecting(FALSE);
+        }
 
         TheTacticalView->setMouseLock(FALSE);
         TheInGameUI->setSelecting(FALSE);

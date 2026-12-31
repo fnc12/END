@@ -47,6 +47,7 @@ class InGameUI;
 class Intro;
 class Keyboard;
 class Mouse;
+class SelectionTranslator;
 class ParticleSystemManager;
 class TerrainVisual;
 class ThingTemplate;
@@ -113,6 +114,8 @@ class GameClient : public SubsystemInterface, public Snapshot {
 
     virtual GameMessage::Type
     evaluateContextCommand(Drawable* draw, const Coord3D* pos, CommandTranslator::CommandEvaluateType cmdType);
+    // The selection translator on the message stream; null before init and after the translators are removed.
+    SelectionTranslator* getSelectionTranslator() const;
     void addTextBearingDrawable(Drawable* tbd);
     void flushTextBearingDrawables();
     void updateFakeDrawables();
@@ -194,6 +197,7 @@ class GameClient : public SubsystemInterface, public Snapshot {
     TranslatorID m_translators[MAX_CLIENT_TRANSLATORS];  ///< translators we have used
     UnsignedInt m_numTranslators;  ///< number of translators in m_translators[]
     CommandTranslator* m_commandTranslator;  ///< the command translator on the message stream
+    SelectionTranslator* selectionTranslator = nullptr;
 
   private:
     Intro* m_intro;

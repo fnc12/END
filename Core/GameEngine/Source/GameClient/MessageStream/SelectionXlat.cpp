@@ -216,7 +216,6 @@ static Bool selectSingleDrawableWithoutSound(Drawable* draw) {
     return true;
 }
 
-SelectionTranslator* TheSelectionTranslator = nullptr;
 //-----------------------------------------------------------------------------
 //-----------------------------------------------------------------------------
 //-----------------------------------------------------------------------------
@@ -234,8 +233,6 @@ SelectionTranslator::SelectionTranslator() {
     m_rightMouseDownCameraPos.zero();
     m_displayedMaxWarning = FALSE;
     m_selectCountMap.clear();
-
-    TheSelectionTranslator = this;
 
 #if defined(RTS_DEBUG) || defined(_ALLOW_DEBUG_CHEATS_IN_RELEASE)
     m_HandOfGodSelectionMode = FALSE;

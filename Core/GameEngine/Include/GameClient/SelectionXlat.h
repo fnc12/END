@@ -101,4 +101,3 @@ class SelectionTranslator : public GameMessageTranslator {
 };
 
 Bool CanSelectDrawable(const Drawable* draw, Bool dragSelecting);
-extern SelectionTranslator* TheSelectionTranslator;
