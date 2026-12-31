@@ -96,13 +96,14 @@
 
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
 
-#include "GameClient/ShellClicks.h"
+#include <memory>
 
 // FORWARD REFERENCES /////////////////////////////////////////////////////////////////////////////
 class WindowLayout;
 class AnimateWindowManager;
 class GameWindow;
 class ShellMenuSchemeManager;
+class ShellClicks;
 
 enum AnimTypes CPP_11( : Int);
 
@@ -203,7 +204,7 @@ class Shell : public SubsystemInterface {
     ShellMenuSchemeManager* m_schemeManager;  ///< The Shell Scheme Manager
     AfterLayoutsUpdate afterLayoutsUpdate = nullptr;
     // -shellClicks: the menu buttons a check presses.
-    ShellClicks shellClicks;
+    std::unique_ptr<ShellClicks> shellClicks;
 
     //
     // we keep a pointer to this layout so that we can simply just hide/unhide this
