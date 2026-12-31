@@ -32,7 +32,6 @@
 
 #include <cstdio>
 #include <fstream>
-#include <iterator>
 #include <system_error>
 #include <variant>
 
@@ -70,12 +69,19 @@ std::optional<std::filesystem::path> EndMapCache::directory() const {
 }
 
 std::optional<std::string> EndMapCache::readFile(const std::filesystem::path& path) const {
-    std::ifstream stream(path, std::ios::binary);
+    std::ifstream stream(path, std::ios::binary | std::ios::ate);
     if (!stream) {
         return std::nullopt;
     }
-    std::string bytes((std::istreambuf_iterator<char>(stream)), std::istreambuf_iterator<char>());
-    if (stream.bad()) {
+    // The file in one read of its size: byte by byte (istreambuf_iterator) it took a third of the time of an EA
+    // map's identity, and the replay list asks for the identity of every map.
+    const std::streamoff size = stream.tellg();
+    if (size < 0) {
+        return std::nullopt;
+    }
+    std::string bytes(static_cast<std::size_t>(size), '\0');
+    stream.seekg(0, std::ios::beg);
+    if (!stream.read(bytes.data(), static_cast<std::streamsize>(bytes.size()))) {
         return std::nullopt;
     }
     return bytes;
