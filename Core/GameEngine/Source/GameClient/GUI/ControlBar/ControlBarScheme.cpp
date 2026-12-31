@@ -422,9 +422,9 @@ void ControlBarScheme::init() {
     }
     GameWindow* win = nullptr;
     Coord2D resMultiplier;
-    // GeneralsX @feature ClaudeCode 22/11/2026 Scheme positions are laid out in the centred UI layout rect.
-    const Int uiOriginX = TheDisplay->getUILayoutOriginX();
-    resMultiplier.x = TheDisplay->getUILayoutWidth() / INT_TO_REAL(m_ScreenCreationRes.x);
+    // Scheme positions are laid out in the control bar's centred rect.
+    const Int uiOriginX = TheDisplay->getUILayoutOriginX(UILayoutArea::controlBar);
+    resMultiplier.x = TheDisplay->getUILayoutWidth(UILayoutArea::controlBar) / INT_TO_REAL(m_ScreenCreationRes.x);
     resMultiplier.y = TheDisplay->getHeight() / INT_TO_REAL(m_ScreenCreationRes.y);
 
     win = TheWindowManager->winGetWindowFromId(nullptr,
@@ -983,7 +983,8 @@ void ControlBarSchemeManager::setControlBarScheme(AsciiString schemeName) {
     ControlBarScheme* tempScheme = findControlBarScheme(schemeName);
     if (tempScheme) {
         // setup the multiplier value
-        m_multiplier.x = (Real)TheDisplay->getUILayoutWidth() / (Real)tempScheme->m_ScreenCreationRes.x;
+        m_multiplier.x =
+            (Real)TheDisplay->getUILayoutWidth(UILayoutArea::controlBar) / (Real)tempScheme->m_ScreenCreationRes.x;
         m_multiplier.y = (Real)TheDisplay->getHeight() / tempScheme->m_ScreenCreationRes.y;
         m_currentScheme = tempScheme;
     } else {
@@ -1006,8 +1007,8 @@ void ControlBarSchemeManager::update() {
 
 //-----------------------------------------------------------------------------
 void ControlBarSchemeManager::drawForeground(ICoord2D offset) {
-    // GeneralsX @feature ClaudeCode 22/11/2026 Scheme art is positioned in the centred UI layout rect.
-    offset.x += TheDisplay->getUILayoutOriginX();
+    // Scheme art is positioned in the control bar's centred rect.
+    offset.x += TheDisplay->getUILayoutOriginX(UILayoutArea::controlBar);
 
     if (m_currentScheme) {
         m_currentScheme->drawForeground(m_multiplier, offset);
@@ -1015,8 +1016,8 @@ void ControlBarSchemeManager::drawForeground(ICoord2D offset) {
 }
 //-----------------------------------------------------------------------------
 void ControlBarSchemeManager::drawBackground(ICoord2D offset) {
-    // GeneralsX @feature ClaudeCode 22/11/2026 Scheme art is positioned in the centred UI layout rect.
-    offset.x += TheDisplay->getUILayoutOriginX();
+    // Scheme art is positioned in the control bar's centred rect.
+    offset.x += TheDisplay->getUILayoutOriginX(UILayoutArea::controlBar);
 
     if (m_currentScheme) {
         m_currentScheme->drawBackground(m_multiplier, offset);
@@ -1070,7 +1071,8 @@ void ControlBarSchemeManager::setControlBarSchemeByPlayerTemplate(const PlayerTe
 
     if (tempScheme) {
         // setup the multiplier value
-        m_multiplier.x = (Real)TheDisplay->getUILayoutWidth() / (Real)tempScheme->m_ScreenCreationRes.x;
+        m_multiplier.x =
+            (Real)TheDisplay->getUILayoutWidth(UILayoutArea::controlBar) / (Real)tempScheme->m_ScreenCreationRes.x;
         m_multiplier.y = TheDisplay->getHeight() / (Real)tempScheme->m_ScreenCreationRes.y;
         m_currentScheme = tempScheme;
     } else {
@@ -1139,7 +1141,8 @@ void ControlBarSchemeManager::setControlBarSchemeByPlayer(Player* p) {
 
     if (tempScheme) {
         // setup the multiplier value
-        m_multiplier.x = (Real)TheDisplay->getUILayoutWidth() / (Real)tempScheme->m_ScreenCreationRes.x;
+        m_multiplier.x =
+            (Real)TheDisplay->getUILayoutWidth(UILayoutArea::controlBar) / (Real)tempScheme->m_ScreenCreationRes.x;
         m_multiplier.y = TheDisplay->getHeight() / (Real)tempScheme->m_ScreenCreationRes.y;
         m_currentScheme = tempScheme;
     } else {

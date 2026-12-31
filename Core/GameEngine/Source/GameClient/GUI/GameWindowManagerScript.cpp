@@ -504,11 +504,12 @@ static Bool parseScreenRect(const char* token, char* buffer, Int* x, Int* y, Int
     // shrink or expand the screen region by the ratio of the current
     // resolution divided by the creation resolution
     //
-    // GeneralsX @feature ClaudeCode 22/11/2026 Scale into the centred UI layout rect instead of the whole display width,
-    // so layouts are not stretched on displays wider than 16:9. Child positions stay consistent because
+    // Scale into the centred rect of the area the layout is created in (the screens' or the control bar's) instead of
+    // the whole display width, so layouts are not stretched on wide displays. Child positions stay consistent because
     // they are made relative to the parent's screen position below.
-    const Int uiOriginX = TheDisplay->getUILayoutOriginX();
-    Real xScale = (Real)TheDisplay->getUILayoutWidth() / (Real)createRes.x;
+    const UILayoutArea uiLayoutArea = TheDisplay->getLayoutCreationArea();
+    const Int uiOriginX = TheDisplay->getUILayoutOriginX(uiLayoutArea);
+    Real xScale = (Real)TheDisplay->getUILayoutWidth(uiLayoutArea) / (Real)createRes.x;
     Real yScale = (Real)TheDisplay->getHeight() / (Real)createRes.y;
     screenRegion.lo.x = (Int)((Real)screenRegion.lo.x * xScale) + uiOriginX;
     screenRegion.lo.y = (Int)((Real)screenRegion.lo.y * yScale);
@@ -2107,7 +2108,7 @@ static GameWindow* parseWindow(File* inFile, char* buffer) {
     if (parent) {
         parent->winGetSize(&parentSize.x, &parentSize.y);
     } else {
-        parentSize.x = TheDisplay->getUILayoutWidth();
+        parentSize.x = TheDisplay->getUILayoutWidth(TheDisplay->getLayoutCreationArea());
         parentSize.y = TheDisplay->getHeight();
     }
 
