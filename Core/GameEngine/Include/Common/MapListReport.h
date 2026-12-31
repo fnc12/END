@@ -24,10 +24,18 @@
 // tab's list as the dialog does. Output on stdout, lines starting "LIST_MAPS ": the user data folder and where its path
 // came from, the map folders, each tab's maps (players, name, file), the maps found but left out and why, and a last
 // line "LIST_MAPS ok ...". Exit code 0.
+//
+// -listMapsIdentitySearch also searches the maps twice for an identity no map has, as the replay list does for a replay
+// whose map is not found by its name (MapCache::findMapByIdentity), an update of the cache before each search. A line
+// per search: "LIST_MAPS identity_search pass=<1|2> computed=<N> stored=<N> ms=<N>", the END identities computed and
+// taken from the ones kept between runs. The second search computes none while no map file changed: each opening of
+// the replay list computed them all again, 2.3 s on the Mac (card 1195).
 
 #pragma once
 
 #include "Lib/BaseType.h"
+
+class MapCache;
 
 class MapListReport {
   public:
@@ -37,5 +45,8 @@ class MapListReport {
     Int run() const;
 
   private:
+    // The searches of -listMapsIdentitySearch.
+    void searchIdentity(MapCache& mapCache) const;
+
     static Bool requested;
 };

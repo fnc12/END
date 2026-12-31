@@ -65,6 +65,7 @@ class StartupCommandLineFlags : public CommandLineFlags {
     void parseFrameHitchLog(CommandLineArguments& arguments);
     void parseLanNamesCheck(CommandLineArguments& arguments);
     void parseListMaps(CommandLineArguments& arguments);
+    void parseListMapsIdentitySearch(CommandLineArguments& arguments);
 
     GlobalData& globalData;
 };

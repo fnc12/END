@@ -130,6 +130,7 @@ steps:
     when: *game_data_events
 
   # -listMaps (docs/HOWTO/LIST_MAPS.md): a user folder with one END map lists it under Unofficial.
+  # The second search of a map by its identity computes no END identity (card 1195).
   - name: list-maps
     image: powershell
     commands:

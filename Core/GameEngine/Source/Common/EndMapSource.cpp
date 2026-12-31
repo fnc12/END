@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// END @feature fnc12 01/12/2026 A map as END map content (see EndMapSource.h).
+// A map as END map content (see EndMapSource.h).
 
 #include "PreRTS.h"  // This must go first in EVERY cpp file in the GameEngine
 
@@ -62,6 +62,25 @@ std::optional<std::string> EndMapSource::sideFileFolder(std::string_view sourceM
     return std::string(path.c_str(), separator);
 }
 
+std::optional<EaMapSideFilePaths> EndMapSource::sideFilePaths(std::string_view sourceMapPath) const {
+    const std::optional<std::string> folder = sideFileFolder(sourceMapPath);
+    if (!folder) {
+        return std::nullopt;
+    }
+    const std::string sourcePath(sourceMapPath);
+    const char* fileName = getFileName(sourcePath.c_str());
+    const char* extension = getExtension(fileName);
+    const std::string baseName = extension != nullptr ? std::string(fileName, extension) : std::string();
+    EaMapSideFilePaths eaMapSideFilePaths;
+    eaMapSideFilePaths.mapIni = *folder + "/map.ini";
+    eaMapSideFilePaths.soloIni = *folder + "/solo.ini";
+    eaMapSideFilePaths.mapStringFile = *folder + "\\map.str";
+    eaMapSideFilePaths.assetUsage = *folder + "\\AssetUsage.txt";
+    eaMapSideFilePaths.readme = *folder + "\\readme.txt";
+    eaMapSideFilePaths.preview = *folder + "\\" + baseName + ".tga";
+    return eaMapSideFilePaths;
+}
+
 std::variant<end_map::MapContent, std::string> EndMapSource::read(std::string_view mapPath,
                                                                   std::string_view sourceMapPath) const {
     std::optional<std::string> bytes = readFile(mapPath);
@@ -82,26 +101,20 @@ std::variant<end_map::MapContent, std::string> EndMapSource::readBytes(std::stri
         return std::move(std::get<end_map::MapContent>(result));
     }
 
-    // An EA map: its side files, by the names and separators the engine has always used for them
-    // (GameLogic::loadMapINI: "/map.ini", "/solo.ini", "\\map.str", "\\AssetUsage.txt"; the map
-    // transfer: "\\readme.txt" and "<folder>\\<name>.tga").
+    // An EA map: its side files (EaMapSideFilePaths).
     std::optional<std::string> mapIni;
     std::optional<std::string> soloIni;
     std::optional<std::string> mapStringFile;
     std::optional<std::string> assetUsage;
     std::optional<std::string> readme;
     std::optional<std::string> preview;
-    if (const std::optional<std::string> folder = sideFileFolder(sourceMapPath)) {
-        mapIni = readFile(*folder + "/map.ini");
-        soloIni = readFile(*folder + "/solo.ini");
-        mapStringFile = readFile(*folder + "\\map.str");
-        assetUsage = readFile(*folder + "\\AssetUsage.txt");
-        readme = readFile(*folder + "\\readme.txt");
-        const std::string sourcePath(sourceMapPath);
-        const char* fileName = getFileName(sourcePath.c_str());
-        const char* extension = getExtension(fileName);
-        const std::string baseName = extension != nullptr ? std::string(fileName, extension) : std::string();
-        preview = readFile(*folder + "\\" + baseName + ".tga");
+    if (const std::optional<EaMapSideFilePaths> eaMapSideFilePaths = sideFilePaths(sourceMapPath)) {
+        mapIni = readFile(eaMapSideFilePaths->mapIni);
+        soloIni = readFile(eaMapSideFilePaths->soloIni);
+        mapStringFile = readFile(eaMapSideFilePaths->mapStringFile);
+        assetUsage = readFile(eaMapSideFilePaths->assetUsage);
+        readme = readFile(eaMapSideFilePaths->readme);
+        preview = readFile(eaMapSideFilePaths->preview);
     }
 
     end_map::EaMapSources eaMapSources;
@@ -124,7 +137,7 @@ std::variant<end_map::MapContent, std::string> EndMapSource::readBytes(std::stri
     eaMapSources.readme = view(readme);
     eaMapSources.assetUsage = view(assetUsage);
 
-    // END @feature fnc12 01/12/2026 Through the converter cache (7.6): the same content, and the
+    // Through the converter cache (7.6): the same content, and the
     // converted map is kept as an .endmap file.
     const EndMapCache endMapCache;
     return endMapCache.convert(eaMapSources);

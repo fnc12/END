@@ -101,12 +101,21 @@ set(GAMEENGINE_SRC
     Include/Common/MountedMapFiles.h
     Include/Common/SaveGameReadFailureMessage.h
     Include/Common/SaveLoadFailureReason.h
+    Include/Common/EaMapSideFilePaths.h
     Include/Common/EndMapCache.h
     Include/Common/MapLinkInbox.h
     Include/Common/UpdateCheck.h
     Include/Common/MapLinkStartFlow.h
     Include/Common/ScratchPadMapFiles.h
     Include/Common/EndMapSource.h
+    Include/Common/MapFileStamp.h
+    Include/Common/MapFileStamps.h
+    Include/Common/MapFileStampsImpl.h
+    Include/Common/MapIdentityCheck.h
+    Include/Common/MapIdentityRecord.h
+    Include/Common/MapIdentitySources.h
+    Include/Common/MapIdentityStore.h
+    Include/Common/MapIdentityText.h
     Include/Common/MessageStream.h
     Include/Common/MiniLog.h
     Include/Common/MiscAudio.h
@@ -959,12 +968,18 @@ set(GAMEENGINE_SRC
     Source/Common/HealthBarBand.cpp
     Source/Common/System/GameModelFiles.cpp
     Source/Common/EndMap.cpp
+    Source/Common/EaMapSideFilePaths.cpp
     Source/Common/EndMapCache.cpp
     Source/Common/MapLinkInbox.cpp
     Source/Common/UpdateCheck.cpp
     Source/Common/MapLinkStartFlow.cpp
     Source/Common/ScratchPadMapFiles.cpp
     Source/Common/EndMapSource.cpp
+    Source/Common/MapFileStampsImpl.cpp
+    Source/Common/MapIdentityCheck.cpp
+    Source/Common/MapIdentitySources.cpp
+    Source/Common/MapIdentityStore.cpp
+    Source/Common/MapIdentityText.cpp
     Source/Common/SaveGameReadFailureMessage.cpp
     Source/Common/SaveLoadFailureReason.cpp
     Source/Common/RTS/AcademyStats.cpp

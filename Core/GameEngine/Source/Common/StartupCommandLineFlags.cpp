@@ -107,6 +107,7 @@ bool StartupCommandLineFlags::parse(std::string_view flag, CommandLineArguments&
         {"-lanNamesCheck", &StartupCommandLineFlags::parseLanNamesCheck},
         // The map dialog's lists, printed (Common/MapListReport.h)
         {"-listMaps", &StartupCommandLineFlags::parseListMaps},
+        {"-listMapsIdentitySearch", &StartupCommandLineFlags::parseListMapsIdentitySearch},
     });
     for (const CommandLineMemberFlag<StartupCommandLineFlags>& memberFlag: flags) {
         if (CommandLineFlagName::matches(flag, memberFlag.name)) {
@@ -318,6 +319,12 @@ void StartupCommandLineFlags::parseListMaps(CommandLineArguments& arguments) {
     this->globalData.m_shellMapOn = FALSE;
     rts::ClientInstance::setMultiInstance(TRUE);
     rts::ClientInstance::skipPrimaryInstance();
+}
+
+// -listMapsIdentitySearch: -listMaps and the search of a map by an identity no map has, twice (Common/MapListReport.h).
+void StartupCommandLineFlags::parseListMapsIdentitySearch(CommandLineArguments& arguments) {
+    this->parseListMaps(arguments);
+    this->globalData.m_commandLineData.listMapsIdentitySearch = true;
 }
 
 void StartupCommandLineFlags::parseLanNamesCheck(CommandLineArguments& arguments) {

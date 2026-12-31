@@ -961,8 +961,14 @@ that file stays exactly as it was, because the user data folder is shared with o
 unknown field is an INI error there), and because the official maps' identities come from EA's
 shipped `MapCache.ini`, which cannot carry it. Instead `MapCache::findMap` computes the identity of
 the map it returns when it is not known (read, convert, digest: a few milliseconds for one map) and
-`updateCache` forgets all of them, so the identity always covers the side files as they are now
-(this is the freshness check over every source file). Every user of `m_CRC` gets its map through
+keeps it with the stamps (size and time) of the files it was made of: the map file and its side files
+(`MapIdentitySources`). `updateCache` marks every identity to be checked again, and the first `findMap` after it
+stamps the files again and computes the identity only when a stamp differs (this is the freshness check over every
+source file). Shaky choice (31.12.2026, card 1195): before, `updateCache` forgot every identity, so a replay list with
+a replay whose map is not found by name read, converted and digested every map (about 150) each time it opened:
+2.3 s. A file rewritten with the same size within the same file time keeps its old identity until it changes again;
+the alternatives are the bytes' hash of every source file at each update (the converter cache key, about a fifth of
+the old cost) or the old forgetting. Every user of `m_CRC` gets its map through
 `findMap` (lobbies, skirmish, `-testMap`, `GameInfo::setMapCRC` / `setMapSize`). The cache's own
 freshness check (whether to read a map's metadata again) still compares the file's size, now
 `legacySize`. `*.endmap` files are listed next to `*.map` (`Maps/<name>/<name>.endmap`); their metadata

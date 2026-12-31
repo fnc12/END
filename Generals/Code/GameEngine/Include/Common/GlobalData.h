@@ -75,6 +75,9 @@ class CommandLineData {
     TestMapSettings testMapSettings;
     // -lanNamesCheck (Common/LanNamesCheck.h): GameMain runs the check instead of the game when headless.
     bool lanNamesCheck = false;
+    // -listMapsIdentitySearch (Common/MapListReport.h): -listMaps, then the replay list's search of a map by its identity
+    // twice, with the END identities it computed.
+    bool listMapsIdentitySearch = false;
     // -shellClicks (GameClient/ShellClicks.h): the steps the shell's ShellClicks performs.
     std::string shellClicks;
 };
