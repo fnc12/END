@@ -75,6 +75,7 @@ add_executable(z_engine_tests
     map_audio_events_tests.cpp
     end_trigger_client_effects_tests.cpp
     end_map_source_tests.cpp
+    map_identity_check_tests.cpp
     map_identity_sources_tests.cpp
     map_identity_store_tests.cpp
     map_identity_text_tests.cpp

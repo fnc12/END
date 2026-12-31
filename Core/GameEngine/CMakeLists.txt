@@ -111,6 +111,7 @@ set(GAMEENGINE_SRC
     Include/Common/MapFileStamp.h
     Include/Common/MapFileStamps.h
     Include/Common/MapFileStampsImpl.h
+    Include/Common/MapIdentityCheck.h
     Include/Common/MapIdentityRecord.h
     Include/Common/MapIdentitySources.h
     Include/Common/MapIdentityStore.h
@@ -975,6 +976,7 @@ set(GAMEENGINE_SRC
     Source/Common/ScratchPadMapFiles.cpp
     Source/Common/EndMapSource.cpp
     Source/Common/MapFileStampsImpl.cpp
+    Source/Common/MapIdentityCheck.cpp
     Source/Common/MapIdentitySources.cpp
     Source/Common/MapIdentityStore.cpp
     Source/Common/MapIdentityText.cpp

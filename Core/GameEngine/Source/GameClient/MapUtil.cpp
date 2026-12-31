@@ -425,7 +425,7 @@ void MapCache::updateCache() {
     // The END identities are checked again when asked for: a side
     // file (map.ini, map.str, ...) may have changed since (computeEndIdentity).
     for (MapCache::iterator it = begin(); it != end(); ++it) {
-        it->second.endIdentityChecked = false;
+        it->second.endIdentity.checked = false;
     }
 
     const AsciiString mapDir = getMapDir();
@@ -1141,22 +1141,19 @@ const MapMetaData* MapCache::findMap(AsciiString mapName) {
 // (an EA map converted with its side files), unless it was checked since the last updateCache or none of its files
 // changed since it was computed (MapIdentitySources: their size and time).
 void MapCache::computeEndIdentity(MapMetaData& mapMetaData) {
-    if (mapMetaData.endIdentityChecked) {
-        return;
+    const MapIdentityRecord* mapIdentityRecord = this->storedIdentity(mapMetaData.m_fileName);
+    switch (this->mapIdentityCheck.check(mapMetaData.m_fileName.str(), mapMetaData.endIdentity, mapIdentityRecord)) {
+        case MapIdentityCheck::Action::keep:
+            return;
+        case MapIdentityCheck::Action::takeStored:
+            mapMetaData.m_CRC = mapIdentityRecord->crc;
+            mapMetaData.m_filesize = mapIdentityRecord->size;
+            ++this->endIdentityCounts.stored;
+            return;
+        case MapIdentityCheck::Action::compute:
+            break;
     }
-    mapMetaData.endIdentityChecked = true;
-    std::vector<MapFileStamp> endIdentitySources = this->mapIdentitySources.stamps(mapMetaData.m_fileName.str());
-    if (!mapMetaData.endIdentitySources.empty() && mapMetaData.endIdentitySources == endIdentitySources) {
-        return;
-    }
-    mapMetaData.endIdentitySources = std::move(endIdentitySources);
-    // Computed in an earlier run from the same files.
-    if (const MapIdentityRecord* mapIdentityRecord = this->storedIdentity(mapMetaData.m_fileName);
-        mapIdentityRecord != nullptr && mapIdentityRecord->sources == mapMetaData.endIdentitySources) {
-        mapMetaData.m_CRC = mapIdentityRecord->crc;
-        mapMetaData.m_filesize = mapIdentityRecord->size;
-        return;
-    }
+    ++this->endIdentityCounts.computed;
     mapMetaData.m_CRC = 0;
     mapMetaData.m_filesize = 0;
 
@@ -1198,6 +1195,10 @@ const MapMetaData* MapCache::findMapByIdentity(UnsignedInt crc, UnsignedInt size
     const MapMetaData* found = this->findMapByIdentityAmongMaps(crc, size);
     this->saveStoredIdentities();
     return found;
+}
+
+const MapCache::EndIdentityCounts& MapCache::getEndIdentityCounts() const {
+    return this->endIdentityCounts;
 }
 
 const MapMetaData* MapCache::findMapByIdentityAmongMaps(UnsignedInt crc, UnsignedInt size) {
@@ -1264,7 +1265,7 @@ void MapCache::rememberIdentity(const MapMetaData& mapMetaData) {
     }
     MapIdentityRecord mapIdentityRecord;
     mapIdentityRecord.mapPath = mapMetaData.m_fileName.str();
-    mapIdentityRecord.sources = mapMetaData.endIdentitySources;
+    mapIdentityRecord.sources = mapMetaData.endIdentity.sources;
     mapIdentityRecord.crc = mapMetaData.m_CRC;
     mapIdentityRecord.size = mapMetaData.m_filesize;
     std::string mapPath = mapIdentityRecord.mapPath;
