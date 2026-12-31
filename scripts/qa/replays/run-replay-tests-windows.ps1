@@ -302,6 +302,8 @@ try {
                         $problem = "the replay did not play on the map it carries"
                     } elseif (Compare-Object (Get-Content (Join-Path $logDir "$($entry.name).crc")) (Get-Content $crc)) {
                         $problem = "the CRCs differ from the run with the map in the profile"
+                    } elseif (Get-ChildItem -LiteralPath (Join-Path $userData 'Replays\Maps') -File -Recurse -ErrorAction SilentlyContinue) {
+                        $problem = "the copy of the map the replay carries is left in Replays\Maps"
                     }
                 } elseif (-not $python) {
                     $problem = "python not found: the CRCs after the save cannot be compared with the original's"

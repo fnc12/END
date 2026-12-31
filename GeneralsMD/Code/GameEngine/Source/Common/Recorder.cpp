@@ -67,6 +67,7 @@
 
 #include <algorithm>
 #include <array>
+#include <filesystem>
 #include <format>
 #include <iostream>
 #include <string>
@@ -402,7 +403,9 @@ RecorderClass::RecorderClass() {
 /**
  * Destructor
  */
-RecorderClass::~RecorderClass() {}
+RecorderClass::~RecorderClass() {
+    this->deleteReplayMap();
+}
 
 /**
  * Initialization
@@ -519,6 +522,7 @@ void RecorderClass::stopPlayback() {
         m_file = nullptr;
     }
     m_fileName.clear();
+    this->deleteReplayMap();
 
     if (!m_doingAnalysis) {
         TheGameLogic->exitGame();
@@ -1295,9 +1299,11 @@ bool RecorderClass::useReplayMap(const ReplayHeader& header) {
     const bool written =
         mapFile->write(mapBytes.data(), static_cast<Int>(header.mapSize)) == static_cast<Int>(header.mapSize);
     mapFile->close();
+    this->replayMapPath = mapPath.str();
     if (!written || TheMapCache == nullptr || TheMapCache->addMapFile(mapPath) == nullptr) {
         std::cerr << std::format("[GeneralsX] REPLAY_MAP the map of the replay cannot be used: '{}'\n", mapPath.str())
                   << std::flush;
+        this->deleteReplayMap();
         return false;
     }
     std::cerr << std::format("[GeneralsX] REPLAY_MAP the replay plays on its own map '{}' (recorded as '{}')\n",
@@ -1306,6 +1312,32 @@ bool RecorderClass::useReplayMap(const ReplayHeader& header) {
               << std::flush;
     m_gameInfo.setMap(mapPath);
     return true;
+}
+
+// The copy of the replay's map is the playback's only: it is deleted when the playback is over, its folder and the
+// Maps folder too when nothing else is in them.
+void RecorderClass::deleteReplayMap() {
+    if (this->replayMapPath.empty()) {
+        return;
+    }
+    const std::filesystem::path mapPath(this->replayMapPath);
+    this->replayMapPath.clear();
+    std::error_code errorCode;
+    std::filesystem::remove(mapPath, errorCode);
+    if (errorCode) {
+        std::cerr << std::format("[GeneralsX] REPLAY_MAP the map of the replay cannot be deleted: '{}'\n",
+                                 mapPath.string())
+                  << std::flush;
+        return;
+    }
+    const std::filesystem::path mapFolder = mapPath.parent_path();
+    if (std::filesystem::is_empty(mapFolder, errorCode) && !errorCode) {
+        std::filesystem::remove(mapFolder, errorCode);
+    }
+    const std::filesystem::path mapsFolder = mapFolder.parent_path();
+    if (std::filesystem::is_empty(mapsFolder, errorCode) && !errorCode) {
+        std::filesystem::remove(mapsFolder, errorCode);
+    }
 }
 
 // The start save section of a GENSAV replay (see saveGameReplayTag).
@@ -1599,6 +1631,7 @@ Bool RecorderClass::playbackFile(AsciiString filename) {
     // A replay that starts from a save: the save is loaded first, as a
     // player loads it from the main menu; m_file is then open again after the save.
     if (header.replayStart == ReplayStart::SaveGame && !m_doingAnalysis && !loadStartSave(header, filename)) {
+        this->deleteReplayMap();
         return FALSE;
     }
 

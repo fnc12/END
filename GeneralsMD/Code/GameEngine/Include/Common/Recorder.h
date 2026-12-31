@@ -32,6 +32,7 @@
 
 #include <optional>
 #include <span>
+#include <string>
 #include <string_view>
 
 // TheSuperHackers @build fighter19 11/02/2026 Use time_compat.h for SYSTEMTIME on Linux
@@ -258,6 +259,7 @@ class RecorderClass : public SubsystemInterface {
     void writeReplayMap(std::string_view mapBytes);  ///< The map section of a replay that carries its map.
     bool readReplayMap(ReplayHeader& header);  ///< Reads the map section of the header; m_file is left after the map.
     bool useReplayMap(const ReplayHeader& header);  ///< Playback: the replay's own map is the map of the game.
+    void deleteReplayMap();  ///< Deletes the copy useReplayMap wrote, if any.
     void
     writeStartSave(std::span<const char> startSave);  ///< The start save section of a replay that starts from a save.
     Bool readStartSave(
@@ -317,6 +319,9 @@ class RecorderClass : public SubsystemInterface {
     // replay. Valid while recording.
     SYSTEMTIME recordingStartTime = {};
     AsciiString recordingMapPath;
+
+    // The copy of the map of the replay being played, written by useReplayMap; empty when the map is not the replay's.
+    std::string replayMapPath;
 
     UnsignedInt m_nextFrame;  ///< The Frame that the next message is to be executed on.  This can be -1.
 };

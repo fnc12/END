@@ -71,7 +71,8 @@ save holds the map, built from the game's own data): each runner records one at 
 that frame, loads the save in the game and plays on; the continued game is the Last Replay, it must begin with
 `GENMAP`, see below), then plays it as `<name>.rep` (and `<name>.trace.rep` with `-replayTrace`), and once more as
 `<name>.nomap.rep` with the map's folder taken out of the profile: it must play on the map it carries with the same
-CRCs. It passes when every CRC
+CRCs, and the copy of the map it plays on is deleted when the playback is over (nothing is left in `Replays/Maps`).
+It passes when every CRC
 matches and its CRCs, from frame 0 on, are the original replay's (`scripts/qa/replays/compare_save_start_crcs.py`
 with save frame 0); the CI compares its CRCs across platforms like the others. With `"matchesOriginal": false` a
 difference from the original would only be reported.

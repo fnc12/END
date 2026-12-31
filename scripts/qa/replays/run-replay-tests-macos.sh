@@ -241,6 +241,8 @@ if [[ -f "${SAVE_START}" ]]; then
                     problem="the replay did not play on the map it carries"
                 elif ! diff -q "${LOG_DIR}/${ss_name}.crc" "${log%.log}.crc" > /dev/null 2>&1; then
                     problem="the CRCs differ from the run with the map in the profile"
+                elif [[ -n "$(find "${USER_DATA}/Replays/Maps" -type f 2>/dev/null)" ]]; then
+                    problem="the copy of the map the replay carries is left in Replays/Maps"
                 fi
             elif ! against_original="$(python3 -I "${COMPARE_SAVE_START}" "${LOG_DIR}/${ss_original%.rep}.crc" "${log%.log}.crc" 0)"; then
                 # "matchesOriginal": false: a load does not yet restore the game exactly, so the difference
