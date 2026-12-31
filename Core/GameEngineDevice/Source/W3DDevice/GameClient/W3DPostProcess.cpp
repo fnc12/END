@@ -31,8 +31,6 @@
 #include <algorithm>
 #include <stdio.h>
 
-W3DPostProcess* TheW3DPostProcess = nullptr;
-
 struct PostQuadVertex1 {
     float x, y, z, rhw;
     float u0, v0;

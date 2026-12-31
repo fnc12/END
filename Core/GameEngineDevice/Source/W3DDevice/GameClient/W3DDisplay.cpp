@@ -541,10 +541,7 @@ W3DDisplay::~W3DDisplay() {
     // shutdown
     Debug_Statistics::Shutdown_Statistics();
     if (!TheGlobalData->m_headless) {
-        if (TheW3DPostProcess) {
-            delete TheW3DPostProcess;
-            TheW3DPostProcess = nullptr;
-        }
+        this->w3dPostProcess.reset();
         DX8Wrapper::RemoveCleanupHook(&this->shaderManagerResetHook);
         W3DShaderManager::shutdown();
     }
@@ -1299,8 +1296,8 @@ void W3DDisplay::init() {
         W3DShaderManager::init();
         DX8Wrapper::AddCleanupHook(&this->shaderManagerResetHook);
 
-        TheW3DPostProcess = NEW W3DPostProcess;
-        TheW3DPostProcess->init();
+        this->w3dPostProcess = std::make_unique<W3DPostProcess>();
+        this->w3dPostProcess->init();
 
         // Create and initialize the debug display
         m_nativeDebugDisplay = NEW W3DDebugDisplay();
@@ -1339,8 +1336,8 @@ void W3DDisplay::reset() {
 
     Display::reset();
 
-    if (TheW3DPostProcess) {
-        TheW3DPostProcess->reset();
+    if (this->w3dPostProcess != nullptr) {
+        this->w3dPostProcess->reset();
     }
 
     // TheSuperHackers @tweak Discard the current glyphs and start with a clean slate.
@@ -2466,16 +2463,16 @@ AGAIN:
                 }
 
                 // Redirect 3D world rendering to post-processing pipeline
-                if (TheW3DPostProcess) {
-                    TheW3DPostProcess->beginScene();
+                if (this->w3dPostProcess != nullptr) {
+                    this->w3dPostProcess->beginScene();
                 }
 
                 // draw all views of the world
                 drawViews();
 
                 // Apply bloom, HDR tone curve, and FXAA before UI drawing
-                if (TheW3DPostProcess) {
-                    TheW3DPostProcess->endSceneAndApply();
+                if (this->w3dPostProcess != nullptr) {
+                    this->w3dPostProcess->endSceneAndApply();
                 }
 
                 // Menus are laid out in the centred UI layout rect on displays wider

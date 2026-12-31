@@ -94,5 +94,3 @@ class W3DPostProcess : public SubsystemInterface, public DX8_CleanupHook {
     DWORD m_psToneMapOnly;
     DWORD m_psFXAA;
 };
-
-extern W3DPostProcess* TheW3DPostProcess;
