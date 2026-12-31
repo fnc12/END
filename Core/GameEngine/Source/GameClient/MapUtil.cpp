@@ -410,6 +410,9 @@ void MapCache::writeCacheINI(const AsciiString& mapDir) {
     fclose(fp);
 }
 
+MapCache::MapCache() :
+    m_doCreateStandardMapCacheINI(TRUE), m_doLoadStandardMapCacheINI(TRUE), m_doLoadUserMapCacheINI(TRUE) {}
+
 MapCache::~MapCache() {
     this->saveStoredIdentities();
 }

@@ -143,8 +143,7 @@ class MapCache : public std::map<AsciiString, MapMetaData> {
     using MapNameSet = std::set<AsciiString>;
 
   public:
-    MapCache() :
-        m_doCreateStandardMapCacheINI(TRUE), m_doLoadStandardMapCacheINI(TRUE), m_doLoadUserMapCacheINI(TRUE) {}
+    MapCache();
     // Keeps the END identities computed since they were last kept (MapIdentityStore).
     ~MapCache();
 
