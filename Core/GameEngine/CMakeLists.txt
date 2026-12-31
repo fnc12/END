@@ -101,6 +101,7 @@ set(GAMEENGINE_SRC
     Include/Common/MountedMapFiles.h
     Include/Common/SaveGameReadFailureMessage.h
     Include/Common/SaveLoadFailureReason.h
+    Include/Common/EaMapSideFilePaths.h
     Include/Common/EndMapCache.h
     Include/Common/MapLinkInbox.h
     Include/Common/UpdateCheck.h
@@ -959,6 +960,7 @@ set(GAMEENGINE_SRC
     Source/Common/HealthBarBand.cpp
     Source/Common/System/GameModelFiles.cpp
     Source/Common/EndMap.cpp
+    Source/Common/EaMapSideFilePaths.cpp
     Source/Common/EndMapCache.cpp
     Source/Common/MapLinkInbox.cpp
     Source/Common/UpdateCheck.cpp

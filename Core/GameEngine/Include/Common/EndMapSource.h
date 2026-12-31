@@ -18,6 +18,7 @@
 
 #pragma once
 
+#include "Common/EaMapSideFilePaths.h"
 #include "end_map/map_content.h"
 
 #include <optional>
@@ -55,4 +56,7 @@ class EndMapSource {
     // path: everything before the last path separator ("" when there is none); nothing for a path
     // shorter than four characters (loadMapINI loaded no side files then).
     std::optional<std::string> sideFileFolder(std::string_view sourceMapPath) const;
+
+    // The paths of an EA map's side files in that folder (EaMapSideFilePaths); nothing when there is no folder.
+    std::optional<EaMapSideFilePaths> sideFilePaths(std::string_view sourceMapPath) const;
 };
