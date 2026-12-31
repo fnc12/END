@@ -31,7 +31,6 @@
 
 #include "Common/ArchiveFileSystem.h"
 #include "Common/CampaignTest.h"
-#include "GameClient/ShellClicks.h"
 #include "Common/CommandLine.h"
 #include "Common/CommandLineArguments.h"
 #include "Common/CommandLineFlagTable.h"
@@ -957,10 +956,7 @@ void parseUpdateCheckDevBuild(CommandLineArguments& arguments) {
 // -shellClicks "<window>,<seconds>;..." (GameClient/ShellClicks.h)
 void parseShellClicks(CommandLineArguments& arguments) {
     if (const std::optional<std::string_view> clicks = arguments.next()) {
-        if (!TheShellClicks.parse(*clicks)) {
-            std::cerr << std::format("SHELL_CLICK error: -shellClicks '{}' is not \"<window>,<seconds>;...\"\n",
-                                     *clicks);
-        }
+        TheWritableGlobalData->m_commandLineData.shellClicks = *clicks;
         // A scripted run: no update check unless -updateCheckUrl names one.
         TheUpdateCheck.markScriptedRun();
     }

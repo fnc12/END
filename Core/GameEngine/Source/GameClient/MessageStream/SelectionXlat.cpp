@@ -216,7 +216,6 @@ static Bool selectSingleDrawableWithoutSound(Drawable* draw) {
     return true;
 }
 
-SelectionTranslator* TheSelectionTranslator = nullptr;
 //-----------------------------------------------------------------------------
 //-----------------------------------------------------------------------------
 //-----------------------------------------------------------------------------
@@ -234,8 +233,6 @@ SelectionTranslator::SelectionTranslator() {
     m_rightMouseDownCameraPos.zero();
     m_displayedMaxWarning = FALSE;
     m_selectCountMap.clear();
-
-    TheSelectionTranslator = this;
 
 #if defined(RTS_DEBUG) || defined(_ALLOW_DEBUG_CHEATS_IN_RELEASE)
     m_HandOfGodSelectionMode = FALSE;
@@ -357,7 +354,7 @@ GameMessageDisposition SelectionTranslator::translateGameMessage(const GameMessa
         // Note that the raw left messages are only used to draw feedback now when
         // appropriate. All actual selection code takes place in
         // MSG_MOUSE_LEFT_CLICK & MSG_MOUSE_LEFT_DOUBLE_CLICK
-        // GeneralsX @feature fbraz3 20/11/2026 Track Command+Left-Click double-click pan ownership before release
+        // Track Command+Left-Click double-click pan ownership before release
         case GameMessage::MSG_RAW_MOUSE_LEFT_DOUBLE_CLICK: {
             if (TheLookAtTranslator && TheLookAtTranslator->canStartCommandDragScrollForBatch()) {
                 m_ignoreNextLeftButtonUp = TRUE;
@@ -907,7 +904,7 @@ GameMessageDisposition SelectionTranslator::onMouseLeftClick(MAYBE_UNUSED const 
 }
 
 GameMessageDisposition SelectionTranslator::onRawMouseLeftButtonDown(MAYBE_UNUSED const GameMessage* msg) {
-    // GeneralsX @feature fbraz3 20/11/2026 Let LookAtTranslator handle Command+Left-Click-Drag panning
+    // Let LookAtTranslator handle Command+Left-Click-Drag panning
     if (TheLookAtTranslator && TheLookAtTranslator->canStartCommandDragScrollForBatch()) {
         m_ignoreNextLeftButtonUp = TRUE;
         return KEEP_MESSAGE;
@@ -922,7 +919,7 @@ GameMessageDisposition SelectionTranslator::onRawMouseLeftButtonDown(MAYBE_UNUSE
 }
 
 GameMessageDisposition SelectionTranslator::onRawMouseLeftButtonUp(MAYBE_UNUSED const GameMessage* msg) {
-    // GeneralsX @feature fbraz3 20/11/2026 Skip click/deselect handling when finishing Command+Left-Click-Drag pan
+    // Skip click/deselect handling when finishing Command+Left-Click-Drag pan
     if (m_ignoreNextLeftButtonUp) {
         m_ignoreNextLeftButtonUp = FALSE;
         return KEEP_MESSAGE;
@@ -1039,7 +1036,7 @@ GameMessageDisposition SelectionTranslator::onMetaCreateTeam(MAYBE_UNUSED const 
     return DESTROY_MESSAGE;
 }
 
-// END @feature fnc12 06/12/2026 What pressing a control group's key selects: in Zero Hour a member carried in a
+// What pressing a control group's key selects: in Zero Hour a member carried in a
 // transport selects the transport (Squad::getSelectableObjects, as Player::processSelectTeamGameMessage does in the
 // logic); the base game keeps its live objects. Style step in the callers: .at(), not [].
 static const VecObjectPtr& groupObjects(Squad& squad) {

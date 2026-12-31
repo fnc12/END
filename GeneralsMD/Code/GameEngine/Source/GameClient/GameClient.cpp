@@ -215,6 +215,7 @@ GameClient::~GameClient() {
     }
     m_numTranslators = 0;
     m_commandTranslator = nullptr;
+    this->selectionTranslator = nullptr;
 
     delete TheAnim2DCollection;
     TheAnim2DCollection = nullptr;
@@ -295,8 +296,9 @@ void GameClient::init() {
             TheMessageStream->attachTranslator(MSGNEW("GameClientSubsystem") PlaceEventTranslator, 30);
         m_translators[m_numTranslators++] =
             TheMessageStream->attachTranslator(MSGNEW("GameClientSubsystem") GUICommandTranslator, 40);
-        m_translators[m_numTranslators++] =
-            TheMessageStream->attachTranslator(MSGNEW("GameClientSubsystem") SelectionTranslator, 50);
+        // we keep a pointer to the selection translator: the windows and the hand of god ask it
+        this->selectionTranslator = MSGNEW("GameClientSubsystem") SelectionTranslator;
+        m_translators[m_numTranslators++] = TheMessageStream->attachTranslator(this->selectionTranslator, 50);
         m_translators[m_numTranslators++] =
             TheMessageStream->attachTranslator(MSGNEW("GameClientSubsystem") LookAtTranslator, 60);
         m_translators[m_numTranslators] =
@@ -1020,6 +1022,11 @@ GameClient::evaluateContextCommand(Drawable* draw, const Coord3D* pos, CommandTr
     } else {
         return GameMessage::MSG_INVALID;
     }
+}
+
+// ------------------------------------------------------------------------------------------------
+SelectionTranslator* GameClient::getSelectionTranslator() const {
+    return this->selectionTranslator;
 }
 
 //-------------------------------------------------------------------------------------------------
