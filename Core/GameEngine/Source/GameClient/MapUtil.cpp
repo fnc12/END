@@ -1239,7 +1239,10 @@ const MapIdentityRecord* MapCache::storedIdentity(const AsciiString& mapPath) {
         // Identities of this build only, and none of a build with changes not committed.
         std::string build;
         if (!GitUncommittedChanges && GitShortSHA1[0] != '\0') {
-            build = std::format("{} {} {}", GitShortSHA1, end_map::EaMapConverter::version, end_map::Format::version);
+            build = std::format("{} {} {}",
+                                std::string_view(GitShortSHA1),
+                                end_map::EaMapConverter::version,
+                                end_map::Format::version);
         }
         std::optional<std::filesystem::path> filePath;
         if (const std::optional<std::filesystem::path> userCacheDirectory = Platform::GetUserCacheDirectory()) {
