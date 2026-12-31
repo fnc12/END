@@ -30,8 +30,6 @@
 
 #include <cstdio>
 
-LanNamesCheck TheLanNamesCheck;
-
 namespace {
     // "Aleksandr Kolesnikov" in Russian, 20 letters; each player's name ends in a letter of its own.
     UnicodeString playerName(Int slot) {

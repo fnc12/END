@@ -27,11 +27,8 @@
 
 #include "Lib/BaseType.h"
 
+// GameMain runs it when the command line asked for it (CommandLineData::lanNamesCheck).
 class LanNamesCheck {
   public:
-    Bool requested = FALSE;
-
     Int run() const;
 };
-
-extern LanNamesCheck TheLanNamesCheck;

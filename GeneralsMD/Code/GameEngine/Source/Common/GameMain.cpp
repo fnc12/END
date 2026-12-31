@@ -72,8 +72,9 @@ Int GameMain() {
         exitCode = TheLanTest.runHeadless();
     }
     // -headless -lanNamesCheck: long names through the game options (Common/LanNamesCheck.h).
-    else if (TheGlobalData->m_headless && TheLanNamesCheck.requested) {
-        exitCode = TheLanNamesCheck.run();
+    else if (TheGlobalData->m_headless && TheGlobalData->m_commandLineData.lanNamesCheck) {
+        LanNamesCheck lanNamesCheck;
+        exitCode = lanNamesCheck.run();
     }
     // -headless -campaignTest: a campaign's missions in one process (Common/CampaignTest.h).
     else if (TheGlobalData->m_headless && TheCampaignTest.isRequested()) {
