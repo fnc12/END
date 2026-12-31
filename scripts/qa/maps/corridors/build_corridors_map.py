@@ -4,7 +4,7 @@ server only.
 
     build_corridors_map.py <end-editor-cli> <Zero Hour data> <Generals data> <user Maps folder>
         [--copy <user Maps folder> <probe.etg or -> <probe.ini or -> [--waypoints <Name=x,y;Name=x,y...>]
-         [--ea-path-orders]]...
+         [--objects <Template,x,y,start,Name;...>] [--ea-path-orders]]...
 
 Starts `end-editor-cli --serve` on a free port with a throwaway store and sends only agent commands (Editor/README.md,
 "Agent server"), the way an AI connected to the editor builds a map, and saves it as
@@ -12,7 +12,8 @@ Starts `end-editor-cli --serve` on a free port with a throwaway store and sends 
 into the repository: the map is made from the player's own game data. With --copy, after the map a test copy of it is
 saved in the same editor session under the same name in another user Maps folder: the map opened again, the probe's
 triggers added after the map's (corridors.etg) and the probe's INI after the map's (map.ini), and with --waypoints
-the probe's own waypoints (unlinked, at those points), and with --ea-path-orders the map's trigger "Waves go on
+the probe's own waypoints (unlinked, at those points), with --objects the probe's own named objects (owned by the
+start position, facing east), and with --ea-path-orders the map's trigger "Waves go on
 ahead" turned off at the start (EA's way back to the waypoint after a fight), for run-corridors-map-tests-macos.sh.
 Exit code 0 when saved.
 
@@ -27,7 +28,7 @@ Everything the map holds is the map file's own (the owner's rule: a map carries 
   variant of the base drawn over the others (objectForSide), owned by the start position (teamStart<N>): the Command
   Center at the far edge and per corridor three tiers of towers (END-CORRIDORS-PLAN-ru.md 4.4), the garrisons of the
   Fire Bases and Bunkers inside from the first frame (objectContents); a hospital for every side next to the Command
-  Center (map.ini's CorridorsHospital, indestructible);
+  Center (map.ini's CorridorsHospital, indestructible, named Hospital<N>);
 - three corridors (top, middle, bottom) between the bases, walled off from each other by cliffs, each with a spawn
   point per base (Spawn<Corridor><N>) and a linked waypoint path per base to the other base's Command Center
   (Path<Corridor><N>); the hero's spawn point next to each hospital (HeroSpawn<N>);
@@ -253,7 +254,7 @@ def base(agent, start):
     angle = 0.0 if start == 1 else 3.14159
     for side, template in COMMAND_CENTERS.items():
         place(agent, template, at(COMMAND_CENTER), angle, start, side)
-    place(agent, HOSPITAL_TEMPLATE, at(HOSPITAL), angle, start, indestructible=True)
+    place(agent, HOSPITAL_TEMPLATE, at(HOSPITAL), angle, start, indestructible=True, name="Hospital%d" % start)
     place(agent, SHOP_TEMPLATE, at(SHOP), angle, start, indestructible=True, name="Shop%d" % start)
     for side, tiers in TOWERS.items():
         for tier, towers in tiers.items():
@@ -340,9 +341,19 @@ def probe_waypoints(text):
     return points
 
 
-def test_copy(agent, base_path, user_maps, probe_etg, probe_ini, waypoints_text=None, ea_path_orders=False):
-    """The map with a probe's triggers and INI after its own (and its waypoints; EA's path orders), saved under its
-    name in another user Maps folder."""
+def probe_objects(text):
+    """The --objects argument "Template,x,y,start,Name;..." as (template, (x, y), start, name) tuples."""
+    objects = []
+    for item in filter(None, text.split(";")):
+        template, x, y, start, name = item.split(",")
+        objects.append((template, (float(x), float(y)), int(start), name))
+    return objects
+
+
+def test_copy(agent, base_path, user_maps, probe_etg, probe_ini, waypoints_text=None, ea_path_orders=False,
+              objects_text=None):
+    """The map with a probe's triggers and INI after its own (and its waypoints and objects; EA's path orders), saved
+    under its name in another user Maps folder."""
     agent.command("maps.user", user_maps)
     agent.command("map.open", base_path)
     if probe_ini:
@@ -356,14 +367,17 @@ def test_copy(agent, base_path, user_maps, probe_etg, probe_ini, waypoints_text=
             waypoint(agent, name, point)
         agent.command("selection.set", "")
         agent.command("placement.cancel")
+    if objects_text:
+        for template, point, start, name in probe_objects(objects_text):
+            place(agent, template, point, 0.0, start, name=name)
     agent.command("map.save_as", NAME, "replace")
     return os.path.join(user_maps, NAME, NAME + ".endmap")
 
 
 def copy_arguments(argv):
-    """The arguments without the --copy <folder> <probe.etg> <probe.ini> [--waypoints <text>] [--ea-path-orders]
-    groups, and the groups (absolute paths, None for "-", then the waypoints' text or None, then whether EA's path
-    orders)."""
+    """The arguments without the --copy <folder> <probe.etg> <probe.ini> [--waypoints <text>] [--objects <text>]
+    [--ea-path-orders] groups, and the groups (absolute paths, None for "-", then the waypoints' text or None, then
+    whether EA's path orders, then the objects' text or None)."""
     arguments, copies = [], []
     index = 0
     while index < len(argv):
@@ -374,10 +388,14 @@ def copy_arguments(argv):
             if index + 1 < len(argv) and argv[index] == "--waypoints":
                 waypoints_text = argv[index + 1]
                 index += 2
+            objects_text = None
+            if index + 1 < len(argv) and argv[index] == "--objects":
+                objects_text = argv[index + 1]
+                index += 2
             ea_path_orders = index < len(argv) and argv[index] == "--ea-path-orders"
             if ea_path_orders:
                 index += 1
-            copies.append(tuple(group) + (waypoints_text, ea_path_orders))
+            copies.append(tuple(group) + (waypoints_text, ea_path_orders, objects_text))
         else:
             arguments.append(argv[index])
             index += 1
@@ -405,9 +423,10 @@ def main(argv):
                 time.sleep(0.2)
         path = build(agent, user_maps)
         print("saved %s" % path)
-        for copy_maps, probe_etg, probe_ini, waypoints_text, ea_path_orders in copies:
+        for copy_maps, probe_etg, probe_ini, waypoints_text, ea_path_orders, objects_text in copies:
             os.makedirs(copy_maps, exist_ok=True)
-            print("saved %s" % test_copy(agent, path, copy_maps, probe_etg, probe_ini, waypoints_text, ea_path_orders))
+            print("saved %s" % test_copy(agent, path, copy_maps, probe_etg, probe_ini, waypoints_text, ea_path_orders,
+                                         objects_text))
     finally:
         server.terminate()
         server.wait()
