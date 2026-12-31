@@ -60,8 +60,8 @@ the same CRCs as the plain ones.
 
 A save holds its match's replay as far as it was recorded (`GeneralsMD/Code/GameEngine/Include/Common/SaveGameReplay.h`,
 the `CHUNK_MatchReplay` block). When such a save is loaded in a game (from the main menu or in a game), "Last Replay"
-is that replay and the recorder goes on writing after it, so the replay of the game is the match from its start, an
-ordinary `GENREP` replay, not a replay of the game after the load (the owner's Corridors playtest of 30/12/2026).
+is that replay and the recorder goes on writing after it, so the replay of the game is the match from its start, not
+a replay of the game after the load (the owner's Corridors playtest of 30/12/2026).
 A load restores the game exactly (since 04/12/2026, see `docs/WORKLOG/2026-12-DIARY.md`), so the replay plays on
 through the save's frame with the recorded CRCs.
 
@@ -69,10 +69,21 @@ through the save's frame with the recorded CRCs.
 save holds the map, built from the game's own data): each runner records one at run time with
 `-testMap <map> -testMapFrames <frames> -testMapSeed <seed> -testMapSaveFrame <saveFrame>` (the game saves at
 that frame, loads the save in the game and plays on; the continued game is the Last Replay, it must begin with
-`GENREP`), then plays it as `<name>.rep` (and `<name>.trace.rep` with `-replayTrace`). It passes when every CRC
+`GENMAP`, see below), then plays it as `<name>.rep` (and `<name>.trace.rep` with `-replayTrace`), and once more as
+`<name>.nomap.rep` with the map's folder taken out of the profile: it must play on the map it carries with the same
+CRCs. It passes when every CRC
 matches and its CRCs, from frame 0 on, are the original replay's (`scripts/qa/replays/compare_save_start_crcs.py`
 with save frame 0); the CI compares its CRCs across platforms like the others. With `"matchesOriginal": false` a
 difference from the original would only be reported.
+
+## Replays that carry their map
+
+A replay names its map by its path. A new game on an END map (`.endmap`) is recorded as `GENMAP`: the `GENREP`
+header, then the map section (a version, the map file's size, CRC and bytes), then the commands as usual. Playback
+writes that map to the replay folder's `Maps/<CRC>/` (no map list shows a map there), reads it into the map cache and
+plays on it, so the replay plays the recorded game on the recorded map when the map was changed or deleted since (the
+playtest copies of Hormuz, the Corridors map rebuilt between playtests: "the map was not found on this device").
+Replays of EA's maps stay `GENREP`.
 
 ## Replays that start from a save
 

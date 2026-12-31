@@ -164,11 +164,13 @@ done
 # Games saved and loaded (Tests/replays/save-start-replays.json, GeneralsMD Common/SaveGameReplay.h):
 # the game plays the entry's test map headless (-testMap), saves at saveFrame, loads that save in the
 # game and plays on to the last frame. The save holds the match's replay, so the continued game is
-# recorded on from it: its replay (GENREP) is the match from its start (made from the game's own map: it
+# recorded on from it: its replay (GENMAP, GENREP that carries its END map) is the match from its start (made from the game's own map: it
 # stays in the throwaway profile). That replay is played back like the others and must give every CRC of the
 # original replay, the ones before the save too (compare_save_start_crcs.py from frame 0;
 # with "matchesOriginal": false the difference is only reported);
-# with "trace", once more with -replayTrace (the same CRCs). With "damagedSave", a copy of the replay that starts
+# with "trace", once more with -replayTrace (the same CRCs); always once more as <name>.nomap.rep with the map's folder
+# taken out of the profile: the replay carries its END map (GENMAP, the Corridors playtest's "the map was not found on
+# this device") and must play on it with the same CRCs. With "damagedSave", a copy of the replay that starts
 # from a save (GENSAV, Common/ReplayStart.h: a game loaded from an older build's save) in the replay dir,
 # SAVE_START_REPLAY, whose save is cut in its GameLogic block (damage_start_save.py) must be refused with exit
 # code 1 and "did not load", not crash (no .crc: nothing is compared). Logs: <name>.record.log, <name>.log / .crc,
@@ -190,15 +192,16 @@ if [[ -f "${SAVE_START}" ]]; then
             -testMapSeed "${ss_seed}" -testMapSaveFrame "${ss_save}" ) > "${record_log}" 2>&1
         code=$?
         secs=$(( $(date +%s) - start ))
-        if (( code != 0 )) || ! grep -a -q "TEST_MAP ok" "${record_log}" || [[ "$(head -c 6 "${last_replay}" 2>/dev/null)" != GENREP ]]; then
+        if (( code != 0 )) || ! grep -a -q "TEST_MAP ok" "${record_log}" || [[ "$(head -c 6 "${last_replay}" 2>/dev/null)" != GENMAP ]]; then
             fail=$((fail + 1))
-            echo "FAIL  ${ss_name}.rep  exit ${code} (${secs}s)  the game continued from the save was not recorded as the match from its start (GENREP)  log: ${record_log}"
+            echo "FAIL  ${ss_name}.rep  exit ${code} (${secs}s)  the game continued from the save was not recorded as the match from its start with its map (GENMAP)  log: ${record_log}"
             continue
         fi
         cp "${last_replay}" "${USER_DATA}/Replays/${ss_name}.rep"
         replay_size=$(wc -c < "${last_replay}" | tr -d ' ')
         variants=(plain)
         [[ "${ss_trace}" == True ]] && variants+=(trace)
+        variants+=(nomap)
         for variant in "${variants[@]}"; do
             label="${ss_name}.rep"
             against_original=""
@@ -207,12 +210,19 @@ if [[ -f "${SAVE_START}" ]]; then
                 label="${ss_name}.trace.rep"
                 trace_args=(-replayTrace "${LOG_DIR}/${ss_name}.trace.sqlite")
             fi
+            # The map taken out of the profile: the replay plays on the map it carries.
+            map_away="${PROFILE}/${ss_map}.away"
+            if [[ "${variant}" == nomap ]]; then
+                label="${ss_name}.nomap.rep"
+                mv "${USER_DATA}/Maps/${ss_map}" "${map_away}"
+            fi
             log="${LOG_DIR}/${label%.rep}.log"
             start=$(date +%s)
             ( cd "${APP}/Contents/MacOS" && \
               CNC_GENERALS_ZH_PATH="${ZH_DATA}" CNC_GENERALS_PATH="${GEN_DATA}" HOME="${PROFILE}" \
               "${PROJECT_ROOT}/scripts/ci/run-with-timeout.sh" "${TIMEOUT_SECONDS}" ./run.sh -headless ${EXTRA_ARGS:-} ${trace_args[@]+"${trace_args[@]}"} -replay "${USER_DATA}/Replays/${ss_name}.rep" ) > "${log}" 2>&1
             code=$?
+            [[ "${variant}" == nomap ]] && mv "${map_away}" "${USER_DATA}/Maps/${ss_map}"
             secs=$(( $(date +%s) - start ))
             grep -a -o "REPLAY_CRC_COMPARE frame=[0-9]* inGame=0x[0-9A-F]*" "${log}" \
                 | sed -E 's/.*frame=([0-9]+) inGame=0x([0-9A-F]+)/\1 \2/' > "${log%.log}.crc"
@@ -225,6 +235,12 @@ if [[ -f "${SAVE_START}" ]]; then
                     problem="no complete trace ${trace}"
                 elif ! diff -q "${LOG_DIR}/${ss_name}.crc" "${log%.log}.crc" > /dev/null 2>&1; then
                     problem="the CRCs differ from the run without -replayTrace"
+                fi
+            elif [[ "${variant}" == nomap ]]; then
+                if ! grep -a -q "REPLAY_MAP the replay plays on its own map" "${log}"; then
+                    problem="the replay did not play on the map it carries"
+                elif ! diff -q "${LOG_DIR}/${ss_name}.crc" "${log%.log}.crc" > /dev/null 2>&1; then
+                    problem="the CRCs differ from the run with the map in the profile"
                 fi
             elif ! against_original="$(python3 -I "${COMPARE_SAVE_START}" "${LOG_DIR}/${ss_original%.rep}.crc" "${log%.log}.crc" 0)"; then
                 # "matchesOriginal": false: a load does not yet restore the game exactly, so the difference

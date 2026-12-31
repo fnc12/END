@@ -31,7 +31,7 @@ TEST_CASE("ReplayMapAvailability", "[hasMap]") {
     RecorderClass::ReplayHeader header;
     header.replayStart = ReplayStart::NewGame;
     header.carriesMap = false;
-    const MapMetaData mapOnDevice;
+    const MapMetaData mapOnDevice{};
     SECTION("a replay of a new game has its map when the map is on the device") {
         CHECK(replayMapAvailability.hasMap(header, &mapOnDevice));
     }
