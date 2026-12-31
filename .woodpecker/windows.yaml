@@ -16,6 +16,8 @@
 when:
   - event: push
     branch: [master, dev]
+  - event: pull_request
+    branch: [master, dev]
   - event: manual
 
 labels:
@@ -25,7 +27,7 @@ skip_clone: true
 
 variables:
   - &game_data_events
-    event: [push, manual]
+    event: [push, pull_request, manual]
   - &vs_env
     # vcpkg runs git in its root, which may belong to another account on this machine.
     GIT_CONFIG_COUNT: "1"
@@ -156,5 +158,5 @@ steps:
       - if (-not (Test-Path "$$env:END_CI_BUILD_DIR\GeneralsMD\Release\END.exe")) { Write-Host 'no game build, skipped'; exit 0 }
       - '& powershell -NoProfile -ExecutionPolicy Bypass -File scripts\qa\campaign\run-campaign-tests-windows.ps1 -Game "$$env:END_CI_BUILD_DIR\GeneralsMD\Release\END.exe" -WorkDir "$$env:END_CI_ROOT\tmp"; exit $$LASTEXITCODE'
     when:
-      - event: [push, manual]
+      - event: [push, pull_request, manual]
         status: [success, failure]

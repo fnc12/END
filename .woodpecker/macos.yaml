@@ -10,11 +10,13 @@
 # place, never written), GENERALSX_VCPKG_ROOT and GENERALSX_VULKAN_SDK. No clone step: the checkout in
 # $END_CI_ROOT/END is kept between runs, so builds are incremental.
 
-# Since END 0.1.5: pushes to master and dev run by themselves; a pull request runs
-# nothing by itself (it may be a stranger's code on our machines), its CI is a manual run on its branch
-# (docs/HOWTO/END-RELEASE.md, "Branches and pull requests").
+# Since 31/12/2026: pushes to master and dev and pull requests into them run by themselves. A pull request from a
+# fork (a stranger's code on our machines) waits for the owner's approval in Woodpecker (repository setting
+# require_approval: forks); manual runs stay (docs/HOWTO/END-RELEASE.md, "Branches and pull requests").
 when:
   - event: push
+    branch: [master, dev]
+  - event: pull_request
     branch: [master, dev]
   - event: manual
 
@@ -25,7 +27,7 @@ skip_clone: true
 
 variables:
   - &game_data_events
-    event: [push, manual]
+    event: [push, pull_request, manual]
 
 steps:
   # One heavy build at a time on this Mac: wait (up to 90 min) while another build runs (the owner's, the GitHub
@@ -231,7 +233,7 @@ steps:
       - oldsaves=0; ./scripts/qa/maps/run-old-saves-load-test-macos.sh "$${END_CI_ROOT}/app/GeneralsXZH.app" || oldsaves=$$?
       - exit $$((shipyard + hormuz + bop + pripyat + order + picture + layer + follow + slots + contents + aisave + movesave + fightsave + observer + controller + victory + players + attackmove + guardsave + waits + corridors + reskinsave + money + oldsaves))
     when:
-      - event: [push, manual]
+      - event: [push, pull_request, manual]
         status: [success, failure]
 
   # The player package (docs/HOWTO/END-RELEASE.md), moved from GitHub's macOS replay
@@ -253,7 +255,7 @@ steps:
       - status=0; ditto "$${release}/mount/END.app" "$${release}/check/END.app" || status=$$?; hdiutil detach -quiet "$${release}/mount"; [ "$${status}" = 0 ]
       - ./scripts/qa/release/run-release-check-macos.sh "$${release}/check/END.app"
     when:
-      - event: [push, manual]
+      - event: [push, pull_request, manual]
         status: [success, failure]
 
   # The END Editor's player package (docs/HOWTO/END-RELEASE.md): the app the step
@@ -271,7 +273,7 @@ steps:
       - python3 -I scripts/release/package_release.py editor-macos --app "build/editor-macos/END Editor.app" --out "$${release}/dist"
       - ls -l "$${release}/dist"
     when:
-      - event: [push, manual]
+      - event: [push, pull_request, manual]
         status: [success, failure]
 
   # Every Zero Hour campaign played through, one process per campaign (scripts/qa/campaign/).
@@ -282,7 +284,7 @@ steps:
       - if [ ! -d "$${END_CI_ROOT}/app/GeneralsXZH.app" ]; then echo 'no game build, skipped'; exit 0; fi
       - ./scripts/qa/campaign/run-campaign-tests.sh "$${END_CI_ROOT}/app/GeneralsXZH.app"
     when:
-      - event: [push, manual]
+      - event: [push, pull_request, manual]
         status: [success, failure]
 
   # This platform's compared results (CRCs and name key summaries only, never a game
@@ -296,7 +298,7 @@ steps:
       - ssh -o BatchMode=yes casablanca "rm -rf '$${remote}/macos-arm64' && mkdir -p '$${remote}'"
       - scp -o BatchMode=yes -rq "$${out}" "casablanca:$${remote}/"
     when:
-      - event: [push, manual]
+      - event: [push, pull_request, manual]
         status: [success, failure]
 
   # No game or test process outlives the run.

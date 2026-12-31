@@ -15,6 +15,8 @@
 when:
   - event: push
     branch: [master, dev]
+  - event: pull_request
+    branch: [master, dev]
   - event: manual
 
 labels:
@@ -41,7 +43,7 @@ variables:
     CNC_GENERALS_PATH: /data/Generals
     TMPDIR: /ci/tmp
   - &game_data_events
-    event: [push, manual]
+    event: [push, pull_request, manual]
 
 steps:
   # casablanca also runs the owner's services: start only with at least 16 GB of memory available (waits up to 30 min).
@@ -177,7 +179,7 @@ steps:
       - if [ ! -x build/linux64-deploy/GeneralsMD/END ]; then echo 'no game build, skipped'; exit 0; fi
       - nice -n 19 ./scripts/qa/campaign/run-campaign-tests.sh build/linux64-deploy/GeneralsMD/END
     when:
-      - event: [push, manual]
+      - event: [push, pull_request, manual]
         status: [success, failure]
 
   # The Linux editor in its real window on a headless X server (Xvfb), on the Hormuz map made with its own commands.
@@ -188,7 +190,7 @@ steps:
       - cd /ci/END && rm -rf build/wp-editor-linux-shots && mkdir -p build/wp-editor-linux-shots
       - ./Editor/linux/run-ui-checks.sh build/wp-editor-linux /data/GeneralsZH /data/Generals build/wp-editor-linux-shots
     when:
-      - event: [push, manual]
+      - event: [push, pull_request, manual]
         status: [success, failure]
 
   # END @build fnc12 11/12/2026 For the workflows after this one (they run on casablanca's host agent):
@@ -207,7 +209,7 @@ steps:
       # Results and runtimes older than a week go.
       - find /ci/results /ci/snapshots -mindepth 1 -maxdepth 1 -mtime +7 -exec rm -rf {} +
     when:
-      - event: [push, manual]
+      - event: [push, pull_request, manual]
         status: [success, failure]
 
   # END @build fnc12 14/12/2026 Every C and C++ file this push or pull request changed is formatted entirely
