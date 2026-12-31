@@ -95,6 +95,13 @@
 #  13. Burton selected at the start (the owner's playtest of 30.12.2026): the map's "Burton enters" selects him for
 #      the human (object.select), so the human's first click on the ground (-testMapMove at frame 30, no selection of
 #      the test's) is a move order for one selected unit, Burton, and he walks there.
+#  14. The hospital and the shop are no targets (the owner's playtest of 30.12.2026: enemies shot at the hospital for
+#      ever; map.ini's KindOf UNATTACKABLE; unattackable copy: corridors/unattackable-probe.etg and the run's tanks,
+#      the human on team 2): two enemy tanks next to start 1's hospital and shop, ordered at 1 s to attack the
+#      hospital (a right click's attack) and to attack-move past the shop, and left to find targets of their own, fire
+#      no shot; a click attack (-testMapAttack) of an enemy and a Ctrl click attack of their owner's own tank on either
+#      is not possible. The control copy (the same with unattackable-control.ini: the hospital's and the shop's KindOf
+#      without UNATTACKABLE, as before) shows the same tanks firing and the same attacks possible.
 # Logs: logs/corridors/. Exit code: number of failed checks.
 #
 # Environment: CNC_GENERALS_ZH_PATH / CNC_GENERALS_PATH (default ~/GeneralsX/GeneralsZH and ~/GeneralsX/Generals),
@@ -140,6 +147,11 @@ CLIMB_EAST_START="ClimbEastStart=1565,1190"
 CLIMB_EAST_GOAL="ClimbEastGoal=2779,1021"
 CLIMB_SOUTH_START="ClimbSouthStart=2293,720"
 CLIMB_SOUTH_GOAL="ClimbSouthGoal=2192,581"
+# The unattackable and the attackable copies' tanks (unattackable-probe.etg): two of start 2's player next to start 1's
+# hospital (150,1020) and shop (250,1220), within a tank's range of them and out of every tower's and the Command
+# Center's, and one of start 1's player, the hospital's and the shop's owner, away from them.
+UNATTACKABLE_OBJECTS="AmericaTankCrusader,150,1120,2,EnemyAtHospital;AmericaTankCrusader,330,1300,2,EnemyAtShop"
+UNATTACKABLE_OBJECTS+=";AmericaTankCrusader,150,450,1,OwnTank"
 # The damage copy without its bonus: the same dozer for the same Burton (bonus 0), to compare with.
 sed -E 's/object\.set_damage_bonus\(Hero, 50\)/object.set_damage_bonus(Hero, 0)/' "${HERE}/damage-probe.etg" > "${WORK}/plain-probe.etg"
 python3 -I "${HERE}/build_corridors_map.py" "${CLI}" "${ZH_DATA}" "${GEN_DATA}" "${WORK}/maps" \
@@ -153,14 +165,18 @@ python3 -I "${HERE}/build_corridors_map.py" "${CLI}" "${ZH_DATA}" "${GEN_DATA}" 
     --copy "${WORK}/plain" "${WORK}/plain-probe.etg" - \
     --copy "${WORK}/shop" "${HERE}/shop-probe.etg" - \
     --copy "${WORK}/keep" "${HERE}/keep-probe.etg" - \
-    --copy "${WORK}/eatext" "${HERE}/probe.etg" "${HERE}/eatext-probe.ini" > "${LOG_DIR}/build.log" 2>&1
+    --copy "${WORK}/eatext" "${HERE}/probe.etg" "${HERE}/eatext-probe.ini" \
+    --copy "${WORK}/unattackable" "${HERE}/unattackable-probe.etg" - --objects "${UNATTACKABLE_OBJECTS}" \
+    --copy "${WORK}/attackable" "${HERE}/unattackable-probe.etg" "${HERE}/unattackable-control.ini" \
+    --objects "${UNATTACKABLE_OBJECTS}" > "${LOG_DIR}/build.log" 2>&1
 check "the map and its test copies are built by the editor's agent commands" \
     "$([[ $? == 0 && -f "${WORK}/maps/${MAP}/${MAP}.endmap" && -f "${WORK}/probe/${MAP}/${MAP}.endmap" &&
         -f "${WORK}/hospital/${MAP}/${MAP}.endmap" && -f "${WORK}/climb/${MAP}/${MAP}.endmap" &&
         -f "${WORK}/eapath/${MAP}/${MAP}.endmap" && -f "${WORK}/levels/${MAP}/${MAP}.endmap" &&
         -f "${WORK}/damage/${MAP}/${MAP}.endmap" && -f "${WORK}/plain/${MAP}/${MAP}.endmap" &&
         -f "${WORK}/shop/${MAP}/${MAP}.endmap" && -f "${WORK}/keep/${MAP}/${MAP}.endmap" &&
-        -f "${WORK}/eatext/${MAP}/${MAP}.endmap" ]]; echo $?)"
+        -f "${WORK}/eatext/${MAP}/${MAP}.endmap" && -f "${WORK}/unattackable/${MAP}/${MAP}.endmap" &&
+        -f "${WORK}/attackable/${MAP}/${MAP}.endmap" ]]; echo $?)"
 # Without the map there is nothing to play: the editor's refusal (an editor older than the map's triggers: "unknown
 # function") instead of a failure for every check.
 if [[ "${fail}" != 0 ]]; then
@@ -757,6 +773,28 @@ heroEnd="$(grep -a -E '^TEST_MAP track_object frame=[0-9]+ id=[0-9]+ template=Am
     tail -1 | sed -E 's/.* x=([0-9.-]+) y=([0-9.-]+) .*/\1 \2/')"
 check "StartSelect: Burton walks to the click (at the end ${heroEnd:-none}, the click ${START_SELECT_X} ${START_SELECT_Y})" \
     "$(python3 -I -c "import sys; h = '${heroEnd}'.split(); sys.exit(0 if len(h) == 2 and ((float(h[0]) - ${START_SELECT_X}) ** 2 + (float(h[1]) - ${START_SELECT_Y}) ** 2) ** 0.5 <= 30 else 1)"; echo $?)"
+
+# 14. The hospital and the shop are no targets; the control copy without UNATTACKABLE.
+UNATTACKABLE_ORDERS="EnemyAtHospital,Hospital1,60;EnemyAtShop,Shop1,60;OwnTank,Hospital1,60,force;OwnTank,Shop1,60,force"
+for copy in Unattackable Attackable; do
+    play "${copy}" "${WORK}/$(tr '[:upper:]' '[:lower:]' <<< "${copy}")" 450 'FactionAmerica;FactionChina' 2 \
+        -testMapAttack "${UNATTACKABLE_ORDERS}" -testMapShots AmericaTankCrusader
+    started "${copy}" 450
+done
+attacks() {  # log, can_attack regex: how many of the run's four attack clicks had it
+    grep -a -c -E "^TEST_MAP attack frame=60 object=[0-9]+ target=[0-9]+ forced=(yes|no) can_attack=($2)$" "$1"
+}
+shots() { grep -a -c -E '^TEST_MAP shot frame=[0-9]+ object=[0-9]+ template=AmericaTankCrusader ' "$1"; }
+log="${LOG_DIR}/Unattackable.log"
+check "Unattackable: no tank fires at the hospital or the shop, ordered or idle ($(shots "${log}") shots)" \
+    "$([[ "$(shots "${log}")" == 0 ]]; echo $?)"
+check "Unattackable: an enemy's click and an owner's Ctrl click attack on either is not possible ($(attacks "${log}" not_possible) of 4)" \
+    "$([[ "$(attacks "${log}" not_possible)" == 4 ]]; echo $?)"
+log="${LOG_DIR}/Attackable.log"
+check "Attackable (control, without UNATTACKABLE): the same tanks fire ($(shots "${log}") shots)" \
+    "$([[ "$(shots "${log}")" -gt 0 ]]; echo $?)"
+check "Attackable (control): the same attacks are possible ($(attacks "${log}" 'possible|possible_after_moving') of 4)" \
+    "$([[ "$(attacks "${log}" 'possible|possible_after_moving')" == 4 ]]; echo $?)"
 
 echo "-- ${fail} failed"
 exit "${fail}"

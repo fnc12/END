@@ -1,0 +1,21 @@
+category "Probe"
+
+variable integer Seconds = 0
+
+trigger "Probe: attacks on the hospital and the shop" category "Probe" {
+  // Test data for scripts/qa/maps/run-corridors-map-tests-macos.sh, added after the map's triggers in its test copy
+  // with the run's objects (build_corridors_map.py --objects): two tanks of start 2's player, an enemy of start 1's
+  // hospital (Hospital1) and shop (Shop1), stand next to them. At 1 s the one at the hospital is ordered to attack it
+  // as a right click orders (object.attack), the one at the shop to attack-move to the hospital past the shop, as
+  // the waves go (object.attack_move_to); both look for targets of their own when idle.
+  events {
+    time.every(1)
+  }
+  actions {
+    set Seconds = Seconds + 1
+    if Seconds == 1 {
+      object.attack(object_named("EnemyAtHospital"), object_named("Hospital1"))
+      object.attack_move_to(object_named("EnemyAtShop"), object.position(object_named("Hospital1")))
+    }
+  }
+}
