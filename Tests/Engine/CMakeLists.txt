@@ -63,6 +63,7 @@ add_executable(z_engine_tests
     game_start_slot_rules_tests.cpp
     general_powers_windows_tests.cpp
     global_data_tests.cpp
+    shell_tests.cpp
     game_state_tests.cpp
     item_inventory_tests.cpp
     item_purchase_rule_tests.cpp
