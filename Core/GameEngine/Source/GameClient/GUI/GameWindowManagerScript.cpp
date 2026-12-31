@@ -1225,7 +1225,7 @@ static Bool parseDrawData(const char* token, WinInstanceData* instData, char* bu
         }
         first = FALSE;
 
-        // GeneralsX @bugfix fbraz3 14/10/2026 Guard against premature end of tokens in draw data parsing
+        // Guard against premature end of tokens in draw data parsing
         if (!c) {
             break;
         }
@@ -2471,7 +2471,7 @@ GameWindow* GameWindowManager::winCreateFromScript(AsciiString filenameString, W
     // Open the input file
     inFile = TheFileSystem->openFile(filepath, File::READ);
     if (inFile == nullptr) {
-        // GeneralsX @bugfix fbraz3 14/10/2026 Diagnostic console logging for layout file load failure
+        // Diagnostic console logging for layout file load failure
         fprintf(stderr, "[ERROR] WinCreateFromScript: Cannot access file '%s' (filepath='%s')\n", filename, filepath);
         fflush(stderr);
         DEBUG_LOG(("WinCreateFromScript: Cannot access file '%s'.", filename));
@@ -2491,7 +2491,7 @@ GameWindow* GameWindowManager::winCreateFromScript(AsciiString filenameString, W
     if (version >= 2) {
 
         if (parseLayoutBlock(inFile, buffer, version, &scriptInfo) == FALSE) {
-            // GeneralsX @bugfix fbraz3 14/10/2026 Diagnostic console logging for layout parse failure
+            // Diagnostic console logging for layout parse failure
             fprintf(stderr, "[ERROR] WinCreateFromScript: Error parsing layout block in '%s'\n", filename);
             fflush(stderr);
             DEBUG_LOG(("WinCreateFromScript: Error parsing layout block"));
@@ -2599,7 +2599,7 @@ GameWindow* GameWindowManager::winCreateFromScript(AsciiString filenameString, W
 
     // return the first window created
     if (firstWindow == nullptr) {
-        // GeneralsX @bugfix fbraz3 14/10/2026 Diagnostic console logging for empty window creation
+        // Diagnostic console logging for empty window creation
         fprintf(stderr, "[ERROR] WinCreateFromScript: No windows created from '%s'\n", filename);
         fflush(stderr);
     }
