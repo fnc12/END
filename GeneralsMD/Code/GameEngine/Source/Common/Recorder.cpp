@@ -1236,22 +1236,22 @@ Bool RecorderClass::readReplayHeader(ReplayHeader& header, const AsciiString& fi
 }
 
 // The map section of a GENMAP replay (see mapReplayTag).
-Bool RecorderClass::readReplayMap(ReplayHeader& header) {
+bool RecorderClass::readReplayMap(ReplayHeader& header) {
     UnsignedInt version = 0;
     if (m_file->read(&version, sizeof(version)) != sizeof(version) || version != replayMapVersion) {
-        return FALSE;
+        return false;
     }
     if (m_file->read(&header.mapSize, sizeof(header.mapSize)) != sizeof(header.mapSize)) {
-        return FALSE;
+        return false;
     }
     if (m_file->read(&header.mapCRC, sizeof(header.mapCRC)) != sizeof(header.mapCRC)) {
-        return FALSE;
+        return false;
     }
     header.mapOffset = m_file->seek(0, File::CURRENT);
     const Int fileSize = m_file->size();
     if (header.mapSize == 0 || header.mapOffset > fileSize ||
         header.mapSize > static_cast<UnsignedInt>(fileSize - header.mapOffset)) {
-        return FALSE;
+        return false;
     }
     const Int afterMap = header.mapOffset + static_cast<Int>(header.mapSize);
     return m_file->seek(afterMap, File::START) == afterMap;
@@ -1260,14 +1260,14 @@ Bool RecorderClass::readReplayMap(ReplayHeader& header) {
 // The replay's own map is the game's map: its file is written to the replay folder's Maps\<CRC> (no map list
 // shows a map there, and a map of another CRC gets a folder of its own) and read into the map cache, as a map of the
 // player's is. m_file is left after the map section.
-Bool RecorderClass::useReplayMap(const ReplayHeader& header) {
+bool RecorderClass::useReplayMap(const ReplayHeader& header) {
     std::string mapBytes(header.mapSize, '\0');
     const Int afterMap = header.mapOffset + static_cast<Int>(header.mapSize);
-    const Bool read =
+    const bool read =
         m_file->seek(header.mapOffset, File::START) == header.mapOffset &&
         m_file->read(mapBytes.data(), static_cast<Int>(header.mapSize)) == static_cast<Int>(header.mapSize);
     if (m_file->seek(afterMap, File::START) != afterMap || !read) {
-        return FALSE;
+        return false;
     }
     CRC mapCRC;
     mapCRC.computeCRC(mapBytes.data(), static_cast<Int>(header.mapSize));
@@ -1277,7 +1277,7 @@ Bool RecorderClass::useReplayMap(const ReplayHeader& header) {
                          mapCRC.get(),
                          header.mapCRC)
                   << std::flush;
-        return FALSE;
+        return false;
     }
 
     const char separator = getNativePathSeparator();
@@ -1290,22 +1290,22 @@ Bool RecorderClass::useReplayMap(const ReplayHeader& header) {
 
     File* mapFile = TheFileSystem->openFile(mapPath.str(), File::WRITE | File::BINARY);
     if (mapFile == nullptr) {
-        return FALSE;
+        return false;
     }
-    const Bool written =
+    const bool written =
         mapFile->write(mapBytes.data(), static_cast<Int>(header.mapSize)) == static_cast<Int>(header.mapSize);
     mapFile->close();
     if (!written || TheMapCache == nullptr || TheMapCache->addMapFile(mapPath) == nullptr) {
         std::cerr << std::format("[GeneralsX] REPLAY_MAP the map of the replay cannot be used: '{}'\n", mapPath.str())
                   << std::flush;
-        return FALSE;
+        return false;
     }
     std::cerr << std::format("[GeneralsX] REPLAY_MAP the replay plays on its own map '{}' (recorded as '{}')\n",
                              mapPath.str(),
                              m_gameInfo.getMap().str())
               << std::flush;
     m_gameInfo.setMap(mapPath);
-    return TRUE;
+    return true;
 }
 
 // The start save section of a GENSAV replay (see saveGameReplayTag).

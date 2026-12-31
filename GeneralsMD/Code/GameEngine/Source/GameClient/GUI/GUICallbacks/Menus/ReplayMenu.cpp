@@ -307,7 +307,7 @@ void PopulateReplayFileListbox(GameWindow* listbox) {
 
             // A replay that carries its map or starts from a save (the save holds the map) has it.
             const ReplayMapAvailability replayMapAvailability;
-            const Bool hasMap = replayMapAvailability.hasMap(header, mapData);
+            const bool hasMap = replayMapAvailability.hasMap(header, mapData);
 
             const Bool isCrcCompatible = RecorderClass::replayMatchesGameVersion(header);
 
