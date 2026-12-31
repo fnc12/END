@@ -1255,7 +1255,10 @@ void ControlBar::init() {
         if (!m_animateWindowManagerForGenShortcuts) {
             m_animateWindowManagerForGenShortcuts = NEW AnimateWindowManager;
         }
+        // The build tooltip sits above the bar's left end, so it is laid out in the bar's area as well.
+        TheDisplay->setLayoutCreationArea(UILayoutArea::controlBar);
         m_buildToolTipLayout = TheWindowManager->winCreateLayout("ControlBarPopupDescription.wnd");
+        TheDisplay->setLayoutCreationArea(UILayoutArea::screens);
         if (m_buildToolTipLayout) {
             m_buildToolTipLayout->hide(TRUE);
             m_buildToolTipLayout->setUpdate(ControlBarPopupDescriptionUpdateFunc);
