@@ -21,6 +21,8 @@
 #include "Common/StartupCommandLineFlags.h"
 
 #include "Common/CommandLineArguments.h"
+#include "Common/CommandLineFlagName.h"
+#include "Common/CommandLineMemberFlag.h"
 #include "Common/FrameHitchLog.h"
 #include "Common/GlobalData.h"
 #include "Common/LogicFrameProfiler.h"
@@ -38,33 +40,110 @@
 #include <optional>
 #include <string_view>
 
+StartupCommandLineFlags::StartupCommandLineFlags(GlobalData& globalData) : globalData(globalData) {}
+
+bool StartupCommandLineFlags::parse(std::string_view flag, CommandLineArguments& arguments) {
+    // Initial Params are parsed before Windows Creation.
+    // Note that except for TheGlobalData, no other global objects exist yet when these are parsed.
+    // std::array instead of a C array (std::to_array counts the entries).
+    static constexpr auto flags = std::to_array<CommandLineMemberFlag<StartupCommandLineFlags>>({
+        // Force loose files on disk to override mod archives (#397)
+        {"-looseWins", &StartupCommandLineFlags::parseLooseWins},
+        // The END relay server (GameNetwork/OnlineRelay.h)
+        {"-onlineServer", &StartupCommandLineFlags::parseOnlineServer},
+        // The update check (Common/UpdateCheck.h)
+        {"-noUpdateCheck", &StartupCommandLineFlags::parseNoUpdateCheck},
+        {"-updateCheckUrl", &StartupCommandLineFlags::parseUpdateCheckUrl},
+        {"-updateCheckDevBuild", &StartupCommandLineFlags::parseUpdateCheckDevBuild},
+
+        {"-win", &StartupCommandLineFlags::parseWin},
+        {"-fullscreen", &StartupCommandLineFlags::parseNoWin},
+
+        // TheSuperHackers @feature helmutbuhler 11/04/2025
+        // This runs the game without a window, graphics, input and audio. You can combine this with -replay
+        {"-headless", &StartupCommandLineFlags::parseHeadless},
+        {"-headlessFullData", &StartupCommandLineFlags::parseHeadlessFullData},
+
+        // TheSuperHackers @feature helmutbuhler 13/04/2025
+        // Play back a replay. Pass the filename including .rep afterwards.
+        // You can pass this multiple times to play back multiple replays.
+        // You can also include wildcards. The file must be in the replay folder or in a subfolder.
+        {"-replay", &StartupCommandLineFlags::parseReplay},
+        {"-replaySaveFrame", &StartupCommandLineFlags::parseReplaySaveFrame},
+        // Time every logic frame and print the slow ones (Common/LogicFrameProfiler.h).
+        {"-logicProfile", &StartupCommandLineFlags::parseLogicProfile},
+#if RTS_ZEROHOUR
+        // Write what happens in the replay to a text file (GameLogic/ReplayTrace.h).
+        {"-replayTrace", &StartupCommandLineFlags::parseReplayTrace},
+        {"-replayTraceMoney", &StartupCommandLineFlags::parseReplayTraceMoney},
+        {"-replayTracePositions", &StartupCommandLineFlags::parseReplayTracePositions},
+        {"-replayTraceTerrain", &StartupCommandLineFlags::parseReplayTraceTerrain},
+        {"-replayTraceAll", &StartupCommandLineFlags::parseReplayTraceAll},
+#endif
+
+        // TheSuperHackers @feature helmutbuhler 23/05/2025
+        // Simulate each replay in a separate process and use 1..N processes at the same time.
+        // (If you have 4 cores, call it with -jobs 4)
+        // If you do not call this, all replays will be simulated in sequence in the same process.
+        {"-jobs", &StartupCommandLineFlags::parseJobs},
+
+        // TheSuperHackers @feature CryoTheRenegade 14/08/2026
+        // Use the current working directory as provided by the OS, or an explicit path.
+        // The last successful selection wins; otherwise use the executable directory.
+        {"-setCwd", &StartupCommandLineFlags::parseSetCwd},
+        {"-useCwd", &StartupCommandLineFlags::parseUseCwd},
+
+        // Support -assetPath and -generalsAssetPath for launcher workspaces
+        {"-assetPath", &StartupCommandLineFlags::parseAssetPath},
+#if RTS_ZEROHOUR
+        {"-generalsAssetPath", &StartupCommandLineFlags::parseGeneralsAssetPath},
+#endif
+        // The user data folder (the endrts:// command passes it: MapLinkStartCommand).
+        {"-userDataDir", &StartupCommandLineFlags::parseUserDataDirectory},
+
+        {"-shellClicks", &StartupCommandLineFlags::parseShellClicks},
+        {"-frameHitchLog", &StartupCommandLineFlags::parseFrameHitchLog},
+
+        {"-lanNamesCheck", &StartupCommandLineFlags::parseLanNamesCheck},
+        // The map dialog's lists, printed (Common/MapListReport.h)
+        {"-listMaps", &StartupCommandLineFlags::parseListMaps},
+    });
+    for (const CommandLineMemberFlag<StartupCommandLineFlags>& memberFlag: flags) {
+        if (CommandLineFlagName::matches(flag, memberFlag.name)) {
+            (this->*memberFlag.handler)(arguments);
+            return true;
+        }
+    }
+    return false;
+}
+
 //=============================================================================
 //=============================================================================
-void parseWin(CommandLineArguments& arguments) {
-    TheWritableGlobalData->m_windowed = true;
+void StartupCommandLineFlags::parseWin(CommandLineArguments& arguments) {
+    this->globalData.m_windowed = true;
 }
 
 // Shared by -noaudio, -headless and GENERALSX_NO_AUDIO.
-void turnAudioOff() {
-    TheWritableGlobalData->m_audioOn = false;
-    TheWritableGlobalData->m_speechOn = false;
-    TheWritableGlobalData->m_soundsOn = false;
-    TheWritableGlobalData->m_musicOn = false;
+void turnAudioOff(GlobalData& globalData) {
+    globalData.m_audioOn = false;
+    globalData.m_speechOn = false;
+    globalData.m_soundsOn = false;
+    globalData.m_musicOn = false;
 }
 
 //=============================================================================
 //=============================================================================
-void parseNoWin(CommandLineArguments& arguments) {
-    TheWritableGlobalData->m_windowed = false;
+void StartupCommandLineFlags::parseNoWin(CommandLineArguments& arguments) {
+    this->globalData.m_windowed = false;
 }
 
-void parseHeadless(CommandLineArguments& arguments) {
-    TheWritableGlobalData->m_headless = TRUE;
-    TheWritableGlobalData->m_playIntro = FALSE;
-    TheWritableGlobalData->m_playSizzle = FALSE;
+void StartupCommandLineFlags::parseHeadless(CommandLineArguments& arguments) {
+    this->globalData.m_headless = TRUE;
+    this->globalData.m_playIntro = FALSE;
+    this->globalData.m_playSizzle = FALSE;
     // Headless means no audio, as documented below. GameData.ini sets AudioOn
     // again, so parseCommandLineForEngineInit applies this once more after it is loaded.
-    turnAudioOff();
+    turnAudioOff(this->globalData);
 
     // TheSuperHackers @fix bobtista 03/02/2026 Set DX8Wrapper_IsWindowed to false in headless
     // mode so that ignoringAsserts() works correctly throughout the entire process lifetime,
@@ -74,18 +153,17 @@ void parseHeadless(CommandLineArguments& arguments) {
 }
 
 // Headless, but with the data only drawing uses loaded (GlobalData::isHeadlessSlim).
-void parseHeadlessFullData(CommandLineArguments& arguments) {
-    TheWritableGlobalData->m_headlessFullData = TRUE;
+void StartupCommandLineFlags::parseHeadlessFullData(CommandLineArguments& arguments) {
+    this->globalData.m_headlessFullData = TRUE;
 }
 
-void parseReplay(CommandLineArguments& arguments) {
+void StartupCommandLineFlags::parseReplay(CommandLineArguments& arguments) {
     if (const std::optional<std::string_view> replay = arguments.next()) {
-        TheWritableGlobalData->m_simulateReplays.push_back(
-            AsciiString(replay->data(), static_cast<int>(replay->size())));
+        this->globalData.m_simulateReplays.push_back(AsciiString(replay->data(), static_cast<int>(replay->size())));
 
-        TheWritableGlobalData->m_playIntro = FALSE;
-        TheWritableGlobalData->m_playSizzle = FALSE;
-        TheWritableGlobalData->m_shellMapOn = FALSE;
+        this->globalData.m_playIntro = FALSE;
+        this->globalData.m_playSizzle = FALSE;
+        this->globalData.m_shellMapOn = FALSE;
 
         // Make replay playback possible while other clients (possible retail) are running
         rts::ClientInstance::setMultiInstance(TRUE);
@@ -93,22 +171,22 @@ void parseReplay(CommandLineArguments& arguments) {
     }
 }
 
-void parseJobs(CommandLineArguments& arguments) {
-    if (arguments.readInteger(TheWritableGlobalData->m_simulateReplayJobs)) {
-        if (TheGlobalData->m_simulateReplayJobs < SIMULATE_REPLAYS_SEQUENTIAL ||
-            TheGlobalData->m_simulateReplayJobs == 0) {
-            std::cout << std::format("Invalid number of jobs: {}\n", TheGlobalData->m_simulateReplayJobs);
+void StartupCommandLineFlags::parseJobs(CommandLineArguments& arguments) {
+    if (arguments.readInteger(this->globalData.m_simulateReplayJobs)) {
+        if (this->globalData.m_simulateReplayJobs < SIMULATE_REPLAYS_SEQUENTIAL ||
+            this->globalData.m_simulateReplayJobs == 0) {
+            std::cout << std::format("Invalid number of jobs: {}\n", this->globalData.m_simulateReplayJobs);
             exit(1);
         }
     }
 }
 
-void parseUseCwd(CommandLineArguments& arguments) {
+void StartupCommandLineFlags::parseUseCwd(CommandLineArguments& arguments) {
     // -useCwd restores the startup working directory.
     rts::WorkingDirectory::setStartupWorkingDirectory();
 }
 
-void parseSetCwd(CommandLineArguments& arguments) {
+void StartupCommandLineFlags::parseSetCwd(CommandLineArguments& arguments) {
     // -setCwd <path> overrides the working directory.
     if (const std::optional<std::string_view> path = arguments.next()) {
         rts::WorkingDirectory::setCustomWorkingDirectory(*path);
@@ -116,32 +194,30 @@ void parseSetCwd(CommandLineArguments& arguments) {
 }
 
 // Support -assetPath and -generalsAssetPath for launcher workspaces
-void parseAssetPath(CommandLineArguments& arguments) {
-    arguments.readText(TheWritableGlobalData->m_assetPath);
+void StartupCommandLineFlags::parseAssetPath(CommandLineArguments& arguments) {
+    arguments.readText(this->globalData.m_assetPath);
 }
 
 #if RTS_ZEROHOUR
-void parseGeneralsAssetPath(CommandLineArguments& arguments) {
-    arguments.readText(TheWritableGlobalData->m_generalsAssetPath);
+void StartupCommandLineFlags::parseGeneralsAssetPath(CommandLineArguments& arguments) {
+    arguments.readText(this->globalData.m_generalsAssetPath);
 }
 #endif
 
 // -userDataDir <folder>: the user data folder (Options.ini, maps, saves, replays),
 // as GENERALSX_USER_DATA_DIR. The folder is applied before GlobalData makes its path (exportLauncherFolderArguments);
 // here it is only consumed.
-void parseUserDataDirectory(CommandLineArguments& arguments) {
+void StartupCommandLineFlags::parseUserDataDirectory(CommandLineArguments& arguments) {
     arguments.next();
 }
 
 // Allow loose files on disk to override mod archives (#397)
-void parseLooseWins(CommandLineArguments& arguments) {
-    if (TheWritableGlobalData) {
-        TheWritableGlobalData->m_looseFilesWin = TRUE;
-    }
+void StartupCommandLineFlags::parseLooseWins(CommandLineArguments& arguments) {
+    this->globalData.m_looseFilesWin = TRUE;
 }
 
 // -replaySaveFrame <frame> (Common/ReplaySimulation.h)
-void parseReplaySaveFrame(CommandLineArguments& arguments) {
+void StartupCommandLineFlags::parseReplaySaveFrame(CommandLineArguments& arguments) {
     if (const std::optional<Int> frame = arguments.nextInteger()) {
         ReplaySimulation::setSaveFrame(static_cast<UnsignedInt>(*frame));
     }
@@ -149,34 +225,34 @@ void parseReplaySaveFrame(CommandLineArguments& arguments) {
 
 #if RTS_ZEROHOUR
 // -replayTrace <file> and its options (GameLogic/ReplayTrace.h).
-void parseReplayTrace(CommandLineArguments& arguments) {
-    arguments.readText(TheWritableGlobalData->m_replayTraceOptions.file);
+void StartupCommandLineFlags::parseReplayTrace(CommandLineArguments& arguments) {
+    arguments.readText(this->globalData.m_replayTraceOptions.file);
 }
 
-void parseReplayTraceMoney(CommandLineArguments& arguments) {
+void StartupCommandLineFlags::parseReplayTraceMoney(CommandLineArguments& arguments) {
     if (const std::optional<Int> frames = arguments.nextInteger()) {
-        TheWritableGlobalData->m_replayTraceOptions.moneyFrames = static_cast<UnsignedInt>(*frames);
+        this->globalData.m_replayTraceOptions.moneyFrames = static_cast<UnsignedInt>(*frames);
     }
 }
 
-void parseReplayTracePositions(CommandLineArguments& arguments) {
+void StartupCommandLineFlags::parseReplayTracePositions(CommandLineArguments& arguments) {
     if (const std::optional<Int> frames = arguments.nextInteger()) {
-        TheWritableGlobalData->m_replayTraceOptions.positionFrames = static_cast<UnsignedInt>(*frames);
+        this->globalData.m_replayTraceOptions.positionFrames = static_cast<UnsignedInt>(*frames);
     }
 }
 
-void parseReplayTraceTerrain(CommandLineArguments& arguments) {
-    arguments.readInteger(TheWritableGlobalData->m_replayTraceOptions.terrainCellSize);
+void StartupCommandLineFlags::parseReplayTraceTerrain(CommandLineArguments& arguments) {
+    arguments.readInteger(this->globalData.m_replayTraceOptions.terrainCellSize);
 }
 
-void parseReplayTraceAll(CommandLineArguments& arguments) {
-    TheWritableGlobalData->m_replayTraceOptions.allObjects = true;
+void StartupCommandLineFlags::parseReplayTraceAll(CommandLineArguments& arguments) {
+    this->globalData.m_replayTraceOptions.allObjects = true;
 }
 #endif
 
 // -logicProfile <milliseconds>: print logic frames slower than that, with what they
 // were spent on, and a summary at the end (Common/LogicFrameProfiler.h).
-void parseLogicProfile(CommandLineArguments& arguments) {
+void StartupCommandLineFlags::parseLogicProfile(CommandLineArguments& arguments) {
     if (arguments.nextStartsWithDigit()) {
         if (const std::optional<double> milliseconds = arguments.nextDouble()) {
             TheLogicFrameProfiler.start(*milliseconds);
@@ -188,7 +264,7 @@ void parseLogicProfile(CommandLineArguments& arguments) {
 
 // -onlineServer <url>: the END relay server of the Online button
 // (GameNetwork/OnlineRelay.h), e.g. ws://127.0.0.1:8790/relay for a test server.
-void parseOnlineServer(CommandLineArguments& arguments) {
+void StartupCommandLineFlags::parseOnlineServer(CommandLineArguments& arguments) {
     if (const std::optional<std::string_view> url = arguments.next()) {
         TheOnlineRelay.setServerOverride(*url);
     }
@@ -198,24 +274,24 @@ void parseOnlineServer(CommandLineArguments& arguments) {
 // switches it off (the test scripts pass it), -updateCheckUrl <url> reads another latest.json (a file:// path is read
 // from the disk, nothing goes to the network: the UI check), -updateCheckDevBuild checks in a build with uncommitted
 // changes or a debug build too.
-void parseNoUpdateCheck(CommandLineArguments& arguments) {
+void StartupCommandLineFlags::parseNoUpdateCheck(CommandLineArguments& arguments) {
     TheUpdateCheck.disable();
 }
 
-void parseUpdateCheckUrl(CommandLineArguments& arguments) {
+void StartupCommandLineFlags::parseUpdateCheckUrl(CommandLineArguments& arguments) {
     if (const std::optional<std::string_view> url = arguments.next()) {
         TheUpdateCheck.setSourceOverride(*url);
     }
 }
 
-void parseUpdateCheckDevBuild(CommandLineArguments& arguments) {
+void StartupCommandLineFlags::parseUpdateCheckDevBuild(CommandLineArguments& arguments) {
     TheUpdateCheck.allowDevelopmentBuild();
 }
 
 // -shellClicks "<window>,<seconds>;..." (GameClient/ShellClicks.h)
-void parseShellClicks(CommandLineArguments& arguments) {
+void StartupCommandLineFlags::parseShellClicks(CommandLineArguments& arguments) {
     if (const std::optional<std::string_view> clicks = arguments.next()) {
-        TheWritableGlobalData->m_commandLineData.shellClicks = *clicks;
+        this->globalData.m_commandLineData.shellClicks = *clicks;
         // A scripted run: no update check unless -updateCheckUrl names one.
         TheUpdateCheck.markScriptedRun();
     }
@@ -223,7 +299,7 @@ void parseShellClicks(CommandLineArguments& arguments) {
 
 // -frameHitchLog [milliseconds]: write every frame longer than that (default 50)
 // to FrameHitches.log in the user data folder (Common/FrameHitchLog.h).
-void parseFrameHitchLog(CommandLineArguments& arguments) {
+void StartupCommandLineFlags::parseFrameHitchLog(CommandLineArguments& arguments) {
     if (arguments.nextStartsWithDigit()) {
         if (const std::optional<Int> milliseconds = arguments.nextInteger()) {
             TheFrameHitchLog.setCommandLineThreshold(static_cast<std::uint32_t>(*milliseconds));
@@ -236,87 +312,17 @@ void parseFrameHitchLog(CommandLineArguments& arguments) {
 // -lanNamesCheck: 8 long Cyrillic names through the game options (Common/LanNamesCheck.h).
 // -listMaps: print the map dialog's lists and exit (Common/MapListReport.h). Headless
 // and a second instance: it may run while the player's game runs and leaves it alone.
-void parseListMaps(CommandLineArguments& arguments) {
+void StartupCommandLineFlags::parseListMaps(CommandLineArguments& arguments) {
     MapListReport::request();
-    parseHeadless(arguments);
-    TheWritableGlobalData->m_shellMapOn = FALSE;
+    this->parseHeadless(arguments);
+    this->globalData.m_shellMapOn = FALSE;
     rts::ClientInstance::setMultiInstance(TRUE);
     rts::ClientInstance::skipPrimaryInstance();
 }
 
-void parseLanNamesCheck(CommandLineArguments& arguments) {
-    TheWritableGlobalData->m_commandLineData.lanNamesCheck = true;
-    TheWritableGlobalData->m_shellMapOn = FALSE;
-    TheWritableGlobalData->m_playIntro = FALSE;
-    TheWritableGlobalData->m_playSizzle = FALSE;
-}
-
-// Initial Params are parsed before Windows Creation.
-// Note that except for TheGlobalData, no other global objects exist yet when these are parsed.
-// std::array instead of a C array (std::to_array counts the entries).
-static const auto flagsForStartup = std::to_array<CommandLineFlag>({
-    // Force loose files on disk to override mod archives (#397)
-    {"-looseWins", parseLooseWins},
-    // The END relay server (GameNetwork/OnlineRelay.h)
-    {"-onlineServer", parseOnlineServer},
-    // The update check (Common/UpdateCheck.h)
-    {"-noUpdateCheck", parseNoUpdateCheck},
-    {"-updateCheckUrl", parseUpdateCheckUrl},
-    {"-updateCheckDevBuild", parseUpdateCheckDevBuild},
-
-    {"-win", parseWin},
-    {"-fullscreen", parseNoWin},
-
-    // TheSuperHackers @feature helmutbuhler 11/04/2025
-    // This runs the game without a window, graphics, input and audio. You can combine this with -replay
-    {"-headless", parseHeadless},
-    {"-headlessFullData", parseHeadlessFullData},
-
-    // TheSuperHackers @feature helmutbuhler 13/04/2025
-    // Play back a replay. Pass the filename including .rep afterwards.
-    // You can pass this multiple times to play back multiple replays.
-    // You can also include wildcards. The file must be in the replay folder or in a subfolder.
-    {"-replay", parseReplay},
-    {"-replaySaveFrame", parseReplaySaveFrame},
-    // Time every logic frame and print the slow ones (Common/LogicFrameProfiler.h).
-    {"-logicProfile", parseLogicProfile},
-#if RTS_ZEROHOUR
-    // Write what happens in the replay to a text file (GameLogic/ReplayTrace.h).
-    {"-replayTrace", parseReplayTrace},
-    {"-replayTraceMoney", parseReplayTraceMoney},
-    {"-replayTracePositions", parseReplayTracePositions},
-    {"-replayTraceTerrain", parseReplayTraceTerrain},
-    {"-replayTraceAll", parseReplayTraceAll},
-#endif
-
-    // TheSuperHackers @feature helmutbuhler 23/05/2025
-    // Simulate each replay in a separate process and use 1..N processes at the same time.
-    // (If you have 4 cores, call it with -jobs 4)
-    // If you do not call this, all replays will be simulated in sequence in the same process.
-    {"-jobs", parseJobs},
-
-    // TheSuperHackers @feature CryoTheRenegade 14/08/2026
-    // Use the current working directory as provided by the OS, or an explicit path.
-    // The last successful selection wins; otherwise use the executable directory.
-    {"-setCwd", parseSetCwd},
-    {"-useCwd", parseUseCwd},
-
-    // Support -assetPath and -generalsAssetPath for launcher workspaces
-    {"-assetPath", parseAssetPath},
-#if RTS_ZEROHOUR
-    {"-generalsAssetPath", parseGeneralsAssetPath},
-#endif
-    // The user data folder (the endrts:// command passes it: MapLinkStartCommand).
-    {"-userDataDir", parseUserDataDirectory},
-
-    {"-shellClicks", parseShellClicks},
-    {"-frameHitchLog", parseFrameHitchLog},
-
-    {"-lanNamesCheck", parseLanNamesCheck},
-    // The map dialog's lists, printed (Common/MapListReport.h)
-    {"-listMaps", parseListMaps},
-});
-
-std::span<const CommandLineFlag> startupCommandLineFlags() {
-    return flagsForStartup;
+void StartupCommandLineFlags::parseLanNamesCheck(CommandLineArguments& arguments) {
+    this->globalData.m_commandLineData.lanNamesCheck = true;
+    this->globalData.m_shellMapOn = FALSE;
+    this->globalData.m_playIntro = FALSE;
+    this->globalData.m_playSizzle = FALSE;
 }

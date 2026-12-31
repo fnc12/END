@@ -40,26 +40,17 @@
 #include "Common/LanTestCommandLineFlags.h"
 #include "Common/TestMapCommandLineFlags.h"
 #include "Common/CRCDebug.h"
-#include "Common/FrameHitchLog.h"
 #include "Common/LocalFileSystem.h"
-#include "Common/ReplaySimulation.h"
 #include "Common/StartupCommandLineFlags.h"
-#include "Common/MapListReport.h"
 #include "Common/LanTest.h"
-#include "Common/UpdateCheck.h"
-#include "GameNetwork/OnlineRelay.h"
 #include "Common/version.h"
 #include "Common/WorkingDirectory.h"
-#include "GameClient/ClientInstance.h"
 #include "GameClient/TerrainVisual.h"  // for TERRAIN_LOD_MIN definition
 #include "GameClient/GameText.h"
 #include "GameNetwork/NetworkDefs.h"
 
-#include "Common/LogicFrameProfiler.h"
-
 #include <array>
 #include <cstdlib>
-#include <format>
 #include <functional>
 #include <initializer_list>
 #include <iostream>
@@ -305,7 +296,7 @@ void parseLogToConsole(CommandLineArguments& arguments) {
 //=============================================================================
 //=============================================================================
 void parseNoAudio(CommandLineArguments& arguments) {
-    turnAudioOff();
+    turnAudioOff(*TheWritableGlobalData);
 }
 
 void parseFullVersion(CommandLineArguments& arguments) {
@@ -1070,7 +1061,7 @@ void CommandLine::parseCommandLineForStartup() {
     }
     TheWritableGlobalData->m_commandLineData.m_hasParsedCommandLineForStartup = true;
 
-    CommandLineFlagTable startupFlags(startupCommandLineFlags());
+    StartupCommandLineFlags startupFlags(*TheWritableGlobalData);
     TestMapCommandLineFlags testMapCommandLineFlags(*TheWritableGlobalData);
     LanTestCommandLineFlags lanTestCommandLineFlags(TheLanTest.settings, *TheWritableGlobalData);
     CampaignTestCommandLineFlags campaignTestCommandLineFlags(TheCampaignTest.settings, *TheWritableGlobalData);
@@ -1116,6 +1107,6 @@ void CommandLine::parseCommandLineForEngineInit() {
     const char* noAudioVariable = std::getenv("GENERALSX_NO_AUDIO");
     const bool noAudioRequested = noAudioVariable != nullptr && std::string_view(noAudioVariable) == "1";
     if (TheGlobalData->m_headless || noAudioRequested) {
-        turnAudioOff();
+        turnAudioOff(*TheWritableGlobalData);
     }
 }
