@@ -100,7 +100,7 @@ TEST_CASE("GlobalData", "[newOverride]") {
 
         originalGlobalData.reset();
     }
-    SECTION("the command line's data goes along: -shellClicks still there (Shell::init reads it from the latest)") {
+    SECTION("the command line's data goes along: -shellClicks still there (the Shell reads it from the latest)") {
         originalGlobalData.m_commandLineData.shellClicks = "ButtonSinglePlayer,1;@quit,2";
 
         GlobalData* overrideGlobalData = TheWritableGlobalData->newOverride();
