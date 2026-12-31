@@ -41,8 +41,8 @@
 namespace {
     using Action = MapIdentityCheck::Action;
 
-    const std::string folder = "maps\corridors";
-    const std::string mapPath = folder + "\corridors.map";
+    const std::string folder = "maps\\corridors";
+    const std::string mapPath = folder + "\\corridors.map";
     const std::string mapIni = folder + "/map.ini";
 
     MapFileStamp stampOf(const std::string& path, std::int64_t size, std::int64_t timestamp) {
