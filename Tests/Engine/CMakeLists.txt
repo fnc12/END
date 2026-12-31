@@ -28,6 +28,7 @@ add_executable(z_engine_tests
     TestMapMock.cpp
     GameStateFoldersMock.cpp
     ReplayFilesMock.cpp
+    MapFileStampsMock.cpp
     TemporaryReplayFolder.cpp
     MenuWindows.cpp
     CameraFollowContextMock.cpp
@@ -74,6 +75,7 @@ add_executable(z_engine_tests
     map_audio_events_tests.cpp
     end_trigger_client_effects_tests.cpp
     end_map_source_tests.cpp
+    map_identity_sources_tests.cpp
     map_ini_layer_tests.cpp
     object_contents_loader_tests.cpp
     object_contents_parser_tests.cpp

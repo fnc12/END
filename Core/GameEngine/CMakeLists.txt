@@ -108,6 +108,10 @@ set(GAMEENGINE_SRC
     Include/Common/MapLinkStartFlow.h
     Include/Common/ScratchPadMapFiles.h
     Include/Common/EndMapSource.h
+    Include/Common/MapFileStamp.h
+    Include/Common/MapFileStamps.h
+    Include/Common/MapFileStampsImpl.h
+    Include/Common/MapIdentitySources.h
     Include/Common/MessageStream.h
     Include/Common/MiniLog.h
     Include/Common/MiscAudio.h
@@ -967,6 +971,8 @@ set(GAMEENGINE_SRC
     Source/Common/MapLinkStartFlow.cpp
     Source/Common/ScratchPadMapFiles.cpp
     Source/Common/EndMapSource.cpp
+    Source/Common/MapFileStampsImpl.cpp
+    Source/Common/MapIdentitySources.cpp
     Source/Common/SaveGameReadFailureMessage.cpp
     Source/Common/SaveLoadFailureReason.cpp
     Source/Common/RTS/AcademyStats.cpp
