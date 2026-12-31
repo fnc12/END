@@ -35,6 +35,7 @@
 #include "Common/MapFileStamp.h"
 #include "Common/MapFileStampsImpl.h"
 #include "Common/MapIdentitySources.h"
+#include "Common/MapIdentityText.h"
 #include "Common/STLTypedefs.h"
 #include "GameClient/MapCatalogRejection.h"
 #include "GameClient/MapListTab.h"
@@ -42,6 +43,7 @@
 #include "end_map/map_slot_row.h"
 
 #include <map>
+#include <memory>
 #include <optional>
 #include <vector>
 
@@ -50,6 +52,7 @@ class AsciiString;
 struct Coord3D;
 struct FileInfo;
 class Image;
+class MapIdentityStore;
 class DataChunkInput;
 struct DataChunkInfo;
 // This matches the windows timestamp.
@@ -142,6 +145,8 @@ class MapCache : public std::map<AsciiString, MapMetaData> {
   public:
     MapCache() :
         m_doCreateStandardMapCacheINI(TRUE), m_doLoadStandardMapCacheINI(TRUE), m_doLoadUserMapCacheINI(TRUE) {}
+    // Keeps the END identities computed since they were last kept (MapIdentityStore).
+    ~MapCache();
 
     void updateCache();
 
@@ -214,6 +219,14 @@ class MapCache : public std::map<AsciiString, MapMetaData> {
     // m_displayName, title, description, author.
     void readMapTexts(MapMetaData& mapMetaData, const AsciiString& fname, const AsciiString& lowerFname) const;
     void computeEndIdentity(MapMetaData& mapMetaData);
+    // findMapByIdentity without keeping the identities it computed.
+    const MapMetaData* findMapByIdentityAmongMaps(UnsignedInt crc, UnsignedInt size);
+    // The identity kept from an earlier run for that map; nothing when none is (MapIdentityStore, loaded the first time).
+    const MapIdentityRecord* storedIdentity(const AsciiString& mapPath);
+    // Keeps the identity just computed for the map (with storedIdentitiesChanged).
+    void rememberIdentity(const MapMetaData& mapMetaData);
+    // Writes the kept identities of the maps in the cache when any changed since they were last written.
+    void saveStoredIdentities();
     // The slot rules and map rules of an END map file (mapSlots, mapRules); an EA map has none.
     void readSlotRules(MapMetaData& mapMetaData, const AsciiString& fileName, const AsciiString& lowerFileName) const;
 
@@ -230,6 +243,11 @@ class MapCache : public std::map<AsciiString, MapMetaData> {
     // The stamps of the files of a map's END identity (computeEndIdentity).
     MapFileStampsImpl mapFileStamps;
     MapIdentitySources mapIdentitySources{this->mapFileStamps};
+    // The END identities between runs of the game (storedIdentity): made, and the file read, the first time one is
+    // asked for.
+    std::unique_ptr<MapIdentityStore> mapIdentityStore;
+    MapIdentityText::Records storedIdentities;
+    bool storedIdentitiesChanged = false;
 };
 
 extern MapCache* TheMapCache;

@@ -68,6 +68,13 @@
 #include "end_map/map_file_names.h"
 #include "end_map/map_string_labels.h"
 #include "end_map/slot_rules_cache_text.h"
+#include "Common/MapIdentityStore.h"
+#include "Common/version.h"
+#include "PlatformCacheDirectory.h"
+#include "end_map/ea_map_converter.h"
+#include <filesystem>
+#include <format>
+#include <string_view>
 #include <variant>
 #include "GameLogic/FPUControl.h"
 #include "GameNetwork/GameInfo.h"
@@ -403,8 +410,14 @@ void MapCache::writeCacheINI(const AsciiString& mapDir) {
     fclose(fp);
 }
 
+MapCache::~MapCache() {
+    this->saveStoredIdentities();
+}
+
 void MapCache::updateCache() {
     setFPMode();
+
+    this->saveStoredIdentities();
 
     // The END identities are checked again when asked for: a side
     // file (map.ini, map.str, ...) may have changed since (computeEndIdentity).
@@ -1134,6 +1147,13 @@ void MapCache::computeEndIdentity(MapMetaData& mapMetaData) {
         return;
     }
     mapMetaData.endIdentitySources = std::move(endIdentitySources);
+    // Computed in an earlier run from the same files.
+    if (const MapIdentityRecord* mapIdentityRecord = this->storedIdentity(mapMetaData.m_fileName);
+        mapIdentityRecord != nullptr && mapIdentityRecord->sources == mapMetaData.endIdentitySources) {
+        mapMetaData.m_CRC = mapIdentityRecord->crc;
+        mapMetaData.m_filesize = mapIdentityRecord->size;
+        return;
+    }
     mapMetaData.m_CRC = 0;
     mapMetaData.m_filesize = 0;
 
@@ -1148,6 +1168,7 @@ void MapCache::computeEndIdentity(MapMetaData& mapMetaData) {
     const end_map::ContentDigest contentDigest = contentDigester.digest(std::get<end_map::MapContent>(result));
     mapMetaData.m_CRC = contentDigest.crc;
     mapMetaData.m_filesize = UnsignedInt(contentDigest.size);
+    this->rememberIdentity(mapMetaData);
     DEBUG_LOG(("MapCache::computeEndIdentity - '%s': CRC %X, size %u (legacy CRC %X, size %u)",
                mapMetaData.m_fileName.str(),
                mapMetaData.m_CRC,
@@ -1171,6 +1192,12 @@ Bool MapCache::isEndMapPath(const AsciiString& mapPath) {
 }
 
 const MapMetaData* MapCache::findMapByIdentity(UnsignedInt crc, UnsignedInt size) {
+    const MapMetaData* found = this->findMapByIdentityAmongMaps(crc, size);
+    this->saveStoredIdentities();
+    return found;
+}
+
+const MapMetaData* MapCache::findMapByIdentityAmongMaps(UnsignedInt crc, UnsignedInt size) {
     // The legacy identity of EA maps: cheap, it is in the cache already.
     const MapMetaData* crcMatch = nullptr;
     for (MapCache::const_iterator it = begin(); it != end(); ++it) {
@@ -1202,6 +1229,56 @@ const MapMetaData* MapCache::findMapByIdentity(UnsignedInt crc, UnsignedInt size
         }
     }
     return crcMatch;
+}
+
+const MapIdentityRecord* MapCache::storedIdentity(const AsciiString& mapPath) {
+    if (this->mapIdentityStore == nullptr) {
+        // Identities of this build only, and none of a build with changes not committed ("~" before its hash).
+        const AsciiString gitShortHash = Version::buildAsciiGitShortHash();
+        std::string build;
+        if (!gitShortHash.isEmpty() && !gitShortHash.startsWith("~")) {
+            build =
+                std::format("{} {} {}", gitShortHash.str(), end_map::EaMapConverter::version, end_map::Format::version);
+        }
+        std::optional<std::filesystem::path> filePath;
+        if (const std::optional<std::filesystem::path> userCacheDirectory = Platform::GetUserCacheDirectory()) {
+            filePath = *userCacheDirectory / "endmap" / "identities.txt";
+        }
+        this->mapIdentityStore = std::make_unique<MapIdentityStore>(std::move(filePath), std::move(build));
+        this->storedIdentities = this->mapIdentityStore->load();
+    }
+    const auto found = this->storedIdentities.find(std::string_view(mapPath.str()));
+    if (found == this->storedIdentities.end()) {
+        return nullptr;
+    }
+    return &found->second;
+}
+
+void MapCache::rememberIdentity(const MapMetaData& mapMetaData) {
+    if (this->mapIdentityStore == nullptr) {
+        return;
+    }
+    MapIdentityRecord mapIdentityRecord;
+    mapIdentityRecord.mapPath = mapMetaData.m_fileName.str();
+    mapIdentityRecord.sources = mapMetaData.endIdentitySources;
+    mapIdentityRecord.crc = mapMetaData.m_CRC;
+    mapIdentityRecord.size = mapMetaData.m_filesize;
+    std::string mapPath = mapIdentityRecord.mapPath;
+    this->storedIdentities[std::move(mapPath)] = std::move(mapIdentityRecord);
+    this->storedIdentitiesChanged = true;
+}
+
+void MapCache::saveStoredIdentities() {
+    // Not for a cache that writes no files (-listMaps changes nothing while the game runs).
+    if (!this->storedIdentitiesChanged || this->mapIdentityStore == nullptr || !this->writesCacheFiles) {
+        return;
+    }
+    this->storedIdentitiesChanged = false;
+    // Only the maps there are now: a map deleted or renamed is not kept for ever.
+    std::erase_if(this->storedIdentities, [this](const auto& item) {
+        return this->find(AsciiString(item.first.c_str())) == this->end();
+    });
+    this->mapIdentityStore->save(this->storedIdentities);
 }
 
 // ------------------------------------------------------------------------------------------------
