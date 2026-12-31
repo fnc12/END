@@ -33,6 +33,7 @@ TEST_CASE("GlobalData", "[constructor]") {
     GlobalData& globalData = globalDataOwner.globalData();
 
     CHECK_FALSE(globalData.m_commandLineData.lanNamesCheck);
+    CHECK(globalData.m_commandLineData.shellClicks.empty());
 }
 
 TEST_CASE("GlobalData", "[reset]") {
@@ -96,6 +97,15 @@ TEST_CASE("GlobalData", "[newOverride]") {
         GlobalData* overrideGlobalData = TheWritableGlobalData->newOverride();
 
         CHECK(overrideGlobalData->m_commandLineData.lanNamesCheck);
+
+        originalGlobalData.reset();
+    }
+    SECTION("the command line's data goes along: -shellClicks still there (Shell::init reads it from the latest)") {
+        originalGlobalData.m_commandLineData.shellClicks = "ButtonSinglePlayer,1;@quit,2";
+
+        GlobalData* overrideGlobalData = TheWritableGlobalData->newOverride();
+
+        CHECK(overrideGlobalData->m_commandLineData.shellClicks == "ButtonSinglePlayer,1;@quit,2");
 
         originalGlobalData.reset();
     }
