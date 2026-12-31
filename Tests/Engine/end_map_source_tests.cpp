@@ -27,7 +27,9 @@
 
 #include <array>
 #include <optional>
+#include <string>
 #include <string_view>
+#include <vector>
 
 TEST_CASE("EndMapSource", "[sideFilePaths]") {
     const EndMapSource endMapSource;
@@ -73,7 +75,10 @@ TEST_CASE("EaMapSideFilePaths", "[all]") {
     eaMapSideFilePaths.readme = "a\\readme.txt";
     eaMapSideFilePaths.preview = "a\\a.tga";
 
-    const std::array<std::string_view, 6> expected =
+    // Compared as strings: the Catch2 built on macOS and Windows has no StringMaker for std::string_view to link.
+    const std::array<std::string_view, 6> all = eaMapSideFilePaths.all();
+    const std::vector<std::string> allPaths(all.begin(), all.end());
+    const std::vector<std::string> expected =
         {"a/map.ini", "a/solo.ini", "a\\map.str", "a\\AssetUsage.txt", "a\\readme.txt", "a\\a.tga"};
-    REQUIRE(eaMapSideFilePaths.all() == expected);
+    REQUIRE(allPaths == expected);
 }
