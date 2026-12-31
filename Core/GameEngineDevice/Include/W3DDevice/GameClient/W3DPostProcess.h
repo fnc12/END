@@ -17,7 +17,7 @@
 */
 
 // FILE: W3DPostProcess.h /////////////////////////////////////////////////////
-// GeneralsX @feature fbraz3 08/10/2026 Post-processing pipeline manager for GeneralsX:
+// Post-processing pipeline manager:
 //              Offscreen scene color target management, bloom bright-pass
 //              extraction & separable Gaussian blur, HDR tone mapping, and
 //              FXAA edge antialiasing before UI rendering.
@@ -33,12 +33,12 @@ class W3DPostProcess : public SubsystemInterface, public DX8_CleanupHook {
     W3DPostProcess();
     ~W3DPostProcess() override;
 
-    virtual void init() override;
-    virtual void reset() override;
-    virtual void update() override;
+    void init() override;
+    void reset() override;
+    void update() override;
 
     // DX8_CleanupHook interface
-    // END @bugfix fnc12 11/12/2026 A device reset also takes the pixel shaders, as EA's own systems do (the water,
+    // A device reset also takes the pixel shaders, as EA's own systems do (the water,
     // the trees, W3DShaderManager): with them alive the reset of a resolution change failed on Windows. The targets come
     // back at the next beginScene, the shaders at once.
     void ReleaseResources() override;

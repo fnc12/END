@@ -17,7 +17,7 @@
 */
 
 // FILE: W3DPostProcess.cpp ///////////////////////////////////////////////////
-// GeneralsX @feature fbraz3 08/10/2026 Post-processing pipeline implementation for GeneralsX.
+// Post-processing pipeline implementation.
 ///////////////////////////////////////////////////////////////////////////////
 
 #include "W3DDevice/GameClient/W3DPostProcess.h"
@@ -462,8 +462,8 @@ bool W3DPostProcess::beginScene() {
 
     // Clear scene surface to opaque black with alpha matching engine water transparency,
     // and clear depth/stencil buffer so 3D geometry passes depth testing.
-    // GeneralsX @bugfix fbraz3 09/10/2026 Water blending uses D3DBLEND_DESTALPHA; alpha must be cleared to minWaterOpacity (0xFF)
-    // GeneralsX @bugfix fbraz3 09/10/2026 Clear Z-buffer and stencil to prevent 3D geometry from failing depth test
+    // Water blending uses D3DBLEND_DESTALPHA; alpha must be cleared to minWaterOpacity (0xFF)
+    // Clear Z-buffer and stencil to prevent 3D geometry from failing depth test
     float destAlpha = (TheWaterTransparency != nullptr) ? TheWaterTransparency->m_minWaterOpacity : 1.0f;
     if (destAlpha < 0.0f) {
         destAlpha = 0.0f;
@@ -484,7 +484,7 @@ bool W3DPostProcess::beginScene() {
     }
     pDev->Clear(0, nullptr, clearFlags, clearColor, 1.0f, 0);
 
-    // GeneralsX @bugfix Mr. Meeseeks 13/10/2026 Restore depth test and write states for the 3D scene pass
+    // Restore depth test and write states for the 3D scene pass
     pDev->SetRenderState(D3DRS_ZENABLE, TRUE);
     pDev->SetRenderState(D3DRS_ZWRITEENABLE, TRUE);
     pDev->SetRenderState(D3DRS_ZFUNC, D3DCMP_LESSEQUAL);
