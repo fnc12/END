@@ -489,6 +489,7 @@ set(GAMEENGINE_SRC
     Include/GameLogic/ObjectScriptStatusBits.h
     Include/GameLogic/ObjectTypes.h
     Include/GameLogic/PartitionFilterReachableTarget.h
+    Include/GameLogic/PartitionFilterReachableUnmannedVehicle.h
     Include/GameLogic/FiringSpotSearch.h
     Include/GameLogic/PartitionManager.h
 #    Include/GameLogic/PolygonTrigger.h
@@ -517,6 +518,7 @@ set(GAMEENGINE_SRC
     Include/GameLogic/Squad.h
 #    Include/GameLogic/TerrainLogic.h
     Include/GameLogic/TurretAI.h
+    Include/GameLogic/UnmannedVehicleReach.h
     Include/GameLogic/VictoryConditions.h
     Include/GameLogic/Weapon.h
     Include/GameLogic/WeaponBonusConditionFlags.h
@@ -861,6 +863,7 @@ set(GAMEENGINE_SRC
     Source/GameLogic/AI/AISkirmishPlayer.cpp
     Source/GameLogic/AI/AIStates.cpp
     Source/GameLogic/AI/PartitionFilterReachableTarget.cpp
+    Source/GameLogic/AI/PartitionFilterReachableUnmannedVehicle.cpp
     Source/GameLogic/AI/FiringSpotSearch.cpp
     Source/GameLogic/AI/AITNGuard.cpp
     Source/GameLogic/AI/Squad.cpp
@@ -985,6 +988,7 @@ set(GAMEENGINE_SRC
     Source/GameLogic/Object/ObjectTypes.cpp
     Source/GameLogic/Object/PartitionManager.cpp
     Source/GameLogic/Object/SimpleObjectIterator.cpp
+    Source/GameLogic/Object/UnmannedVehicleReach.cpp
     Source/GameLogic/Object/SpecialPower/BaikonurLaunchPower.cpp
     Source/GameLogic/Object/SpecialPower/CashBountyPower.cpp
     Source/GameLogic/Object/SpecialPower/CashHackSpecialPower.cpp
