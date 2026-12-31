@@ -16,8 +16,8 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// EndTriggerClientEffects (GameLogic/EndTriggerClientEffects.h): the sounds, the music and the camera of the END
-// triggers through EndTriggerClientServicesMock. That the game plays them is the headless trigger test's
+// EndTriggerClientEffects (GameLogic/EndTriggerClientEffects.h): the sounds, the music, the camera and the selection of
+// the END triggers through EndTriggerClientServicesMock. That the game plays them is the headless trigger test's
 // (scripts/qa/maps/run-trigger-client-effects-test-macos.sh) and the windowed check's.
 #include "Precompiled/PreRTS.h"  // first in every engine .cpp: the platform types the engine headers need
 
@@ -296,6 +296,56 @@ TEST_CASE("EndTriggerClientEffects", "[moveCamera]") {
 
         const std::vector<Mock::Call> expectedCalls{Mock::LogicFrameCall{},
                                                     testLine("trigger_camera", "for=player2 result=no_position")};
+        CHECK(mock.calls == expectedCalls);
+    }
+}
+
+TEST_CASE("EndTriggerClientEffects", "[selectObject]") {
+    Mock mock = gameMock();
+    EndTriggerClientEffects endTriggerClientEffects(mock);
+    SECTION("the object of this computer's player is selected") {
+        endTriggerClientEffects.selectObject(5, 2);
+
+        const std::vector<Mock::Call> expectedCalls{Mock::LocalPlayerIndexCall{},
+                                                    Mock::SelectObjectCall{5},
+                                                    Mock::LogicFrameCall{},
+                                                    testLine("trigger_select", "object=5 for=player2 result=selected")};
+        CHECK(mock.calls == expectedCalls);
+    }
+    SECTION("an object of this computer's player that cannot be selected: nothing") {
+        mock.selectable = false;
+
+        endTriggerClientEffects.selectObject(5, 2);
+
+        const std::vector<Mock::Call> expectedCalls{
+            Mock::LocalPlayerIndexCall{},
+            Mock::SelectObjectCall{5},
+            Mock::LogicFrameCall{},
+            testLine("trigger_select", "object=5 for=player2 result=not_selectable")};
+        CHECK(mock.calls == expectedCalls);
+    }
+    SECTION("another player's object is selected on his computer only") {
+        endTriggerClientEffects.selectObject(5, 3);
+
+        const std::vector<Mock::Call> expectedCalls{
+            Mock::LocalPlayerIndexCall{},
+            Mock::LogicFrameCall{},
+            testLine("trigger_select", "object=5 for=player3 result=other_player")};
+        CHECK(mock.calls == expectedCalls);
+    }
+    SECTION("an object of no player: nothing") {
+        endTriggerClientEffects.selectObject(5, -1);
+
+        const std::vector<Mock::Call> expectedCalls{
+            Mock::LogicFrameCall{},
+            testLine("trigger_select", "object=5 for=no_player result=no_player")};
+        CHECK(mock.calls == expectedCalls);
+    }
+    SECTION("no object: nothing") {
+        endTriggerClientEffects.selectObject(0, -1);
+
+        const std::vector<Mock::Call> expectedCalls{Mock::LogicFrameCall{},
+                                                    testLine("trigger_select", "object=none result=no_object")};
         CHECK(mock.calls == expectedCalls);
     }
 }

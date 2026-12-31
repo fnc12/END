@@ -533,4 +533,11 @@ namespace etg {
         "An ease time below 0.0 is 0.0, one longer than the move is as long as the move, and ease_out is cut so that "
         "both fit into the move. Only the computer of that player moves its camera: what it sees, not part of the "
         "game, so the logic CRC and the replays stay as they are. Nothing for no player or no position.";
+
+    inline constexpr std::string_view objectSelectHelp =
+        "Selects the object for the player who controls it, alone: what he had selected is no longer selected. As "
+        "EA's OBJECT_FORCE_SELECT, and as his own click on it: his next orders go to it, so object.select(Hero) right "
+        "after object.create gives the player his hero ready to command. Only the computer of that player selects it; "
+        "the selection reaches the game as his click's does (his selection message, kept in the replay), so every "
+        "computer and the replays stay the same. Nothing when the object is gone, has no player or cannot be selected.";
 }

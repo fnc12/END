@@ -158,6 +158,27 @@ void EndTriggerClientEffects::moveCamera(std::int32_t playerIndex,
     this->printTestLine("trigger_camera", fields + " result=moved");
 }
 
+void EndTriggerClientEffects::selectObject(std::int32_t objectValue, std::int32_t playerIndex) {
+    if (objectValue == 0) {
+        this->printTestLine("trigger_select", "object=none result=no_object");
+        return;
+    }
+    if (playerIndex < 0) {
+        this->printTestLine("trigger_select", std::format("object={} for=no_player result=no_player", objectValue));
+        return;
+    }
+    const std::string fields = std::format("object={} for=player{}", objectValue, playerIndex);
+    if (playerIndex != this->endTriggerClientServices.localPlayerIndex()) {
+        this->printTestLine("trigger_select", fields + " result=other_player");
+        return;
+    }
+    if (!this->endTriggerClientServices.selectObject(objectValue)) {
+        this->printTestLine("trigger_select", fields + " result=not_selectable");
+        return;
+    }
+    this->printTestLine("trigger_select", fields + " result=selected");
+}
+
 void EndTriggerClientEffects::reset() {
     this->overrideTrackName.clear();
 }

@@ -431,9 +431,10 @@ namespace etg {
         // a player's camera, then the general's levels of a hero map: the event of a level gained, its player, the
         // level, and the hero's health and damage the map's triggers set by it, then a hero map's money: money given
         // or taken, the player's money and his cash bounty, then a hero map's shop: an item bought, an item's charges,
-        // and a dead hero's items kept by his player and given to the next one. Ids are stable forever: append new
-        // entries, never reorder or remove after release (the FunctionId is the index).
-        constexpr std::array<FunctionEntry, 80> functionEntries{
+        // and a dead hero's items kept by his player and given to the next one, then the selection of an object for its
+        // player. Ids are stable forever: append new entries, never reorder or remove after release (the FunctionId is
+        // the index).
+        constexpr std::array<FunctionEntry, 81> functionEntries{
             computedBy(
                 event("map.init", "Map", "Map initialization", "Map initialization", "Once, when the game starts."),
                 Builtin::mapInitialization),
@@ -1080,6 +1081,15 @@ namespace etg {
                           "The items the player keeps go to the object (the new hero), each into its slot.",
                           playerInventoryParameters),
                    playerGiveInventoryHelp),
+            helped(
+                action(
+                    "object.select",
+                    "Object",
+                    "Select an object",
+                    "Select {0}",
+                    "The object's player has it selected, alone, as EA's OBJECT_FORCE_SELECT; nothing when it is gone.",
+                    objectParameters),
+                objectSelectHelp),
         };
 
         constexpr std::array<ValueType, 1> depositKeyValueTypes{ValueType::objectType};

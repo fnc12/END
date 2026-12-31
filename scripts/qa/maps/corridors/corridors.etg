@@ -477,9 +477,10 @@ trigger "Command Center destroyed" category "Victory" {
 }
 
 trigger "Burton enters" category "Hero" {
-  // The human's Colonel Burton at the start: at the hero spawn point of his ally's base, and the human's camera on him
-  // at once (the owner's playtest of 30.12.2026). The human has no start position of his own: the game starts his
-  // camera at his ally's (GameLogic::startNewGame, Player_<N>_Start, the middle of the base), before this first frame.
+  // The human's Colonel Burton at the start: at the hero spawn point of his ally's base, the human's camera on him at
+  // once and Burton selected for him, ready for his first order (the owner's playtest of 30.12.2026). The human has no
+  // start position of his own: the game starts his camera at his ally's (GameLogic::startNewGame, Player_<N>_Start,
+  // the middle of the base), before this first frame.
   events {
     map.init()
   }
@@ -490,6 +491,7 @@ trigger "Burton enters" category "Hero" {
       set Hero = object.create(object_type("AmericaInfantryColonelBurton"), player(1), waypoint("HeroSpawn2"))
     }
     camera.move_to(object.controlling_player(Hero), object.position(Hero), 0.0, 0.0, 0.0)
+    object.select(Hero)
   }
 }
 

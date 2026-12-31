@@ -32,14 +32,17 @@ class EndTriggerClientServices;
 
 // What the END triggers make one computer hear and see (docs/WORKDIR/planning/END-TRIGGERS-DESIGN.md 4): the sounds of
 // sound.play, sound.play_for and sound.play_at, the track of music.play that plays instead of the background music
-// until music.restore, and camera.move_to's move of a player's camera. The triggers run the same on every computer;
-// each computer plays a sound or moves its camera only when it is for its own player, through
-// EndTriggerClientServices. Nothing here is game logic: no logic reads it, it adds nothing to the logic CRC, and the
-// sounds are not logical audio (their random choices are each computer's own), so replays stay as they are.
+// until music.restore, camera.move_to's move of a player's camera and object.select's selection of an object for its
+// player. The triggers run the same on every computer; each computer plays a sound, moves its camera or selects only
+// when it is for its own player, through EndTriggerClientServices. Nothing here is game logic: no logic reads it, it
+// adds nothing to the logic CRC, and the sounds are not logical audio (their random choices are each computer's own),
+// so replays stay as they are. A selection reaches the game logic only as the player's own click does: his selection
+// message, sent by his computer and kept in the replay.
 //
 // The arguments are the trigger values as they come: a player is its player index (-1: none), a position its cell
-// (etg::Position, etg::noPositionValue: none), seconds a fixed cell (1/65536 s). In a -testMap game each call prints a
-// TEST_MAP trigger_sound, trigger_music, trigger_music_restore or trigger_camera line with what it did.
+// (etg::Position, etg::noPositionValue: none), seconds a fixed cell (1/65536 s), an object its ObjectID (0: none). In a
+// -testMap game each call prints a TEST_MAP trigger_sound, trigger_music, trigger_music_restore, trigger_camera or
+// trigger_select line with what it did.
 //
 // The track of music.play is saved with the game (its own block of the save, CHUNK_EndTriggerMusic): after a load it
 // plays again instead of the background music.
@@ -76,6 +79,11 @@ class EndTriggerClientEffects : public Snapshot {
                     std::int32_t secondsCell,
                     std::int32_t easeInCell,
                     std::int32_t easeOutCell);
+
+    // object.select: the player's computer selects the object alone (what it had selected is deselected), as EA's
+    // OBJECT_FORCE_SELECT and as the player's click on it. Nothing for no object, no player or an object that cannot
+    // be selected.
+    void selectObject(std::int32_t objectValue, std::int32_t playerIndex);
 
     // A new map: no track of playMusic plays.
     void reset();

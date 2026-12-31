@@ -92,6 +92,9 @@
 #      for each start of his ally (the computer players at starts 1;2 and 2;1) and each team of the human, at frames
 #      1 and 2 the human's camera looks at his Burton at his team's hospital (the map's "Burton enters" moves it there
 #      at once, after the game started it at his ally's start position), and the trigger's move is his.
+#  13. Burton selected at the start (the owner's playtest of 30.12.2026): the map's "Burton enters" selects him for
+#      the human (object.select), so the human's first click on the ground (-testMapMove at frame 30, no selection of
+#      the test's) is a move order for one selected unit, Burton, and he walks there.
 # Logs: logs/corridors/. Exit code: number of failed checks.
 #
 # Environment: CNC_GENERALS_ZH_PATH / CNC_GENERALS_PATH (default ~/GeneralsX/GeneralsZH and ~/GeneralsX/Generals),
@@ -738,6 +741,22 @@ startCamera StartCameraWestTeam1 '1;2' 1 300
 startCamera StartCameraWestTeam2 '2;1' 2 300
 startCamera StartCameraEastTeam1 '2;1' 1 2700
 startCamera StartCameraEastTeam2 '1;2' 2 2700
+
+# 13. Burton selected at the start: the human's first click on the ground moves him.
+START_SELECT_X=420
+START_SELECT_Y=1100
+play StartSelect "${WORK}/maps" 450 'FactionAmerica;FactionGLA' 1 -testMapMove "${START_SELECT_X},${START_SELECT_Y},30" \
+    -testMapListObjects AmericaInfantryColonelBurton -testMapTrackObjects 30
+log="${LOG_DIR}/StartSelect.log"
+started StartSelect 450
+check "StartSelect: the map's \"Burton enters\" selects Burton for the human (the trigger's selection is his)" \
+    "$(line "${log}" '^TEST_MAP trigger_select frame=[01] object=[0-9]+ for=player[0-9]+ result=selected$')"
+check "StartSelect: the human's click at frame 30 is a move order of one selected unit" \
+    "$(line "${log}" "^TEST_MAP move frame=30 x=${START_SELECT_X}\\.0 y=${START_SELECT_Y}\\.0 selected=1 messages=1$")"
+heroEnd="$(grep -a -E '^TEST_MAP track_object frame=[0-9]+ id=[0-9]+ template=AmericaInfantryColonelBurton ' "${log}" | \
+    tail -1 | sed -E 's/.* x=([0-9.-]+) y=([0-9.-]+) .*/\1 \2/')"
+check "StartSelect: Burton walks to the click (at the end ${heroEnd:-none}, the click ${START_SELECT_X} ${START_SELECT_Y})" \
+    "$(python3 -I -c "import sys; h = '${heroEnd}'.split(); sys.exit(0 if len(h) == 2 and ((float(h[0]) - ${START_SELECT_X}) ** 2 + (float(h[1]) - ${START_SELECT_Y}) ** 2) ** 0.5 <= 30 else 1)"; echo $?)"
 
 echo "-- ${fail} failed"
 exit "${fail}"
