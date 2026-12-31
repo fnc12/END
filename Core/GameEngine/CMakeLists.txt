@@ -336,6 +336,7 @@ set(GAMEENGINE_SRC
     Include/GameClient/MenuButtonRemover.h
     Include/GameClient/MapLinkFailure.h
     Include/GameClient/MapLinkTexts.h
+    Include/GameClient/EditorTestMapPath.h
     Include/GameClient/MapCatalog.h
     Include/GameClient/MapCatalogEntry.h
     Include/GameClient/MapCatalogRejection.h
@@ -1114,6 +1115,7 @@ set(GAMEENGINE_SRC
     Source/GameClient/GUI/MessageBoxKeys.cpp
     Source/GameClient/GUI/WindowButtons.cpp
     Source/GameClient/MapLinkTexts.cpp
+    Source/GameClient/EditorTestMapPath.cpp
     Source/GameClient/MapCatalog.cpp
     Source/GameClient/MapInfoText.cpp
     Source/GameClient/MapListTabs.cpp

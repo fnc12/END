@@ -156,6 +156,9 @@ add_executable(unit_tests
     # The map dialog: its tabs and its places (standalone: no engine types).
     map_list_tabs_tests.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/GameClient/MapListTabs.cpp
+    # The END Editor's Play test copy, which the map dialogs do not list (standalone: no engine types).
+    editor_test_map_path_tests.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/GameClient/EditorTestMapPath.cpp
     scratch_pad_map_files_tests.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/Common/ScratchPadMapFiles.cpp
     map_select_dialog_layout_tests.cpp
@@ -209,6 +212,8 @@ endif()
 
 # TrackpadGesture.h is header-only and standalone.
 target_include_directories(unit_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Include)
+# The END map file's header-only constants (end_map/editor_test_map.h for EditorTestMapPath).
+target_include_directories(unit_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/Libraries/Source/EndMap/include)
 
 # END online: the relay messages (no libcurl needed for them).
 if(NOT TARGET end_online_protocol)
