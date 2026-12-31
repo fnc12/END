@@ -112,12 +112,12 @@ class Shell : public SubsystemInterface {
 
   public:
     Shell();
-    virtual ~Shell() override;
+    ~Shell() override;
 
     // Inhertited from subsystem ====================================================================
-    virtual void init() override;
-    virtual void reset() override;
-    virtual void update() override;
+    void init() override;
+    void reset() override;
+    void update() override;
     //===============================================================================================
 
     void recreateWindowLayouts();
@@ -130,7 +130,7 @@ class Shell : public SubsystemInterface {
     Bool push(AsciiString filename,
               Bool shutdownImmediate = FALSE);  ///< load new screen on top, optionally doing an immediate shutdown
     void pop();  ///< pop top layout
-    // GeneralsX @bugfix fbraz3 02/11/2026 Support popping layout without initializing uncovered screen (#328, #390)
+    // Support popping layout without initializing uncovered screen (#328, #390)
     void popImmediate(Bool runNewTopInit = TRUE);  ///< pop now
     void showShell(Bool runInit = TRUE);  ///< init the top of stack
     void hideShell();  ///< shutdown the top of stack
@@ -164,7 +164,7 @@ class Shell : public SubsystemInterface {
     getOptionsLayout(Bool create);  ///< return layout for options menu, create if necessary and we are allowed to.
     void destroyOptionsLayout();  ///< destroy the shell's options layout.
 
-    // END @bugfix fnc12 11/12/2026 Work that may rebuild the shell's layouts (recreateWindowLayouts) and so must not
+    // Work that may rebuild the shell's layouts (recreateWindowLayouts) and so must not
     // run inside a layout's own update: called once per update, after the layouts' updates. The "keep this resolution?"
     // dialog's countdown (MainMenu.cpp) reverts the resolution this way. Kept when the layouts are rebuilt.
     using AfterLayoutsUpdate = void (*)();
@@ -173,7 +173,7 @@ class Shell : public SubsystemInterface {
   protected:
     void construct();
     void deconstruct();
-    // GeneralsX @bugfix CryoTheRenegade 28/08/2026 Import teardown-safe shell stack destruction.
+    // Import teardown-safe shell stack destruction.
     // Upstream PR: https://github.com/TheSuperHackers/GeneralsGameCode/pull/3158
     void destroyScreenStack();  ///< tear down all screens without initializing uncovered layouts
 
@@ -181,10 +181,10 @@ class Shell : public SubsystemInterface {
     void unlinkScreen(WindowLayout* screen);  ///< remove screen from list
 
     Bool doPush(AsciiString layoutFile, Bool restoreTopOnFail = FALSE);  ///< workhorse for push action
-    // GeneralsX @bugfix fbraz3 02/11/2026 Allow suppressing runInit on uncovered layout (#328, #390)
+    // Allow suppressing runInit on uncovered layout (#328, #390)
     void doPop(Bool impendingPush, Bool runNewTopInit = TRUE);  ///< workhorse for pop action
 
-    // END @refactor fnc12 11/12/2026 A constant, not an anonymous enum (style fix, no behaviour change).
+    // A constant, not an anonymous enum (style fix, no behaviour change).
     static constexpr Int MAX_SHELL_STACK = 16;  ///< max simultaneous shell screens
     WindowLayout* m_screenStack[MAX_SHELL_STACK];  ///< the screen layout stack
     Int m_screenCount;  ///< # of screens in screen stack

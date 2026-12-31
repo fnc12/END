@@ -65,8 +65,8 @@ typedef DrawablePtrHash::iterator DrawablePtrHashIt;
 	* or create new ones to pass along to the network and logic */
 class GameClientMessageDispatcher : public GameMessageTranslator {
   public:
-    virtual GameMessageDisposition translateGameMessage(const GameMessage* msg) override;
-    virtual ~GameClientMessageDispatcher() override {}
+    GameMessageDisposition translateGameMessage(const GameMessage* msg) override;
+    ~GameClientMessageDispatcher() override {}
 };
 
 //-----------------------------------------------------------------------------
@@ -78,12 +78,12 @@ class GameClient : public SubsystemInterface, public Snapshot {
 
   public:
     GameClient();
-    virtual ~GameClient() override;
+    ~GameClient() override;
 
     // subsystem methods
-    virtual void init() override;  ///< Initialize resources
-    virtual void update() override;  ///< Updates the GUI, display, audio, etc
-    virtual void reset() override;  ///< reset system
+    void init() override;  ///< Initialize resources
+    void update() override;  ///< Updates the GUI, display, audio, etc
+    void reset() override;  ///< reset system
 
     virtual void setFrame(UnsignedInt frame) {
         m_frame = frame;
@@ -177,9 +177,9 @@ class GameClient : public SubsystemInterface, public Snapshot {
 
   protected:
     // snapshot methods
-    virtual void crc(Xfer* xfer) override;
-    virtual void xfer(Xfer* xfer) override;
-    virtual void loadPostProcess() override;
+    void crc(Xfer* xfer) override;
+    void xfer(Xfer* xfer) override;
+    void loadPostProcess() override;
 
     // @todo Should there be a separate GameClient frame counter?
     UnsignedInt m_frame;  ///< Simulation frame number from server

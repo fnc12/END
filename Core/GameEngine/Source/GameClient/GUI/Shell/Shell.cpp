@@ -217,12 +217,12 @@ void Shell::update() {
 
     m_animateWindowManager->update();
 
-    // END @bugfix fnc12 11/12/2026 After the layouts' updates: may rebuild them (Shell::setAfterLayoutsUpdate).
+    // After the layouts' updates: may rebuild them (Shell::setAfterLayoutsUpdate).
     if (this->afterLayoutsUpdate != nullptr) {
         this->afterLayoutsUpdate();
     }
 
-    // END @feature fnc12 08/12/2026 -shellClicks: the menu buttons a check presses (GameClient/ShellClicks.h).
+    // -shellClicks: the menu buttons a check presses (GameClient/ShellClicks.h).
     TheShellClicks.update();
 }
 
@@ -266,7 +266,7 @@ void Shell::recreateWindowLayouts() {
     for (; screenIndex < screenCount; ++screenIndex) {
         const ScreenInfo& screenInfo = screenStackInfos[screenIndex];
         if (!push(screenInfo.filename, TRUE)) {
-            // GeneralsX @bugfix fbraz3 15/10/2026 Abort reconstruction if layout creation failed
+            // Abort reconstruction if layout creation failed
             fprintf(stderr,
                     "[ERROR] Shell::recreateWindowLayouts: Failed to push layout '%s', stopping stack reconstruction\n",
                     screenInfo.filename.str());
@@ -335,7 +335,7 @@ void Shell::hide(Bool hide) {
 /** Push layout onto shell */
 //-------------------------------------------------------------------------------------------------
 Bool Shell::push(AsciiString filename, Bool shutdownImmediate) {
-    // GeneralsX @feature BenderAI 18/02/2026 Debug logging for shell push
+    // Debug logging for shell push
     fprintf(stderr, "DEBUG: Shell::push() called with filename='%s'\n", filename.str());
     fflush(stderr);
 
@@ -394,7 +394,7 @@ Bool Shell::push(AsciiString filename, Bool shutdownImmediate) {
     //	if (TheIMEManager)
     //		TheIMEManager->detach();
 
-    // GeneralsX @bugfix fbraz3 15/10/2026 Check if the requested layout was pushed or is still pending
+    // Check if the requested layout was pushed or is still pending
     WindowLayout* newTop = top();
     if (newTop && newTop->getFilename().compareNoCase(filename) == 0) {
         return TRUE;
@@ -451,7 +451,7 @@ void Shell::pop() {
 	* from the shutdown() for the screen, it will be immediately popped off
 	* the stack */
 //-------------------------------------------------------------------------------------------------
-// GeneralsX @bugfix fbraz3 02/11/2026 Allow immediate pop without running new top init to prevent shell reset (#328, #390).
+// Allow immediate pop without running new top init to prevent shell reset (#328, #390).
 void Shell::popImmediate(Bool runNewTopInit) {
     WindowLayout* screen = top();
 
@@ -475,7 +475,7 @@ void Shell::popImmediate(Bool runNewTopInit) {
     screen->runShutdown(&immediatePop);
 
     // pop the screen of the stack
-    // GeneralsX @bugfix fbraz3 02/11/2026 Allow callers to suppress running runInit on the uncovered screen
+    // Allow callers to suppress running runInit on the uncovered screen
     doPop(FALSE, runNewTopInit);
 
     if (TheIMEManager) {
@@ -678,7 +678,7 @@ void Shell::unlinkScreen(WindowLayout* screen) {
 /** Actually do the work for a push */
 //-------------------------------------------------------------------------------------------------
 Bool Shell::doPush(AsciiString layoutFile, Bool restoreTopOnFail) {
-    // GeneralsX @feature BenderAI 18/02/2026 Debug logging - actually pushing layout
+    // Debug logging - actually pushing layout
     fprintf(stderr, "DEBUG: Shell::doPush() called with layoutFile='%s'\n", layoutFile.str());
     fflush(stderr);
 
@@ -697,7 +697,7 @@ Bool Shell::doPush(AsciiString layoutFile, Bool restoreTopOnFail) {
     fflush(stderr);
 
     if (newScreen == nullptr) {
-        // GeneralsX @bugfix fbraz3 14/10/2026 Restore current layout if pending push layout failed to load and was shut down
+        // Restore current layout if pending push layout failed to load and was shut down
         fprintf(stderr,
                 "[ERROR] Shell::doPush: Failed to create layout '%s'%s\n",
                 layoutFile.str(),
@@ -733,7 +733,7 @@ Bool Shell::doPush(AsciiString layoutFile, Bool restoreTopOnFail) {
 //-------------------------------------------------------------------------------------------------
 /** Actually do the work for a pop */
 //-------------------------------------------------------------------------------------------------
-// GeneralsX @bugfix fbraz3 02/11/2026 Support skipping top layout runInit() when popping (#328, #390).
+// Support skipping top layout runInit() when popping (#328, #390).
 void Shell::doPop(Bool impendingPush, Bool runNewTopInit) {
     WindowLayout* currentTop = top();
 
@@ -753,7 +753,7 @@ void Shell::doPop(Bool impendingPush, Bool runNewTopInit) {
 
     // run the init for the new top of the stack if present
     WindowLayout* newTop = top();
-    // GeneralsX @bugfix fbraz3 02/11/2026 Guard newTop initialization when suppressed by caller or when shell is inactive
+    // Guard newTop initialization when suppressed by caller or when shell is inactive
     if (newTop && !impendingPush && runNewTopInit && m_isShellActive) {
         newTop->runInit(nullptr);
         //newTop->bringForward();
@@ -785,7 +785,7 @@ void Shell::shutdownComplete(WindowLayout* screen, Bool impendingPush) {
 
     // check for pending push or pop
     if (m_pendingPush) {
-        // GeneralsX @feature BenderAI 18/02/2026 Debug logging - pending push being processed
+        // Debug logging - pending push being processed
         fprintf(stderr, "DEBUG: Shell::update() - Processing pending push: '%s'\n", m_pendingPushName.str());
         fflush(stderr);
 
