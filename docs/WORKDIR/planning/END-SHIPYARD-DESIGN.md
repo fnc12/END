@@ -402,7 +402,12 @@ How the computer gets ships, with option B of 10.6 (a tentative decision):
   `InnerPerimeter` / `OuterPerimeter` areas), the shipyard among them.
 - **The teams** (`scripts/qa/maps/shipyard/ai_additions.py`, for every playable skirmish side; written into a map by
   `add_map_scripts.py`, keys `teams` and `sideGroups`), built while the player owns a shipyard:
-  - gunboats (2) and a battleship (1) that hunt once built;
+  - gunboats (2) and a battleship (1) that hunt once built; (30/12/2026, the owner's playtest on Bay of Pigs: a
+    battleship hunted once and then stood at its shipyard for 10 minutes) and again on every attack wave of the stock
+    skirmish scripts, as the tanks do: a generic script of both teams hunts on the side's flag `_LAUNCH_ATTACK` (raised by
+    "Attack Wave <n> Execute" every 210 s on Easy, 90 s then 60 s on Normal, 30 s on Hard; lowered the next frame by
+    "Reset Attack Flag"). A hunt ends when nothing is left in the ship's reach, and the team, still alive, was never
+    rebuilt;
   - an invasion: a transport and the side's basic infantry (4). Its steps are keyed on the team's state: it gathers in
     its own base (the transport leaves the water by the beach), all of it there it stops and the infantry boards, the
     team's idle script sends it to the enemy's command center across the water and up the far beach, in the enemy's
