@@ -32,6 +32,9 @@
 #include "Common/AsciiString.h"
 #include "Common/UnicodeString.h"
 
+#include "Common/MapFileStamp.h"
+#include "Common/MapFileStampsImpl.h"
+#include "Common/MapIdentitySources.h"
 #include "Common/STLTypedefs.h"
 #include "GameClient/MapCatalogRejection.h"
 #include "GameClient/MapListTab.h"
@@ -87,11 +90,16 @@ class MapMetaData {
     // (docs/WORKDIR/planning/END-TRIGGERS-DESIGN.md 7.3, 7.5): the CRC and length of the canonical
     // content of its END map content, for an EA map of the content converted from the .map and its side
     // files, so a changed map.ini is another map. MapCache::findMap computes it when it is asked for
-    // (it is not in MapCache.ini, whose format stays as it is) and MapCache::updateCache forgets it, so
-    // it always covers the files as they are now. What the lobby (MC=, MS=) and replay headers carry.
+    // (it is not in MapCache.ini, whose format stays as it is). What the lobby (MC=, MS=) and replay headers carry.
     UnsignedInt m_filesize;
     UnsignedInt m_CRC;
-    Bool hasEndIdentity = FALSE;
+    // Whether the identity was checked against the map's files since the last MapCache::updateCache: the first
+    // findMap after an update stamps them again (MapIdentitySources).
+    bool endIdentityChecked = false;
+    // The stamps (size and time) of the files the identity was computed from; empty while it never was. The identity
+    // is computed again only when the files' stamps differ from these: reading, converting and digesting every map
+    // at each update took 2.3 s each time the replay list opened (card 1195).
+    std::vector<MapFileStamp> endIdentitySources;
 
     // The identity the engine always had: the size and CRC of the
     // map file itself (MapCache.ini's fileSize and fileCRC). For an EA map it finds the map of a replay
@@ -219,6 +227,9 @@ class MapCache : public std::map<AsciiString, MapMetaData> {
     // The maps of a newer END (newerEndMaps).
     std::map<AsciiString, MapMetaData> mapsOfNewerEnd;
     Bool writesCacheFiles = TRUE;
+    // The stamps of the files of a map's END identity (computeEndIdentity).
+    MapFileStampsImpl mapFileStamps;
+    MapIdentitySources mapIdentitySources{this->mapFileStamps};
 };
 
 extern MapCache* TheMapCache;

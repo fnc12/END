@@ -406,10 +406,10 @@ void MapCache::writeCacheINI(const AsciiString& mapDir) {
 void MapCache::updateCache() {
     setFPMode();
 
-    // The END identities are computed again when asked for: a side
-    // file (map.ini, map.str, ...) may have changed since.
+    // The END identities are checked again when asked for: a side
+    // file (map.ini, map.str, ...) may have changed since (computeEndIdentity).
     for (MapCache::iterator it = begin(); it != end(); ++it) {
-        it->second.hasEndIdentity = FALSE;
+        it->second.endIdentityChecked = false;
     }
 
     const AsciiString mapDir = getMapDir();
@@ -1122,12 +1122,18 @@ const MapMetaData* MapCache::findMap(AsciiString mapName) {
 }
 
 // The map's END identity: the digest of its END map content
-// (an EA map converted with its side files), unless it is known since the last updateCache.
+// (an EA map converted with its side files), unless it was checked since the last updateCache or none of its files
+// changed since it was computed (MapIdentitySources: their size and time).
 void MapCache::computeEndIdentity(MapMetaData& mapMetaData) {
-    if (mapMetaData.hasEndIdentity) {
+    if (mapMetaData.endIdentityChecked) {
         return;
     }
-    mapMetaData.hasEndIdentity = TRUE;
+    mapMetaData.endIdentityChecked = true;
+    std::vector<MapFileStamp> endIdentitySources = this->mapIdentitySources.stamps(mapMetaData.m_fileName.str());
+    if (!mapMetaData.endIdentitySources.empty() && mapMetaData.endIdentitySources == endIdentitySources) {
+        return;
+    }
+    mapMetaData.endIdentitySources = std::move(endIdentitySources);
     mapMetaData.m_CRC = 0;
     mapMetaData.m_filesize = 0;
 
