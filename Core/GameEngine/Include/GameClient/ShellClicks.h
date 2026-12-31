@@ -44,22 +44,27 @@
 
 #include <chrono>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <vector>
 
 #include "GameClient/ShellClick.h"
 #include "Lib/ICoord2D.h"
 
-// The shell's own (Shell's constructor parses CommandLineData::shellClicks once, Shell::update updates it).
+// The shell's own (made from CommandLineData::shellClicks with the Shell, Shell::update updates it).
 class ShellClicks {
   public:
-    // The -shellClicks argument; FALSE when it is malformed.
-    bool parse(std::string_view clicks);
+    // Parses the -shellClicks argument, once: Shell::init runs again on every resolution change
+    // (recreateWindowLayouts), which can be a step of these very clicks. A malformed one prints "SHELL_CLICK error".
+    explicit ShellClicks(const std::string& clicks);
 
     // Once per shell update: presses the next button when its time has come.
     void update();
 
   private:
+    // The -shellClicks argument; FALSE when it is malformed.
+    bool parse(std::string_view clicks);
+
     void perform(const ShellButtonPress& shellButtonPress);
 
     void perform(const ShellComboBoxSelection& shellComboBoxSelection);

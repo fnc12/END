@@ -25,6 +25,8 @@
 #include <array>
 #include <cstdio>
 #include <cstdlib>
+#include <format>
+#include <iostream>
 #include <string>
 
 #include "Common/GameEngine.h"
@@ -44,6 +46,12 @@
 #include "GameClient/KeyDefs.h"
 #include "GameClient/Mouse.h"
 #include "GameLogic/GameLogic.h"
+
+ShellClicks::ShellClicks(const std::string& clicks) {
+    if (!clicks.empty() && !this->parse(clicks)) {
+        std::cerr << std::format("SHELL_CLICK error: -shellClicks '{}' is not \"<window>,<seconds>;...\"\n", clicks);
+    }
+}
 
 bool ShellClicks::parse(std::string_view clicksText) {
     this->clicks.clear();

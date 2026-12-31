@@ -30,9 +30,6 @@
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
 #include "PreRTS.h"  // This must go first in EVERY cpp file in the GameEngine
 
-#include <format>
-#include <iostream>
-
 #include "Common/GlobalData.h"
 #include "Common/RandomValue.h"
 #include "GameClient/Shell.h"
@@ -55,17 +52,8 @@ Shell* TheShell = nullptr;  ///< the shell singleton definition
 // PUBLIC FUNCTIONS ///////////////////////////////////////////////////////////////////////////////
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
-Shell::Shell() : shellClicks(std::make_unique<ShellClicks>()) {
+Shell::Shell() : shellClicks(std::make_unique<ShellClicks>(TheGlobalData->m_commandLineData.shellClicks)) {
     construct();
-
-    // Once per shell: init runs again on every resolution change (recreateWindowLayouts), which can be a step of
-    // these very clicks.
-    if (const std::string& clicks = TheGlobalData->m_commandLineData.shellClicks; !clicks.empty()) {
-        if (!this->shellClicks->parse(clicks)) {
-            std::cerr << std::format("SHELL_CLICK error: -shellClicks '{}' is not \"<window>,<seconds>;...\"\n",
-                                     clicks);
-        }
-    }
 }
 
 //-------------------------------------------------------------------------------------------------
