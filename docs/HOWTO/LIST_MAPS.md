@@ -55,3 +55,19 @@ prints it as a rejection, "the END Editor's Play test copy, not one of the maps"
 
 CI: `scripts/qa/maps/check_list_maps.py <game> <map.endmap>` puts a map, a misplaced copy, a broken file and an
 editor test copy into a throwaway user folder and checks the output (Woodpecker, macOS, Linux and Windows).
+
+## The search by identity: `-listMapsIdentitySearch`
+
+`-listMapsIdentitySearch` is `-listMaps` and then the replay list's search of a map by its identity (a replay whose
+map is not found by its name: `MapCache::findMapByIdentity`) for an identity no map has, twice, each after an update
+of the map cache, as each opening of the replay list does:
+
+```
+LIST_MAPS identity_search pass=1 computed=155 stored=0 found=no ms=700
+LIST_MAPS identity_search pass=2 computed=0 stored=0 found=no ms=33
+```
+
+`computed`: the END identities read, converted and digested; `stored`: the ones taken from
+`<cache>/endmap/identities.txt`, kept between runs by the same build (`-listMaps` writes nothing, that file
+included). The second search computes none while no map file changed; computing them all at each opening was 2.3 s
+on the Mac (card 1195). `check_list_maps.py` runs it and checks that.

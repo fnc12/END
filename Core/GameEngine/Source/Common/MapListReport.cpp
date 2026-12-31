@@ -56,6 +56,27 @@ void MapListReport::request() {
     requested = TRUE;
 }
 
+void MapListReport::searchIdentity(MapCache& mapCache) const {
+    // No map's identity: a map whose identity could not be computed has 0 and 0.
+    const UnsignedInt crc = 0xFFFFFFFF;
+    const UnsignedInt size = 0xFFFFFFFF;
+    for (int pass = 1; pass <= 2; ++pass) {
+        const MapCache::EndIdentityCounts before = mapCache.getEndIdentityCounts();
+        const auto started = std::chrono::steady_clock::now();
+        mapCache.updateCache();
+        const MapMetaData* found = mapCache.findMapByIdentity(crc, size);
+        const auto milliseconds =
+            std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started).count();
+        const MapCache::EndIdentityCounts& after = mapCache.getEndIdentityCounts();
+        printf("LIST_MAPS identity_search pass=%d computed=%d stored=%d found=%s ms=%lld\n",
+               pass,
+               int(after.computed - before.computed),
+               int(after.stored - before.stored),
+               yesOrNo(found != nullptr),
+               (long long)milliseconds);
+    }
+}
+
 Int MapListReport::run() const {
     const auto started = std::chrono::steady_clock::now();
 
@@ -122,6 +143,10 @@ Int MapListReport::run() const {
         count.format(" %.*s=%d", int(tabName.size()), tabName.data(), int(entries.size()));
         summary.concat(count);
         rejectedCount += rejections.size();
+    }
+
+    if (TheGlobalData->m_commandLineData.listMapsIdentitySearch) {
+        this->searchIdentity(*mapCache);
     }
 
     TheMapCache = nullptr;
