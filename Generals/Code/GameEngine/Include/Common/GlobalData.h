@@ -36,6 +36,7 @@
 #include "Common/ResolutionSource.h"
 #include "Common/SubsystemInterface.h"
 #include "Common/TestMapSettings.h"
+#include <string>
 #include "GameClient/Color.h"
 #include "GameClient/CrtPowerOffOptions.h"
 #include "Common/STLTypedefs.h"
@@ -74,6 +75,8 @@ class CommandLineData {
     TestMapSettings testMapSettings;
     // -lanNamesCheck (Common/LanNamesCheck.h): GameMain runs the check instead of the game when headless.
     bool lanNamesCheck = false;
+    // -shellClicks (GameClient/ShellClicks.h): the steps the shell's ShellClicks performs.
+    std::string shellClicks;
 };
 
 //-------------------------------------------------------------------------------------------------

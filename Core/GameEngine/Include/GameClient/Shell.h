@@ -96,6 +96,8 @@
 
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
 
+#include "GameClient/ShellClicks.h"
+
 // FORWARD REFERENCES /////////////////////////////////////////////////////////////////////////////
 class WindowLayout;
 class AnimateWindowManager;
@@ -200,6 +202,8 @@ class Shell : public SubsystemInterface {
     AnimateWindowManager* m_animateWindowManager;  ///< The animate Window Manager
     ShellMenuSchemeManager* m_schemeManager;  ///< The Shell Scheme Manager
     AfterLayoutsUpdate afterLayoutsUpdate = nullptr;
+    // -shellClicks: the menu buttons a check presses.
+    ShellClicks shellClicks;
 
     //
     // we keep a pointer to this layout so that we can simply just hide/unhide this

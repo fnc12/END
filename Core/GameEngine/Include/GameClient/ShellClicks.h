@@ -50,6 +50,7 @@
 #include "GameClient/ShellClick.h"
 #include "Lib/ICoord2D.h"
 
+// The shell's own (Shell::init parses CommandLineData::shellClicks, Shell::update updates it).
 class ShellClicks {
   public:
     // The -shellClicks argument; FALSE when it is malformed.
@@ -97,5 +98,3 @@ class ShellClicks {
     unsigned int reportedPresentedFrames = 0;
     unsigned int reportedFailedPresents = 0;
 };
-
-extern ShellClicks TheShellClicks;

@@ -45,8 +45,6 @@
 #include "GameClient/Mouse.h"
 #include "GameLogic/GameLogic.h"
 
-ShellClicks TheShellClicks;
-
 bool ShellClicks::parse(std::string_view clicksText) {
     this->clicks.clear();
     while (!clicksText.empty()) {

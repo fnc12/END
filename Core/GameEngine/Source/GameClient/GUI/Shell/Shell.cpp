@@ -30,6 +30,10 @@
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
 #include "PreRTS.h"  // This must go first in EVERY cpp file in the GameEngine
 
+#include <format>
+#include <iostream>
+
+#include "Common/GlobalData.h"
 #include "Common/RandomValue.h"
 #include "GameClient/Shell.h"
 #include "GameClient/WindowLayout.h"
@@ -38,7 +42,6 @@
 #include "GameClient/IMEManager.h"
 #include "GameClient/AnimateWindowManager.h"
 #include "GameClient/ShellMenuScheme.h"
-#include "GameClient/ShellClicks.h"
 #include "GameLogic/GameLogic.h"
 #if defined(SAGE_USE_GAMESPY)
 #include "GameNetwork/GameSpyOverlay.h"
@@ -161,6 +164,13 @@ void Shell::init() {
     if (m_schemeManager) {
         m_schemeManager->init();
     }
+
+    if (const std::string& clicks = TheGlobalData->m_commandLineData.shellClicks; !clicks.empty()) {
+        if (!this->shellClicks.parse(clicks)) {
+            std::cerr << std::format("SHELL_CLICK error: -shellClicks '{}' is not \"<window>,<seconds>;...\"\n",
+                                     clicks);
+        }
+    }
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -223,7 +233,7 @@ void Shell::update() {
     }
 
     // -shellClicks: the menu buttons a check presses (GameClient/ShellClicks.h).
-    TheShellClicks.update();
+    this->shellClicks.update();
 }
 
 void Shell::setAfterLayoutsUpdate(AfterLayoutsUpdate afterLayoutsUpdate) {
