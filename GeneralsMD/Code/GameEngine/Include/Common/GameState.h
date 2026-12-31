@@ -33,6 +33,7 @@
 #include "Common/GameStateMap.h"
 #include "Common/LoadGamePurpose.h"
 #include "Common/SaveFileType.h"
+#include "Common/SaveGameReplay.h"
 #include "Common/SaveLoadLayoutType.h"
 #include "Common/STLTypedefs.h"
 #include "Common/Snapshot.h"
@@ -233,6 +234,9 @@ class GameState : public SubsystemInterface, public Snapshot {
 
     // The map chunk of the save file, owned here (GameState is its only user).
     GameStateMap gameStateMap;
+
+    // The block of the match's replay: a game loaded from the save is recorded on from it.
+    SaveGameReplay saveGameReplay;
 
     // True once init() ran, i.e. for the engine's GameState only: its destructor then
     // clears the scratch pad maps from the save folder (GameStateMap's destructor did that). A GameState made only to

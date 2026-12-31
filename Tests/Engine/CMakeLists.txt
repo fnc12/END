@@ -88,6 +88,7 @@ add_executable(z_engine_tests
     random_player_templates_tests.cpp
     save_file_type_tests.cpp
     save_game_read_failure_message_tests.cpp
+    save_game_replay_tests.cpp
     test_map_tests.cpp
     test_map_ai_difficulties_tests.cpp
     test_map_animation_report_tests.cpp

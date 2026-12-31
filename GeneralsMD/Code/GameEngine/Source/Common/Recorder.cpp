@@ -583,17 +583,7 @@ void RecorderClass::startRecording(GameDifficulty diff,
     m_mode = RECORDERMODETYPE_RECORD;
     m_originalGameMode = originalGameMode;
 
-    AsciiString filepath = getReplayDir();
-
-    // We have to make sure the replay dir exists.
-    TheFileSystem->createDirectory(filepath);
-
-    m_fileName = getLastReplayFileName();
-    m_fileName.concat(getReplayExtention());
-    filepath.concat(m_fileName);
-    m_file = TheFileSystem->openFile(filepath.str(), File::WRITE | File::BINARY);
-    if (m_file == nullptr) {
-        DEBUG_ASSERTCRASH(m_file != nullptr, ("Failed to create replay file"));
+    if (!this->openLastReplayFile()) {
         return;
     }
     // TheSuperHackers @info the null terminator needs to be ignored to maintain retail replay file layout
@@ -768,6 +758,74 @@ void RecorderClass::startRecordingFromSave(std::string_view saveFilePath) {
                    0,
                    ReplayStart::SaveGame,
                    startSave);
+}
+
+// The "Last Replay" file, opened for writing as m_file; false if it cannot be created.
+bool RecorderClass::openLastReplayFile() {
+    AsciiString filepath = getReplayDir();
+
+    // We have to make sure the replay dir exists.
+    TheFileSystem->createDirectory(filepath);
+
+    m_fileName = getLastReplayFileName();
+    m_fileName.concat(getReplayExtention());
+    filepath.concat(m_fileName);
+    m_file = TheFileSystem->openFile(filepath.str(), File::WRITE | File::BINARY);
+    if (m_file == nullptr) {
+        DEBUG_ASSERTCRASH(m_file != nullptr, ("Failed to create replay file"));
+        return false;
+    }
+    return true;
+}
+
+// The match's replay as recorded until now, for a save (GameState::saveGame): the file's bytes (the frames before this
+// one, whose commands are all written), the match's start time and map. None when no game is being recorded.
+std::optional<MatchReplay> RecorderClass::getMatchReplaySoFar() {
+    if (m_mode != RECORDERMODETYPE_RECORD || m_file == nullptr) {
+        return std::nullopt;
+    }
+    m_file->flush();
+    AsciiString filepath = getReplayDir();
+    filepath.concat(m_fileName);
+    std::vector<char> bytes;
+    if (!readWholeFile(std::string_view(filepath.str(), filepath.getLength()), bytes)) {
+        DEBUG_LOG(("RecorderClass::getMatchReplaySoFar - the replay '%s' cannot be read", filepath.str()));
+        return std::nullopt;
+    }
+    MatchReplay matchReplay;
+    matchReplay.bytes.assign(bytes.begin(), bytes.end());
+    matchReplay.startTime = this->recordingStartTime;
+    matchReplay.mapPath.assign(this->recordingMapPath.str(), this->recordingMapPath.getLength());
+    return matchReplay;
+}
+
+// A game just loaded from a save that holds its match's replay: "Last Replay" is that replay, and the
+// commands from the loaded frame on are recorded after it, so the replay plays the match from its start. A load
+// restores the game exactly (Tests/replays/macos/README.md), so playing on through the save's frame gives the same
+// CRCs. Bytes that are not a replay are recorded as a replay that starts from the save (startRecordingFromSave).
+void RecorderClass::continueRecording(const MatchReplay& matchReplay, std::string_view saveFilePath) {
+    const GameMode gameMode = TheGameLogic->getGameMode();
+    if (!isRecordedGameMode(gameMode)) {
+        return;
+    }
+    const std::string_view replayTag = std::string_view(matchReplay.bytes).substr(0, saveGameReplayTag.size());
+    if (replayTag != std::string_view(s_genrep) && replayTag != saveGameReplayTag) {
+        DEBUG_LOG(("RecorderClass::continueRecording - the save holds no replay, it is recorded from the save"));
+        this->startRecordingFromSave(saveFilePath);
+        return;
+    }
+
+    DEBUG_ASSERTCRASH(m_file == nullptr, ("Starting to record game while game is in progress."));
+    reset();
+    m_mode = RECORDERMODETYPE_RECORD;
+    m_originalGameMode = gameMode;
+    if (!this->openLastReplayFile()) {
+        return;
+    }
+    m_file->write(matchReplay.bytes.data(), static_cast<Int>(matchReplay.bytes.size()));
+    m_file->flush();
+    this->recordingStartTime = matchReplay.startTime;
+    this->recordingMapPath = AsciiString(matchReplay.mapPath.c_str());
 }
 
 // The start save section, written right after the save was loaded: the
