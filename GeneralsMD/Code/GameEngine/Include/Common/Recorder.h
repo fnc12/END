@@ -192,6 +192,12 @@ class RecorderClass : public SubsystemInterface {
         UnsignedInt startSaveSize;
         UnsignedInt startSaveCRC;
         Int startSaveOffset;
+        // A replay that carries its map (GENMAP): the END map file's size and CRC and where its bytes are in the
+        // replay. A replay that starts from a save has its map in the save.
+        bool carriesMap = false;
+        UnsignedInt mapSize = 0;
+        UnsignedInt mapCRC = 0;
+        Int mapOffset = 0;
     };
     Bool readReplayHeader(ReplayHeader& header, const AsciiString& filename, Bool forPlayback);
 
@@ -249,6 +255,9 @@ class RecorderClass : public SubsystemInterface {
                         ReplayStart replayStart,
                         std::span<const char> startSave);  ///< Start recording to m_file.
     bool openLastReplayFile();  ///< Opens "Last Replay" for writing as m_file.
+    void writeReplayMap(std::string_view mapBytes);  ///< The map section of a replay that carries its map.
+    Bool readReplayMap(ReplayHeader& header);  ///< Reads the map section of the header; m_file is left after the map.
+    Bool useReplayMap(const ReplayHeader& header);  ///< Playback: the replay's own map is the map of the game.
     void
     writeStartSave(std::span<const char> startSave);  ///< The start save section of a replay that starts from a save.
     Bool readStartSave(

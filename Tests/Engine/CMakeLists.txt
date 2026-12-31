@@ -85,6 +85,7 @@ add_executable(z_engine_tests
     object_definition_rule_tests.cpp
     rally_point_target_rule_tests.cpp
     replay_files_impl_tests.cpp
+    replay_map_availability_tests.cpp
     random_player_templates_tests.cpp
     save_file_type_tests.cpp
     save_game_read_failure_message_tests.cpp

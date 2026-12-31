@@ -34,6 +34,7 @@
 #include "Common/GameEngine.h"
 #include "Common/GameState.h"
 #include "Common/Recorder.h"
+#include "Common/ReplayMapAvailability.h"
 #include "Common/version.h"
 #include "GameClient/WindowLayout.h"
 #include "GameClient/Gadget.h"
@@ -47,7 +48,6 @@
 #include "GameClient/GameText.h"
 #include "GameClient/GameWindowTransitions.h"
 
-// END @refactor fnc12 04/12/2026 using, not typedef.
 using ReplayName = UnicodeString;
 using TooltipString = UnicodeString;
 using ReplayTooltipMap = std::map<ReplayName, TooltipString>;
@@ -197,7 +197,7 @@ static UnicodeString buildReplayTooltip(RecorderClass::ReplayHeader header, Repl
     UnsignedInt hours = totalSeconds / 3600;
     UnsignedInt mins = (totalSeconds % 3600) / 60;
     UnsignedInt secs = totalSeconds % 60;
-    // END @feature fnc12 04/12/2026 A replay that starts from a save recorded the frames after it.
+    // A replay that starts from a save recorded the frames after it.
     const UnsignedInt recordedFrames =
         header.frameCount > header.startFrame ? header.frameCount - header.startFrame : 0;
     Real fps = totalSeconds > 0 ? recordedFrames / totalSeconds : 0;
@@ -305,8 +305,9 @@ void PopulateReplayFileListbox(GameWindow* listbox) {
             Color color;
             Color mapColor;
 
-            // END @feature fnc12 04/12/2026 A replay that starts from a save has its map in the save.
-            const Bool hasMap = mapData != nullptr || header.replayStart == ReplayStart::SaveGame;
+            // A replay that carries its map or starts from a save (the save holds the map) has it.
+            const ReplayMapAvailability replayMapAvailability;
+            const Bool hasMap = replayMapAvailability.hasMap(header, mapData);
 
             const Bool isCrcCompatible = RecorderClass::replayMatchesGameVersion(header);
 
@@ -570,8 +571,9 @@ void reallyLoadReplay() {
         return;
     }
 
-    // END @feature fnc12 04/12/2026 A replay that starts from a save has its map in the save.
-    if (mapData == nullptr && header.replayStart == ReplayStart::NewGame) {
+    // A replay that carries its map or starts from a save (the save holds the map) has it.
+    const ReplayMapAvailability replayMapAvailability;
+    if (!replayMapAvailability.hasMap(header, mapData)) {
         showReplayMapNotFound();
         return;
     }
@@ -593,11 +595,12 @@ static void loadReplay(UnicodeString filename) {
     ReplayGameInfo info;
     const MapMetaData* mapData;
 
+    const ReplayMapAvailability replayMapAvailability;
     if (!readReplayMapInfo(asciiFilename, header, info, mapData)) {
         // TheSuperHackers @bugfix Prompts a message box when the replay was deleted by the user while the Replay Menu was opened.
 
         handleReplayLoadFailure();
-    } else if (mapData == nullptr && header.replayStart == ReplayStart::NewGame) {
+    } else if (!replayMapAvailability.hasMap(header, mapData)) {
         // TheSuperHackers @bugfix Prompts a message box when the map used by the replay was not found.
 
         showReplayMapNotFound();
@@ -794,7 +797,7 @@ void copyReplay() {
     SHGetPathFromIDList(pidl, path);
     AsciiString newFilename;
     newFilename.set(path);
-    // GeneralsX @bugfix copilot 12/03/2026 Use POSIX separator on non-Windows to avoid creating literal backslash filenames.
+    // Use POSIX separator on non-Windows to avoid creating literal backslash filenames.
 #ifdef _WIN32
     newFilename.concat("\\");
 #else

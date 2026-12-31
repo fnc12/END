@@ -1137,6 +1137,20 @@ const MapMetaData* MapCache::findMap(AsciiString mapName) {
     return &(it->second);
 }
 
+const MapMetaData* MapCache::addMapFile(const AsciiString& fileName) {
+    FileInfo fileInfo;
+    if (!TheFileSystem->getFileInfo(fileName, &fileInfo)) {
+        return nullptr;
+    }
+    AsciiString lowerFileName = fileName;
+    lowerFileName.toLower();
+    const char* fileNameStart = getLastPathSeparator(fileName.str());
+    const AsciiString mapFolder =
+        fileNameStart != nullptr ? AsciiString(fileName.str(), Int(fileNameStart - fileName.str())) : AsciiString();
+    this->addMap(mapFolder, fileName, lowerFileName, fileInfo, FALSE);
+    return this->findMap(fileName);
+}
+
 // The map's END identity: the digest of its END map content
 // (an EA map converted with its side files), unless it was checked since the last updateCache or none of its files
 // changed since it was computed (MapIdentitySources: their size and time).
