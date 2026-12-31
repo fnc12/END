@@ -16,39 +16,31 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// Shell (GameClient/Shell.h): it parses -shellClicks once, when it is made, not in init, which runs again on every
-// resolution change (recreateWindowLayouts) while a step of those clicks is being performed.
+// ShellClicks (GameClient/ShellClicks.h): it parses -shellClicks once, when the Shell makes it, not in Shell::init,
+// which runs again on every resolution change (recreateWindowLayouts) while a step of those clicks is being performed.
 #include "Precompiled/PreRTS.h"  // first in every engine .cpp: the platform types the engine headers need
 
 #include <catch2/catch_test_macros.hpp>
 
-#include "GlobalDataOwner.h"
 #include "StandardErrorCapture.h"
 
-#include "Common/GlobalData.h"
-#include "GameClient/Shell.h"
+#include "GameClient/ShellClicks.h"
 
-TEST_CASE("Shell", "[constructor]") {
-    GlobalDataOwner globalDataOwner;
-    GlobalData& globalData = globalDataOwner.globalData();
+TEST_CASE("ShellClicks", "[constructor]") {
     StandardErrorCapture standardErrorCapture;
 
     SECTION("no -shellClicks: nothing printed") {
-        Shell shell;
+        ShellClicks shellClicks("");
 
         CHECK(standardErrorCapture.text().empty());
     }
     SECTION("well-formed -shellClicks: no error") {
-        globalData.m_commandLineData.shellClicks = "ButtonSinglePlayer,1;@quit,2";
-
-        Shell shell;
+        ShellClicks shellClicks("ButtonSinglePlayer,1;@quit,2");
 
         CHECK(standardErrorCapture.text().empty());
     }
-    SECTION("malformed -shellClicks: the error once, when the shell is made") {
-        globalData.m_commandLineData.shellClicks = "ButtonSinglePlayer,soon";
-
-        Shell shell;
+    SECTION("malformed -shellClicks: the error once") {
+        ShellClicks shellClicks("ButtonSinglePlayer,soon");
 
         CHECK(standardErrorCapture.text() ==
               "SHELL_CLICK error: -shellClicks 'ButtonSinglePlayer,soon' is not \"<window>,<seconds>;...\"\n");
