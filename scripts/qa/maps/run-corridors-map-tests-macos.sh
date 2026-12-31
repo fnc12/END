@@ -98,7 +98,7 @@
 #  14. The hospital and the shop are no targets (the owner's playtest of 30.12.2026: enemies shot at the hospital for
 #      ever; map.ini's KindOf UNATTACKABLE; unattackable copy: corridors/unattackable-probe.etg and the run's tanks,
 #      the human on team 2): two enemy tanks next to start 1's hospital and shop, ordered at 1 s to attack the
-#      hospital (a right click's attack) and to attack-move past the shop, and left to find targets of their own, fire
+#      hospital (a right click's attack) and to attack-move to the shop, and left to find targets of their own, fire
 #      no shot; a click attack (-testMapAttack) of an enemy and a Ctrl click attack of their owner's own tank on either
 #      is not possible. The control copy (the same with unattackable-control.ini: the hospital's and the shop's KindOf
 #      without UNATTACKABLE, as before) shows the same tanks firing and the same attacks possible.
@@ -150,7 +150,7 @@ CLIMB_SOUTH_GOAL="ClimbSouthGoal=2192,581"
 # The unattackable and the attackable copies' tanks (unattackable-probe.etg): two of start 2's player next to start 1's
 # hospital (150,1020) and shop (250,1220), within a tank's range of them and out of every tower's and the Command
 # Center's, and one of start 1's player, the hospital's and the shop's owner, away from them.
-UNATTACKABLE_OBJECTS="AmericaTankCrusader,150,1120,2,EnemyAtHospital;AmericaTankCrusader,330,1300,2,EnemyAtShop"
+UNATTACKABLE_OBJECTS="AmericaTankCrusader,150,1120,2,EnemyAtHospital;AmericaTankCrusader,230,1330,2,EnemyAtShop"
 UNATTACKABLE_OBJECTS+=";AmericaTankCrusader,150,450,1,OwnTank"
 # The damage copy without its bonus: the same dozer for the same Burton (bonus 0), to compare with.
 sed -E 's/object\.set_damage_bonus\(Hero, 50\)/object.set_damage_bonus(Hero, 0)/' "${HERE}/damage-probe.etg" > "${WORK}/plain-probe.etg"
