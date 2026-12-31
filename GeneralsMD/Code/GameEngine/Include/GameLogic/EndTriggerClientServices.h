@@ -25,9 +25,9 @@
 #include <string>
 #include <string_view>
 
-// What the END triggers' sounds, music and camera need of the game on this computer (EndTriggerClientEffects): the
-// local player, the audio manager, the script engine's music, the terrain and the tactical view
-// (EndTriggerClientServicesImpl), so they are tested without any of them (EndTriggerClientServicesMock). None of it is
+// What the END triggers' sounds, music, camera and selection need of the game on this computer
+// (EndTriggerClientEffects): the local player, the audio manager, the script engine's music, the terrain, the tactical
+// view and the selection of the interface (EndTriggerClientServicesImpl), so they are tested without any of them (EndTriggerClientServicesMock). None of it is
 // game logic: what one computer hears and sees.
 class EndTriggerClientServices {
   public:
@@ -66,6 +66,11 @@ class EndTriggerClientServices {
     // milliseconds of real time.
     virtual void
     moveCamera(const Coord3D& destination, Int milliseconds, Real easeInMilliseconds, Real easeOutMilliseconds) = 0;
+
+    // Selects the object (its ObjectID) for this computer's player alone, as his click on it does: the interface's
+    // selection (InGameUI) and his selection message (MSG_CREATE_SELECTED_GROUP_NO_SOUND), so his orders go to it.
+    // False, and nothing changed, when there is no such object or it cannot be selected.
+    virtual bool selectObject(std::int32_t objectValue) = 0;
 
     // A line of a test game's output (TEST_MAP ...): on stderr in a -testMap game, nothing in another game.
     virtual void printTestLine(std::string_view line) = 0;

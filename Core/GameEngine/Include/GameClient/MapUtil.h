@@ -32,13 +32,20 @@
 #include "Common/AsciiString.h"
 #include "Common/UnicodeString.h"
 
+#include "Common/MapFileStamp.h"
+#include "Common/MapFileStampsImpl.h"
+#include "Common/MapIdentityCheck.h"
+#include "Common/MapIdentitySources.h"
+#include "Common/MapIdentityText.h"
 #include "Common/STLTypedefs.h"
 #include "GameClient/MapCatalogRejection.h"
 #include "GameClient/MapListTab.h"
 #include "end_map/map_rule_row.h"
 #include "end_map/map_slot_row.h"
 
+#include <cstddef>
 #include <map>
+#include <memory>
 #include <optional>
 #include <vector>
 
@@ -47,6 +54,7 @@ class AsciiString;
 struct Coord3D;
 struct FileInfo;
 class Image;
+class MapIdentityStore;
 class DataChunkInput;
 struct DataChunkInfo;
 // This matches the windows timestamp.
@@ -87,11 +95,14 @@ class MapMetaData {
     // (docs/WORKDIR/planning/END-TRIGGERS-DESIGN.md 7.3, 7.5): the CRC and length of the canonical
     // content of its END map content, for an EA map of the content converted from the .map and its side
     // files, so a changed map.ini is another map. MapCache::findMap computes it when it is asked for
-    // (it is not in MapCache.ini, whose format stays as it is) and MapCache::updateCache forgets it, so
-    // it always covers the files as they are now. What the lobby (MC=, MS=) and replay headers carry.
+    // (it is not in MapCache.ini, whose format stays as it is). What the lobby (MC=, MS=) and replay headers carry.
     UnsignedInt m_filesize;
     UnsignedInt m_CRC;
-    Bool hasEndIdentity = FALSE;
+    // Whether the identity was checked against the map's files since the last MapCache::updateCache, and the stamps
+    // (size and time) of the files it was computed from. The identity is computed again only when the files' stamps
+    // differ from these: reading, converting and digesting every map at each update took 2.3 s each time the replay
+    // list opened (card 1195, MapIdentityCheck).
+    MapIdentityCheck::State endIdentity;
 
     // The identity the engine always had: the size and CRC of the
     // map file itself (MapCache.ini's fileSize and fileCRC). For an EA map it finds the map of a replay
@@ -132,8 +143,16 @@ class MapCache : public std::map<AsciiString, MapMetaData> {
     using MapNameSet = std::set<AsciiString>;
 
   public:
-    MapCache() :
-        m_doCreateStandardMapCacheINI(TRUE), m_doLoadStandardMapCacheINI(TRUE), m_doLoadUserMapCacheINI(TRUE) {}
+    // How many END identities this cache computed and took from the ones kept between runs (MapIdentityCheck): what
+    // -listMapsIdentitySearch prints (Common/MapListReport.h).
+    struct EndIdentityCounts {
+        std::size_t computed = 0;
+        std::size_t stored = 0;
+    };
+
+    MapCache();
+    // Keeps the END identities computed since they were last kept (MapIdentityStore).
+    ~MapCache();
 
     void updateCache();
 
@@ -148,6 +167,8 @@ class MapCache : public std::map<AsciiString, MapMetaData> {
     // replays carry it), then any map with that END identity. A map whose CRC matches is taken when
     // none matches both. Nothing when none matches.
     const MapMetaData* findMapByIdentity(UnsignedInt crc, UnsignedInt size);
+
+    const EndIdentityCounts& getEndIdentityCounts() const;
 
     // Whether a map path names an END map file (.endmap).
     static Bool isEndMapPath(const AsciiString& mapPath);
@@ -206,6 +227,14 @@ class MapCache : public std::map<AsciiString, MapMetaData> {
     // m_displayName, title, description, author.
     void readMapTexts(MapMetaData& mapMetaData, const AsciiString& fname, const AsciiString& lowerFname) const;
     void computeEndIdentity(MapMetaData& mapMetaData);
+    // findMapByIdentity without keeping the identities it computed.
+    const MapMetaData* findMapByIdentityAmongMaps(UnsignedInt crc, UnsignedInt size);
+    // The identity kept from an earlier run for that map; nothing when none is (MapIdentityStore, loaded the first time).
+    const MapIdentityRecord* storedIdentity(const AsciiString& mapPath);
+    // Keeps the identity just computed for the map (with storedIdentitiesChanged).
+    void rememberIdentity(const MapMetaData& mapMetaData);
+    // Writes the kept identities of the maps in the cache when any changed since they were last written.
+    void saveStoredIdentities();
     // The slot rules and map rules of an END map file (mapSlots, mapRules); an EA map has none.
     void readSlotRules(MapMetaData& mapMetaData, const AsciiString& fileName, const AsciiString& lowerFileName) const;
 
@@ -219,6 +248,16 @@ class MapCache : public std::map<AsciiString, MapMetaData> {
     // The maps of a newer END (newerEndMaps).
     std::map<AsciiString, MapMetaData> mapsOfNewerEnd;
     Bool writesCacheFiles = TRUE;
+    // The stamps of the files of a map's END identity (computeEndIdentity).
+    MapFileStampsImpl mapFileStamps;
+    MapIdentitySources mapIdentitySources{this->mapFileStamps};
+    MapIdentityCheck mapIdentityCheck{this->mapIdentitySources};
+    EndIdentityCounts endIdentityCounts;
+    // The END identities between runs of the game (storedIdentity): made, and the file read, the first time one is
+    // asked for.
+    std::unique_ptr<MapIdentityStore> mapIdentityStore;
+    MapIdentityText::Records storedIdentities;
+    bool storedIdentitiesChanged = false;
 };
 
 extern MapCache* TheMapCache;

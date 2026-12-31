@@ -16,18 +16,20 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// END @feature fnc12 15/12/2026 The map lists of the map dialogs (GameClient/MapCatalog.h).
+// The map lists of the map dialogs (GameClient/MapCatalog.h).
 
 #include "PreRTS.h"  // This must go first in EVERY cpp file in the GameEngine
 
 #include "GameClient/MapCatalog.h"
 
 #include "Common/STLTypedefs.h"
+#include "GameClient/EditorTestMapPath.h"
 #include "GameClient/MapListTabs.h"
 #include "GameClient/MapUtil.h"
 #include "GameNetwork/NetworkDefs.h"
 
 #include <map>
+#include <string_view>
 
 namespace {
     AsciiString utf8(const UnicodeString& text) {
@@ -51,10 +53,16 @@ void MapCatalog::collect(std::optional<MapListTab> tab,
                          std::vector<MapCatalogEntry>* entries,
                          std::vector<MapCatalogRejection>* rejections) const {
     const MapListTabs mapListTabs;
+    const EditorTestMapPath editorTestMapPath;
     const AsciiString folder = directory(useSystemMaps);
     const auto isInList = [&](const AsciiString& fileName, const MapMetaData& metaData) {
         const Bool inTab = !tab || mapListTabs.tabOf(metaData.m_isOfficial, MapCache::isEndMapPath(fileName)) == *tab;
         return inTab && fileName.startsWithNoCase(folder.str()) && metaData.m_isMultiplayer == isMultiplayer;
+    };
+    // The END Editor's Play test copy holds the edited map under that map's name (an official map's too): it is the
+    // game the editor starts, not one of the player's maps, so no list shows it.
+    const auto isEditorTestCopy = [&editorTestMapPath](const AsciiString& fileName) {
+        return editorTestMapPath.isTestCopy(std::string_view(fileName.str(), fileName.getLength()));
     };
     const auto reject = [rejections](const AsciiString& fileName, const AsciiString& reason) {
         if (rejections != nullptr) {
@@ -63,6 +71,10 @@ void MapCatalog::collect(std::optional<MapListTab> tab,
     };
 
     for (const auto& [fileName, metaData]: mapCache) {
+        if (isInList(fileName, metaData) && isEditorTestCopy(fileName)) {
+            reject(fileName, "the END Editor's Play test copy, not one of the maps");
+            continue;
+        }
         if (isInList(fileName, metaData) && (metaData.m_numPlayers < 1 || metaData.m_numPlayers > MAX_SLOTS)) {
             AsciiString reason;
             reason.format("%d start positions: a map list shows maps with 1 to %d", metaData.m_numPlayers, MAX_SLOTS);
@@ -76,7 +88,8 @@ void MapCatalog::collect(std::optional<MapListTab> tab,
         for (const MapCache::value_type& item: mapCache) {
             const AsciiString& fileName = item.first;
             const MapMetaData& metaData = item.second;
-            if (metaData.m_numPlayers != numberOfPlayers || !isInList(fileName, metaData)) {
+            if (metaData.m_numPlayers != numberOfPlayers || !isInList(fileName, metaData) ||
+                isEditorTestCopy(fileName)) {
                 continue;
             }
             if (metaData.m_displayName.isEmpty()) {
@@ -108,7 +121,7 @@ void MapCatalog::collect(std::optional<MapListTab> tab,
         }
     }
 
-    // END @feature fnc12 17/12/2026 The maps of a newer END after the others, by name: shown, not playable
+    // The maps of a newer END after the others, by name: shown, not playable
     // (MapMetaData::needsNewerEnd). Their players are unknown, so only the multiplayer lists show them.
     if (entries != nullptr && isMultiplayer) {
         using NewerMapsByName = std::map<UnicodeString, const MapCatalogEntry, rts::less_than_nocase<UnicodeString>>;
@@ -116,7 +129,7 @@ void MapCatalog::collect(std::optional<MapListTab> tab,
         for (const auto& [fileName, metaData]: mapCache.newerEndMaps()) {
             const Bool inTab =
                 !tab || mapListTabs.tabOf(metaData.m_isOfficial, MapCache::isEndMapPath(fileName)) == *tab;
-            if (inTab && fileName.startsWithNoCase(folder.str())) {
+            if (inTab && fileName.startsWithNoCase(folder.str()) && !isEditorTestCopy(fileName)) {
                 newerMapsByName.try_emplace(metaData.m_displayName, MapCatalogEntry{fileName, &metaData});
             }
         }

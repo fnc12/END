@@ -37,6 +37,7 @@
 #include "Common/MapListReport.h"
 #include "Common/LanTest.h"
 #include "Common/TestMap.h"
+#include "GameClient/Display.h"
 
 /**
  * This is the entry point for the game system.
@@ -71,8 +72,9 @@ Int GameMain() {
         exitCode = TheLanTest.runHeadless();
     }
     // -headless -lanNamesCheck: long names through the game options (Common/LanNamesCheck.h).
-    else if (TheGlobalData->m_headless && TheLanNamesCheck.requested) {
-        exitCode = TheLanNamesCheck.run();
+    else if (TheGlobalData->m_headless && TheGlobalData->m_commandLineData.lanNamesCheck) {
+        LanNamesCheck lanNamesCheck;
+        exitCode = lanNamesCheck.run();
     }
     // -headless -campaignTest: a campaign's missions in one process (Common/CampaignTest.h).
     else if (TheGlobalData->m_headless && TheCampaignTest.isRequested()) {
@@ -81,9 +83,13 @@ Int GameMain() {
                TheGlobalData->m_headless && testMap != nullptr && testMap->isRequested()) {
         exitCode = testMap->runHeadless();
     } else {
-        // Style: a comment that says what runs.
         // The game itself, until the player quits.
         TheGameEngine->execute();
+        // The old TV's switch-off over the last frame before the window closes, whatever way the player quit:
+        // the main menu's Exit, the quit menu, Alt+F4, the window's close button, Cmd+Q (Display::playCrtPowerOff).
+        if (Display* display = TheDisplay) {
+            display->playCrtPowerOff();
+        }
     }
 
     // The frame hitch log's summary of the run (Common/FrameHitchLog.h).

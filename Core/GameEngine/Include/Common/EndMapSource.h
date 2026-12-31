@@ -18,6 +18,7 @@
 
 #pragma once
 
+#include "Common/EaMapSideFilePaths.h"
 #include "end_map/map_content.h"
 
 #include <optional>
@@ -25,14 +26,14 @@
 #include <string_view>
 #include <variant>
 
-// END @feature fnc12 01/12/2026 A map as END map content (docs/WORKDIR/planning/END-TRIGGERS-DESIGN.md
+// A map as END map content (docs/WORKDIR/planning/END-TRIGGERS-DESIGN.md
 // 7.4, 7.6), read through TheFileSystem so loose files and .big archives work alike:
 // - a file that starts with the SQLite header is an END map file: EndMapReader reads it (read-only,
 //   from memory, hardened), whatever its extension;
 // - any other file is an EA .map: end_map::EaMapConverter makes the content from it and the side
 //   files of its folder, found exactly where GameLogic::loadMapINI and the map transfer looked for
 //   them (map.ini, solo.ini, map.str, AssetUsage.txt, readme.txt, the <name>.tga preview);
-//   END @feature fnc12 01/12/2026 through the converter cache (EndMapCache, 7.14).
+//   through the converter cache (EndMapCache, 7.14).
 // Every file is read as bytes (binary), so the content and its identity are the same on every
 // platform.
 class EndMapSource {
@@ -55,4 +56,7 @@ class EndMapSource {
     // path: everything before the last path separator ("" when there is none); nothing for a path
     // shorter than four characters (loadMapINI loaded no side files then).
     std::optional<std::string> sideFileFolder(std::string_view sourceMapPath) const;
+
+    // The paths of an EA map's side files in that folder (EaMapSideFilePaths); nothing when there is no folder.
+    std::optional<EaMapSideFilePaths> sideFilePaths(std::string_view sourceMapPath) const;
 };

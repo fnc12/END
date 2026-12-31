@@ -124,7 +124,7 @@ EndTriggerFunctions::EndTriggerFunctions(EndTriggerOrders& endTriggerOrders,
     const std::span<const etg::FunctionEntry> functionEntries = functionTable.functions();
     this->implementations.assign(functionEntries.size(), nullptr);
     this->linkImplementations.assign(functionEntries.size(), nullptr);
-    const std::array<std::pair<std::string_view, Implementation>, 42> namedImplementations{{
+    const std::array<std::pair<std::string_view, Implementation>, 43> namedImplementations{{
         {"area.contains", &EndTriggerFunctions::areaContains},
         {"object.is_structure", &EndTriggerFunctions::objectIsStructure},
         {"object.is_kind_of", &EndTriggerFunctions::objectIsKindOf},
@@ -167,6 +167,7 @@ EndTriggerFunctions::EndTriggerFunctions(EndTriggerOrders& endTriggerOrders,
         {"object.item_charges", &EndTriggerFunctions::objectItemCharges},
         {"player.take_inventory", &EndTriggerFunctions::takePlayerInventory},
         {"player.give_inventory", &EndTriggerFunctions::givePlayerInventory},
+        {"object.select", &EndTriggerFunctions::selectObject},
     }};
     const std::array<std::pair<std::string_view, LinkImplementation>, 11> namedLinkImplementations{{
         {"area", &EndTriggerFunctions::linkArea},
@@ -1067,6 +1068,15 @@ std::int32_t EndTriggerFunctions::restoreMusic(const etg::Program&, std::span<co
 
 std::int32_t EndTriggerFunctions::moveCamera(const etg::Program&, std::span<const std::int32_t> arguments) {
     this->endTriggerClientEffects.moveCamera(arguments[0], arguments[1], arguments[2], arguments[3], arguments[4]);
+    return 0;
+}
+
+std::int32_t EndTriggerFunctions::selectObject(const etg::Program& program, std::span<const std::int32_t> arguments) {
+    if (this->objectOf(arguments[0]) == nullptr) {
+        this->endTriggerClientEffects.selectObject(0, -1);
+        return 0;
+    }
+    this->endTriggerClientEffects.selectObject(arguments[0], this->objectControllingPlayer(program, arguments));
     return 0;
 }
 

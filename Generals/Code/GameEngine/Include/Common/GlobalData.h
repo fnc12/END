@@ -36,7 +36,9 @@
 #include "Common/ResolutionSource.h"
 #include "Common/SubsystemInterface.h"
 #include "Common/TestMapSettings.h"
+#include <string>
 #include "GameClient/Color.h"
+#include "GameClient/CrtPowerOffOptions.h"
 #include "Common/STLTypedefs.h"
 #include "Common/Money.h"
 
@@ -71,6 +73,13 @@ class CommandLineData {
   public:
     // -testMap and its options (Common/TestMap.h); the engine's TestMap is made from them.
     TestMapSettings testMapSettings;
+    // -lanNamesCheck (Common/LanNamesCheck.h): GameMain runs the check instead of the game when headless.
+    bool lanNamesCheck = false;
+    // -listMapsIdentitySearch (Common/MapListReport.h): -listMaps, then the replay list's search of a map by its identity
+    // twice, with the END identities it computed.
+    bool listMapsIdentitySearch = false;
+    // -shellClicks (GameClient/ShellClicks.h): the steps the shell's ShellClicks performs.
+    std::string shellClicks;
 };
 
 //-------------------------------------------------------------------------------------------------
@@ -582,7 +591,7 @@ class GlobalData : public SubsystemInterface {
     // network timing values.
     UnsignedInt m_networkFPSHistoryLength;  ///< The number of fps history entries
     UnsignedInt m_networkLatencyHistoryLength;  ///< The number of ping history entries.
-    UnsignedInt m_networkRunAheadMetricsTime;  ///< The number of miliseconds between run ahead metrics things
+    UnsignedInt m_networkRunAheadMetricsTime;  ///< The number of milliseconds between run ahead metrics things
     UnsignedInt m_networkCushionHistoryLength;  ///< The number of cushion values to keep.
     UnsignedInt
         m_networkRunAheadSlack;  ///< The amount of slack in the run ahead value.  This is the percentage of the calculated run ahead that is added.
@@ -671,6 +680,9 @@ class GlobalData : public SubsystemInterface {
     AsciiString m_assetPath;
     // Force loose files on disk to override mod archives (#397)
     Bool m_looseFilesWin;
+
+    // The old TV's switch-off when the game closes (GameClient/CrtPowerOffOptions.h).
+    CrtPowerOffOptions crtPowerOffOptions;
 
     // the trailing '\' is included!
     AsciiString getPath_UserData() const;

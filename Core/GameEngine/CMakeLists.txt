@@ -99,13 +99,23 @@ set(GAMEENGINE_SRC
     Include/Common/CachedFileInputStream.h
     Include/Common/EndMap.h
     Include/Common/MountedMapFiles.h
+    Include/Common/SaveGameReadFailureMessage.h
     Include/Common/SaveLoadFailureReason.h
+    Include/Common/EaMapSideFilePaths.h
     Include/Common/EndMapCache.h
     Include/Common/MapLinkInbox.h
     Include/Common/UpdateCheck.h
     Include/Common/MapLinkStartFlow.h
     Include/Common/ScratchPadMapFiles.h
     Include/Common/EndMapSource.h
+    Include/Common/MapFileStamp.h
+    Include/Common/MapFileStamps.h
+    Include/Common/MapFileStampsImpl.h
+    Include/Common/MapIdentityCheck.h
+    Include/Common/MapIdentityRecord.h
+    Include/Common/MapIdentitySources.h
+    Include/Common/MapIdentityStore.h
+    Include/Common/MapIdentityText.h
     Include/Common/MessageStream.h
     Include/Common/MiniLog.h
     Include/Common/MiscAudio.h
@@ -153,6 +163,7 @@ set(GAMEENGINE_SRC
     Include/Common/TestMapImpl.h
     Include/Common/TestMapFirstMap.h
     Include/Common/TestMapSettings.h
+    Include/Common/StartupCommandLineFlags.h
     Include/Common/TestMapCommandLineFlags.h
     Include/Common/EndMapReport.h
     Include/Common/TestMapAgentChannel.h
@@ -167,6 +178,7 @@ set(GAMEENGINE_SRC
     Include/Common/TestMapAttackOrders.h
     Include/Common/TestMapBuildOrders.h
     Include/Common/TestMapCameraOrders.h
+    Include/Common/TestMapCameraReport.h
     Include/Common/TestMapCanMakeName.h
     Include/Common/TestMapCellReport.h
     Include/Common/TestMapCrcTraceXfer.h
@@ -282,6 +294,10 @@ set(GAMEENGINE_SRC
     Include/GameClient/ControlBarResizer.h
     Include/GameClient/ControlBarScheme.h
     Include/GameClient/Credits.h
+    Include/GameClient/CrtPowerOffCurve.h
+    Include/GameClient/CrtPowerOffFrame.h
+    Include/GameClient/CrtPowerOffOptions.h
+    Include/GameClient/CrtPowerOffStar.h
     Include/GameClient/DebugDisplay.h
     Include/GameClient/Diplomacy.h
 #    Include/GameClient/DisconnectMenu.h
@@ -330,6 +346,7 @@ set(GAMEENGINE_SRC
     Include/GameClient/MenuButtonRemover.h
     Include/GameClient/MapLinkFailure.h
     Include/GameClient/MapLinkTexts.h
+    Include/GameClient/EditorTestMapPath.h
     Include/GameClient/MapCatalog.h
     Include/GameClient/MapCatalogEntry.h
     Include/GameClient/MapCatalogRejection.h
@@ -787,6 +804,7 @@ set(GAMEENGINE_SRC
     Include/GameNetwork/NetPacketStructs.h
     Include/GameNetwork/NetworkDefs.h
     Include/GameNetwork/GameStartSlotRules.h
+    Include/GameNetwork/GameStartMapSlotRows.h
     Include/GameNetwork/LobbySlotRules.h
     Include/GameNetwork/LobbySlots.h
     Include/GameNetwork/LobbySlotsImpl.h
@@ -906,6 +924,7 @@ set(GAMEENGINE_SRC
     Source/Common/LanTest.cpp
     Source/Common/LanTestCommandLineFlags.cpp
     Source/Common/TestMap.cpp
+    Source/Common/StartupCommandLineFlags.cpp
     Source/Common/TestMapCommandLineFlags.cpp
     Source/Common/TestMapFirstMap.cpp
     Source/Common/EndMapReport.cpp
@@ -918,6 +937,7 @@ set(GAMEENGINE_SRC
     Source/Common/TestMapAttackOrders.cpp
     Source/Common/TestMapBuildOrders.cpp
     Source/Common/TestMapCameraOrders.cpp
+    Source/Common/TestMapCameraReport.cpp
     Source/Common/TestMapCanMakeName.cpp
     Source/Common/TestMapCellReport.cpp
     Source/Common/TestMapCrcTraceXfer.cpp
@@ -949,12 +969,19 @@ set(GAMEENGINE_SRC
     Source/Common/HealthBarBand.cpp
     Source/Common/System/GameModelFiles.cpp
     Source/Common/EndMap.cpp
+    Source/Common/EaMapSideFilePaths.cpp
     Source/Common/EndMapCache.cpp
     Source/Common/MapLinkInbox.cpp
     Source/Common/UpdateCheck.cpp
     Source/Common/MapLinkStartFlow.cpp
     Source/Common/ScratchPadMapFiles.cpp
     Source/Common/EndMapSource.cpp
+    Source/Common/MapFileStampsImpl.cpp
+    Source/Common/MapIdentityCheck.cpp
+    Source/Common/MapIdentitySources.cpp
+    Source/Common/MapIdentityStore.cpp
+    Source/Common/MapIdentityText.cpp
+    Source/Common/SaveGameReadFailureMessage.cpp
     Source/Common/SaveLoadFailureReason.cpp
     Source/Common/RTS/AcademyStats.cpp
 #    Source/Common/RTS/ActionManager.cpp
@@ -1038,6 +1065,8 @@ set(GAMEENGINE_SRC
     Source/GameClient/ClientInstance.cpp
     Source/GameClient/Color.cpp
     Source/GameClient/Credits.cpp
+    Source/GameClient/CrtPowerOffCurve.cpp
+    Source/GameClient/CrtPowerOffStar.cpp
     Source/GameClient/Display.cpp
     Source/GameClient/DisplayString.cpp
     Source/GameClient/DisplayStringManager.cpp
@@ -1104,6 +1133,7 @@ set(GAMEENGINE_SRC
     Source/GameClient/GUI/MessageBoxKeys.cpp
     Source/GameClient/GUI/WindowButtons.cpp
     Source/GameClient/MapLinkTexts.cpp
+    Source/GameClient/EditorTestMapPath.cpp
     Source/GameClient/MapCatalog.cpp
     Source/GameClient/MapInfoText.cpp
     Source/GameClient/MapListTabs.cpp
@@ -1561,6 +1591,7 @@ set(GAMEENGINE_SRC
     Source/GameNetwork/Transport.cpp
     Source/GameNetwork/GameStartSlotRules.cpp
     Source/GameNetwork/LobbySlotRules.cpp
+    Source/GameNetwork/GameStartMapSlotRows.cpp
     Source/GameNetwork/LobbySlotsImpl.cpp
     Source/GameNetwork/LobbySlotStateCycle.cpp
     Source/GameNetwork/LobbyTooltips.cpp

@@ -25,6 +25,8 @@
 #include "PreRTS.h"  // This must go first in EVERY cpp file in the GameEngine
 
 #include "Common/Recorder.h"
+#include "Common/AutoReplayKeeper.h"
+#include "Common/ReplayFilesImpl.h"
 #include "Common/LogicFrameProfiler.h"
 #include "Common/file.h"
 #include "Common/FileSystem.h"
@@ -629,6 +631,8 @@ void RecorderClass::startRecording(GameDifficulty diff,
     SYSTEMTIME systemTime;
     GetLocalTime(&systemTime);
     m_file->write(&systemTime, sizeof(systemTime));
+    this->recordingStartTime = systemTime;
+    this->recordingMapPath = TheGlobalData->m_mapName;
 
     // write out version info
     UnicodeString versionString = TheVersion->getUnicodeVersion();
@@ -814,6 +818,9 @@ void RecorderClass::stopRecording() {
         if (m_archiveReplays) {
             archiveReplay(m_fileName);
         }
+        if (m_mode == RECORDERMODETYPE_RECORD) {
+            this->keepAutoReplay(m_fileName);
+        }
 
         // Upload replay to NGMP storage on game end
 #if defined(SAGE_USE_NGMP)
@@ -834,7 +841,7 @@ void RecorderClass::stopRecording() {
 /**
  * TheSuperHackers @feature Stubbjax 17/10/2025 Copy the replay file to the archive directory and rename it using the current timestamp.
  */
-void RecorderClass::archiveReplay(AsciiString fileName) {
+void RecorderClass::archiveReplay(const AsciiString& fileName) {
     SYSTEMTIME st;
     GetLocalTime(&st);
 
@@ -858,6 +865,22 @@ void RecorderClass::archiveReplay(AsciiString fileName) {
 
     if (!CopyFile(sourcePath.str(), destPath.str(), FALSE)) {
         DEBUG_LOG(("RecorderClass::archiveReplay: Failed to copy %s to %s", sourcePath.str(), destPath.str()));
+    }
+}
+
+// "Last Replay" (m_fileName) stays as EA has it, the newest match; its copy is one of the auto replays of the last
+// AutoReplayKeeper::keptReplayCount matches, so a new match no longer loses the one before.
+void RecorderClass::keepAutoReplay(const AsciiString& fileName) {
+    const AsciiString replayDirectory = getReplayDir();
+    const AsciiString replayExtension = getReplayExtention();
+    ReplayFilesImpl replayFilesImpl(replayDirectory.str(), replayExtension.str());
+    AutoReplayKeeper autoReplayKeeper(replayFilesImpl, replayExtension.str());
+    const std::string autoReplayFileName =
+        autoReplayKeeper.keepReplay(std::string_view(fileName.str(), fileName.getLength()),
+                                    this->recordingStartTime,
+                                    std::string_view(this->recordingMapPath.str(), this->recordingMapPath.getLength()));
+    if (autoReplayFileName.empty()) {
+        DEBUG_LOG(("RecorderClass::keepAutoReplay: Failed to keep a copy of %s", fileName.str()));
     }
 }
 

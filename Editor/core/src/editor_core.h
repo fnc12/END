@@ -13,6 +13,7 @@
 #include "map_layer.h"
 #include "map_side_files.h"
 #include "map_scene.h"
+#include "end_map/editor_test_map.h"
 #include "end_model/model_loader.h"
 #include "new_map/game_data_defaults.h"
 #include "play/play_log_reader.h"
@@ -57,8 +58,8 @@ namespace end_editor {
         }
 
         // The map name of the test copy map.play writes into the user Maps folder (the user's own
-        // map file is not touched by Play).
-        static constexpr const char* testMapName = "__EditorTest";
+        // map file is not touched by Play); the game's map dialogs leave it out by the same name.
+        static constexpr std::string_view testMapName = end_map::EditorTestMap::name;
 
         // Parses the command (commands::parse) and checks it against the state: returns "" when it
         // is accepted (done now or queued as a job), "error:<code>" otherwise.

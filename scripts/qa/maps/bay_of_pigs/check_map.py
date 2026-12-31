@@ -6,10 +6,12 @@
                                                 plateaus' buildings)
     check_map.py scripts <kind> <out>           a test copy's scripts (add_map_scripts.py's form; kinds: sail,
                                                 sail-direct, capture, ally-capture, coast-sail, ship-hunt,
-                                                shore-attack), and its own
+                                                shore-attack, unmanned-ship, land-click, fleet-waves), and its own
                                                 waypoints in <out>.waypoints.json if it has any
     check_map.py coast-points <out file>        the -testMapCells points of every cell within 45 of a coast
-    check_map.py <load|coast|sail|sail-direct|capture|ally-capture|coast-sail|ship-hunt|shore-attack|six> <log>  the checks of
+    check_map.py <load|coast|sail|sail-direct|capture|ally-capture|coast-sail|ship-hunt|shore-attack|unmanned-ship|
+                 land-click|fleet-waves|six>
+                                                <log>  the checks of
                                                 that run: PASS / FAIL lines, exit code the failures
 
 The cell checks read the pathfinder's cells the map loaded with (TEST_MAP cell: Pathfinder::classifyMapCell, the
@@ -67,6 +69,33 @@ SHORE_STILL_FRAMES = 300  # standing this long (10 s) with the goal far is being
 ALLY_GUARDS = (2900, 2500)  # the ally's Red Guards: on the city's land, ShipyardCity2 430 away, the next shipyard 767
 ALLY_ORDER_SECONDS = 104.0  # the Red Guards' capture ordered on the neutral ShipyardCity2 (charged at about 97 s), 430 away
 ALLY_CAPTURE_SECONDS = 98.0  # the Lotus's capture, done about 13 s later, while they walk (they need about 17 s)
+# The owner's playtest of 30/12/2026 (his save 00000053.sav): a gunboat whose crew Jarmen Kell had shot (unmanned, the
+# neutral player's) off the shore at 1717,2661; the computer's team "Alert Capture Neutrals" sent its Toxin Rebel to take
+# it over, he walked to the shore at 1760,2680 and ran on the spot there for good.
+UNMANNED_GUNBOAT = (1717, 2661)
+UNMANNED_WALKERS = (1698, 2324)  # on the rebel's way there, 360 inland of the gunboat
+UNMANNED_HUMVEE = (1720, 2100)  # an unmanned Humvee on land: a soldier still takes it over
+UNMANNED_LAND_BOARDER = (1650, 2100)
+UNMANNED_STILL_FRAMES = 150  # running on the spot (MOVING, within 3 of one place) this long (5 s) is being stuck
+# The boat audit after that playtest: a player's ships ordered to a point on land inland of the bay between bases 1 and 2
+# (a right click on the shore) sailed to the bay's end and the battleship stopped with its centre on the beach.
+LAND_CLICK = (4600, 4600)
+LAND_CLICK_SHIPS = (("LandClickBattleship", "EndShipBattleship", (4999, 5474)),
+                    ("LandClickGunboat", "EndShipGunboat", (5150, 5300)))
+LAND_CLICK_STILL_FRAMES = 300  # stopped: no move over 3 in the last 10 s
+# The owner's playtest of 30/12/2026: the computer's battleship hunted once, right after it was built, and then stood at
+# its shipyard for 10 minutes. The computer player1 at start 4 gets that base's shipyard at the start; the local
+# player's only own object is an indestructible Power Plant on the plateau top south-west of the middle (out of every
+# ship's reach: the computer cannot win, its ships have nothing to hunt but what comes on the sea); unarmed transports
+# of his come on the open sea one after another, each far from the last and out of sight of the computer's idle ships
+# (name, position, second it comes; the last two after the computer's ships are all built and idle). Its ships must go
+# after each, as its tanks go on each attack wave of the stock skirmish scripts.
+FLEET_SHIPYARD = "ShipyardBase4"
+FLEET_KEEPER = (2300, 2300)  # the plateau top 600 from the nearest coast
+FLEET_PREYS = (("FleetPrey1", (5336, 2030), 5), ("FleetPrey2", (4673, 1327), 450), ("FleetPrey3", (5366, 3525), 660))
+FLEET_PREY = "EndShipTransport"
+FLEET_PREY_NEAR = 150  # a transport this near a prey's spot is that prey (they stand still)
+FLEET_SHIP_NEAR = 700  # a computer ship this near a prey when it is gone sank it (the battleship's reach is 525)
 
 failures = 0
 
@@ -461,6 +490,102 @@ def check_shore_attack(log):
                                                                              stuck or "none"))
 
 
+def running_on_the_spot(track):
+    """The first stretch of UNMANNED_STILL_FRAMES or more a tracked unit's model showed MOVING within 3 of one place, as
+    text (or None)."""
+    first = None
+    for sample in track:
+        moving = "MOVING" in sample.get("model_conditions", "").split("+") and sample.get("contained") == "no"
+        if moving and first is not None and math.hypot(sample["x"] - first["x"], sample["y"] - first["y"]) < 3:
+            if sample["frame"] - first["frame"] >= UNMANNED_STILL_FRAMES:
+                return "frames %d-%d at %.0f,%.0f" % (first["frame"], sample["frame"], first["x"], first["y"])
+            continue
+        first = sample if moving else None
+    return None
+
+
+def check_unmanned_ship(log):
+    """No soldier sent to take over the unmanned gunboat afloat runs on the spot on the shore; a soldier still takes over
+    an unmanned Humvee on land."""
+    tracks = read_tracks(log)
+    boat = [t for t in tracks if t["template"] == "EndShipGunboat" and
+            math.hypot(t["x"] - UNMANNED_GUNBOAT[0], t["y"] - UNMANNED_GUNBOAT[1]) < 30]
+    report(bool(boat) and all(t["player_name"] == "" for t in boat),
+           "the gunboat off the shore is unmanned (the neutral player's) all the run (%d samples)" % len(boat))
+    soldiers = sorted({t["id"] for t in tracks if t["template"] == "GLAInfantryRebel" and t["frame"] <= 30 and
+                       math.hypot(t["x"] - UNMANNED_WALKERS[0], t["y"] - UNMANNED_WALKERS[1]) < 60}, key=int)
+    report(len(soldiers) == 3, "the three rebels sent to the gunboat are tracked (%d)" % len(soldiers))
+    for soldier_id in soldiers:
+        track = sorted((t for t in tracks if t["id"] == soldier_id), key=lambda t: t["frame"])
+        stuck = running_on_the_spot(track)
+        report(not stuck, "the rebel %s never ran on the spot %d s (the shore nearest the gunboat is 1760,2680): %s" % (
+            soldier_id, UNMANNED_STILL_FRAMES // 30, stuck or "none"))
+    humvee = sorted((t for t in tracks if t["template"] == "AmericaVehicleHumvee" and
+                     math.hypot(t["x"] - UNMANNED_HUMVEE[0], t["y"] - UNMANNED_HUMVEE[1]) < 200),
+                    key=lambda t: t["frame"])
+    unmanned = [t for t in humvee if 600 < t["frame"] <= 900]
+    report(bool(unmanned) and unmanned[0]["player_name"] == "" and humvee[-1]["player_name"] == "player0",
+           "the rebel on land took over the Humvee made unmanned at 20 s (its owner %s at 30 s, %s at the end)" % (
+               unmanned[0]["player_name"] if unmanned else None, humvee[-1]["player_name"] if humvee else None))
+
+
+def check_fleet_waves(log):
+    """The computer's ships sank each of the local player's transports that came on the sea, one after another: not
+    only the first, which they hunted when built."""
+    tracks = read_tracks(log)
+    if not tracks:
+        report(False, "the objects are tracked")
+        return
+    last_frame = max(t["frame"] for t in tracks)
+    fleet = [t for t in tracks if t["player_name"] == "player1" and t["template"] in ("EndShipGunboat", "EndShipBattleship")]
+    report(bool(fleet), "the computer built ships (%d of them)" % len({t["id"] for t in fleet}))
+    sunk = 0
+    for name, (x, y), second in FLEET_PREYS:
+        ids = {t["id"] for t in tracks if t["template"] == FLEET_PREY and t["player_name"] != "player1" and
+               math.hypot(t["x"] - x, t["y"] - y) <= FLEET_PREY_NEAR}
+        prey = sorted((t for t in tracks if t["id"] in ids), key=lambda t: t["frame"])
+        if not prey:
+            report(False, "%s came at %d s on the sea at %d,%d (tracked)" % (name, second, x, y))
+            continue
+        gone = prey[-1]["frame"]
+        if gone >= last_frame:
+            report(False, "%s (came at %d s at %d,%d) was sunk by the computer's ships: still afloat at the end "
+                   "(frame %d)" % (name, second, x, y, last_frame))
+            continue
+        near = [t for t in fleet if abs(t["frame"] - gone) <= 30 and math.hypot(t["x"] - x, t["y"] - y) <= FLEET_SHIP_NEAR]
+        report(bool(near), "%s (came at %d s at %d,%d) was sunk by the computer's ships: gone at frame %d (%.0f s), "
+               "computer ships near it then: %s" % (name, second, x, y, gone, gone / 30.0,
+                                                    sorted({"%s %s" % (t["template"], t["id"]) for t in near}) or "none"))
+        sunk += bool(near)
+    report(sunk == len(FLEET_PREYS), "the computer's ships attacked %d times, one per transport that came (%d of %d sunk)" %
+           (sunk, sunk, len(FLEET_PREYS)))
+
+
+def check_land_click(log):
+    """Each ship ordered to the point on land stopped on the water off the shore, its centre COAST_CLEARANCE or more
+    from dry ground, nearer the point than it started."""
+    tracks = read_tracks(log)
+    dry = DryGround()
+    for name, template, start in LAND_CLICK_SHIPS:
+        placed = [t for t in tracks if t["template"] == template and t["frame"] <= 30 and
+                  math.hypot(t["x"] - start[0], t["y"] - start[1]) < 20]
+        report(bool(placed), "%s is tracked" % name)
+        if not placed:
+            continue
+        track = sorted((t for t in tracks if t["id"] == placed[0]["id"]), key=lambda t: t["frame"])
+        last = track[-1]
+        recent = [t for t in track if t["frame"] >= last["frame"] - LAND_CLICK_STILL_FRAMES]
+        still = all(math.hypot(t["x"] - last["x"], t["y"] - last["y"]) < 3 for t in recent)
+        clearance = dry.distance(last["x"], last["y"])
+        report(still and last["over_water"] == "yes" and clearance >= COAST_CLEARANCE,
+               "%s stopped on the water %d or more from dry ground (at %.0f,%.0f: over water %s, %.0f from dry ground, "
+               "stopped %s)" % (name, COAST_CLEARANCE, last["x"], last["y"], last["over_water"], clearance, still))
+        report(math.hypot(last["x"] - LAND_CLICK[0], last["y"] - LAND_CLICK[1]) <
+               math.hypot(start[0] - LAND_CLICK[0], start[1] - LAND_CLICK[1]) - 200,
+               "%s sailed towards the point on land (%.0f from it at the end)" % (
+                   name, math.hypot(last["x"] - LAND_CLICK[0], last["y"] - LAND_CLICK[1])))
+
+
 def one_unit(tracks, template, start):
     """The track of player1's unit of this template that the test placed at start (the computer builds its own too)."""
     placed = [t for t in tracks if t["template"] == template and t["player_name"] == "player1" and
@@ -746,6 +871,90 @@ def scripts(kind):
                 {"type": "NAMED_USE_COMMANDBUTTON_ABILITY_ON_NAMED", "params": [
                     ["UNIT", "Lotus"], ["COMMANDBUTTON_ABILITY", "Command_ChinaInfantryBlackLotusCaptureHack"],
                     ["UNIT", "ShipyardCity2"]]}]}]
+    if kind == "unmanned-ship":
+        def spawn(unit, template, team, point):
+            return [{"type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION", "params": [
+                        ["UNIT", unit], ["OBJECT_TYPE", template], ["TEAM", team],
+                        ["COORD3D", [point[0], point[1], 0]], ["ANGLE", 0.0]]},
+                    {"type": "UNIT_AFFECT_OBJECT_PANEL_FLAGS", "params": [
+                        ["UNIT", unit], ["OBJECT_PANEL_FLAG", "Indestructible"], ["BOOLEAN", 1]]}]
+        wx, wy = UNMANNED_WALKERS
+        actions = (spawn("UnmannedGunboat", "EndShipGunboat", "teamplayer0", UNMANNED_GUNBOAT) +
+                   [{"type": "NAMED_SET_UNMANNED_STATUS", "params": [["UNIT", "UnmannedGunboat"]]}] +
+                   spawn("UnmannedHumvee", "AmericaVehicleHumvee", "teamplayer0", UNMANNED_HUMVEE) +
+                   spawn("Boarder", "GLAInfantryRebel", "teamplayer0", (wx, wy)) +
+                   spawn("LandBoarder", "GLAInfantryRebel", "teamplayer0", UNMANNED_LAND_BOARDER) +
+                   spawn("Capturer1", "GLAInfantryRebel", "teamPlyrCivilian", (wx + 30, wy)) +
+                   spawn("Capturer2", "GLAInfantryRebel", "teamPlyrCivilian", (wx - 30, wy)) +
+                   [{"type": "SET_MILLISECOND_TIMER", "params": [["COUNTER", "Order"], ["REAL", 1.0]]},
+                    {"type": "SET_MILLISECOND_TIMER", "params": [["COUNTER", "LandOrder"], ["REAL", 20.0]]}])
+        return [
+            {"name": "Setup", "comment": "Test only (run-bay-of-pigs-map-tests-macos.sh, BayOfPigsUnmannedShip; the "
+             "owner's playtest of 30/12/2026, his save 00000053.sav): an unmanned gunboat (the neutral player's, as "
+             "after Jarmen Kell's shot) off the shore where he saw it, three indestructible rebels 360 inland of it "
+             "(one of the local player's, two of the civilian player's team), a Humvee on land and a rebel of the "
+             "local player next to it. At 1 s the local player's rebel is ordered into the gunboat and the civilian "
+             "team to capture the nearest unowned unit (the script action of the computer's team \"Alert Capture "
+             "Neutrals\"); at 20 s the Humvee is made unmanned and the other rebel ordered into it. Before the fix the "
+             "three walked to the shore "
+             "nearest the gunboat and ran on the spot there.",
+             "oneShot": True, "conditions": [[{"type": "CONDITION_TRUE"}]], "actions": actions},
+            {"name": "Order", "oneShot": True,
+             "conditions": [[{"type": "TIMER_EXPIRED", "params": [["COUNTER", "Order"]]}]], "actions": [
+                {"type": "NAMED_ENTER_NAMED", "params": [["UNIT", "Boarder"], ["UNIT", "UnmannedGunboat"]]},
+                {"type": "TEAM_CAPTURE_NEAREST_UNOWNED_FACTION_UNIT", "params": [["TEAM", "teamPlyrCivilian"]]}]},
+            {"name": "LandOrder", "oneShot": True,
+             "conditions": [[{"type": "TIMER_EXPIRED", "params": [["COUNTER", "LandOrder"]]}]], "actions": [
+                {"type": "NAMED_SET_UNMANNED_STATUS", "params": [["UNIT", "UnmannedHumvee"]]},
+                {"type": "NAMED_ENTER_NAMED", "params": [["UNIT", "LandBoarder"], ["UNIT", "UnmannedHumvee"]]}]}]
+    if kind == "fleet-waves":
+        setup = [
+            {"type": "NAMED_TRANSFER_OWNERSHIP_PLAYER", "params": [["UNIT", FLEET_SHIPYARD], ["SIDE", "player1"]]},
+            {"type": "PLAYER_GIVE_MONEY", "params": [["SIDE", "player1"], ["INT", 20000]]},
+            {"type": "SET_MILLISECOND_TIMER", "params": [["COUNTER", "FleetKeeper"], ["REAL", 1.0]]}]
+        for name, _, second in FLEET_PREYS:
+            setup.append({"type": "SET_MILLISECOND_TIMER", "params": [["COUNTER", name], ["REAL", float(second)]]})
+        result = [
+            {"name": "Setup", "comment": "Test only (run-bay-of-pigs-map-tests-macos.sh, BayOfPigsFleetWaves; the "
+             "owner's playtest of 30/12/2026): the computer player1 owns the shipyard of its base from the start, with "
+             "money for its ships; unarmed transports of the local player come on the open sea one after another, far "
+             "apart. "
+             "Before the fix its ships hunted once, when built, and then stayed where that hunt ended.",
+             "oneShot": True, "conditions": [[{"type": "CONDITION_TRUE"}]], "actions": setup},
+            {"name": "FleetKeeper", "comment": "At 1 s the local player's Command Center and dozer go (the computer's "
+             "battleship reached them from the sea and kept the hunt going); his indestructible Power Plant on the "
+             "plateau top keeps him in the game.",
+             "oneShot": True, "conditions": [[{"type": "TIMER_EXPIRED", "params": [["COUNTER", "FleetKeeper"]]}]],
+             "actions": [
+                {"type": "TEAM_DELETE", "params": [["TEAM", "teamplayer0"]]},
+                {"type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION", "params": [
+                    ["UNIT", "FleetKeeper"], ["OBJECT_TYPE", "AmericaPowerPlant"], ["TEAM", "teamplayer0"],
+                    ["COORD3D", [FLEET_KEEPER[0], FLEET_KEEPER[1], 0]], ["ANGLE", 0.0]]},
+                {"type": "UNIT_AFFECT_OBJECT_PANEL_FLAGS", "params": [
+                    ["UNIT", "FleetKeeper"], ["OBJECT_PANEL_FLAG", "Indestructible"], ["BOOLEAN", 1]]}]}]
+        for name, (x, y), _ in FLEET_PREYS:
+            result.append({"name": name, "oneShot": True,
+                           "conditions": [[{"type": "TIMER_EXPIRED", "params": [["COUNTER", name]]}]], "actions": [
+                {"type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION", "params": [
+                    ["UNIT", name], ["OBJECT_TYPE", FLEET_PREY], ["TEAM", "teamplayer0"],
+                    ["COORD3D", [x, y, 0]], ["ANGLE", 0.0]]}]})
+        return result
+    if kind == "land-click":
+        actions = []
+        for name, template, start in LAND_CLICK_SHIPS:
+            actions += [
+                {"type": "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION", "params": [
+                    ["UNIT", name], ["OBJECT_TYPE", template], ["TEAM", "teamplayer0"],
+                    ["COORD3D", [start[0], start[1], 0]], ["ANGLE", 0.0]]},
+                {"type": "UNIT_AFFECT_OBJECT_PANEL_FLAGS", "params": [
+                    ["UNIT", name], ["OBJECT_PANEL_FLAG", "Indestructible"], ["BOOLEAN", 1]]}]
+        return [
+            {"name": "Setup", "comment": "Test only (run-bay-of-pigs-map-tests-macos.sh, BayOfPigsLandClick; the boat "
+             "audit after the owner's playtest of 30/12/2026): an indestructible battleship and gunboat of the local "
+             "player on the sea off base 2; the run selects them and orders them to a point on land inland of the bay "
+             "between bases 1 and 2 (-testMapSelect, -testMapMove: a right click there). Before the fix the battleship "
+             "stopped at the bay's end with its centre on the beach.",
+             "oneShot": True, "conditions": [[{"type": "CONDITION_TRUE"}]], "actions": actions}]
     raise SystemExit("no such test copy: %s" % kind)
 
 
@@ -772,7 +981,8 @@ def main(argv):
     checks = {"load": check_load, "coast": check_coast, "sail": check_sail,
               "sail-direct": lambda log: check_sail(log, direct=True), "capture": check_capture, "six": check_six,
               "ally-capture": check_ally_capture, "coast-sail": check_coast_sail, "ship-hunt": check_ship_hunt,
-              "shore-attack": check_shore_attack}
+              "shore-attack": check_shore_attack, "unmanned-ship": check_unmanned_ship,
+              "land-click": check_land_click, "fleet-waves": check_fleet_waves}
     if len(argv) != 3 or argv[1] not in checks:
         sys.stderr.write(__doc__)
         return 100

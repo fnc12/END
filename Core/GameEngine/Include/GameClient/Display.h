@@ -89,7 +89,7 @@ class Display : public SubsystemInterface {
         return m_height;
     }  ///< Returns the height of the display
 
-    // GeneralsX @feature ClaudeCode 22/11/2026 Ultrawide UI layout rect. Window layouts and HUD art are designed for 4:3
+    // Ultrawide UI layout rect. Window layouts and HUD art are designed for 4:3
     // and scaled to the display. On displays wider than UILayoutMaxAspectRatio they are laid out in a centred
     // rect of that aspect ratio instead of being stretched across the whole width. With the option off, or on
     // narrower displays, the rect is the whole display.
@@ -121,7 +121,7 @@ class Display : public SubsystemInterface {
     }  ///<return number of display modes/resolutions supported by video card.
     virtual void getDisplayModeDescription(Int modeIndex, Int* xres, Int* yres, Int* bitDepth) {
     }  ///<return description of mode
-    // END @bugfix fnc12 11/12/2026 Frames the device presented and presents it refused since the start: how a
+    // Frames the device presented and presents it refused since the start: how a
     // check sees that the screen still shows frames after a resolution change (-shellClicks' @display).
     virtual UnsignedInt getPresentedFrameCount() const;
     virtual UnsignedInt getFailedPresentCount() const;
@@ -134,7 +134,7 @@ class Display : public SubsystemInterface {
         *videoPassed = *cpuPassed = *memPassed = true;
         return true;
     }
-    // END @refactor fnc12 01/12/2026 Takes the asset usage list itself (the map's assetusage.txt
+    // Takes the asset usage list itself (the map's assetusage.txt
     // from its END map content, END-TRIGGERS-DESIGN.md 7.4), not a file name: names separated by
     // whitespace, a name starting with ';' is a comment. Empty: every asset is freed.
     virtual void doSmartAssetPurgeAndPreload(std::string_view usageText) = 0;
@@ -175,8 +175,12 @@ class Display : public SubsystemInterface {
         return m_isBatching;
     }  ///< returns true if currently batching 2D draw operations.
 
-    virtual void step() {};  ///< Do one fixed time step
+    virtual void step() {}  ///< Do one fixed time step
     void draw() override;  ///< Redraw the entire display
+    // The old TV's switch-off over the last frame (GameClient/CrtPowerOffCurve.h), once the game has stopped and
+    // before the window closes, whatever way the player quit. Returns when it has played; nothing in a display
+    // without a window.
+    virtual void playCrtPowerOff();
     virtual void setTimeOfDay(TimeOfDay tod) = 0;  ///< Set the time of day for this display
     virtual void createLightPulse(const Coord3D* pos,
                                   const RGBColor* color,
@@ -236,7 +240,7 @@ class Display : public SubsystemInterface {
     virtual void dumpModelAssets(const char* path) = 0;  ///< dump all used models/textures to a file.
 #endif
     virtual void preloadModelAssets(AsciiString model) = 0;  ///< preload model asset
-    // END @feature fnc12 17/12/2026 The frames of the animation "<skeleton>.<clip>" as the models find it (loaded on
+    // The frames of the animation "<skeleton>.<clip>" as the models find it (loaded on
     // demand like theirs, a clip of the loaded map's included), or -1 when there is none; for -testMapAnimations.
     virtual Int getAnimationFrameCount(const AsciiString& animationName) {
         return -1;
@@ -309,7 +313,6 @@ extern void StatDebugDisplay(DebugDisplayInterface* dd, void*, FILE* fp = nullpt
 
 //Necessary for display resolution confirmation dialog box
 //Holds the previous and current display settings
-// END @refactor fnc12 11/12/2026 A struct, not a typedef of an anonymous one.
 struct DisplaySettings {
     Int xRes;  //Resolution width
     Int yRes;  //Resolution height

@@ -38,6 +38,7 @@
 #include "Common/ThingTemplate.h"
 #include "GameClient/GameClient.h"
 #include "GameClient/MapUtil.h"
+#include "GameClient/View.h"
 #include "GameNetwork/GameInfo.h"
 #include "GameNetwork/GameStartSlotRules.h"
 #include "GameNetwork/LobbySlotRules.h"
@@ -288,6 +289,9 @@ void TestMapImpl::updateOrders() {
     }
     if (this->testMapSettings.cameraAt.isNotEmpty()) {
         this->testMapCameraOrders.moveCamera(frame);
+    }
+    if (this->testMapSettings.camera) {
+        this->testMapCameraReport.print(frame, TheTacticalView);
     }
     if (this->testMapSettings.attack.isNotEmpty() || this->testMapSettings.attackGround.isNotEmpty()) {
         this->testMapAttackOrders.send(frame);

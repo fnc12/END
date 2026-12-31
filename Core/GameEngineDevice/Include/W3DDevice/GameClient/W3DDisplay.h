@@ -36,11 +36,15 @@
 #include "GameClient/Display.h"
 #include "WW3D2/lightenvironment.h"
 #include "W3DDevice/GameClient/W3DProfilerFrameCapture.h"
+#include "W3DDevice/GameClient/W3DCrtPowerOffEffect.h"
 #include "W3DDevice/GameClient/W3DModelCameoTextures.h"
 #include "W3DDevice/GameClient/W3DShaderManagerResetHook.h"
 
+#include <memory>
+
 class VideoBuffer;
 class W3DDebugDisplay;
+class W3DPostProcess;
 class DisplayString;
 class W3DAssetManager;
 class LightClass;
@@ -49,6 +53,7 @@ class RTS3DScene;
 class RTS2DScene;
 class RTS3DInterfaceScene;
 class TextureClass;
+struct CrtPowerOffFrame;
 
 // TheSuperHackers @info Number of quantized ticks per second. One tick is 1 s / 62500 = 16 microseconds.
 // A 16 bit tick count therefore covers frame durations from 16 us up to 65535 ticks = ~1.049 s.
@@ -98,7 +103,7 @@ class W3DDisplay : public Display {
 
   public:
     W3DDisplay();
-    ~W3DDisplay() override;  // END @refactor fnc12 07/12/2026 override without virtual
+    ~W3DDisplay() override;
 
     void init() override;  ///< initialize or re-initialize the system
     void reset() override;  ///< Reset system
@@ -133,6 +138,7 @@ class W3DDisplay : public Display {
     void update() override;  ///< Update the client state of the display
     void step() override;  ///< Do one fixed time step
     void draw() override;  ///< redraw the entire display
+    void playCrtPowerOff() override;
 
     /// @todo Replace these light management routines with a LightManager singleton
     void createLightPulse(const Coord3D* pos,
@@ -200,7 +206,6 @@ class W3DDisplay : public Display {
     void dumpModelAssets(const char* path) override;  ///< dump all used models/textures to a file.
 #endif
     void preloadModelAssets(AsciiString model) override;  ///< preload model asset
-    // END @feature fnc12 17/12/2026 (Display.h)
     Int getAnimationFrameCount(const AsciiString& animationName) override;
     void preloadTextureAssets(AsciiString texture) override;  ///< preload texture asset
 
@@ -231,6 +236,10 @@ class W3DDisplay : public Display {
     Real calculateAverageFPS(Real timeWindowSeconds);  ///< calculate average FPS over a time window.
     Real calculateLow1PercentFPS(Real timeWindowSeconds);  ///< calculate 1% low FPS over a time window.
     void setup2DRenderState(TextureClass* tex, DrawImageMode mode, Bool grayscale);
+    // False while the window is minimized or hidden: the switch-off is not shown then.
+    bool isWindowShown() const;
+    // One frame of the switch-off, presented.
+    void drawCrtPowerOffFrame(const CrtPowerOffFrame& crtPowerOffFrame);
     void onBeginBatch() override;
     void onEndBatch() override;
     void onFlush() override;
@@ -253,8 +262,11 @@ class W3DDisplay : public Display {
     Int64 m_lastUpdateTime64;
     UnsignedInt m_lastLow1PercentUpdateMs;
 
-    // END @feature fnc12 07/12/2026 The textures of the images drawn from models (ModelCameo blocks).
+    // The textures of the images drawn from models (ModelCameo blocks).
     W3DModelCameoTextures m_modelCameoTextures;
+
+    // The old TV's switch-off that closes the game: the last frame and the star.
+    W3DCrtPowerOffEffect crtPowerOffEffect;
 
     TextureClass* m_batchTexture;
     DrawImageMode m_batchMode;
@@ -269,8 +281,11 @@ class W3DDisplay : public Display {
     W3DProfilerFrameCapture* m_profilerFrameCapture;
 #endif
 
-    // END @bugfix fnc12 11/12/2026 The shader manager's resources across a device reset, with or without terrain.
+    // The shader manager's resources across a device reset, with or without terrain.
     W3DShaderManagerResetHook shaderManagerResetHook;
+
+    // The bloom, tone curve and FXAA pass over the 3D world, made by init() when not headless; null otherwise.
+    std::unique_ptr<W3DPostProcess> w3dPostProcess;
 
     enum {
         FPS,  ///< debug display frames per second

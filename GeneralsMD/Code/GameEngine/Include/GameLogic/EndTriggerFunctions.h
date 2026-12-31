@@ -270,6 +270,10 @@ class EndTriggerFunctions : public etg::EngineFunctions {
 
     std::int32_t moveCamera(const etg::Program& program, std::span<const std::int32_t> arguments);
 
+    // object.select: endTriggerClientEffects with the object and its controlling player (object.controlling_player);
+    // no object (0) and no player (-1) for an object that is gone.
+    std::int32_t selectObject(const etg::Program& program, std::span<const std::int32_t> arguments);
+
     // The text of a text constant argument as it is (a name).
     const std::string& textConstantOf(const etg::Program& program, std::int32_t textIndex) const;
 

@@ -22,8 +22,8 @@
 
 class AudioEventRTS;
 
-// EndTriggerClientServices of the game: ThePlayerList, TheAudio, TheScriptEngine, TheTerrainLogic and
-// TheTacticalView, each asked only when it exists.
+// EndTriggerClientServices of the game: ThePlayerList, TheAudio, TheScriptEngine, TheTerrainLogic, TheTacticalView,
+// TheGameLogic, TheInGameUI and TheMessageStream, each asked only when it exists.
 class EndTriggerClientServicesImpl final : public EndTriggerClientServices {
   public:
     UnsignedInt logicFrame() const override;
@@ -48,6 +48,8 @@ class EndTriggerClientServicesImpl final : public EndTriggerClientServices {
                     Int milliseconds,
                     Real easeInMilliseconds,
                     Real easeOutMilliseconds) override;
+
+    bool selectObject(std::int32_t objectValue) override;
 
     void printTestLine(std::string_view line) override;
 

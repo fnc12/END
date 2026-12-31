@@ -27,6 +27,9 @@ add_executable(z_engine_tests
     StandardErrorCapture.cpp
     TestMapMock.cpp
     GameStateFoldersMock.cpp
+    ReplayFilesMock.cpp
+    MapFileStampsMock.cpp
+    TemporaryReplayFolder.cpp
     MenuWindows.cpp
     CameraFollowContextMock.cpp
     FramePacerSettingsMock.cpp
@@ -46,6 +49,7 @@ add_executable(z_engine_tests
     armor_store_tests.cpp
     rank_info_store_tests.cpp
     ascii_string_tests.cpp
+    auto_replay_keeper_tests.cpp
     camera_follow_tests.cpp
     cash_bounty_text_rule_tests.cpp
     combo_box_drop_down_button_size_tests.cpp
@@ -56,9 +60,11 @@ add_executable(z_engine_tests
     die_module_death_rule_tests.cpp
     game_engine_tests.cpp
     game_frame_pacing_tests.cpp
+    game_start_map_slot_rows_tests.cpp
     game_start_slot_rules_tests.cpp
     general_powers_windows_tests.cpp
     global_data_tests.cpp
+    shell_clicks_tests.cpp
     game_state_tests.cpp
     item_inventory_tests.cpp
     item_purchase_rule_tests.cpp
@@ -68,13 +74,20 @@ add_executable(z_engine_tests
     name_key_generator_tests.cpp
     map_audio_events_tests.cpp
     end_trigger_client_effects_tests.cpp
+    end_map_source_tests.cpp
+    map_identity_check_tests.cpp
+    map_identity_sources_tests.cpp
+    map_identity_store_tests.cpp
+    map_identity_text_tests.cpp
     map_ini_layer_tests.cpp
     object_contents_loader_tests.cpp
     object_contents_parser_tests.cpp
     object_definition_rule_tests.cpp
     rally_point_target_rule_tests.cpp
+    replay_files_impl_tests.cpp
     random_player_templates_tests.cpp
     save_file_type_tests.cpp
+    save_game_read_failure_message_tests.cpp
     test_map_tests.cpp
     test_map_ai_difficulties_tests.cpp
     test_map_animation_report_tests.cpp
@@ -82,6 +95,7 @@ add_executable(z_engine_tests
     test_map_attack_orders_tests.cpp
     test_map_build_orders_tests.cpp
     test_map_camera_orders_tests.cpp
+    test_map_camera_report_tests.cpp
     test_map_can_make_name_tests.cpp
     test_map_cell_report_tests.cpp
     test_map_death_log_tests.cpp
@@ -94,6 +108,7 @@ add_executable(z_engine_tests
     test_map_rally_point_tests.cpp
     test_map_result_report_tests.cpp
     test_map_road_report_tests.cpp
+    view_dummy_tests.cpp
     test_map_sound_report_tests.cpp
     tick_rate_preference_tests.cpp
     pathfind_request_queue_tests.cpp
@@ -114,6 +129,7 @@ add_executable(z_engine_tests
     test_map_command_line_flags_tests.cpp
     lan_test_command_line_flags_tests.cpp
     campaign_test_command_line_flags_tests.cpp
+    startup_command_line_flags_tests.cpp
     CommandLineFlagsMock.cpp
     command_line_parser_tests.cpp
     aligned_operator_new_tests.cpp

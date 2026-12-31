@@ -82,10 +82,12 @@
 #include "GameLogic/Module/RailroadGuideAIUpdate.h"
 #include "GameLogic/Module/StickyBombUpdate.h"
 #include "GameLogic/ObjectTypes.h"
+#include "GameLogic/PartitionFilterReachableUnmannedVehicle.h"
 #include "GameLogic/PartitionManager.h"
 #include "GameLogic/PolygonTrigger.h"
 #include "GameLogic/ScriptActions.h"
 #include "GameLogic/ScriptEngine.h"
+#include "GameLogic/UnmannedVehicleReach.h"
 #include "GameLogic/Weapon.h"
 #include "GameLogic/VictoryConditions.h"
 #include "GameLogic/AIPathfind.h"
@@ -5701,7 +5703,7 @@ void ScriptActions::doTeamPartialUseCommandButton(Real percentage,
 //-------------------------------------------------------------------------------------------------
 void ScriptActions::doTeamCaptureNearestUnownedFactionUnit(const AsciiString& teamName) {
     Team* team = TheScriptEngine->getTeamNamed(teamName);
-    if (!team) {
+    if (!team || TheTerrainLogic == nullptr) {
         return;
     }
 
@@ -5712,20 +5714,29 @@ void ScriptActions::doTeamCaptureNearestUnownedFactionUnit(const AsciiString& te
     team->getTeamAsAIGroup(theGroup.Peek());
 #endif
 
-    PartitionFilterPlayerAffiliation f1(team->getControllingPlayer(), ALLOW_ENEMIES | ALLOW_NEUTRAL, true);
-    PartitionFilterUnmannedObject f2(true);
+    PartitionFilterPlayerAffiliation affiliationFilter(team->getControllingPlayer(),
+                                                       ALLOW_ENEMIES | ALLOW_NEUTRAL,
+                                                       true);
+    PartitionFilterUnmannedObject unmannedFilter(true);
     PartitionFilterOnMap filterMapStatus;
+    // Only a vehicle the team's infantry can walk up to: not a ship afloat.
+    const UnmannedVehicleReach unmannedVehicleReach(*TheTerrainLogic);
+    PartitionFilterReachableUnmannedVehicle reachableUnmannedVehicle(*team, unmannedVehicleReach);
 
-    Coord3D pos;
-    theGroup->getCenter(&pos);
+    Coord3D groupCenter;
+    theGroup->getCenter(&groupCenter);
 
-    PartitionFilter* filters[] = {&f1, &f2, &filterMapStatus, nullptr};
-    Object* obj = ThePartitionManager->getClosestObject(&pos, REALLY_FAR, FROM_CENTER_2D, filters);
-    if (!obj) {
+    PartitionFilter* filters[] = {&affiliationFilter,
+                                  &unmannedFilter,
+                                  &filterMapStatus,
+                                  &reachableUnmannedVehicle,
+                                  nullptr};
+    Object* unmannedObject = ThePartitionManager->getClosestObject(&groupCenter, REALLY_FAR, FROM_CENTER_2D, filters);
+    if (!unmannedObject) {
         return;
     }
 
-    theGroup->groupEnter(obj, CMD_FROM_SCRIPT);
+    theGroup->groupEnter(unmannedObject, CMD_FROM_SCRIPT);
 }
 
 //-------------------------------------------------------------------------------------------------

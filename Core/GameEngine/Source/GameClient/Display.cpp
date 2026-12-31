@@ -131,7 +131,10 @@ void Display::draw() {
     /// @todo Switch between in-game and shell interfaces
 }
 
-// END @bugfix fnc12 11/12/2026 A display that presents nothing itself (W3DDisplay counts its device's presents).
+// A display without a window has no switch-off to show.
+void Display::playCrtPowerOff() {}
+
+// A display that presents nothing itself (W3DDisplay counts its device's presents).
 UnsignedInt Display::getPresentedFrameCount() const {
     return 0;
 }
@@ -146,7 +149,7 @@ Bool Display::setDisplayMode(UnsignedInt xres, UnsignedInt yres, UnsignedInt bit
     UnsignedInt oldDisplayHeight = getHeight();
     UnsignedInt oldDisplayWidth = getWidth();
     Int oldViewWidth = TheTacticalView->getWidth();
-    // GeneralsX @feature ClaudeCode 22/11/2026 The framed height is what was scaled for the control bar.
+    // The framed height is what was scaled for the control bar.
     Int oldFramingHeight = TheTacticalView->getFramingHeight();
     Int oldViewOriginX, oldViewOriginY;
     TheTacticalView->getOrigin(&oldViewOriginX, &oldViewOriginY);
@@ -156,7 +159,7 @@ Bool Display::setDisplayMode(UnsignedInt xres, UnsignedInt yres, UnsignedInt bit
 
     //Adjust view to match previous proportions
     TheTacticalView->setWidth((Real)oldViewWidth / (Real)oldDisplayWidth * (Real)xres);
-    // GeneralsX @feature ClaudeCode 22/11/2026 Keep the framed proportion. If the view was shortened for the
+    // Keep the framed proportion. If the view was shortened for the
     // control bar and the new display lays the UI out in a centred rect, draw the view at full height and only
     // frame the camera for the shortened height (see ControlBar::setScaledViewportHeight).
     const Int newFramingHeight = (Int)((Real)oldFramingHeight / (Real)oldDisplayHeight * (Real)yres);
@@ -176,7 +179,7 @@ Bool Display::setDisplayMode(UnsignedInt xres, UnsignedInt yres, UnsignedInt bit
 /** Set the width of the display */
 //=============================================================================
 //-------------------------------------------------------------------------------------------------
-// GeneralsX @feature ClaudeCode 22/11/2026 Width of the centred rect the UI is laid out in. See Display.h.
+// Width of the centred rect the UI is laid out in. See Display.h.
 //-------------------------------------------------------------------------------------------------
 Int Display::getUILayoutWidth() {
     const Int width = (Int)getWidth();
@@ -191,7 +194,7 @@ Int Display::getUILayoutWidth() {
 }
 
 //-------------------------------------------------------------------------------------------------
-// GeneralsX @feature ClaudeCode 22/11/2026 Left edge of the centred rect the UI is laid out in. See Display.h.
+// Left edge of the centred rect the UI is laid out in. See Display.h.
 //-------------------------------------------------------------------------------------------------
 Int Display::getUILayoutOriginX() {
     return ((Int)getWidth() - getUILayoutWidth()) / 2;

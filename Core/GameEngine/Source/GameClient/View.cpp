@@ -50,10 +50,10 @@ View::View() {
     m_maxHeightAboveGround = 0.0f;
     m_minHeightAboveGround = 0.0f;
     m_next = nullptr;
-    m_okToAdjustHeight = TRUE;
+    m_okToAdjustHeight = true;
     m_originX = 0;
     m_originY = 0;
-    m_snapImmediate = FALSE;
+    m_snapImmediate = false;
     m_terrainHeightAtPivot = 0.0f;
     m_zoom = 0.0f;
     m_pos.zero();
@@ -64,8 +64,8 @@ View::View() {
     m_pitch = 0.0f;
     m_cameraLock = INVALID_ID;
     m_cameraLockDrawable = nullptr;
-    this->cameraLockFollowsSelection = FALSE;
-    m_zoomLimited = TRUE;
+    this->cameraLockFollowsSelection = false;
+    m_zoomLimited = true;
 
     // create unique view ID
     m_id = m_idNext++;
@@ -73,7 +73,7 @@ View::View() {
     // default field of view
     m_FOV = DEG_TO_RADF(50.0f);
 
-    m_mouseLocked = FALSE;
+    m_mouseLocked = false;
 
     m_guardBandBias.x = 0.0f;
     m_guardBandBias.y = 0.0f;
@@ -91,13 +91,13 @@ void View::init() {
     m_angle = 0.0f;
     m_cameraLock = INVALID_ID;
     m_cameraLockDrawable = nullptr;
-    this->cameraLockFollowsSelection = FALSE;
-    m_zoomLimited = TRUE;
+    this->cameraLockFollowsSelection = false;
+    m_zoomLimited = true;
 
     m_zoom = 1.0f;
     m_maxHeightAboveGround = TheGlobalData->m_maxCameraHeight;
     m_minHeightAboveGround = TheGlobalData->m_minCameraHeight;
-    m_okToAdjustHeight = FALSE;
+    m_okToAdjustHeight = false;
 
     m_defaultAngle = DEG_TO_RADF(TheGlobalData->m_cameraYaw);
     m_defaultPitch = DEG_TO_RADF(TheGlobalData->m_cameraPitch);
@@ -107,7 +107,7 @@ void View::init() {
 
 void View::reset() {
     // Only fixing the reported bug.  Who knows what side effects resetting the rest could have.
-    m_zoomLimited = TRUE;
+    m_zoomLimited = true;
 
     m_userControlLockedUntilFrame = 0u;
     m_isUserControlled = true;
@@ -140,6 +140,13 @@ void View::lookAt(const Coord3D* o) {
     setPosition2D(pos);
 }
 
+void ViewDummy::lookAt(const Coord3D* o) {
+    if (o == nullptr) {
+        return;
+    }
+    setPosition2D(o->asCoord2D());
+}
+
 /**
  * Shift the view by the given delta.
  */
@@ -159,17 +166,17 @@ void View::setCameraLock(ObjectID id) {
     m_cameraLock = id;
     m_lockDist = 0.0f;
     m_lockType = LOCK_FOLLOW;
-    this->cameraLockFollowsSelection = FALSE;
+    this->cameraLockFollowsSelection = false;
 }
 
 Bool View::userFollowObject(ObjectID objectId) {
     if (!userSetCameraLock(objectId)) {
-        return FALSE;
+        return false;
     }
     setCameraLockDrawable(nullptr);
     // A view may refuse the lock (W3DView, when camera movement is disabled): then nothing follows.
     this->cameraLockFollowsSelection = objectId != INVALID_ID && getCameraLock() == objectId;
-    return TRUE;
+    return true;
 }
 
 Bool View::isCameraLockFollowingSelection() const {

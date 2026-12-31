@@ -45,6 +45,7 @@ struct TestMapSettings {
     AsciiString lookAt;  // -testMapLookAt: "name,frame;name,frame"
     AsciiString cameraAt;  // -testMapCameraAt: "x,y,frame;x,y,frame,zoom"
     Bool roads = FALSE;  // -testMapRoads: the drawn road segments
+    bool camera = false;  // -testMapCamera: the point the local player's camera looks at
     AsciiString aiFactions;  // -testMapAIFaction: "FactionX;FactionY", one per AI slot
     AsciiString aiStarts;  // -testMapAIStart: "1;3", one per AI slot
     AsciiString aiTeams;  // -testMapAITeam: "1;2", one per AI slot

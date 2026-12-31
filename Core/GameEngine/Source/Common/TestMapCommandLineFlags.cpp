@@ -52,6 +52,7 @@ bool TestMapCommandLineFlags::parse(std::string_view flag, CommandLineArguments&
         {"-testMapLookAt", &TestMapCommandLineFlags::parseTestMapLookAt},
         {"-testMapCameraAt", &TestMapCommandLineFlags::parseTestMapCameraAt},
         {"-testMapRoads", &TestMapCommandLineFlags::parseTestMapRoads},
+        {"-testMapCamera", &TestMapCommandLineFlags::parseTestMapCamera},
         {"-testMapAIFaction", &TestMapCommandLineFlags::parseTestMapAIFaction},
         {"-testMapAIStart", &TestMapCommandLineFlags::parseTestMapAIStart},
         {"-testMapAITeam", &TestMapCommandLineFlags::parseTestMapAITeam},
@@ -274,6 +275,11 @@ void TestMapCommandLineFlags::parseTestMapCameraAt(CommandLineArguments& argumen
 // -testMapRoads: the drawn road segments (Common/TestMap.h).
 void TestMapCommandLineFlags::parseTestMapRoads(CommandLineArguments& arguments) {
     this->testMapSettings.roads = TRUE;
+}
+
+// -testMapCamera: the point the local player's camera looks at (Common/TestMap.h).
+void TestMapCommandLineFlags::parseTestMapCamera(CommandLineArguments& arguments) {
+    this->testMapSettings.camera = true;
 }
 
 // -testMapMusicScripts: the music scripts after the run (Common/TestMap.h).

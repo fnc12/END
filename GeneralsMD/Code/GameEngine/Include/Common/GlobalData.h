@@ -36,7 +36,9 @@
 #include "Common/ResolutionSource.h"
 #include "Common/SubsystemInterface.h"
 #include "Common/TestMapSettings.h"
+#include <string>
 #include "GameClient/Color.h"
+#include "GameClient/CrtPowerOffOptions.h"
 #include "Common/STLTypedefs.h"
 #include "Common/Money.h"
 #include "Common/ReplayTraceOptions.h"
@@ -72,6 +74,13 @@ class CommandLineData {
   public:
     // -testMap and its options (Common/TestMap.h); the engine's TestMap is made from them.
     TestMapSettings testMapSettings;
+    // -lanNamesCheck (Common/LanNamesCheck.h): GameMain runs the check instead of the game when headless.
+    bool lanNamesCheck = false;
+    // -listMapsIdentitySearch (Common/MapListReport.h): -listMaps, then the replay list's search of a map by its identity
+    // twice, with the END identities it computed.
+    bool listMapsIdentitySearch = false;
+    // -shellClicks (GameClient/ShellClicks.h): the steps the shell's ShellClicks performs.
+    std::string shellClicks;
 };
 
 //-------------------------------------------------------------------------------------------------
@@ -599,7 +608,7 @@ class GlobalData : public SubsystemInterface {
     UnsignedInt m_networkFPSHistoryLength;  ///< The number of fps history entries
     UnsignedInt m_networkLatencyHistoryLength;  ///< The number of ping history entries.
     UnsignedInt m_networkCushionHistoryLength;  ///< The number of cushion values to keep.
-    UnsignedInt m_networkRunAheadMetricsTime;  ///< The number of miliseconds between run ahead metrics things
+    UnsignedInt m_networkRunAheadMetricsTime;  ///< The number of milliseconds between run ahead metrics things
     UnsignedInt
         m_networkKeepAliveDelay;  ///< The number of seconds between when the connections to each player send a keep-alive packet.
     UnsignedInt
@@ -687,6 +696,9 @@ class GlobalData : public SubsystemInterface {
     AsciiString m_generalsAssetPath;
     // Force loose files on disk to override mod archives (#397)
     Bool m_looseFilesWin;
+
+    // The old TV's switch-off when the game closes (GameClient/CrtPowerOffOptions.h).
+    CrtPowerOffOptions crtPowerOffOptions;
 
     //-allAdvice feature
     //Bool m_allAdvice;

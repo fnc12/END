@@ -632,7 +632,8 @@ TEST_CASE("end triggers: the function table", "[end_triggers]") {
                                             "object.did_buy_item",
                                             "object.item_charges",
                                             "player.take_inventory",
-                                            "player.give_inventory"});
+                                            "player.give_inventory",
+                                            "object.select"});
     const PredefinedVariableEntry* deposit = functionTable.findPredefinedVariable("DepositAmount");
     REQUIRE(deposit);
     CHECK(deposit->valueType == ValueType::integer);
@@ -697,6 +698,10 @@ TEST_CASE("end triggers: the function table", "[end_triggers]") {
         CHECK(inventoryEntry.parameters[0].valueType == ValueType::player);
         CHECK(inventoryEntry.parameters[1].valueType == ValueType::object);
     }
+    const FunctionEntry& selectObject = functionTable.at(*functionTable.findFunction("object.select"));
+    CHECK(selectObject.functionKind == FunctionKind::action);
+    REQUIRE(selectObject.parameters.size() == 1);
+    CHECK(selectObject.parameters[0].valueType == ValueType::object);
     // unit.dies was renamed in place: its index, which compiled programs hold, is the same.
     CHECK(functionTable.findFunction("object.did_die") == FunctionId(2));
     CHECK_FALSE(functionTable.findFunction("unit.dies"));
@@ -994,7 +999,9 @@ TEST_CASE("end triggers: the engine's names and the \"?\" help of the engine ter
                                                  "object.item_charges",
                                                  // A dead hero's items: kept by his player, given to the next hero.
                                                  "player.take_inventory",
-                                                 "player.give_inventory"};
+                                                 "player.give_inventory",
+                                                 // The selection of an object for its player.
+                                                 "object.select"};
     for (const FunctionEntry& functionEntry: functionTable.functions()) {
         INFO(functionEntry.id);
         CHECK(functionEntry.help.empty() == !engineTerms.contains(functionEntry.id));
@@ -1111,6 +1118,9 @@ TEST_CASE("end triggers: the engine's names and the \"?\" help of the engine ter
     CHECK(help("player.take_inventory").find("Saved and loaded") != std::string_view::npos);
     CHECK(help("player.give_inventory").find("the slot it was in") != std::string_view::npos);
     CHECK(help("player.give_inventory").find("stay with the player") != std::string_view::npos);
+    CHECK(help("object.select").find("OBJECT_FORCE_SELECT") != std::string_view::npos);
+    CHECK(help("object.select").find("Only the computer of that player") != std::string_view::npos);
+    CHECK(help("object.select").find("object.select(Hero)") != std::string_view::npos);
     for (const std::string_view clientEffect: {"sound.play", "music.play", "camera.move_to"}) {
         INFO(clientEffect);
         CHECK(help(clientEffect).find("the logic CRC and the replays stay as they are") != std::string_view::npos);

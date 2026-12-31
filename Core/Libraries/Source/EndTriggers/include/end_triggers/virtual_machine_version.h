@@ -23,7 +23,8 @@ namespace etg {
     // the actions sound.play, sound.play_for, sound.play_at, music.play, music.restore and camera.move_to; the event
     // player.did_gain_level (LoadEventResponse loads event.player()), player.level, object.set_max_health and
     // object.set_damage_bonus; player.add_money, player.money and player.set_cash_bounty; the event
-    // object.did_buy_item and the call object.item_charges; player.take_inventory and player.give_inventory.
+    // object.did_buy_item and the call object.item_charges; player.take_inventory and player.give_inventory; the action
+    // object.select.
     inline constexpr std::uint32_t virtualMachineVersion = 5;
 
     // The instructions one run of a trigger may execute (END-TRIGGERS-DESIGN.md 9.5).

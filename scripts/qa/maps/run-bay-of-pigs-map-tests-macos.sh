@@ -52,6 +52,26 @@
 #      the creek's end (2005,2815) and stayed there for good (its attack path search had no room for the way round,
 #      and the fallback went to the water nearest the tank); the soldier stood on the shore (a ground unit's
 #      hierarchical path always failed, its cell by cell search ran out of cells, findClosestPath took the shore).
+#    - BayOfPigsUnmannedShip (a test copy, check_map.py scripts unmanned-ship; the owner's playtest of 30/12/2026, his
+#      save 00000053.sav): an unmanned gunboat (as after Jarmen Kell's shot: the neutral player's) off the shore where he
+#      saw it; one rebel ordered into it, a team of two to capture the nearest unowned unit (the script action of the
+#      computer's team "Alert Capture Neutrals"): none runs on the spot 5 s; a rebel still takes over a Humvee made
+#      unmanned on land. Before: the three walked to the shore nearest the gunboat (1760,2680) and ran on the spot there
+#      for good (an infantryman may take over any unmanned vehicle, ActionManager::canEnterObject, also one afloat).
+#    - BayOfPigsLandClick (a test copy, check_map.py scripts land-click; the boat audit after the owner's playtest of
+#      30/12/2026): the local player's battleship and gunboat on the sea off base 2, selected and ordered to a point on
+#      land inland of the bay between bases 1 and 2 (-testMapSelect, -testMapMove: his right click): each stops on the
+#      water off the shore, its centre 15 or more from dry ground. Before: the battleship stopped at the bay's end with
+#      its centre on the beach (4185,4505; the pathfinder's closest cell to the point was a cell of the coast).
+#    - BayOfPigsFleetWaves (a test copy, check_map.py scripts fleet-waves; the owner's playtest of 30/12/2026: the
+#      computer's battleship hunted once, when built, and then stood at its shipyard for 10 minutes): a Normal America
+#      computer at start 4 owns that base's shipyard from the start (and $20000); the local player's Command Center and
+#      dozer go at 1 s, an indestructible Power Plant of his on a plateau top (out of every ship's reach) keeps him in
+#      the game; unarmed transports of his come on the open sea at 5 s, 450 s and 660 s, each far from the last and out
+#      of sight of the computer's idle ships, FLEET_FRAMES frames: the computer's ships sink each of them (a ship of it
+#      within 700 when the transport is gone). Its ship teams hunt again on every attack wave of the stock skirmish
+#      scripts (../shipyard/ai_additions.py, the flag _LAUNCH_ATTACK its tanks attack on). Before: only the first was
+#      sunk (by the gunboats' hunt when built), the other two stayed afloat to the end.
 #    - BayOfPigsSix (five computer players and the idle local player, AI_FRAMES frames; the local player may be beaten by
 #      then): the game runs without a crash,
 #      the computers capture shipyards and build ships (../shipyard/ai_additions.py, as on Hormuz).
@@ -68,7 +88,8 @@
 # Environment: CNC_GENERALS_ZH_PATH / CNC_GENERALS_PATH (default ~/GeneralsX/GeneralsZH and ~/GeneralsX/Generals),
 # STRINGS_BIGS (more .big files with a generals.csf, space separated), PLAY_TIMEOUT seconds per run (default 900),
 # KEEP_MAPS=<folder> to keep the made map there, AI_FRAMES (default 18000: 10 minutes), SAIL_FRAMES (default 13500),
-# FERRY_FRAMES (default 18000: 10 minutes; the idle local player is beaten at about 19400).
+# FERRY_FRAMES (default 18000: 10 minutes; the idle local player is beaten at about 19400), FLEET_FRAMES (default 27000:
+# 15 minutes).
 set -uo pipefail
 
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
@@ -80,6 +101,7 @@ LOG_DIR="${PROJECT_ROOT}/logs/bay-of-pigs-map"
 AI_FRAMES="${AI_FRAMES:-18000}"
 SAIL_FRAMES="${SAIL_FRAMES:-13500}"
 FERRY_FRAMES="${FERRY_FRAMES:-18000}"
+FLEET_FRAMES="${FLEET_FRAMES:-27000}"
 NAME="Bay of Pigs"
 
 ZH_DATA="$(cd "${CNC_GENERALS_ZH_PATH:-${HOME}/GeneralsX/GeneralsZH}" && pwd -P)" || { echo "Zero Hour data not found" >&2; exit 100; }
@@ -124,7 +146,7 @@ ferry() {  # run, extra arguments...
 # (build_bay_of_pigs_map.py --copy: the copies are the files a session of their own makes, one map build instead of
 # eight), each copy into a Maps folder of its own (test_copy below puts it under its run's name).
 COPIES=()
-for kind in sail sail-direct capture ally-capture coast-sail ship-hunt shore-attack; do
+for kind in sail sail-direct capture ally-capture coast-sail ship-hunt shore-attack unmanned-ship land-click fleet-waves; do
     python3 -I "${HERE}/check_map.py" scripts "${kind}" "${PROFILE}/${kind}-test.json"
     COPIES+=(--copy "${PROFILE}/${kind}-maps" "${PROFILE}/${kind}-test.json")
 done
@@ -242,6 +264,30 @@ PLAY_MAP="${USER_MAPS}/BayOfPigsShoreAttack/BayOfPigsShoreAttack.endmap" play Ba
     -testMapStart 6 -testMapFaction FactionAmerica -testMapAIStart 3 -testMapAIDifficulty easy \
     -testMapTrackObjects 30 -testMapListObjects "EndShipGunboat;AmericaInfantryMissileDefender"
 checks shore-attack BayOfPigsShoreAttack
+
+# The owner's playtest of 30/12/2026 (his save 00000053.sav): the computer's Toxin Rebel ran on the spot on the shore next
+# to a gunboat whose crew Jarmen Kell had shot.
+test_copy unmanned-ship BayOfPigsUnmannedShip
+PLAY_MAP="${USER_MAPS}/BayOfPigsUnmannedShip/BayOfPigsUnmannedShip.endmap" play BayOfPigsUnmannedShip 1800 1 \
+    -testMapFaction FactionAmerica -testMapAIDifficulty easy -testMapTrackObjects 15 \
+    -testMapListObjects "EndShipGunboat;GLAInfantryRebel;AmericaVehicleHumvee"
+checks unmanned-ship BayOfPigsUnmannedShip
+
+# The boat audit after that playtest: ships ordered to a point on land (a right click on the shore).
+test_copy land-click BayOfPigsLandClick
+PLAY_MAP="${USER_MAPS}/BayOfPigsLandClick/BayOfPigsLandClick.endmap" play BayOfPigsLandClick 2700 1 \
+    -testMapFaction FactionAmerica -testMapAIStart 4 -testMapAIDifficulty easy -testMapTrackObjects 15 \
+    -testMapListObjects "EndShipGunboat;EndShipBattleship" \
+    -testMapSelect "LandClickBattleship+LandClickGunboat,45" -testMapMove "4600,4600,46"
+checks land-click BayOfPigsLandClick
+
+# The owner's playtest of 30/12/2026: the computer's battleship hunted once and then stood at its shipyard.
+test_copy fleet-waves BayOfPigsFleetWaves
+PLAY_MAP="${USER_MAPS}/BayOfPigsFleetWaves/BayOfPigsFleetWaves.endmap" play BayOfPigsFleetWaves \
+    "${FLEET_FRAMES}" 1 -testMapFaction FactionAmerica -testMapAIStart 4 -testMapAIFaction FactionAmerica \
+    -testMapAIDifficulty normal -testMapTrackObjects 30 \
+    -testMapListObjects "EndShipGunboat;EndShipBattleship;EndShipTransport;AmericaPowerPlant"
+checks fleet-waves BayOfPigsFleetWaves
 
 LOCAL_MAY_LOSE=1 play BayOfPigsSix "${AI_FRAMES}" 5 -testMapFaction FactionAmerica \
     -testMapListObjects "EndTechShipyard;EndShipTransport;EndShipGunboat;EndShipTank;EndShipBattleship"

@@ -88,6 +88,20 @@
 #      stealthed again; the air strike's cooldown went on running while he was dead: not ready at frame 700, ready at
 #      frame 3850 (120 s after its use at 210), the A-10 comes after that use only. A save and load while Burton is
 #      dead (frame 450: the human keeps the items) keeps every CRC, the uses and the ending.
+#  12. The start camera (the owner's playtest of 30.12.2026; -testMapCamera: the point the human's camera looks at):
+#      for each start of his ally (the computer players at starts 1;2 and 2;1) and each team of the human, at frames
+#      1 and 2 the human's camera looks at his Burton at his team's hospital (the map's "Burton enters" moves it there
+#      at once, after the game started it at his ally's start position), and the trigger's move is his.
+#  13. Burton selected at the start (the owner's playtest of 30.12.2026): the map's "Burton enters" selects him for
+#      the human (object.select), so the human's first click on the ground (-testMapMove at frame 30, no selection of
+#      the test's) is a move order for one selected unit, Burton, and he walks there.
+#  14. The hospital and the shop are no targets (the owner's playtest of 30.12.2026: enemies shot at the hospital for
+#      ever; map.ini's KindOf UNATTACKABLE; unattackable copy: corridors/unattackable-probe.etg and the run's tanks,
+#      the human on team 2): two enemy tanks next to start 1's hospital and shop, ordered at 1 s to attack the
+#      hospital (a right click's attack) and to attack-move to the shop, and left to find targets of their own, fire
+#      no shot; a click attack (-testMapAttack) of an enemy and a Ctrl click attack of their owner's own tank on either
+#      is not possible. The control copy (the same with unattackable-control.ini: the hospital's and the shop's KindOf
+#      without UNATTACKABLE, as before) shows the same tanks firing and the same attacks possible.
 # Logs: logs/corridors/. Exit code: number of failed checks.
 #
 # Environment: CNC_GENERALS_ZH_PATH / CNC_GENERALS_PATH (default ~/GeneralsX/GeneralsZH and ~/GeneralsX/Generals),
@@ -133,6 +147,11 @@ CLIMB_EAST_START="ClimbEastStart=1565,1190"
 CLIMB_EAST_GOAL="ClimbEastGoal=2779,1021"
 CLIMB_SOUTH_START="ClimbSouthStart=2293,720"
 CLIMB_SOUTH_GOAL="ClimbSouthGoal=2192,581"
+# The unattackable and the attackable copies' tanks (unattackable-probe.etg): two of start 2's player next to start 1's
+# hospital (150,1020) and shop (250,1220), within a tank's range of them and out of every tower's and the Command
+# Center's, and one of start 1's player, the hospital's and the shop's owner, away from them.
+UNATTACKABLE_OBJECTS="AmericaTankCrusader,150,1120,2,EnemyAtHospital;AmericaTankCrusader,230,1330,2,EnemyAtShop"
+UNATTACKABLE_OBJECTS+=";AmericaTankCrusader,150,450,1,OwnTank"
 # The damage copy without its bonus: the same dozer for the same Burton (bonus 0), to compare with.
 sed -E 's/object\.set_damage_bonus\(Hero, 50\)/object.set_damage_bonus(Hero, 0)/' "${HERE}/damage-probe.etg" > "${WORK}/plain-probe.etg"
 python3 -I "${HERE}/build_corridors_map.py" "${CLI}" "${ZH_DATA}" "${GEN_DATA}" "${WORK}/maps" \
@@ -146,14 +165,18 @@ python3 -I "${HERE}/build_corridors_map.py" "${CLI}" "${ZH_DATA}" "${GEN_DATA}" 
     --copy "${WORK}/plain" "${WORK}/plain-probe.etg" - \
     --copy "${WORK}/shop" "${HERE}/shop-probe.etg" - \
     --copy "${WORK}/keep" "${HERE}/keep-probe.etg" - \
-    --copy "${WORK}/eatext" "${HERE}/probe.etg" "${HERE}/eatext-probe.ini" > "${LOG_DIR}/build.log" 2>&1
+    --copy "${WORK}/eatext" "${HERE}/probe.etg" "${HERE}/eatext-probe.ini" \
+    --copy "${WORK}/unattackable" "${HERE}/unattackable-probe.etg" - --objects "${UNATTACKABLE_OBJECTS}" \
+    --copy "${WORK}/attackable" "${HERE}/unattackable-probe.etg" "${HERE}/unattackable-control.ini" \
+    --objects "${UNATTACKABLE_OBJECTS}" > "${LOG_DIR}/build.log" 2>&1
 check "the map and its test copies are built by the editor's agent commands" \
     "$([[ $? == 0 && -f "${WORK}/maps/${MAP}/${MAP}.endmap" && -f "${WORK}/probe/${MAP}/${MAP}.endmap" &&
         -f "${WORK}/hospital/${MAP}/${MAP}.endmap" && -f "${WORK}/climb/${MAP}/${MAP}.endmap" &&
         -f "${WORK}/eapath/${MAP}/${MAP}.endmap" && -f "${WORK}/levels/${MAP}/${MAP}.endmap" &&
         -f "${WORK}/damage/${MAP}/${MAP}.endmap" && -f "${WORK}/plain/${MAP}/${MAP}.endmap" &&
         -f "${WORK}/shop/${MAP}/${MAP}.endmap" && -f "${WORK}/keep/${MAP}/${MAP}.endmap" &&
-        -f "${WORK}/eatext/${MAP}/${MAP}.endmap" ]]; echo $?)"
+        -f "${WORK}/eatext/${MAP}/${MAP}.endmap" && -f "${WORK}/unattackable/${MAP}/${MAP}.endmap" &&
+        -f "${WORK}/attackable/${MAP}/${MAP}.endmap" ]]; echo $?)"
 # Without the map there is nothing to play: the editor's refusal (an editor older than the map's triggers: "unknown
 # function") instead of a failure for every check.
 if [[ "${fail}" != 0 ]]; then
@@ -210,7 +233,7 @@ wavesRun() {  # log name, more game arguments
         -testMapListObjects "${WAVE_LIST}" -testMapPurchaseScience "${SCIENCE},${PURCHASE_FRAME}" "${@:2}"
 }
 wavesRun Waves -testMapTrackObjects 30 -testMapCrcLog 3001-3600 -testMapFloatingTextLog
-cp "${WORK}/home-Waves/user/Replays/"*.rep "${LOG_DIR}/waves.rep" 2>/dev/null
+cp "${WORK}/home-Waves/user/Replays/00000000.rep" "${LOG_DIR}/waves.rep" 2>/dev/null
 log="${LOG_DIR}/Waves.log"
 started Waves 6000
 check "Waves: America on team 1 (start 1), the GLA on team 2 (start 2), the human on team 1" \
@@ -290,7 +313,7 @@ fi
 # to the waypoint it was walking to, as EA's units always did; the trace of the same game shows it.
 play WavesEA "${WORK}/eapath" 6000 'FactionAmerica;FactionGLA' 1 -testMapAIDifficulty 'hard;easy'
 started WavesEA 6000
-if cp "${WORK}/home-WavesEA/user/Replays/"*.rep "${LOG_DIR}/waves-ea.rep" 2>/dev/null; then
+if cp "${WORK}/home-WavesEA/user/Replays/00000000.rep" "${LOG_DIR}/waves-ea.rep" 2>/dev/null; then
     END_APP="${APP}" MAPS_DIR="${WORK}/eapath" "${PROJECT_ROOT}/scripts/qa/replays/trace-replay-macos.sh" \
         "${LOG_DIR}/waves-ea.rep" "${LOG_DIR}/waves-ea.trace.sqlite" -noaudio -replayTracePositions 15 \
         > "${LOG_DIR}/TraceEA.log" 2>&1
@@ -384,8 +407,8 @@ respawnEffects() {  # log name, frame: the respawn sound and the camera move to 
 for killed in 300 1200; do
     respawnEffects Hero $((killed + 300))
 done
-check "Hero: no other respawn sound or camera move" \
-    "$([[ "$(grep -a -c -E '^TEST_MAP trigger_(sound|camera) ' "${log}")" == 4 ]]; echo $?)"
+check "Hero: no other respawn sound or camera move (the start's camera move to Burton aside, section 12)" \
+    "$([[ "$(grep -a -E '^TEST_MAP trigger_(sound|camera) ' "${log}" | grep -a -c -v ' milliseconds=0 ')" == 4 ]]; echo $?)"
 check "Hero: the new Burton is no veteran" \
     "$(line "${log}" '^TEST_MAP list_object .* template=AmericaInfantryColonelBurton .* veterancy=0 ')"
 check "Hero: the human is not defeated while Burton is dead (a draw at frame 1800)" "$(line "${log}" '^TEST_MAP result draw frame=1800$')"
@@ -487,7 +510,7 @@ check "Levels: the new Burton has the level's health (350 at level 4), no vetera
     "$([[ "$(burton "${log}" max_health)" == 350.0 && "$(burton "${log}" health)" == 350.0 && "$(burton "${log}" veterancy)" == 0 && \
         "$(line "${log}" '^TEST_MAP damage_bonus id=[0-9]+ template=AmericaInfantryColonelBurton percent=30$')" == 0 ]]; echo $?)"
 levelsRun LevelsAlive 900
-cp "${WORK}/home-LevelsAlive/user/Replays/"*.rep "${LOG_DIR}/levels.rep" 2>/dev/null
+cp "${WORK}/home-LevelsAlive/user/Replays/00000000.rep" "${LOG_DIR}/levels.rep" 2>/dev/null
 log="${LOG_DIR}/LevelsAlive.log"
 check "LevelsAlive: Burton alive after the eight kills is elite, his health the level's 350 with the elite's 130% (health $(burton "${log}" health)/$(burton "${log}" max_health), veterancy $(burton "${log}" veterancy)), damage bonus 30%" \
     "$([[ "$(burton "${log}" max_health)" == 455.0 && "$(burton "${log}" veterancy)" == 2 && \
@@ -616,7 +639,7 @@ check "Shop: Burton is not stealthed before the camouflage, stealthed with it ($
     "$([[ "$(variable "${log}" StealthedBeforeCamouflage)" == 0 && "$(variable "${log}" StealthedWithCamouflage)" -ge 18 ]]; echo $?)"
 # The purchases and the uses are orders of the message stream as a network game sends them: the replay, made of the
 # same messages, plays them back with the same CRCs.
-if cp "${WORK}/home-Shop/user/Replays/"*.rep "${LOG_DIR}/shop.rep" 2>/dev/null; then
+if cp "${WORK}/home-Shop/user/Replays/00000000.rep" "${LOG_DIR}/shop.rep" 2>/dev/null; then
     game Shop ShopReplay -replay "${LOG_DIR}/shop.rep"
     compares="$(grep -a -c "REPLAY_CRC_COMPARE" "${LOG_DIR}/ShopReplay.log")"
     mismatches="$(grep -a -c "REPLAY_CRC_COMPARE.* MISMATCH" "${LOG_DIR}/ShopReplay.log")"
@@ -708,6 +731,70 @@ check "KeepSaved: every frame's CRC and every object's CRC to frame 1000 are tho
 check "KeepSaved: the new Burton has the same items and uses, and the game ends as without the load" \
     "$([[ "$(uses "${LOG_DIR}/KeepSaved.log")" == "$(uses "${log}")" && \
         -n "$(ending KeepUnsaved)" && "$(ending KeepUnsaved)" == "$(ending KeepSaved)" ]]; echo $?)"
+
+# 12. The start camera: on the human's Burton from the first frame, wherever his team starts.
+START_CAMERA_DISTANCE=30  # world units: the camera's point and Burton's (his spawn point is half a cell off a cell)
+startCamera() {  # log name, the computer players' starts, the human's team, the hospital's x
+    play "$1" "${WORK}/maps" 30 'FactionAmerica;FactionGLA' "$3" -testMapAIStart "$2" -testMapCamera \
+        -testMapListObjects AmericaInfantryColonelBurton -testMapTrackObjects 1
+    local cameraLog="${LOG_DIR}/$1.log" frame hero camera
+    started "$1" 30
+    check "$1: Burton enters at his team's hospital (x $4)" \
+        "$(line "${cameraLog}" "^TEST_MAP track_object frame=1 id=[0-9]+ template=AmericaInfantryColonelBurton .* x=$4\\.[05] y=1020\\.[05] ")"
+    check "$1: the trigger's move to Burton at once is the human's (the start's camera move)" \
+        "$(line "${cameraLog}" "^TEST_MAP trigger_camera frame=[01] for=player[0-9]+ x=$4 y=1020 milliseconds=0 ease_in=0 ease_out=0 result=moved$")"
+    for frame in 1 2; do
+        hero="$(grep -a -E "^TEST_MAP track_object frame=1 id=[0-9]+ template=AmericaInfantryColonelBurton " "${cameraLog}" | \
+            head -1 | sed -E 's/.* x=([0-9.-]+) y=([0-9.-]+) .*/\1 \2/')"
+        camera="$(grep -a -E '^TEST_MAP camera frame=[0-9]+ ' "${cameraLog}" | \
+            awk -v frame="${frame}" '{ split($3, f, "="); if (f[2] + 0 <= frame) { last = $0 } } END { print last }' | \
+            sed -E 's/.* x=([0-9.-]+) y=([0-9.-]+)$/\1 \2/')"
+        check "$1: at frame ${frame} the human's camera looks at his Burton (camera ${camera:-none}, Burton ${hero:-none})" \
+            "$(python3 -I -c "import sys; c, h = '${camera}'.split(), '${hero}'.split(); sys.exit(0 if len(c) == 2 and len(h) == 2 and ((float(c[0]) - float(h[0])) ** 2 + (float(c[1]) - float(h[1])) ** 2) ** 0.5 <= ${START_CAMERA_DISTANCE} else 1)"; echo $?)"
+    done
+}
+startCamera StartCameraWestTeam1 '1;2' 1 300
+startCamera StartCameraWestTeam2 '2;1' 2 300
+startCamera StartCameraEastTeam1 '2;1' 1 2700
+startCamera StartCameraEastTeam2 '1;2' 2 2700
+
+# 13. Burton selected at the start: the human's first click on the ground moves him.
+START_SELECT_X=420
+START_SELECT_Y=1100
+play StartSelect "${WORK}/maps" 450 'FactionAmerica;FactionGLA' 1 -testMapMove "${START_SELECT_X},${START_SELECT_Y},30" \
+    -testMapListObjects AmericaInfantryColonelBurton -testMapTrackObjects 30
+log="${LOG_DIR}/StartSelect.log"
+started StartSelect 450
+check "StartSelect: the map's \"Burton enters\" selects Burton for the human (the trigger's selection is his)" \
+    "$(line "${log}" '^TEST_MAP trigger_select frame=[01] object=[0-9]+ for=player[0-9]+ result=selected$')"
+check "StartSelect: the human's click at frame 30 is a move order of one selected unit" \
+    "$(line "${log}" "^TEST_MAP move frame=30 x=${START_SELECT_X}\\.0 y=${START_SELECT_Y}\\.0 selected=1 messages=1$")"
+heroEnd="$(grep -a -E '^TEST_MAP track_object frame=[0-9]+ id=[0-9]+ template=AmericaInfantryColonelBurton ' "${log}" | \
+    tail -1 | sed -E 's/.* x=([0-9.-]+) y=([0-9.-]+) .*/\1 \2/')"
+check "StartSelect: Burton walks to the click (at the end ${heroEnd:-none}, the click ${START_SELECT_X} ${START_SELECT_Y})" \
+    "$(python3 -I -c "import sys; h = '${heroEnd}'.split(); sys.exit(0 if len(h) == 2 and ((float(h[0]) - ${START_SELECT_X}) ** 2 + (float(h[1]) - ${START_SELECT_Y}) ** 2) ** 0.5 <= 30 else 1)"; echo $?)"
+
+# 14. The hospital and the shop are no targets; the control copy without UNATTACKABLE.
+UNATTACKABLE_ORDERS="EnemyAtHospital,Hospital1,60;EnemyAtShop,Shop1,60;OwnTank,Hospital1,60,force;OwnTank,Shop1,60,force"
+for copy in Unattackable Attackable; do
+    play "${copy}" "${WORK}/$(tr '[:upper:]' '[:lower:]' <<< "${copy}")" 450 'FactionAmerica;FactionChina' 2 \
+        -testMapAttack "${UNATTACKABLE_ORDERS}" -testMapShots AmericaTankCrusader
+    started "${copy}" 450
+done
+attacks() {  # log, can_attack regex: how many of the run's four attack clicks had it
+    grep -a -c -E "^TEST_MAP attack frame=60 object=[0-9]+ target=[0-9]+ forced=(yes|no) can_attack=($2)$" "$1"
+}
+shots() { grep -a -c -E '^TEST_MAP shot frame=[0-9]+ object=[0-9]+ template=AmericaTankCrusader ' "$1"; }
+log="${LOG_DIR}/Unattackable.log"
+check "Unattackable: no tank fires at the hospital or the shop, ordered or idle ($(shots "${log}") shots)" \
+    "$([[ "$(shots "${log}")" == 0 ]]; echo $?)"
+check "Unattackable: an enemy's click and an owner's Ctrl click attack on either is not possible ($(attacks "${log}" not_possible) of 4)" \
+    "$([[ "$(attacks "${log}" not_possible)" == 4 ]]; echo $?)"
+log="${LOG_DIR}/Attackable.log"
+check "Attackable (control, without UNATTACKABLE): the same tanks fire ($(shots "${log}") shots)" \
+    "$([[ "$(shots "${log}")" -gt 0 ]]; echo $?)"
+check "Attackable (control): the same attacks are possible ($(attacks "${log}" 'possible|possible_after_moving') of 4)" \
+    "$([[ "$(attacks "${log}" 'possible|possible_after_moving')" == 4 ]]; echo $?)"
 
 echo "-- ${fail} failed"
 exit "${fail}"
