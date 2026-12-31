@@ -44,7 +44,6 @@
 #include "Common/FrameHitchLog.h"
 #include "Common/LocalFileSystem.h"
 #include "Common/ReplaySimulation.h"
-#include "Common/LanNamesCheck.h"
 #include "Common/MapListReport.h"
 #include "Common/LanTest.h"
 #include "Common/UpdateCheck.h"
@@ -1004,7 +1003,7 @@ void parseListMaps(CommandLineArguments& arguments) {
 }
 
 void parseLanNamesCheck(CommandLineArguments& arguments) {
-    TheLanNamesCheck.requested = TRUE;
+    TheWritableGlobalData->m_commandLineData.lanNamesCheck = true;
     TheWritableGlobalData->m_shellMapOn = FALSE;
     TheWritableGlobalData->m_playIntro = FALSE;
     TheWritableGlobalData->m_playSizzle = FALSE;

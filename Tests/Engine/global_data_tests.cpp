@@ -28,6 +28,13 @@
 #include "Common/GlobalData.h"
 #include "GameLogic/Weapon.h"
 
+TEST_CASE("GlobalData", "[constructor]") {
+    GlobalDataOwner globalDataOwner;
+    GlobalData& globalData = globalDataOwner.globalData();
+
+    CHECK_FALSE(globalData.m_commandLineData.lanNamesCheck);
+}
+
 TEST_CASE("GlobalData", "[reset]") {
     GlobalDataOwner globalDataOwner;
     GlobalData& originalGlobalData = globalDataOwner.globalData();
@@ -80,6 +87,15 @@ TEST_CASE("GlobalData", "[newOverride]") {
         CHECK(overrideGlobalData != &originalGlobalData);
         CHECK(overrideGlobalData->cashBountyTextForReceiverOnly);
         CHECK(overrideGlobalData->m_checkForUpdates != originalGlobalData.m_checkForUpdates);
+
+        originalGlobalData.reset();
+    }
+    SECTION("the command line's data goes along: -lanNamesCheck still asked for (GameMain reads it from the latest)") {
+        originalGlobalData.m_commandLineData.lanNamesCheck = true;
+
+        GlobalData* overrideGlobalData = TheWritableGlobalData->newOverride();
+
+        CHECK(overrideGlobalData->m_commandLineData.lanNamesCheck);
 
         originalGlobalData.reset();
     }

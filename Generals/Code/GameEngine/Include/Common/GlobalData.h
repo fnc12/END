@@ -72,6 +72,8 @@ class CommandLineData {
   public:
     // -testMap and its options (Common/TestMap.h); the engine's TestMap is made from them.
     TestMapSettings testMapSettings;
+    // -lanNamesCheck (Common/LanNamesCheck.h): GameMain runs the check instead of the game when headless.
+    bool lanNamesCheck = false;
 };
 
 //-------------------------------------------------------------------------------------------------

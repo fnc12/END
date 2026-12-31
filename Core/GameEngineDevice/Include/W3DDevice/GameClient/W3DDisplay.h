@@ -40,8 +40,11 @@
 #include "W3DDevice/GameClient/W3DModelCameoTextures.h"
 #include "W3DDevice/GameClient/W3DShaderManagerResetHook.h"
 
+#include <memory>
+
 class VideoBuffer;
 class W3DDebugDisplay;
+class W3DPostProcess;
 class DisplayString;
 class W3DAssetManager;
 class LightClass;
@@ -280,6 +283,9 @@ class W3DDisplay : public Display {
 
     // The shader manager's resources across a device reset, with or without terrain.
     W3DShaderManagerResetHook shaderManagerResetHook;
+
+    // The bloom, tone curve and FXAA pass over the 3D world, made by init() when not headless; null otherwise.
+    std::unique_ptr<W3DPostProcess> w3dPostProcess;
 
     enum {
         FPS,  ///< debug display frames per second
