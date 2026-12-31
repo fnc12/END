@@ -216,19 +216,22 @@ try {
         }
     }
 
-    # Replays that start from a save (Tests\replays\save-start-replays.json, GeneralsMD Common/ReplayStart.h):
+    # Games saved and loaded (Tests\replays\save-start-replays.json, GeneralsMD Common/SaveGameReplay.h):
     # the game plays the entry's test map headless (-testMap), saves at saveFrame, loads that save in the
-    # game and plays on to the last frame. The continued game is recorded as a replay that holds the save
-    # (made from the game's own map: it stays in the throwaway profile). That replay is played back like
-    # the others and must also give the original replay's CRCs after the save (compare_save_start_crcs.py;
+    # game and plays on to the last frame. The save holds the match's replay, so the continued game is
+    # recorded on from it: its replay (GENREP) is the match from its start (made from the game's own map: it
+    # stays in the throwaway profile). That replay is played back like the others and must give every CRC of the
+    # original replay, the ones before the save too (compare_save_start_crcs.py from frame 0;
     # with "matchesOriginal": false the difference is only reported);
-    # with "trace", once more with -replayTrace (the same CRCs); with "damagedSave", a copy whose save is cut in
-    # its GameLogic block (damage_start_save.py) must be refused with exit code 1 and "did not load", not crash
-    # (no .crc: nothing is compared). Logs: <name>.record.log, <name>.log / .crc, <name>.trace.log / .crc / .sqlite,
-    # <name>.damaged.log.
+    # with "trace", once more with -replayTrace (the same CRCs). With "damagedSave", a copy of the replay that starts
+    # from a save (GENSAV, Common/ReplayStart.h: a game loaded from an older build's save) in the replay dir,
+    # SAVE_START_REPLAY, whose save is cut in its GameLogic block (damage_start_save.py) must be refused with exit
+    # code 1 and "did not load", not crash (no .crc: nothing is compared). Logs: <name>.record.log, <name>.log / .crc,
+    # <name>.trace.log / .crc / .sqlite, <name>.damaged.log.
     $saveStart = Join-Path $projectRoot 'Tests\replays\save-start-replays.json'
     $compareSaveStart = Join-Path $projectRoot 'scripts\qa\replays\compare_save_start_crcs.py'
     $damageStartSave = Join-Path $projectRoot 'scripts\qa\replays\damage_start_save.py'
+    $saveStartReplay = Join-Path $userData 'Replays\macos_2p_pripyat_gui_save_start.rep'
     if (Test-Path $saveStart) {
         foreach ($entry in (Get-Content $saveStart -Raw | ConvertFrom-Json)) {
             $recordLog = Join-Path $logDir "$($entry.name).record.log"
@@ -246,9 +249,9 @@ try {
                 $stream.Close()
                 $tag = [Text.Encoding]::ASCII.GetString($bytes)
             }
-            if ($code -ne 0 -or -not (Select-String -LiteralPath $recordLog -Pattern 'TEST_MAP ok' -Quiet) -or $tag -ne 'GENSAV') {
+            if ($code -ne 0 -or -not (Select-String -LiteralPath $recordLog -Pattern 'TEST_MAP ok' -Quiet) -or $tag -ne 'GENREP') {
                 $fail++
-                "FAIL  $($entry.name).rep  exit $code ($($secs)s)  the game continued from the save was not recorded as a replay that starts from it  log: $recordLog"
+                "FAIL  $($entry.name).rep  exit $code ($($secs)s)  the game continued from the save was not recorded as the match from its start (GENREP)  log: $recordLog"
                 continue
             }
             $replay = Join-Path $userData "Replays\$($entry.name).rep"
@@ -288,7 +291,7 @@ try {
                 } else {
                     $originalCrc = Join-Path $logDir "$([IO.Path]::GetFileNameWithoutExtension($entry.original)).crc"
                     $ErrorActionPreference = 'Continue'
-                    $againstOriginal = (& $python.Source -I $compareSaveStart $originalCrc $crc $entry.saveFrame 2>&1) -join ' '
+                    $againstOriginal = (& $python.Source -I $compareSaveStart $originalCrc $crc 0 2>&1) -join ' '
                     $compared = ($LASTEXITCODE -eq 0)
                     $ErrorActionPreference = 'Stop'
                     if (-not $compared) {
@@ -318,7 +321,7 @@ try {
                     continue
                 }
                 $ErrorActionPreference = 'Continue'
-                $damageNote = (& $python.Source -I $damageStartSave $replay $damagedReplay 2>&1) -join ' '
+                $damageNote = (& $python.Source -I $damageStartSave $saveStartReplay $damagedReplay 2>&1) -join ' '
                 $damaged = ($LASTEXITCODE -eq 0)
                 $ErrorActionPreference = 'Stop'
                 if (-not $damaged) {
