@@ -54,7 +54,8 @@ class EscapeRouting {
 
     // The window the Back side button closes in a match: the one Esc closes first. None with the pause menu open or
     // with no window open over the game: Back leaves the pause menu alone.
-    std::optional<EscapeTarget> routeBack(bool pauseMenuVisible, const std::vector<InGameOverlay>& inGameOverlays) const;
+    std::optional<EscapeTarget> routeBack(bool pauseMenuVisible,
+                                          const std::vector<InGameOverlay>& inGameOverlays) const;
 
     // The index of the button Esc presses on a shell screen, none when no Back or Cancel button is shown and enabled.
     // A Back or Cancel button of a panel over the screen (ButtonMultiBack, ButtonLoadCancel, ...) wins over the

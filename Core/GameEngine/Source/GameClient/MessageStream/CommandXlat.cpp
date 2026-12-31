@@ -3026,8 +3026,8 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
             // 08/12/2026). The windows Esc closes first, topmost first: GameClient/EscapeRouting.h.
             const InGameOverlays inGameOverlays;
             const EscapeRouting escapeRouting;
-            const EscapeTarget escapeTarget = escapeRouting.route(
-                TheInGameUI != nullptr && TheInGameUI->isQuitMenuVisible(), inGameOverlays.list());
+            const EscapeTarget escapeTarget =
+                escapeRouting.route(TheInGameUI != nullptr && TheInGameUI->isQuitMenuVisible(), inGameOverlays.list());
             if (escapeTarget == EscapeTarget::PauseMenu) {
                 ToggleQuitMenu();
             } else {
