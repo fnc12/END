@@ -13,19 +13,18 @@ Since END 0.1.5 (the owner's decision of 16/12/2026):
   `vX.Y.Z` (`v0.1.0` to `v0.1.5` were tagged on 16/12/2026 on the commits the changelog's "Commits of" links end at).
 - Work on a feature branch (or a worktree) from `fork/dev`, push it to `fork`, open a pull request into `dev`
   (`gh pr create --base dev --body-file <file>`). Keep it current with `dev` by **merging** `fork/dev` into it.
-- **The CI of a pull request is started by hand**, because a pull request may be someone else's code and our CI runs on
-  the owner's machines (casablanca, the Mac, the gaming PC) with his game data. Nothing runs by itself on a pull request:
-  - Woodpecker: https://ci.endrts.com, the repository, "Run pipeline" on the pull request's branch (event `manual`:
-    every workflow runs, the game data steps included);
-  - GitHub Actions: `gh workflow run unit-tests.yml --ref <branch>` and `gh workflow run ci.yml --ref <branch>`
-    (`replay-tests-crossplatform.yml` too when the change touches the game logic).
-  A pull request from a fork (a branch outside fnc12/END) cannot be started this way at all: whoever has write access
-  reads the change first and, only if it is safe, pushes its commits to a branch of fnc12/END and starts that. GitHub
-  also asks for the owner's approval before a fork's pull request runs any workflow ("Require approval for all external
-  contributors"), and Woodpecker for forks ("require approval: forks").
+- **Woodpecker runs a pull request into `dev` or `master` by itself** (since 31/12/2026, the owner's decision of
+  30/12): every workflow, the game data steps included, on each push to the pull request's branch. A pull request from
+  a fork (a branch outside fnc12/END) is a stranger's code on the owner's machines (casablanca, the Mac, the gaming PC,
+  with his game data): Woodpecker holds it until the owner approves it (repository setting "require approval: forks"),
+  and whoever has write access reads the change first. A manual run ("Run pipeline" on a branch, event `manual`)
+  still works for a branch without a pull request.
+  - GitHub Actions stay manual: `gh workflow run unit-tests.yml --ref <branch>` and `gh workflow run ci.yml --ref
+    <branch>` (`replay-tests-crossplatform.yml` too when the change touches the game logic). GitHub also asks for the
+    owner's approval before a fork's pull request runs any workflow ("Require approval for all external contributors").
 - **Merging into `dev`**: a plain merge commit only (squash and rebase merging are switched off in the repository's
   settings; never rebase or squash a branch, never push with `--force`). An agent merges its own pull request
-  (`gh pr merge <n> --merge`) when the manual CI is green and the task is technical. A pull request whose result the
+  (`gh pr merge <n> --merge`) when the CI of its head commit is green and the task is technical. A pull request whose result the
   owner has to see and approve himself (how the game or the editor looks or feels, a map's balance) waits for his OK.
   Pull requests of other people are never merged without the owner's OK.
 - Pushes to `dev` and `master` start CI by themselves (Woodpecker's five workflows, GitHub's `ci.yml`,
