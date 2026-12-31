@@ -69,7 +69,7 @@
 #include "end_map/map_string_labels.h"
 #include "end_map/slot_rules_cache_text.h"
 #include "Common/MapIdentityStore.h"
-#include "Common/version.h"
+#include "gitinfo.h"
 #include "PlatformCacheDirectory.h"
 #include "end_map/ea_map_converter.h"
 #include <filesystem>
@@ -1236,12 +1236,10 @@ const MapMetaData* MapCache::findMapByIdentityAmongMaps(UnsignedInt crc, Unsigne
 
 const MapIdentityRecord* MapCache::storedIdentity(const AsciiString& mapPath) {
     if (this->mapIdentityStore == nullptr) {
-        // Identities of this build only, and none of a build with changes not committed ("~" before its hash).
-        const AsciiString gitShortHash = Version::buildAsciiGitShortHash();
+        // Identities of this build only, and none of a build with changes not committed.
         std::string build;
-        if (!gitShortHash.isEmpty() && !gitShortHash.startsWith("~")) {
-            build =
-                std::format("{} {} {}", gitShortHash.str(), end_map::EaMapConverter::version, end_map::Format::version);
+        if (!GitUncommittedChanges && GitShortSHA1[0] != '\0') {
+            build = std::format("{} {} {}", GitShortSHA1, end_map::EaMapConverter::version, end_map::Format::version);
         }
         std::optional<std::filesystem::path> filePath;
         if (const std::optional<std::filesystem::path> userCacheDirectory = Platform::GetUserCacheDirectory()) {
