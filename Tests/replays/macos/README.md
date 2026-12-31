@@ -56,30 +56,51 @@ once at that frame, as a player's save from the menu, and plays on) and log it a
 `<name>.save<frame>`. A save must not change the simulation, so these runs must stay in sync with
 the same CRCs as the plain ones.
 
-## Replays that start from a save
+## Games saved and loaded
 
-A game continued from a save is recorded too (`GeneralsMD/Code/GameEngine/Include/Common/ReplayStart.h`):
-when a skirmish save is loaded (from the main menu or in a game), the recorder starts a replay that holds
-the save file. Such a replay begins with `GENSAV` instead of `GENREP` (a build that does not know it refuses
-the file as not a replay); after the GENREP header fields come a section version, the start frame, the save's
-size, CRC and bytes; then the commands as usual (version 1, from before the save held the logic random state, also
-has that state after the start frame). Playback loads the save as a player does from the main menu and plays the
-commands from the start frame on, as a replay (observer, replay controls). Replays of new games are unchanged.
+A save holds its match's replay as far as it was recorded (`GeneralsMD/Code/GameEngine/Include/Common/SaveGameReplay.h`,
+the `CHUNK_MatchReplay` block). When such a save is loaded in a game (from the main menu or in a game), "Last Replay"
+is that replay and the recorder goes on writing after it, so the replay of the game is the match from its start, not
+a replay of the game after the load (the owner's Corridors playtest of 30/12/2026).
+A load restores the game exactly (since 04/12/2026, see `docs/WORKLOG/2026-12-DIARY.md`), so the replay plays on
+through the save's frame with the recorded CRCs.
 
-`Tests/replays/save-start-replays.json` lists such replays for the runners. They are not committed (the
+`Tests/replays/save-start-replays.json` lists such games for the runners. Their replays are not committed (the
 save holds the map, built from the game's own data): each runner records one at run time with
 `-testMap <map> -testMapFrames <frames> -testMapSeed <seed> -testMapSaveFrame <saveFrame>` (the game saves at
-that frame, loads the save in the game and plays on; the continued game is the Last Replay), then plays it
-as `<name>.rep` (and `<name>.trace.rep` with `-replayTrace`). It passes when every CRC matches and its CRCs
-after the save are the original replay's (`scripts/qa/replays/compare_save_start_crcs.py`); the CI compares
-its CRCs across platforms like the others. A load restores the game exactly (since 04/12/2026, see
-`docs/WORKLOG/2026-12-DIARY.md`), so with `"matchesOriginal": true` a continued game whose CRCs after the save differ
-from the uninterrupted game's fails; with `false` the difference would only be reported.
+that frame, loads the save in the game and plays on; the continued game is the Last Replay, it must begin with
+`GENMAP`, see below), then plays it as `<name>.rep` (and `<name>.trace.rep` with `-replayTrace`), and once more as
+`<name>.nomap.rep` with the map's folder taken out of the profile: it must play on the map it carries with the same
+CRCs, and the copy of the map it plays on is deleted when the playback is over (nothing is left in `Replays/Maps`).
+It passes when every CRC
+matches and its CRCs, from frame 0 on, are the original replay's (`scripts/qa/replays/compare_save_start_crcs.py`
+with save frame 0); the CI compares its CRCs across platforms like the others. With `"matchesOriginal": false` a
+difference from the original would only be reported.
 
-With `"damagedSave": true` the runners also make `<name>.damaged.rep`, a copy whose save is cut in the middle of
-its GameLogic block (`scripts/qa/replays/damage_start_save.py`, the size and CRC rewritten for the shorter save):
-the game loads the save's first objects, then the load fails. It passes when the game refuses it with exit code 1
-and `REPLAY_START_SAVE ... did not load`; a crash or any other exit code fails. No CRCs are compared for it.
+## Replays that carry their map
+
+A replay names its map by its path. A new game on an END map (`.endmap`) is recorded as `GENMAP`: the `GENREP`
+header, then the map section (a version, the map file's size, CRC and bytes), then the commands as usual. Playback
+writes that map to the replay folder's `Maps/<CRC>/` (no map list shows a map there), reads it into the map cache and
+plays on it, so the replay plays the recorded game on the recorded map when the map was changed or deleted since (the
+playtest copies of Hormuz, the Corridors map rebuilt between playtests: "the map was not found on this device").
+Replays of EA's maps stay `GENREP`.
+
+## Replays that start from a save
+
+A save of an older build holds no match's replay. A game loaded from it is recorded as a replay that holds the save
+(`GeneralsMD/Code/GameEngine/Include/Common/ReplayStart.h`): such a replay begins with `GENSAV` instead of `GENREP` (a
+build that does not know it refuses the file as not a replay); after the GENREP header fields come a section
+version, the start frame, the save's size, CRC and bytes; then the commands as usual (version 1, from before the save
+held the logic random state, also has that state after the start frame). Playback loads the save as a player does
+from the main menu and plays the commands from the start frame on, as a replay (observer, replay controls).
+`macos_2p_pripyat_gui_save_start.rep` is one; the runners play it with the other replays.
+
+With `"damagedSave": true` the runners also make `<name>.damaged.rep`, a copy of `macos_2p_pripyat_gui_save_start.rep`
+whose save is cut in the middle of its GameLogic block (`scripts/qa/replays/damage_start_save.py`, the size and CRC
+rewritten for the shorter save): the game loads the save's first objects, then the load fails. It passes when the
+game refuses it with exit code 1 and `REPLAY_START_SAVE ... did not load`; a crash or any other exit code fails. No
+CRCs are compared for it.
 
 ## Traces
 

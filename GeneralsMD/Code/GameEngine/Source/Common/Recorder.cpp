@@ -26,7 +26,9 @@
 
 #include "Common/Recorder.h"
 #include "Common/AutoReplayKeeper.h"
+#include "Common/EndMapSource.h"
 #include "Common/ReplayFilesImpl.h"
+#include "Common/ReplayMapAvailability.h"
 #include "Common/LogicFrameProfiler.h"
 #include "Common/file.h"
 #include "Common/FileSystem.h"
@@ -65,6 +67,9 @@
 
 #include <algorithm>
 #include <array>
+#include <filesystem>
+#include <format>
+#include <iostream>
 #include <string>
 #include <vector>
 
@@ -94,6 +99,15 @@ constexpr const UnsignedInt replayBufferBytes = 8192;
 constexpr std::string_view saveGameReplayTag = "GENSAV";
 static_assert(saveGameReplayTag.size() == sizeof(s_genrep) - 1,
               "Both replay tags have the same length, so the header offsets are the same");
+// A replay of a new game on an END map carries the map file: it begins with this tag instead of GENREP (a build that
+// does not know it refuses the file as not a replay); after the local player index comes the map section
+// (replayMapVersion, the map file's size, CRC and bytes), then the rest as in GENREP. Playback plays on the replay's own
+// map, so a replay plays when the map was changed or deleted since (the Corridors playtest of 30.12.2026: "the map
+// was not found on this device").
+constexpr std::string_view mapReplayTag = "GENMAP";
+static_assert(mapReplayTag.size() == sizeof(s_genrep) - 1,
+              "Every replay tag has the same length, so the header offsets are the same");
+constexpr UnsignedInt replayMapVersion = 1;
 constexpr UnsignedInt replayStartSaveVersionWithRandomState = 1;
 constexpr UnsignedInt replayStartSaveVersionWithoutRandomState = 2;
 #if RETAIL_COMPATIBLE_XFER_SAVE
@@ -389,7 +403,9 @@ RecorderClass::RecorderClass() {
 /**
  * Destructor
  */
-RecorderClass::~RecorderClass() {}
+RecorderClass::~RecorderClass() {
+    this->deleteReplayMap();
+}
 
 /**
  * Initialization
@@ -506,6 +522,7 @@ void RecorderClass::stopPlayback() {
         m_file = nullptr;
     }
     m_fileName.clear();
+    this->deleteReplayMap();
 
     if (!m_doingAnalysis) {
         TheGameLogic->exitGame();
@@ -583,22 +600,67 @@ void RecorderClass::startRecording(GameDifficulty diff,
     m_mode = RECORDERMODETYPE_RECORD;
     m_originalGameMode = originalGameMode;
 
-    AsciiString filepath = getReplayDir();
+    // The slot list (starting spots, color, alliances, etc) and the game's map.
+    AsciiString theSlotList;
+    Int localIndex = -1;
+    AsciiString gameMapPath;
+    if (TheNetwork) {
+        if (TheLAN) {
+            GameInfo* game = TheLAN->GetMyGame();
+            DEBUG_ASSERTCRASH(game, ("Starting a LAN game with no LANGameInfo object!"));
+            theSlotList = GameInfoToAsciiString(game);
+            gameMapPath = game->getMap();
 
-    // We have to make sure the replay dir exists.
-    TheFileSystem->createDirectory(filepath);
+            for (Int i = 0; i < MAX_SLOTS; ++i) {
+                if (game->getLocalIP() == game->getSlot(i)->getIP()) {
+                    localIndex = i;
+                    break;
+                }
+            }
+        }
+#if defined(SAGE_USE_GAMESPY)
+        else {
+            theSlotList = GameInfoToAsciiString(TheGameSpyGame);
+            gameMapPath = TheGameSpyGame->getMap();
+            localIndex = TheGameSpyGame->getLocalSlotNum();
+        }
+#endif
+    } else {
+        if (TheSkirmishGameInfo) {
+            TheSkirmishGameInfo->setCRCInterval(REPLAY_CRC_INTERVAL);
+            theSlotList = GameInfoToAsciiString(TheSkirmishGameInfo);
+            gameMapPath = TheSkirmishGameInfo->getMap();
+            DEBUG_LOG(("GameInfo String: %s", theSlotList.str()));
+            localIndex = 0;
+        } else {
+            // single player.  format the generic (empty) slotlist
+            m_gameInfo.setCRCInterval(REPLAY_CRC_INTERVAL);
+            theSlotList = GameInfoToAsciiString(&m_gameInfo);
+            gameMapPath = m_gameInfo.getMap();
+        }
+    }
 
-    m_fileName = getLastReplayFileName();
-    m_fileName.concat(getReplayExtention());
-    filepath.concat(m_fileName);
-    m_file = TheFileSystem->openFile(filepath.str(), File::WRITE | File::BINARY);
-    if (m_file == nullptr) {
-        DEBUG_ASSERTCRASH(m_file != nullptr, ("Failed to create replay file"));
+    // A new game on an END map carries the map file (mapReplayTag), so the replay plays when the map is
+    // changed or gone; a game continued from a save has it in the save.
+    std::optional<std::string> replayMap;
+    if (replayStart == ReplayStart::NewGame && MapCache::isEndMapPath(gameMapPath)) {
+        const EndMapSource endMapSource;
+        replayMap = endMapSource.readFile(std::string_view(gameMapPath.str(), gameMapPath.getLength()));
+        if (!replayMap.has_value() || replayMap->empty()) {
+            DEBUG_LOG(("RecorderClass::startRecording - the map '%s' cannot be read, the replay does not carry it",
+                       gameMapPath.str()));
+            replayMap.reset();
+        }
+    }
+
+    if (!this->openLastReplayFile()) {
         return;
     }
     // TheSuperHackers @info the null terminator needs to be ignored to maintain retail replay file layout
     if (replayStart == ReplayStart::SaveGame) {
         m_file->write(saveGameReplayTag.data(), static_cast<Int>(saveGameReplayTag.size()));
+    } else if (replayMap.has_value()) {
+        m_file->write(mapReplayTag.data(), static_cast<Int>(mapReplayTag.size()));
     } else {
         m_file->writeFormat("%s", s_genrep);
     }
@@ -652,40 +714,6 @@ void RecorderClass::startRecording(GameDifficulty diff,
 	fwrite(&numPlayers, sizeof(numPlayers), 1, m_file);
 	*/
 
-    // Write the slot list.
-    AsciiString theSlotList;
-    Int localIndex = -1;
-    if (TheNetwork) {
-        if (TheLAN) {
-            GameInfo* game = TheLAN->GetMyGame();
-            DEBUG_ASSERTCRASH(game, ("Starting a LAN game with no LANGameInfo object!"));
-            theSlotList = GameInfoToAsciiString(game);
-
-            for (Int i = 0; i < MAX_SLOTS; ++i) {
-                if (game->getLocalIP() == game->getSlot(i)->getIP()) {
-                    localIndex = i;
-                    break;
-                }
-            }
-        }
-#if defined(SAGE_USE_GAMESPY)
-        else {
-            theSlotList = GameInfoToAsciiString(TheGameSpyGame);
-            localIndex = TheGameSpyGame->getLocalSlotNum();
-        }
-#endif
-    } else {
-        if (TheSkirmishGameInfo) {
-            TheSkirmishGameInfo->setCRCInterval(REPLAY_CRC_INTERVAL);
-            theSlotList = GameInfoToAsciiString(TheSkirmishGameInfo);
-            DEBUG_LOG(("GameInfo String: %s", theSlotList.str()));
-            localIndex = 0;
-        } else {
-            // single player.  format the generic (empty) slotlist
-            m_gameInfo.setCRCInterval(REPLAY_CRC_INTERVAL);
-            theSlotList = GameInfoToAsciiString(&m_gameInfo);
-        }
-    }
     logGameStart(theSlotList);
     DEBUG_LOG(("RecorderClass::startRecording - theSlotList = %s", theSlotList.str()));
 
@@ -698,6 +726,8 @@ void RecorderClass::startRecording(GameDifficulty diff,
 
     if (replayStart == ReplayStart::SaveGame) {
         writeStartSave(startSave);
+    } else if (replayMap.has_value()) {
+        this->writeReplayMap(replayMap.value());
     }
 
     /*
@@ -770,6 +800,74 @@ void RecorderClass::startRecordingFromSave(std::string_view saveFilePath) {
                    startSave);
 }
 
+// The "Last Replay" file, opened for writing as m_file; false if it cannot be created.
+bool RecorderClass::openLastReplayFile() {
+    AsciiString filepath = getReplayDir();
+
+    // We have to make sure the replay dir exists.
+    TheFileSystem->createDirectory(filepath);
+
+    m_fileName = getLastReplayFileName();
+    m_fileName.concat(getReplayExtention());
+    filepath.concat(m_fileName);
+    m_file = TheFileSystem->openFile(filepath.str(), File::WRITE | File::BINARY);
+    if (m_file == nullptr) {
+        DEBUG_ASSERTCRASH(m_file != nullptr, ("Failed to create replay file"));
+        return false;
+    }
+    return true;
+}
+
+// The match's replay as recorded until now, for a save (GameState::saveGame): the file's bytes (the frames before this
+// one, whose commands are all written), the match's start time and map. None when no game is being recorded.
+std::optional<MatchReplay> RecorderClass::getMatchReplaySoFar() {
+    if (m_mode != RECORDERMODETYPE_RECORD || m_file == nullptr) {
+        return std::nullopt;
+    }
+    m_file->flush();
+    AsciiString filepath = getReplayDir();
+    filepath.concat(m_fileName);
+    std::vector<char> bytes;
+    if (!readWholeFile(std::string_view(filepath.str(), filepath.getLength()), bytes)) {
+        DEBUG_LOG(("RecorderClass::getMatchReplaySoFar - the replay '%s' cannot be read", filepath.str()));
+        return std::nullopt;
+    }
+    MatchReplay matchReplay;
+    matchReplay.bytes.assign(bytes.begin(), bytes.end());
+    matchReplay.startTime = this->recordingStartTime;
+    matchReplay.mapPath.assign(this->recordingMapPath.str(), this->recordingMapPath.getLength());
+    return matchReplay;
+}
+
+// A game just loaded from a save that holds its match's replay: "Last Replay" is that replay, and the
+// commands from the loaded frame on are recorded after it, so the replay plays the match from its start. A load
+// restores the game exactly (Tests/replays/macos/README.md), so playing on through the save's frame gives the same
+// CRCs. Bytes that are not a replay are recorded as a replay that starts from the save (startRecordingFromSave).
+void RecorderClass::continueRecording(const MatchReplay& matchReplay, std::string_view saveFilePath) {
+    const GameMode gameMode = TheGameLogic->getGameMode();
+    if (!isRecordedGameMode(gameMode)) {
+        return;
+    }
+    const std::string_view replayTag = std::string_view(matchReplay.bytes).substr(0, saveGameReplayTag.size());
+    if (replayTag != std::string_view(s_genrep) && replayTag != saveGameReplayTag && replayTag != mapReplayTag) {
+        DEBUG_LOG(("RecorderClass::continueRecording - the save holds no replay, it is recorded from the save"));
+        this->startRecordingFromSave(saveFilePath);
+        return;
+    }
+
+    DEBUG_ASSERTCRASH(m_file == nullptr, ("Starting to record game while game is in progress."));
+    reset();
+    m_mode = RECORDERMODETYPE_RECORD;
+    m_originalGameMode = gameMode;
+    if (!this->openLastReplayFile()) {
+        return;
+    }
+    m_file->write(matchReplay.bytes.data(), static_cast<Int>(matchReplay.bytes.size()));
+    m_file->flush();
+    this->recordingStartTime = matchReplay.startTime;
+    this->recordingMapPath = AsciiString(matchReplay.mapPath.c_str());
+}
+
 // The start save section, written right after the save was loaded: the
 // logic frame (and in version 1 the logic random state) are the ones the first recorded frame starts from.
 void RecorderClass::writeStartSave(std::span<const char> startSave) {
@@ -794,6 +892,22 @@ void RecorderClass::writeStartSave(std::span<const char> startSave) {
     m_file->write(&saveCRCValue, sizeof(saveCRCValue));
 
     m_file->write(startSave.data(), static_cast<Int>(saveSize));
+}
+
+// The map section of a replay that carries its map (mapReplayTag).
+void RecorderClass::writeReplayMap(std::string_view mapBytes) {
+    const UnsignedInt version = replayMapVersion;
+    m_file->write(&version, sizeof(version));
+
+    const UnsignedInt mapSize = static_cast<UnsignedInt>(mapBytes.size());
+    m_file->write(&mapSize, sizeof(mapSize));
+
+    CRC mapCRC;
+    mapCRC.computeCRC(mapBytes.data(), static_cast<Int>(mapSize));
+    const UnsignedInt mapCRCValue = mapCRC.get();
+    m_file->write(&mapCRCValue, sizeof(mapCRCValue));
+
+    m_file->write(mapBytes.data(), static_cast<Int>(mapSize));
 }
 
 /**
@@ -1011,8 +1125,15 @@ Bool RecorderClass::readReplayHeader(ReplayHeader& header, const AsciiString& fi
     header.startSaveSize = 0;
     header.startSaveCRC = 0;
     header.startSaveOffset = 0;
+    header.carriesMap = false;
+    header.mapSize = 0;
+    header.mapCRC = 0;
+    header.mapOffset = 0;
     if (tagText == std::string_view(s_genrep, sizeof(s_genrep) - 1)) {
         header.replayStart = ReplayStart::NewGame;
+    } else if (tagText == mapReplayTag) {
+        header.replayStart = ReplayStart::NewGame;
+        header.carriesMap = true;
     } else if (tagText == saveGameReplayTag) {
         header.replayStart = ReplayStart::SaveGame;
     } else {
@@ -1099,6 +1220,15 @@ Bool RecorderClass::readReplayHeader(ReplayHeader& header, const AsciiString& fi
         return FALSE;
     }
 
+    if (header.carriesMap && !this->readReplayMap(header)) {
+        DEBUG_LOG(("RecorderClass::readReplayHeader - the map section is invalid."));
+        m_gameInfo.endGame();
+        m_gameInfo.reset();
+        m_file->close();
+        m_file = nullptr;
+        return FALSE;
+    }
+
     if (!forPlayback) {
         m_gameInfo.endGame();
         m_gameInfo.reset();
@@ -1107,6 +1237,107 @@ Bool RecorderClass::readReplayHeader(ReplayHeader& header, const AsciiString& fi
     }
 
     return TRUE;
+}
+
+// The map section of a GENMAP replay (see mapReplayTag).
+bool RecorderClass::readReplayMap(ReplayHeader& header) {
+    UnsignedInt version = 0;
+    if (m_file->read(&version, sizeof(version)) != sizeof(version) || version != replayMapVersion) {
+        return false;
+    }
+    if (m_file->read(&header.mapSize, sizeof(header.mapSize)) != sizeof(header.mapSize)) {
+        return false;
+    }
+    if (m_file->read(&header.mapCRC, sizeof(header.mapCRC)) != sizeof(header.mapCRC)) {
+        return false;
+    }
+    header.mapOffset = m_file->seek(0, File::CURRENT);
+    const Int fileSize = m_file->size();
+    if (header.mapSize == 0 || header.mapOffset > fileSize ||
+        header.mapSize > static_cast<UnsignedInt>(fileSize - header.mapOffset)) {
+        return false;
+    }
+    const Int afterMap = header.mapOffset + static_cast<Int>(header.mapSize);
+    return m_file->seek(afterMap, File::START) == afterMap;
+}
+
+// The replay's own map is the game's map: its file is written to the replay folder's Maps\<CRC> (no map list
+// shows a map there, and a map of another CRC gets a folder of its own) and read into the map cache, as a map of the
+// player's is. m_file is left after the map section.
+bool RecorderClass::useReplayMap(const ReplayHeader& header) {
+    std::string mapBytes(header.mapSize, '\0');
+    const Int afterMap = header.mapOffset + static_cast<Int>(header.mapSize);
+    const bool read =
+        m_file->seek(header.mapOffset, File::START) == header.mapOffset &&
+        m_file->read(mapBytes.data(), static_cast<Int>(header.mapSize)) == static_cast<Int>(header.mapSize);
+    if (m_file->seek(afterMap, File::START) != afterMap || !read) {
+        return false;
+    }
+    CRC mapCRC;
+    mapCRC.computeCRC(mapBytes.data(), static_cast<Int>(header.mapSize));
+    if (mapCRC.get() != header.mapCRC) {
+        std::cerr << std::format(
+                         "[GeneralsX] REPLAY_MAP the map in the replay is damaged (CRC {:08X}, expected {:08X})\n",
+                         mapCRC.get(),
+                         header.mapCRC)
+                  << std::flush;
+        return false;
+    }
+
+    const char separator = getNativePathSeparator();
+    const std::string mapsFolder = std::format("{}Maps", getReplayDir().str());
+    const std::string mapFolder = std::format("{}{}{:08X}", mapsFolder, separator, header.mapCRC);
+    TheFileSystem->createDirectory(AsciiString(mapsFolder.c_str()));
+    TheFileSystem->createDirectory(AsciiString(mapFolder.c_str()));
+    const AsciiString mapPath(
+        std::format("{}{}{}", mapFolder, separator, getFileName(m_gameInfo.getMap().str())).c_str());
+
+    File* mapFile = TheFileSystem->openFile(mapPath.str(), File::WRITE | File::BINARY);
+    if (mapFile == nullptr) {
+        return false;
+    }
+    const bool written =
+        mapFile->write(mapBytes.data(), static_cast<Int>(header.mapSize)) == static_cast<Int>(header.mapSize);
+    mapFile->close();
+    this->replayMapPath = mapPath.str();
+    if (!written || TheMapCache == nullptr || TheMapCache->addMapFile(mapPath) == nullptr) {
+        std::cerr << std::format("[GeneralsX] REPLAY_MAP the map of the replay cannot be used: '{}'\n", mapPath.str())
+                  << std::flush;
+        this->deleteReplayMap();
+        return false;
+    }
+    std::cerr << std::format("[GeneralsX] REPLAY_MAP the replay plays on its own map '{}' (recorded as '{}')\n",
+                             mapPath.str(),
+                             m_gameInfo.getMap().str())
+              << std::flush;
+    m_gameInfo.setMap(mapPath);
+    return true;
+}
+
+// The copy of the replay's map is the playback's only: it is deleted when the playback is over, its folder and the
+// Maps folder too when nothing else is in them.
+void RecorderClass::deleteReplayMap() {
+    if (this->replayMapPath.empty()) {
+        return;
+    }
+    const std::filesystem::path mapPath(this->replayMapPath);
+    this->replayMapPath.clear();
+    std::error_code errorCode;
+    std::filesystem::remove(mapPath, errorCode);
+    if (errorCode) {
+        std::cerr << std::format("[GeneralsX] REPLAY_MAP the map of the replay cannot be deleted: '{}'\n",
+                                 mapPath.string())
+                  << std::flush;
+        return;
+    }
+    const std::filesystem::path mapFolder = mapPath.parent_path();
+    if (std::filesystem::is_empty(mapFolder, errorCode) && !errorCode) {
+        std::filesystem::remove(mapFolder, errorCode);
+    }
+    const std::filesystem::path mapsFolder = mapFolder.parent_path();
+    if (std::filesystem::is_empty(mapsFolder, errorCode) && !errorCode) {
+        std::filesystem::remove(mapsFolder, errorCode);
+    }
 }
 
 // The start save section of a GENSAV replay (see saveGameReplayTag).
@@ -1357,9 +1588,10 @@ void RecorderClass::loadQueuedReplay() {
         return;
     }
 
-    // A replay that starts from a save has its map in the save.
-    if (header.replayStart == ReplayStart::NewGame &&
-        (TheMapCache == nullptr || TheMapCache->findMap(gameInfo.getMap()) == nullptr)) {
+    // A replay that carries its map or starts from a save (the save holds the map) has it.
+    const ReplayMapAvailability replayMapAvailability;
+    const MapMetaData* mapOnDevice = TheMapCache != nullptr ? TheMapCache->findMap(gameInfo.getMap()) : nullptr;
+    if (!replayMapAvailability.hasMap(header, mapOnDevice)) {
         DEBUG_LOG(("Replay '%s' requires unavailable map '%s'", filename.str(), gameInfo.getMap().str()));
         showQueuedReplayMapNotFound();
         return;
@@ -1388,9 +1620,18 @@ Bool RecorderClass::playbackFile(AsciiString filename) {
         return FALSE;
     }
 
+    if (header.carriesMap && !this->useReplayMap(header)) {
+        m_gameInfo.endGame();
+        m_gameInfo.reset();
+        m_file->close();
+        m_file = nullptr;
+        return FALSE;
+    }
+
     // A replay that starts from a save: the save is loaded first, as a
     // player loads it from the main menu; m_file is then open again after the save.
     if (header.replayStart == ReplayStart::SaveGame && !m_doingAnalysis && !loadStartSave(header, filename)) {
+        this->deleteReplayMap();
         return FALSE;
     }
 

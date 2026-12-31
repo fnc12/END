@@ -216,19 +216,24 @@ try {
         }
     }
 
-    # Replays that start from a save (Tests\replays\save-start-replays.json, GeneralsMD Common/ReplayStart.h):
+    # Games saved and loaded (Tests\replays\save-start-replays.json, GeneralsMD Common/SaveGameReplay.h):
     # the game plays the entry's test map headless (-testMap), saves at saveFrame, loads that save in the
-    # game and plays on to the last frame. The continued game is recorded as a replay that holds the save
-    # (made from the game's own map: it stays in the throwaway profile). That replay is played back like
-    # the others and must also give the original replay's CRCs after the save (compare_save_start_crcs.py;
+    # game and plays on to the last frame. The save holds the match's replay, so the continued game is
+    # recorded on from it: its replay (GENMAP, GENREP that carries its END map) is the match from its start (made from the game's own map: it
+    # stays in the throwaway profile). That replay is played back like the others and must give every CRC of the
+    # original replay, the ones before the save too (compare_save_start_crcs.py from frame 0;
     # with "matchesOriginal": false the difference is only reported);
-    # with "trace", once more with -replayTrace (the same CRCs); with "damagedSave", a copy whose save is cut in
-    # its GameLogic block (damage_start_save.py) must be refused with exit code 1 and "did not load", not crash
-    # (no .crc: nothing is compared). Logs: <name>.record.log, <name>.log / .crc, <name>.trace.log / .crc / .sqlite,
-    # <name>.damaged.log.
+    # with "trace", once more with -replayTrace (the same CRCs); always once more as <name>.nomap.rep with the map's folder
+    # taken out of the profile: the replay carries its END map (GENMAP, the Corridors playtest's "the map was not found on
+    # this device") and must play on it with the same CRCs. With "damagedSave", a copy of the replay that starts
+    # from a save (GENSAV, Common/ReplayStart.h: a game loaded from an older build's save) in the replay dir,
+    # SAVE_START_REPLAY, whose save is cut in its GameLogic block (damage_start_save.py) must be refused with exit
+    # code 1 and "did not load", not crash (no .crc: nothing is compared). Logs: <name>.record.log, <name>.log / .crc,
+    # <name>.trace.log / .crc / .sqlite, <name>.damaged.log.
     $saveStart = Join-Path $projectRoot 'Tests\replays\save-start-replays.json'
     $compareSaveStart = Join-Path $projectRoot 'scripts\qa\replays\compare_save_start_crcs.py'
     $damageStartSave = Join-Path $projectRoot 'scripts\qa\replays\damage_start_save.py'
+    $saveStartReplay = Join-Path $userData 'Replays\macos_2p_pripyat_gui_save_start.rep'
     if (Test-Path $saveStart) {
         foreach ($entry in (Get-Content $saveStart -Raw | ConvertFrom-Json)) {
             $recordLog = Join-Path $logDir "$($entry.name).record.log"
@@ -246,9 +251,9 @@ try {
                 $stream.Close()
                 $tag = [Text.Encoding]::ASCII.GetString($bytes)
             }
-            if ($code -ne 0 -or -not (Select-String -LiteralPath $recordLog -Pattern 'TEST_MAP ok' -Quiet) -or $tag -ne 'GENSAV') {
+            if ($code -ne 0 -or -not (Select-String -LiteralPath $recordLog -Pattern 'TEST_MAP ok' -Quiet) -or $tag -ne 'GENMAP') {
                 $fail++
-                "FAIL  $($entry.name).rep  exit $code ($($secs)s)  the game continued from the save was not recorded as a replay that starts from it  log: $recordLog"
+                "FAIL  $($entry.name).rep  exit $code ($($secs)s)  the game continued from the save was not recorded as the match from its start with its map (GENMAP)  log: $recordLog"
                 continue
             }
             $replay = Join-Path $userData "Replays\$($entry.name).rep"
@@ -256,6 +261,7 @@ try {
             $replaySize = (Get-Item $replay).Length
             $variants = @('plain')
             if ($entry.trace) { $variants += 'trace' }
+            $variants += 'nomap'
             foreach ($variant in $variants) {
                 $base = $entry.name
                 $traceArgs = ""
@@ -265,12 +271,20 @@ try {
                     $base = "$($entry.name).trace"
                     $traceArgs = "-replayTrace `"$trace`""
                 }
+                # The map taken out of the profile: the replay plays on the map it carries.
+                $mapFolder = Join-Path $userData "Maps\$($entry.map)"
+                $mapAway = Join-Path $userData "$($entry.map).away"
+                if ($variant -eq 'nomap') {
+                    $base = "$($entry.name).nomap"
+                    Move-Item -LiteralPath $mapFolder -Destination $mapAway
+                }
                 $label = "$base.rep"
                 $log = Join-Path $logDir "$base.log"
                 $crc = Join-Path $logDir "$base.crc"
                 $sw = [Diagnostics.Stopwatch]::StartNew()
                 $code = Invoke-Game "-headless $ExtraArgs $traceArgs -replay `"$replay`"" $log
                 $secs = [int]$sw.Elapsed.TotalSeconds
+                if ($variant -eq 'nomap') { Move-Item -LiteralPath $mapAway -Destination $mapFolder }
                 $lines = @(Select-String -LiteralPath $log -Pattern 'REPLAY_CRC_COMPARE frame=(\d+) inGame=0x([0-9A-F]+)')
                 $lines | ForEach-Object { "$($_.Matches[0].Groups[1].Value) $($_.Matches[0].Groups[2].Value)" } | Set-Content $crc
                 $compares = $lines.Count
@@ -283,12 +297,20 @@ try {
                     } elseif (Compare-Object (Get-Content (Join-Path $logDir "$($entry.name).crc")) (Get-Content $crc)) {
                         $problem = "the CRCs differ from the run without -replayTrace"
                     }
+                } elseif ($variant -eq 'nomap') {
+                    if (-not (Select-String -LiteralPath $log -Pattern 'REPLAY_MAP the replay plays on its own map' -Quiet)) {
+                        $problem = "the replay did not play on the map it carries"
+                    } elseif (Compare-Object (Get-Content (Join-Path $logDir "$($entry.name).crc")) (Get-Content $crc)) {
+                        $problem = "the CRCs differ from the run with the map in the profile"
+                    } elseif (Get-ChildItem -LiteralPath (Join-Path $userData 'Replays\Maps') -File -Recurse -ErrorAction SilentlyContinue) {
+                        $problem = "the copy of the map the replay carries is left in Replays\Maps"
+                    }
                 } elseif (-not $python) {
                     $problem = "python not found: the CRCs after the save cannot be compared with the original's"
                 } else {
                     $originalCrc = Join-Path $logDir "$([IO.Path]::GetFileNameWithoutExtension($entry.original)).crc"
                     $ErrorActionPreference = 'Continue'
-                    $againstOriginal = (& $python.Source -I $compareSaveStart $originalCrc $crc $entry.saveFrame 2>&1) -join ' '
+                    $againstOriginal = (& $python.Source -I $compareSaveStart $originalCrc $crc 0 2>&1) -join ' '
                     $compared = ($LASTEXITCODE -eq 0)
                     $ErrorActionPreference = 'Stop'
                     if (-not $compared) {
@@ -318,7 +340,7 @@ try {
                     continue
                 }
                 $ErrorActionPreference = 'Continue'
-                $damageNote = (& $python.Source -I $damageStartSave $replay $damagedReplay 2>&1) -join ' '
+                $damageNote = (& $python.Source -I $damageStartSave $saveStartReplay $damagedReplay 2>&1) -join ' '
                 $damaged = ($LASTEXITCODE -eq 0)
                 $ErrorActionPreference = 'Stop'
                 if (-not $damaged) {

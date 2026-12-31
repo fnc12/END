@@ -331,6 +331,8 @@ void GameState::init() {
     addSnapshotBlock("CHUNK_ParticleSystem", TheParticleSystemManager, SNAPSHOT_SAVELOAD);
     addSnapshotBlock("CHUNK_TerrainVisual", TheTerrainVisual, SNAPSHOT_SAVELOAD);
     addSnapshotBlock("CHUNK_GhostObject", TheGhostObjectManager, SNAPSHOT_SAVELOAD);
+    // The match's replay (Common/SaveGameReplay.h): last, an older build skips it as an unknown block.
+    addSnapshotBlock("CHUNK_MatchReplay", &this->saveGameReplay, SNAPSHOT_SAVELOAD);
 
     // add all the snapshot objects to our list of data blocks for deep CRCs of logic
     addSnapshotBlock("CHUNK_TeamFactory", TheTeamFactory, SNAPSHOT_DEEPCRC_LOGICONLY);
@@ -580,6 +582,11 @@ SaveResult GameState::saveGame(AsciiString filename, UnicodeString desc, SaveFil
     // this is now done during startNewGame()
     //	gameInfo->pristineMapName = TheCampaignManager->getCurrentMap();
 
+    // The replay the match has so far goes into the save, so a game loaded from it is recorded from the match's start.
+    if (which == SNAPSHOT_SAVELOAD && TheRecorder != nullptr) {
+        this->saveGameReplay.setMatchReplay(TheRecorder->getMatchReplaySoFar());
+    }
+
     // write the save file
     try {
 
@@ -590,8 +597,10 @@ SaveResult GameState::saveGame(AsciiString filename, UnicodeString desc, SaveFil
 
         // close the file and get out of here
         xferSave.close();
+        this->saveGameReplay.setMatchReplay(std::nullopt);
         return SaveResult(SC_ERROR, filename);
     }
+    this->saveGameReplay.setMatchReplay(std::nullopt);
 
     // close the file
     xferSave.close();
@@ -658,6 +667,9 @@ SaveCode GameState::loadGame(AvailableGameInfo gameInfo, LoadGamePurpose loadGam
     TheGhostObjectManager->saveLockGhostObjects(TRUE);
 
     LatchRestore<Bool> inLoadGame(m_isInLoadGame, TRUE);
+
+    // A save without the match's replay block (an older build's) leaves none from an earlier load.
+    this->saveGameReplay.setMatchReplay(std::nullopt);
 
     // load the save data
     Bool error = FALSE;
@@ -730,11 +742,17 @@ SaveCode GameState::loadGame(AvailableGameInfo gameInfo, LoadGamePurpose loadGam
         gameInfo->missionMapName.clear();
 
     }
-    // A game continued from a save is recorded too: its replay holds
-    // this save and starts from it (Common/ReplayStart.h). The recorder records the game modes a new game
+    // A game continued from a save is recorded too. The save holds the match's replay up to the save: the recording goes
+    // on from it, so the replay starts with the match. A save without it (an older build's) is recorded as a replay
+    // that holds this save and starts from it (Common/ReplayStart.h). The recorder records the game modes a new game
     // is recorded in. The previous game's recording was finished by TheGameEngine->reset() above.
     else if (loadGamePurpose == LoadGamePurpose::Play && TheRecorder != nullptr) {
-        TheRecorder->startRecordingFromSave(filepath.str());
+        if (const std::optional<MatchReplay>& matchReplay = this->saveGameReplay.getMatchReplay()) {
+            TheRecorder->continueRecording(matchReplay.value(), filepath.str());
+        } else {
+            TheRecorder->startRecordingFromSave(filepath.str());
+        }
+        this->saveGameReplay.setMatchReplay(std::nullopt);
     }
 
     return SC_OK;

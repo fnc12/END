@@ -68,6 +68,7 @@ set(GAMEENGINE_SRC
 #    Include/Common/LocalFileSystem.h
 #    Include/Common/MapObject.h
 #    Include/Common/MapReaderWriterInfo.h
+    Include/Common/MatchReplay.h
 #    Include/Common/MessageStream.h
 #    Include/Common/MiniLog.h
 #    Include/Common/MiscAudio.h
@@ -98,10 +99,12 @@ set(GAMEENGINE_SRC
     Include/Common/AutoReplayKeeper.h
     Include/Common/ReplayFiles.h
     Include/Common/ReplayFilesImpl.h
+    Include/Common/ReplayMapAvailability.h
     Include/Common/ReplayTraceOptions.h
 #    Include/Common/ReplaySimulation.h
     Include/Common/Registry.h
     Include/Common/ResourceGatheringManager.h
+    Include/Common/SaveGameReplay.h
     Include/Common/Science.h
     Include/Common/ScopedMutex.h
     Include/Common/ScoreKeeper.h
@@ -641,6 +644,7 @@ set(GAMEENGINE_SRC
     Source/Common/Recorder.cpp
     Source/Common/AutoReplayKeeper.cpp
     Source/Common/ReplayFilesImpl.cpp
+    Source/Common/ReplayMapAvailability.cpp
 #    Source/Common/ReplaySimulation.cpp
 #    Source/Common/RTS/AcademyStats.cpp
     Source/Common/RTS/ActionManager.cpp
@@ -691,6 +695,7 @@ set(GAMEENGINE_SRC
     Source/Common/System/SaveGame/GameState.cpp
     Source/Common/System/SaveGame/GameStateFoldersImpl.cpp
     Source/Common/System/SaveGame/GameStateMap.cpp
+    Source/Common/System/SaveGame/SaveGameReplay.cpp
 #    Source/Common/System/Snapshot.cpp
     Source/Common/System/StackDump.cpp
 #    Source/Common/System/StreamingArchiveFile.cpp

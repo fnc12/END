@@ -24,6 +24,7 @@
 
 #pragma once
 
+#include "Common/MatchReplay.h"
 #include "Common/MessageStream.h"
 #include "Common/RandomValue.h"
 #include "Common/ReplayStart.h"
@@ -31,6 +32,7 @@
 
 #include <optional>
 #include <span>
+#include <string>
 #include <string_view>
 
 // TheSuperHackers @build fighter19 11/02/2026 Use time_compat.h for SYSTEMTIME on Linux
@@ -191,6 +193,12 @@ class RecorderClass : public SubsystemInterface {
         UnsignedInt startSaveSize;
         UnsignedInt startSaveCRC;
         Int startSaveOffset;
+        // A replay that carries its map (GENMAP): the END map file's size and CRC and where its bytes are in the
+        // replay. A replay that starts from a save has its map in the save.
+        bool carriesMap = false;
+        UnsignedInt mapSize = 0;
+        UnsignedInt mapCRC = 0;
+        Int mapOffset = 0;
     };
     Bool readReplayHeader(ReplayHeader& header, const AsciiString& filename, Bool forPlayback);
 
@@ -232,6 +240,12 @@ class RecorderClass : public SubsystemInterface {
     // A game just loaded from this save file (GameState::loadGame) is recorded
     // as a replay that starts from the save, when its game mode is one a new game is recorded in.
     void startRecordingFromSave(std::string_view saveFilePath);
+    // The match's replay as recorded until now, for a save (GameState::saveGame); none when no game is recorded.
+    std::optional<MatchReplay> getMatchReplaySoFar();
+    // A game just loaded from a save that holds its match's replay (GameState::loadGame) is recorded on from that
+    // replay, so its replay starts with the match; a save of no replay is recorded from the save
+    // (startRecordingFromSave).
+    void continueRecording(const MatchReplay& matchReplay, std::string_view saveFilePath);
 
   protected:
     // replayStart and startSave (the save file's bytes, empty for a new game).
@@ -241,6 +255,11 @@ class RecorderClass : public SubsystemInterface {
                         Int maxFPS,
                         ReplayStart replayStart,
                         std::span<const char> startSave);  ///< Start recording to m_file.
+    bool openLastReplayFile();  ///< Opens "Last Replay" for writing as m_file.
+    void writeReplayMap(std::string_view mapBytes);  ///< The map section of a replay that carries its map.
+    bool readReplayMap(ReplayHeader& header);  ///< Reads the map section of the header; m_file is left after the map.
+    bool useReplayMap(const ReplayHeader& header);  ///< Playback: the replay's own map is the map of the game.
+    void deleteReplayMap();  ///< Deletes the copy useReplayMap wrote, if any.
     void
     writeStartSave(std::span<const char> startSave);  ///< The start save section of a replay that starts from a save.
     Bool readStartSave(
@@ -300,6 +319,9 @@ class RecorderClass : public SubsystemInterface {
     // replay. Valid while recording.
     SYSTEMTIME recordingStartTime = {};
     AsciiString recordingMapPath;
+
+    // The copy of the map of the replay being played, written by useReplayMap; empty when the map is not the replay's.
+    std::string replayMapPath;
 
     UnsignedInt m_nextFrame;  ///< The Frame that the next message is to be executed on.  This can be -1.
 };

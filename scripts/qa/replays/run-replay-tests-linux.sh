@@ -203,16 +203,20 @@ for run in "${runs[@]}"; do
         echo "FAIL  ${label}  exit ${code} (${secs}s)  ${compares} compares, ${mismatches} mismatched  ${detail}  log: ${log}"
     fi
 done
-# Replays that start from a save (Tests/replays/save-start-replays.json, GeneralsMD Common/ReplayStart.h):
+# Games saved and loaded (Tests/replays/save-start-replays.json, GeneralsMD Common/SaveGameReplay.h):
 # the game plays the entry's test map headless (-testMap), saves at saveFrame, loads that save in the
-# game and plays on to the last frame. The continued game is recorded as a replay that holds the save
-# (made from the game's own map: it stays in the throwaway profile). That replay is played back like
-# the others and must also give the original replay's CRCs after the save (compare_save_start_crcs.py;
+# game and plays on to the last frame. The save holds the match's replay, so the continued game is
+# recorded on from it: its replay (GENMAP, GENREP that carries its END map) is the match from its start (made from the game's own map: it
+# stays in the throwaway profile). That replay is played back like the others and must give every CRC of the
+# original replay, the ones before the save too (compare_save_start_crcs.py from frame 0;
 # with "matchesOriginal": false the difference is only reported);
-# with "trace", once more with -replayTrace (the same CRCs); with "damagedSave", a copy whose save is cut in
-# its GameLogic block (damage_start_save.py) must be refused with exit code 1 and "did not load", not crash
-# (no .crc: nothing is compared). Logs: <name>.record.log, <name>.log / .crc, <name>.trace.log / .crc / .sqlite,
-# <name>.damaged.log.
+# with "trace", once more with -replayTrace (the same CRCs); always once more as <name>.nomap.rep with the map's folder
+# taken out of the profile: the replay carries its END map (GENMAP, the Corridors playtest's "the map was not found on
+# this device") and must play on it with the same CRCs. With "damagedSave", a copy of the replay that starts
+# from a save (GENSAV, Common/ReplayStart.h: a game loaded from an older build's save) in the replay dir,
+# SAVE_START_REPLAY, whose save is cut in its GameLogic block (damage_start_save.py) must be refused with exit
+# code 1 and "did not load", not crash (no .crc: nothing is compared). Logs: <name>.record.log, <name>.log / .crc,
+# <name>.trace.log / .crc / .sqlite, <name>.damaged.log.
 run_game() {
     ( cd "${GAME_DIR}" && \
       GENERALSX_USER_DATA_DIR="${USER_DATA}" CNC_GENERALS_ZH_PATH="${ZH_DATA}" CNC_GENERALS_PATH="${GEN_DATA}" \
@@ -222,6 +226,7 @@ run_game() {
 SAVE_START="${PROJECT_ROOT}/Tests/replays/save-start-replays.json"
 COMPARE_SAVE_START="${PROJECT_ROOT}/scripts/qa/replays/compare_save_start_crcs.py"
 DAMAGE_START_SAVE="${PROJECT_ROOT}/scripts/qa/replays/damage_start_save.py"
+SAVE_START_REPLAY="${USER_DATA}/Replays/macos_2p_pripyat_gui_save_start.rep"
 if [[ -f "${SAVE_START}" ]]; then
     while read -r ss_name ss_map ss_frames ss_seed ss_save ss_original ss_trace ss_match ss_damaged; do
         record_log="${LOG_DIR}/${ss_name}.record.log"
@@ -232,15 +237,16 @@ if [[ -f "${SAVE_START}" ]]; then
             -testMapSeed "${ss_seed}" -testMapSaveFrame "${ss_save}" > "${record_log}" 2>&1
         code=$?
         secs=$(( $(date +%s) - start ))
-        if (( code != 0 )) || ! grep -a -q "TEST_MAP ok" "${record_log}" || [[ "$(head -c 6 "${last_replay}" 2>/dev/null)" != GENSAV ]]; then
+        if (( code != 0 )) || ! grep -a -q "TEST_MAP ok" "${record_log}" || [[ "$(head -c 6 "${last_replay}" 2>/dev/null)" != GENMAP ]]; then
             fail=$((fail + 1))
-            echo "FAIL  ${ss_name}.rep  exit ${code} (${secs}s)  the game continued from the save was not recorded as a replay that starts from it  log: ${record_log}"
+            echo "FAIL  ${ss_name}.rep  exit ${code} (${secs}s)  the game continued from the save was not recorded as the match from its start with its map (GENMAP)  log: ${record_log}"
             continue
         fi
         cp "${last_replay}" "${USER_DATA}/Replays/${ss_name}.rep"
         replay_size=$(wc -c < "${last_replay}" | tr -d ' ')
         variants=(plain)
         [[ "${ss_trace}" == True ]] && variants+=(trace)
+        variants+=(nomap)
         for variant in "${variants[@]}"; do
             label="${ss_name}.rep"
             against_original=""
@@ -249,10 +255,17 @@ if [[ -f "${SAVE_START}" ]]; then
                 label="${ss_name}.trace.rep"
                 trace_args=(-replayTrace "${LOG_DIR}/${ss_name}.trace.sqlite")
             fi
+            # The map taken out of the profile: the replay plays on the map it carries.
+            map_away="${WORK}/${ss_map}.away"
+            if [[ "${variant}" == nomap ]]; then
+                label="${ss_name}.nomap.rep"
+                mv "${USER_DATA}/Maps/${ss_map}" "${map_away}"
+            fi
             log="${LOG_DIR}/${label%.rep}.log"
             start=$(date +%s)
             run_game ${trace_args[@]+"${trace_args[@]}"} -replay "${USER_DATA}/Replays/${ss_name}.rep" > "${log}" 2>&1
             code=$?
+            [[ "${variant}" == nomap ]] && mv "${map_away}" "${USER_DATA}/Maps/${ss_map}"
             (( code == 124 )) && code=timeout
             secs=$(( $(date +%s) - start ))
             grep -a -o "REPLAY_CRC_COMPARE frame=[0-9]* inGame=0x[0-9A-F]*" "${log}" \
@@ -267,7 +280,15 @@ if [[ -f "${SAVE_START}" ]]; then
                 elif ! diff -q "${LOG_DIR}/${ss_name}.crc" "${log%.log}.crc" > /dev/null 2>&1; then
                     problem="the CRCs differ from the run without -replayTrace"
                 fi
-            elif ! against_original="$(python3 -I "${COMPARE_SAVE_START}" "${LOG_DIR}/${ss_original%.rep}.crc" "${log%.log}.crc" "${ss_save}")"; then
+            elif [[ "${variant}" == nomap ]]; then
+                if ! grep -a -q "REPLAY_MAP the replay plays on its own map" "${log}"; then
+                    problem="the replay did not play on the map it carries"
+                elif ! diff -q "${LOG_DIR}/${ss_name}.crc" "${log%.log}.crc" > /dev/null 2>&1; then
+                    problem="the CRCs differ from the run with the map in the profile"
+                elif [[ -n "$(find "${USER_DATA}/Replays/Maps" -type f 2>/dev/null)" ]]; then
+                    problem="the copy of the map the replay carries is left in Replays/Maps"
+                fi
+            elif ! against_original="$(python3 -I "${COMPARE_SAVE_START}" "${LOG_DIR}/${ss_original%.rep}.crc" "${log%.log}.crc" 0)"; then
                 # "matchesOriginal": false: a load does not yet restore the game exactly, so the difference
                 # from the original is reported, not failed (Tests/replays/macos/README.md).
                 if [[ "${ss_match}" == True ]]; then
@@ -291,7 +312,7 @@ if [[ -f "${SAVE_START}" ]]; then
             log="${LOG_DIR}/${label%.rep}.log"
             damaged_replay="${USER_DATA}/Replays/${label}"
             start=$(date +%s)
-            if ! damage_note="$(python3 -I "${DAMAGE_START_SAVE}" "${USER_DATA}/Replays/${ss_name}.rep" "${damaged_replay}" 2>&1)"; then
+            if ! damage_note="$(python3 -I "${DAMAGE_START_SAVE}" "${SAVE_START_REPLAY}" "${damaged_replay}" 2>&1)"; then
                 fail=$((fail + 1))
                 echo "FAIL  ${label}  the damaged replay was not made: ${damage_note}"
                 continue

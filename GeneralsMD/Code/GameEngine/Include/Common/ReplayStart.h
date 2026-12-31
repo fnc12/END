@@ -18,7 +18,9 @@
 
 #pragma once
 
-// END @feature fnc12 04/12/2026 How a replay begins (Common/Recorder.h). A replay of a new game is EA's
-// format, unchanged ("GENREP"). A replay of a game continued from a save ("GENSAV") holds the save file the
-// game was loaded from: playback loads that save, then plays the commands recorded after it.
+// How a replay begins (Common/Recorder.h). A replay of a new game is EA's format ("GENREP"), or, on an END map,
+// the same with the map file after the header ("GENMAP"), so it plays when the map was changed or deleted since. A
+// replay of a game continued from a save of an older build ("GENSAV") holds the save file the game was loaded from:
+// playback loads that save, then plays the commands recorded after it. A game loaded from a save of this build goes
+// on with the match's replay the save holds (Common/SaveGameReplay.h).
 enum class ReplayStart { NewGame, SaveGame };

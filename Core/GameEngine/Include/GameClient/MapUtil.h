@@ -162,6 +162,10 @@ class MapCache : public std::map<AsciiString, MapMetaData> {
 
     const MapMetaData* findMap(AsciiString mapName);
 
+    // Reads one map file outside the map folders into the cache (the map a replay carries, RecorderClass): the map
+    // the game is played on, which no map list shows. Nothing when it is not a map the game can read.
+    const MapMetaData* addMapFile(const AsciiString& fileName);
+
     // The map whose identity is crc and size, for a replay or game
     // whose map path is not in the cache: first an EA map with that legacy identity (retail and older
     // replays carry it), then any map with that END identity. A map whose CRC matches is taken when
