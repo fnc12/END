@@ -123,6 +123,7 @@ add_executable(z_engine_tests
     test_map_command_line_flags_tests.cpp
     lan_test_command_line_flags_tests.cpp
     campaign_test_command_line_flags_tests.cpp
+    startup_command_line_flags_tests.cpp
     CommandLineFlagsMock.cpp
     command_line_parser_tests.cpp
     aligned_operator_new_tests.cpp
