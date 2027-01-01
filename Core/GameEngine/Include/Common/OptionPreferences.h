@@ -159,6 +159,11 @@ class OptionPreferences : public UserPreferences {
     // Camera height and terrain draw distance preference setters
     void setMaxCameraHeight(Real val);
     void setTerrainDrawDistanceScale(Real val);
+    // The Options menu's camera height (GameClient/CameraHeightPercent.h): CameraHeightPercent, else GeneralsX's
+    // MaxCameraHeight over EA's height, else EA's camera.
+    Int getCameraHeightPercent(Real eaMaxCameraHeight) const;
+    // Also drops GeneralsX's MaxCameraHeight, which the percent replaces.
+    void setCameraHeightPercent(Int percent);
     Real getGameWindowTransitionSpeedMultiplier() const;
     // Skirmish simulation tick rate configuration (#281)
     Int getSkirmishTickRate() const;

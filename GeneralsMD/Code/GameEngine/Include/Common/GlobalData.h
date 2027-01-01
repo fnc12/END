@@ -301,6 +301,9 @@ class GlobalData : public SubsystemInterface {
 #endif
     Real m_maxCameraHeight;
     Real m_minCameraHeight;
+    // The Options menu's camera height: how many times higher than m_maxCameraHeight the player's camera may go where
+    // the map allows (GameClient/CameraHeightPercent.h, GameClient/CameraZoomOut.h).
+    Real cameraHeightScale = 1.0f;
 
     Real m_terrainDrawDistanceScale;
 
