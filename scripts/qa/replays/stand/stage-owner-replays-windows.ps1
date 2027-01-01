@@ -1,5 +1,5 @@
 # Copy the owner's replays and user maps on a Windows machine (the gaming PC) into one folder with plain names,
-# for fetch-owner-replays.sh to take them with tar over ssh (the real folders have Cyrillic names under OneDrive,
+# for replay_stand.py fetch to take them with tar over ssh (the real folders have Cyrillic names under OneDrive,
 # which do not survive cmd and tar's command line).
 #
 #   powershell -NoProfile -ExecutionPolicy Bypass -File stage-owner-replays-windows.ps1 [-Outbox D:\ci\replay-stand\outbox]

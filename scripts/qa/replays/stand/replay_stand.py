@@ -16,6 +16,9 @@ Markdown report for the card that asked.
                                                       fetch, play every replay not played yet, write a report
     replay_stand.py --stand DIR report [ID ...]       the report of these replays (default: all) to stdout
 
+A build that failed is remembered (builds/<commit>.failed) and not built again, except by build --force or
+play --force; a failure that is not the commit's (docker, memory, the network) is not remembered.
+
 Replays of one build are never played by another: old replays do not play in new builds (the simulation changes
 on purpose; the owner decided on 19.12.2026 not to migrate replays), so the stand keeps a build per commit.
 A replay without a commit in its header (EA's, END before 0.1.0) is listed, not played.
@@ -31,8 +34,12 @@ DIR/stand.json (written once by hand on the stand machine, no secrets in it):
 
 Layout of DIR: inbox/<machine>/ (the last fetch as it came), replays/<id>.rep and <id>.json (id: the first 16
 hex digits of the file's SHA-256; the json has the header and where the file was found), maps/<machine>/ (the
-machine's user maps with lower case paths, as the Linux build looks them up), src/ (the clone the builds are
-made in), builds/<commit>/ (END, its libraries and generalsx.big), results/<id>/ (game.log, crc.txt, result.json,
+machine's user maps with lower case paths, as the Linux build looks them up), extra-maps/ (put there by hand: user
+maps no machine has any more, e.g. "Bay of Pigs" before 0.1.6, when it was a user map; a machine's own map of the
+same name wins), src/ (the clone the builds are made in), builds/<commit>/ (END, its libraries, generalsx.big and
+EndMaps.big: END's official maps, "Straight to Hormuz", "Bay of Pigs" since 0.1.6 and "Pripyat V3", which the game
+takes only from that archive next to it, made by that commit's scripts/release/build-end-maps.sh with that commit's
+end-editor-cli where the commit has the script), results/<id>/ (game.log, crc.txt, result.json,
 with --trace trace.sqlite, overview.txt, timeline.txt and map.png where matplotlib is), reports/<time>.md.
 """
 import argparse
@@ -68,11 +75,19 @@ STATUS_TEXT = {
     "noCommit": "в повторе нет коммита сборки",
     "buildFailed": "сборка не собралась",
     "unknownCommit": "коммита нет в репозитории",
+    "standError": "сбой стенда, повторю при следующем запуске",
 }
+# docker's own failure (125) and a container killed for memory (137) say nothing about the commit: not remembered
+# as "does not build", the next run builds it again.
+TRANSIENT_BUILD_EXIT_CODES = (125, 137)
 
 
 class StandError(RuntimeError):
     pass
+
+
+class UnknownCommit(StandError):
+    """The commit is not in the repository (the clone and the fetch worked)."""
 
 
 def replay_id(data):
@@ -225,7 +240,9 @@ class Stand:
             json.dump(result, stream, ensure_ascii=False, indent=1)
 
     def pending_ids(self):
-        return [identifier for identifier in self.replay_ids() if self.result(identifier) is None]
+        """Not played yet, or the last try failed for the stand's own reason."""
+        return [identifier for identifier in self.replay_ids()
+                if self.result(identifier) is None or self.result(identifier)["status"] == "standError"]
 
     # Fetching.
 
@@ -328,44 +345,66 @@ class Stand:
         except StandError:
             return None
 
-    def build(self, commit, force=False):
-        """The folder with END of this commit, built if needed; None when it does not build (see <commit>.failed)."""
+    def build(self, commit, force=False, retry_failed=False):
+        """The folder with END of this commit, built if needed; None when it does not build (see <commit>.failed).
+        force builds again even a kept build; retry_failed builds again only a failed one. UnknownCommit when the
+        repository has no such commit, StandError when building did not work for a reason that is not the commit's."""
         full = self.full_commit(commit)
         if full is None:
-            raise StandError(f"unknown commit {commit}")
+            raise UnknownCommit(f"unknown commit {commit}")
         target = self.path("builds", full)
         failed = self.path("builds", f"{full}.failed")
         if os.path.isfile(os.path.join(target, "END")) and not force:
             return target
-        if os.path.isfile(failed) and not force:
+        if os.path.isfile(failed) and not (force or retry_failed):
             return None
         os.makedirs(self.path("builds"), exist_ok=True)
         source = self.path("src")
-        run(["git", "-C", source, "checkout", "-q", "--force", "--detach", full])
+        self.checkout(full)
+        end_maps = os.path.isfile(os.path.join(source, "scripts", "release", "build-end-maps.sh"))
         environment = self.ci_environment()
         uid_gid = f"{os.getuid()}:{os.getgid()}"
-        script = (
-            "set -e; mkdir -p \"$HOME\" \"$XDG_CACHE_HOME\"; "
-            "[[ -f build/linux64-deploy/build.ninja ]] || cmake --preset linux64-deploy -DRTS_BUILD_GENERALS=OFF "
-            "-DRTS_BUILD_CORE_TOOLS=OFF -DRTS_BUILD_ZEROHOUR_TOOLS=OFF -DRTS_BUILD_GENERALS_TOOLS=OFF; "
-            f"nice -n 19 cmake --build build/linux64-deploy --target z_generals -j {int(self.config.get('cpus', 4))}")
-        log_path = self.path("builds", f"{full}.log")
-        command = ["docker", "run", "--rm", "--user", uid_gid, "--cpus", str(self.config.get("cpus", 4)),
-                   "--memory", f"{self.config.get('memoryGb', 12)}g",
+        container = f"replay-stand-build-{full[:12]}"
+        command = ["docker", "run", "--rm", "--name", container, "--user", uid_gid,
+                   "--cpus", str(self.config.get("cpus", 4)), "--memory", f"{self.config.get('memoryGb', 12)}g",
                    "-e", "HOME=/tmp/home", "-e", "XDG_CACHE_HOME=/tmp/cache", "-e", "VCPKG_ROOT=/opt/vcpkg",
                    "-e", "VCPKG_DOWNLOADS=/opt/vcpkg-downloads", "-e", "VCPKG_BINARY_SOURCES=clear;files,/opt/vcpkg-cache,read",
                    "-v", f"{source}:/work", "-v", f"{environment['GENERALSX_VCPKG_ROOT']}:/opt/vcpkg",
                    "-v", f"{environment['GENERALSX_VCPKG_BINARY_CACHE']}:/opt/vcpkg-cache",
-                   "-v", f"{environment['GENERALSX_VCPKG_DOWNLOADS']}:/opt/vcpkg-downloads",
-                   "-w", "/work", environment["GENERALSX_DOCKER_IMAGE"], "bash", "-c", script]
-        with open(log_path, "w", encoding="utf-8") as log:
-            code = subprocess.run(command, stdout=log, stderr=subprocess.STDOUT, timeout=4 * 3600).returncode
+                   "-v", f"{environment['GENERALSX_VCPKG_DOWNLOADS']}:/opt/vcpkg-downloads"]
+        if end_maps:
+            # The map builders read Zero Hour's data (read only), the same as the replay's run.
+            command += ["-v", f"{self.config['gameData']['zh']}:/data/GeneralsZH:ro",
+                        "-v", f"{self.config['gameData']['generals']}:/data/Generals:ro"]
+        command += ["-w", "/work", environment["GENERALSX_DOCKER_IMAGE"], "bash", "-c",
+                    build_script(int(self.config.get("cpus", 4)), end_maps)]
+        log_path = self.path("builds", f"{full}.log")
+        code = self.run_container(command, container, log_path)
+        if code in TRANSIENT_BUILD_EXIT_CODES:
+            raise StandError(f"the build of {full[:9]} was cut off (docker exit {code}), log {log_path}")
         if code != 0:
             with open(failed, "w", encoding="utf-8") as stream:
                 stream.write(f"exit {code}, log {log_path}\n")
             return None
+        if os.path.isfile(failed):
+            os.remove(failed)
         self.keep_runnable(os.path.join(source, "build", "linux64-deploy"), target)
         return target
+
+    def checkout(self, full):
+        run(["git", "-C", self.path("src"), "checkout", "-q", "--force", "--detach", full])
+
+    @staticmethod
+    def run_container(command, container, log_path):
+        """The exit code of a build container; a build that outlives four hours is cut off (StandError)."""
+        with open(log_path, "w", encoding="utf-8") as log:
+            process = subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT)
+            try:
+                return process.wait(timeout=4 * 3600)
+            except subprocess.TimeoutExpired:
+                subprocess.run(["docker", "kill", container], capture_output=True)
+                process.wait()
+                raise StandError(f"the build ran out of time, log {log_path}")
 
     @staticmethod
     def keep_runnable(build_root, target):
@@ -379,6 +418,10 @@ class Stand:
             if os.path.isfile(big):
                 shutil.copy2(big, staging)
                 break
+        # END mounts EndMaps*.big found next to its executable (BIGFileSystem), the official maps are in it.
+        end_maps = os.path.join(build_root, "EndMaps.big")
+        if os.path.isfile(end_maps):
+            shutil.copy2(end_maps, staging)
         library_folders = [build_root] + [os.path.join(build_root, "_deps", name)
                                           for name in ("sdl3-build", "sdl3_image-build", os.path.join("dxvk-src", "lib"))]
         for folder in library_folders:
@@ -392,8 +435,9 @@ class Stand:
     # Playing.
 
     def play(self, identifier, trace=False, force=False):
-        if self.result(identifier) is not None and not force:
-            return self.result(identifier)
+        known = self.result(identifier)
+        if known is not None and known["status"] != "standError" and not force:
+            return known
         info = self.replay_info(identifier)
         header = info["header"]
         commit = header.get("commit")
@@ -402,9 +446,14 @@ class Stand:
             self.write_result(identifier, result)
             return result
         try:
-            build = self.build(commit)
-        except StandError:
+            build = self.build(commit, retry_failed=force)
+        except UnknownCommit:
             result = {"status": "unknownCommit", "build": commit}
+            self.write_result(identifier, result)
+            return result
+        except (StandError, OSError, subprocess.SubprocessError) as error:
+            # The network, docker, the machine: not the replay's fault, played again by the next run.
+            result = {"status": "standError", "build": commit, "error": str(error)[:300]}
             self.write_result(identifier, result)
             return result
         if build is None:
@@ -416,6 +465,20 @@ class Stand:
         self.write_result(identifier, result)
         return result
 
+    def stage_maps(self, machine, target):
+        """The user maps a replay of this machine is played with: the machine's, then extra-maps/ for the maps it
+        does not have (every path in lower case)."""
+        maps = self.path("maps", machine) if machine else None
+        if maps and os.path.isdir(maps):
+            shutil.copytree(maps, target)
+        else:
+            os.makedirs(target)
+        extra = self.path("extra-maps")
+        for name in sorted(os.listdir(extra)) if os.path.isdir(extra) else []:
+            folder = os.path.join(target, name.lower())
+            if os.path.isdir(os.path.join(extra, name)) and not os.path.exists(folder):
+                copy_lower_case(os.path.join(extra, name), folder)
+
     def run_replay(self, identifier, info, build, trace):
         results = self.path("results", identifier)
         work = os.path.join(results, "work")
@@ -426,11 +489,7 @@ class Stand:
         os.makedirs(os.path.join(user_data, "Replays"))
         os.makedirs(os.path.join(game_folder, "Data", "Scripts"))
         machine = info["sources"][0]["machine"] if info["sources"] else None
-        maps = self.path("maps", machine) if machine else None
-        if maps and os.path.isdir(maps):
-            shutil.copytree(maps, os.path.join(user_data, "Maps"))
-        else:
-            os.makedirs(os.path.join(user_data, "Maps"))
+        self.stage_maps(machine, os.path.join(user_data, "Maps"))
         zero_hour = self.config["gameData"]["zh"]
         for name in LOOSE_SCRIPTS:
             loose = os.path.join(zero_hour, "Data", "Scripts", name)
@@ -501,6 +560,23 @@ class Stand:
         return files
 
 
+def build_script(cpus, end_maps):
+    """The build in the CI's image: END (z_generals) and, where the commit has build-end-maps.sh, its end-editor-cli
+    and EndMaps.big made by them. The build folder is shared by the commits: the last commit's EndMaps.big goes first."""
+    script = (
+        "set -e; mkdir -p \"$HOME\" \"$XDG_CACHE_HOME\"; rm -f build/linux64-deploy/EndMaps.big; "
+        "[[ -f build/linux64-deploy/build.ninja ]] || cmake --preset linux64-deploy -DRTS_BUILD_GENERALS=OFF "
+        "-DRTS_BUILD_CORE_TOOLS=OFF -DRTS_BUILD_ZEROHOUR_TOOLS=OFF -DRTS_BUILD_GENERALS_TOOLS=OFF; "
+        f"nice -n 19 cmake --build build/linux64-deploy --target z_generals -j {cpus}")
+    if end_maps:
+        script += (
+            "; cmake -S Editor/core -B build/editor-cli -DCMAKE_BUILD_TYPE=Release -DEND_EDITOR_BUILD_TESTS=OFF; "
+            f"nice -n 19 cmake --build build/editor-cli --target end-editor-cli -j {cpus}; "
+            "CNC_GENERALS_ZH_PATH=/data/GeneralsZH CNC_GENERALS_PATH=/data/Generals nice -n 19 "
+            "scripts/release/build-end-maps.sh build/editor-cli/end-editor-cli build/linux64-deploy/EndMaps.big")
+    return script
+
+
 def windows_path(path):
     return path.replace("/", "\\")
 
@@ -545,6 +621,8 @@ def result_text(result):
         text += f", до этого сошлось до кадра {last_match})" if last_match else ", с первого сравнения)"
     elif status == "passed":
         text += f", сравнений CRC: {result['compares']}, последнее на {frame_time(result['lastComparedFrame'])}"
+    elif status == "standError":
+        text += f" ({result.get('error', '')[:120]})"
     elif status in ("noCompare", "failed", "timeout"):
         if result.get("reachedSeconds") is not None:
             text += f", дошёл до {result['reachedSeconds'] // 60}:{result['reachedSeconds'] % 60:02}"
