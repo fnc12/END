@@ -181,8 +181,8 @@ def make_zip(folder, name, archive):
 MACOS_NAMES = {(10, 15): "Catalina", (11, 0): "Big Sur", (12, 0): "Monterey", (13, 0): "Ventura", (14, 0): "Sonoma",
                (15, 0): "Sequoia", (26, 0): "Tahoe"}
 
-# END @build fnc12 01/01/2027 The oldest macOS any END build aims at: 10.15 Catalina, the Intel build
-# (macos-vulkan-x64). An Apple Silicon Mach-O says 11.0 or newer by itself.
+# END @build fnc12 01/01/2027 The floor of the minimum macOS the package reports: 10.15 Catalina, the oldest the Intel
+# build (macos-vulkan-x64) could aim at. An Apple Silicon Mach-O says 11.0 or newer by itself.
 MACOS_OLDEST = (10, 15)
 
 

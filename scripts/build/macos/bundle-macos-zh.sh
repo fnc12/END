@@ -19,8 +19,8 @@ if [[ "${VCPKG_TRIPLET}" == x64-osx ]]; then
 else
     BUNDLE_ARCH="arm64"
 fi
-# END @build fnc12 01/01/2027 The oldest macOS the build folder was built for (10.15 for macos-vulkan-x64), the
-# bundle's LSMinimumSystemVersion.
+# END @build fnc12 01/01/2027 The oldest macOS the build folder was built for (CMAKE_OSX_DEPLOYMENT_TARGET of its
+# preset), the bundle's LSMinimumSystemVersion.
 MACOS_MINIMUM="$(sed -n 's/^CMAKE_OSX_DEPLOYMENT_TARGET:[A-Z]*=//p' "${BUILD_DIR}/CMakeCache.txt" 2>/dev/null || true)"
 MACOS_MINIMUM="${MACOS_MINIMUM:-14.0}"
 FONTCONFIG_ETC_DIR="${BUILD_DIR}/vcpkg_installed/${VCPKG_TRIPLET}/etc/fonts"

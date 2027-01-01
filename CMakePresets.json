@@ -268,10 +268,9 @@
             "binaryDir": "${sourceDir}/build/${presetName}",
             "cacheVariables": {
                 "CMAKE_OSX_ARCHITECTURES": "x86_64",
-                "CMAKE_OSX_DEPLOYMENT_TARGET": "10.15",
                 "VCPKG_TARGET_TRIPLET": "x64-osx"
             },
-            "description": "macos-vulkan for Intel Macs: the game, vcpkg's packages (cmake/triplets/x64-osx.cmake) and DXVK built for x86_64 and macOS 10.15 Catalina; builds on Apple Silicon too (the result runs under Rosetta). VULKAN_SDK must give an x86_64 (or universal) libMoltenVK.dylib."
+            "description": "macos-vulkan for Intel Macs: the game, vcpkg's packages (cmake/triplets/x64-osx.cmake) and DXVK built for x86_64; builds on Apple Silicon too (the result runs under Rosetta). VULKAN_SDK must give an x86_64 (or universal) libMoltenVK.dylib."
         },
         {
             "name": "macos-openal",
