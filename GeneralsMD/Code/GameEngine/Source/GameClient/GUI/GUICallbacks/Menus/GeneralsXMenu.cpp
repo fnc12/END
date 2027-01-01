@@ -53,7 +53,6 @@ static NameKeyType parentGeneralsXMenuID = NAMEKEY_INVALID;
 static GameWindow* parentGeneralsXMenu = nullptr;
 
 static NameKeyType sliderDrawDistanceID = NAMEKEY_INVALID;
-static NameKeyType sliderMaxCameraHeightID = NAMEKEY_INVALID;
 static NameKeyType checkAdvancedShadowsID = NAMEKEY_INVALID;
 static NameKeyType checkAdvancedLightingID = NAMEKEY_INVALID;
 static NameKeyType checkEnablePostProcessingID = NAMEKEY_INVALID;
@@ -71,7 +70,6 @@ static NameKeyType buttonAcceptID = NAMEKEY_INVALID;
 static NameKeyType buttonCloseID = NAMEKEY_INVALID;
 
 static GameWindow* sliderDrawDistance = nullptr;
-static GameWindow* sliderMaxCameraHeight = nullptr;
 static GameWindow* checkAdvancedShadows = nullptr;
 static GameWindow* checkAdvancedLighting = nullptr;
 static GameWindow* checkEnablePostProcessing = nullptr;
@@ -150,14 +148,6 @@ static void saveOptions() {
         }
     }
 
-    if (sliderMaxCameraHeight) {
-        Int val = GadgetSliderGetPosition(sliderMaxCameraHeight);
-        if (val >= 100 && val <= 1000) {
-            TheWritableGlobalData->m_maxCameraHeight = (Real)val;
-            pref->setMaxCameraHeight((Real)val);
-        }
-    }
-
     if (checkAdvancedShadows) {
         Bool val = GadgetCheckBoxIsChecked(checkAdvancedShadows);
         TheWritableGlobalData->m_advancedShadows = val;
@@ -229,10 +219,6 @@ static void saveOptions() {
 static void setDefaults() {
     if (sliderDrawDistance) {
         GadgetSliderSetPosition(sliderDrawDistance, 105);
-    }
-
-    if (sliderMaxCameraHeight) {
-        GadgetSliderSetPosition(sliderMaxCameraHeight, 500);
     }
 
     if (checkAdvancedShadows) {
@@ -321,7 +307,6 @@ void GeneralsXMenuInit(WindowLayout* layout, void* userData) {
     parentGeneralsXMenu = TheWindowManager->winGetWindowFromId(nullptr, parentGeneralsXMenuID);
 
     sliderDrawDistanceID = TheNameKeyGenerator->nameToKey("GeneralsXMenu.wnd:SliderDrawDistance");
-    sliderMaxCameraHeightID = TheNameKeyGenerator->nameToKey("GeneralsXMenu.wnd:SliderMaxCameraHeight");
     checkAdvancedShadowsID = TheNameKeyGenerator->nameToKey("GeneralsXMenu.wnd:CheckAdvancedShadows");
     checkAdvancedLightingID = TheNameKeyGenerator->nameToKey("GeneralsXMenu.wnd:CheckAdvancedLighting");
     checkEnablePostProcessingID = TheNameKeyGenerator->nameToKey("GeneralsXMenu.wnd:CheckEnablePostProcessing");
@@ -336,7 +321,6 @@ void GeneralsXMenuInit(WindowLayout* layout, void* userData) {
     buttonCloseID = TheNameKeyGenerator->nameToKey("GeneralsXMenu.wnd:ButtonClose");
 
     sliderDrawDistance = TheWindowManager->winGetWindowFromId(nullptr, sliderDrawDistanceID);
-    sliderMaxCameraHeight = TheWindowManager->winGetWindowFromId(nullptr, sliderMaxCameraHeightID);
     checkAdvancedShadows = TheWindowManager->winGetWindowFromId(nullptr, checkAdvancedShadowsID);
     checkAdvancedLighting = TheWindowManager->winGetWindowFromId(nullptr, checkAdvancedLightingID);
     checkEnablePostProcessing = TheWindowManager->winGetWindowFromId(nullptr, checkEnablePostProcessingID);
@@ -372,25 +356,6 @@ void GeneralsXMenuInit(WindowLayout* layout, void* userData) {
             drawDist = 200;
         }
         GadgetSliderSetPosition(sliderDrawDistance, drawDist);
-    }
-
-    if (sliderMaxCameraHeight) {
-        // Clamp finite Real before casting to Int for determinism
-        Real rawCam = TheGlobalData->m_maxCameraHeight;
-        if (!isFinite(rawCam) || rawCam < 100.0f) {
-            rawCam = 100.0f;
-        } else if (rawCam > 1000.0f) {
-            rawCam = 1000.0f;
-        }
-
-        Int maxCam = (Int)(rawCam + 0.5f);
-        if (maxCam < 100) {
-            maxCam = 100;
-        }
-        if (maxCam > 1000) {
-            maxCam = 1000;
-        }
-        GadgetSliderSetPosition(sliderMaxCameraHeight, maxCam);
     }
 
     if (checkAdvancedShadows) {
@@ -441,7 +406,6 @@ void GeneralsXMenuInit(WindowLayout* layout, void* userData) {
     setStaticTextSafe("GeneralsXMenu.wnd:LabelTitle", "GUI:GeneralsXTitle");
     setStaticTextSafe("GeneralsXMenu.wnd:LabelCameraTitle", "GUI:SagePatchOptions");
     setStaticTextSafe("GeneralsXMenu.wnd:LabelDrawDistance", "GUI:DrawDistance");
-    setStaticTextSafe("GeneralsXMenu.wnd:LabelMaxCameraHeight", "GUI:MaxCameraHeight");
     updateUltrawideMaxFOVLabel();
     setStaticTextSafe("GeneralsXMenu.wnd:LabelGraphicsTitle", "GUI:EnhancedGraphics");
     setStaticTextSafe("GeneralsXMenu.wnd:LabelCredit", "GUI:GeneralsXCredit");
@@ -473,7 +437,6 @@ void GeneralsXMenuShutdown(WindowLayout* layout, void* userData) {
     layout->hide(TRUE);
 
     sliderDrawDistance = nullptr;
-    sliderMaxCameraHeight = nullptr;
     checkAdvancedShadows = nullptr;
     checkAdvancedLighting = nullptr;
     checkEnablePostProcessing = nullptr;
