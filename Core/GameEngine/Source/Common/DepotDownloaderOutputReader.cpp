@@ -19,7 +19,10 @@
 
 #include "Common/DepotDownloaderOutputReader.h"
 
+#include <algorithm>
+#include <array>
 #include <cctype>
+#include <utility>
 
 namespace {
     bool contains(std::string_view text, std::string_view part) {
@@ -48,17 +51,23 @@ std::vector<DepotDownloaderEvent> DepotDownloaderOutputReader::read(std::string_
         if (!line.empty() && line.back() == '\r') {
             line.remove_suffix(1);
         }
-        // The question was told while the tool waited on its line; the end of line is the answer's.
-        if (!this->pendingQuestionTold) {
+        // The question was told while the tool waited on its line. The answer has no echo through a pipe, and after a
+        // Steam Guard code no end of line either, so the rest of the line is what the tool said next.
+        if (this->pendingQuestionTold) {
+            line.remove_prefix(std::min(this->pendingQuestionLength, line.size()));
+        }
+        if (!this->pendingQuestionTold || !line.empty()) {
             this->readLine(line, events);
         }
         this->pendingText.clear();
         this->pendingQuestionTold = false;
+        this->pendingQuestionLength = 0;
     }
     if (!this->pendingText.empty() && !this->pendingQuestionTold && !this->readingQr) {
-        if (std::optional<DepotDownloaderEvent> asked = this->question(this->pendingText)) {
-            events.push_back(*asked);
+        if (std::optional<Question> asked = this->question(this->pendingText)) {
+            events.push_back(asked->asked);
             this->pendingQuestionTold = true;
+            this->pendingQuestionLength = asked->length;
         }
     }
     return events;
@@ -75,8 +84,11 @@ void DepotDownloaderOutputReader::readLine(std::string_view line, std::vector<De
         this->qrModules.clear();
         return;
     }
-    if (std::optional<DepotDownloaderEvent> asked = this->question(line)) {
-        events.push_back(*asked);
+    if (std::optional<Question> asked = this->question(line)) {
+        events.push_back(asked->asked);
+        if (asked->length < line.size()) {
+            this->readLine(line.substr(asked->length), events);
+        }
         return;
     }
     if (std::optional<DepotDownloaderEvent> downloaded = this->progress(line)) {
@@ -123,19 +135,34 @@ void DepotDownloaderOutputReader::readQrLine(std::string_view line, std::vector<
     }
 }
 
-std::optional<DepotDownloaderEvent> DepotDownloaderOutputReader::question(std::string_view text) const {
-    if (text.starts_with("Enter account password for ")) {
-        return event(DepotDownloaderEventKind::askedForPassword);
-    }
+std::optional<DepotDownloaderOutputReader::Question>
+DepotDownloaderOutputReader::question(std::string_view text) const {
     // Program.cs and ConsoleAuthenticator.cs ask in their own words.
-    if (contains(text, "auth code from your authenticator app")) {
-        return event(DepotDownloaderEventKind::askedForAuthenticatorCode);
+    constexpr std::array<std::pair<std::string_view, DepotDownloaderEventKind>, 3> codeQuestions{{
+        {"auth code from your authenticator app", DepotDownloaderEventKind::askedForAuthenticatorCode},
+        {"authentication code sent to your email address", DepotDownloaderEventKind::askedForEmailCode},
+        {"auth code sent to the email", DepotDownloaderEventKind::askedForEmailCode},
+    }};
+    DepotDownloaderEventKind kind = DepotDownloaderEventKind::askedForPassword;
+    size_t start = text.starts_with("Enter account password for ") ? 0 : std::string_view::npos;
+    for (const auto& [words, codeKind]: codeQuestions) {
+        if (start != std::string_view::npos) {
+            break;
+        }
+        start = text.find(words);
+        kind = codeKind;
     }
-    if (contains(text, "authentication code sent to your email address") ||
-        contains(text, "auth code sent to the email")) {
-        return event(DepotDownloaderEventKind::askedForEmailCode);
+    if (start == std::string_view::npos) {
+        return std::nullopt;
     }
-    return std::nullopt;
+    const size_t end = text.find(": ", start);
+    if (end == std::string_view::npos) {
+        return std::nullopt;
+    }
+    Question asked;
+    asked.asked = event(kind);
+    asked.length = end + 2;
+    return asked;
 }
 
 std::optional<DepotDownloaderEvent> DepotDownloaderOutputReader::progress(std::string_view line) const {

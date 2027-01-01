@@ -36,11 +36,18 @@ class DepotDownloaderOutputReader {
     std::vector<DepotDownloaderEvent> read(std::string_view output);
 
   private:
+    // A question and how long it is: the answer, and what the tool says after it, follow on the same line.
+    struct Question {
+        DepotDownloaderEvent asked;
+        size_t length = 0;
+    };
+
     void readLine(std::string_view line, std::vector<DepotDownloaderEvent>& events);
 
     void readQrLine(std::string_view line, std::vector<DepotDownloaderEvent>& events);
 
-    std::optional<DepotDownloaderEvent> question(std::string_view text) const;
+    // nullopt until the question is whole, up to its ": ".
+    std::optional<Question> question(std::string_view text) const;
 
     std::optional<DepotDownloaderEvent> progress(std::string_view line) const;
 
@@ -51,6 +58,7 @@ class DepotDownloaderOutputReader {
 
     std::string pendingText;
     bool pendingQuestionTold = false;
+    size_t pendingQuestionLength = 0;
 
     bool readingQr = false;
     int qrSize = 0;
