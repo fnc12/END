@@ -1,5 +1,7 @@
 # END @build fnc12 01/01/2027 vcpkg overlay triplet for Intel Macs (the macos-vulkan-x64 preset), the x86_64 twin of
 # arm64-osx.cmake: vcpkg's packages get the game's minimum macOS, so the package check sees no newer Mach-O.
+# END @build fnc12 01/01/2027 10.15 (Catalina): the oldest macOS the Intel build aims at (CMAKE_OSX_DEPLOYMENT_TARGET
+# of macos-vulkan-x64 in CMakePresets.json).
 # On an Apple Silicon Mac vcpkg cross-builds them (the host triplet stays arm64-osx for the tools).
 #
 # AFTER changing this triplet, the installed vcpkg packages must be rebuilt:
@@ -11,4 +13,4 @@ set(VCPKG_CRT_LINKAGE dynamic)
 set(VCPKG_LIBRARY_LINKAGE static)
 set(VCPKG_CMAKE_SYSTEM_NAME Darwin)
 set(VCPKG_OSX_ARCHITECTURES x86_64)
-set(VCPKG_OSX_DEPLOYMENT_TARGET "14.0")
+set(VCPKG_OSX_DEPLOYMENT_TARGET "10.15")
