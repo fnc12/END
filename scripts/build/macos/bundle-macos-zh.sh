@@ -203,7 +203,7 @@ APP_NAME="GeneralsXZH"
 APP_DIR_NAME="${APP_NAME}.app"
 INCLUDE_EXTERNAL_DYLIBS="${GX_BUNDLE_INCLUDE_EXTERNAL_DYLIBS:-1}"
 
-echo "Bundling ${APP_NAME} (macOS ARM64)"
+echo "Bundling ${APP_NAME} (macOS ${BUNDLE_ARCH})"
 
 # Validate binary
 if [[ ! -f "${BINARY_SRC}" ]]; then
