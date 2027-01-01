@@ -1,6 +1,7 @@
 """replay_stand.py: the owner's replays are kept once per file, each with where it was found; a headless run is
-judged by its compared CRCs (a mismatch is a desync); maps are staged with lower case paths; the report names the
-build and the frame of a desync.
+judged by its compared CRCs (a mismatch is a desync); maps are staged with lower case paths; a build carries the
+EndMaps.big of its commit; a failed build is remembered only when the commit broke it; the report names the build and
+the frame of a desync.
 
     python3 -I scripts/qa/replays/stand/test_replay_stand.py
 """
@@ -142,6 +143,139 @@ class Storage(unittest.TestCase):
             identifier, _ = stand.store_replay(replay(build="Oct 17 2005 17:31:25"), "pc", "R", "q.rep", "2023-10-16T16:18:54Z")
             self.assertEqual(stand.play(identifier)["status"], "noCommit")
             self.assertEqual(stand.pending_ids(), [])
+
+
+class FakeBuildStand(replay_stand.Stand):
+    """A stand whose clone, git and docker are stand-ins: the build's container exits with the next code of codes
+    and, when it exits 0, leaves what z_generals and build-end-maps.sh leave in the build folder."""
+
+    def __init__(self, directory, codes, end_maps_script=True, commit="ac946695b34fe57d78a4b7b7ed1b55efddf8debd"):
+        super().__init__(directory, {"gameData": {"zh": "/zh", "generals": "/generals"}})
+        self.codes = list(codes)
+        self.commands = []
+        self.commit = commit
+        if end_maps_script:
+            write(self.path("src", "scripts", "release", "build-end-maps.sh"), "#!/bin/bash\n")
+
+    def full_commit(self, commit):
+        if commit == "0ff11e0ff":
+            raise replay_stand.StandError("git exit 128: could not resolve host github.com")
+        return self.commit if self.commit.startswith(commit) else None
+
+    def checkout(self, full):
+        pass
+
+    def ci_environment(self):
+        return {"GENERALSX_DOCKER_IMAGE": "image", "GENERALSX_VCPKG_ROOT": "/v", "GENERALSX_VCPKG_BINARY_CACHE": "/c",
+                "GENERALSX_VCPKG_DOWNLOADS": "/d"}
+
+    def run_container(self, command, container, log_path):
+        self.commands.append(command)
+        code = self.codes.pop(0)
+        if code == 0:
+            deploy = self.path("src", "build", "linux64-deploy")
+            write(os.path.join(deploy, "GeneralsMD", "END"), b"elf")
+            write(os.path.join(deploy, "GeneralsMD", "generalsx.big"), b"big")
+            if "build-end-maps.sh" in command[-1]:
+                write(os.path.join(deploy, "EndMaps.big"), b"maps")
+        return code
+
+
+class Building(unittest.TestCase):
+    def test_a_commit_with_build_end_maps_gets_its_end_maps_next_to_the_game(self):
+        with tempfile.TemporaryDirectory() as root:
+            stand = FakeBuildStand(root, [0])
+            target = stand.build("ac946695b")
+            self.assertEqual(target, stand.path("builds", stand.commit))
+            with open(os.path.join(target, "EndMaps.big"), "rb") as stream:
+                self.assertEqual(stream.read(), b"maps")
+            self.assertTrue(os.path.isfile(os.path.join(target, "END")))
+            command = stand.commands[0]
+            self.assertIn("/zh:/data/GeneralsZH:ro", command)
+            self.assertIn("scripts/release/build-end-maps.sh build/editor-cli/end-editor-cli "
+                          "build/linux64-deploy/EndMaps.big", command[-1])
+
+    def test_a_commit_without_the_script_is_built_without_end_maps(self):
+        with tempfile.TemporaryDirectory() as root:
+            stand = FakeBuildStand(root, [0], end_maps_script=False)
+            target = stand.build("ac946695b")
+            self.assertFalse(os.path.exists(os.path.join(target, "EndMaps.big")))
+            self.assertNotIn("build-end-maps.sh", stand.commands[0][-1])
+            self.assertNotIn("/zh:/data/GeneralsZH:ro", stand.commands[0])
+
+    def test_the_last_commits_end_maps_are_removed_before_the_build(self):
+        script = replay_stand.build_script(4, True)
+        self.assertLess(script.index("rm -f build/linux64-deploy/EndMaps.big"), script.index("cmake --build"))
+
+    def test_the_replay_is_played_by_the_build_folder_the_end_maps_are_in(self):
+        with tempfile.TemporaryDirectory() as root:
+            stand = FakeBuildStand(root, [0])
+            target = stand.build("ac946695b")
+            played = []
+            stand.run_replay = lambda identifier, info, build, trace: played.append(build) or {"status": "passed"}
+            identifier, _ = stand.store_replay(replay(), "pc", "R", "a.rep", "2026-12-01T00:00:00Z")
+            stand.play(identifier)
+            self.assertEqual(played, [target])
+
+    def test_a_build_the_commit_breaks_is_remembered_and_tried_again_by_play_force(self):
+        with tempfile.TemporaryDirectory() as root:
+            stand = FakeBuildStand(root, [1, 0])
+            identifier, _ = stand.store_replay(replay(), "pc", "R", "a.rep", "2026-12-01T00:00:00Z")
+            stand.run_replay = lambda identifier, info, build, trace: {"status": "passed"}
+            self.assertEqual(stand.play(identifier)["status"], "buildFailed")
+            self.assertTrue(os.path.isfile(stand.path("builds", f"{stand.commit}.failed")))
+            self.assertIsNone(stand.build("ac946695b"))
+            self.assertEqual(len(stand.commands), 1)
+            self.assertEqual(stand.play(identifier, force=True)["status"], "passed")
+            self.assertFalse(os.path.exists(stand.path("builds", f"{stand.commit}.failed")))
+
+    def test_a_build_cut_off_by_docker_or_memory_is_not_remembered(self):
+        for code in (125, 137):
+            with tempfile.TemporaryDirectory() as root:
+                stand = FakeBuildStand(root, [code, 0])
+                identifier, _ = stand.store_replay(replay(), "pc", "R", "a.rep", "2026-12-01T00:00:00Z")
+                stand.run_replay = lambda identifier, info, build, trace: {"status": "passed"}
+                result = stand.play(identifier)
+                self.assertEqual(result["status"], "standError")
+                self.assertIn(f"docker exit {code}", result["error"])
+                self.assertFalse(os.path.exists(stand.path("builds", f"{stand.commit}.failed")))
+                self.assertEqual(stand.pending_ids(), [identifier])
+                self.assertEqual(stand.play(identifier)["status"], "passed")
+
+    def test_a_network_failure_is_a_stand_failure_not_an_unknown_commit(self):
+        with tempfile.TemporaryDirectory() as root:
+            stand = FakeBuildStand(root, [])
+            offline, _ = stand.store_replay(replay(build="  END 0.1.6 (0ff11e0ff)"), "pc", "R", "a.rep", "2026-12-01T00:00:00Z")
+            unknown, _ = stand.store_replay(replay(build="  END 0.1.6 (deadbeef0)"), "pc", "R", "b.rep", "2026-12-02T00:00:00Z")
+            result = stand.play(offline)
+            self.assertEqual(result["status"], "standError")
+            self.assertIn("could not resolve host", result["error"])
+            self.assertEqual(stand.play(unknown)["status"], "unknownCommit")
+            self.assertEqual(stand.pending_ids(), [offline])
+            self.assertIn("сбой стенда", replay_stand.result_text(result))
+
+
+class Maps(unittest.TestCase):
+    def test_extra_maps_fill_in_what_the_machine_does_not_have(self):
+        with tempfile.TemporaryDirectory() as root:
+            stand = make_stand(root)
+            write(stand.path("maps", "pc", "corridors", "corridors.endmap"), b"pc map")
+            write(stand.path("extra-maps", "Bay of Pigs", "Bay of Pigs.endmap"), b"bay of pigs")
+            write(stand.path("extra-maps", "Corridors", "Corridors.endmap"), b"an old corridors")
+            target = os.path.join(root, "user", "Maps")
+            stand.stage_maps("pc", target)
+            with open(os.path.join(target, "bay of pigs", "bay of pigs.endmap"), "rb") as stream:
+                self.assertEqual(stream.read(), b"bay of pigs")
+            with open(os.path.join(target, "corridors", "corridors.endmap"), "rb") as stream:
+                self.assertEqual(stream.read(), b"pc map")
+
+    def test_a_machine_without_maps_gets_the_extra_maps_only(self):
+        with tempfile.TemporaryDirectory() as root:
+            stand = make_stand(root)
+            write(stand.path("extra-maps", "Bay of Pigs", "Bay of Pigs.endmap"), b"bay of pigs")
+            target = os.path.join(root, "user", "Maps")
+            stand.stage_maps("mac", target)
+            self.assertEqual(os.listdir(target), ["bay of pigs"])
 
 
 class Report(unittest.TestCase):
