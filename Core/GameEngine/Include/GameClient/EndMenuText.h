@@ -64,6 +64,10 @@ class EndMenuText {
     // wording: "END 0.1.5 is available - download". Not in capitals: it is a link under the version, not a menu button.
     std::wstring updateAvailable(std::wstring_view version, bool russian) const;
 
+    // The Options menu's label over the camera height slider (GameClient/CameraHeightPercent.h), written like EA's
+    // "Scroll Speed" next to it, with the setting: "Camera Height: 250%".
+    std::wstring cameraHeight(int percent, bool russian) const;
+
     // The text has Cyrillic letters. EA's own text in Russian (a Russian CSF such as 00RussianZH.big over an English
     // install, whose registry language stays "english") tells END's buttons to be in Russian too.
     bool isRussianText(std::wstring_view text) const;

@@ -93,6 +93,15 @@ std::wstring EndMenuText::mapNeedsEnd(std::wstring_view version, bool russian) c
     return text;
 }
 
+std::wstring EndMenuText::cameraHeight(int percent, bool russian) const {
+    // "Высота камеры: 250%" in Russian.
+    std::wstring text(russian ? L"\x0412\x044B\x0441\x043E\x0442\x0430 \x043A\x0430\x043C\x0435\x0440\x044B: "
+                              : L"Camera Height: ");
+    text.append(std::to_wstring(percent));
+    text.append(L"%");
+    return text;
+}
+
 bool EndMenuText::isMenuCase(std::wstring_view text) const {
     for (const wchar_t character: text) {
         const bool latinLower = character >= L'a' && character <= L'z';

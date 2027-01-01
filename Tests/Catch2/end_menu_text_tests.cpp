@@ -103,3 +103,12 @@ TEST_CASE("END menu text: a map of a newer END says which END it needs") {
     CHECK(endMenuText.mapNeedsEnd(L"0.1.6", true) ==
           L"\x043D\x0443\x0436\x043D\x0430 END 0.1.6 \x0438\x043B\x0438 \x043D\x043E\x0432\x0435\x0435");
 }
+
+TEST_CASE("EndMenuText", "[cameraHeight]") {
+    const EndMenuText endMenuText;
+    CHECK(endMenuText.cameraHeight(100, false) == L"Camera Height: 100%");
+    CHECK(endMenuText.cameraHeight(250, false) == L"Camera Height: 250%");
+    // "Высота камеры: 500%".
+    CHECK(endMenuText.cameraHeight(500, true) ==
+          L"\x0412\x044B\x0441\x043E\x0442\x0430 \x043A\x0430\x043C\x0435\x0440\x044B: 500%");
+}

@@ -313,6 +313,8 @@ set(GAMEENGINE_SRC
 #    Include/GameClient/Drawable.h
 #    Include/GameClient/DrawableInfo.h
     Include/GameClient/DrawGroupInfo.h
+    Include/GameClient/CameraHeightPercent.h
+    Include/GameClient/CameraZoomOut.h
     Include/GameClient/EndMenuText.h
     Include/GameClient/EscapeRouting.h
     Include/GameClient/EscapeTarget.h
@@ -346,6 +348,7 @@ set(GAMEENGINE_SRC
     Include/GameClient/GameWindowManager.h
     Include/GameClient/GameWindowTransitions.h
     Include/GameClient/GeneralPowersWindows.h
+    Include/GameClient/GroundRectangle.h
     Include/GameClient/OnlineConnectDialog.h
     Include/GameClient/MapLinkDialog.h
     Include/GameClient/UILayoutArea.h
@@ -379,6 +382,7 @@ set(GAMEENGINE_SRC
     Include/GameClient/OnlineSignInTexts.h
     Include/GameClient/OnlineSignInWindow.h
     Include/GameClient/OnlineSignInWindows.h
+    Include/GameClient/OptionsMenuCameraHeightLayout.h
     Include/GameClient/OptionsMenuGeneralsXButton.h
     Include/GameClient/OnlineConnectOutcome.h
     Include/GameClient/GlobalLanguage.h
@@ -1084,6 +1088,8 @@ set(GAMEENGINE_SRC
     Source/GameClient/Drawable/Update/BeaconClientUpdate.cpp
     Source/GameClient/Drawable/Update/SwayClientUpdate.cpp
     Source/GameClient/DrawGroupInfo.cpp
+    Source/GameClient/CameraHeightPercent.cpp
+    Source/GameClient/CameraZoomOut.cpp
     Source/GameClient/EndMenuText.cpp
     Source/GameClient/EscapeRouting.cpp
 #    Source/GameClient/Eva.cpp
@@ -1150,6 +1156,7 @@ set(GAMEENGINE_SRC
     Source/GameClient/MapPreviewUpscaler.cpp
     Source/GameClient/MapSelectDialogLayout.cpp
     Source/GameClient/OnlineSignInWindows.cpp
+    Source/GameClient/OptionsMenuCameraHeightLayout.cpp
     Source/GameClient/OptionsMenuGeneralsXButton.cpp
     Source/GameClient/ResolutionConfirmation.cpp
     Source/GameClient/GUI/GameWindowTransitionsStyles.cpp
