@@ -19,9 +19,9 @@
 // How far the player's camera goes up beyond EA's height, and what that changes. EA's highest camera
 // (GameData.ini MaxCameraHeight, scaled for the screen's shape) stays the start of every game and the lowest limit;
 // the player's setting (GameClient/CameraHeightPercent.h) raises the limit. Above EA's height the camera goes only where
-// its whole view stays on the map, border included, so no black void past the map's edge shows at any side of the map:
-// the higher the camera, the smaller the area it moves in, and the highest camera is where that area shrinks to a point.
-// Big maps let the camera higher than small ones.
+// its whole view stays on the playable area (the shroud draws the border around it black), so no black past the map's
+// edge shows at any side of the map: the higher the camera, the smaller the area it moves in, and the highest camera is
+// where that area shrinks to a point. Big maps let the camera higher than small ones.
 // Standalone (no engine types): Tests/Catch2/camera_zoom_out_tests.cpp.
 
 #pragma once
@@ -34,7 +34,7 @@ class CameraZoomOut {
     // height, narrowed on each side so that the view keeps clear of the map's edge, with a margin that grows from none
     // at EA's height to 15% of the view at the highest camera. footprintPerHeight: the ground the view sees around its
     // pivot, for a camera one unit above the ground (it grows with the height). eaCameraArea: EA's camera area at EA's
-    // height. mapArea: the whole map, the playable area and the border around it. Above the map's limit the area is the
+    // height. mapArea: the part of the map the view may show, the playable area. Above the map's limit the area is the
     // point it shrank to.
     GroundRectangle cameraArea(const GroundRectangle& footprintPerHeight,
                                float height,

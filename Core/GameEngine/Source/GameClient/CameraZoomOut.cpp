@@ -22,8 +22,8 @@
 #include <limits>
 
 namespace {
-    // The view keeps clear of the map's edge: the ground there is not at the camera pivot's height and the border fades
-    // to black, so a view reaching the exact edge showed black in its far corners (gui-sandbox, Tournament Desert). The
+    // The view keeps clear of the map's edge: the ground there is not at the camera pivot's height and the shroud fades
+    // into the black border over its last cell, so a view reaching the exact edge shows black in its corners. The
     // margin grows from none at EA's height, where EA's camera area already keeps the view on the map, to this share of
     // the view at the highest camera.
     constexpr float edgeMargin = 0.15f;

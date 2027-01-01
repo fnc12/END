@@ -639,9 +639,8 @@ void W3DView::calcCameraAreaConstraints() {
         m_cameraAreaConstraints.hi.y = mapRegion.hi.y - offset;
 
         // With the player's camera height (GameClient/CameraZoomOut.h), above EA's height the camera goes only where
-        // its whole view stays on the map, border included, and only as high as such a place is left. Without the
-        // setting the constraints stay EA's. The border comes from the terrain's height map, which the shell has none
-        // of before a map is loaded.
+        // its whole view stays on the map, and only as high as such a place is left. Without the setting the
+        // constraints stay EA's. The shell has no terrain before a map is loaded.
         const bool hasHeightMap = TheTerrainRenderObject != nullptr && TheTerrainRenderObject->getMap() != nullptr;
         const Real cameraHeight = m_3DCamera->Get_Position().Z - m_pos.z;
         GroundRectangle footprintPerHeight;
@@ -675,13 +674,12 @@ void W3DView::constrainCameraAreaAboveEaHeight(const GroundRectangle& footprintP
     eaCameraArea.right = mapRegion.hi.x - eaOffset;
     eaCameraArea.top = mapRegion.hi.y - eaOffset;
 
-    Region3D mapRegionIncludingBorder;
-    TheTerrainLogic->getExtentIncludingBorder(&mapRegionIncludingBorder);
+    // The view stays on the playable area: the shroud draws the border around it black (W3DShroud's border level).
     GroundRectangle mapArea;
-    mapArea.left = mapRegionIncludingBorder.lo.x;
-    mapArea.bottom = mapRegionIncludingBorder.lo.y;
-    mapArea.right = mapRegionIncludingBorder.hi.x;
-    mapArea.top = mapRegionIncludingBorder.hi.y;
+    mapArea.left = mapRegion.lo.x;
+    mapArea.bottom = mapRegion.lo.y;
+    mapArea.right = mapRegion.hi.x;
+    mapArea.top = mapRegion.hi.y;
 
     const CameraZoomOut cameraZoomOut;
     this->mapMaxHeightAboveGround =
