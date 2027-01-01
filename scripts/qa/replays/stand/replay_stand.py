@@ -43,6 +43,7 @@ end-editor-cli where the commit has the script), results/<id>/ (game.log, crc.tx
 with --trace trace.sqlite, overview.txt, timeline.txt and map.png where matplotlib is), reports/<time>.md.
 """
 import argparse
+import contextlib
 import datetime
 import fcntl
 import hashlib
@@ -60,11 +61,15 @@ SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = os.path.abspath(os.path.join(SCRIPT_DIR, "..", "..", "..", ".."))
 WINDOWS_STAGE_SCRIPT = os.path.join(SCRIPT_DIR, "stage-owner-replays-windows.ps1")
 TRACE_SUMMARY = os.path.join(PROJECT_ROOT, "scripts", "qa", "replays", "trace_summary.py")
+sys.path.insert(0, os.path.join(PROJECT_ROOT, "scripts", "tooling"))
+import build_big  # noqa: E402
 LOGIC_FRAMES_PER_SECOND = 30
 SSH_OPTIONS = ["-o", "BatchMode=yes", "-o", "ConnectTimeout=10"]
 # The loose stock files the game looks up in its working directory (run-replay-tests-linux.sh).
 LOOSE_SCRIPTS = ["SkirmishScripts.scb", "MultiplayerScripts.scb", "Scripts.ini"]
 COMPARE_LINE = re.compile(r"REPLAY_CRC_COMPARE frame=(\d+) inGame=0x([0-9A-F]+) replay=0x([0-9A-F]+) (match|MISMATCH)")
+# The map of the game options ("M=81userdata/maps/straight to hormuz/..."): a user map's folder.
+USER_MAP = re.compile(r"userdata/maps/([^/]+)")
 GAME_TIME_LINE = re.compile(r"Game Time: (\d+):(\d+)/(\d+):(\d+)")
 STATUS_TEXT = {
     "passed": "сошлось",
@@ -465,9 +470,11 @@ class Stand:
         self.write_result(identifier, result)
         return result
 
-    def stage_maps(self, machine, target):
+    def stage_maps(self, machine, target, build=None, replay_map=None):
         """The user maps a replay of this machine is played with: the machine's, then extra-maps/ for the maps it
-        does not have (every path in lower case)."""
+        does not have (every path in lower case). A user map the replay names that is still missing is taken from
+        the build's EndMaps.big when that has it: END's own maps were user maps in the builds before they went into
+        the archive (Straight to Hormuz in 0.1.0), made by the same builders."""
         maps = self.path("maps", machine) if machine else None
         if maps and os.path.isdir(maps):
             shutil.copytree(maps, target)
@@ -478,6 +485,16 @@ class Stand:
             folder = os.path.join(target, name.lower())
             if os.path.isdir(os.path.join(extra, name)) and not os.path.exists(folder):
                 copy_lower_case(os.path.join(extra, name), folder)
+        wanted = USER_MAP.search(replay_map or "")
+        end_maps = os.path.join(build, "EndMaps.big") if build else None
+        if wanted and not os.path.exists(os.path.join(target, wanted.group(1))) and end_maps and os.path.isfile(end_maps):
+            unpacked = os.path.join(os.path.dirname(target), "EndMaps")
+            with contextlib.redirect_stdout(None):
+                build_big.unpack_big(end_maps, unpacked)
+            for name in os.listdir(os.path.join(unpacked, "Maps")) if os.path.isdir(os.path.join(unpacked, "Maps")) else []:
+                if name.lower() == wanted.group(1):
+                    copy_lower_case(os.path.join(unpacked, "Maps", name), os.path.join(target, name.lower()))
+            shutil.rmtree(unpacked)
 
     def run_replay(self, identifier, info, build, trace):
         results = self.path("results", identifier)
@@ -489,7 +506,7 @@ class Stand:
         os.makedirs(os.path.join(user_data, "Replays"))
         os.makedirs(os.path.join(game_folder, "Data", "Scripts"))
         machine = info["sources"][0]["machine"] if info["sources"] else None
-        self.stage_maps(machine, os.path.join(user_data, "Maps"))
+        self.stage_maps(machine, os.path.join(user_data, "Maps"), build, info["header"].get("map"))
         zero_hour = self.config["gameData"]["zh"]
         for name in LOOSE_SCRIPTS:
             loose = os.path.join(zero_hour, "Data", "Scripts", name)

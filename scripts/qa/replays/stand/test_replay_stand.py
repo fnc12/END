@@ -5,6 +5,7 @@ the frame of a desync.
 
     python3 -I scripts/qa/replays/stand/test_replay_stand.py
 """
+import contextlib
 import json
 import os
 import sys
@@ -14,6 +15,7 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import replay_stand  # noqa: E402
 from test_replay_header import replay  # noqa: E402
+build_big = replay_stand.build_big
 
 MATCH = "[GeneralsX] REPLAY_CRC_COMPARE frame={} inGame=0x0000ABCD replay=0x0000ABCD match\n"
 MISMATCH = "[GeneralsX] REPLAY_CRC_COMPARE frame={} inGame=0x00001111 replay=0x00002222 MISMATCH\n"
@@ -276,6 +278,34 @@ class Maps(unittest.TestCase):
             target = os.path.join(root, "user", "Maps")
             stand.stage_maps("mac", target)
             self.assertEqual(os.listdir(target), ["bay of pigs"])
+
+    def test_a_missing_user_map_of_the_replay_comes_from_the_builds_end_maps(self):
+        with tempfile.TemporaryDirectory() as root:
+            stand = make_stand(root)
+            write(os.path.join(root, "archive", "Maps", "Straight to Hormuz", "Straight to Hormuz.endmap"), b"hormuz")
+            write(os.path.join(root, "archive", "Maps", "Pripyat V3", "Pripyat V3.endmap"), b"pripyat")
+            build = os.path.join(root, "build")
+            os.makedirs(build)
+            with contextlib.redirect_stdout(None):
+                build_big.pack_big(os.path.join(root, "archive"), os.path.join(build, "EndMaps.big"))
+            target = os.path.join(root, "user", "Maps")
+            stand.stage_maps("pc", target, build, "81userdata/maps/straight to hormuz/straight to hormuz.map")
+            with open(os.path.join(target, "straight to hormuz", "straight to hormuz.endmap"), "rb") as stream:
+                self.assertEqual(stream.read(), b"hormuz")
+            self.assertEqual(sorted(os.listdir(os.path.join(root, "user"))), ["Maps"])
+            self.assertEqual(os.listdir(target), ["straight to hormuz"])
+
+    def test_an_official_map_of_the_replay_is_not_copied_into_the_user_maps(self):
+        with tempfile.TemporaryDirectory() as root:
+            stand = make_stand(root)
+            write(os.path.join(root, "archive", "Maps", "Straight to Hormuz", "Straight to Hormuz.endmap"), b"hormuz")
+            build = os.path.join(root, "build")
+            os.makedirs(build)
+            with contextlib.redirect_stdout(None):
+                build_big.pack_big(os.path.join(root, "archive"), os.path.join(build, "EndMaps.big"))
+            target = os.path.join(root, "user", "Maps")
+            stand.stage_maps("pc", target, build, "81maps/straight to hormuz/straight to hormuz.map")
+            self.assertEqual(os.listdir(target), [])
 
 
 class Report(unittest.TestCase):
