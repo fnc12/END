@@ -37,6 +37,10 @@
         bases with no victim (a fight over or none) is more than epsilon back along its corridor (west to east for
         start 1, east to west for start 2) from the farthest it got since it last fought: it walks back.
         "<count> <samples walking> <first: object frame x>"
+    corridors_log.py levels <trace.sqlite> <player name>
+        in a replay's trace, when the player's general reached each level (Burton's level on the map, map.ini "The
+        hero's levels"), in game time from the match's start (the trace's frames per second):
+        "<level>@<minutes>:<seconds> ..." in the order reached, "none" without a level gained in the trace
 
 The regular expressions match the whole template name.
 """
@@ -238,11 +242,25 @@ def backtracks(trace, epsilon):
     return "%d %d %s" % (len(behind), walking, first_one)
 
 
+def levels(trace, player_name):
+    database = sqlite3.connect("file:%s?mode=ro" % trace, uri=True)
+    frames_per_second = int(database.execute("select value from meta where key = 'frames_per_second'").fetchone()[0])
+    rows = database.execute(
+        "select r.rank_level, r.frame from ranks r join players p on p.player_index = r.player_index "
+        "where p.name = ? order by r.sequence", (player_name,)).fetchall()
+    reached = []
+    for level, frame in rows:
+        seconds = frame // frames_per_second
+        reached.append("%d@%d:%02d" % (level, seconds // 60, seconds % 60))
+    return " ".join(reached) if reached else "none"
+
+
 def main(argv):
     commands = {"near": (near, 6), "deaths": (deaths, 8), "bounties": (bounties, 5),
                 "kill_bounties": (kill_bounties, 4), "bounty_texts": (bounty_texts, 2), "first": (first, 3),
                 "spread": (spread, 7),
-                "route": (route, 4), "backtracks": (backtracks, 2)}
+                "route": (route, 4), "backtracks": (backtracks, 2),
+                "levels": (levels, 2)}
     if len(argv) < 2 or argv[1] not in commands or len(argv) != commands[argv[1]][1] + 2:
         sys.stderr.write(__doc__)
         return 2
