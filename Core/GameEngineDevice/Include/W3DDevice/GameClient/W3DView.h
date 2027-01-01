@@ -157,15 +157,13 @@ class W3DView : public View, public SubsystemInterface {
 
     virtual void setWidth(Int width) override;
     virtual void setHeight(Int height) override;
-    virtual void
-    setFramingHeight(Int height) override;  ///< GeneralsX @feature ClaudeCode 22/11/2026 See View::setFramingHeight
+    virtual void setFramingHeight(Int height) override;  ///< See View::setFramingHeight
     virtual void setOrigin(Int x, Int y) override;  ///< Sets location of top-left view corner on display
 
     virtual void scrollBy(const Coord2D* delta) override;  ///< Shift the view by the given delta
-    virtual void scrollByWorld(
-        const Coord2D* worldDelta) override;  ///< END @feature fnc12 27/11/2026 Shift by a world delta (trackpad pan)
-    virtual void zoomAt(Real height, const ICoord2D* anchor)
-        override;  ///< END @feature fnc12 27/11/2026 Zoom anchored at a screen pixel (trackpad pinch)
+    virtual void scrollByWorld(const Coord2D* worldDelta) override;  ///< Shift by a world delta (trackpad pan)
+    virtual void zoomAt(Real height,
+                        const ICoord2D* anchor) override;  ///< Zoom anchored at a screen pixel (trackpad pinch)
 
     virtual void forceRedraw() override;
     virtual void onHeightMapChanged() override {
@@ -363,7 +361,7 @@ class W3DView : public View, public SubsystemInterface {
         m_recalcCameraConstraintsAfterScrolling;  ///< Recalculates the camera area constraints after the user has moved the camera
     Bool m_recalcCamera;  ///< Recalculates the camera transform in the next render update
 
-    // GeneralsX @bugfix ClaudeCode 22/11/2026 Largest terrain draw size the view footprint has needed since the last reset.
+    // Largest terrain draw size the view footprint has needed since the last reset.
     // It only grows, so that zooming and scrolling do not keep rebuilding the terrain buffers.
     ICoord2D m_footprintTerrainDrawSize;
 
@@ -374,14 +372,12 @@ class W3DView : public View, public SubsystemInterface {
     Real getMaxHeight(Real x, Real y) const;
     Real getMaxZoom(Real x, Real y) const;
     void updateCameraTransform();  ///< update the transform matrix of m_3DCamera, based on m_pos & m_angle
-    void buildClippedCameraPosition(
-        Vector3& sourcePos,
-        Vector3& targetPos);  ///< END @refactor fnc12 27/11/2026 camera position of updateCameraTransform
-    void
-    setPickCameraTransform();  ///< END @feature fnc12 27/11/2026 point m_3DCamera at the current state for picking only (pinch anchor)
+    void buildClippedCameraPosition(Vector3& sourcePos,
+                                    Vector3& targetPos);  ///< camera position of updateCameraTransform
+    void setPickCameraTransform();  ///< point m_3DCamera at the current state for picking only (pinch anchor)
     void updateCameraClipPlanes(const Matrix3D& transform);
 
-    // GeneralsX @feature ClaudeCode 22/11/2026 Single place that builds the 3D camera view plane (Hor+ widescreen).
+    // Single place that builds the 3D camera view plane (Hor+ widescreen).
     Real getDefaultHorizontalFOV() const;
     void updateViewPlane(Real baseHorizontalFOV);
     void setCameraTransform(const Matrix3D& transform);
@@ -414,7 +410,7 @@ class W3DView : public View, public SubsystemInterface {
     void getAxisAlignedViewRegion(Region3D& axisAlignedRegion);  ///< Find 3D Region enclosing all possible drawables.
     void calcDeltaScroll(Coord2D& screenDelta);
     bool getDesiredTerrainDrawSize(ICoord2D& dimensions) const;
-    // GeneralsX @bugfix ClaudeCode 22/11/2026 Terrain draw size needed to cover the ground the camera currently sees.
+    // Terrain draw size needed to cover the ground the camera currently sees.
     bool getViewFootprintTerrainDrawSize(ICoord2D& dimensions) const;
     void updateTerrain();
 

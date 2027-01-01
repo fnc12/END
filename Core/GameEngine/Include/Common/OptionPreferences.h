@@ -70,29 +70,29 @@ class OptionPreferences : public UserPreferences {
     void setArchiveReplaysEnabled(Bool enabled);
     Bool getAlternateMouseModeEnabled();
     Bool getRightMouseScrollWithAlternateMouseEnabled() const;
-    // GeneralsX @feature fbraz3 20/11/2026 Option to enable/disable Command+Left-Click-Drag map panning on macOS
+    // Option to enable/disable Command+Left-Click-Drag map panning on macOS
     Bool getCommandDragScrollEnabled() const;
     void setCommandDragScrollEnabled(Bool enabled);
-    // GeneralsX @feature ClaudeCode 22/11/2026 Hor+ camera projection options for displays wider than 16:9
+    // Hor+ camera projection options for displays wider than 16:9
     Bool getUltrawideHorPlusEnabled() const;
     void setUltrawideHorPlusEnabled(Bool val);
     Real getUltrawideMaxHorizontalFOV() const;
     void setUltrawideMaxHorizontalFOV(Real val);
-    // GeneralsX @feature ClaudeCode 22/11/2026 Centred 16:9 UI layout on displays wider than 16:9
+    // Centred 16:9 UI layout on displays wider than 16:9
     Bool getUltrawideUIEnabled() const;
     void setUltrawideUIEnabled(Bool val);
-    Bool getRetaliationModeEnabled() const;  // END @refactor fnc12 15/12/2026 const: it only reads.
-    Bool getDoubleClickAttackMoveEnabled() const;  // END @refactor fnc12 14/12/2026 const: it only reads.
+    Bool getRetaliationModeEnabled() const;  // const: it only reads.
+    Bool getDoubleClickAttackMoveEnabled() const;  // const: it only reads.
     Int getJpegQuality() const;
-    // END @feature fnc12 07/12/2026 FrameHitchLogMs: frames longer than this go to FrameHitches.log (0: off).
+    // FrameHitchLogMs: frames longer than this go to FrameHitches.log (0: off).
     UnsignedInt getFrameHitchLogMilliseconds() const;
-    // END @feature fnc12 14/12/2026 MapDialogTab: the map dialog's tab the player chose last (GameClient/MapListTabs.h).
+    // MapDialogTab: the map dialog's tab the player chose last (GameClient/MapListTabs.h).
     std::optional<MapListTab> getMapDialogTab() const;
     void setMapDialogTab(MapListTab tab);
-    // END @feature fnc12 15/12/2026 UpdateCheck: "no" switches off the main menu's check for a newer END
+    // UpdateCheck: "no" switches off the main menu's check for a newer END
     // (Common/UpdateCheck.h); on when the line is missing.
     Bool getUpdateCheckEnabled() const;
-    Real getScrollFactor() const;  // END @refactor fnc12 07/12/2026 const: it only reads.
+    Real getScrollFactor() const;  // const: it only reads.
     Bool getDrawScrollAnchor();
     Bool getMoveScrollAnchor();
     Bool getCursorCaptureEnabledInWindowedGame() const;
@@ -121,8 +121,8 @@ class OptionPreferences : public UserPreferences {
     Int getStaticGameDetail();
     Int getIdealStaticGameDetail();
     Real getGammaValue();
-    Int getTextureReduction() const;  // END @refactor fnc12 08/12/2026 const: it only reads.
-    // END @feature fnc12 08/12/2026 TerrainTextureMaxSize: the terrain atlases' width (2048, 4096 or 8192)
+    Int getTextureReduction() const;  // const: it only reads.
+    // TerrainTextureMaxSize: the terrain atlases' width (2048, 4096 or 8192)
     // instead of the one the device can afford (Common/TerrainTextureSize.h); 0 when not set.
     Int getTerrainTextureMaxSize() const;
     void getResolution(Int* xres, Int* yres);
@@ -156,14 +156,14 @@ class OptionPreferences : public UserPreferences {
     Real getMinCameraHeight() const;
     Real getCameraPitch() const;
     Real getTerrainDrawDistanceScale() const;
-    // GeneralsX @feature fbraz3 14/10/2026 Camera height and terrain draw distance preference setters
+    // Camera height and terrain draw distance preference setters
     void setMaxCameraHeight(Real val);
     void setTerrainDrawDistanceScale(Real val);
     Real getGameWindowTransitionSpeedMultiplier() const;
-    // GeneralsX @feature felipebraz 17/09/2026 Skirmish simulation tick rate configuration (#281)
+    // Skirmish simulation tick rate configuration (#281)
     Int getSkirmishTickRate() const;
 
-    // GeneralsX @feature fbraz3 08/10/2026 Enhanced graphics & lighting options
+    // Enhanced graphics & lighting options
     Bool getAdvancedShadows(Bool defaultVal = TRUE) const;
     Bool getAdvancedLighting(Bool defaultVal = TRUE) const;
     Bool getUseShadowVolumesForSkins(Bool defaultVal = TRUE) const;
@@ -179,7 +179,7 @@ class OptionPreferences : public UserPreferences {
     Bool getPostProcessBloom(Bool defaultVal = TRUE) const;
     Bool getPostProcessHDR(Bool defaultVal = TRUE) const;
     Bool getPostProcessFXAA(Bool defaultVal = FALSE) const;
-    // GeneralsX @feature Mr. Meeseeks 16/10/2026 Option to toggle air unit ground indicator
+    // Option to toggle air unit ground indicator
     Bool getAirUnitGroundIndicator(Bool defaultVal = TRUE) const;
 
     void setAdvancedShadows(Bool val);
