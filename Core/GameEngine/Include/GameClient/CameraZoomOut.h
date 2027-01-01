@@ -29,8 +29,9 @@
 class CameraZoomOut {
   public:
     // The highest camera over the middle of the playable area whose view stays inside the whole map (the playable
-    // area and the border around it). footprintPerHeight: the ground the view sees around its camera target, for a
-    // camera one unit above the ground (it grows with the height). Infinity when no side of the view limits it.
+    // area and the border around it), with a margin of 15% below the height at which a corner of the view reaches the
+    // map's edge. footprintPerHeight: the ground the view sees around its camera target, for a camera one unit above the
+    // ground (it grows with the height). Infinity when no side of the view limits it.
     float mapHeightLimit(const GroundRectangle& footprintPerHeight,
                          const GroundRectangle& playableArea,
                          const GroundRectangle& mapArea) const;

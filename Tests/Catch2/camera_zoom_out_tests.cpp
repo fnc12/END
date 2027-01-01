@@ -58,11 +58,12 @@ TEST_CASE("CameraZoomOut", "[mapHeightLimit]") {
     const CameraZoomOut cameraZoomOut;
 
     SECTION("the far side of the view reaches the map's edge first") {
-        // Middle (1000, 1000), 300 of border: the top has 1300 of room and moves 3 per unit, the sides 1300 and 2.
+        // Middle (1000, 1000), 300 of border: the top has 1300 of room and moves 3 per unit, the sides 1300 and 2; 15% of
+        // margin below that.
         const float limit = cameraZoomOut.mapHeightLimit(eaLikeFootprint(),
                                                          playableArea(2000.0f, 2000.0f),
                                                          mapArea(2000.0f, 2000.0f, 300.0f));
-        CHECK(limit == 1300.0f / 3.0f);
+        CHECK(limit == 1300.0f / 3.0f * 0.85f);
     }
 
     SECTION("a bigger map lets the camera higher") {
@@ -72,7 +73,7 @@ TEST_CASE("CameraZoomOut", "[mapHeightLimit]") {
         const float bigMapLimit = cameraZoomOut.mapHeightLimit(eaLikeFootprint(),
                                                                playableArea(6000.0f, 6000.0f),
                                                                mapArea(6000.0f, 6000.0f, 300.0f));
-        CHECK(bigMapLimit == 3300.0f / 3.0f);
+        CHECK(bigMapLimit == 3300.0f / 3.0f * 0.85f);
         CHECK(bigMapLimit > smallMapLimit);
     }
 
@@ -80,11 +81,11 @@ TEST_CASE("CameraZoomOut", "[mapHeightLimit]") {
         const float wideMapLimit = cameraZoomOut.mapHeightLimit(eaLikeFootprint(),
                                                                 playableArea(8000.0f, 1000.0f),
                                                                 mapArea(8000.0f, 1000.0f, 0.0f));
-        CHECK(wideMapLimit == 500.0f / 3.0f);
+        CHECK(wideMapLimit == 500.0f / 3.0f * 0.85f);
         const float tallMapLimit = cameraZoomOut.mapHeightLimit(eaLikeFootprint(),
                                                                 playableArea(1000.0f, 8000.0f),
                                                                 mapArea(1000.0f, 8000.0f, 0.0f));
-        CHECK(tallMapLimit == 500.0f / 2.0f);
+        CHECK(tallMapLimit == 500.0f / 2.0f * 0.85f);
     }
 
     SECTION("each side of the view against its own side of the map") {
@@ -93,13 +94,14 @@ TEST_CASE("CameraZoomOut", "[mapHeightLimit]") {
         footprint.left = -4.0f;
         GroundRectangle map = mapArea(1000.0f, 1000.0f, 0.0f);
         map.left = 400.0f;
-        CHECK(cameraZoomOut.mapHeightLimit(footprint, playableArea(1000.0f, 1000.0f), map) == 100.0f / 4.0f);
+        CHECK(cameraZoomOut.mapHeightLimit(footprint, playableArea(1000.0f, 1000.0f), map) == 100.0f / 4.0f * 0.85f);
         // Only the near side, with 200 of room below the middle.
         GroundRectangle nearFootprint;
         nearFootprint.bottom = -2.0f;
         GroundRectangle nearMap = mapArea(1000.0f, 1000.0f, 0.0f);
         nearMap.bottom = 300.0f;
-        CHECK(cameraZoomOut.mapHeightLimit(nearFootprint, playableArea(1000.0f, 1000.0f), nearMap) == 200.0f / 2.0f);
+        CHECK(cameraZoomOut.mapHeightLimit(nearFootprint, playableArea(1000.0f, 1000.0f), nearMap) ==
+              200.0f / 2.0f * 0.85f);
     }
 
     SECTION("no side of the view moves out: no limit") {

@@ -22,6 +22,10 @@
 #include <limits>
 
 namespace {
+    // The view keeps clear of the map's edge: the ground there is not at the camera pivot's height and the border fades
+    // to black, so at the exact limit the far corners of the view showed black (gui-sandbox, Tournament Desert).
+    constexpr float edgeMarginScale = 0.85f;
+
     // The camera height at which a view side that moves this far per unit of height reaches the map's edge this far
     // away; no limit when the side does not move out.
     float sideHeightLimit(float footprintPerHeight, float roomToMapEdge) {
@@ -41,7 +45,7 @@ float CameraZoomOut::mapHeightLimit(const GroundRectangle& footprintPerHeight,
     limit = std::min(limit, sideHeightLimit(-footprintPerHeight.left, middleX - mapArea.left));
     limit = std::min(limit, sideHeightLimit(footprintPerHeight.top, mapArea.top - middleY));
     limit = std::min(limit, sideHeightLimit(-footprintPerHeight.bottom, middleY - mapArea.bottom));
-    return limit;
+    return limit * edgeMarginScale;
 }
 
 float CameraZoomOut::playerMaxHeight(float eaMaxHeight, float heightScale, float mapHeightLimit) const {
