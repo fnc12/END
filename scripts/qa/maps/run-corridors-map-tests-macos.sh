@@ -75,7 +75,10 @@
 #      the heal kit takes a charge, the last one empties its slot; the air strike is ready, then not (its 2 minute
 #      cooldown); five more heal kits fill the stack (5) and the sixth is refused, as is a purchase out of the shop's
 #      radius; Burton is stealthed with the camouflage only; the replay plays back with its CRCs. A save and load in
-#      the middle (frame 250, a cooldown running) keeps the CRCs, the items and the money.
+#      the middle (frame 250, a cooldown running) keeps the CRCs, the items and the money. The pictures (the owner's
+#      playtest of 30.12.2026): the shop's button and portrait are its own, drawn from its building's model (CBGShop),
+#      not the Black Market's; the heal kit's from the game's health crate (PMHlthCrate), not the wrench; each drawn at
+#      its size without warnings (map.ini's ModelCameo blocks, the TEST_MAP model_cameo lines).
 #  10. The cash bounty's floating text only for the player who got the money (map.ini's GameData
 #      CashBountyTextForReceiverOnly; -testMapFloatingTextLog: what the human's computer is asked to show): in the
 #      levels game the human sees +$125 over Burton for each of his eight kills; in the waves game he sees exactly his
@@ -637,6 +640,34 @@ check "Shop: the air strike came: an A-10 of the human's over the map after the 
     "$(line "${log}" '^TEST_MAP track_object frame=(3[3-9]|[4-7][0-9])[0-9] id=[0-9]+ template=AmericaJetA10Thunderbolt ')"
 check "Shop: Burton is not stealthed before the camouflage, stealthed with it ($(variable "${log}" StealthedBeforeCamouflage) s before, $(variable "${log}" StealthedWithCamouflage) s of 22 with it)" \
     "$([[ "$(variable "${log}" StealthedBeforeCamouflage)" == 0 && "$(variable "${log}" StealthedWithCamouflage)" -ge 18 ]]; echo $?)"
+pictures="$(python3 -I - "${log}" <<'PY'
+import re, sys
+cameos, templates = {}, {}
+for line in open(sys.argv[1], encoding="latin-1"):
+    if line.startswith("TEST_MAP model_cameo "):
+        fields = dict(re.findall(r"(\w+)=(\S+)", line))
+        cameos[fields["image"]] = fields
+    elif line.startswith("TEST_MAP list_template "):
+        fields = dict(re.findall(r"(\w+)=(\S+)", line))
+        templates[fields["template"]] = fields
+def drawn(image, model):  # a picture drawn from the model at its size, without warnings, the model on a quarter of it
+    cameo = cameos.get(image)
+    if cameo is None:
+        return False
+    width, height = (int(v) for v in cameo["size"].split("x"))
+    return (cameo["models"] == model and cameo["picture"] == cameo["size"] and cameo["warnings"] == "0" and
+            int(cameo["model_pixels"]) >= width * height // 4)
+shop = templates.get("CorridorsShop", {})
+ok = (shop.get("button_image") == "CorridorsShopButton" and shop.get("portrait") == "CorridorsShopPortrait" and
+      drawn("CorridorsShopButton", "CBGShop") and drawn("CorridorsShopPortrait", "CBGShop") and
+      drawn("CorridorsHealKitButton", "PMHlthCrate"))
+print(("0 " if ok else "1 ") + "shop %s/%s, %s" % (shop.get("button_image"), shop.get("portrait"), ", ".join(
+    "%s %s %s px %s warnings %s" % (name, c["models"], c["size"], c["model_pixels"], c["warnings"])
+    for name, c in sorted(cameos.items()) if name.startswith("Corridors")) or "no map pictures"))
+PY
+)"
+check "Shop: the pictures: the shop's own (its building, not the Black Market's), the heal kit a first aid kit (the health crate, not the wrench), drawn from the models (${pictures#* })" \
+    "${pictures%% *}"
 # The purchases and the uses are orders of the message stream as a network game sends them: the replay, made of the
 # same messages, plays them back with the same CRCs.
 if cp "${WORK}/home-Shop/user/Replays/00000000.rep" "${LOG_DIR}/shop.rep" 2>/dev/null; then
