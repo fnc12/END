@@ -147,6 +147,11 @@ add_executable(unit_tests
     ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/Common/GameDataPromptTexts.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/Common/GameDataSettings.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/Common/GameDataStartupFlow.cpp
+    # Downloading Zero Hour from the player's Steam account: DepotDownloader's commands
+    # and output (standalone: no engine types, no tool run).
+    depot_downloader_tests.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/Common/DepotDownloaderCommands.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/Common/DepotDownloaderOutputReader.cpp
     # What Esc acts on in a game and in the shell (standalone: no engine types).
     escape_routing_tests.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/GameClient/EscapeRouting.cpp

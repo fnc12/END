@@ -248,6 +248,10 @@ set(GAMEENGINE_SRC
     Include/Common/BotRoomSeat.h
     Include/Common/LanTestSlotSetting.h
     Include/Common/LanTestSlotSettingParser.h
+    Include/Common/DepotDownloaderCommands.h
+    Include/Common/DepotDownloaderEvent.h
+    Include/Common/DepotDownloaderEventKind.h
+    Include/Common/DepotDownloaderOutputReader.h
     Include/Common/GameDataLocation.h
     Include/Common/GameDataLocator.h
     Include/Common/GameDataPlatform.h
@@ -260,6 +264,7 @@ set(GAMEENGINE_SRC
     Include/Common/GameDataSettings.h
     Include/Common/GameDataStartupFlow.h
     Include/Common/GameDataSystem.h
+    Include/Common/SteamDownloadCommand.h
     Include/Common/ValveDataNode.h
     Include/Common/ValveDataReader.h
     Include/Common/TerrainTypes.h
@@ -911,6 +916,8 @@ set(GAMEENGINE_SRC
     Source/Common/ProcessMemory.cpp
     Source/Common/LanTestSlotSetting.cpp
     Source/Common/LanTestSlotSettingParser.cpp
+    Source/Common/DepotDownloaderCommands.cpp
+    Source/Common/DepotDownloaderOutputReader.cpp
     Source/Common/GameDataLocator.cpp
     Source/Common/GameDataFolderCheck.cpp
     Source/Common/GameDataPathText.cpp
