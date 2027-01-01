@@ -128,6 +128,9 @@ def read_header(data):
     options = reader.ascii_string()
     local_slot = int(reader.ascii_string() or "-1")
     fields = parse_options(options)
+    if "M" not in fields:
+        # The game refuses such a replay too (ParseAsciiStringToGameInfo).
+        raise ReplayHeaderError("no game options (M=<map>) in the header")
     end_version = END_VERSION.search(build_string)
     return {
         "start": TAGS[tag],

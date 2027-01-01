@@ -527,7 +527,7 @@ def result_text(result):
         text += f" на {mismatch['time']} (кадр {mismatch['frame']}"
         text += f", до этого сошлось до кадра {last_match})" if last_match else ", с первого сравнения)"
     elif status == "passed":
-        text += f": {result['compares']} сравнений CRC до {frame_time(result['lastComparedFrame'])}"
+        text += f", сравнений CRC: {result['compares']}, последнее на {frame_time(result['lastComparedFrame'])}"
     elif status in ("noCompare", "failed", "timeout"):
         if result.get("reachedSeconds") is not None:
             text += f", дошёл до {result['reachedSeconds'] // 60}:{result['reachedSeconds'] % 60:02}"
