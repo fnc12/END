@@ -19,7 +19,8 @@
 #   1. Waves (probe, America on hard against the GLA on easy, 6000 frames): the map starts with its triggers and the
 #      bases' garrisons, Burton enters at the hospital of his team, the towers need no power, every 30 s a wave leaves
 #      each base into each corridor (America 3 Rangers + 1 Missile Defender, the GLA 4 Rebels + 1 RPG Trooper; hard one
-#      infantry more, easy one less; every 3rd wave a Humvee / a Technical; the units of a wave created at one point
+#      infantry more, easy one less; vehicles by a cycle of six waves: the 3rd a Humvee / a Technical, the 5th a
+#      Tomahawk / a Rocket Buggy, the 6th a Crusader / a Scorpion, the 4th none; the units of a wave created at one point
 #      stand and walk side by side, not on each other), the waves meet and kill each other in
 #      every corridor, Burton is never stealthed (map.ini removes his innate stealth). Every player starts
 #      with no money (the slots' starting money 0) at level 1 without a general's point and with the radar on (the map's
@@ -215,9 +216,9 @@ started() {  # log name, frames: the map ran with its triggers, nothing refused
 }
 DEATH='^TEST_MAP death frame=[0-9]+ victim=[0-9]+ template='
 TOWERS='AmericaFireBase|AmericaPatriotBattery|ChinaBunker|ChinaGattlingCannon|GLAStingerSite|GLATunnelNetwork'
-AMERICA_WAVE='AmericaInfantryRanger|AmericaInfantryMissileDefender|AmericaVehicleHumvee'
-GLA_WAVE='GLAInfantryRebel|GLAInfantryTunnelDefender|GLAVehicleTechnicalChassis(One|Two|Three)'
-WAVE_LIST="AmericaInfantryRanger;AmericaInfantryMissileDefender;AmericaVehicleHumvee;GLAInfantryRebel;GLAInfantryTunnelDefender;GLAVehicleTechnicalChassisOne;GLAVehicleTechnicalChassisTwo;GLAVehicleTechnicalChassisThree;AmericaPatriotBattery;AmericaInfantryColonelBurton"
+AMERICA_WAVE='AmericaInfantryRanger|AmericaInfantryMissileDefender|AmericaVehicleHumvee|AmericaVehicleTomahawk|AmericaTankCrusader'
+GLA_WAVE='GLAInfantryRebel|GLAInfantryTunnelDefender|GLAVehicleTechnicalChassis(One|Two|Three)|GLAVehicleRocketBuggy|GLATankScorpion'
+WAVE_LIST="AmericaInfantryRanger;AmericaInfantryMissileDefender;AmericaVehicleHumvee;AmericaVehicleTomahawk;AmericaTankCrusader;GLAInfantryRebel;GLAInfantryTunnelDefender;GLAVehicleTechnicalChassisOne;GLAVehicleTechnicalChassisTwo;GLAVehicleTechnicalChassisThree;GLAVehicleRocketBuggy;GLATankScorpion;AmericaPatriotBattery;AmericaInfantryColonelBurton"
 corridorY() {  # corridor: its centre line
     case "$1" in Top) echo 1250 ;; Middle) echo 750 ;; Bottom) echo 250 ;; esac
 }
@@ -277,6 +278,12 @@ for corridor in Top Middle Bottom; do
     early="$(count near "${log}" 1830 AmericaVehicleHumvee "${WEST_SPAWN_X}" "${y}" 80) $(count near "${log}" 1830 'GLAVehicleTechnicalChassis.*' "${EAST_SPAWN_X}" "${y}" 80)"
     check "Waves: ${corridor}: the 3rd wave brings a Humvee and a Technical (${vehicles}), the 2nd none (${early})" \
         "$([[ "${vehicles}" == "1 1" && "${early}" == "0 0" ]]; echo $?)"
+    # The 4th wave (frame 3600) brings no vehicle, the 5th (4500) a siege vehicle, the 6th (5400) a tank.
+    fourth="$(count near "${log}" 3630 'AmericaVehicle.*|AmericaTank.*' "${WEST_SPAWN_X}" "${y}" 80) $(count near "${log}" 3630 'GLAVehicle.*|GLATank.*' "${EAST_SPAWN_X}" "${y}" 80)"
+    siege="$(count near "${log}" 4530 AmericaVehicleTomahawk "${WEST_SPAWN_X}" "${y}" 80) $(count near "${log}" 4530 GLAVehicleRocketBuggy "${EAST_SPAWN_X}" "${y}" 80)"
+    tanks="$(count near "${log}" 5430 AmericaTankCrusader "${WEST_SPAWN_X}" "${y}" 80) $(count near "${log}" 5430 GLATankScorpion "${EAST_SPAWN_X}" "${y}" 80)"
+    check "Waves: ${corridor}: the 4th wave brings no vehicle (${fourth}), the 5th a Tomahawk and a Rocket Buggy (${siege}), the 6th a Crusader and a Scorpion (${tanks})" \
+        "$([[ "${fourth}" == "0 0" && "${siege}" == "1 1" && "${tanks}" == "1 1" ]]; echo $?)"
     gla="$(count deaths "${log}" player2 "${GLA_WAVE}" "${AMERICA_WAVE}" 560 2440 $((y - 130)) $((y + 130)))"
     america="$(count deaths "${log}" player1 "${AMERICA_WAVE}" "${GLA_WAVE}" 560 2440 $((y - 130)) $((y + 130)))"
     check "Waves: ${corridor}: the waves meet between the bases and kill each other (GLA units killed by America's ${gla}, America's by the GLA's ${america})" \
