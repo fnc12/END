@@ -704,6 +704,22 @@ void W3DView::constrainCameraAreaAboveEaHeight(const GroundRectangle& footprintP
     if (m_zoomLimited) {
         m_heightAboveGround = std::min(m_heightAboveGround, getPlayerMaxHeightAboveGround());
     }
+
+    if (TrackpadGesture::logEnabled()) {
+        fprintf(stderr,
+                "[camera] height %.1f desired %.1f limit %.1f angle %.1f pivot (%.1f, %.1f) area x %.1f..%.1f y "
+                "%.1f..%.1f\n",
+                cameraHeight,
+                m_heightAboveGround,
+                getPlayerMaxHeightAboveGround(),
+                m_angle * 180.0f / PI,
+                m_pos.x,
+                m_pos.y,
+                m_cameraAreaConstraints.lo.x,
+                m_cameraAreaConstraints.hi.x,
+                m_cameraAreaConstraints.lo.y,
+                m_cameraAreaConstraints.hi.y);
+    }
 }
 
 //-------------------------------------------------------------------------------------------------
