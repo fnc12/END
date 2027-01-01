@@ -33,7 +33,7 @@ Layout of DIR: inbox/<machine>/ (the last fetch as it came), replays/<id>.rep an
 hex digits of the file's SHA-256; the json has the header and where the file was found), maps/<machine>/ (the
 machine's user maps with lower case paths, as the Linux build looks them up), src/ (the clone the builds are
 made in), builds/<commit>/ (END, its libraries and generalsx.big), results/<id>/ (game.log, crc.txt, result.json,
-with --trace trace.sqlite and map.png), reports/<time>.md.
+with --trace trace.sqlite, overview.txt, timeline.txt and map.png where matplotlib is), reports/<time>.md.
 """
 import argparse
 import datetime
@@ -476,12 +476,29 @@ class Stand:
         result["playedAt"] = datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
         if trace and os.path.isfile(trace_path):
             result["trace"] = trace_path
-            map_png = os.path.join(results, "map.png")
-            if subprocess.run([sys.executable, "-I", TRACE_SUMMARY, trace_path, "map", map_png],
-                              capture_output=True).returncode == 0:
-                result["map"] = map_png
+            result.update(self.summarize_trace(results, trace_path))
         shutil.rmtree(work)
         return result
+
+
+    @staticmethod
+    def summarize_trace(results, trace_path):
+        """What happened in the game, from the trace: the overview (players, the game's end) and a timeline per
+        minute as text; the map picture only where matplotlib is installed (trace_summary.py)."""
+        files = {}
+        for name, arguments in (("overview", ["overview"]), ("timeline", ["timeline", "--minutes", "1"])):
+            completed = subprocess.run([sys.executable, "-I", TRACE_SUMMARY, trace_path, *arguments],
+                                       capture_output=True, text=True)
+            if completed.returncode == 0:
+                path = os.path.join(results, f"{name}.txt")
+                with open(path, "w", encoding="utf-8") as stream:
+                    stream.write(completed.stdout)
+                files[name] = path
+        map_png = os.path.join(results, "map.png")
+        if subprocess.run([sys.executable, "-I", TRACE_SUMMARY, trace_path, "map", map_png],
+                          capture_output=True).returncode == 0:
+            files["map"] = map_png
+        return files
 
 
 def windows_path(path):
