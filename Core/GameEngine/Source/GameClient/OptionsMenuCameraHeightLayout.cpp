@@ -29,6 +29,22 @@ namespace {
     }
 }
 
+std::string_view OptionsMenuCameraHeightLayout::scrollSpeedLabelName() const {
+    return "OptionsMenu.wnd:ScrollSpeedLabel";
+}
+
+std::string_view OptionsMenuCameraHeightLayout::scrollSpeedSliderName() const {
+    return "OptionsMenu.wnd:SliderScrollSpeed";
+}
+
+std::string_view OptionsMenuCameraHeightLayout::cameraHeightLabelName() const {
+    return "OptionsMenu.wnd:CameraHeightLabel";
+}
+
+std::string_view OptionsMenuCameraHeightLayout::cameraHeightSliderName() const {
+    return "OptionsMenu.wnd:SliderCameraHeight";
+}
+
 WindowRectangle OptionsMenuCameraHeightLayout::leftPart(const WindowRectangle& row) const {
     WindowRectangle part = row;
     part.width = partWidth(row);

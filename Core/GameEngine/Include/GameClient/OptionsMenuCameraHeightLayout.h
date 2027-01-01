@@ -23,10 +23,18 @@
 
 #pragma once
 
+#include <string_view>
+
 #include "GameClient/WindowRectangle.h"
 
 class OptionsMenuCameraHeightLayout {
   public:
+    // The windows' names: EA's label and slider of the scroll speed, and the camera height's copies of them.
+    std::string_view scrollSpeedLabelName() const;
+    std::string_view scrollSpeedSliderName() const;
+    std::string_view cameraHeightLabelName() const;
+    std::string_view cameraHeightSliderName() const;
+
     // The row's part left of the gap: for EA's scroll speed.
     WindowRectangle leftPart(const WindowRectangle& row) const;
 

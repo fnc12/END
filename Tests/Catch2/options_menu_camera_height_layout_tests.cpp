@@ -34,6 +34,22 @@ namespace {
     }
 }
 
+TEST_CASE("OptionsMenuCameraHeightLayout", "[scrollSpeedLabelName]") {
+    CHECK(OptionsMenuCameraHeightLayout().scrollSpeedLabelName() == "OptionsMenu.wnd:ScrollSpeedLabel");
+}
+
+TEST_CASE("OptionsMenuCameraHeightLayout", "[scrollSpeedSliderName]") {
+    CHECK(OptionsMenuCameraHeightLayout().scrollSpeedSliderName() == "OptionsMenu.wnd:SliderScrollSpeed");
+}
+
+TEST_CASE("OptionsMenuCameraHeightLayout", "[cameraHeightLabelName]") {
+    CHECK(OptionsMenuCameraHeightLayout().cameraHeightLabelName() == "OptionsMenu.wnd:CameraHeightLabel");
+}
+
+TEST_CASE("OptionsMenuCameraHeightLayout", "[cameraHeightSliderName]") {
+    CHECK(OptionsMenuCameraHeightLayout().cameraHeightSliderName() == "OptionsMenu.wnd:SliderCameraHeight");
+}
+
 TEST_CASE("OptionsMenuCameraHeightLayout", "[leftPart]") {
     const OptionsMenuCameraHeightLayout layout;
     const double scale = GENERATE(1.0, 1.28, 1.8, 2.4);
