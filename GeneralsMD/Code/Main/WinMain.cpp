@@ -92,7 +92,7 @@ static Bool gInitializing = false;
 static Bool gDoPaint = true;
 static Bool isWinMainActive = false;
 
-// END @refactor fnc12 08/12/2026 No prefix that encodes the kind of a name.
+// No prefix that encodes the kind of a name.
 static HBITMAP loadScreenBitmap = nullptr;
 
 //#define DEBUG_WINDOWS_MESSAGES
@@ -714,8 +714,8 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam) 
             }
 
             //-------------------------------------------------------------------------
-            // END @feature fnc12 15/12/2026 The side buttons X1 (Back) and X2 (Forward): Back goes back in the
-            // menus (GameClient/ShellMouseSideButtons.h). An application that processes them returns TRUE.
+            // The side buttons X1 (Back) and X2 (Forward): Back goes back in the
+            // menus (GameClient/MouseSideButtons.h). An application that processes them returns TRUE.
             case WM_XBUTTONDOWN:
             case WM_XBUTTONUP:
             case WM_XBUTTONDBLCLK: {
@@ -976,9 +976,9 @@ static LONG WINAPI UnHandledExceptionFilter(struct _EXCEPTION_POINTERS* e_info) 
     return EXCEPTION_EXECUTE_HANDLER;
 }
 
-// END @feature fnc12 09/12/2026 Map links from the web: HKCU\Software\Classes\endrts says that endrts:// links
+// Map links from the web: HKCU\Software\Classes\endrts says that endrts:// links
 // open this exe with the link as its argument ("<exe>" "%1"), the way Windows registers a URL scheme for one user.
-// END @bugfix fnc12 10/12/2026 The command starts the game the way this start did: the launcher's folders
+// The command starts the game the way this start did: the launcher's folders
 // (GENERALSX_USER_DATA_DIR, CNC_GENERALS_ZH_PATH, ...) and the player's settings go into it as arguments
 // (end_links::MapLinkStartCommand). A bare "<exe>" "%1" lost them: the owner's game opened by a link read the Documents
 // folder's old Options.ini instead of his launcher's and showed 4:3 with black bars. A tool's or a test's start does
@@ -1127,7 +1127,7 @@ Int APIENTRY WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLi
 
         CommandLine::parseCommandLineForStartup();
 
-        // END @feature fnc12 09/12/2026 Map links from the web (Common/MapLinkInbox.h): endrts:// opens this game
+        // Map links from the web (Common/MapLinkInbox.h): endrts:// opens this game
         // (HKCU, no administrator needed, written on every start so a moved END folder is followed). A start by a link
         // gives it to the game that already runs and quits, so there is never a second game.
         MapLinkSchemeRegistration().write();
@@ -1136,9 +1136,9 @@ Int APIENTRY WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLi
             return 0;
         }
 
-        // END @feature fnc12 08/12/2026 The player's Zero Hour data (Steam, the registry, the folder of END), unless
+        // The player's Zero Hour data (Steam, the registry, the folder of END), unless
         // the player chose the folder; without it the game cannot start, so the player is told what to do.
-        // END @feature fnc12 10/12/2026 The folder is remembered; without one the player is asked where Zero Hour
+        // The folder is remembered; without one the player is asked where Zero Hour
         // is (Common/GameDataStartupFlow.h). Quit there ends the game here.
         {
             const GameDataStartup gameDataStartup;
@@ -1184,10 +1184,10 @@ Int APIENTRY WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLi
         loadScreenBitmap =
             (HBITMAP)LoadImage(hInstance, "Install_Final.bmp", IMAGE_BITMAP, 0, 0, LR_SHARED | LR_LOADFROMFILE);
 #endif
-        // END @bugfix fnc12 28/11/2026 An exe outside the game folder (the data from CNC_GENERALS_ZH_PATH): the
+        // An exe outside the game folder (the data from CNC_GENERALS_ZH_PATH): the
         // splash image is in the game data. The file systems do not exist yet, so the variable is read here.
         if (!loadScreenBitmap) {
-            // END @refactor fnc12 09/12/2026 Style: no abbreviations (AGENTS.md).
+            // Style: no abbreviations (AGENTS.md).
             const char* dataDirectory = getenv("CNC_GENERALS_ZH_PATH");
             if (dataDirectory && dataDirectory[0]) {
                 AsciiString splashPath(dataDirectory);
@@ -1232,7 +1232,7 @@ Int APIENTRY WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLi
                                AsciiString(VERSION_BUILDLOC),
                                AsciiString(__TIME__),
                                AsciiString(__DATE__));
-        // END @feature fnc12 08/12/2026 The END build, first in the log.
+        // The END build, first in the log.
         fprintf(stderr, "[END] %s\n", TheVersion->getAsciiEndVersion().str());
         fflush(stderr);
 

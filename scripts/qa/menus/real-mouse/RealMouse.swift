@@ -5,6 +5,8 @@
 // does. Only for a machine nobody uses (the gui-sandbox VM): it moves the pointer and clicks wherever it is told.
 //
 //   real-mouse left|right <x> <y>    a click at that screen point (points, top left origin)
+//   real-mouse back|forward <x> <y>  a press of a side button there: macOS's other button 3 (Back, SDL's X1) or 4
+//                                    (Forward, SDL's X2), as a mouse with side buttons sends it
 //   real-mouse window <owner name>   "x y width height" of that program's largest window on screen
 //   real-mouse screen                "width height scale" of the main screen
 //   real-mouse fit <width> <height>  switches the main screen to the smallest 1x mode at least that big unless the
@@ -36,6 +38,19 @@ func click(_ button: CGMouseButton, at point: CGPoint) {
     }
 }
 
+func pressSideButton(_ buttonNumber: UInt32, at point: CGPoint) {
+    let button = CGMouseButton(rawValue: buttonNumber)!
+    CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: point, mouseButton: .left)!
+        .post(tap: .cghidEventTap)
+    usleep(150_000)
+    for type in [CGEventType.otherMouseDown, CGEventType.otherMouseUp] {
+        let event = CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: point, mouseButton: button)!
+        event.setIntegerValueField(.mouseEventButtonNumber, value: Int64(buttonNumber))
+        event.post(tap: .cghidEventTap)
+        usleep(80_000)
+    }
+}
+
 func displayModes() -> [CGDisplayMode] {
     let options = [kCGDisplayShowDuplicateLowResolutionModes: kCFBooleanTrue] as CFDictionary
     return CGDisplayCopyAllDisplayModes(CGMainDisplayID(), options) as? [CGDisplayMode] ?? []
@@ -57,19 +72,23 @@ func switchMode(to mode: CGDisplayMode) {
 
 func point(_ index: Int) -> CGPoint {
     guard arguments.count > index + 1, let x = Double(arguments[index]), let y = Double(arguments[index + 1]) else {
-        fail("usage: real-mouse left|right <x> <y>")
+        fail("usage: real-mouse left|right|back|forward <x> <y>")
     }
     return CGPoint(x: x, y: y)
 }
 
 guard arguments.count >= 2 else {
-    fail("usage: real-mouse left|right|window|screen|fit|mode ...")
+    fail("usage: real-mouse left|right|back|forward|window|screen|fit|mode ...")
 }
 switch arguments[1] {
 case "left":
     click(.left, at: point(2))
 case "right":
     click(.right, at: point(2))
+case "back":
+    pressSideButton(3, at: point(2))
+case "forward":
+    pressSideButton(4, at: point(2))
 case "window":
     guard arguments.count >= 3 else {
         fail("usage: real-mouse window <owner name>")
