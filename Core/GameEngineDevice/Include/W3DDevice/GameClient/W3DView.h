@@ -396,6 +396,12 @@ class W3DView : public View, public SubsystemInterface {
     // The ground the 3D camera sees around the camera pivot, per unit of camera height above it (it grows with the
     // height at a fixed pitch and angle). False when the view reaches the horizon.
     bool calcViewFootprintPerHeight(GroundRectangle& footprintPerHeight) const;
+    // With the player's camera height: the highest camera the map allows, and above EA's height the camera area where the
+    // whole view stays on the map (GameClient/CameraZoomOut.h). areaOffset: calcCameraAreaOffset at cameraHeight.
+    void constrainCameraAreaAboveEaHeight(const GroundRectangle& footprintPerHeight,
+                                          const Region3D& mapRegion,
+                                          Real areaOffset,
+                                          Real cameraHeight);
     void clipCameraIntoAreaConstraints();
     Bool isWithinCameraAreaConstraints() const;
     Bool isWithinCameraHeightConstraints() const;

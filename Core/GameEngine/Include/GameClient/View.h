@@ -545,7 +545,7 @@ class View : public Snapshot {
 
     Real m_maxHeightAboveGround;  ///< Highest camera above ground value
     Real m_minHeightAboveGround;  ///< Lowest camera above ground value
-    // The highest camera whose view over the middle of the map stays on the map, 0 until the view measures it
+    // The highest camera whose view stays on the map somewhere, 0 until the view measures it
     // (W3DView::calcCameraAreaConstraints).
     Real mapMaxHeightAboveGround = 0.0f;
     Real m_zoom;  ///< Current zoom value
