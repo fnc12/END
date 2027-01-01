@@ -67,6 +67,15 @@ elseif(APPLE AND SAGE_USE_MOLTENVK)
     )
   endif()
   message(STATUS "Building DXVK ${DXVK_VERSION} for macOS/${DXVK_HOST_ARCH} with Meson (${MESON_EXECUTABLE})")
+  # END @build fnc12 01/01/2027 Intel Macs (the macos-vulkan-x64 preset): DXVK for x86_64 gets its own meson machine
+  # file and no Apple CPU tuning (-mcpu=apple-m1 is an arm64 flag, clang rejects it for x86_64).
+  if(DXVK_HOST_ARCH STREQUAL "x86_64")
+    set(DXVK_MESON_NATIVE_FILE "${CMAKE_SOURCE_DIR}/cmake/meson-x86_64-native.ini")
+    set(DXVK_CPU_FLAGS "")
+  else()
+    set(DXVK_MESON_NATIVE_FILE "${CMAKE_SOURCE_DIR}/cmake/meson-arm64-native.ini")
+    set(DXVK_CPU_FLAGS " -mcpu=apple-m1")
+  endif()
 
   include(ExternalProject)
   # GeneralsX @build BenderAI 13/03/2026 Add explicit source mode to keep remote branch updates deterministic by default.
@@ -176,7 +185,7 @@ elseif(APPLE AND SAGE_USE_MOLTENVK)
                    ${CMAKE_BINARY_DIR}/meson-arm64-ios-cross.ini @ONLY)
     set(DXVK_MESON_MACHINE_ARGS --cross-file ${CMAKE_BINARY_DIR}/meson-arm64-ios-cross.ini)
   else()
-    set(DXVK_MESON_MACHINE_ARGS --native-file ${CMAKE_SOURCE_DIR}/cmake/meson-arm64-native.ini)
+    set(DXVK_MESON_MACHINE_ARGS --native-file ${DXVK_MESON_NATIVE_FILE})
     # END @build fnc12 10/12/2026 DXVK's dylibs get the game's minimum macOS (CMAKE_OSX_DEPLOYMENT_TARGET,
     # 14.0 in the presets): without it clang stamped them with its own default (16.0 and newer) and the release
     # needed that macOS.
@@ -188,8 +197,8 @@ elseif(APPLE AND SAGE_USE_MOLTENVK)
       # Meson splits these values at spaces (as a shell would), one argument each.
       set(_DXVK_MACOS_ARGS "-arch ${DXVK_HOST_ARCH} -mmacosx-version-min=${CMAKE_OSX_DEPLOYMENT_TARGET}")
       list(APPEND DXVK_MESON_MACHINE_ARGS
-        "-Dc_args=${_DXVK_MACOS_ARGS} -mcpu=apple-m1"
-        "-Dcpp_args=${_DXVK_MACOS_ARGS} -mcpu=apple-m1"
+        "-Dc_args=${_DXVK_MACOS_ARGS}${DXVK_CPU_FLAGS}"
+        "-Dcpp_args=${_DXVK_MACOS_ARGS}${DXVK_CPU_FLAGS}"
         "-Dc_link_args=${_DXVK_MACOS_ARGS}"
         "-Dcpp_link_args=${_DXVK_MACOS_ARGS}")
     endif()
@@ -226,7 +235,7 @@ Cflags: -I\${includedir}
       DOWNLOAD_COMMAND  ""
       UPDATE_COMMAND    ""
       PATCH_COMMAND     ""
-      CONFIGURE_COMMAND ${CMAKE_COMMAND} -E env CC=clang CXX=clang++ "CFLAGS=-arch ${DXVK_HOST_ARCH} -mcpu=apple-m1" "CXXFLAGS=-arch ${DXVK_HOST_ARCH} -mcpu=apple-m1" "LDFLAGS=-arch ${DXVK_HOST_ARCH}" "${DXVK_PKG_CONFIG_ENV}" ${VULKAN_SDK_ENV_VAR} ${MESON_EXECUTABLE} setup ${DXVK_BUILD_DIR} ${DXVK_SOURCE_DIR} ${DXVK_MESON_MACHINE_ARGS} -Ddxvk_native_wsi=sdl3 --buildtype=release --reconfigure
+      CONFIGURE_COMMAND ${CMAKE_COMMAND} -E env CC=clang CXX=clang++ "CFLAGS=-arch ${DXVK_HOST_ARCH}${DXVK_CPU_FLAGS}" "CXXFLAGS=-arch ${DXVK_HOST_ARCH}${DXVK_CPU_FLAGS}" "LDFLAGS=-arch ${DXVK_HOST_ARCH}" "${DXVK_PKG_CONFIG_ENV}" ${VULKAN_SDK_ENV_VAR} ${MESON_EXECUTABLE} setup ${DXVK_BUILD_DIR} ${DXVK_SOURCE_DIR} ${DXVK_MESON_MACHINE_ARGS} -Ddxvk_native_wsi=sdl3 --buildtype=release --reconfigure
       BUILD_COMMAND     ${NINJA_EXECUTABLE} -C ${DXVK_BUILD_DIR} src/d3d9/libdxvk_d3d9.0.dylib src/d3d8/libdxvk_d3d8.0.dylib
       INSTALL_COMMAND   ""
       UPDATE_DISCONNECTED TRUE
@@ -246,7 +255,7 @@ Cflags: -I\${includedir}
       SOURCE_DIR        ${DXVK_SOURCE_DIR}
       BINARY_DIR        ${DXVK_BUILD_DIR}
       PATCH_COMMAND     ""
-      CONFIGURE_COMMAND ${CMAKE_COMMAND} -E env CC=clang CXX=clang++ "CFLAGS=-arch ${DXVK_HOST_ARCH} -mcpu=apple-m1" "CXXFLAGS=-arch ${DXVK_HOST_ARCH} -mcpu=apple-m1" "LDFLAGS=-arch ${DXVK_HOST_ARCH}" "${DXVK_PKG_CONFIG_ENV}" ${VULKAN_SDK_ENV_VAR} ${MESON_EXECUTABLE} setup ${DXVK_BUILD_DIR} ${DXVK_SOURCE_DIR} ${DXVK_MESON_MACHINE_ARGS} -Ddxvk_native_wsi=sdl3 --buildtype=release --reconfigure
+      CONFIGURE_COMMAND ${CMAKE_COMMAND} -E env CC=clang CXX=clang++ "CFLAGS=-arch ${DXVK_HOST_ARCH}${DXVK_CPU_FLAGS}" "CXXFLAGS=-arch ${DXVK_HOST_ARCH}${DXVK_CPU_FLAGS}" "LDFLAGS=-arch ${DXVK_HOST_ARCH}" "${DXVK_PKG_CONFIG_ENV}" ${VULKAN_SDK_ENV_VAR} ${MESON_EXECUTABLE} setup ${DXVK_BUILD_DIR} ${DXVK_SOURCE_DIR} ${DXVK_MESON_MACHINE_ARGS} -Ddxvk_native_wsi=sdl3 --buildtype=release --reconfigure
       BUILD_COMMAND     ${NINJA_EXECUTABLE} -C ${DXVK_BUILD_DIR} src/d3d9/libdxvk_d3d9.0.dylib src/d3d8/libdxvk_d3d8.0.dylib
       INSTALL_COMMAND   ""
       UPDATE_DISCONNECTED FALSE

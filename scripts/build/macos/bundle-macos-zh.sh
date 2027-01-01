@@ -11,7 +11,15 @@ PROJECT_ROOT="$(cd "${SCRIPT_DIR}/../../.." && pwd)"
 BUILD_DIR="${GX_BUNDLE_BUILD_DIR:-${PROJECT_ROOT}/build/macos-vulkan}"
 SDL3_LIB_DIR="${BUILD_DIR}/_deps/sdl3-build"
 SDL3_IMAGE_LIB_DIR="${BUILD_DIR}/_deps/sdl3_image-build"
-FONTCONFIG_ETC_DIR="${BUILD_DIR}/vcpkg_installed/arm64-osx/etc/fonts"
+# END @build fnc12 01/01/2027 The vcpkg triplet of the build folder (x64-osx for the Intel build, macos-vulkan-x64).
+VCPKG_TRIPLET="$(sed -n 's/^VCPKG_TARGET_TRIPLET:[A-Z]*=//p' "${BUILD_DIR}/CMakeCache.txt" 2>/dev/null || true)"
+VCPKG_TRIPLET="${VCPKG_TRIPLET:-arm64-osx}"
+if [[ "${VCPKG_TRIPLET}" == x64-osx ]]; then
+    BUNDLE_ARCH="x86_64"
+else
+    BUNDLE_ARCH="arm64"
+fi
+FONTCONFIG_ETC_DIR="${BUILD_DIR}/vcpkg_installed/${VCPKG_TRIPLET}/etc/fonts"
 GAMESPY_LIB="${BUILD_DIR}/libgamespy.dylib"
 # GeneralsX @bugfix BenderAI 09/03/2026 Resolve DXVK dylib paths from both install copy and Meson output to avoid stale/incomplete bundles.
 DXVK_D3D8_LIB_INSTALL="${BUILD_DIR}/libdxvk_d3d8.0.dylib"
@@ -23,7 +31,7 @@ DXVK_D3D9_LIB_MESON="${BUILD_DIR}/_deps/dxvk-build-macos/src/d3d9/libdxvk_d3d9.0
 GAME_BINARY_NAME="END"
 BINARY_SRC="${BUILD_DIR}/GeneralsMD/${GAME_BINARY_NAME}"
 DXVK_CONF_SRC="${PROJECT_ROOT}/resources/dxvk/dxvk.conf"
-OUTPUT_ZIP="${PROJECT_ROOT}/macos-arm64-GeneralsXZH.zip"
+OUTPUT_ZIP="${PROJECT_ROOT}/macos-${BUNDLE_ARCH}-GeneralsXZH.zip"
 
 DXVK_D3D8_LIB="${DXVK_D3D8_LIB_INSTALL}"
 DXVK_D3D9_LIB="${DXVK_D3D9_LIB_INSTALL}"
@@ -195,7 +203,7 @@ APP_NAME="GeneralsXZH"
 APP_DIR_NAME="${APP_NAME}.app"
 INCLUDE_EXTERNAL_DYLIBS="${GX_BUNDLE_INCLUDE_EXTERNAL_DYLIBS:-1}"
 
-echo "Bundling ${APP_NAME} (macOS ARM64)"
+echo "Bundling ${APP_NAME} (macOS ${BUNDLE_ARCH})"
 
 # Validate binary
 if [[ ! -f "${BINARY_SRC}" ]]; then
@@ -330,7 +338,7 @@ fi
 if [[ -n "${VULKAN_SDK_ROOT}" ]]; then
     # END @build fnc12 10/12/2026 The Vulkan loader the game linked: vcpkg's (vcpkg.json), built for the game's
     # minimum macOS. The SDK's (a Homebrew build for the build machine's macOS) only when the build has none.
-    VCPKG_VULKAN_LIB="${BUILD_DIR}/vcpkg_installed/arm64-osx/lib/libvulkan.1.dylib"
+    VCPKG_VULKAN_LIB="${BUILD_DIR}/vcpkg_installed/${VCPKG_TRIPLET}/lib/libvulkan.1.dylib"
     if [[ -f "${VCPKG_VULKAN_LIB}" ]]; then
         echo "  + libvulkan (from vcpkg) + libMoltenVK (from ${VULKAN_SDK_ROOT})"
         # One file under its own name (the game links it by that name), the names DXVK opens as links to it.

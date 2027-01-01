@@ -10,6 +10,7 @@
 # Usage:
 #   ./scripts/build/macos/build-macos-zh.sh               # configure + build
 #   ./scripts/build/macos/build-macos-zh.sh --build-only  # skip configure if already done
+#   GX_BUILD_PRESET=macos-vulkan-x64 ./scripts/build/macos/build-macos-zh.sh  # Intel Macs (x86_64)
 #
 # After building:
 #   ./scripts/build/macos/deploy-macos-zh.sh  # copy to runtime dir
@@ -17,7 +18,9 @@
 
 set -eo pipefail
 
-PRESET="macos-vulkan"
+# END @build fnc12 01/01/2027 GX_BUILD_PRESET=macos-vulkan-x64 builds for Intel Macs (x86_64; on Apple Silicon it
+# runs under Rosetta); VULKAN_SDK must then give an x86_64 or universal libMoltenVK.dylib and libvulkan.dylib.
+PRESET="${GX_BUILD_PRESET:-macos-vulkan}"
 BUILD_DIR="build/${PRESET}"
 LOG_FILE="logs/build_zh_${PRESET}.log"
 SKIP_CONFIGURE=0
