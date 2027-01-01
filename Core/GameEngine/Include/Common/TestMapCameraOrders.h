@@ -22,7 +22,7 @@
 
 class TestMapListParser;
 
-// -testMapLookAt <name,frame[,dx,dy,zoom];...> and -testMapCameraAt <x,y,frame[,zoom];...> (Common/TestMap.h): at
+// -testMapLookAt <name,frame[,dx,dy,zoom];...> and -testMapCameraAt <x,y,frame[,zoom[,angle]];...> (Common/TestMap.h): at
 // those frames the camera centred on a named object or a point of the map, for screenshots of a windowed test game.
 class TestMapCameraOrders {
   public:
