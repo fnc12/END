@@ -633,9 +633,11 @@ void W3DView::calcCameraAreaConstraints() {
         offset = std::min(offset, (mapRegion.hi.y - mapRegion.lo.y) / 2);
 
         // The player's camera goes above EA's height only as far as the view over the middle of the map stays on the
-        // map, border included (GameClient/CameraZoomOut.h).
+        // map, border included (GameClient/CameraZoomOut.h). The border comes from the terrain's height map, which the
+        // shell has none of before a map is loaded.
+        const bool hasHeightMap = TheTerrainRenderObject != nullptr && TheTerrainRenderObject->getMap() != nullptr;
         GroundRectangle footprintPerHeight;
-        if (calcViewFootprintPerHeight(footprintPerHeight)) {
+        if (hasHeightMap && calcViewFootprintPerHeight(footprintPerHeight)) {
             Region3D mapRegionIncludingBorder;
             TheTerrainLogic->getExtentIncludingBorder(&mapRegionIncludingBorder);
             GroundRectangle playableArea;
