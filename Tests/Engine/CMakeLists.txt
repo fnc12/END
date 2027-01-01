@@ -54,6 +54,7 @@ add_executable(z_engine_tests
     cash_bounty_text_rule_tests.cpp
     combo_box_drop_down_button_size_tests.cpp
     combo_box_next_entry_tests.cpp
+    control_bar_layout_width_tests.cpp
     container_swallow_rule_tests.cpp
     death_type_flags_parser_tests.cpp
     default_modules_rule_tests.cpp

@@ -29,6 +29,7 @@
 #include "PreRTS.h"  // This must go first in EVERY cpp file in the GameEngine
 
 #include "GameClient/Display.h"
+#include "GameClient/ControlBarLayoutWidth.h"
 #include "GameClient/Mouse.h"
 #include "GameClient/VideoPlayer.h"
 #include "GameClient/DisplayStringManager.h"
@@ -198,6 +199,26 @@ Int Display::getUILayoutWidth() {
 //-------------------------------------------------------------------------------------------------
 Int Display::getUILayoutOriginX() {
     return ((Int)getWidth() - getUILayoutWidth()) / 2;
+}
+
+Int Display::getUILayoutWidth(UILayoutArea uiLayoutArea) {
+    if (uiLayoutArea == UILayoutArea::controlBar) {
+        const ControlBarLayoutWidth controlBarLayoutWidth;
+        return controlBarLayoutWidth.width(this->getUILayoutWidth(), (Int)this->getHeight());
+    }
+    return this->getUILayoutWidth();
+}
+
+Int Display::getUILayoutOriginX(UILayoutArea uiLayoutArea) {
+    return ((Int)this->getWidth() - this->getUILayoutWidth(uiLayoutArea)) / 2;
+}
+
+void Display::setLayoutCreationArea(UILayoutArea uiLayoutArea) {
+    this->layoutCreationArea = uiLayoutArea;
+}
+
+UILayoutArea Display::getLayoutCreationArea() const {
+    return this->layoutCreationArea;
 }
 
 void Display::setWidth(UnsignedInt width) {

@@ -1255,7 +1255,10 @@ void ControlBar::init() {
         if (!m_animateWindowManagerForGenShortcuts) {
             m_animateWindowManagerForGenShortcuts = NEW AnimateWindowManager;
         }
+        // The build tooltip sits above the bar's left end, so it is laid out in the bar's area as well.
+        TheDisplay->setLayoutCreationArea(UILayoutArea::controlBar);
         m_buildToolTipLayout = TheWindowManager->winCreateLayout("ControlBarPopupDescription.wnd");
+        TheDisplay->setLayoutCreationArea(UILayoutArea::screens);
         if (m_buildToolTipLayout) {
             m_buildToolTipLayout->hide(TRUE);
             m_buildToolTipLayout->setUpdate(ControlBarPopupDescriptionUpdateFunc);
@@ -3019,10 +3022,10 @@ void ControlBar::setLowControlBarConfig() {
     ICoord2D pos;
     pos.x = m_defaultControlBarPosition.x;
     pos.y = TheDisplay->getHeight() - .1 * TheDisplay->getHeight();
-    // With the centred UI rect the world is already drawn at full height
+    // With the bar in a centred rect the world is already drawn at full height
     // behind the bar, so lowering the bar only needs to move the bar. Keeping the camera framing avoids the
-    // picture jumping down. Without the centred UI rect the view grows as before.
-    if (TheDisplay->getUILayoutOriginX() > 0) {
+    // picture jumping down. With the bar across the whole display the view grows as before.
+    if (TheDisplay->getUILayoutOriginX(UILayoutArea::controlBar) > 0) {
         setScaledViewportHeight();
     } else {
         setFullViewportHeight();
@@ -3736,10 +3739,10 @@ void ControlBar::setFullViewportHeight() {
 void ControlBar::setScaledViewportHeight() {
     const Int scaledHeight = TheDisplay->getHeight() * TheGlobalData->m_viewportHeightScale;
 
-    // When the control bar is laid out in the centred UI rect it no longer
+    // When the control bar is laid out in its centred rect it no longer
     // spans the display, so the world stays visible on both sides of it. Draw the view at full height and
     // only frame the camera for the scaled height, instead of leaving black areas beside the bar.
-    if (TheDisplay->getUILayoutOriginX() > 0) {
+    if (TheDisplay->getUILayoutOriginX(UILayoutArea::controlBar) > 0) {
         TheTacticalView->setFramingHeight(scaledHeight);
         TheTacticalView->setHeight(TheDisplay->getHeight());
     } else {

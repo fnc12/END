@@ -33,6 +33,7 @@
 #include <string_view>
 #include "GameClient/Color.h"
 #include "GameClient/GameFont.h"
+#include "GameClient/UILayoutArea.h"
 #include "GameClient/View.h"
 
 enum ScreenshotFormat {
@@ -95,8 +96,15 @@ class Display : public SubsystemInterface {
     // narrower displays, the rect is the whole display.
     static constexpr Real UILayoutMaxAspectRatio =
         16.0f / 9.0f;  ///< The one place that defines the widest UI layout aspect ratio
-    Int getUILayoutWidth();  ///< Width in pixels of the rect the UI is laid out in
-    Int getUILayoutOriginX();  ///< Left edge in pixels of the rect the UI is laid out in
+    Int getUILayoutWidth();  ///< Width in pixels of the rect the screens are laid out in
+    Int getUILayoutOriginX();  ///< Left edge in pixels of the rect the screens are laid out in
+    // The rect of an area (UILayoutArea.h): the screens' rect above, or the control bar's, never wider than 4:3.
+    Int getUILayoutWidth(UILayoutArea uiLayoutArea);
+    Int getUILayoutOriginX(UILayoutArea uiLayoutArea);
+    // The area the .wnd layouts created from now on are laid out in (GameWindowManager::winCreateFromScript): the
+    // screens', unless the control bar is being created.
+    void setLayoutCreationArea(UILayoutArea uiLayoutArea);
+    UILayoutArea getLayoutCreationArea() const;
     virtual void setBitDepth(UnsignedInt bitDepth) {
         m_bitDepth = bitDepth;
     }
@@ -284,6 +292,7 @@ class Display : public SubsystemInterface {
     UnsignedInt m_bitDepth;  ///< bit depth of the display
     Bool m_windowed;  ///< TRUE when windowed, FALSE when fullscreen
     Bool m_isBatching;
+    UILayoutArea layoutCreationArea = UILayoutArea::screens;
     View* m_viewList;  ///< All of the views into the world
 
     // Cinematic text data

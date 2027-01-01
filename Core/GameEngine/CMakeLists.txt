@@ -293,6 +293,7 @@ set(GAMEENGINE_SRC
     Include/GameClient/ControlBar.h
     Include/GameClient/ControlBarResizer.h
     Include/GameClient/ControlBarScheme.h
+    Include/GameClient/ControlBarLayoutWidth.h
     Include/GameClient/Credits.h
     Include/GameClient/CrtPowerOffCurve.h
     Include/GameClient/CrtPowerOffFrame.h
@@ -342,6 +343,7 @@ set(GAMEENGINE_SRC
     Include/GameClient/GeneralPowersWindows.h
     Include/GameClient/OnlineConnectDialog.h
     Include/GameClient/MapLinkDialog.h
+    Include/GameClient/UILayoutArea.h
     Include/GameClient/UpdateNoticeLine.h
     Include/GameClient/MenuButtonRemover.h
     Include/GameClient/MapLinkFailure.h
@@ -1089,6 +1091,7 @@ set(GAMEENGINE_SRC
     Source/GameClient/GUI/ControlBar/ControlBarBeacon.cpp
     Source/GameClient/GUI/ControlBar/ControlBarCommand.cpp
     Source/GameClient/GUI/ControlBar/ControlBarCommandProcessing.cpp
+    Source/GameClient/GUI/ControlBar/ControlBarLayoutWidth.cpp
     Source/GameClient/GUI/ControlBar/ControlBarMultiSelect.cpp
     Source/GameClient/GUI/ControlBar/ControlBarObserver.cpp
     Source/GameClient/GUI/ControlBar/ControlBarOCLTimer.cpp

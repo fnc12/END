@@ -3997,7 +3997,10 @@ void InGameUI::expireHint(HintType type, UnsignedInt hintIndex) {
 //-------------------------------------------------------------------------------------------------
 void InGameUI::createControlBar() {
 
+    // The bar's art is 4:3; on a wider display it is laid out in a centred 4:3 rect instead of being stretched.
+    TheDisplay->setLayoutCreationArea(UILayoutArea::controlBar);
     m_controlBarWindow = TheWindowManager->winCreateFromScript("ControlBar.wnd");
+    TheDisplay->setLayoutCreationArea(UILayoutArea::screens);
     HideControlBar();
     /*
 	// hide all windows created from this layout
