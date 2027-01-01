@@ -164,6 +164,48 @@ TEST_CASE("DepotDownloaderOutputReader", "[read]") {
         REQUIRE(depotDownloaderOutputReader.read("Logging 'player_name' into Steam3...\n").empty());
     }
 
+    SECTION("the line after an answered code is read, though no end of line came after the answer") {
+        const auto [question, asked] =
+            GENERATE(std::pair{"STEAM GUARD! Please enter the auth code sent to the email at p***@mail.ru: ",
+                               DepotDownloaderEventKind::askedForEmailCode},
+                     std::pair{"STEAM GUARD! Please enter your 2-factor auth code from your authenticator app: ",
+                               DepotDownloaderEventKind::askedForAuthenticatorCode});
+
+        REQUIRE(depotDownloaderOutputReader.read(question) == std::vector<DepotDownloaderEvent>{event(asked)});
+
+        SECTION("the code was wrong, and the tool asks again") {
+            REQUIRE(depotDownloaderOutputReader.read(
+                        std::string("The previous 2-factor auth code you have provided is incorrect.\n") + question) ==
+                    std::vector<DepotDownloaderEvent>{event(DepotDownloaderEventKind::wrongCode), event(asked)});
+        }
+
+        SECTION("Steam turned the login down") {
+            REQUIRE(depotDownloaderOutputReader.read("Unable to login to Steam3: InvalidLoginAuthCode\n") ==
+                    std::vector<DepotDownloaderEvent>{event(DepotDownloaderEventKind::wrongCode)});
+        }
+
+        SECTION("the game is not on the account") {
+            REQUIRE(depotDownloaderOutputReader.read(
+                        "App 2732960 (Command & Conquer Generals Zero Hour) is not available from this account.\n") ==
+                    std::vector<DepotDownloaderEvent>{event(DepotDownloaderEventKind::notOwned)});
+        }
+    }
+
+    SECTION("a question and what came after it, in one piece") {
+        REQUIRE(depotDownloaderOutputReader.read(
+                    "STEAM GUARD! Please enter the auth code sent to the email at p***@mail.ru: "
+                    "The previous 2-factor auth code you have provided is incorrect.\n") ==
+                std::vector<DepotDownloaderEvent>{event(DepotDownloaderEventKind::askedForEmailCode),
+                                                  event(DepotDownloaderEventKind::wrongCode)});
+    }
+
+    SECTION("a question that comes in pieces is told once it is whole") {
+        REQUIRE(depotDownloaderOutputReader.read("Enter account password for ").empty());
+        REQUIRE(depotDownloaderOutputReader.read("\"player_name\": ") ==
+                std::vector<DepotDownloaderEvent>{event(DepotDownloaderEventKind::askedForPassword)});
+        REQUIRE(depotDownloaderOutputReader.read("\nLogging 'player_name' into Steam3...\n").empty());
+    }
+
     SECTION("a question that comes as a whole line") {
         REQUIRE(depotDownloaderOutputReader.read("Enter account password for \"player_name\": \n") ==
                 std::vector<DepotDownloaderEvent>{event(DepotDownloaderEventKind::askedForPassword)});
