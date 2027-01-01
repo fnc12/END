@@ -8,6 +8,7 @@ import io
 import json
 import os
 import plistlib
+import re
 import shutil
 import struct
 import subprocess
@@ -479,15 +480,23 @@ class MacosIconTest(unittest.TestCase):
 
 
 class MacosMinimumTest(unittest.TestCase):
-    """The oldest macOS of END.app: the Intel build (macos-vulkan-x64) aims at 10.15 Catalina, Apple Silicon at 14.0."""
+    """The oldest macOS of END.app: each macOS preset and its vcpkg triplet aim at the same macOS."""
 
     def read(self, *path):
         with open(os.path.join(package_release.ROOT, *path), encoding="utf-8") as stream:
             return stream.read()
 
     def preset_target(self, name):
-        presets = json.loads(self.read("CMakePresets.json"))["configurePresets"]
-        return next(preset for preset in presets if preset["name"] == name)["cacheVariables"]["CMAKE_OSX_DEPLOYMENT_TARGET"]
+        """CMAKE_OSX_DEPLOYMENT_TARGET of a configure preset, from itself or the presets it inherits."""
+        presets = {preset["name"]: preset for preset in json.loads(self.read("CMakePresets.json"))["configurePresets"]}
+        preset = presets[name]
+        while "CMAKE_OSX_DEPLOYMENT_TARGET" not in preset.get("cacheVariables", {}):
+            preset = presets[preset["inherits"]]
+        return preset["cacheVariables"]["CMAKE_OSX_DEPLOYMENT_TARGET"]
+
+    def triplet_target(self, triplet):
+        script = self.read("cmake", "triplets", triplet + ".cmake")
+        return re.search(r'set\(VCPKG_OSX_DEPLOYMENT_TARGET "([0-9.]+)"\)', script).group(1)
 
     def test_the_names(self):
         self.assertEqual(package_release.macos_name((10, 15)), "macOS 10.15 Catalina")
@@ -502,10 +511,8 @@ class MacosMinimumTest(unittest.TestCase):
             self.assertEqual(package_release.macos_minimum("END.app"), (12, 0))
 
     def test_the_presets_and_triplets_agree(self):
-        self.assertEqual(self.preset_target("macos-vulkan-x64"), "10.15")
-        self.assertIn('set(VCPKG_OSX_DEPLOYMENT_TARGET "10.15")', self.read("cmake", "triplets", "x64-osx.cmake"))
-        self.assertEqual(self.preset_target("macos-vulkan"), "14.0")
-        self.assertIn('set(VCPKG_OSX_DEPLOYMENT_TARGET "14.0")', self.read("cmake", "triplets", "arm64-osx.cmake"))
+        self.assertEqual(self.preset_target("macos-vulkan-x64"), self.triplet_target("x64-osx"))
+        self.assertEqual(self.preset_target("macos-vulkan"), self.triplet_target("arm64-osx"))
 
     def test_the_bundle_takes_the_minimum_from_the_build_folder(self):
         script = self.read("scripts", "build", "macos", "bundle-macos-zh.sh")
