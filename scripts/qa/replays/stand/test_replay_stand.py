@@ -164,6 +164,9 @@ class FakeBuildStand(replay_stand.Stand):
             raise replay_stand.StandError("git exit 128: could not resolve host github.com")
         return self.commit if self.commit.startswith(commit) else None
 
+    def has_end_maps_script(self, full):
+        return os.path.isfile(self.path("src", replay_stand.END_MAPS_SCRIPT))
+
     def checkout(self, full):
         pass
 
@@ -204,6 +207,48 @@ class Building(unittest.TestCase):
             self.assertFalse(os.path.exists(os.path.join(target, "EndMaps.big")))
             self.assertNotIn("build-end-maps.sh", stand.commands[0][-1])
             self.assertNotIn("/zh:/data/GeneralsZH:ro", stand.commands[0])
+
+    def test_a_kept_build_without_the_end_maps_its_commit_makes_is_built_again(self):
+        with tempfile.TemporaryDirectory() as root:
+            stand = FakeBuildStand(root, [0])
+            kept = stand.path("builds", stand.commit)
+            write(os.path.join(kept, "END"), b"old elf")
+            identifier, _ = stand.store_replay(replay(), "pc", "R", "a.rep", "2026-12-01T00:00:00Z")
+            played = []
+            stand.run_replay = lambda identifier, info, build, trace: played.append(build) or {"status": "passed"}
+            stand.play(identifier)
+            self.assertEqual(len(stand.commands), 1)
+            self.assertIn("build-end-maps.sh", stand.commands[0][-1])
+            self.assertEqual(played, [kept])
+            with open(os.path.join(kept, "EndMaps.big"), "rb") as stream:
+                self.assertEqual(stream.read(), b"maps")
+            stand.build("ac946695b")
+            self.assertEqual(len(stand.commands), 1)
+
+    def test_a_kept_build_of_a_commit_without_the_script_is_not_built_again(self):
+        with tempfile.TemporaryDirectory() as root:
+            stand = FakeBuildStand(root, [], end_maps_script=False)
+            kept = stand.path("builds", stand.commit)
+            write(os.path.join(kept, "END"), b"old elf")
+            self.assertEqual(stand.build("ac946695b"), kept)
+            self.assertEqual(stand.commands, [])
+
+    def test_the_script_is_looked_up_in_the_commit_not_in_the_checked_out_tree(self):
+        with tempfile.TemporaryDirectory() as root:
+            stand = replay_stand.Stand(root, {})
+            source = stand.path("src")
+            git = ["git", "-C", source, "-c", "user.name=t", "-c", "user.email=t@t"]
+            replay_stand.run(["git", "init", "-q", source])
+            write(os.path.join(source, "README"), "old\n")
+            replay_stand.run([*git, "add", "-A"])
+            replay_stand.run([*git, "commit", "-q", "-m", "before"])
+            before = replay_stand.run([*git, "rev-parse", "HEAD"]).strip()
+            write(os.path.join(source, replay_stand.END_MAPS_SCRIPT), "#!/bin/bash\n")
+            replay_stand.run([*git, "add", "-A"])
+            replay_stand.run([*git, "commit", "-q", "-m", "maps"])
+            after = replay_stand.run([*git, "rev-parse", "HEAD"]).strip()
+            self.assertTrue(stand.has_end_maps_script(after))
+            self.assertFalse(stand.has_end_maps_script(before))
 
     def test_the_last_commits_end_maps_are_removed_before_the_build(self):
         script = replay_stand.build_script(4, True)

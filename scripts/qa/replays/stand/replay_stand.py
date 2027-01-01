@@ -86,6 +86,8 @@ STATUS_TEXT = {
 # as "does not build", the next run builds it again.
 TRANSIENT_BUILD_EXIT_CODES = (125, 137)
 
+END_MAPS_SCRIPT = os.path.join("scripts", "release", "build-end-maps.sh")
+
 
 class StandError(RuntimeError):
     pass
@@ -359,14 +361,14 @@ class Stand:
             raise UnknownCommit(f"unknown commit {commit}")
         target = self.path("builds", full)
         failed = self.path("builds", f"{full}.failed")
-        if os.path.isfile(os.path.join(target, "END")) and not force:
+        if self.complete_build(full, target) and not force:
             return target
         if os.path.isfile(failed) and not (force or retry_failed):
             return None
         os.makedirs(self.path("builds"), exist_ok=True)
         source = self.path("src")
         self.checkout(full)
-        end_maps = os.path.isfile(os.path.join(source, "scripts", "release", "build-end-maps.sh"))
+        end_maps = os.path.isfile(os.path.join(source, END_MAPS_SCRIPT))
         environment = self.ci_environment()
         uid_gid = f"{os.getuid()}:{os.getgid()}"
         container = f"replay-stand-build-{full[:12]}"
@@ -395,6 +397,20 @@ class Stand:
             os.remove(failed)
         self.keep_runnable(os.path.join(source, "build", "linux64-deploy"), target)
         return target
+
+    def complete_build(self, full, target):
+        """A kept build is played only with all its commit makes: END and, where the commit has build-end-maps.sh,
+        EndMaps.big (a build kept before the stand made the archive is built again, else the official maps are gone)."""
+        if not os.path.isfile(os.path.join(target, "END")):
+            return False
+        return not self.has_end_maps_script(full) or os.path.isfile(os.path.join(target, "EndMaps.big"))
+
+    def has_end_maps_script(self, full):
+        try:
+            run(["git", "-C", self.path("src"), "cat-file", "-e", f"{full}:{END_MAPS_SCRIPT}"])
+        except StandError:
+            return False
+        return True
 
     def checkout(self, full):
         run(["git", "-C", self.path("src"), "checkout", "-q", "--force", "--detach", full])
