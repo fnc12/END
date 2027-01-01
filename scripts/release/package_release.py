@@ -178,7 +178,12 @@ def make_zip(folder, name, archive):
                         zip_file.writestr(info, stream.read())
 
 
-MACOS_NAMES = {11: "Big Sur", 12: "Monterey", 13: "Ventura", 14: "Sonoma", 15: "Sequoia", 26: "Tahoe"}
+MACOS_NAMES = {(10, 15): "Catalina", (11, 0): "Big Sur", (12, 0): "Monterey", (13, 0): "Ventura", (14, 0): "Sonoma",
+               (15, 0): "Sequoia", (26, 0): "Tahoe"}
+
+# END @build fnc12 01/01/2027 The floor of the minimum macOS the package reports: 10.15 Catalina, the oldest the Intel
+# build (macos-vulkan-x64) could aim at. An Apple Silicon Mach-O says 11.0 or newer by itself.
+MACOS_OLDEST = (10, 15)
 
 
 # The oldest macOS END's macOS package runs on: every Mach-O in END.app must be built for it or older (the triplet
@@ -219,7 +224,15 @@ def macos_minimums(folder):
 
 def macos_minimum(app):
     """The newest minimum macOS of the bundle's Mach-O files: the app's real minimum."""
-    return max([(11, 0)] + list(macos_minimums(app).values()))
+    return max([MACOS_OLDEST] + list(macos_minimums(app).values()))
+
+
+def macos_name(minimum):
+    """The player's name of a minimum macOS: "macOS 14 Sonoma", "macOS 10.15 Catalina", "macOS 14.4"."""
+    # END @build fnc12 01/01/2027 Before macOS 11 the minor number was the release (10.15), after it the major.
+    number = "%d.%d" % minimum if minimum[1] != 0 or minimum[0] == 10 else "%d" % minimum[0]
+    name = MACOS_NAMES.get(minimum)
+    return "macOS %s %s" % (number, name) if name else "macOS " + number
 
 
 def macos_too_new(folder):
@@ -633,7 +646,7 @@ def package_macos(args):
                 (len(too_new), args.app) + MACOS_DEPLOYMENT_TARGET + ("\n  ".join(too_new),)))
         minimum = macos_minimum(app)
         minimum_text = "%d.%d" % minimum
-        minimum_name = "macOS %d %s" % (minimum[0], MACOS_NAMES.get(minimum[0], "")) if minimum[1] == 0 else "macOS " + minimum_text
+        minimum_name = macos_name(minimum)
         write_text(os.path.join(resources, "VERSION.txt"), version_text(version, commit) + "\n")
         plist_path = os.path.join(app, "Contents", "Info.plist")
         with open(plist_path, "rb") as stream:
@@ -802,7 +815,7 @@ def package_editor_macos(args):
                 (len(too_new), args.app) + MACOS_DEPLOYMENT_TARGET + ("\n  ".join(too_new),)))
         minimum = macos_minimum(app)
         minimum_text = "%d.%d" % minimum
-        minimum_name = "macOS %d %s" % (minimum[0], MACOS_NAMES.get(minimum[0], "")) if minimum[1] == 0 else "macOS " + minimum_text
+        minimum_name = macos_name(minimum)
         resources = os.path.join(app, "Contents", "Resources")
         write_text(os.path.join(resources, "VERSION.txt"), version_text(version, commit, EDITOR_NAME) + "\n")
         plist_path = os.path.join(app, "Contents", "Info.plist")
