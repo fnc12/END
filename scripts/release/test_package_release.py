@@ -5,6 +5,7 @@ python3 -I scripts/release/test_package_release.py"""
 
 import contextlib
 import io
+import json
 import os
 import plistlib
 import shutil
@@ -14,6 +15,7 @@ import sys
 import tarfile
 import tempfile
 import unittest
+import unittest.mock
 import zipfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -474,6 +476,41 @@ class MacosIconTest(unittest.TestCase):
         self.assertIn("<key>CFBundleIconFile</key>\n    <string>end-game.icns</string>", script)
         self.assertIn('cp "${PROJECT_ROOT}/assets/end-game/end-game.icns" "${RESOURCES_DIR}/"', script)
         self.assertNotIn("generalsx-zh_icon", script)
+
+
+class MacosMinimumTest(unittest.TestCase):
+    """The oldest macOS of END.app: the Intel build (macos-vulkan-x64) aims at 10.15 Catalina, Apple Silicon at 14.0."""
+
+    def read(self, *path):
+        with open(os.path.join(package_release.ROOT, *path), encoding="utf-8") as stream:
+            return stream.read()
+
+    def preset_target(self, name):
+        presets = json.loads(self.read("CMakePresets.json"))["configurePresets"]
+        return next(preset for preset in presets if preset["name"] == name)["cacheVariables"]["CMAKE_OSX_DEPLOYMENT_TARGET"]
+
+    def test_the_names(self):
+        self.assertEqual(package_release.macos_name((10, 15)), "macOS 10.15 Catalina")
+        self.assertEqual(package_release.macos_name((14, 0)), "macOS 14 Sonoma")
+        self.assertEqual(package_release.macos_name((14, 4)), "macOS 14.4")
+        self.assertEqual(package_release.macos_name((16, 0)), "macOS 16")
+
+    def test_an_intel_app_built_for_catalina_says_catalina(self):
+        with unittest.mock.patch.object(package_release, "macos_minimums", return_value={"END": (10, 15), "libz": (10, 13)}):
+            self.assertEqual(package_release.macos_minimum("END.app"), (10, 15))
+        with unittest.mock.patch.object(package_release, "macos_minimums", return_value={"END": (10, 15), "libMoltenVK": (12, 0)}):
+            self.assertEqual(package_release.macos_minimum("END.app"), (12, 0))
+
+    def test_the_presets_and_triplets_agree(self):
+        self.assertEqual(self.preset_target("macos-vulkan-x64"), "10.15")
+        self.assertIn('set(VCPKG_OSX_DEPLOYMENT_TARGET "10.15")', self.read("cmake", "triplets", "x64-osx.cmake"))
+        self.assertEqual(self.preset_target("macos-vulkan"), "14.0")
+        self.assertIn('set(VCPKG_OSX_DEPLOYMENT_TARGET "14.0")', self.read("cmake", "triplets", "arm64-osx.cmake"))
+
+    def test_the_bundle_takes_the_minimum_from_the_build_folder(self):
+        script = self.read("scripts", "build", "macos", "bundle-macos-zh.sh")
+        self.assertIn("sed -n 's/^CMAKE_OSX_DEPLOYMENT_TARGET:[A-Z]*=//p' \"${BUILD_DIR}/CMakeCache.txt\"", script)
+        self.assertIn("<key>LSMinimumSystemVersion</key>\n    <string>${MACOS_MINIMUM}</string>", script)
 
 
 class LinuxIconTest(unittest.TestCase):
