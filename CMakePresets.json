@@ -261,6 +261,18 @@
             "description": "Phase 5 macOS port: arm64 native (Apple Silicon) with MoltenVK for graphics, SDL3 for windowing, MiniAudio for audio."
         },
         {
+            "name": "macos-vulkan-x64",
+            "displayName": "macOS (MoltenVK + SDL3 + MiniAudio) x86_64 (Intel)",
+            "inherits": "macos-vulkan",
+            "hidden": false,
+            "binaryDir": "${sourceDir}/build/${presetName}",
+            "cacheVariables": {
+                "CMAKE_OSX_ARCHITECTURES": "x86_64",
+                "VCPKG_TARGET_TRIPLET": "x64-osx"
+            },
+            "description": "macos-vulkan for Intel Macs: the game, vcpkg's packages (cmake/triplets/x64-osx.cmake) and DXVK built for x86_64; builds on Apple Silicon too (the result runs under Rosetta). VULKAN_SDK must give an x86_64 (or universal) libMoltenVK.dylib."
+        },
+        {
             "name": "macos-openal",
             "displayName": "macOS (MoltenVK + SDL3 + OpenAL) arm64 Native (Legacy)",
             "inherits": "default-vcpkg",
