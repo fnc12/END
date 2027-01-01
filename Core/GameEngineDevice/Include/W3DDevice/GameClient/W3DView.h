@@ -45,6 +45,7 @@
 
 // FORWARD REFERENCES /////////////////////////////////////////////////////////////////////////////
 class Drawable;
+struct GroundRectangle;
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 enum { MAX_WAYPOINTS = 25 };
@@ -392,6 +393,9 @@ class W3DView : public View, public SubsystemInterface {
     void updateCameraAreaConstraints();
     void calcCameraAreaConstraints();  ///< Recalculates the camera area constraints
     Real calcCameraAreaOffset(Real maxEdgeZ);
+    // The ground the 3D camera sees around the camera pivot, per unit of camera height above it (it grows with the
+    // height at a fixed pitch and angle). False when the view reaches the horizon.
+    bool calcViewFootprintPerHeight(GroundRectangle& footprintPerHeight) const;
     void clipCameraIntoAreaConstraints();
     Bool isWithinCameraAreaConstraints() const;
     Bool isWithinCameraHeightConstraints() const;
