@@ -104,6 +104,8 @@ steps:
       - python3 -I scripts/qa/maps/test_map_extents.py
       - python3 -I scripts/qa/maps/test_add_slot_rules.py
       - python3 -I scripts/qa/maps/corridors/test_corridors_log.py
+      - python3 -I scripts/qa/replays/stand/test_replay_header.py
+      - python3 -I scripts/qa/replays/stand/test_replay_stand.py
 
   # The SwiftUI client is built, not started: its UI checks drive a real window and never run on the owner's desktop.
   - name: editor-macos-client
