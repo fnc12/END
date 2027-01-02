@@ -155,6 +155,10 @@ add_executable(unit_tests
     # What Esc acts on in a game and in the shell (standalone: no engine types).
     escape_routing_tests.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/GameClient/EscapeRouting.cpp
+    # Esc skips a campaign mission's cinematic (standalone: no engine types).
+    cinematic_skip_tests.cpp
+    CinematicSceneMock.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/GameClient/CinematicSkip.cpp
     # END's main menu buttons in capitals (standalone: no engine types).
     end_menu_text_tests.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/GameClient/EndMenuText.cpp
