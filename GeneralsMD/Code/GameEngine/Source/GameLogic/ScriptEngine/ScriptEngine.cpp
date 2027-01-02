@@ -48,6 +48,7 @@
 #include "GameClient/Shell.h"
 #include "GameClient/View.h"
 #include "GameClient/CampaignManager.h"
+#include "GameClient/GameClient.h"
 
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/Module/AIUpdate.h"
@@ -8490,10 +8491,16 @@ Bool ScriptEngine::isTimeFrozenDebug() {
 }
 
 //-------------------------------------------------------------------------------------------------
-/** For Debug and Internal builds, returns whether we are running fast (skipping draw) */
+/** For Debug and Internal builds, returns whether we are running fast (skipping draw); in every build while a
+    campaign cinematic is skipped */
 //-------------------------------------------------------------------------------------------------
 Bool ScriptEngine::isTimeFast() {
     typedef Bool (*funcptr)();
+
+    // A skipped campaign cinematic runs as the debugger's fast run: 1 frame in 10 drawn (GameClient/CinematicSkip.h).
+    if (TheGameClient != nullptr && TheGameClient->getCinematicSkip().isSkipping()) {
+        return TheGameLogic->getFrame() % 10 != 0;
+    }
 
     if (st_DebugDLL) {
         FARPROC proc = GetProcAddress(st_DebugDLL, "CanAppContinue");

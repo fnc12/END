@@ -315,6 +315,9 @@ set(GAMEENGINE_SRC
     Include/GameClient/DrawGroupInfo.h
     Include/GameClient/CameraHeightPercent.h
     Include/GameClient/CameraZoomOut.h
+    Include/GameClient/CinematicScene.h
+    Include/GameClient/CinematicSceneImpl.h
+    Include/GameClient/CinematicSkip.h
     Include/GameClient/EndMenuText.h
     Include/GameClient/EscapeRouting.h
     Include/GameClient/EscapeTarget.h
@@ -1090,6 +1093,8 @@ set(GAMEENGINE_SRC
     Source/GameClient/DrawGroupInfo.cpp
     Source/GameClient/CameraHeightPercent.cpp
     Source/GameClient/CameraZoomOut.cpp
+    Source/GameClient/CinematicSceneImpl.cpp
+    Source/GameClient/CinematicSkip.cpp
     Source/GameClient/EndMenuText.cpp
     Source/GameClient/EscapeRouting.cpp
 #    Source/GameClient/Eva.cpp

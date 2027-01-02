@@ -522,6 +522,8 @@ void GameClient::update() {
     GameMessage* frameMsg = TheMessageStream->appendMessage(GameMessage::MSG_FRAME_TICK);
     frameMsg->appendTimestampArgument(getFrame());
 
+    this->cinematicSkip.update();
+
     // Update intro
     if (m_intro != nullptr) {
         // A map link started the game: no EA logo, no intro movie, its map opens at
@@ -761,6 +763,10 @@ Bool GameClient::skipCurrentIntroStage() {
         return m_intro->skipCurrentIntroStage();
     }
     return false;
+}
+
+CinematicSkip& GameClient::getCinematicSkip() {
+    return this->cinematicSkip;
 }
 
 Bool GameClient::isMovieAbortRequested() {

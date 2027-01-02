@@ -33,6 +33,8 @@
 #include "Common/Snapshot.h"
 #include "Common/STLTypedefs.h"
 #include "Common/SubsystemInterface.h"
+#include "GameClient/CinematicSceneImpl.h"
+#include "GameClient/CinematicSkip.h"
 #include "GameClient/CommandXlat.h"
 #include "GameClient/Drawable.h"
 
@@ -179,6 +181,9 @@ class GameClient : public SubsystemInterface, public Snapshot {
 
     Bool skipCurrentIntroStage();
 
+    // Esc skips the cinematic of a campaign mission (GameClient/CinematicSkip.h).
+    CinematicSkip& getCinematicSkip();
+
     static Bool isMovieAbortRequested();
 
     void setDrawingEnabled(Bool enabled) {
@@ -211,6 +216,8 @@ class GameClient : public SubsystemInterface, public Snapshot {
 
   private:
     Intro* m_intro;
+    CinematicSceneImpl cinematicScene;
+    CinematicSkip cinematicSkip{this->cinematicScene};
     UnsignedInt m_renderedObjectCount;  ///< Keeps track of the number of rendered objects -- resets each frame.
     Bool m_drawingEnabled;
 

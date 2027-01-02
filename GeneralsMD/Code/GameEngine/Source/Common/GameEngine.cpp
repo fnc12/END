@@ -1142,7 +1142,10 @@ Bool GameEngine::canUpdateRegularGameLogic(UnsignedInt logicTimeQueryFlags) {
     const Bool useFastMode = TheGlobalData->m_TiVOFastMode && TheGameLogic->isInReplayGame();
 #endif
 
-    if (useFastMode || !enabled || logicTimeScaleFps >= maxRenderFps) {
+    // A skipped campaign cinematic (ScriptEngine::isTimeFast) steps the logic on every render frame, as the replay's
+    // fast mode does.
+    if (useFastMode || (TheScriptEngine != nullptr && TheScriptEngine->isTimeFast()) || !enabled ||
+        logicTimeScaleFps >= maxRenderFps) {
         // Logic time scale is uncapped or larger equal Render FPS. Update straight away.
         return true;
     } else {

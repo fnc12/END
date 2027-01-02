@@ -3024,10 +3024,15 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
             // Also the player list Tab opens (Diplomacy), which
             // takes no focus either: Esc opened the pause menu over it (the owner's playtest of
             // 08/12/2026). The windows Esc closes first, topmost first: GameClient/EscapeRouting.h.
+            // In a campaign cinematic Esc skips it (GameClient/CinematicSkip.h); the pause menu comes with the next Esc.
+            const bool pauseMenuVisible = TheInGameUI != nullptr && TheInGameUI->isQuitMenuVisible();
+            if (!pauseMenuVisible && TheGameClient != nullptr && TheGameClient->getCinematicSkip().skip()) {
+                disp = DESTROY_MESSAGE;
+                break;
+            }
             const InGameOverlays inGameOverlays;
             const EscapeRouting escapeRouting;
-            const EscapeTarget escapeTarget =
-                escapeRouting.route(TheInGameUI != nullptr && TheInGameUI->isQuitMenuVisible(), inGameOverlays.list());
+            const EscapeTarget escapeTarget = escapeRouting.route(pauseMenuVisible, inGameOverlays.list());
             if (escapeTarget == EscapeTarget::PauseMenu) {
                 ToggleQuitMenu();
             } else {
