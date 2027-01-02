@@ -6,6 +6,11 @@
 
 namespace end_editor::client {
 
+    namespace {
+        // Five seconds of ticks.
+        constexpr int maxFailedShots = 20;
+    }
+
     ScreenshotRun::ScreenshotRun(EditorModel& editorModel,
                                  MainWindow& mainWindow,
                                  Glib::RefPtr<Gtk::Application> application,
@@ -135,12 +140,18 @@ namespace end_editor::client {
         } else if (this->dialog == "map-properties" && this->mainWindow.mapPropertiesDialog()) {
             shown = this->mainWindow.mapPropertiesDialog();
         }
-        if (WindowScreenshot{}.save(*shown, this->output)) {
+        const std::string_view error = WindowScreenshot{}.save(*shown, this->output);
+        if (error.empty()) {
             std::cout << "screenshot: " << this->output << " (" << this->editorModel.mapScene.objects.size()
                       << " objects, " << this->editorModel.mapModelCount << " models)\n";
             this->exitCode = 0;
+        } else if (++this->failedShots < maxFailedShots) {
+            // Once in ~90 CI runs the window drew nothing at that moment (card 1205): drawn again, tried next tick.
+            std::cerr << "screenshot: " << error << ", trying again\n";
+            shown->queue_draw();
+            return true;
         } else {
-            std::cerr << "screenshot: could not draw the window\n";
+            std::cerr << "screenshot: could not draw the window: " << error << '\n';
         }
         this->application->quit();
         return false;
