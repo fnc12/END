@@ -1,18 +1,24 @@
 #!/usr/bin/env bash
 # Copyright 2026 fnc12. GNU General Public License v3 or later.
-# Esc skips a campaign mission's briefing movie (the movie of the mission's load screen, Mission IntroMovie of
-# Campaign.ini), checked with the real keyboard: Esc is posted at the HID level (real-mouse/RealMouse.swift) to the
-# game's window, so it goes through macOS, SDL and the game's keyboard device as a player's press does.
+# Esc skips what a campaign mission shows before the player plays, checked with the real keyboard: Esc is posted at the
+# HID level (real-mouse/RealMouse.swift) to the game's window, so it goes through macOS, SDL and the game's keyboard
+# device as a player's press does.
+#   - The briefing movie of the mission's load screen (Mission IntroMovie of Campaign.ini): EA's Esc, kept.
+#   - The mission's cinematic, played by its scripts with the player's input off: Esc skips it to its end
+#     (GameClient/CinematicSkip.h); before, Esc opened the pause menu over it.
 #
 #   MENU_CHECKS_DATA=<this folder>/real-mouse ./scripts/qa/menus/run-campaign-movie-skip-checks-macos.sh <END.app> <out dir> [width height]
 #
 # 1. The USA campaign on Easy from the main menu without a key: the time from the Easy button to the mission's first
-#    frame is the movie's length (and the map's loading).
-# 2. The same with Esc 8 s after the Easy button: the mission starts at most MAX_AFTER_ESC (default 20) s after Esc and
-#    at least 15 s sooner than in 1.
-# Screenshots of the VM's screen: <out dir>/campaign-movie-<width>x<height>-<run>-movie.jpg (the movie, right before
-# Esc in 2) and -after.jpg (2 s later). The game runs windowed at the given size (default 1920 1080) and takes the
-# screen and the keyboard, so only on a machine nobody uses (the gui-sandbox VM: MENU_CHECKS=run-campaign-movie-skip-checks-macos.sh
+#    frame is the movie's length (and the map's loading); the mission starts in its cinematic (the input off) and
+#    CINEMATIC_SECONDS (default 12) s later it still plays.
+# 2. The same with Esc 8 s after the Easy button and again 3 s into the cinematic: the mission starts at most
+#    MAX_AFTER_ESC (default 20) s after the first Esc and at least 15 s sooner than in 1; the second Esc gives the input
+#    back within CINEMATIC_SECONDS s and opens no pause menu.
+# Screenshots of the VM's screen in <out dir>: campaign-movie-<width>x<height>-<run>-movie.jpg (the movie, right before
+# the first Esc of 2), -loading.jpg (2 s later), -cinematic.jpg (right before the second Esc) and -played.jpg
+# (CINEMATIC_SECONDS s later). The game runs windowed at the given size (default 1920 1080) and takes the screen and
+# the keyboard, so only on a machine nobody uses (the gui-sandbox VM: MENU_CHECKS=run-campaign-movie-skip-checks-macos.sh
 # MENU_CHECKS_DATA=scripts/qa/menus/real-mouse run-map-dialog-checks-gui-sandbox.sh), never on someone's desktop and
 # never in the CI. Needs swiftc. Game data: CNC_GENERALS_ZH_PATH (default ~/GeneralsX/GeneralsZH). Exit code: the
 # number of failed checks.
@@ -25,7 +31,9 @@ WIDTH="${3:-1920}"
 HEIGHT="${4:-1080}"
 TIMEOUT_SECONDS="${PLAY_TIMEOUT:-300}"
 MAX_AFTER_ESC="${MAX_AFTER_ESC:-20}"
+CINEMATIC_SECONDS="${CINEMATIC_SECONDS:-12}"
 ESC_AFTER_SECONDS=8
+ESC_INTO_CINEMATIC_SECONDS=3
 ZH_DATA="$(cd "${CNC_GENERALS_ZH_PATH:-${HOME}/GeneralsX/GeneralsZH}" && pwd -P)" || { echo "Zero Hour data not found" >&2; exit 100; }
 MOUSE_SOURCE="${MENU_CHECKS_DATA:-${HERE}/real-mouse}/RealMouse.swift"
 [[ -x "${APP}/Contents/MacOS/run.sh" ]] || { echo "not an END app: ${APP}" >&2; exit 100; }
@@ -42,13 +50,18 @@ fail=0
 
 GAME_WINDOW_OWNER="${GAME_WINDOW_OWNER:-END}"
 EASY="MainMenu.wnd:ButtonEasy"
-# From the main menu into the USA campaign on Easy, then a report of the game every second: none while the load screen
-# holds the game, the first one after it is the mission's first frame.
+QUIT_MENU="QuitMenu.wnd:ButtonReturn"
+# From the main menu into the USA campaign on Easy, then a report of the game and of the pause menu every second: none
+# while the load screen holds the game, the first one after it is the mission's first frame.
 clicks="MainMenu.wnd:ButtonSinglePlayer,8;MainMenu.wnd:ButtonUSA,2;${EASY},3"
 for _ in $(seq 1 150); do
-    clicks+=";@game,1"
+    clicks+=";@game,1;@state:${QUIT_MENU},0"
 done
 clicks+=";@quit,1"
+
+field() {  # field <line> <name>: a value of a SHELL_ line (quoted values without their quotes)
+    sed -E -n "s/.* $2=('([^']*)'|([^ ]*)).*/\\2\\3/p" <<<"$1"
+}
 
 expect() {  # expect <description> <actual> <expected>
     if [[ "$2" == "$3" ]]; then
@@ -59,8 +72,16 @@ expect() {  # expect <description> <actual> <expected>
     fi
 }
 
+log_of() {  # log_of <run>: the run's log; each line starts with its seconds since the game started
+    echo "${OUT}/campaign-movie-${WIDTH}x${HEIGHT}-$1.log"
+}
+
 seconds_of() {  # seconds_of <log> <pattern>: the time stamp of the first line with that text
     grep -a -m 1 -- "$2" "$1" | cut -d ' ' -f 1
+}
+
+now() {  # the seconds since the game started, as the log's time stamps
+    perl -MTime::HiRes=time -e 'printf "%.2f", time - $ARGV[0]' "${started_at}"
 }
 
 screen_shot() {  # screen_shot <name>: the VM's screen to <out dir>/campaign-movie-<size>-<name>.jpg
@@ -69,17 +90,23 @@ screen_shot() {  # screen_shot <name>: the VM's screen to <out dir>/campaign-mov
     rm -f "${WORK}/shot.png"
 }
 
-play() {  # play <run> <press Esc: yes|no>: the game with a fresh user data folder, its log (time-stamped) <out>/<run>.log
-    local run="$1" user="${WORK}/$1" log="${OUT}/campaign-movie-${WIDTH}x${HEIGHT}-$1.log" window_x window_y window_width
+# play <run> <press Esc: yes|no>: the game with a fresh user data folder; with Esc, Esc on the movie and in the
+# cinematic. The times of the presses: <log>.keys ("movie|cinematic <seconds>").
+play() {
+    local run="$1" user="${WORK}/$1" log window_x window_y window_width game watchdog
+    log="$(log_of "${run}")"
     mkdir -p "${user}"
     printf 'Resolution = %s %s\n' "${WIDTH}" "${HEIGHT}" > "${user}/Options.ini"
+    : > "${log}.keys"
+    started_at="$(perl -MTime::HiRes=time -e 'printf "%.3f", time')"
     CNC_GENERALS_ZH_PATH="${ZH_DATA}" GENERALSX_USER_DATA_DIR="${user}" \
         "${APP}/Contents/MacOS/run.sh" -win -noaudio -shellClicks "${clicks}" \
-        > >(perl -MTime::HiRes=time -ne 'BEGIN { $| = 1; $start = time } printf "%.2f %s", time - $start, $_' > "${log}") 2>&1 &
-    local game=$!
+        > >(perl -MTime::HiRes=time -ne 'BEGIN { $| = 1; $start = shift } printf "%.2f %s", time - $start, $_' \
+            "${started_at}" > "${log}") 2>&1 &
+    game=$!
     # The time limit (the script runs alone in the VM, without scripts/ci/run-with-timeout.sh): the game and its children.
     ( sleep "${TIMEOUT_SECONDS}"; pkill -TERM -P "${game}"; kill -TERM "${game}" ) 2>/dev/null &
-    local watchdog=$!
+    watchdog=$!
     until grep -a -q "SHELL_CLICK window=${EASY} found=yes" "${log}" 2>/dev/null; do
         kill -0 "${game}" 2>/dev/null || break
         sleep 0.1
@@ -90,15 +117,23 @@ play() {  # play <run> <press Esc: yes|no>: the game with a fresh user data fold
     sleep "$((ESC_AFTER_SECONDS - 1))"
     screen_shot "${run}-movie"
     if [[ "$2" == "yes" ]]; then
+        echo "movie $(now)" >> "${log}.keys"
         "${MOUSE}" key escape
     fi
     sleep 2
-    screen_shot "${run}-after"
-    # The mission's first report is all the check needs: the game ends there.
+    screen_shot "${run}-loading"
     until grep -a -q "SHELL_GAME inGame=1" "${log}"; do
         kill -0 "${game}" 2>/dev/null || break
-        sleep 0.5
+        sleep 0.2
     done
+    sleep "${ESC_INTO_CINEMATIC_SECONDS}"
+    screen_shot "${run}-cinematic"
+    if [[ "$2" == "yes" ]]; then
+        echo "cinematic $(now)" >> "${log}.keys"
+        "${MOUSE}" key escape
+    fi
+    sleep "${CINEMATIC_SECONDS}"
+    screen_shot "${run}-played"
     pkill -TERM -P "${game}" 2>/dev/null
     kill -TERM "${game}" 2>/dev/null
     wait "${game}"
@@ -108,16 +143,37 @@ play() {  # play <run> <press Esc: yes|no>: the game with a fresh user data fold
 
 # The seconds from the Easy button to the mission's first reported frame in a run's log.
 mission_start_after_easy() {
-    local log="${OUT}/campaign-movie-${WIDTH}x${HEIGHT}-$1.log" easy started
+    local log easy started
+    log="$(log_of "$1")"
     easy="$(seconds_of "${log}" "SHELL_CLICK window=${EASY} found=yes")"
     started="$(seconds_of "${log}" "SHELL_GAME inGame=1")"
     [[ -n "${easy}" && -n "${started}" ]] || return 1
     perl -e 'printf "%.0f", $ARGV[1] - $ARGV[0]' "${easy}" "${started}"
 }
 
+# inputEnabled of the last mission report up to <seconds> after the run's <from> ("start": the mission's first frame,
+# "cinematic": the Esc in the cinematic).
+input_enabled_at() {
+    local log from seconds
+    log="$(log_of "$1")"
+    if [[ "$2" == "start" ]]; then
+        from="$(seconds_of "${log}" "SHELL_GAME inGame=1")"
+    else
+        from="$(sed -n "s/^$2 //p" "${log}.keys")"
+    fi
+    [[ -n "${from}" ]] || return 1
+    seconds="$(perl -e 'print $ARGV[0] + $ARGV[1]' "${from}" "$3")"
+    grep -a "SHELL_GAME inGame=1" "${log}" | UNTIL="${seconds}" perl -ne 'print if (split / /)[0] <= $ENV{UNTIL}' |
+        tail -1 | { read -r line; field "${line}" inputEnabled; }
+}
+
 play whole no
 whole="$(mission_start_after_easy whole)" || whole=""
 expect "1: the mission started after its whole movie" "$([[ -n "${whole}" ]] && echo yes || echo no)" "yes"
+expect "1: the mission starts in its cinematic (the input off)" "$(input_enabled_at whole start 0.1)" "0"
+expect "1: ${CINEMATIC_SECONDS} s later the cinematic still plays" \
+    "$(input_enabled_at whole start $((ESC_INTO_CINEMATIC_SECONDS + CINEMATIC_SECONDS)))" "0"
+
 play esc yes
 skipped="$(mission_start_after_easy esc)" || skipped=""
 expect "2: the mission started after Esc" "$([[ -n "${skipped}" ]] && echo yes || echo no)" "yes"
@@ -127,6 +183,14 @@ if [[ -n "${whole}" && -n "${skipped}" ]]; then
         "$(( skipped - ESC_AFTER_SECONDS <= MAX_AFTER_ESC ? 1 : 0 ))" "1"
     expect "2: Esc makes the mission start at least 15 s sooner" "$(( whole - skipped >= 15 ? 1 : 0 ))" "1"
 fi
+expect "2: the mission starts in its cinematic (the input off)" "$(input_enabled_at esc start 0.1)" "0"
+expect "2: Esc in the cinematic gives the input back within ${CINEMATIC_SECONDS} s" \
+    "$(input_enabled_at esc cinematic "${CINEMATIC_SECONDS}")" "1"
+menu="$(grep -a "^[0-9.]* SHELL_STATE window=${QUIT_MENU} " "$(log_of esc)" | tail -1)"
+expect "2: Esc in the cinematic opens no pause menu" \
+    "$([[ "$(field "${menu}" found)" == "yes" && "$(field "${menu}" hidden)" == "0" ]] && echo yes || echo no)" "no"
+last="$(grep -a "SHELL_GAME inGame=1" "$(log_of esc)" | tail -1)"
+echo "the skipped run's last report: frame $(field "${last}" frame), input $(field "${last}" inputEnabled)"
 
 echo "Failed checks: ${fail}"
 exit "${fail}"

@@ -43,6 +43,7 @@
 #include "GameClient/GameWindow.h"
 #include "GameClient/GameWindowManager.h"
 #include "GameClient/Image.h"
+#include "GameClient/InGameUI.h"
 #include "GameClient/KeyDefs.h"
 #include "GameClient/Mouse.h"
 #include "GameLogic/GameLogic.h"
@@ -405,10 +406,14 @@ void ShellClicks::perform(const ShellWindowReport& shellWindowReport) {
 
 void ShellClicks::perform(const ShellGameReport&) {
     const bool inGame = TheGameLogic != nullptr && TheGameLogic->isInGame() && !TheGameLogic->isInShellGame();
+    const bool inputEnabled = TheInGameUI != nullptr && TheInGameUI->getInputEnabled();
+    const unsigned int frame = TheGameLogic != nullptr ? TheGameLogic->getFrame() : 0;
     std::fprintf(stderr,
-                 "SHELL_GAME inGame=%d map='%s'\n",
+                 "SHELL_GAME inGame=%d map='%s' inputEnabled=%d frame=%u\n",
                  inGame ? 1 : 0,
-                 TheGlobalData != nullptr ? TheGlobalData->m_mapName.str() : "");
+                 TheGlobalData != nullptr ? TheGlobalData->m_mapName.str() : "",
+                 inputEnabled ? 1 : 0,
+                 frame);
 }
 
 void ShellClicks::perform(const ShellMouseSideButtonPress& shellMouseSideButtonPress) {
