@@ -267,7 +267,7 @@ void TestMapCommandLineFlags::parseTestMapDeathLog(CommandLineArguments& argumen
     this->testMapSettings.deathLog = TRUE;
 }
 
-// -testMapCameraAt <x,y,frame[,zoom];...> (Common/TestMap.h)
+// -testMapCameraAt <x,y,frame[,zoom[,angle]];...> (Common/TestMap.h)
 void TestMapCommandLineFlags::parseTestMapCameraAt(CommandLineArguments& arguments) {
     arguments.readText(this->testMapSettings.cameraAt);
 }

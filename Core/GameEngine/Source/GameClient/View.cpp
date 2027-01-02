@@ -30,6 +30,7 @@
 
 #include "Common/GameEngine.h"
 #include "Common/Xfer.h"
+#include "GameClient/CameraZoomOut.h"
 #include "GameClient/Drawable.h"
 #include "GameClient/GameClient.h"
 #include "GameClient/View.h"
@@ -111,6 +112,7 @@ void View::reset() {
 
     m_userControlLockedUntilFrame = 0u;
     m_isUserControlled = true;
+    this->mapMaxHeightAboveGround = 0.0f;
 }
 
 /**
@@ -232,10 +234,17 @@ void View::setPitchToDefault() {
 void View::setHeightAboveGround(Real z) {
     // if our zoom is limited, we will stay within a predefined distance from the terrain
     if (m_zoomLimited) {
-        m_heightAboveGround = clamp(m_minHeightAboveGround, z, m_maxHeightAboveGround);
+        m_heightAboveGround = clamp(m_minHeightAboveGround, z, getPlayerMaxHeightAboveGround());
     } else {
         m_heightAboveGround = z;
     }
+}
+
+Real View::getPlayerMaxHeightAboveGround() const {
+    const CameraZoomOut cameraZoomOut;
+    return cameraZoomOut.playerMaxHeight(m_maxHeightAboveGround,
+                                         TheGlobalData->cameraHeightScale,
+                                         this->mapMaxHeightAboveGround);
 }
 
 /**

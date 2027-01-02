@@ -58,6 +58,7 @@
 #include "GameLogic/Weapon.h"
 #include "GameLogic/Module/BodyModule.h"
 
+#include "GameClient/CameraHeightPercent.h"
 #include "GameClient/Color.h"
 #include "GameClient/Display.h"
 #include "GameClient/TerrainVisual.h"
@@ -1608,17 +1609,13 @@ void GlobalData::parseGameDataDefinition(INI* ini) {
     TheWritableGlobalData->m_playerInfoListFontSize = optionPref.getPlayerInfoListFontSize();
     TheWritableGlobalData->m_showMoneyPerMinute = optionPref.getShowMoneyPerMinute();
     TheWritableGlobalData->m_gameWindowTransitionSpeedMultiplier = optionPref.getGameWindowTransitionSpeedMultiplier();
-    // Camera height and terrain draw distance overridden from Options.ini
+    // The camera height is the Options menu's setting over EA's MaxCameraHeight, which stays as GameData.ini has it:
+    // it is the start of every game and the camera's zoom unit (GameClient/CameraHeightPercent.h).
+    TheWritableGlobalData->cameraHeightScale =
+        CameraHeightPercent().heightScale(optionPref.getCameraHeightPercent(TheWritableGlobalData->m_maxCameraHeight));
+
+    // Terrain draw distance overridden from Options.ini
     // Validate finite Real before assigning to GlobalData
-    if (optionPref.find("MaxCameraHeight") != optionPref.end()) {
-        Real maxCam = optionPref.getMaxCameraHeight();
-        if (!isFinite(maxCam) || maxCam < 100.0f) {
-            maxCam = 100.0f;
-        } else if (maxCam > 1000.0f) {
-            maxCam = 1000.0f;
-        }
-        TheWritableGlobalData->m_maxCameraHeight = maxCam;
-    }
 
     if (optionPref.find("TerrainDrawDistanceScale") != optionPref.end()) {
         Real drawDist = optionPref.getTerrainDrawDistanceScale();

@@ -35,15 +35,18 @@ TEST_CASE("TestMapCameraOrders", "[moveCamera]") {
     StandardErrorCapture standardErrorCapture;
 
     SECTION("the moves of this frame: no tactical view") {
-        const TestMapCameraOrders testMapCameraOrders("", "100,100,25;200,200,25,2;300,300,26", testMapListParser);
+        const TestMapCameraOrders testMapCameraOrders("",
+                                                      "100,100,25;200,200,25,2;150,150,25,2,45;300,300,26",
+                                                      testMapListParser);
 
         testMapCameraOrders.moveCamera(25);
 
         CHECK(standardErrorCapture.text() == "TEST_MAP error: -testMapCameraAt: no tactical view\n"
+                                             "TEST_MAP error: -testMapCameraAt: no tactical view\n"
                                              "TEST_MAP error: -testMapCameraAt: no tactical view\n");
     }
     SECTION("moves of other frames or of the wrong number of fields: nothing") {
-        const TestMapCameraOrders testMapCameraOrders("", "100,100,26;100,25;1,2,25,3,4", testMapListParser);
+        const TestMapCameraOrders testMapCameraOrders("", "100,100,26;100,25;1,2,25,3,4,5", testMapListParser);
 
         testMapCameraOrders.moveCamera(25);
 

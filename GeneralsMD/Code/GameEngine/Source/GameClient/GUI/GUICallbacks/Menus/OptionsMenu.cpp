@@ -70,6 +70,9 @@
 #include "GameClient/GUICallbacks.h"
 #include "GameClient/GlobalLanguage.h"
 #include "GameClient/GadgetPushButton.h"
+#include "GameClient/CameraHeightPercent.h"
+#include "GameClient/EndMenuText.h"
+#include "GameClient/OptionsMenuCameraHeightLayout.h"
 #include "GameClient/OptionsMenuGeneralsXButton.h"
 #include "GameNetwork/FirewallHelper.h"
 #include "GameNetwork/IPEnumeration.h"
@@ -114,6 +117,21 @@ static GameWindow* checkDoubleClickAttackMove = nullptr;
 
 static NameKeyType sliderScrollSpeedID = NAMEKEY_INVALID;
 static GameWindow* sliderScrollSpeed = nullptr;
+
+// The camera height (GameClient/CameraHeightPercent.h), next to the scroll speed (createCameraHeightSlider).
+static GameWindow* sliderCameraHeight = nullptr;
+static GameWindow* labelCameraHeight = nullptr;
+
+// The label says the slider's setting, in the language of EA's scroll speed label next to it.
+static void showCameraHeightPercent() {
+    if (sliderCameraHeight == nullptr || labelCameraHeight == nullptr) {
+        return;
+    }
+    const EndMenuText endMenuText;
+    const bool russian = endMenuText.isRussianText(TheGameText->fetch("GUI:ScrollSpeed").str());
+    const Int percent = CameraHeightPercent().clamped(GadgetSliderGetPosition(sliderCameraHeight));
+    GadgetStaticTextSetText(labelCameraHeight, UnicodeString(endMenuText.cameraHeight(percent, russian).c_str()));
+}
 
 static NameKeyType checkLanguageFilterID = NAMEKEY_INVALID;
 static GameWindow* checkLanguageFilter = nullptr;
@@ -278,6 +296,12 @@ static void setDefaults() {
     //	// scroll speed val
     Int scrollPos = (Int)(TheGlobalData->m_keyboardDefaultScrollFactor * 100.0f);
     GadgetSliderSetPosition(sliderScrollSpeed, scrollPos);
+
+    // camera height: EA's
+    if (sliderCameraHeight) {
+        GadgetSliderSetPosition(sliderCameraHeight, CameraHeightPercent().standard());
+        showCameraHeightPercent();
+    }
 
     Int valMin, valMax;
 
@@ -634,6 +658,20 @@ static void saveOptions() {
     }
 
     //-------------------------------------------------------------------------------------------------
+    // camera height: the player's camera goes higher right away, and a lower one takes a camera above it down to it
+    if (sliderCameraHeight) {
+        const CameraHeightPercent cameraHeightPercent;
+        const Int percent = cameraHeightPercent.clamped(GadgetSliderGetPosition(sliderCameraHeight));
+        TheWritableGlobalData->cameraHeightScale = cameraHeightPercent.heightScale(percent);
+        pref->setCameraHeightPercent(percent);
+        const bool isInPlayersGame = TheGameLogic->isInGame() && !TheGameLogic->isInShellGame();
+        if (isInPlayersGame && TheTacticalView &&
+            TheTacticalView->getHeightAboveGround() > TheTacticalView->getPlayerMaxHeightAboveGround()) {
+            TheTacticalView->userZoom(0.0f);
+        }
+    }
+
+    //-------------------------------------------------------------------------------------------------
     // draw scroll anchor
     {
         if (TheInGameUI->getDrawRMBScrollAnchor()) {
@@ -885,7 +923,7 @@ static void saveOptions() {
     // MUST NEVER ADD ANOTHER OPTION HERE AT THE END !
 }
 
-// END @feature fnc12 10/12/2026 GENERALSX OPTIONS: opens GeneralsX's own settings (GeneralsXMenu.wnd) over this
+// GENERALSX OPTIONS: opens GeneralsX's own settings (GeneralsXMenu.wnd) over this
 // menu; the owner's decision of 10/12/2026 moved them here from a button of their own in the main menu. The button is
 // made here, not in OptionsMenu.wnd (EA's file, from the player's data): a copy of BACK in the title row
 // (GameClient/OptionsMenuGeneralsXButton.h).
@@ -936,6 +974,160 @@ static GameWindow* createGeneralsXOptionsButton(GameWindow& buttonBack) {
     }
     GadgetButtonSetText(button, TheGameText->fetch("GUI:GeneralsXTitle"));
     return button;
+}
+
+// The camera height's label and slider are made here, not in OptionsMenu.wnd (EA's file, from the player's data), as
+// copies of EA's scroll speed label and slider, whose rows they share (GameClient/OptionsMenuCameraHeightLayout.h).
+static GameWindow* createCameraHeightLabel(GameWindow& scrollSpeedLabel, const WindowRectangle& place) {
+    GameWindow* parent = scrollSpeedLabel.winGetParent();
+    TextData* scrollSpeedTextData = static_cast<TextData*>(scrollSpeedLabel.winGetUserData());
+    if (parent == nullptr || scrollSpeedTextData == nullptr) {
+        return nullptr;
+    }
+
+    const OptionsMenuCameraHeightLayout optionsMenuCameraHeightLayout;
+    WinInstanceData instanceData;
+    instanceData.init();
+    if (WinInstanceData* scrollSpeedInstanceData = scrollSpeedLabel.winGetInstanceData()) {
+        instanceData = *scrollSpeedInstanceData;
+        instanceData.m_text = nullptr;
+        instanceData.m_tooltip = nullptr;
+        instanceData.m_videoBuffer = nullptr;
+    }
+    instanceData.m_id =
+        TheNameKeyGenerator->nameToKey(std::string(optionsMenuCameraHeightLayout.cameraHeightLabelName()).c_str());
+    instanceData.m_decoratedNameString = std::string(optionsMenuCameraHeightLayout.cameraHeightLabelName()).c_str();
+    instanceData.m_textLabelString.clear();
+    instanceData.m_tooltipString.clear();
+
+    TextData textData = *scrollSpeedTextData;
+    textData.text = nullptr;
+    return TheWindowManager->gogoGadgetStaticText(parent,
+                                                  scrollSpeedLabel.winGetStatus(),
+                                                  place.x,
+                                                  place.y,
+                                                  place.width,
+                                                  place.height,
+                                                  &instanceData,
+                                                  &textData,
+                                                  scrollSpeedLabel.winGetFont(),
+                                                  FALSE);
+}
+
+static GameWindow* createCameraHeightSlider(GameWindow& scrollSpeedSlider, const WindowRectangle& place) {
+    GameWindow* parent = scrollSpeedSlider.winGetParent();
+    SliderData* scrollSpeedSliderData = static_cast<SliderData*>(scrollSpeedSlider.winGetUserData());
+    if (parent == nullptr || scrollSpeedSliderData == nullptr) {
+        return nullptr;
+    }
+
+    const OptionsMenuCameraHeightLayout optionsMenuCameraHeightLayout;
+    WinInstanceData instanceData;
+    instanceData.init();
+    if (WinInstanceData* scrollSpeedInstanceData = scrollSpeedSlider.winGetInstanceData()) {
+        instanceData = *scrollSpeedInstanceData;
+        instanceData.m_text = nullptr;
+        instanceData.m_tooltip = nullptr;
+        instanceData.m_videoBuffer = nullptr;
+    }
+    instanceData.m_id =
+        TheNameKeyGenerator->nameToKey(std::string(optionsMenuCameraHeightLayout.cameraHeightSliderName()).c_str());
+    instanceData.m_decoratedNameString = std::string(optionsMenuCameraHeightLayout.cameraHeightSliderName()).c_str();
+    instanceData.m_textLabelString.clear();
+    instanceData.m_tooltipString.clear();
+
+    const CameraHeightPercent cameraHeightPercent;
+    SliderData sliderData = *scrollSpeedSliderData;
+    sliderData.minVal = cameraHeightPercent.minimum();
+    sliderData.maxVal = cameraHeightPercent.maximum();
+    sliderData.position = cameraHeightPercent.standard();
+    GameWindow* slider = TheWindowManager->gogoGadgetSlider(parent,
+                                                            scrollSpeedSlider.winGetStatus(),
+                                                            place.x,
+                                                            place.y,
+                                                            place.width,
+                                                            place.height,
+                                                            &instanceData,
+                                                            &sliderData,
+                                                            scrollSpeedSlider.winGetFont(),
+                                                            FALSE);
+    if (slider == nullptr) {
+        return nullptr;
+    }
+
+    // The thumb looks like EA's (GameWindowManagerScript gives the thumb of a slider from a .wnd its draw data).
+    GameWindow* thumb = slider->winGetChild();
+    GameWindow* scrollSpeedThumb = scrollSpeedSlider.winGetChild();
+    if (thumb && scrollSpeedThumb) {
+        WinInstanceData* thumbInstanceData = thumb->winGetInstanceData();
+        WinInstanceData* scrollSpeedThumbInstanceData = scrollSpeedThumb->winGetInstanceData();
+        if (thumbInstanceData && scrollSpeedThumbInstanceData) {
+            for (Int i = 0; i < MAX_DRAW_DATA; i++) {
+                thumbInstanceData->m_enabledDrawData[i] = scrollSpeedThumbInstanceData->m_enabledDrawData[i];
+                thumbInstanceData->m_disabledDrawData[i] = scrollSpeedThumbInstanceData->m_disabledDrawData[i];
+                thumbInstanceData->m_hiliteDrawData[i] = scrollSpeedThumbInstanceData->m_hiliteDrawData[i];
+            }
+        }
+    }
+    return slider;
+}
+
+// EA's scroll speed window narrowed to the left part of its row. A slider keeps its thumb's size (winSetSize gives the
+// thumb another) and counts its steps over the new width (GSM_SET_MIN_MAX).
+static void narrowScrollSpeedWindow(GameWindow& window, const WindowRectangle& place, bool isSlider) {
+    GameWindow* thumb = window.winGetChild();
+    Int thumbWidth = 0;
+    Int thumbHeight = 0;
+    if (isSlider && thumb) {
+        thumb->winGetSize(&thumbWidth, &thumbHeight);
+    }
+    window.winSetSize(place.width, place.height);
+    if (isSlider && thumb) {
+        thumb->winSetSize(thumbWidth, thumbHeight);
+        Int minimum = 0;
+        Int maximum = 0;
+        GadgetSliderGetMinMax(&window, &minimum, &maximum);
+        const Int position = GadgetSliderGetPosition(&window);
+        GadgetSliderSetMinMax(&window, minimum, maximum);
+        GadgetSliderSetPosition(&window, position);
+    }
+}
+
+// Made once per layout: EA's scroll speed label and slider narrowed, the camera height's made right of them.
+static void placeCameraHeightNextToScrollSpeed() {
+    const OptionsMenuCameraHeightLayout optionsMenuCameraHeightLayout;
+    sliderCameraHeight = TheWindowManager->winGetWindowFromId(
+        nullptr,
+        TheNameKeyGenerator->nameToKey(std::string(optionsMenuCameraHeightLayout.cameraHeightSliderName()).c_str()));
+    labelCameraHeight = TheWindowManager->winGetWindowFromId(
+        nullptr,
+        TheNameKeyGenerator->nameToKey(std::string(optionsMenuCameraHeightLayout.cameraHeightLabelName()).c_str()));
+    if (sliderCameraHeight && labelCameraHeight) {
+        return;
+    }
+
+    GameWindow* scrollSpeedLabel = TheWindowManager->winGetWindowFromId(
+        nullptr,
+        TheNameKeyGenerator->nameToKey(std::string(optionsMenuCameraHeightLayout.scrollSpeedLabelName()).c_str()));
+    if (scrollSpeedLabel == nullptr || sliderScrollSpeed == nullptr) {
+        return;
+    }
+
+    WindowRectangle labelRow;
+    scrollSpeedLabel->winGetPosition(&labelRow.x, &labelRow.y);
+    scrollSpeedLabel->winGetSize(&labelRow.width, &labelRow.height);
+    WindowRectangle sliderRow;
+    sliderScrollSpeed->winGetPosition(&sliderRow.x, &sliderRow.y);
+    sliderScrollSpeed->winGetSize(&sliderRow.width, &sliderRow.height);
+
+    labelCameraHeight = createCameraHeightLabel(*scrollSpeedLabel, optionsMenuCameraHeightLayout.rightPart(labelRow));
+    sliderCameraHeight =
+        createCameraHeightSlider(*sliderScrollSpeed, optionsMenuCameraHeightLayout.rightPart(sliderRow));
+    if (labelCameraHeight == nullptr || sliderCameraHeight == nullptr) {
+        return;
+    }
+    narrowScrollSpeedWindow(*scrollSpeedLabel, optionsMenuCameraHeightLayout.leftPart(labelRow), false);
+    narrowScrollSpeedWindow(*sliderScrollSpeed, optionsMenuCameraHeightLayout.leftPart(sliderRow), true);
 }
 
 static void DestroyOptionsLayout() {
@@ -1403,7 +1595,7 @@ void OptionsMenuInit(WindowLayout* layout, void* userData) {
     // set the gamma slider
     GadgetSliderSetPosition(sliderGamma, REAL_TO_INT(pref->getGammaValue()));
 
-    // END @feature fnc12 10/12/2026 GENERALSX OPTIONS (createGeneralsXOptionsButton), made once per layout.
+    // GENERALSX OPTIONS (createGeneralsXOptionsButton), made once per layout.
     {
         const OptionsMenuGeneralsXButton optionsMenuGeneralsXButton;
         buttonGeneralsXOptionsID =
@@ -1416,6 +1608,15 @@ void OptionsMenuInit(WindowLayout* layout, void* userData) {
         }
     }
 
+    // The camera height next to the scroll speed (placeCameraHeightNextToScrollSpeed), at the player's setting.
+    placeCameraHeightNextToScrollSpeed();
+    if (sliderCameraHeight) {
+        const CameraHeightPercent cameraHeightPercent;
+        const Int percent = cameraHeightPercent.clamped((Int)lround(TheGlobalData->cameraHeightScale * 100.0f));
+        GadgetSliderSetPosition(sliderCameraHeight, percent);
+        showCameraHeightPercent();
+    }
+
     // show menu
     layout->hide(FALSE);
 
@@ -1424,7 +1625,7 @@ void OptionsMenuInit(WindowLayout* layout, void* userData) {
     GameWindow* parent = TheWindowManager->winGetWindowFromId(nullptr, parentID);
     TheWindowManager->winSetFocus(parent);
 
-    // GeneralsX @bugfix fbraz3 12/09/2026 TheGameSpyInfo is a persistent singleton in GeneralsX,
+    // TheGameSpyInfo is a persistent singleton in GeneralsX,
     // so checking '|| TheGameSpyInfo' previously caused resolution and detail options to always
     // be disabled, even in the main menu. Only disable them when actually in-game or in an online staging room.
     Bool inGame = (TheGameLogic->isInGame() && TheGameLogic->getGameMode() != GAME_SHELL);
@@ -1456,7 +1657,7 @@ void OptionsMenuInit(WindowLayout* layout, void* userData) {
             textEntryFirewallPortOverride->winEnable(FALSE);
         }
 
-        // END @feature fnc12 10/12/2026 GeneralsX's settings are changed before a game, as they were from the
+        // GeneralsX's settings are changed before a game, as they were from the
         // main menu (the camera's height and the draw distance would change in the middle of a match).
         if (buttonGeneralsXOptions) {
             buttonGeneralsXOptions->winEnable(FALSE);
@@ -1601,6 +1802,16 @@ OptionsMenuSystem(GameWindow* window, UnsignedInt msg, WindowMsgData mData1, Win
         }
 
         //---------------------------------------------------------------------------------------------
+        case GSM_SLIDER_TRACK: {
+            GameWindow* control = (GameWindow*)mData1;
+            if (control && control == sliderCameraHeight) {
+                showCameraHeightPercent();
+                return MSG_HANDLED;
+            }
+            break;
+        }
+
+        //---------------------------------------------------------------------------------------------
         case GBM_SELECTED: {
             if (ignoreSelected) {
                 break;
@@ -1618,6 +1829,8 @@ OptionsMenuSystem(GameWindow* window, UnsignedInt msg, WindowMsgData mData1, Win
                 comboBoxLANIP = nullptr;
                 comboBoxOnlineIP = nullptr;
                 buttonGeneralsXOptions = nullptr;
+                sliderCameraHeight = nullptr;
+                labelCameraHeight = nullptr;
 
 #if defined(SAGE_USE_GAMESPY) || defined(SAGE_USE_NGMP)
                 if (GameSpyIsOverlayOpen(GSOVERLAY_OPTIONS)) {
@@ -1640,6 +1853,8 @@ OptionsMenuSystem(GameWindow* window, UnsignedInt msg, WindowMsgData mData1, Win
                 comboBoxLANIP = nullptr;
                 comboBoxOnlineIP = nullptr;
                 buttonGeneralsXOptions = nullptr;
+                sliderCameraHeight = nullptr;
+                labelCameraHeight = nullptr;
 
                 if (!TheGameLogic->isInGame() || TheGameLogic->isInShellGame()) {
                     destroyQuitMenu();  // if we're in a game, the change res then enter the same kind of game, we nee the quit menu to be gone.
@@ -1667,7 +1882,7 @@ OptionsMenuSystem(GameWindow* window, UnsignedInt msg, WindowMsgData mData1, Win
             } else if (controlID == buttonKeyboardOptionsMenu) {
                 TheShell->push("Menus/KeyboardOptionsMenu.wnd");
             }
-            // END @feature fnc12 10/12/2026 GENERALSX OPTIONS: GeneralsX's settings over this menu, which they hide
+            // GENERALSX OPTIONS: GeneralsX's settings over this menu, which they hide
             // until they close (GeneralsXMenu.cpp).
             else if (controlID == buttonGeneralsXOptionsID) {
                 GeneralsXMenuOpen();
@@ -1706,7 +1921,7 @@ OptionsMenuSystem(GameWindow* window, UnsignedInt msg, WindowMsgData mData1, Win
             } else if (controlID == buttonFirewallRefreshID) {
                 // setting the behavior to unknown will force the firewall helper to detect the firewall behavior
                 // the next time we log into gamespy/WOL/whatever.
-                // END @refactor fnc12 10/12/2026 Style: formatted into an AsciiString, no C array (AGENTS.md).
+                // Style: formatted into an AsciiString, no C array (AGENTS.md).
                 TheWritableGlobalData->m_firewallBehavior = FirewallHelperClass::FIREWALL_TYPE_UNKNOWN;
                 AsciiString firewallBehavior;
                 firewallBehavior.format("%d", (Int)TheGlobalData->m_firewallBehavior);

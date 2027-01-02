@@ -303,6 +303,9 @@ class View : public Snapshot {
         return m_heightAboveGround;
     }
     virtual void setHeightAboveGround(Real z);
+    // The highest camera the player zooms out to (GameClient/CameraZoomOut.h): EA's, raised by the Options menu's
+    // camera height as far as the map allows.
+    Real getPlayerMaxHeightAboveGround() const;
     virtual void zoom(
         Real
             height);  ///< Zoom in/out, closer to the ground, limit to min, or farther away from the ground, limit to max
@@ -542,6 +545,9 @@ class View : public Snapshot {
 
     Real m_maxHeightAboveGround;  ///< Highest camera above ground value
     Real m_minHeightAboveGround;  ///< Lowest camera above ground value
+    // The highest camera whose view stays on the map somewhere, 0 until the view measures it
+    // (W3DView::calcCameraAreaConstraints).
+    Real mapMaxHeightAboveGround = 0.0f;
     Real m_zoom;  ///< Current zoom value
     Real m_heightAboveGround;  ///< User's desired camera height above ground
     Bool m_zoomLimited;  ///< Camera restricted in zoom height

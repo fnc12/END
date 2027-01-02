@@ -53,9 +53,11 @@
 #include "Common/PlayerList.h"
 #include "Common/Player.h"
 
+#include "GameClient/CameraZoomOut.h"
 #include "GameClient/Color.h"
 #include "GameClient/CommandXlat.h"
 #include "GameClient/Drawable.h"
+#include "GameClient/GroundRectangle.h"
 #include "GameClient/GameClient.h"
 #include "GameClient/GameWindowManager.h"
 #include "GameClient/Image.h"
@@ -626,19 +628,95 @@ void W3DView::calcCameraAreaConstraints() {
         Matrix3D prevCameraTransform = m_3DCamera->Get_Transform();
         m_3DCamera->Set_Transform(cameraTransform);
 
-        Real offset = calcCameraAreaOffset(m_pos.z);
+        const Real areaOffset = calcCameraAreaOffset(m_pos.z);
+        Real offset = areaOffset;
         offset = std::min(offset, (mapRegion.hi.x - mapRegion.lo.x) / 2);
         offset = std::min(offset, (mapRegion.hi.y - mapRegion.lo.y) / 2);
-
-        // Revert the 3D camera transform.
-        m_3DCamera->Set_Transform(prevCameraTransform);
 
         m_cameraAreaConstraints.lo.x = mapRegion.lo.x + offset;
         m_cameraAreaConstraints.hi.x = mapRegion.hi.x - offset;
         m_cameraAreaConstraints.lo.y = mapRegion.lo.y + offset;
         m_cameraAreaConstraints.hi.y = mapRegion.hi.y - offset;
 
+        // With the player's camera height (GameClient/CameraZoomOut.h), above EA's height the camera goes only where
+        // its whole view stays on the map, and only as high as such a place is left. Without the setting the
+        // constraints stay EA's. The shell has no terrain before a map is loaded.
+        const bool hasHeightMap = TheTerrainRenderObject != nullptr && TheTerrainRenderObject->getMap() != nullptr;
+        const Real cameraHeight = m_3DCamera->Get_Position().Z - m_pos.z;
+        GroundRectangle footprintPerHeight;
+        if (TheGlobalData->cameraHeightScale > 1.0f && hasHeightMap && calcViewFootprintPerHeight(footprintPerHeight)) {
+            constrainCameraAreaAboveEaHeight(footprintPerHeight, mapRegion, areaOffset, cameraHeight);
+        } else {
+            this->mapMaxHeightAboveGround = 0.0f;
+        }
+
+        // Revert the 3D camera transform.
+        m_3DCamera->Set_Transform(prevCameraTransform);
+
         m_cameraAreaConstraintsValid = true;
+    }
+}
+
+//-------------------------------------------------------------------------------------------------
+void W3DView::constrainCameraAreaAboveEaHeight(const GroundRectangle& footprintPerHeight,
+                                               const Region3D& mapRegion,
+                                               Real areaOffset,
+                                               Real cameraHeight) {
+    const Real eaMaxHeight = m_maxHeightAboveGround;
+
+    // EA's camera area at EA's height: the offset grows with the camera's height.
+    Real eaOffset = areaOffset * eaMaxHeight / cameraHeight;
+    eaOffset = std::min(eaOffset, (mapRegion.hi.x - mapRegion.lo.x) / 2);
+    eaOffset = std::min(eaOffset, (mapRegion.hi.y - mapRegion.lo.y) / 2);
+    GroundRectangle eaCameraArea;
+    eaCameraArea.left = mapRegion.lo.x + eaOffset;
+    eaCameraArea.bottom = mapRegion.lo.y + eaOffset;
+    eaCameraArea.right = mapRegion.hi.x - eaOffset;
+    eaCameraArea.top = mapRegion.hi.y - eaOffset;
+
+    // The view stays on the playable area: the shroud draws the border around it black (W3DShroud's border level).
+    GroundRectangle mapArea;
+    mapArea.left = mapRegion.lo.x;
+    mapArea.bottom = mapRegion.lo.y;
+    mapArea.right = mapRegion.hi.x;
+    mapArea.top = mapRegion.hi.y;
+
+    const CameraZoomOut cameraZoomOut;
+    this->mapMaxHeightAboveGround =
+        cameraZoomOut.mapHeightLimit(footprintPerHeight, eaMaxHeight, eaCameraArea, mapArea);
+
+    if (cameraHeight > eaMaxHeight) {
+        const GroundRectangle area =
+            cameraZoomOut.cameraArea(footprintPerHeight, cameraHeight, eaMaxHeight, eaCameraArea, mapArea);
+        // An area shrunk to a point still holds the camera: clipCameraIntoAreaConstraints keeps this far off its sides.
+        constexpr const Real minHalfSize = 0.2f;
+        const Real middleX = (area.left + area.right) * 0.5f;
+        const Real middleY = (area.bottom + area.top) * 0.5f;
+        m_cameraAreaConstraints.lo.x = std::min(area.left, middleX - minHalfSize);
+        m_cameraAreaConstraints.hi.x = std::max(area.right, middleX + minHalfSize);
+        m_cameraAreaConstraints.lo.y = std::min(area.bottom, middleY - minHalfSize);
+        m_cameraAreaConstraints.hi.y = std::max(area.top, middleY + minHalfSize);
+    }
+
+    // The limit drops when the view turns: the camera settles down to it.
+    if (m_zoomLimited) {
+        m_heightAboveGround = std::min(m_heightAboveGround, getPlayerMaxHeightAboveGround());
+    }
+
+    if (TrackpadGesture::logEnabled()) {
+        fprintf(stderr,
+                "[camera] height %.1f desired %.1f limit %.1f angle %.1f pivot (%.1f, %.1f) area x %.1f..%.1f y "
+                "%.1f..%.1f\n",
+                cameraHeight,
+                m_heightAboveGround,
+                getPlayerMaxHeightAboveGround(),
+                m_angle * 180.0f / PI,
+                m_pos.x,
+                m_pos.y,
+                m_cameraAreaConstraints.lo.x,
+                m_cameraAreaConstraints.hi.x,
+                m_cameraAreaConstraints.lo.y,
+                m_cameraAreaConstraints.hi.y);
     }
 }
 
@@ -689,6 +767,51 @@ Real W3DView::calcCameraAreaOffset(Real maxEdgeZ) {
 }
 
 //-------------------------------------------------------------------------------------------------
+bool W3DView::calcViewFootprintPerHeight(GroundRectangle& footprintPerHeight) const {
+    // Rays flatter than this are treated as reaching the horizon (as getViewFootprintTerrainDrawSize).
+    constexpr const Real minDownwardDirZ = -0.05f;
+    constexpr const Real minCameraHeight = 1.0f;
+
+    const Vector2 viewCorners[] = {Vector2(-1.0f, -1.0f),
+                                   Vector2(1.0f, -1.0f),
+                                   Vector2(1.0f, 1.0f),
+                                   Vector2(-1.0f, 1.0f)};
+
+    const Vector3 cameraPos = m_3DCamera->Get_Position();
+    const Real cameraHeight = cameraPos.Z - m_pos.z;
+    if (cameraHeight < minCameraHeight) {
+        return false;
+    }
+
+    for (Int i = 0; i < ARRAY_SIZE(viewCorners); ++i) {
+        Vector3 direction;
+        m_3DCamera->Un_Project(direction, viewCorners[i]);
+        direction -= cameraPos;
+        direction.Normalize();
+        if (direction.Z > minDownwardDirZ) {
+            return false;
+        }
+
+        // Where the corner's ray meets the ground at the pivot's height, relative to the pivot.
+        const Real distance = -cameraHeight / direction.Z;
+        const Real x = (cameraPos.X + direction.X * distance - m_pos.x) / cameraHeight;
+        const Real y = (cameraPos.Y + direction.Y * distance - m_pos.y) / cameraHeight;
+        if (i == 0) {
+            footprintPerHeight.left = x;
+            footprintPerHeight.right = x;
+            footprintPerHeight.bottom = y;
+            footprintPerHeight.top = y;
+        } else {
+            footprintPerHeight.left = std::min(footprintPerHeight.left, x);
+            footprintPerHeight.right = std::max(footprintPerHeight.right, x);
+            footprintPerHeight.bottom = std::min(footprintPerHeight.bottom, y);
+            footprintPerHeight.top = std::max(footprintPerHeight.top, y);
+        }
+    }
+    return true;
+}
+
+//-------------------------------------------------------------------------------------------------
 void W3DView::clipCameraIntoAreaConstraints() {
     constexpr const Real eps = 0.1f;
     Coord2D pos = getPosition2D();
@@ -706,7 +829,7 @@ Bool W3DView::isWithinCameraAreaConstraints() const {
 //-------------------------------------------------------------------------------------------------
 Bool W3DView::isWithinCameraHeightConstraints() const {
     const Bool isAboveMinHeight = m_currentHeightAboveGround >= m_minHeightAboveGround;
-    const Bool isBelowMaxHeight = m_currentHeightAboveGround <= m_maxHeightAboveGround;
+    const Bool isBelowMaxHeight = m_currentHeightAboveGround <= getPlayerMaxHeightAboveGround();
     return isAboveMinHeight && (isBelowMaxHeight || !TheGlobalData->m_enforceMaxCameraHeight);
 }
 
@@ -2093,6 +2216,13 @@ void W3DView::scrollBy(const Coord2D* delta) {
         world.Y = worldEnd.Y - worldStart.Y;
         world.Z = worldEnd.Z - worldStart.Z;
 
+        // Above EA's height the map scrolls as much faster as the camera is higher, so the ground moves across the
+        // screen as from EA's camera (GameClient/CameraZoomOut.h); m_scrollAmount stays the player's input.
+        const CameraZoomOut cameraZoomOut;
+        const Real scrollSpeedFactor = cameraZoomOut.scrollSpeedFactor(m_heightAboveGround, m_maxHeightAboveGround);
+        world.X *= scrollSpeedFactor;
+        world.Y *= scrollSpeedFactor;
+
         // scroll by delta
         Coord2D pos = getPosition2D();
         pos.x += world.X;
@@ -2258,6 +2388,11 @@ void W3DView::setAngle(Real radians) {
 
     stopDoingScriptedCamera();
     m_CameraArrivedAtWaypointOnPathFlag = false;
+    // Above EA's height the camera's area and highest height follow the view's footprint, which turns with the view
+    // (GameClient/CameraZoomOut.h); EA's constraints do not depend on the angle.
+    if (TheGlobalData->cameraHeightScale > 1.0f) {
+        m_cameraAreaConstraintsValid = false;
+    }
     m_recalcCamera = true;
 }
 
