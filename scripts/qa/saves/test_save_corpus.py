@@ -185,6 +185,12 @@ class CorpusFolder(unittest.TestCase):
             corpus.add("pc", [original])
             self.assertIsNone(corpus.maps(corpus.entry("pc-00000052")))
             corpus.add("pc", [original], os.path.join(root, "Maps"))
+            self.assertEqual(corpus.entry("pc-00000052")["original"], original)
+            other = os.path.join(root, "00000053.sav")
+            with open(other, "wb") as stream:
+                stream.write(save(frame=7))
+            corpus.add("pc", [other], origin="gaming-pc:D:/Save/")
+            self.assertEqual(corpus.entry("pc-00000053")["original"], "gaming-pc:D:/Save/00000053.sav")
             self.assertEqual(corpus.maps(corpus.entry("pc-00000052")), corpus.path("maps", "pc"))
             self.assertTrue(os.path.isfile(corpus.path("maps", "pc", "corridors", "corridors.endmap")))
 

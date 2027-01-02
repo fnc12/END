@@ -8,9 +8,10 @@ with, and the game goes on for some frames. A save that does not load must say w
 silently.
 
     save_corpus.py info SAVE...                       what a save's header says (END version, map, frame)
-    save_corpus.py --corpus DIR add SOURCE FILE... [--maps FOLDER]
+    save_corpus.py --corpus DIR add SOURCE FILE... [--maps FOLDER] [--origin FOLDER]
                                                       copy saves into the corpus (SOURCE: pc, mac, ...) and the
-                                                      machine's user maps (FOLDER: its Maps folder, lower case paths)
+                                                      machine's user maps (FOLDER: its Maps folder, lower case paths);
+                                                      --origin: the folder the files were copied from on the machine
     save_corpus.py --corpus DIR make GAME RELEASE [--commit C]
                                                       a save of a release's build GAME on each corpus map
     save_corpus.py --corpus DIR reference GAME --commit C
@@ -395,7 +396,7 @@ class Corpus:
     def maps(self, entry):
         return self.path("maps", entry["maps"]) if entry.get("maps") else None
 
-    def add(self, source, files, maps=None):
+    def add(self, source, files, maps=None, origin=None):
         """Copies each save (its time kept) as <source>-<file name>; a file the corpus already holds is skipped.
         With `maps`, that folder's user maps are copied to maps/<source>/ (over the ones there) for these saves."""
         if maps:
@@ -418,7 +419,8 @@ class Corpus:
                 name = f"{name}-{digest[:8]}"
             shutil.copy2(path, self.save_path(name))
             header = read_header(data)
-            entry = {"source": source, "original": os.path.abspath(path),
+            original = f"{origin.rstrip('/')}/{os.path.basename(path)}" if origin else os.path.abspath(path)
+            entry = {"source": source, "original": original,
                      "modified": datetime.datetime.fromtimestamp(os.path.getmtime(path)).strftime("%Y-%m-%d %H:%M"),
                      "sha256": digest, "expect": "foreign" if header["error"] else "load"}
             if os.path.isdir(self.path("maps", source)):
@@ -563,6 +565,7 @@ def main(arguments):
     add_parser.add_argument("source")
     add_parser.add_argument("files", nargs="+")
     add_parser.add_argument("--maps", help="the machine's user Maps folder")
+    add_parser.add_argument("--origin", help="where the files are on the machine they came from")
     make_parser = commands.add_parser("make")
     make_parser.add_argument("game")
     make_parser.add_argument("release")
@@ -590,7 +593,7 @@ def main(arguments):
         raise CorpusError(f"no save corpus at {options.corpus} (saves/ missing)")
     corpus = Corpus(os.path.abspath(options.corpus))
     if options.command == "add":
-        print("\n".join(corpus.add(options.source, options.files, options.maps)))
+        print("\n".join(corpus.add(options.source, options.files, options.maps, options.origin)))
         return 0
     game = Game(options.game, options.docker, options.timeout)
     stamp = datetime.datetime.now().strftime("%Y-%m-%d-%H%M%S")
