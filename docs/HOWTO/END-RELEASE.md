@@ -34,6 +34,8 @@ Since END 0.1.5 (the owner's decision of 16/12/2026):
 
 ## Releasing
 
+0. Before the owner is asked "do we release X.Y.Z?", and before a build is put on his machines: the save corpus
+   (below, "Saves of past releases") is green on that build: Woodpecker's Linux step `saves` on its commit.
 1. On `dev` (by pull requests, as any change): raise `end-version.txt`, write the changelog entry (below).
 2. A release pull request from `dev` into `master` (`gh pr create --base master --head dev`), titled
    `release: END X.Y.Z`. **It waits for the owner's OK**, always; then it is merged with a merge commit. That merge
@@ -120,6 +122,35 @@ the commit>)`, with `~` before the commit when the build had uncommitted changes
 - in every replay: the header's build time text is followed by it (the header's format is EA's, unchanged).
 
 Raise the version in `end-version.txt` before a release; the packages' file names and README take it from there.
+
+## Saves of past releases (the save corpus)
+
+Every build must load the saves of the past releases, the owner's own among them (a main rule of the project, the
+owner on 30/12/2026). `scripts/qa/saves/save_corpus.py` keeps a corpus of saves on casablanca, in
+`/mnt/data/ci/woodpecker/work/save-corpus` (`/ci/save-corpus` in Woodpecker's steps; never in the repository: a save
+holds its map, EA's among them; copies only, the owner's files are never changed): the owner's saves from the gaming
+PC and the Mac with the user maps of that machine, and a save of each release (`release-vX.Y.Z-<map>`, made by that
+release's build on Tournament Desert and on Straight to Hormuz). `check` loads each one with a build headless and
+writes a table: loaded or the player's message, the logic CRC after the load against the CRC its own build loads it
+with (where the corpus knows it), the game played on 900 frames. A save of another game (a newer game state version,
+or one not written by END) passes when it is refused without a crash. A failure found and not fixed yet is marked
+with its card (`knownFailure` in the save's json): red in the table, not counted by the exit code.
+
+```bash
+S=scripts/qa/saves/save_corpus.py C=/mnt/data/ci/woodpecker/work/save-corpus
+IMAGE=generalsx/linux-builder:latest   # the CI's image: the builds need its libraries
+# new saves of the owner (copies, fetched as the replay stand fetches replays), with that machine's user maps
+python3 -I $S --corpus $C add pc <copies>/*.sav --maps /mnt/data/ci/replay-stand/maps/pc --origin "gaming-pc:<Save folder>"
+# after a release: its saves, made by its build (the replay stand builds a commit: replay_stand.py build vX.Y.Z)
+python3 -I $S --corpus $C --docker $IMAGE make /mnt/data/ci/replay-stand/builds/<commit>/END vX.Y.Z --commit <commit>
+# the load CRC of the owner's saves a kept build made (the header's commit is the build's)
+python3 -I $S --corpus $C --docker $IMAGE reference /mnt/data/ci/replay-stand/builds/<commit>/END --commit <commit>
+# a build: the table (reports/<time>.md), exit code = failed saves
+python3 -I $S --corpus $C --docker $IMAGE check <END binary>
+```
+
+Saves with the same CRC later in the game (the "Кадр дальше" column) are not required: the simulation changes
+between builds on purpose, as with replays; the CRC right after the load must be the same.
 
 ## The changelog
 
