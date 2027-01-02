@@ -172,6 +172,22 @@ class CorpusFolder(unittest.TestCase):
             self.assertEqual(lines, [f"{files[0]}: already in the corpus as mac-00000002"])
             self.assertTrue(os.path.isfile(files[0]))
 
+    def test_add_keeps_the_machines_user_maps_for_its_saves(self):
+        with tempfile.TemporaryDirectory() as root:
+            maps = os.path.join(root, "Maps", "corridors")
+            os.makedirs(maps)
+            with open(os.path.join(maps, "corridors.endmap"), "wb") as stream:
+                stream.write(b"END map")
+            original = os.path.join(root, "00000052.sav")
+            with open(original, "wb") as stream:
+                stream.write(save())
+            corpus = save_corpus.Corpus(os.path.join(root, "corpus"))
+            corpus.add("pc", [original])
+            self.assertIsNone(corpus.maps(corpus.entry("pc-00000052")))
+            corpus.add("pc", [original], os.path.join(root, "Maps"))
+            self.assertEqual(corpus.maps(corpus.entry("pc-00000052")), corpus.path("maps", "pc"))
+            self.assertTrue(os.path.isfile(corpus.path("maps", "pc", "corridors", "corridors.endmap")))
+
     def test_the_report_has_a_row_per_save(self):
         rows = [("mac-00000003", {"source": "mac", "modified": "2026-12-28 21:04", "reference": {"loadCrc": "C647AE63"}},
                  save_corpus.read_header(save()), save_corpus.parse_load_log(LOADED, 0, False), True, "загрузился, игра идёт")]

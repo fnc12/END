@@ -8,7 +8,9 @@ with, and the game goes on for some frames. A save that does not load must say w
 silently.
 
     save_corpus.py info SAVE...                       what a save's header says (END version, map, frame)
-    save_corpus.py --corpus DIR add SOURCE FILE...    copy saves into the corpus (SOURCE: pc, mac, ...)
+    save_corpus.py --corpus DIR add SOURCE FILE... [--maps FOLDER]
+                                                      copy saves into the corpus (SOURCE: pc, mac, ...) and the
+                                                      machine's user maps (FOLDER: its Maps folder, lower case paths)
     save_corpus.py --corpus DIR make GAME RELEASE [--commit C]
                                                       a save of a release's build GAME on each corpus map
     save_corpus.py --corpus DIR reference GAME --commit C
@@ -29,9 +31,13 @@ How a save is loaded: the game starts the EA map Tournament Desert (-testMap), a
 
 Layout of DIR (outside the repository: the saves hold the maps they were played on, EA's among them):
     saves/<name>.sav and <name>.json   the copy and what is known of it: where it came from ("source", "original",
-                                       "modified", "sha256"), "expect" ("load", or "foreign" for a save another
-                                       game wrote, with "why"), and "reference" {"commit", "loadCrc", "frame",
+                                       "modified", "sha256"), "maps" (the source whose user maps it is loaded
+                                       with), "expect" ("load", or "foreign" for a save another game wrote, with
+                                       "why"), and "reference" {"commit", "loadCrc", "frame",
                                        "crc"}: how the build that made it loads it and the CRC after --frames more
+    maps/<source>/                     the user maps of the machine the saves came from: a save of a user map
+                                       is loaded only where that map is (GameLogic looks up the map the save's
+                                       game was started on), as on the owner's machine
     results/<time>/<name>.log          the game's log of each check
     reports/<time>.md                  the table of each check
 The originals are never touched: add copies them, nothing here deletes a save.
@@ -316,12 +322,15 @@ class Game:
         with open(log_path, encoding="utf-8", errors="replace") as log:
             return log.read(), code, timed_out
 
-    def load(self, save_path, frames, log_path, scratch):
-        """Loads the save at frame LOAD_FRAME of the start map and plays on `frames` frames past the save's own."""
+    def load(self, save_path, frames, log_path, scratch, maps=None):
+        """Loads the save at frame LOAD_FRAME of the start map and plays on `frames` frames past the save's own, with
+        the user maps of the folder `maps`."""
         header = read_save_header(save_path)
         work = tempfile.mkdtemp(prefix="load-", dir=scratch)
         try:
             user, _ = self.profile(work)
+            if maps and os.path.isdir(maps):
+                shutil.copytree(maps, os.path.join(user, "Maps"), dirs_exist_ok=True)
             shutil.copy2(save_path, os.path.join(user, "Save", "Corpus.sav"))
             last_frame = (header["frame"] or 0) + frames
             arguments = ["-testMap", START_MAP, "-testMapSeed", "1", "-testMapSaveFrame", str(LOAD_FRAME),
@@ -382,8 +391,14 @@ class Corpus:
     def save_path(self, name):
         return self.path("saves", f"{name}.sav")
 
-    def add(self, source, files):
-        """Copies each save (its time kept) as <source>-<file name>; a file the corpus already holds is skipped."""
+    def maps(self, entry):
+        return self.path("maps", entry["maps"]) if entry.get("maps") else None
+
+    def add(self, source, files, maps=None):
+        """Copies each save (its time kept) as <source>-<file name>; a file the corpus already holds is skipped.
+        With `maps`, that folder's user maps are copied to maps/<source>/ (over the ones there) for these saves."""
+        if maps:
+            shutil.copytree(maps, self.path("maps", source), dirs_exist_ok=True)
         known = {self.entry(name)["sha256"]: name for name in self.names()}
         lines = []
         for path in files:
@@ -391,6 +406,10 @@ class Corpus:
                 data = stream.read()
             digest = hashlib.sha256(data).hexdigest()
             if digest in known:
+                entry = self.entry(known[digest])
+                if maps and not entry.get("maps"):
+                    entry["maps"] = source
+                    self.write_entry(known[digest], entry)
                 lines.append(f"{path}: already in the corpus as {known[digest]}")
                 continue
             name = f"{source}-{os.path.splitext(os.path.basename(path))[0]}"
@@ -401,6 +420,8 @@ class Corpus:
             entry = {"source": source, "original": os.path.abspath(path),
                      "modified": datetime.datetime.fromtimestamp(os.path.getmtime(path)).strftime("%Y-%m-%d %H:%M"),
                      "sha256": digest, "expect": "foreign" if header["error"] else "load"}
+            if os.path.isdir(self.path("maps", source)):
+                entry["maps"] = source
             if header["error"]:
                 entry["why"] = header["error"]
             self.write_entry(name, entry)
@@ -460,7 +481,8 @@ class Corpus:
             header = read_save_header(self.save_path(name))
             if entry.get("expect") != "load" or not same_commit(header["commit"], commit):
                 continue
-            result = game.load(self.save_path(name), frames, os.path.join(logs, f"{name}.log"), scratch)
+            result = game.load(self.save_path(name), frames, os.path.join(logs, f"{name}.log"), scratch,
+                               self.maps(entry))
             if not (result["loaded"] and result["ok"]):
                 lines.append(f"{name}: its own build did not load it and play on (log {logs}/{name}.log)")
                 continue
@@ -476,7 +498,8 @@ class Corpus:
         names = self.names()
 
         def one(name):
-            return game.load(self.save_path(name), frames, os.path.join(logs, f"{name}.log"), scratch)
+            return game.load(self.save_path(name), frames, os.path.join(logs, f"{name}.log"), scratch,
+                             self.maps(self.entry(name)))
 
         with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, jobs)) as pool:
             results = list(pool.map(one, names))
@@ -529,6 +552,7 @@ def main(arguments):
     add_parser = commands.add_parser("add")
     add_parser.add_argument("source")
     add_parser.add_argument("files", nargs="+")
+    add_parser.add_argument("--maps", help="the machine's user Maps folder")
     make_parser = commands.add_parser("make")
     make_parser.add_argument("game")
     make_parser.add_argument("release")
@@ -556,7 +580,7 @@ def main(arguments):
         raise CorpusError(f"no save corpus at {options.corpus} (saves/ missing)")
     corpus = Corpus(os.path.abspath(options.corpus))
     if options.command == "add":
-        print("\n".join(corpus.add(options.source, options.files)))
+        print("\n".join(corpus.add(options.source, options.files, options.maps)))
         return 0
     game = Game(options.game, options.docker, options.timeout)
     stamp = datetime.datetime.now().strftime("%Y-%m-%d-%H%M%S")
