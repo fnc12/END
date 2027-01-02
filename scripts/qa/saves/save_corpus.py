@@ -216,7 +216,8 @@ def parse_load_log(text, exit_code, timed_out):
 def verdict(entry, result, frames):
     """(passed, the table's words) of one save: an END save passes when it loads with the CRC its own build loads it
     with (where that is known) and the game plays on to its frame plus `frames`; another game's save passes when the
-    game refuses it without a crash."""
+    game refuses it without a crash and tells the player why (a silent refusal is what the player sees as a broken
+    menu)."""
     reference = entry.get("reference") or {}
     if entry.get("expect") == "foreign":
         if result["loaded"]:
@@ -225,7 +226,7 @@ def verdict(entry, result, frames):
             return False, f"чужой формат: игра упала (код {result['exitCode']})"
         if result["reason"]:
             return True, f"чужой формат, отказ: «{result['reason']}»"
-        return True, "чужой формат, отказ без сообщения игроку"
+        return False, "чужой формат, отказ без сообщения игроку"
     if not result["loaded"]:
         if result["timedOut"]:
             return False, "не загрузился: игра зависла"

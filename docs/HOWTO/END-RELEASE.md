@@ -133,8 +133,9 @@ PC and the Mac with the user maps of that machine, and a save of each release (`
 release's build on Tournament Desert and on Straight to Hormuz). `check` loads each one with a build headless and
 writes a table: loaded or the player's message, the logic CRC after the load against the CRC its own build loads it
 with (where the corpus knows it), the game played on 900 frames. A save of another game (a newer game state version,
-or one not written by END) passes when it is refused without a crash. A failure found and not fixed yet is marked
-with its card (`knownFailure` in the save's json): red in the table, not counted by the exit code.
+or one not written by END) passes when it is refused without a crash and with a message to the player. A failure found
+and not fixed yet is marked with its card (`knownFailure` in the save's json): red in the table, not counted by the
+exit code.
 
 ```bash
 S=scripts/qa/saves/save_corpus.py C=/mnt/data/ci/woodpecker/work/save-corpus

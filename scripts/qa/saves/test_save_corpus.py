@@ -149,8 +149,14 @@ class Verdict(unittest.TestCase):
                          (False, "не загрузился без сообщения игроку: the save 'Corpus.sav' cannot be read"))
         self.assertEqual(self.verdict("", -9, True), (False, "не загрузился: игра зависла"))
 
-    def test_another_games_save_passes_when_refused_without_a_crash(self):
-        self.assertEqual(self.verdict(UNREADABLE, 1, expect="foreign"), (True, "чужой формат, отказ без сообщения игроку"))
+    def test_another_games_save_passes_when_refused_with_the_players_message(self):
+        passed, words = self.verdict(REFUSED, 1, expect="foreign")
+        self.assertTrue(passed)
+        self.assertIn("чужой формат, отказ: «This save was made by a newer version", words)
+
+    def test_another_games_save_refused_silently_or_with_a_crash_fails(self):
+        self.assertEqual(self.verdict(UNREADABLE, 1, expect="foreign"),
+                         (False, "чужой формат, отказ без сообщения игроку"))
         self.assertFalse(self.verdict("", -11, expect="foreign")[0])
 
 
