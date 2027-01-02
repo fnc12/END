@@ -28,7 +28,7 @@
 #   - each key was pressed after Burton was selected, and screenshots after the last key were taken (looking at them
 #     is the check: Z takes a charge of the heal kit, 2 to 1; X uses the second heal kit, its slot empties (X is
 #     also the game's Scatter key: the slot's hotkey goes first); C calls the air strike (in this copy at Burton's
-#     own point), its button shows its recharge).
+#     own point), its charge used up, its slot empties).
 # The game takes the screen, so only on a machine nobody uses (the gui-sandbox VM:
 #   MENU_CHECKS=../maps/run-corridors-shop-window-checks-macos.sh MENU_CHECKS_DATA=<map folder>
 #   ./scripts/qa/menus/run-map-dialog-checks-gui-sandbox.sh <app> <out dir> "1280 720"),

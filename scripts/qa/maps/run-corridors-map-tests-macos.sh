@@ -69,13 +69,14 @@
 #      players' money lines).
 #   9. The shop and Burton's items (shop copy, the human on America's team, Burton at HeroSpawn1 within Shop1's radius;
 #      the clicks are -testMapBuild orders: a shop's button, an inventory slot's button): a heal kit bought without
-#      money is refused, with 5000 the camouflage, two heal kits (one slot, 2 charges) and the air strike are bought
-#      (5000 - 2400 - 2 x 150 - 1500 = 800 left), the camouflage again and the enemy's shop are refused; the heal kit
-#      takes the first active slot (Z) and the air strike the second (X), the camouflage a passive slot; each use of
-#      the heal kit takes a charge, the last one empties its slot; the air strike is ready, then not (its 2 minute
-#      cooldown); five more heal kits fill the stack (5) and the sixth is refused, as is a purchase out of the shop's
-#      radius; Burton is stealthed with the camouflage only; the replay plays back with its CRCs. A save and load in
-#      the middle (frame 250, a cooldown running) keeps the CRCs, the items and the money.
+#      money is refused, with 5000 the camouflage, two heal kits (one slot, 2 charges) and two air strikes (one slot, 2
+#      charges) are bought (5000 - 2400 - 2 x 150 - 2 x 500 = 1300 left), the camouflage again and the enemy's shop
+#      are refused; the heal kit takes the first active slot (Z) and the air strike the second (X), the camouflage a
+#      passive slot; each use of an item takes a charge, the last one empties its slot (the air strike: two strikes
+#      1.5 s apart, no cooldown between them, then none; the owner's playtest of 30.12.2026); five more heal kits fill
+#      the stack (5) and the sixth is refused, as is a purchase out of the shop's radius; Burton is stealthed with the
+#      camouflage only; the replay plays back with its CRCs. A save and load in the middle (frame 250, the heal kit
+#      used) keeps the CRCs, the items and the money.
 #  10. The cash bounty's floating text only for the player who got the money (map.ini's GameData
 #      CashBountyTextForReceiverOnly; -testMapFloatingTextLog: what the human's computer is asked to show): in the
 #      levels game the human sees +$125 over Burton for each of his eight kills; in the waves game he sees exactly his
@@ -83,10 +84,10 @@
 #      they get; the eatext copy (the game's way again, GameData CashBountyTextForReceiverOnly = No, 3000 frames) shows
 #      him every player's bounties.
 #  11. Burton's items stay his (keep copy: corridors/keep-probe.etg, the shop's orders): the camouflage, two heal kits
-#      and the air strike bought, the air strike and one heal kit used, Burton killed at frame 300; the new Burton
-#      (frame 600) has the camouflage, the heal kit with its 1 charge in slot 1 (Z) and the air strike in slot 2 (X),
-#      stealthed again; the air strike's cooldown went on running while he was dead: not ready at frame 700, ready at
-#      frame 3850 (120 s after its use at 210), the A-10 comes after that use only. A save and load while Burton is
+#      and two air strikes bought, one air strike and one heal kit used, Burton killed at frame 300; the new Burton
+#      (frame 600) has the camouflage, the heal kit with its 1 charge in slot 1 (Z) and the air strike with its 1
+#      charge in slot 2 (X), stealthed again; his air strike at frame 700 calls an A-10 and empties the slot, so the use
+#      at frame 3850 is refused and calls none. A save and load while Burton is
 #      dead (frame 450: the human keeps the items) keeps every CRC, the uses and the ending.
 #  12. The start camera (the owner's playtest of 30.12.2026; -testMapCamera: the point the human's camera looks at):
 #      for each start of his ally (the computer players at starts 1;2 and 2;1) and each team of the human, at frames
@@ -595,11 +596,13 @@ check "Money: Towers: the first tower fallen was killed by an enemy's object (${
 HERO=AmericaInfantryColonelBurton
 SHOP_ORDERS="Shop1,Command_CorridorsBuyHealKit,60;Shop1,Command_CorridorsBuyCamouflage,120"
 SHOP_ORDERS+=";Shop1,Command_CorridorsBuyHealKit,150;Shop1,Command_CorridorsBuyHealKit,165"
-SHOP_ORDERS+=";Shop1,Command_CorridorsBuyAirStrike,180;Shop1,Command_CorridorsBuyCamouflage,195"
+SHOP_ORDERS+=";Shop1,Command_CorridorsBuyAirStrike,180;Shop1,Command_CorridorsBuyAirStrike,185"
+SHOP_ORDERS+=";Shop1,Command_CorridorsBuyCamouflage,195"
 SHOP_ORDERS+=";Shop2,Command_CorridorsBuyAirStrike,210"
 SHOP_ORDERS+=";${HERO},Command_CorridorsInventorySlot1,240"
-SHOP_ORDERS+=";${HERO},Command_CorridorsInventorySlot2,300,1000,750;${HERO},Command_CorridorsInventorySlot2,330,1000,750"
-SHOP_ORDERS+=";${HERO},Command_CorridorsInventorySlot1,360;${HERO},Command_CorridorsInventorySlot1,390"
+SHOP_ORDERS+=";${HERO},Command_CorridorsInventorySlot2,300,1000,750;${HERO},Command_CorridorsInventorySlot2,345,1000,750"
+SHOP_ORDERS+=";${HERO},Command_CorridorsInventorySlot1,360;${HERO},Command_CorridorsInventorySlot2,375,1000,750"
+SHOP_ORDERS+=";${HERO},Command_CorridorsInventorySlot1,390"
 for frame in 420 435 450 465 480 495; do
     SHOP_ORDERS+=";Shop1,Command_CorridorsBuyHealKit,${frame}"
 done
@@ -621,18 +624,18 @@ uses() {  # log: the uses' "slot item charges ready" in order
 }
 bought="$(purchases "${log}")"
 EXPECTED_PURCHASES="HealKit notEnoughMoney 0,Camouflage bought 2600,HealKit bought 2450,HealKit bought 2300"
-EXPECTED_PURCHASES+=",AirStrike bought 800,Camouflage noRoom 800,AirStrike notACustomer 800"
-EXPECTED_PURCHASES+=",HealKit bought 650,HealKit bought 500,HealKit bought 350,HealKit bought 200,HealKit bought 50"
-EXPECTED_PURCHASES+=",HealKit noRoom 50,HealKit noHeroInRange 50"
+EXPECTED_PURCHASES+=",AirStrike bought 1800,AirStrike bought 1300,Camouflage noRoom 1300,AirStrike notACustomer 1300"
+EXPECTED_PURCHASES+=",HealKit bought 1150,HealKit bought 1000,HealKit bought 850,HealKit bought 700,HealKit bought 550"
+EXPECTED_PURCHASES+=",HealKit noRoom 550,HealKit noHeroInRange 550"
 check "Shop: the purchases in order (item, result, money after): ${bought:-none}" \
     "$([[ "${bought}" == "${EXPECTED_PURCHASES}" ]]; echo $?)"
 used="$(uses "${log}")"
-check "Shop: the slots' uses (slot, item, charges before, ready): heal kit in slot 1 (Z) with 2, the air strike in slot 2 (X) ready then cooling down, the heal kit's last charge, then an empty slot: ${used:-none}" \
-    "$([[ "${used}" == "1 HealKit 2 yes,2 AirStrike 0 yes,2 AirStrike 0 no,1 HealKit 1 yes,1  0 no" ]]; echo $?)"
-check "Shop: object.item_charges at 9 s: camouflage 1 (permanent), heal kit 1, air strike 1; at 13 s the heal kit is used up (0); at 17 s 5 heal kits (the stack's limit) ($(variable "${log}" CamouflageAt9) $(variable "${log}" HealKitAt9) $(variable "${log}" AirStrikeAt9) $(variable "${log}" HealKitAt13) $(variable "${log}" HealKitAt17))" \
-    "$([[ "$(variable "${log}" CamouflageAt9) $(variable "${log}" HealKitAt9) $(variable "${log}" AirStrikeAt9) $(variable "${log}" HealKitAt13) $(variable "${log}" HealKitAt17)" == "1 1 1 0 5" ]]; echo $?)"
-check "Shop: object.did_buy_item for each of the 9 purchases, not for a refused one ($(variable "${log}" ItemsBought))" \
-    "$([[ "$(variable "${log}" ItemsBought)" == 9 ]]; echo $?)"
+check "Shop: the slots' uses (slot, item, charges before, ready): heal kit in slot 1 (Z) with 2, the air strike in slot 2 (X) with 2 and 1.5 s later with its last one (no cooldown), the heal kit's last charge, then both slots empty: ${used:-none}" \
+    "$([[ "${used}" == "1 HealKit 2 yes,2 AirStrike 2 yes,2 AirStrike 1 yes,1 HealKit 1 yes,2  0 no,1  0 no" ]]; echo $?)"
+check "Shop: object.item_charges at 9 s: camouflage 1 (permanent), heal kit 1, air strike 2; at 13 s the heal kit is used up (0); at 17 s 5 heal kits (the stack's limit) ($(variable "${log}" CamouflageAt9) $(variable "${log}" HealKitAt9) $(variable "${log}" AirStrikeAt9) $(variable "${log}" HealKitAt13) $(variable "${log}" HealKitAt17))" \
+    "$([[ "$(variable "${log}" CamouflageAt9) $(variable "${log}" HealKitAt9) $(variable "${log}" AirStrikeAt9) $(variable "${log}" HealKitAt13) $(variable "${log}" HealKitAt17)" == "1 1 2 0 5" ]]; echo $?)"
+check "Shop: object.did_buy_item for each of the 10 purchases, not for a refused one ($(variable "${log}" ItemsBought))" \
+    "$([[ "$(variable "${log}" ItemsBought)" == 10 ]]; echo $?)"
 check "Shop: the air strike came: an A-10 of the human's over the map after the use (frame 300)" \
     "$(line "${log}" '^TEST_MAP track_object frame=(3[3-9]|[4-7][0-9])[0-9] id=[0-9]+ template=AmericaJetA10Thunderbolt ')"
 check "Shop: Burton is not stealthed before the camouflage, stealthed with it ($(variable "${log}" StealthedBeforeCamouflage) s before, $(variable "${log}" StealthedWithCamouflage) s of 22 with it)" \
@@ -694,6 +697,7 @@ check "BountyText: WavesEaText: the game's way shows the human other players' bo
 # 11. Burton's items stay his.
 KEEP_ORDERS="Shop1,Command_CorridorsBuyCamouflage,120;Shop1,Command_CorridorsBuyHealKit,150"
 KEEP_ORDERS+=";Shop1,Command_CorridorsBuyHealKit,165;Shop1,Command_CorridorsBuyAirStrike,180"
+KEEP_ORDERS+=";Shop1,Command_CorridorsBuyAirStrike,185"
 KEEP_ORDERS+=";${HERO},Command_CorridorsInventorySlot2,210,1000,750;${HERO},Command_CorridorsInventorySlot1,240"
 KEEP_ORDERS+=";${HERO},Command_CorridorsInventorySlot2,700,1000,750;${HERO},Command_CorridorsInventorySlot1,720"
 KEEP_ORDERS+=";${HERO},Command_CorridorsInventorySlot2,3850,1000,750"
@@ -704,21 +708,22 @@ keepRun() {  # log name, more game arguments
 keepRun Keep -testMapTrackObjects 30
 log="${LOG_DIR}/Keep.log"
 started Keep 4200
-check "Keep: the purchases: the camouflage, two heal kits and the air strike ($(purchases "${log}"))" \
-    "$([[ "$(purchases "${log}")" == "Camouflage bought 2600,HealKit bought 2450,HealKit bought 2300,AirStrike bought 800" ]]; echo $?)"
+check "Keep: the purchases: the camouflage, two heal kits and two air strikes ($(purchases "${log}"))" \
+    "$([[ "$(purchases "${log}")" == "Camouflage bought 2600,HealKit bought 2450,HealKit bought 2300,AirStrike bought 1800,AirStrike bought 1300" ]]; echo $?)"
 check "Keep: Burton dies at frame 300, a new one is back at frame 600 (tracked each 30 frames)" \
     "$([[ "$(grep -a -c -E "${DEATH}${HERO} owner=player0 " "${log}")" == 1 && \
         "$(count first "${log}" "${HERO}" 300 | cut -d' ' -f1)" =~ ^6[0-3][0-9]$ ]]; echo $?)"
 kept="$(variable "${log}" CamouflageAt9) $(variable "${log}" HealKitAt9) $(variable "${log}" AirStrikeAt9)"
 kept+=" $(variable "${log}" CamouflageAt22) $(variable "${log}" HealKitAt22) $(variable "${log}" AirStrikeAt22)"
-check "Keep: object.item_charges before the death (9 s) and of the new Burton (22 s): the camouflage, 1 heal kit, the air strike both times (${kept})" \
+check "Keep: object.item_charges before the death (9 s) and of the new Burton (22 s): the camouflage, 1 heal kit, 1 air strike both times (${kept})" \
     "$([[ "${kept}" == "1 1 1 1 1 1" ]]; echo $?)"
 used="$(uses "${log}")"
-check "Keep: the uses (slot, item, charges before, ready): the new Burton's heal kit in slot 1 with its last charge, his air strike in slot 2 still cooling down at frame 700 and ready at 3850, 120 s after its use at 210: ${used:-none}" \
-    "$([[ "${used}" == "2 AirStrike 0 yes,1 HealKit 2 yes,2 AirStrike 0 no,1 HealKit 1 yes,2 AirStrike 0 yes" ]]; echo $?)"
+check "Keep: the uses (slot, item, charges before, ready): the new Burton's heal kit in slot 1 and his air strike in slot 2 with their last charges, then slot 2 empty at 3850: ${used:-none}" \
+    "$([[ "${used}" == "2 AirStrike 2 yes,1 HealKit 2 yes,2 AirStrike 1 yes,1 HealKit 1 yes,2  0 no" ]]; echo $?)"
 read -r strikeAfterRespawn _ <<<"$(count first "${log}" AmericaJetA10Thunderbolt 700)"
-check "Keep: the refused use at frame 700 calls no A-10, the one at 3850 does (the first new A-10 after frame 700 at frame ${strikeAfterRespawn:-none})" \
-    "$([[ "${strikeAfterRespawn}" =~ ^[0-9]+$ && "${strikeAfterRespawn}" -gt 3850 ]]; echo $?)"
+read -r strikeAfterEmpty _ <<<"$(count first "${log}" AmericaJetA10Thunderbolt 3850)"
+check "Keep: the new Burton's strike at frame 700 calls an A-10 (the first new one after frame 700 at frame ${strikeAfterRespawn:-none}), the refused use at 3850 none (${strikeAfterEmpty:-none})" \
+    "$([[ "${strikeAfterRespawn}" =~ ^[0-9]+$ && "${strikeAfterRespawn}" -lt 1300 && "${strikeAfterEmpty}" == none ]]; echo $?)"
 check "Keep: Burton stealthed with the camouflage before his death ($(variable "${log}" StealthedBeforeDeath) s of 5), the new Burton too ($(variable "${log}" StealthedAfterRespawn) s)" \
     "$([[ "$(variable "${log}" StealthedBeforeDeath)" -ge 3 && "$(variable "${log}" StealthedAfterRespawn)" -ge 60 ]]; echo $?)"
 keepRun KeepSaved -testMapCrcLog 451-1000 -testMapSaveFrame 450
