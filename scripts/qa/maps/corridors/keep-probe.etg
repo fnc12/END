@@ -13,7 +13,7 @@ variable integer StealthedAfterRespawn = 0
 trigger "Probe: the items kept" category "Probe" {
   // Test data for scripts/qa/maps/run-corridors-map-tests-macos.sh, added after the map's triggers in its test copy
   // (the human on start 1's team, Burton at HeroSpawn1, within Shop1's radius): the script's -testMapBuild orders buy
-  // the camouflage, two heal kits and the air strike and use the air strike and one heal kit, -testMapKill kills
+  // the camouflage, two heal kits and two air strikes and use an air strike and one heal kit, -testMapKill kills
   // Burton at frame 300 (10 s), the map's "Burton dies" brings the new one at frame 600 (20 s). This trigger gives the
   // human 5000 at 3 s, reads Burton's items at 9 s (before his death) and the new Burton's at 22 s, and counts the
   // seconds each one is stealthed (the camouflage). It only reads.

@@ -176,6 +176,14 @@ add_executable(unit_tests
     # The Options menu's GENERALSX OPTIONS button (standalone: no engine types).
     options_menu_generalsx_button_tests.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/GameClient/OptionsMenuGeneralsXButton.cpp
+    # The camera higher than EA's: the Options menu's slider, its place next to the scroll speed, the
+    # map's limit and the faster scrolling (standalone: no engine types).
+    options_menu_camera_height_layout_tests.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/GameClient/OptionsMenuCameraHeightLayout.cpp
+    camera_height_percent_tests.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/GameClient/CameraHeightPercent.cpp
+    camera_zoom_out_tests.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../Core/GameEngine/Source/GameClient/CameraZoomOut.cpp
     # The pathfinder's answers of checkForMovement within one search (standalone:
     # only the engine's base types).
     movement_check_cache_tests.cpp

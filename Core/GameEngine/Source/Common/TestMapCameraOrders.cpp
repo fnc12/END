@@ -68,7 +68,7 @@ void TestMapCameraOrders::lookAtObjects(UnsignedInt frame) const {
 
 void TestMapCameraOrders::moveCamera(UnsignedInt frame) const {
     for (const std::vector<std::string>& order: this->testMapListParser.orders(this->cameraAt.str())) {
-        if ((order.size() != 3 && order.size() != 4) || static_cast<UnsignedInt>(atoi(order.at(2).c_str())) != frame) {
+        if (order.size() < 3 || order.size() > 5 || static_cast<UnsignedInt>(atoi(order.at(2).c_str())) != frame) {
             continue;
         }
         if (TheTacticalView == nullptr) {
@@ -79,13 +79,20 @@ void TestMapCameraOrders::moveCamera(UnsignedInt frame) const {
         position.x = static_cast<Real>(atof(order.at(0).c_str()));
         position.y = static_cast<Real>(atof(order.at(1).c_str()));
         position.z = TheTerrainLogic ? TheTerrainLogic->getGroundHeight(position.x, position.y) : 0.0f;
-        const Real zoom = order.size() == 4 ? static_cast<Real>(atof(order.at(3).c_str())) : 1.0f;
+        const Real zoom = order.size() >= 4 ? static_cast<Real>(atof(order.at(3).c_str())) : 1.0f;
         TheTacticalView->setZoom(zoom);
+        if (order.size() == 5) {
+            TheTacticalView->setAngle(static_cast<Real>(atof(order.at(4).c_str())) * PI / 180.0f);
+        }
         TheTacticalView->lookAt(&position);
-        std::cerr << std::format("TEST_MAP camera_at frame={:d} x={:.1f} y={:.1f} zoom={:.2f}\n",
+        std::cerr << std::format("TEST_MAP camera_at frame={:d} x={:.1f} y={:.1f} zoom={:.2f}",
                                  frame,
                                  position.x,
                                  position.y,
                                  zoom);
+        if (order.size() == 5) {
+            std::cerr << std::format(" angle={:.1f}", atof(order.at(4).c_str()));
+        }
+        std::cerr << "\n";
     }
 }

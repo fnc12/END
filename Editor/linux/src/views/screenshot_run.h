@@ -54,6 +54,8 @@ namespace end_editor::client {
         // Ticks to wait after the pane or the dialog was set up (a hidden map view draws no frames).
         int settleTicks = 0;
         bool objectSelected = false;
+        // Ticks the window failed to draw into the PNG in a row (it is drawn again and tried on the next tick).
+        int failedShots = 0;
         std::chrono::steady_clock::time_point started;
     };
 }

@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// END @feature fnc12 09/12/2026 The text of END's own main menu buttons (GameClient/EndMenuText.h).
+// The text of END's own main menu buttons (GameClient/EndMenuText.h).
 
 #include "GameClient/EndMenuText.h"
 
@@ -32,7 +32,7 @@ std::wstring_view EndMenuText::lobbyTitle(bool online, std::wstring_view eaTitle
         return this->onlineLobby(russian);
     }
     // "LOBBY OF THE LOCAL NETWORK" in Russian.
-    // END @refactor fnc12 15/12/2026 Style: if/else, not a ternary over several lines (AGENTS.md).
+    // Style: if/else, not a ternary over several lines (AGENTS.md).
     if (russian) {
         return L"\x041B\x041E\x0411\x0411\x0418 \x041B\x041E\x041A\x0410\x041B\x042C\x041D\x041E\x0419 "
                L"\x0421\x0415\x0422\x0418";
@@ -90,6 +90,15 @@ std::wstring EndMenuText::mapNeedsEnd(std::wstring_view version, bool russian) c
     std::wstring text(russian ? L"\x043D\x0443\x0436\x043D\x0430 END " : L"needs END ");
     text.append(version);
     text.append(russian ? L" \x0438\x043B\x0438 \x043D\x043E\x0432\x0435\x0435" : L" or newer");
+    return text;
+}
+
+std::wstring EndMenuText::cameraHeight(int percent, bool russian) const {
+    // "Высота камеры: 250%" in Russian.
+    std::wstring text(russian ? L"\x0412\x044B\x0441\x043E\x0442\x0430 \x043A\x0430\x043C\x0435\x0440\x044B: "
+                              : L"Camera Height: ");
+    text.append(std::to_wstring(percent));
+    text.append(L"%");
     return text;
 }
 

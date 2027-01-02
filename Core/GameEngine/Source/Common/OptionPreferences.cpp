@@ -37,6 +37,7 @@
 #include "Common/GlobalData.h"
 #include "Common/OptionPreferences.h"
 #include "Common/TickRatePreference.h"
+#include "GameClient/CameraHeightPercent.h"
 #include "GameClient/MapListTabs.h"
 
 #include "GameClient/ClientInstance.h"
@@ -1104,6 +1105,27 @@ void OptionPreferences::setMaxCameraHeight(Real val) {
     AsciiString s;
     s.format("%.1f", val);
     (*this)["MaxCameraHeight"] = s;
+}
+
+Int OptionPreferences::getCameraHeightPercent(Real eaMaxCameraHeight) const {
+    const CameraHeightPercent cameraHeightPercent;
+    if (OptionPreferences::const_iterator it = find(std::string(cameraHeightPercent.optionsKey()).c_str());
+        it != end()) {
+        return cameraHeightPercent.parsed(it->second.str());
+    }
+    if (OptionPreferences::const_iterator it = find(std::string(cameraHeightPercent.oldOptionsKey()).c_str());
+        it != end()) {
+        return cameraHeightPercent.fromOldMaxCameraHeight((Real)atof(it->second.str()), eaMaxCameraHeight);
+    }
+    return cameraHeightPercent.standard();
+}
+
+void OptionPreferences::setCameraHeightPercent(Int percent) {
+    const CameraHeightPercent cameraHeightPercent;
+    AsciiString text;
+    text.format("%d", cameraHeightPercent.clamped(percent));
+    (*this)[std::string(cameraHeightPercent.optionsKey()).c_str()] = text;
+    erase(std::string(cameraHeightPercent.oldOptionsKey()).c_str());
 }
 
 // Terrain draw distance scale preference setter

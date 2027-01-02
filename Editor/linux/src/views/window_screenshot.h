@@ -10,7 +10,8 @@ namespace end_editor::client {
     // display's scale.
     class WindowScreenshot {
       public:
-        // False when it could not be drawn or written.
-        bool save(Gtk::Widget& widget, std::string_view path) const;
+        // What stopped it, empty when the PNG is written: a window in the middle of a relayout draws nothing for a
+        // moment, so the caller can try again.
+        std::string_view save(Gtk::Widget& widget, std::string_view path) const;
     };
 }

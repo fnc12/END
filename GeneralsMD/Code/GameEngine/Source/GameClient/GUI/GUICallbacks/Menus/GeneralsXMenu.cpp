@@ -17,8 +17,8 @@
 */
 
 // FILE: GeneralsXMenu.cpp /////////////////////////////////////////////////////////////////////////
-// GeneralsX @feature fbraz3 14/10/2026 GeneralsX configuration options menu
-// END @feature fnc12 10/12/2026 Opened from the Options menu's GENERALSX OPTIONS button (the owner's decision of
+// GeneralsX configuration options menu
+// Opened from the Options menu's GENERALSX OPTIONS button (the owner's decision of
 // 10/12/2026), over that menu, which it hides until it closes: a layout of its own like the Options menu, no longer a
 // shell screen pushed from the main menu. A credit line at the bottom names who made it (GUI:GeneralsXCredit).
 ///////////////////////////////////////////////////////////////////////////////////////////////////
@@ -45,7 +45,7 @@
 #include "GameClient/WindowLayout.h"
 
 static WindowLayout* generalsXMenuLayout = nullptr;
-// END @bugfix fnc12 10/12/2026 The shell screen under the Options menu (the main menu), hidden while this window
+// The shell screen under the Options menu (the main menu), hidden while this window
 // is open: its buttons and logo showed through the window's see-through panels and ran into its text.
 static WindowLayout* hiddenShellScreen = nullptr;
 
@@ -53,17 +53,16 @@ static NameKeyType parentGeneralsXMenuID = NAMEKEY_INVALID;
 static GameWindow* parentGeneralsXMenu = nullptr;
 
 static NameKeyType sliderDrawDistanceID = NAMEKEY_INVALID;
-static NameKeyType sliderMaxCameraHeightID = NAMEKEY_INVALID;
 static NameKeyType checkAdvancedShadowsID = NAMEKEY_INVALID;
 static NameKeyType checkAdvancedLightingID = NAMEKEY_INVALID;
 static NameKeyType checkEnablePostProcessingID = NAMEKEY_INVALID;
-// GeneralsX @feature fbraz3 20/11/2026 macOS Command+Left-Click-Drag map panning toggle
+// macOS Command+Left-Click-Drag map panning toggle
 static NameKeyType checkCommandDragScrollID = NAMEKEY_INVALID;
-// GeneralsX @feature ClaudeCode 22/11/2026 Ultrawide Hor+ camera and centred 16:9 UI options
+// Ultrawide Hor+ camera and centred 16:9 UI options
 static NameKeyType checkUltrawideHorPlusID = NAMEKEY_INVALID;
 static NameKeyType sliderUltrawideMaxFOVID = NAMEKEY_INVALID;
 static NameKeyType checkUltrawideUIID = NAMEKEY_INVALID;
-// END @feature fnc12 03/12/2026 The replay archive checkbox EA planned for the options menu ("@todo Add checkbox")
+// The replay archive checkbox EA planned for the options menu ("@todo Add checkbox")
 static NameKeyType checkArchiveReplaysID = NAMEKEY_INVALID;
 
 static NameKeyType buttonDefaultsID = NAMEKEY_INVALID;
@@ -71,7 +70,6 @@ static NameKeyType buttonAcceptID = NAMEKEY_INVALID;
 static NameKeyType buttonCloseID = NAMEKEY_INVALID;
 
 static GameWindow* sliderDrawDistance = nullptr;
-static GameWindow* sliderMaxCameraHeight = nullptr;
 static GameWindow* checkAdvancedShadows = nullptr;
 static GameWindow* checkAdvancedLighting = nullptr;
 static GameWindow* checkEnablePostProcessing = nullptr;
@@ -88,7 +86,7 @@ static GameWindow* buttonClose = nullptr;
 static OptionPreferences* pref = nullptr;
 
 //-------------------------------------------------------------------------------------------------
-// END @refactor fnc12 10/12/2026 Style: no abbreviated names in these three (ustr is the text, AGENTS.md).
+// Style: no abbreviated names in these three (ustr is the text, AGENTS.md).
 static void setStaticTextSafe(const char* windowName, const char* labelKey) {
     GameWindow* w = TheWindowManager->winGetWindowFromId(nullptr, TheNameKeyGenerator->nameToKey(windowName));
     if (w) {
@@ -116,7 +114,7 @@ static void setCheckBoxTextSafe(const char* windowName, const char* labelKey) {
 }
 
 //-------------------------------------------------------------------------------------------------
-// GeneralsX @feature ClaudeCode 22/11/2026 Show the selected fov limit in degrees next to its label.
+// Show the selected fov limit in degrees next to its label.
 static void updateUltrawideMaxFOVLabel() {
     if (!sliderUltrawideMaxFOV) {
         return;
@@ -150,14 +148,6 @@ static void saveOptions() {
         }
     }
 
-    if (sliderMaxCameraHeight) {
-        Int val = GadgetSliderGetPosition(sliderMaxCameraHeight);
-        if (val >= 100 && val <= 1000) {
-            TheWritableGlobalData->m_maxCameraHeight = (Real)val;
-            pref->setMaxCameraHeight((Real)val);
-        }
-    }
-
     if (checkAdvancedShadows) {
         Bool val = GadgetCheckBoxIsChecked(checkAdvancedShadows);
         TheWritableGlobalData->m_advancedShadows = val;
@@ -184,7 +174,7 @@ static void saveOptions() {
     }
 #endif
 
-    // GeneralsX @feature ClaudeCode 22/11/2026 Hor+ and its fov limit apply right away: rebuild the view plane
+    // Hor+ and its fov limit apply right away: rebuild the view plane
     // and the camera height limits, the same refresh the options menu does after a resolution change.
     Bool horPlusChanged = FALSE;
 
@@ -231,10 +221,6 @@ static void setDefaults() {
         GadgetSliderSetPosition(sliderDrawDistance, 105);
     }
 
-    if (sliderMaxCameraHeight) {
-        GadgetSliderSetPosition(sliderMaxCameraHeight, 500);
-    }
-
     if (checkAdvancedShadows) {
         GadgetCheckBoxSetChecked(checkAdvancedShadows, TRUE);
     }
@@ -272,7 +258,7 @@ static void setDefaults() {
 }
 
 //-------------------------------------------------------------------------------------------------
-// END @feature fnc12 10/12/2026 Over the Options menu (GENERALSX OPTIONS), which is hidden meanwhile, as is the
+// Over the Options menu (GENERALSX OPTIONS), which is hidden meanwhile, as is the
 // shell screen under it (hiddenShellScreen): only the shell map shows through, as when this was a screen of its own.
 void GeneralsXMenuOpen() {
     if (generalsXMenuLayout != nullptr) {
@@ -295,7 +281,7 @@ void GeneralsXMenuOpen() {
 }
 
 //-------------------------------------------------------------------------------------------------
-// END @feature fnc12 10/12/2026 ACCEPT, CANCEL and Esc: back to the Options menu as it was left.
+// ACCEPT, CANCEL and Esc: back to the Options menu as it was left.
 static void closeGeneralsXMenu() {
     if (generalsXMenuLayout == nullptr) {
         return;
@@ -321,7 +307,6 @@ void GeneralsXMenuInit(WindowLayout* layout, void* userData) {
     parentGeneralsXMenu = TheWindowManager->winGetWindowFromId(nullptr, parentGeneralsXMenuID);
 
     sliderDrawDistanceID = TheNameKeyGenerator->nameToKey("GeneralsXMenu.wnd:SliderDrawDistance");
-    sliderMaxCameraHeightID = TheNameKeyGenerator->nameToKey("GeneralsXMenu.wnd:SliderMaxCameraHeight");
     checkAdvancedShadowsID = TheNameKeyGenerator->nameToKey("GeneralsXMenu.wnd:CheckAdvancedShadows");
     checkAdvancedLightingID = TheNameKeyGenerator->nameToKey("GeneralsXMenu.wnd:CheckAdvancedLighting");
     checkEnablePostProcessingID = TheNameKeyGenerator->nameToKey("GeneralsXMenu.wnd:CheckEnablePostProcessing");
@@ -336,7 +321,6 @@ void GeneralsXMenuInit(WindowLayout* layout, void* userData) {
     buttonCloseID = TheNameKeyGenerator->nameToKey("GeneralsXMenu.wnd:ButtonClose");
 
     sliderDrawDistance = TheWindowManager->winGetWindowFromId(nullptr, sliderDrawDistanceID);
-    sliderMaxCameraHeight = TheWindowManager->winGetWindowFromId(nullptr, sliderMaxCameraHeightID);
     checkAdvancedShadows = TheWindowManager->winGetWindowFromId(nullptr, checkAdvancedShadowsID);
     checkAdvancedLighting = TheWindowManager->winGetWindowFromId(nullptr, checkAdvancedLightingID);
     checkEnablePostProcessing = TheWindowManager->winGetWindowFromId(nullptr, checkEnablePostProcessingID);
@@ -356,7 +340,7 @@ void GeneralsXMenuInit(WindowLayout* layout, void* userData) {
 
     // Populate controls from current engine / preferences values
     if (sliderDrawDistance) {
-        // GeneralsX @bugfix fbraz3 15/10/2026 Clamp finite Real before casting to Int for determinism
+        // Clamp finite Real before casting to Int for determinism
         Real rawDist = TheGlobalData->m_terrainDrawDistanceScale;
         if (!isFinite(rawDist) || rawDist < 1.0f) {
             rawDist = 1.0f;
@@ -372,25 +356,6 @@ void GeneralsXMenuInit(WindowLayout* layout, void* userData) {
             drawDist = 200;
         }
         GadgetSliderSetPosition(sliderDrawDistance, drawDist);
-    }
-
-    if (sliderMaxCameraHeight) {
-        // GeneralsX @bugfix fbraz3 15/10/2026 Clamp finite Real before casting to Int for determinism
-        Real rawCam = TheGlobalData->m_maxCameraHeight;
-        if (!isFinite(rawCam) || rawCam < 100.0f) {
-            rawCam = 100.0f;
-        } else if (rawCam > 1000.0f) {
-            rawCam = 1000.0f;
-        }
-
-        Int maxCam = (Int)(rawCam + 0.5f);
-        if (maxCam < 100) {
-            maxCam = 100;
-        }
-        if (maxCam > 1000) {
-            maxCam = 1000;
-        }
-        GadgetSliderSetPosition(sliderMaxCameraHeight, maxCam);
     }
 
     if (checkAdvancedShadows) {
@@ -441,7 +406,6 @@ void GeneralsXMenuInit(WindowLayout* layout, void* userData) {
     setStaticTextSafe("GeneralsXMenu.wnd:LabelTitle", "GUI:GeneralsXTitle");
     setStaticTextSafe("GeneralsXMenu.wnd:LabelCameraTitle", "GUI:SagePatchOptions");
     setStaticTextSafe("GeneralsXMenu.wnd:LabelDrawDistance", "GUI:DrawDistance");
-    setStaticTextSafe("GeneralsXMenu.wnd:LabelMaxCameraHeight", "GUI:MaxCameraHeight");
     updateUltrawideMaxFOVLabel();
     setStaticTextSafe("GeneralsXMenu.wnd:LabelGraphicsTitle", "GUI:EnhancedGraphics");
     setStaticTextSafe("GeneralsXMenu.wnd:LabelCredit", "GUI:GeneralsXCredit");
@@ -473,7 +437,6 @@ void GeneralsXMenuShutdown(WindowLayout* layout, void* userData) {
     layout->hide(TRUE);
 
     sliderDrawDistance = nullptr;
-    sliderMaxCameraHeight = nullptr;
     checkAdvancedShadows = nullptr;
     checkAdvancedLighting = nullptr;
     checkEnablePostProcessing = nullptr;

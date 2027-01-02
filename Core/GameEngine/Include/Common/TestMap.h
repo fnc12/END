@@ -103,7 +103,8 @@ class Team;
 //   -testMapLookAt <name,frame[,dx,dy,zoom];...>  at that frame the camera is centred on the named object, moved by
 //                                  dx,dy (world units), at that zoom (1: the default; TheTacticalView->lookAt), for
 //                                  screenshots of a windowed test game: "TEST_MAP look_at ..."
-//   -testMapCameraAt <x,y,frame[,zoom];...>  the same at a point of the map (world units): "TEST_MAP camera_at ..."
+//   -testMapCameraAt <x,y,frame[,zoom[,angle]];...>  the same at a point of the map (world units), the view turned
+//                                  to angle (degrees, as View::setAngle) when given: "TEST_MAP camera_at ..."
 //   -testMapCamera                 whenever it moves (and at the first frame), the point the local player's camera
 //                                  looks at, "TEST_MAP camera frame=... x=... y=..." (Common/TestMapCameraReport.h;
 //                                  the client's, no CRC)
