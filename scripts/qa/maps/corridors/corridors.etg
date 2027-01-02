@@ -26,7 +26,9 @@ trigger "Waves" category "Waves" {
   // Every 30 s each computer player sends a wave into each of the three corridors: from the corridor's spawn point on
   // its base (Spawn<Corridor><start>), attack-moving along the corridor's waypoint path (Path<Corridor><start>, to the
   // other base's Command Center), fighting what it meets on the way; after a fight it goes on ahead ("Waves go on
-  // ahead"). No growth with time (the owner, 27.12.2026).
+  // ahead"). No growth with time (the owner, 27.12.2026). Vehicles by a cycle of six waves (3 minutes), for more variety
+  // than infantry, Humvees and Technicals (the owner's playtest of 30.12.2026): a light vehicle in the 3rd, a siege
+  // vehicle that outranges the towers in the 5th, a tank in the 6th.
   events {
     time.every(30)
   }
@@ -34,7 +36,7 @@ trigger "Waves" category "Waves" {
     set WaveNumber = WaveNumber + 1
     // The waves of start position 1 (west).
     if player.side(start_player(1)) == side("America") {
-      // America: 3 AmericaInfantryRanger and 1 AmericaInfantryMissileDefender (one infantry less on easy, one more on hard), every third wave 1 AmericaVehicleHumvee
+      // America: 3 AmericaInfantryRanger and 1 AmericaInfantryMissileDefender (one infantry less on easy, one more on hard), every sixth wave from the third 1 AmericaVehicleHumvee, from the sixth 1 AmericaTankCrusader, from the fifth 1 AmericaVehicleTomahawk
       // Top corridor
       object.attack_move_path(object.create(object_type("AmericaInfantryRanger"), start_player(1), waypoint("SpawnTop1")), "PathTop1")
       object.attack_move_path(object.create(object_type("AmericaInfantryRanger"), start_player(1), waypoint("SpawnTop1")), "PathTop1")
@@ -45,8 +47,14 @@ trigger "Waves" category "Waves" {
         object.attack_move_path(object.create(object_type("AmericaInfantryRanger"), start_player(1), waypoint("SpawnTop1")), "PathTop1")
       }
       object.attack_move_path(object.create(object_type("AmericaInfantryMissileDefender"), start_player(1), waypoint("SpawnTop1")), "PathTop1")
-      if WaveNumber % 3 == 0 {
+      if WaveNumber % 6 == 3 {
         object.attack_move_path(object.create(object_type("AmericaVehicleHumvee"), start_player(1), waypoint("SpawnTop1")), "PathTop1")
+      }
+      if WaveNumber % 6 == 0 {
+        object.attack_move_path(object.create(object_type("AmericaTankCrusader"), start_player(1), waypoint("SpawnTop1")), "PathTop1")
+      }
+      if WaveNumber % 6 == 5 {
+        object.attack_move_path(object.create(object_type("AmericaVehicleTomahawk"), start_player(1), waypoint("SpawnTop1")), "PathTop1")
       }
       // Middle corridor
       object.attack_move_path(object.create(object_type("AmericaInfantryRanger"), start_player(1), waypoint("SpawnMiddle1")), "PathMiddle1")
@@ -58,8 +66,14 @@ trigger "Waves" category "Waves" {
         object.attack_move_path(object.create(object_type("AmericaInfantryRanger"), start_player(1), waypoint("SpawnMiddle1")), "PathMiddle1")
       }
       object.attack_move_path(object.create(object_type("AmericaInfantryMissileDefender"), start_player(1), waypoint("SpawnMiddle1")), "PathMiddle1")
-      if WaveNumber % 3 == 0 {
+      if WaveNumber % 6 == 3 {
         object.attack_move_path(object.create(object_type("AmericaVehicleHumvee"), start_player(1), waypoint("SpawnMiddle1")), "PathMiddle1")
+      }
+      if WaveNumber % 6 == 0 {
+        object.attack_move_path(object.create(object_type("AmericaTankCrusader"), start_player(1), waypoint("SpawnMiddle1")), "PathMiddle1")
+      }
+      if WaveNumber % 6 == 5 {
+        object.attack_move_path(object.create(object_type("AmericaVehicleTomahawk"), start_player(1), waypoint("SpawnMiddle1")), "PathMiddle1")
       }
       // Bottom corridor
       object.attack_move_path(object.create(object_type("AmericaInfantryRanger"), start_player(1), waypoint("SpawnBottom1")), "PathBottom1")
@@ -71,12 +85,18 @@ trigger "Waves" category "Waves" {
         object.attack_move_path(object.create(object_type("AmericaInfantryRanger"), start_player(1), waypoint("SpawnBottom1")), "PathBottom1")
       }
       object.attack_move_path(object.create(object_type("AmericaInfantryMissileDefender"), start_player(1), waypoint("SpawnBottom1")), "PathBottom1")
-      if WaveNumber % 3 == 0 {
+      if WaveNumber % 6 == 3 {
         object.attack_move_path(object.create(object_type("AmericaVehicleHumvee"), start_player(1), waypoint("SpawnBottom1")), "PathBottom1")
+      }
+      if WaveNumber % 6 == 0 {
+        object.attack_move_path(object.create(object_type("AmericaTankCrusader"), start_player(1), waypoint("SpawnBottom1")), "PathBottom1")
+      }
+      if WaveNumber % 6 == 5 {
+        object.attack_move_path(object.create(object_type("AmericaVehicleTomahawk"), start_player(1), waypoint("SpawnBottom1")), "PathBottom1")
       }
     } else {
       if player.side(start_player(1)) == side("China") {
-        // China: 4 ChinaInfantryRedguard and 1 ChinaInfantryTankHunter (one infantry less on easy, one more on hard), every third wave 1 ChinaTankBattleMaster
+        // China: 4 ChinaInfantryRedguard and 1 ChinaInfantryTankHunter (one infantry less on easy, one more on hard), every sixth wave from the third 1 ChinaTankGattling, from the sixth 1 ChinaTankBattleMaster, from the fifth 1 ChinaVehicleInfernoCannon
         // Top corridor
         object.attack_move_path(object.create(object_type("ChinaInfantryRedguard"), start_player(1), waypoint("SpawnTop1")), "PathTop1")
         object.attack_move_path(object.create(object_type("ChinaInfantryRedguard"), start_player(1), waypoint("SpawnTop1")), "PathTop1")
@@ -88,8 +108,14 @@ trigger "Waves" category "Waves" {
           object.attack_move_path(object.create(object_type("ChinaInfantryRedguard"), start_player(1), waypoint("SpawnTop1")), "PathTop1")
         }
         object.attack_move_path(object.create(object_type("ChinaInfantryTankHunter"), start_player(1), waypoint("SpawnTop1")), "PathTop1")
-        if WaveNumber % 3 == 0 {
+        if WaveNumber % 6 == 3 {
+          object.attack_move_path(object.create(object_type("ChinaTankGattling"), start_player(1), waypoint("SpawnTop1")), "PathTop1")
+        }
+        if WaveNumber % 6 == 0 {
           object.attack_move_path(object.create(object_type("ChinaTankBattleMaster"), start_player(1), waypoint("SpawnTop1")), "PathTop1")
+        }
+        if WaveNumber % 6 == 5 {
+          object.attack_move_path(object.create(object_type("ChinaVehicleInfernoCannon"), start_player(1), waypoint("SpawnTop1")), "PathTop1")
         }
         // Middle corridor
         object.attack_move_path(object.create(object_type("ChinaInfantryRedguard"), start_player(1), waypoint("SpawnMiddle1")), "PathMiddle1")
@@ -102,8 +128,14 @@ trigger "Waves" category "Waves" {
           object.attack_move_path(object.create(object_type("ChinaInfantryRedguard"), start_player(1), waypoint("SpawnMiddle1")), "PathMiddle1")
         }
         object.attack_move_path(object.create(object_type("ChinaInfantryTankHunter"), start_player(1), waypoint("SpawnMiddle1")), "PathMiddle1")
-        if WaveNumber % 3 == 0 {
+        if WaveNumber % 6 == 3 {
+          object.attack_move_path(object.create(object_type("ChinaTankGattling"), start_player(1), waypoint("SpawnMiddle1")), "PathMiddle1")
+        }
+        if WaveNumber % 6 == 0 {
           object.attack_move_path(object.create(object_type("ChinaTankBattleMaster"), start_player(1), waypoint("SpawnMiddle1")), "PathMiddle1")
+        }
+        if WaveNumber % 6 == 5 {
+          object.attack_move_path(object.create(object_type("ChinaVehicleInfernoCannon"), start_player(1), waypoint("SpawnMiddle1")), "PathMiddle1")
         }
         // Bottom corridor
         object.attack_move_path(object.create(object_type("ChinaInfantryRedguard"), start_player(1), waypoint("SpawnBottom1")), "PathBottom1")
@@ -116,11 +148,17 @@ trigger "Waves" category "Waves" {
           object.attack_move_path(object.create(object_type("ChinaInfantryRedguard"), start_player(1), waypoint("SpawnBottom1")), "PathBottom1")
         }
         object.attack_move_path(object.create(object_type("ChinaInfantryTankHunter"), start_player(1), waypoint("SpawnBottom1")), "PathBottom1")
-        if WaveNumber % 3 == 0 {
+        if WaveNumber % 6 == 3 {
+          object.attack_move_path(object.create(object_type("ChinaTankGattling"), start_player(1), waypoint("SpawnBottom1")), "PathBottom1")
+        }
+        if WaveNumber % 6 == 0 {
           object.attack_move_path(object.create(object_type("ChinaTankBattleMaster"), start_player(1), waypoint("SpawnBottom1")), "PathBottom1")
         }
+        if WaveNumber % 6 == 5 {
+          object.attack_move_path(object.create(object_type("ChinaVehicleInfernoCannon"), start_player(1), waypoint("SpawnBottom1")), "PathBottom1")
+        }
       } else {
-        // GLA: 4 GLAInfantryRebel and 1 GLAInfantryTunnelDefender (one infantry less on easy, one more on hard), every third wave 1 GLAVehicleTechnical (the slot rules offer only America, China and the GLA)
+        // GLA: 4 GLAInfantryRebel and 1 GLAInfantryTunnelDefender (one infantry less on easy, one more on hard), every sixth wave from the third 1 GLAVehicleTechnical, from the sixth 1 GLATankScorpion, from the fifth 1 GLAVehicleRocketBuggy (the slot rules offer only America, China and the GLA)
         // Top corridor
         object.attack_move_path(object.create(object_type("GLAInfantryRebel"), start_player(1), waypoint("SpawnTop1")), "PathTop1")
         object.attack_move_path(object.create(object_type("GLAInfantryRebel"), start_player(1), waypoint("SpawnTop1")), "PathTop1")
@@ -132,8 +170,14 @@ trigger "Waves" category "Waves" {
           object.attack_move_path(object.create(object_type("GLAInfantryRebel"), start_player(1), waypoint("SpawnTop1")), "PathTop1")
         }
         object.attack_move_path(object.create(object_type("GLAInfantryTunnelDefender"), start_player(1), waypoint("SpawnTop1")), "PathTop1")
-        if WaveNumber % 3 == 0 {
+        if WaveNumber % 6 == 3 {
           object.attack_move_path(object.create(object_type("GLAVehicleTechnical"), start_player(1), waypoint("SpawnTop1")), "PathTop1")
+        }
+        if WaveNumber % 6 == 0 {
+          object.attack_move_path(object.create(object_type("GLATankScorpion"), start_player(1), waypoint("SpawnTop1")), "PathTop1")
+        }
+        if WaveNumber % 6 == 5 {
+          object.attack_move_path(object.create(object_type("GLAVehicleRocketBuggy"), start_player(1), waypoint("SpawnTop1")), "PathTop1")
         }
         // Middle corridor
         object.attack_move_path(object.create(object_type("GLAInfantryRebel"), start_player(1), waypoint("SpawnMiddle1")), "PathMiddle1")
@@ -146,8 +190,14 @@ trigger "Waves" category "Waves" {
           object.attack_move_path(object.create(object_type("GLAInfantryRebel"), start_player(1), waypoint("SpawnMiddle1")), "PathMiddle1")
         }
         object.attack_move_path(object.create(object_type("GLAInfantryTunnelDefender"), start_player(1), waypoint("SpawnMiddle1")), "PathMiddle1")
-        if WaveNumber % 3 == 0 {
+        if WaveNumber % 6 == 3 {
           object.attack_move_path(object.create(object_type("GLAVehicleTechnical"), start_player(1), waypoint("SpawnMiddle1")), "PathMiddle1")
+        }
+        if WaveNumber % 6 == 0 {
+          object.attack_move_path(object.create(object_type("GLATankScorpion"), start_player(1), waypoint("SpawnMiddle1")), "PathMiddle1")
+        }
+        if WaveNumber % 6 == 5 {
+          object.attack_move_path(object.create(object_type("GLAVehicleRocketBuggy"), start_player(1), waypoint("SpawnMiddle1")), "PathMiddle1")
         }
         // Bottom corridor
         object.attack_move_path(object.create(object_type("GLAInfantryRebel"), start_player(1), waypoint("SpawnBottom1")), "PathBottom1")
@@ -160,14 +210,20 @@ trigger "Waves" category "Waves" {
           object.attack_move_path(object.create(object_type("GLAInfantryRebel"), start_player(1), waypoint("SpawnBottom1")), "PathBottom1")
         }
         object.attack_move_path(object.create(object_type("GLAInfantryTunnelDefender"), start_player(1), waypoint("SpawnBottom1")), "PathBottom1")
-        if WaveNumber % 3 == 0 {
+        if WaveNumber % 6 == 3 {
           object.attack_move_path(object.create(object_type("GLAVehicleTechnical"), start_player(1), waypoint("SpawnBottom1")), "PathBottom1")
+        }
+        if WaveNumber % 6 == 0 {
+          object.attack_move_path(object.create(object_type("GLATankScorpion"), start_player(1), waypoint("SpawnBottom1")), "PathBottom1")
+        }
+        if WaveNumber % 6 == 5 {
+          object.attack_move_path(object.create(object_type("GLAVehicleRocketBuggy"), start_player(1), waypoint("SpawnBottom1")), "PathBottom1")
         }
       }
     }
     // The waves of start position 2 (east).
     if player.side(start_player(2)) == side("America") {
-      // America: 3 AmericaInfantryRanger and 1 AmericaInfantryMissileDefender (one infantry less on easy, one more on hard), every third wave 1 AmericaVehicleHumvee
+      // America: 3 AmericaInfantryRanger and 1 AmericaInfantryMissileDefender (one infantry less on easy, one more on hard), every sixth wave from the third 1 AmericaVehicleHumvee, from the sixth 1 AmericaTankCrusader, from the fifth 1 AmericaVehicleTomahawk
       // Top corridor
       object.attack_move_path(object.create(object_type("AmericaInfantryRanger"), start_player(2), waypoint("SpawnTop2")), "PathTop2")
       object.attack_move_path(object.create(object_type("AmericaInfantryRanger"), start_player(2), waypoint("SpawnTop2")), "PathTop2")
@@ -178,8 +234,14 @@ trigger "Waves" category "Waves" {
         object.attack_move_path(object.create(object_type("AmericaInfantryRanger"), start_player(2), waypoint("SpawnTop2")), "PathTop2")
       }
       object.attack_move_path(object.create(object_type("AmericaInfantryMissileDefender"), start_player(2), waypoint("SpawnTop2")), "PathTop2")
-      if WaveNumber % 3 == 0 {
+      if WaveNumber % 6 == 3 {
         object.attack_move_path(object.create(object_type("AmericaVehicleHumvee"), start_player(2), waypoint("SpawnTop2")), "PathTop2")
+      }
+      if WaveNumber % 6 == 0 {
+        object.attack_move_path(object.create(object_type("AmericaTankCrusader"), start_player(2), waypoint("SpawnTop2")), "PathTop2")
+      }
+      if WaveNumber % 6 == 5 {
+        object.attack_move_path(object.create(object_type("AmericaVehicleTomahawk"), start_player(2), waypoint("SpawnTop2")), "PathTop2")
       }
       // Middle corridor
       object.attack_move_path(object.create(object_type("AmericaInfantryRanger"), start_player(2), waypoint("SpawnMiddle2")), "PathMiddle2")
@@ -191,8 +253,14 @@ trigger "Waves" category "Waves" {
         object.attack_move_path(object.create(object_type("AmericaInfantryRanger"), start_player(2), waypoint("SpawnMiddle2")), "PathMiddle2")
       }
       object.attack_move_path(object.create(object_type("AmericaInfantryMissileDefender"), start_player(2), waypoint("SpawnMiddle2")), "PathMiddle2")
-      if WaveNumber % 3 == 0 {
+      if WaveNumber % 6 == 3 {
         object.attack_move_path(object.create(object_type("AmericaVehicleHumvee"), start_player(2), waypoint("SpawnMiddle2")), "PathMiddle2")
+      }
+      if WaveNumber % 6 == 0 {
+        object.attack_move_path(object.create(object_type("AmericaTankCrusader"), start_player(2), waypoint("SpawnMiddle2")), "PathMiddle2")
+      }
+      if WaveNumber % 6 == 5 {
+        object.attack_move_path(object.create(object_type("AmericaVehicleTomahawk"), start_player(2), waypoint("SpawnMiddle2")), "PathMiddle2")
       }
       // Bottom corridor
       object.attack_move_path(object.create(object_type("AmericaInfantryRanger"), start_player(2), waypoint("SpawnBottom2")), "PathBottom2")
@@ -204,12 +272,18 @@ trigger "Waves" category "Waves" {
         object.attack_move_path(object.create(object_type("AmericaInfantryRanger"), start_player(2), waypoint("SpawnBottom2")), "PathBottom2")
       }
       object.attack_move_path(object.create(object_type("AmericaInfantryMissileDefender"), start_player(2), waypoint("SpawnBottom2")), "PathBottom2")
-      if WaveNumber % 3 == 0 {
+      if WaveNumber % 6 == 3 {
         object.attack_move_path(object.create(object_type("AmericaVehicleHumvee"), start_player(2), waypoint("SpawnBottom2")), "PathBottom2")
+      }
+      if WaveNumber % 6 == 0 {
+        object.attack_move_path(object.create(object_type("AmericaTankCrusader"), start_player(2), waypoint("SpawnBottom2")), "PathBottom2")
+      }
+      if WaveNumber % 6 == 5 {
+        object.attack_move_path(object.create(object_type("AmericaVehicleTomahawk"), start_player(2), waypoint("SpawnBottom2")), "PathBottom2")
       }
     } else {
       if player.side(start_player(2)) == side("China") {
-        // China: 4 ChinaInfantryRedguard and 1 ChinaInfantryTankHunter (one infantry less on easy, one more on hard), every third wave 1 ChinaTankBattleMaster
+        // China: 4 ChinaInfantryRedguard and 1 ChinaInfantryTankHunter (one infantry less on easy, one more on hard), every sixth wave from the third 1 ChinaTankGattling, from the sixth 1 ChinaTankBattleMaster, from the fifth 1 ChinaVehicleInfernoCannon
         // Top corridor
         object.attack_move_path(object.create(object_type("ChinaInfantryRedguard"), start_player(2), waypoint("SpawnTop2")), "PathTop2")
         object.attack_move_path(object.create(object_type("ChinaInfantryRedguard"), start_player(2), waypoint("SpawnTop2")), "PathTop2")
@@ -221,8 +295,14 @@ trigger "Waves" category "Waves" {
           object.attack_move_path(object.create(object_type("ChinaInfantryRedguard"), start_player(2), waypoint("SpawnTop2")), "PathTop2")
         }
         object.attack_move_path(object.create(object_type("ChinaInfantryTankHunter"), start_player(2), waypoint("SpawnTop2")), "PathTop2")
-        if WaveNumber % 3 == 0 {
+        if WaveNumber % 6 == 3 {
+          object.attack_move_path(object.create(object_type("ChinaTankGattling"), start_player(2), waypoint("SpawnTop2")), "PathTop2")
+        }
+        if WaveNumber % 6 == 0 {
           object.attack_move_path(object.create(object_type("ChinaTankBattleMaster"), start_player(2), waypoint("SpawnTop2")), "PathTop2")
+        }
+        if WaveNumber % 6 == 5 {
+          object.attack_move_path(object.create(object_type("ChinaVehicleInfernoCannon"), start_player(2), waypoint("SpawnTop2")), "PathTop2")
         }
         // Middle corridor
         object.attack_move_path(object.create(object_type("ChinaInfantryRedguard"), start_player(2), waypoint("SpawnMiddle2")), "PathMiddle2")
@@ -235,8 +315,14 @@ trigger "Waves" category "Waves" {
           object.attack_move_path(object.create(object_type("ChinaInfantryRedguard"), start_player(2), waypoint("SpawnMiddle2")), "PathMiddle2")
         }
         object.attack_move_path(object.create(object_type("ChinaInfantryTankHunter"), start_player(2), waypoint("SpawnMiddle2")), "PathMiddle2")
-        if WaveNumber % 3 == 0 {
+        if WaveNumber % 6 == 3 {
+          object.attack_move_path(object.create(object_type("ChinaTankGattling"), start_player(2), waypoint("SpawnMiddle2")), "PathMiddle2")
+        }
+        if WaveNumber % 6 == 0 {
           object.attack_move_path(object.create(object_type("ChinaTankBattleMaster"), start_player(2), waypoint("SpawnMiddle2")), "PathMiddle2")
+        }
+        if WaveNumber % 6 == 5 {
+          object.attack_move_path(object.create(object_type("ChinaVehicleInfernoCannon"), start_player(2), waypoint("SpawnMiddle2")), "PathMiddle2")
         }
         // Bottom corridor
         object.attack_move_path(object.create(object_type("ChinaInfantryRedguard"), start_player(2), waypoint("SpawnBottom2")), "PathBottom2")
@@ -249,11 +335,17 @@ trigger "Waves" category "Waves" {
           object.attack_move_path(object.create(object_type("ChinaInfantryRedguard"), start_player(2), waypoint("SpawnBottom2")), "PathBottom2")
         }
         object.attack_move_path(object.create(object_type("ChinaInfantryTankHunter"), start_player(2), waypoint("SpawnBottom2")), "PathBottom2")
-        if WaveNumber % 3 == 0 {
+        if WaveNumber % 6 == 3 {
+          object.attack_move_path(object.create(object_type("ChinaTankGattling"), start_player(2), waypoint("SpawnBottom2")), "PathBottom2")
+        }
+        if WaveNumber % 6 == 0 {
           object.attack_move_path(object.create(object_type("ChinaTankBattleMaster"), start_player(2), waypoint("SpawnBottom2")), "PathBottom2")
         }
+        if WaveNumber % 6 == 5 {
+          object.attack_move_path(object.create(object_type("ChinaVehicleInfernoCannon"), start_player(2), waypoint("SpawnBottom2")), "PathBottom2")
+        }
       } else {
-        // GLA: 4 GLAInfantryRebel and 1 GLAInfantryTunnelDefender (one infantry less on easy, one more on hard), every third wave 1 GLAVehicleTechnical (the slot rules offer only America, China and the GLA)
+        // GLA: 4 GLAInfantryRebel and 1 GLAInfantryTunnelDefender (one infantry less on easy, one more on hard), every sixth wave from the third 1 GLAVehicleTechnical, from the sixth 1 GLATankScorpion, from the fifth 1 GLAVehicleRocketBuggy (the slot rules offer only America, China and the GLA)
         // Top corridor
         object.attack_move_path(object.create(object_type("GLAInfantryRebel"), start_player(2), waypoint("SpawnTop2")), "PathTop2")
         object.attack_move_path(object.create(object_type("GLAInfantryRebel"), start_player(2), waypoint("SpawnTop2")), "PathTop2")
@@ -265,8 +357,14 @@ trigger "Waves" category "Waves" {
           object.attack_move_path(object.create(object_type("GLAInfantryRebel"), start_player(2), waypoint("SpawnTop2")), "PathTop2")
         }
         object.attack_move_path(object.create(object_type("GLAInfantryTunnelDefender"), start_player(2), waypoint("SpawnTop2")), "PathTop2")
-        if WaveNumber % 3 == 0 {
+        if WaveNumber % 6 == 3 {
           object.attack_move_path(object.create(object_type("GLAVehicleTechnical"), start_player(2), waypoint("SpawnTop2")), "PathTop2")
+        }
+        if WaveNumber % 6 == 0 {
+          object.attack_move_path(object.create(object_type("GLATankScorpion"), start_player(2), waypoint("SpawnTop2")), "PathTop2")
+        }
+        if WaveNumber % 6 == 5 {
+          object.attack_move_path(object.create(object_type("GLAVehicleRocketBuggy"), start_player(2), waypoint("SpawnTop2")), "PathTop2")
         }
         // Middle corridor
         object.attack_move_path(object.create(object_type("GLAInfantryRebel"), start_player(2), waypoint("SpawnMiddle2")), "PathMiddle2")
@@ -279,8 +377,14 @@ trigger "Waves" category "Waves" {
           object.attack_move_path(object.create(object_type("GLAInfantryRebel"), start_player(2), waypoint("SpawnMiddle2")), "PathMiddle2")
         }
         object.attack_move_path(object.create(object_type("GLAInfantryTunnelDefender"), start_player(2), waypoint("SpawnMiddle2")), "PathMiddle2")
-        if WaveNumber % 3 == 0 {
+        if WaveNumber % 6 == 3 {
           object.attack_move_path(object.create(object_type("GLAVehicleTechnical"), start_player(2), waypoint("SpawnMiddle2")), "PathMiddle2")
+        }
+        if WaveNumber % 6 == 0 {
+          object.attack_move_path(object.create(object_type("GLATankScorpion"), start_player(2), waypoint("SpawnMiddle2")), "PathMiddle2")
+        }
+        if WaveNumber % 6 == 5 {
+          object.attack_move_path(object.create(object_type("GLAVehicleRocketBuggy"), start_player(2), waypoint("SpawnMiddle2")), "PathMiddle2")
         }
         // Bottom corridor
         object.attack_move_path(object.create(object_type("GLAInfantryRebel"), start_player(2), waypoint("SpawnBottom2")), "PathBottom2")
@@ -293,8 +397,14 @@ trigger "Waves" category "Waves" {
           object.attack_move_path(object.create(object_type("GLAInfantryRebel"), start_player(2), waypoint("SpawnBottom2")), "PathBottom2")
         }
         object.attack_move_path(object.create(object_type("GLAInfantryTunnelDefender"), start_player(2), waypoint("SpawnBottom2")), "PathBottom2")
-        if WaveNumber % 3 == 0 {
+        if WaveNumber % 6 == 3 {
           object.attack_move_path(object.create(object_type("GLAVehicleTechnical"), start_player(2), waypoint("SpawnBottom2")), "PathBottom2")
+        }
+        if WaveNumber % 6 == 0 {
+          object.attack_move_path(object.create(object_type("GLATankScorpion"), start_player(2), waypoint("SpawnBottom2")), "PathBottom2")
+        }
+        if WaveNumber % 6 == 5 {
+          object.attack_move_path(object.create(object_type("GLAVehicleRocketBuggy"), start_player(2), waypoint("SpawnBottom2")), "PathBottom2")
         }
       }
     }
@@ -550,9 +660,10 @@ trigger "Money rules" category "Money" {
   // - a kill pays the killer's player KillBountyPercent percent of the enemy's cost, rounded up (the GLA's Cash Bounty:
   //   the kill is his whose object made the last hit, so Burton's kills pay the human, a tower's kills its player): a
   //   Ranger (225) 45, a Rebel (150) 30, a Red Guard, a Missile Defender, a Tank Hunter or an RPG Trooper (300) 60, a
-  //   Humvee (700) 140, a Battlemaster (800) 160, a tower (400 to 1200) 80 to 240, Burton (1500) 300; the game shows
-  //   the money floating over the killer (+$45), as EA's Cash Bounty, but only to the player who got it (map.ini's
-  //   GameData);
+  //   Humvee (700) 140, a Scorpion (600) 120, a Gattling Tank (800) 160, a Battlemaster (800) 160, a Crusader, an
+  //   Inferno Cannon or a Rocket Buggy (900) 180, a Tomahawk (1200) 240, a tower (400 to 1200) 80 to 240, Burton
+  //   (1500) 300; the game shows the money floating over the killer (+$45), as EA's Cash Bounty, but only to the
+  //   player who got it (map.ini's GameData);
   // - an enemy structure destroyed (a tower) pays StructureTeamBounty more to every player of the killer's alliance
   //   ("Structure bounty");
   // - IncomePerHalfMinute every 30 s to everybody, with the waves ("Income").
