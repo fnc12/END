@@ -168,6 +168,19 @@ steps:
       - python3 -I scripts/qa/maps/check_list_maps.py build/linux64-deploy/GeneralsMD/END build/replay-maps/HormuzTest/HormuzTest.endmap /ci/tmp
     when: *game_data_events
 
+  # END @build fnc12 02/01/2027 The save corpus (scripts/qa/saves/save_corpus.py, card 1226): the owner's saves from
+  # the gaming PC and the Mac and a save of every past release, kept on this machine in /ci/save-corpus (never
+  # committed: the saves hold their maps, EA's among them), each loaded by this build headless: the CRC after the load is
+  # the one its own build loads it with, and the game plays on. A release gate (docs/HOWTO/END-RELEASE.md).
+  - name: saves
+    image: *builder
+    environment: *build_env
+    commands:
+      - cd /ci/END && rm -rf logs/save-corpus
+      - python3 -I scripts/qa/saves/test_save_corpus.py
+      - nice -n 19 python3 -I scripts/qa/saves/save_corpus.py --corpus /ci/save-corpus check build/linux64-deploy/GeneralsMD/END --jobs 2 --logs logs/save-corpus --report logs/save-corpus/report.md
+    when: *game_data_events
+
   # Every Zero Hour campaign played through, one process per campaign (scripts/qa/campaign/).
   - name: campaign
     image: *builder
