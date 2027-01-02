@@ -196,6 +196,17 @@ class CorpusFolder(unittest.TestCase):
         self.assertIn("| mac-00000003 | mac, 2026-12-28 21:04 | END 0.1.5 (ce36ccd91) | MAP:BayOfPigs | 51682 | C647AE63 | "
                       "C647AE63 = | 26005 080FB74E | ✅ загрузился, игра идёт |", text)
 
+    def test_a_known_failure_stays_red_with_its_card_and_is_not_counted(self):
+        crashed = save_corpus.parse_load_log("", 139, False)
+        entry = {"source": "pc", "expect": "foreign", "knownFailure": "#1356"}
+        passed, words = save_corpus.verdict(entry, crashed, 900)
+        rows = [("pc-documents-00000000", entry, save_corpus.read_header(save()), crashed, passed, words)]
+        self.assertFalse(save_corpus.counted(rows[0]))
+        self.assertTrue(save_corpus.counted(rows[0][:1] + ({"expect": "foreign"},) + rows[0][2:]))
+        text = save_corpus.report(rows, "END", 900)
+        self.assertIn("Сейвы: 1, не прошли: 1 (известных, с карточкой: 1).", text)
+        self.assertIn("❌ чужой формат: игра упала (код 139); известно: #1356 |", text)
+
 
 if __name__ == "__main__":
     unittest.main()

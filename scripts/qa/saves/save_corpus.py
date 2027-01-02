@@ -33,7 +33,8 @@ Layout of DIR (outside the repository: the saves hold the maps they were played 
     saves/<name>.sav and <name>.json   the copy and what is known of it: where it came from ("source", "original",
                                        "modified", "sha256"), "maps" (the source whose user maps it is loaded
                                        with), "expect" ("load", or "foreign" for a save another game wrote, with
-                                       "why"), and "reference" {"commit", "loadCrc", "frame",
+                                       "why"), "knownFailure" (the card of a failure found and not fixed yet: the
+                                       row stays red, the exit code does not count it), and "reference" {"commit", "loadCrc", "frame",
                                        "crc"}: how the build that made it loads it and the CRC after --frames more
     maps/<source>/                     the user maps of the machine the saves came from: a save of a user map
                                        is loaded only where that map is (GameLogic looks up the map the save's
@@ -511,6 +512,11 @@ class Corpus:
         return rows
 
 
+def counted(row):
+    """A failed save the exit code counts: not a known failure with its card."""
+    return not row[4] and not row[1].get("knownFailure")
+
+
 def describe(header):
     if header["error"]:
         return header["error"]
@@ -521,7 +527,9 @@ def describe(header):
 def report(rows, game_path, frames):
     """The Markdown table of a check."""
     failed = sum(1 for row in rows if not row[4])
-    lines = [f"Сейвы: {len(rows)}, не прошли: {failed}. Сборка: `{game_path}`, после загрузки {frames} кадров.", "",
+    known = failed - sum(1 for row in rows if counted(row))
+    lines = [f"Сейвы: {len(rows)}, не прошли: {failed}" + (f" (известных, с карточкой: {known})" if known else "") +
+             f". Сборка: `{game_path}`, после загрузки {frames} кадров.", "",
              "| Сейв | Откуда, когда | Сделан | Карта | Кадр | CRC после загрузки | Своя сборка | Кадр дальше, CRC | Итог |",
              "|---|---|---|---|---|---|---|---|---|"]
     for name, entry, header, result, passed, words in rows:
@@ -536,6 +544,8 @@ def report(rows, game_path, frames):
         made = header["endVersion"] or ("чужой формат" if header["error"] else "до END 0.1.0")
         where = entry.get("release") or entry.get("source", "?")
         when = entry.get("modified", "")
+        if entry.get("knownFailure"):
+            words += f"; известно: {entry['knownFailure']}" if not passed else f"; прошёл, убрать knownFailure {entry['knownFailure']}"
         lines.append(f"| {name} | {where}, {when} | {made} | {header['map'] or '-'} | {header['frame'] or '-'} | "
                      f"{result['loadCrc'] or '-'} | {own} | {played} | {'✅' if passed else '❌'} {words} |")
     return "\n".join(lines) + "\n"
@@ -601,7 +611,7 @@ def main(arguments):
         stream.write(text)
     print(text, end="")
     print(f"report: {report_path}, logs: {logs}")
-    return sum(1 for row in rows if not row[4])
+    return sum(1 for row in rows if counted(row))
 
 
 if __name__ == "__main__":
