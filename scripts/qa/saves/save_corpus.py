@@ -35,8 +35,9 @@ Layout of DIR (outside the repository: the saves hold the maps they were played 
                                        "modified", "sha256"), "maps" (the source whose user maps it is loaded
                                        with), "expect" ("load", or "foreign" for a save another game wrote, with
                                        "why"), "knownFailure" (the card of a failure found and not fixed yet: the
-                                       row stays red, the exit code does not count it), and "reference" {"commit", "loadCrc", "frame",
-                                       "crc"}: how the build that made it loads it and the CRC after --frames more
+                                       row stays red, the exit code does not count it), and "reference"
+                                       {"commit", "loadCrc", "frame", "crc"}: how the build that made it loads it
+                                       and the CRC after --frames more
     maps/<source>/                     the user maps of the machine the saves came from: a save of a user map
                                        is loaded only where that map is (GameLogic looks up the map the save's
                                        game was started on), as on the owner's machine
@@ -68,8 +69,8 @@ RELEASE_MAPS = (
     {"name": "hormuz", "endMap": "Straight to Hormuz"},
 )
 END_VERSION = re.compile(r"^END (\S+) \(([~0-9a-f]+)\)$")
-SAVE_LOAD = re.compile(r"^TEST_MAP save_load frame=\d+ loaded_frame=(\d+) crc_before=[0-9A-F]{8} crc_after=([0-9A-F]{8}) "
-                       r"file='[^']*' end_version='([^']*)'$", re.M)
+SAVE_LOAD = re.compile(r"^TEST_MAP save_load frame=\d+ loaded_frame=(\d+) crc_before=[0-9A-F]{8} "
+                       r"crc_after=([0-9A-F]{8}) file='[^']*' end_version='([^']*)'$", re.M)
 LOAD_ERROR = re.compile(r"^TEST_MAP error: (loading the save of frame \d+ failed \(code (\d+)\) reason='([^']*)'"
                         r"|the save '[^']*' cannot be read)$", re.M)
 LOGIC_CRC = re.compile(r"^TEST_MAP logic_crc frame=(\d+) crc=([0-9A-F]{8})$", re.M)
@@ -236,10 +237,12 @@ def verdict(entry, result, frames):
             return False, f"не загрузился без сообщения игроку: {result['refusal']}"
         return False, f"не загрузился, игра вышла с кодом {result['exitCode']}"
     if reference.get("loadCrc") and result["loadCrc"] != reference["loadCrc"]:
-        return False, f"CRC после загрузки {result['loadCrc']}, своя сборка {reference['loadCrc']}"
+        return False, (f"CRC после загрузки {result['loadCrc']}, "
+                       f"своя сборка {reference['loadCrc']}")
     target = result["loadedFrame"] + frames
     if not result["ok"] or result["frame"] is None or result["frame"] < target:
-        return False, f"загрузился, но дальше кадра {result['frame'] or result['loadedFrame']} не пошёл"
+        last_frame = result["frame"] or result["loadedFrame"]
+        return False, f"загрузился, но дальше кадра {last_frame} не пошёл"
     return True, "загрузился, игра идёт"
 
 
@@ -254,8 +257,10 @@ class Game:
             raise CorpusError(f"not an executable: {path}")
         self.docker_image = docker_image
         self.timeout = timeout
-        self.zero_hour = os.path.realpath(os.environ.get("CNC_GENERALS_ZH_PATH", os.path.expanduser("~/GeneralsX/GeneralsZH")))
-        self.generals = os.path.realpath(os.environ.get("CNC_GENERALS_PATH", os.path.expanduser("~/GeneralsX/Generals")))
+        self.zero_hour = os.path.realpath(
+            os.environ.get("CNC_GENERALS_ZH_PATH", os.path.expanduser("~/GeneralsX/GeneralsZH")))
+        self.generals = os.path.realpath(
+            os.environ.get("CNC_GENERALS_PATH", os.path.expanduser("~/GeneralsX/Generals")))
         if not os.path.isdir(self.zero_hour):
             raise CorpusError(f"Zero Hour data not found: {self.zero_hour}")
 
@@ -448,13 +453,16 @@ class Corpus:
                 test_map = release_map.get("testMap")
                 if release_map.get("endMap"):
                     end_maps = game.end_maps()
-                    map_path = unpack_end_map(end_maps, release_map["endMap"], os.path.join(user, "Maps")) if end_maps else None
+                    map_path = None
+                    if end_maps:
+                        map_path = unpack_end_map(end_maps, release_map["endMap"], os.path.join(user, "Maps"))
                     if map_path is None:
                         lines.append(f"{name}: the build has no {release_map['endMap']} in an EndMaps.big, not made")
                         continue
                     test_map = map_path
                 arguments = ["-testMap", test_map, "-testMapSeed", "1", "-testMapAI", "1",
-                             "-testMapSaveFrame", str(RELEASE_SAVE_FRAME), "-testMapFrames", str(RELEASE_SAVE_FRAME + frames)]
+                             "-testMapSaveFrame", str(RELEASE_SAVE_FRAME),
+                             "-testMapFrames", str(RELEASE_SAVE_FRAME + frames)]
                 log_path = self.path("saves", f"{name}.make.log")
                 text, code, timed_out = game.play(work, arguments, log_path)
                 result = parse_load_log(text, code, timed_out)
@@ -473,7 +481,8 @@ class Corpus:
                      "reference": {"commit": commit or header["commit"], "loadCrc": result["loadCrc"],
                                    "frame": result["frame"], "crc": result["crc"], "frames": frames}}
             self.write_entry(name, entry)
-            lines.append(f"{name}: {describe(header)}, load CRC {result['loadCrc']}, frame {result['frame']} CRC {result['crc']}")
+            lines.append(f"{name}: {describe(header)}, load CRC {result['loadCrc']}, "
+                         f"frame {result['frame']} CRC {result['crc']}")
         return lines
 
     def reference(self, game, commit, frames, scratch, logs):
@@ -531,9 +540,12 @@ def report(rows, game_path, frames):
     """The Markdown table of a check."""
     failed = sum(1 for row in rows if not row[4])
     known = failed - sum(1 for row in rows if counted(row))
-    lines = [f"Сейвы: {len(rows)}, не прошли: {failed}" + (f" (известных, с карточкой: {known})" if known else "") +
-             f". Сборка: `{game_path}`, после загрузки {frames} кадров.", "",
-             "| Сейв | Откуда, когда | Сделан | Карта | Кадр | CRC после загрузки | Своя сборка | Кадр дальше, CRC | Итог |",
+    summary = f"Сейвы: {len(rows)}, не прошли: {failed}"
+    if known:
+        summary += f" (известных, с карточкой: {known})"
+    lines = [summary + f". Сборка: `{game_path}`, после загрузки {frames} кадров.", "",
+             "| Сейв | Откуда, когда | Сделан | Карта | Кадр | CRC после загрузки | Своя сборка "
+             "| Кадр дальше, CRC | Итог |",
              "|---|---|---|---|---|---|---|---|---|"]
     for name, entry, header, result, passed, words in rows:
         reference = entry.get("reference") or {}
@@ -548,7 +560,8 @@ def report(rows, game_path, frames):
         where = entry.get("release") or entry.get("source", "?")
         when = entry.get("modified", "")
         if entry.get("knownFailure"):
-            words += f"; известно: {entry['knownFailure']}" if not passed else f"; прошёл, убрать knownFailure {entry['knownFailure']}"
+            card = entry["knownFailure"]
+            words += f"; прошёл, убрать knownFailure {card}" if passed else f"; известно: {card}"
         lines.append(f"| {name} | {where}, {when} | {made} | {header['map'] or '-'} | {header['frame'] or '-'} | "
                      f"{result['loadCrc'] or '-'} | {own} | {played} | {'✅' if passed else '❌'} {words} |")
     return "\n".join(lines) + "\n"

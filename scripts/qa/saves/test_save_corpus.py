@@ -44,15 +44,16 @@ def save(state=None, frame=51682):
             ascii_string("SG_EOF"))
 
 
-LOADED = """TEST_MAP start map='maps\\tournament desert\\tournament desert.map' mode=skirmish
-TEST_MAP save_load frame=2 loaded_frame=25105 crc_before=9B9AF845 crc_after=C647AE63 file='Corpus.sav' end_version='END 0.1.6 (95727e5fa)'
-TEST_MAP logic_crc frame=26005 crc=080FB74E
-TEST_MAP ok frames=26005 mode=skirmish players=6 loaded_objects=146 objects=143 local_objects=1
-"""
-REFUSED = """TEST_MAP start map='maps\\tournament desert\\tournament desert.map' mode=skirmish
-[SaveLoad] ERROR the block 'CHUNK_EndTriggers' of the save game 'Corpus.sav' (made by 'END 0.1.9 (abcdef012)') could not be read
-TEST_MAP error: loading the save of frame 2 failed (code 6) reason='This save was made by a newer version of END and cannot be loaded by this one.'
-"""
+LOADED = ("TEST_MAP start map='maps\\tournament desert\\tournament desert.map' mode=skirmish\n"
+          "TEST_MAP save_load frame=2 loaded_frame=25105 crc_before=9B9AF845 crc_after=C647AE63 file='Corpus.sav' "
+          "end_version='END 0.1.6 (95727e5fa)'\n"
+          "TEST_MAP logic_crc frame=26005 crc=080FB74E\n"
+          "TEST_MAP ok frames=26005 mode=skirmish players=6 loaded_objects=146 objects=143 local_objects=1\n")
+REFUSED = ("TEST_MAP start map='maps\\tournament desert\\tournament desert.map' mode=skirmish\n"
+           "[SaveLoad] ERROR the block 'CHUNK_EndTriggers' of the save game 'Corpus.sav' "
+           "(made by 'END 0.1.9 (abcdef012)') could not be read\n"
+           "TEST_MAP error: loading the save of frame 2 failed (code 6) "
+           "reason='This save was made by a newer version of END and cannot be loaded by this one.'\n")
 UNREADABLE = "TEST_MAP error: the save 'Corpus.sav' cannot be read\n"
 
 
@@ -111,7 +112,8 @@ class Log(unittest.TestCase):
     def test_a_refused_save_gives_the_players_message(self):
         result = save_corpus.parse_load_log(REFUSED, 1, False)
         self.assertFalse(result["loaded"])
-        self.assertEqual(result["reason"], "This save was made by a newer version of END and cannot be loaded by this one.")
+        self.assertEqual(result["reason"],
+                         "This save was made by a newer version of END and cannot be loaded by this one.")
         self.assertIn("CHUNK_EndTriggers", result["blockError"])
 
     def test_an_unreadable_save_has_no_message(self):
@@ -122,7 +124,8 @@ class Log(unittest.TestCase):
 
 class Verdict(unittest.TestCase):
     def verdict(self, text, code=0, timed_out=False, **entry):
-        return save_corpus.verdict(dict({"expect": "load"}, **entry), save_corpus.parse_load_log(text, code, timed_out), 900)
+        result = save_corpus.parse_load_log(text, code, timed_out)
+        return save_corpus.verdict(dict({"expect": "load"}, **entry), result, 900)
 
     def test_a_save_that_loads_and_plays_on_passes(self):
         self.assertEqual(self.verdict(LOADED), (True, "загрузился, игра идёт"))
@@ -146,7 +149,8 @@ class Verdict(unittest.TestCase):
 
     def test_a_silent_refusal_and_a_hang_fail(self):
         self.assertEqual(self.verdict(UNREADABLE, 1),
-                         (False, "не загрузился без сообщения игроку: the save 'Corpus.sav' cannot be read"))
+                         (False,
+                          "не загрузился без сообщения игроку: the save 'Corpus.sav' cannot be read"))
         self.assertEqual(self.verdict("", -9, True), (False, "не загрузился: игра зависла"))
 
     def test_another_games_save_passes_when_refused_with_the_players_message(self):
@@ -201,12 +205,13 @@ class CorpusFolder(unittest.TestCase):
             self.assertTrue(os.path.isfile(corpus.path("maps", "pc", "corridors", "corridors.endmap")))
 
     def test_the_report_has_a_row_per_save(self):
-        rows = [("mac-00000003", {"source": "mac", "modified": "2026-12-28 21:04", "reference": {"loadCrc": "C647AE63"}},
-                 save_corpus.read_header(save()), save_corpus.parse_load_log(LOADED, 0, False), True, "загрузился, игра идёт")]
+        entry = {"source": "mac", "modified": "2026-12-28 21:04", "reference": {"loadCrc": "C647AE63"}}
+        rows = [("mac-00000003", entry, save_corpus.read_header(save()), save_corpus.parse_load_log(LOADED, 0, False),
+                 True, "загрузился, игра идёт")]
         text = save_corpus.report(rows, "END", 900)
         self.assertIn("Сейвы: 1, не прошли: 0.", text)
-        self.assertIn("| mac-00000003 | mac, 2026-12-28 21:04 | END 0.1.5 (ce36ccd91) | MAP:BayOfPigs | 51682 | C647AE63 | "
-                      "C647AE63 = | 26005 080FB74E | ✅ загрузился, игра идёт |", text)
+        self.assertIn("| mac-00000003 | mac, 2026-12-28 21:04 | END 0.1.5 (ce36ccd91) | MAP:BayOfPigs | 51682 | "
+                      "C647AE63 | C647AE63 = | 26005 080FB74E | ✅ загрузился, игра идёт |", text)
 
     def test_a_known_failure_stays_red_with_its_card_and_is_not_counted(self):
         crashed = save_corpus.parse_load_log("", 139, False)
